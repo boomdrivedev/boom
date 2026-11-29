@@ -494,6 +494,152 @@ fn a_refused_batch_is_left_out() {
     assert_eq!(left["closed"][0]["status"], "rejected");
 }
 
+/// Runs `command`, a command that `boom accept --waiting` gives, with
+/// `key` for `<key>`, asserting it answers, and gives its answer.
+fn run_given(place: &Place, command: &str, key: &str) -> Value {
+    let args: Vec<&str> = command
+        .strip_prefix("boom ")
+        .unwrap()
+        .split(' ')
+        .map(|arg| if arg == "<key>" { key } else { arg })
+        .collect();
+    place.json(&args)
+}
+
+/// A store with `money-has-currency` accepted at its first version, and
+/// two new versions that each amend it: ada's key, and the three
+/// versions in the order proposed.
+fn two_drafts(place: &Place) -> (String, String, String, String) {
+    let ada = place.made();
+    let first = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &first, &ada);
+    let one = place.amended(MONEY, "Each amount names its currency.", &first);
+    let two = place.amended(MONEY, "Each amount names one currency.", &first);
+    (ada, first, one, two)
+}
+
+#[test]
+fn a_batch_the_judge_refuses_gets_no_command() {
+    let place = Place::new();
+    let (ada, first, one, two) = two_drafts(&place);
+    place.accepted(MONEY, &two, &ada);
+    let amounts = format!(
+        "{AMOUNTS}@{}",
+        place.proposed(AMOUNTS, "Amounts are kept in cents.")
+    );
+    let why = format!(
+        "{MONEY}@{two} is accepted, and {MONEY}@{one} builds on {MONEY}@{first}: propose its words again amending {two}"
+    );
+    let answer = place.json(&["accept", "--waiting"]);
+    let refused = &answer["batches"][0];
+    assert_eq!(refused["version"], one.as_str());
+    assert_eq!(refused["command"], Value::Null);
+    assert_eq!(refused["refused"], why.as_str());
+    assert_eq!(answer["batches"][1]["refused"], Value::Null);
+    assert_eq!(
+        answer["command"],
+        format!("boom accept {amounts} --key <key>").as_str()
+    );
+    assert_eq!(answer["versions"], 1);
+    let words = place.run(&["accept", "--waiting"]);
+    assert!(
+        words.stdout.contains(&format!("  refused: {why}\n")),
+        "{}",
+        words.stdout
+    );
+    // The accept of every batch takes each one that Boom does not refuse.
+    let accepted = place.json(&["accept", "--waiting", "--key", &ada]);
+    assert_eq!(last_accepted(&place), [amounts]);
+    assert_eq!(accepted["left_out"][0]["version"], one.as_str());
+    assert_eq!(accepted["left_out"][0]["refused"], why.as_str());
+    assert_eq!(place.status(MONEY, &one), "proposed");
+}
+
+#[test]
+fn the_command_for_every_batch_takes_one_version_of_a_claim() {
+    let place = Place::new();
+    let (ada, _, one, two) = two_drafts(&place);
+    let answer = place.json(&["accept", "--waiting"]);
+    let every = answer["command"].as_str().unwrap();
+    assert_eq!(every, format!("boom accept {MONEY}@{one} --key <key>"));
+    // Each draft alone is one that Boom takes.
+    assert_eq!(
+        answer["batches"][1]["command"],
+        format!("boom accept {MONEY}@{two} --key <key>").as_str()
+    );
+    let left = &answer["left_out"][0];
+    assert_eq!(left["version"], two.as_str());
+    assert_eq!(
+        left["refused"],
+        format!("an accept names each claim one time: it names two versions of {MONEY}").as_str()
+    );
+    run_given(&place, every, &ada);
+    assert_eq!(last_accepted(&place), [format!("{MONEY}@{one}")]);
+}
+
+#[test]
+fn an_accept_that_names_a_cause_accepted_already() {
+    let place = Place::new();
+    let (ada, cause, money, status) = a_revision(&place);
+    place.accepted(CAUSE, &cause, &ada);
+    let answer = place.json(&[
+        "accept",
+        "--cause",
+        &format!("{CAUSE}@{cause}"),
+        "--key",
+        &ada,
+    ]);
+    assert_eq!(
+        last_accepted(&place),
+        [format!("{MONEY}@{money}"), format!("{STATUS}@{status}")]
+    );
+    assert_eq!(
+        listed(&answer),
+        [
+            format!("{MONEY}@{money}"),
+            format!("{STATUS}@{status}"),
+            format!("{CAUSE}@{cause}"),
+        ]
+    );
+    assert!(answer["accepted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|named| named["status"] == "accepted"));
+}
+
+#[test]
+fn a_version_that_two_batches_take_is_accepted_once() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &first, &ada);
+    let cause = format!(
+        "{CAUSE}@{}",
+        place.proposed(CAUSE, "A claim names no plan.")
+    );
+    let money = format!(
+        "{MONEY}@{}",
+        revised(
+            &place,
+            MONEY,
+            "Each amount names its currency.",
+            &first,
+            CAUSE
+        )
+    );
+    let story = format!("{NAME}@{}", narrative(&place, NAME, &[&money]));
+    let answer = place.json(&["accept", "--waiting"]);
+    assert_eq!(answer["versions"], 3);
+    let every = answer["command"].as_str().unwrap();
+    assert_eq!(
+        every,
+        format!("boom accept {story} --cause {cause} --key <key>")
+    );
+    run_given(&place, every, &ada);
+    assert_eq!(last_accepted(&place), [story, money, cause]);
+}
+
 // A person's key in Boom's settings, and one accept of several batches.
 
 /// Writes Boom's settings of the place, `<config>/boom/config.toml`.

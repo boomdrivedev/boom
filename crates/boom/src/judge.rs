@@ -1063,28 +1063,8 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             check_proposal(state, claim, attach.as_ref(), entry.rules)
         }
         Act::Accepted { versions } => {
-            // One act, judged whole: each version counts, or each is
-            // accepted already by this person and the act repeats.
             let accepter = actor_name(&entry.actor).unwrap_or_default();
-            check_supersessions_of(state, versions)?;
-            let mut verdicts = Vec::with_capacity(versions.len());
-            let mut claims: Vec<Key> = Vec::with_capacity(versions.len());
-            for named in versions {
-                if let Some(claim) = state.holding(&named.name, &named.version) {
-                    if claims.contains(&claim.key()) {
-                        return Err(format!(
-                            "an accept names each claim one time: it names two versions of {}",
-                            named.name
-                        ));
-                    }
-                    claims.push(claim.key());
-                }
-                verdicts.push(
-                    check_accept(state, &named.name, &named.version, accepter, entry.rules)
-                        .map_err(|why| naming(&named.name, &named.version, why))?,
-                );
-            }
-            whole("accept", "accepted", versions, &verdicts)
+            check_accepts(state, accepter, versions, entry.rules)
         }
         Act::Rejected { versions, .. } => {
             let rejecter = actor_name(&entry.actor).unwrap_or_default();
@@ -1139,6 +1119,54 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
         } => check_approval(state, plan, links, covers),
         Act::Recorded { change, .. } => check_recorded(state, change),
     }
+}
+
+/// One accept of `versions` by `accepter`, judged whole: each version
+/// counts, or each is accepted already by this person and the act
+/// repeats.
+fn check_accepts(
+    state: &State,
+    accepter: &str,
+    versions: &[crate::entry::Named],
+    rules: u32,
+) -> Result<Verdict, String> {
+    check_supersessions_of(state, versions)?;
+    let mut verdicts = Vec::with_capacity(versions.len());
+    let mut claims: Vec<Key> = Vec::with_capacity(versions.len());
+    for named in versions {
+        if let Some(claim) = state.holding(&named.name, &named.version) {
+            if claims.contains(&claim.key()) {
+                return Err(format!(
+                    "an accept names each claim one time: it names two versions of {}",
+                    named.name
+                ));
+            }
+            claims.push(claim.key());
+        }
+        verdicts.push(
+            check_accept(state, &named.name, &named.version, accepter, rules)
+                .map_err(|why| naming(&named.name, &named.version, why))?,
+        );
+    }
+    whole("accept", "accepted", versions, &verdicts)
+}
+
+/// The judge's own check of an accept of `versions` by the person
+/// `accepter`, under the rules this boom writes, before the key signs it:
+/// its form and its act, the person's signature aside. A view asks it of
+/// a batch before it gives the batch's command, so that it gives only a
+/// command that the accept takes (persons-acts, "boom accept
+/// --waiting"). Answers why the judge refuses it.
+pub fn check_accepted(
+    state: &State,
+    accepter: &str,
+    versions: &[crate::entry::Named],
+) -> Result<Verdict, String> {
+    let act = Act::Accepted {
+        versions: versions.to_vec(),
+    };
+    check_form(&act)?;
+    check_accepts(state, accepter, versions, RULES)
 }
 
 /// The supersessions of one accept: no version it names supersedes a

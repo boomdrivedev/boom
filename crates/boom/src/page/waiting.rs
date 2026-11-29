@@ -143,13 +143,30 @@ fn batch_html(
         None => {
             let _ = writeln!(
                 html,
-                "<p class=\"unheld\">Boom refuses this accept: {}. Its author proposes a new version that names the current ones.</p>",
-                escape(&batch::closed_words(&batch.takes.closed))
+                "<p class=\"unheld\">Boom refuses this accept: {}.</p>",
+                escape(batch.refusal.as_deref().unwrap_or_default())
             );
         }
     }
     html.push_str("</section>\n");
     Ok(html)
+}
+
+/// Each batch that Boom takes alone and that one command leaves out, as
+/// the judge refuses it with the batches before it; a batch that Boom
+/// refuses alone says so in its own section.
+fn left_out_html(left_out: &[(&Batch, String)]) -> String {
+    let mut html = String::new();
+    for (batch, why) in left_out.iter().filter(|(batch, _)| !batch.refused()) {
+        let _ = write!(
+            html,
+            "<p class=\"unheld\">Left out of this sign: the {} <code>{}</code>, as Boom refuses it with the batches before it: {}. Accept it in a sign of its own.</p>",
+            batch.shape.as_str(),
+            escape(&batch.head.target()),
+            escape(why)
+        );
+    }
+    html
 }
 
 /// The sidebar: each batch, with the number of versions it takes.
@@ -192,7 +209,8 @@ pub fn waiting_page(
     fields: &[(String, String)],
     context: &Context,
 ) -> Result<String, Failure> {
-    let batches = batch::waiting(conn)?;
+    let waiting = batch::waiting(conn, context.signing.person())?;
+    let batches = &waiting.batches;
     let wanted: Vec<&str> = fields
         .iter()
         .filter(|(name, _)| name == PICK)
@@ -202,21 +220,15 @@ pub fn waiting_page(
         .iter()
         .filter(|batch| !batch.refused() && wanted.contains(&anchor(batch).as_str()))
         .collect();
+    let together = waiting.together(picked.iter().copied());
+    let every = waiting.together(batches);
     let (entry, _) = store::head_entry(conn)?;
     let base = &context.base;
     let mut main = String::from("<h1>Waiting on you</h1>\n");
     if batches.is_empty() {
         main.push_str("<p>Nothing waits on you: no version is proposed.</p>\n");
     } else {
-        let mut versions: Vec<(String, String)> = Vec::new();
-        for batch in batches.iter().filter(|batch| !batch.refused()) {
-            for named in &batch.takes.versions {
-                let pair = (named.name.clone(), named.version.clone());
-                if !versions.contains(&pair) {
-                    versions.push(pair);
-                }
-            }
-        }
+        let versions = every.versions();
         let _ = writeln!(
             main,
             "<p class=\"hint\">{} {}, {} {}. Each batch is one command, which your key signs one time. Nothing here binds work until you accept it.</p>",
@@ -227,37 +239,41 @@ pub fn waiting_page(
         );
         main.push_str("<div class=\"how\"><p>Boom computes each batch from the log's links, and no agent makes one:</p><ul><li>a narrative: it and the proposed versions it includes</li><li>a revision: the proposed versions that name one cause, and the cause</li><li>a ruling: one proposed version that no waiting narrative includes and that names no cause</li></ul></div>\n");
         main.push_str(&signing_html(context));
-        if let Some(command) = batch::accept_command(picked.iter().copied(), &context.signing) {
-            let _ = writeln!(
-                main,
-                "<div class=\"total yours\" id=\"picked\"><p>The {} you picked, in one sign:</p><pre class=\"command\">{}</pre></div>",
-                if picked.len() == 1 {
-                    "1 batch".to_owned()
-                } else {
-                    format!("{} batches", picked.len())
-                },
-                escape(&command)
-            );
-        }
         if let Some(command) =
-            batch::accept_command(&batches, &context.signing).filter(|_| batches.len() > 1)
+            batch::accept_command(together.taken.iter().copied(), &context.signing)
         {
             let _ = writeln!(
                 main,
-                "<div class=\"total\"><p>Each batch that Boom does not refuse, the {}, in one sign:</p><pre class=\"command\">{}</pre><p>Boom lists each version before the key signs, and <code>boom accept --waiting</code> lists the batches.</p></div>",
+                "<div class=\"total yours\" id=\"picked\"><p>The {} you picked, in one sign:</p><pre class=\"command\">{}</pre>{}</div>",
+                if together.taken.len() == 1 {
+                    "1 batch".to_owned()
+                } else {
+                    format!("{} batches", together.taken.len())
+                },
+                escape(&command),
+                left_out_html(&together.left_out)
+            );
+        }
+        if let Some(command) = batch::accept_command(every.taken.iter().copied(), &context.signing)
+            .filter(|_| batches.len() > 1)
+        {
+            let _ = writeln!(
+                main,
+                "<div class=\"total\"><p>Each batch that Boom does not refuse, the {}, in one sign:</p><pre class=\"command\">{}</pre>{}<p>Boom lists each version before the key signs, and <code>boom accept --waiting</code> lists the batches.</p></div>",
                 if versions.len() == 1 {
                     "1 version".to_owned()
                 } else {
                     format!("{} versions", versions.len())
                 },
-                escape(&command)
+                escape(&command),
+                left_out_html(&every.left_out)
             );
         }
         let _ = writeln!(
             main,
             "<form id=\"{PICK}\" class=\"pick\" method=\"get\" action=\"{base}/waiting#picked\"><p>Pick the batches to accept below, then <button type=\"submit\">Give one command for the batches I pick</button></p></form>"
         );
-        for batch in &batches {
+        for batch in batches {
             let picked = picked.iter().any(|one| std::ptr::eq(*one, batch));
             main.push_str(&batch_html(conn, batch, context, picked)?);
         }
@@ -271,7 +287,7 @@ pub fn waiting_page(
         entry,
         base,
         view: Some(WAITING),
-        side: (!batches.is_empty()).then(|| side(&batches)),
+        side: (!batches.is_empty()).then(|| side(batches)),
         query: "",
         waiting: batches.len(),
     };
