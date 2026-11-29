@@ -35,7 +35,7 @@ rules:
     - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
   design:
     - "Cite by name the claims in Boom that this design relies on. Where the design departs from a claim, name the claim and say why. A rule or decision that the design makes is proposed to Boom as a claim."
-    - "Where the design reaches the control plane, it goes through the one control-plane interface and names the implementation that serves it (core.2)."
+    - "Where the design reaches the control plane, it goes through the one control-plane interface and names the implementation that serves it (`the-control-plane-is-reached-through-one-interface`)."
   tasks:
     - "Each task says what must be true and names the moon task that proves it, run as `devenv shell -- moon run <project>:<task>`. No task is a step done by hand, a deploy or work after the landing."
     - "A task that adds a crate adds it to the cargo workspace's `members` and as a moon project of its own in .moon/workspace.yml, with its language declared and check-fast tasks for format, lint, type check and test, one task per check, each declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (`each-part-is-a-moon-project`, `one-task-per-check`)."
