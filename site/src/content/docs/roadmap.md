@@ -3,9 +3,8 @@ title: Roadmap and open questions
 description: Where boom stands, what its design has settled, what it leans toward and proposes, and the questions it has yet to settle.
 ---
 
-boom is designed and not built. Its repository holds its rules,
-`docs/architecture/core.md`, its first decision record, and a binary
-that prints its version:
+boom is designed and not built. Its rules and decisions are claims in
+Boom, and its repository holds a binary that prints its version:
 
 ```console
 $ boom --version
@@ -19,7 +18,7 @@ page sorts it by how settled each part is.
 
 - boom is a repository of its own, open source under MIT, written in
   Rust, and its binary is `boom`
-  ([record 0001](https://github.com/agentplot/boom/blob/main/docs/adr/0001-boom-is-an-open-source-repository-of-its-own-and-its-binary-is-boom.md)).
+  (`boom-is-an-open-source-repository-of-its-own-and-its-binary-is-boom`).
 - A record's status is read from its events, and an event is appended,
   never changed or removed (core.1).
 - Every view is computed from the ledger and never stored as the truth
