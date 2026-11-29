@@ -480,8 +480,6 @@ tag.
 | `flake.nix`, `nix/` | boom's flake, giving `boom` and `boom-claude-plugin` at one version, and its offline checks |
 | `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
-| `docs/architecture/core.md` | the rules every change keeps |
-| `docs/adr/` | the decisions behind them, one MADR record each |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
 
 ```sh
