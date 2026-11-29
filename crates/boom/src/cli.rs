@@ -2622,8 +2622,8 @@ fn accept_takes(
     }
     if !closed.is_empty() {
         return Err(Failure::refused(format!(
-            "boom refuses the accept: {}; its author proposes a new version that names the current one",
-            batch::closed_words(&closed)
+            "boom refuses the accept: {}",
+            batch::closed_refusal(&closed)
         )));
     }
     Ok(entry)
@@ -2720,13 +2720,16 @@ fn accept_versions(
         }
         signer.tell(&told);
         let signature = signer.sign(signed.as_bytes())?;
-        store
-            .append_all(&[Append {
-                signed: &signed,
-                signature: Some(&signature),
-                blobs: &[],
-            }])?
-            .1
+        store.append_all(&[Append {
+            signed: &signed,
+            signature: Some(&signature),
+            blobs: &[],
+        }])?;
+        // The state that the append answers holds only the claims of the
+        // versions that its entry takes. A version named that was
+        // accepted already, such as a cause, is of another claim, so the
+        // answer reads each claim named.
+        store.state_for(&scope)?
     };
     let mut accepted = Vec::with_capacity(versions.len());
     let mut words = String::new();
@@ -2793,7 +2796,8 @@ fn accepted_answer(
     }
 }
 
-/// A batch as `boom accept --waiting` gives it.
+/// A batch as `boom accept --waiting` gives it: with its command, or
+/// why Boom refuses it.
 fn batch_json(batch: &batch::Batch, signing: &settings::Signing) -> Value {
     let named = |list: &[batch::Named]| {
         list.iter()
@@ -2817,14 +2821,31 @@ fn batch_json(batch: &batch::Batch, signing: &settings::Signing) -> Value {
         "proposer": batch.proposer,
         "repositories": batch.repositories,
         "command": batch.command(signing),
+        "refused": batch.refusal,
         "versions": named(&batch.takes.versions),
         "accepted": named(&batch.takes.accepted),
         "closed": named(&batch.takes.closed),
     })
 }
 
+/// Each batch that one accept leaves out, as `boom accept --waiting`
+/// gives it, with why Boom refuses it there.
+fn left_out_json(together: &batch::Together<'_>, signing: &settings::Signing) -> Value {
+    Value::Array(
+        together
+            .left_out
+            .iter()
+            .map(|(batch, why)| {
+                let mut json = batch_json(batch, signing);
+                json["refused"] = json!(why);
+                json
+            })
+            .collect(),
+    )
+}
+
 /// A batch in words: its shape and head, its title, its counts, and its
-/// command or what refuses it.
+/// command or why Boom refuses it, in the judge's own words.
 fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
     let mut words = format!(
         "{} {}: {}\n  {}\n",
@@ -2833,19 +2854,19 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
         batch.title,
         batch.counts()
     );
-    match batch.command(signing) {
-        Some(command) => words.push_str(&format!("  {command}\n")),
-        None => words.push_str(&format!(
-            "  refused: {}; its author proposes a new version\n",
-            batch::closed_words(&batch.takes.closed)
-        )),
+    match (batch.command(signing), &batch.refusal) {
+        (Some(command), _) => words.push_str(&format!("  {command}\n")),
+        (None, Some(why)) => words.push_str(&format!("  refused: {why}\n")),
+        (None, None) => {}
     }
     words
 }
 
-/// `boom accept --waiting`: each batch that waits on a person, and with
-/// `key`, each batch that Boom does not refuse, accepted in one entry
-/// (persons-acts, "boom accept --waiting").
+/// `boom accept --waiting`: each batch that waits on a person, each
+/// judged as the accept of the person would be, and with `key`, each
+/// batch that one accept takes, accepted in one entry (persons-acts,
+/// "boom accept --waiting"). A batch that Boom refuses gets no command,
+/// and the command for every batch leaves it out.
 fn accept_waiting(
     path: &Path,
     key: Option<&Key>,
@@ -2853,23 +2874,33 @@ fn accept_waiting(
     env: &Env,
 ) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
-    let batches = store.read(batch::waiting)?;
-    let signing = settings::signing(env, &store.state_for(&Scope::default())?);
-    let mut versions: Vec<(String, String)> = Vec::new();
-    for batch in batches.iter().filter(|batch| !batch.refused()) {
-        for named in &batch.takes.versions {
-            let pair = (named.name.clone(), named.version.clone());
-            if !versions.contains(&pair) {
-                versions.push(pair);
-            }
+    let state = store.state_for(&Scope::default())?;
+    let signing = settings::signing(env, &state);
+    // The person whose accept the batches are judged as: the key's, else
+    // the one whose key Boom's settings name.
+    let accepter = match key {
+        Some(key) => {
+            let signer = keys.signer(key)?;
+            state
+                .person_by_key(signer.public_key())
+                .map(|person| person.name.clone())
         }
-    }
-    let listed: Vec<Value> = batches
-        .iter()
-        .map(|batch| batch_json(batch, &signing))
+        None => signing.person().map(str::to_owned),
+    };
+    let waiting = store.read(|conn| batch::waiting(conn, accepter.as_deref()))?;
+    let batches = &waiting.batches;
+    let every = waiting.together(batches);
+    let versions: Vec<(String, String)> = every
+        .versions()
+        .into_iter()
+        .map(|named| (named.name.clone(), named.version.clone()))
         .collect();
-    let every = batch::accept_command(&batches, &signing);
+    let command = batch::accept_command(every.taken.iter().copied(), &signing);
     let Some(key) = key else {
+        let listed: Vec<Value> = batches
+            .iter()
+            .map(|batch| batch_json(batch, &signing))
+            .collect();
         let mut words = if batches.is_empty() {
             "Nothing waits on a person.\n".to_owned()
         } else {
@@ -2879,12 +2910,20 @@ fn accept_waiting(
                 plural(versions.len(), "version", "versions"),
             )
         };
-        if let Some(every) = &every {
+        if let Some(command) = &command {
             words.push_str(&format!(
-                "Each one that Boom does not refuse, in one sign: {every}\n"
+                "Each one that Boom does not refuse, in one sign: {command}\n"
             ));
         }
-        for batch in &batches {
+        // A batch that Boom takes alone, and refuses with those before it.
+        for (batch, why) in every.left_out.iter().filter(|(batch, _)| !batch.refused()) {
+            words.push_str(&format!(
+                "  left out of it: {} {}: {why}\n",
+                batch.shape.as_str(),
+                batch.head.target()
+            ));
+        }
+        for batch in batches {
             words.push_str(&batch_words(batch, &signing));
         }
         return Ok(Answer {
@@ -2892,12 +2931,12 @@ fn accept_waiting(
                 "format": "boom-waiting/1",
                 "batches": listed,
                 "versions": versions.len(),
-                "command": every,
+                "command": command,
+                "left_out": left_out_json(&every, &signing),
             }),
             words,
         });
     };
-    let left_out: Vec<&batch::Batch> = batches.iter().filter(|batch| batch.refused()).collect();
     let (accepted, mut words) = if versions.is_empty() {
         (
             Vec::new(),
@@ -2907,24 +2946,15 @@ fn accept_waiting(
         let mut store = Store::open(path)?;
         accept_versions(&mut store, &versions, key, keys, env)?
     };
-    for batch in &left_out {
+    for (batch, why) in &every.left_out {
         words.push_str(&format!(
-            "left out: {} {}: {}\n",
+            "left out: {} {}: {why}\n",
             batch.shape.as_str(),
-            batch.head.target(),
-            batch::closed_words(&batch.takes.closed)
+            batch.head.target()
         ));
     }
     let mut more = serde_json::Map::new();
-    more.insert(
-        "left_out".into(),
-        Value::Array(
-            left_out
-                .iter()
-                .map(|batch| batch_json(batch, &signing))
-                .collect(),
-        ),
-    );
+    more.insert("left_out".into(), left_out_json(&every, &signing));
     Ok(accepted_answer(accepted, words, more))
 }
 

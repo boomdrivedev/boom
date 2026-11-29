@@ -3,15 +3,17 @@
 //! revision with its cause, and each other proposed version alone, a
 //! ruling. Each batch is one command that a person's key signs one time
 //! (narrative-page, "The batches that wait on a person";
-//! `views-computed-from-the-ledger`).
+//! `views-computed-from-the-ledger`). The judge's own check of an accept
+//! judges each batch, and one command of several batches, before a view
+//! gives it: a view gives only a command that the accept takes.
 
 use std::collections::BTreeSet;
 
 use rusqlite::Connection;
 
 use crate::claim::Kind;
-use crate::entry::Actor;
-use crate::judge::{State, Status, Version};
+use crate::entry::{self, Actor};
+use crate::judge::{self, State, Status, Version};
 use crate::settings::Signing;
 use crate::store::{self, Scope};
 use crate::Failure;
@@ -124,6 +126,80 @@ pub fn closed_words(closed: &[Named]) -> String {
         .join(", ")
 }
 
+/// Why Boom refuses an accept that takes the closed versions `closed`,
+/// as `boom accept` says it.
+pub fn closed_refusal(closed: &[Named]) -> String {
+    format!(
+        "{}; its author proposes a new version that names the current one",
+        closed_words(closed)
+    )
+}
+
+/// Why Boom refuses one accept of `versions` by the person `accepter`, in
+/// the judge's own words; none where the judge takes it.
+fn judged(state: &State, accepter: &str, versions: &[&Named]) -> Option<String> {
+    if versions.is_empty() {
+        return None;
+    }
+    let named: Vec<entry::Named> = versions
+        .iter()
+        .map(|named| entry::Named {
+            name: named.name.clone(),
+            version: named.version.clone(),
+        })
+        .collect();
+    judge::check_accepted(state, accepter, &named).err()
+}
+
+/// Why Boom refuses the accept of `takes` by the person `accepter`: a
+/// closed version that it takes, as `boom accept` names it, or the
+/// judge's own words on the versions that its entry takes; none where
+/// Boom takes it. `state` holds each claim of `takes` and each claim that
+/// one of its versions supersedes.
+pub fn refusal(state: &State, accepter: &str, takes: &Takes) -> Option<String> {
+    if !takes.closed.is_empty() {
+        return Some(closed_refusal(&takes.closed));
+    }
+    judged(state, accepter, &takes.versions.iter().collect::<Vec<_>>())
+}
+
+/// Why Boom refuses the accept of `takes` by the person `accepter`, read
+/// from the views on `conn`: [`refusal`], with each claim the judge
+/// reads.
+pub fn refusal_on(
+    conn: &Connection,
+    accepter: &str,
+    takes: &Takes,
+) -> Result<Option<String>, Failure> {
+    let names: BTreeSet<String> = takes
+        .versions
+        .iter()
+        .chain(&takes.accepted)
+        .chain(&takes.closed)
+        .map(|named| named.name.clone())
+        .collect();
+    let first = store::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
+    let state = store::load_state_for(
+        conn,
+        &Scope::names(names.into_iter().chain(superseded(&first))),
+    )?;
+    Ok(refusal(&state, accepter, takes))
+}
+
+/// The name of each claim that a proposed version of `state` supersedes,
+/// which the judge reads to judge its accept.
+fn superseded(state: &State) -> Vec<String> {
+    state
+        .claims
+        .values()
+        .flat_map(|claim| &claim.versions)
+        .filter(|version| version.status == Status::Proposed)
+        .filter_map(|version| version.proposal.supersedes.as_ref())
+        .filter_map(|supersession| supersession.claim.split_once('@'))
+        .map(|(name, _)| name.to_owned())
+        .collect()
+}
+
 /// The version `name@version` of `state`, where it holds it.
 fn found<'a>(state: &'a State, name: &str, version: &str) -> Option<&'a Version> {
     state
@@ -192,12 +268,15 @@ pub struct Batch {
     pub takes: Takes,
     /// The entry that proposed the oldest version it takes: its order.
     pub since: u64,
+    /// Why Boom refuses its accept, where it does: a closed version that
+    /// it takes, or the judge's own words on its entry.
+    pub refusal: Option<String>,
 }
 
 impl Batch {
-    /// Whether Boom refuses its accept: a closed version that it takes.
+    /// Whether Boom refuses its accept.
     pub fn refused(&self) -> bool {
-        !self.takes.closed.is_empty()
+        self.refusal.is_some()
     }
 
     /// The command that accepts it, where Boom does not refuse it, naming
@@ -254,17 +333,91 @@ fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// What waits on a person: each batch, the oldest first, with the part of
+/// the views that the judge reads to judge one accept of several of them.
+#[derive(Debug, Clone)]
+pub struct Waiting {
+    /// Each batch, the oldest first.
+    pub batches: Vec<Batch>,
+    /// The part of the views the batches read.
+    state: State,
+    /// The person whose accept the judge judges; none where boom knows
+    /// none.
+    accepter: String,
+}
+
+/// Of the batches that one command names, those its accept takes and
+/// those it leaves out.
+#[derive(Debug, Clone, Default)]
+pub struct Together<'a> {
+    /// Each batch the accept takes, in the order given.
+    pub taken: Vec<&'a Batch>,
+    /// Each batch it leaves out, with why Boom refuses it: alone, or with
+    /// the batches taken before it.
+    pub left_out: Vec<(&'a Batch, String)>,
+}
+
+impl Together<'_> {
+    /// Each version that the accept of the batches taken signs, each one
+    /// time, in their order.
+    pub fn versions(&self) -> Vec<&Named> {
+        let mut versions: Vec<&Named> = Vec::new();
+        for named in self.taken.iter().flat_map(|batch| &batch.takes.versions) {
+            if !versions.contains(&named) {
+                versions.push(named);
+            }
+        }
+        versions
+    }
+}
+
+impl Waiting {
+    /// Of `picked`, in their order, the batches that one accept takes
+    /// together: each that Boom does not refuse alone, judged with those
+    /// taken before it, as the judge judges the one entry that the accept
+    /// signs. A batch whose versions the judge refuses with those before
+    /// it is left out with the judge's words, such as a second version of
+    /// a claim that a batch before it takes (persons-acts, "One accept
+    /// takes several batches").
+    pub fn together<'a>(&self, picked: impl IntoIterator<Item = &'a Batch>) -> Together<'a> {
+        let mut together = Together::default();
+        for batch in picked {
+            if let Some(why) = &batch.refusal {
+                together.left_out.push((batch, why.clone()));
+                continue;
+            }
+            let mut versions = together.versions();
+            for named in &batch.takes.versions {
+                if !versions.contains(&named) {
+                    versions.push(named);
+                }
+            }
+            match judged(&self.state, &self.accepter, &versions) {
+                Some(why) => together.left_out.push((batch, why)),
+                None => together.taken.push(batch),
+            }
+        }
+        together
+    }
+}
+
 /// Each batch that waits on a person, computed from the views on `conn`,
-/// the oldest first. Only the proposed versions, and the claims they
-/// include or name as their cause, are read.
-pub fn waiting(conn: &Connection) -> Result<Vec<Batch>, Failure> {
+/// the oldest first, each judged as the accept of `accepter` would be,
+/// where boom knows the person. Only the proposed versions, and the
+/// claims they include, name as their cause or supersede, are read.
+pub fn waiting(conn: &Connection, accepter: Option<&str>) -> Result<Waiting, Failure> {
     let state = waiting_state(conn)?;
-    Ok(batches(&state))
+    let accepter = accepter.unwrap_or_default().to_owned();
+    Ok(Waiting {
+        batches: batches(&state, &accepter),
+        state,
+        accepter,
+    })
 }
 
 /// The part of the views the batches read: each claim with a proposed
-/// version, and each claim that one of them includes or names as its
-/// cause.
+/// version, and each claim that one of them includes, names as its cause
+/// or supersedes.
 fn waiting_state(conn: &Connection) -> Result<State, Failure> {
     let names = store::proposed_names(conn)?;
     let first = store::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
@@ -286,11 +439,13 @@ fn waiting_state(conn: &Connection) -> Result<State, Failure> {
             );
         }
     }
+    more.extend(superseded(&first));
     store::load_state_for(conn, &Scope::names(more))
 }
 
-/// The batches of `state`, the oldest first.
-pub fn batches(state: &State) -> Vec<Batch> {
+/// The batches of `state`, the oldest first, each judged as the accept of
+/// the person `accepter` would be.
+pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
     let proposed: Vec<(&str, &Version)> = state
         .claims
         .values()
@@ -317,6 +472,7 @@ pub fn batches(state: &State) -> Vec<Batch> {
             title: version.proposal.statement.clone(),
             proposer: version.proposer.clone(),
             repositories: version.repositories.clone(),
+            refusal: refusal(state, accepter, &takes),
             takes,
             since,
         }

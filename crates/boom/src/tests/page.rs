@@ -2344,6 +2344,47 @@ fn a_narrative_batch_refused() {
 }
 
 #[test]
+fn a_narrative_on_a_base_no_longer_accepted() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let first = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    place.accepted(NAME, &first, &chuck);
+    let amending = |body: &str| {
+        version(&place.narrative(
+            NAME,
+            TITLE,
+            &format!("{NARRATIVE}\n{body}\n"),
+            &["--amends", &first],
+        ))
+    };
+    let one = amending("Boom keeps each claim.");
+    let two = amending("Boom keeps every claim.");
+    place.accepted(NAME, &two, &chuck);
+    let why = format!(
+        "{NAME}@{two} is accepted, and {NAME}@{one} builds on {NAME}@{first}: propose its words again amending {two}"
+    );
+    let html = after_body(&html(&place, NAME, Some(&one), Some("chuck")));
+    assert!(
+        html.contains(&format!("Boom refuses its accept: {why}.")),
+        "{html}"
+    );
+    assert!(
+        !html.contains(&format!("boom accept {NAME}@{one}")),
+        "{html}"
+    );
+    let page = served(&place, &[]);
+    let html = page.at("waiting").body;
+    assert!(
+        html.contains(&format!("Boom refuses this accept: {why}.")),
+        "{html}"
+    );
+    assert!(
+        !html.contains(&format!("boom accept {NAME}@{one}")),
+        "{html}"
+    );
+}
+
+#[test]
 fn nothing_waits_on_the_page() {
     let place = Place::new();
     place.made_by("chuck");

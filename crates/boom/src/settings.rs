@@ -127,6 +127,14 @@ impl Signing {
             Signing::Settings { .. } => "",
         }
     }
+
+    /// The person whose key Boom's settings name; none with `--key`.
+    pub fn person(&self) -> Option<&str> {
+        match self {
+            Signing::Given => None,
+            Signing::Settings { person } => Some(person),
+        }
+    }
 }
 
 /// How the commands that a person runs here name their key: with none

@@ -382,7 +382,7 @@ pub const VIEWS: &[View] = &[WAITING, BOOK, RULES, DECISIONS, TERMS, CLAIMS];
 
 /// The number of batches that wait on a person, which the bar gives.
 fn waiting_count(conn: &rusqlite::Connection) -> Result<usize, Failure> {
-    Ok(crate::batch::waiting(conn)?.len())
+    Ok(crate::batch::waiting(conn, None)?.batches.len())
 }
 
 /// What the shell of a page holds besides its `<main>`.
@@ -791,8 +791,18 @@ pub fn narrative_page(
         // (narrative-page, "A narrative's page lists what its accept
         // takes").
         let takes = crate::batch::of_narrative(&state, name, shown);
+        // The judge's own check, as the accept of the person would be
+        // judged: the page gives only a command that the accept takes.
+        let refusal =
+            crate::batch::refusal_on(conn, context.signing.person().unwrap_or_default(), &takes)?;
         main.push_str("<h2>To accept</h2>\n");
-        if takes.closed.is_empty() {
+        if let Some(why) = refusal {
+            let _ = writeln!(
+                main,
+                "<p class=\"unheld\">Boom refuses its accept: {}.</p>",
+                escape(&why)
+            );
+        } else {
             let _ = writeln!(
                 main,
                 "<p class=\"hint\">In your terminal, with your key:</p>\n<pre>{}</pre>\n<p class=\"hint\">This accept takes {} in one entry:</p>\n<ul class=\"edges takes\">",
@@ -812,12 +822,6 @@ pub fn narrative_page(
                 );
             }
             main.push_str("</ul>\n");
-        } else {
-            let _ = writeln!(
-                main,
-                "<p class=\"unheld\">Boom refuses its accept: {}. Its author proposes a new version that names the current ones.</p>",
-                escape(&crate::batch::closed_words(&takes.closed))
-            );
         }
     }
     let (_, book) = book_of(conn, None)?;
