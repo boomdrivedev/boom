@@ -76,11 +76,13 @@ that names an old word on purpose holds `boom: allow <old word>`.
 `boom mcp` serves an agent's program the commands it may run,
 `propose`, `show`, `log`, `query`, `search` and the imports, as MCP
 tools, and none a person must sign: no tool accepts, rejects or
-registers, and the server holds no key (record 0011). boom is released
-by version: each landing on main with a new version is tagged
-`v<x.y.z>` on a release commit off main that writes the version, and
-boom's flake gives boom and its plugin from that tag at one version
-(record 0010, core.8).
+registers, and the server holds no key
+(`boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign`).
+boom is released by version: each landing on main with a new version is
+tagged `v<x.y.z>` on a release commit off main that writes the version,
+and boom's flake gives boom and its plugin from that tag at one version
+(`a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version`,
+`a-release-tags-a-release-commit-off-main`).
 A narrative is a claim of the kind `narrative`: a title and a body of
 Markdown, kept by its fingerprint, that includes claims with
 `--includes`, each at the version it meant. A person accepts it with
@@ -126,10 +128,11 @@ context map, and `boom check` are not built yet.
 
 **The family.** This tool works with the others of the Boomdrive
 family: sluice (the merge queue), flume (places and their agents),
-Boomdrive (the runner), timber, weir and boom. Each tool's statement is
-in agentplot/blueprints, `design/<tool>/requirements.md`. Before
-designing or fixing a behavior here, look at how the related tools do
-the same thing, in their code and their statements: readiness,
+Boomdrive (the runner), timber, weir and boom. Each tool's claims are
+in Boom, `boom query --repository <tool>`, and its statement is in
+agentplot/blueprints, `design/<tool>/requirements.md`. Before designing
+or fixing a behavior here, look at how the related tools do the same
+thing, in their code, their claims and their statements: readiness,
 configuration, credentials, retries, what a place is. Where two tools do
 one thing, reconcile them into one design with one owner the others call
 or cite, and say so in the design. Never fix one tool alone when the
@@ -142,15 +145,21 @@ the spec reconciles. This holds for a fix or a chore too. Where the
 work changes a requirement, it carries that change in the same branch.
 Never edit a spec file directly.
 
-## Rules
+## Rules and decisions
 
-The rules are in `docs/architecture/`: `core.md` binds wherever a change
-is made, and an area page, when one exists, binds the paths its
-frontmatter names. The decisions behind them are `docs/adr/`, one MADR
-record each. A design or a commit that relies on a rule cites its id;
-one that departs from a rule says which and why. A rule is sent to
-`core.md` or its area page with an id, the next free number in its area,
-amended in the same commit as the decision that changes it.
+boom's rules and decisions are claims in Boom, and nowhere else. This
+repository keeps no decision records and no rule pages. Before you
+change a file, read the claims that bind it:
+`boom query --path boom:<file>`. `boom query --repository boom` gives
+every claim that stands for boom, and `boom search <words>` finds a
+claim by its words. Only an accepted version binds work.
+
+A design or a commit that relies on a claim names it. One that departs
+from a claim names it and says why. Propose each new rule or decision
+to Boom as a claim, with `boom propose`, naming its provenance. A change
+to a rule or a decision is a new version of the claim that covers it,
+which amends the version that it replaces. The claim stays proposed
+until a person accepts it in Boom.
 
 ## Checks
 
@@ -174,12 +183,10 @@ runs the full gate one time for each submission. Do not run
 unit test, is fine to run directly. `devenv shell -- moon run :#check-fast` runs the fast
 layer. `devenv shell -- prose` runs Vale over the pages and the README
 for their writers; no task or workflow runs it, and none reads a
-Markdown file for its words (core.5; record 0002).
+Markdown file for its words (`no-task-reads-markdown`).
 
 ## Commits
 
 Stage by pathspec and commit the paths you wrote: `git add <paths>`, then
 `git commit -m "<subject>" -- <paths>`. Never `-a`, never `add .`.
 Conventional Commits subjects, scope the part of the tree touched.
-
-@docs/architecture/core.md
