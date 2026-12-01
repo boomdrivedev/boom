@@ -1,6 +1,7 @@
 //! `boom mcp` through the binary: it answers each request while its
-//! input stays open (agent-tools; record 0011). The other tests of the
-//! server run in the crate, in src/tests/mcp.rs.
+//! input stays open (agent-tools;
+//! boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
+//! The other tests of the server run in the crate, in src/tests/mcp.rs.
 
 use super::support;
 

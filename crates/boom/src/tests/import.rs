@@ -2,7 +2,7 @@
 //! its file, proposed in its own words with what its agent drafts, held
 //! to one name and one number, read once, and accepted together
 //! (record-import). Every file a test imports is written by the test,
-//! from a string here, into its own folder (core.5; design 10).
+//! from a string here, into its own folder (no-task-reads-markdown).
 
 use super::support;
 
