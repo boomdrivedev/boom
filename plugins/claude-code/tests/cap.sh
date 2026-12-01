@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# A stop whose reason has more than 10,000 characters, given by the
-# plugin's PreToolUse hook to the pinned Claude Code (session-context;
-# design 3). Claude Code caps the text of a hook at 10,000 characters for
-# additionalContext, systemMessage and plain standard output. Its docs do
-# not say whether it caps permissionDecisionReason. This test shows what
-# the agent gets.
+# A stop whose reason has more than 10,000 characters, given by the plugin's
+# PreToolUse hook to the pinned Claude Code (session-context;
+# the-first-edit-in-a-context-gives-its-rules). Claude Code caps the text of
+# a hook at 10,000 characters for additionalContext, systemMessage and plain
+# standard output. Its docs do not say whether it caps
+# permissionDecisionReason. This test shows what the agent gets.
 #
 # Claude Code runs in print mode with the plugin from this tree. Its
-# Messages API is tests/api.mjs on 127.0.0.1, so no request leaves the
-# host. The API asks for one Write. A `boom` of the script's own stops the
-# Write with a reason of 15,000 characters. The test passes where the
-# tool_result of the next request holds the whole reason, and the file is
-# not written. The home is a scratch folder, and the variables of Claude
-# Code and Anthropic are unset, as plugins/claude.sh does (core.3). Each
-# case that fails prints `claude-code: cap: <what>`.
+# Messages API is tests/api.mjs on 127.0.0.1, so no request leaves the host.
+# The API asks for one Write. A `boom` of the script's own stops the Write
+# with a reason of 15,000 characters. The test passes where the tool_result
+# of the next request holds the whole reason, and the file is not written.
+# The home is a scratch folder, and the variables of Claude Code and
+# Anthropic are unset, as plugins/claude.sh does
+# (no-credential-in-the-repository). Each case that fails prints
+# `claude-code: cap: <what>`.
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
