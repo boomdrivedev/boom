@@ -9,7 +9,9 @@
 # (.github/workflows/release.yml). It writes every file or none: a file it
 # finds no version in is refused, naming it, before any file is moved.
 # root:versions holds each file to 0.0.0, and runs this on a scratch copy
-# of them (check-versions.sh). Record 0010, design 2; rule core.8.
+# of them (check-versions.sh;
+# a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# main-names-version-0-0-0).
 #
 # sluice's set-version.sh at boomdrivedev/sluice b6c30e78, for boom: its
 # files are boom's three, and the herdr manifest's program is dropped.

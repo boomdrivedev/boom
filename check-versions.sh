@@ -3,12 +3,14 @@
 # workspace's, which the crate takes: the files `set-version.sh --files`
 # lists, Cargo.lock's entry for boom among them. main names no release,
 # and a release's tag names a release commit in which set-version.sh wrote
-# the release's (record 0010, design 2; rule core.8). So a release's
-# plugin carries the release's version, which Claude Code reads, and never
-# drifts from its binary's. The marketplace names no version for a
-# plugin, which its manifest says once; and every plugin manifest under
-# plugins/ is among the writer's files, so a new plugin's is refused until
-# the writer writes it.
+# the release's
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# main-names-version-0-0-0; a-release-tags-a-release-commit-off-main).
+# So a release's plugin carries the release's version, which Claude Code
+# reads, and never drifts from its binary's. The marketplace names no
+# version for a plugin, which its manifest says once; and every plugin
+# manifest under plugins/ is among the writer's files, so a new plugin's
+# is refused until the writer writes it.
 #
 # And set-version.sh, which the release job runs on the landing it
 # releases, run on a scratch copy of those files with a version no release
