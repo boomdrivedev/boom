@@ -9,7 +9,8 @@ use ssh_key::{Algorithm, HashAlg, PublicKey, SshSig};
 use crate::Failure;
 
 /// The two key types boom registers: security keys, whose signatures
-/// carry the authenticator's user-presence flag (record 0006).
+/// carry the authenticator's user-presence flag
+/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 pub const TYPES: [&str; 2] = [
     "sk-ssh-ed25519@openssh.com",
     "sk-ecdsa-sha2-nistp256@openssh.com",

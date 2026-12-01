@@ -1,5 +1,5 @@
 //! The command line: its arguments, its answers as words or as one JSON
-//! object, and its exit codes (command-line; design 9).
+//! object, and its exit codes (command-line).
 //!
 //! An answer is printed as words on standard output, or, with `--json`,
 //! as one JSON object naming its format on standard output with every
@@ -712,7 +712,7 @@ struct ImportOptions {
 
 /// The command line's own definition, clap's reading of its commands
 /// and arguments, which `boom mcp`'s tools are read from (agent-tools;
-/// design 3).
+/// boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 pub(crate) fn definition() -> clap::Command {
     Cli::command()
 }
@@ -862,8 +862,10 @@ where
     }
 }
 
-/// `boom mcp` (agent-tools; design 2): refused with `--json`, else
-/// serving the process's standard input and output until its input ends.
+/// `boom mcp` (agent-tools;
+/// boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
+/// refused with `--json`, else serving the process's standard input and
+/// output until its input ends.
 fn mcp(json: bool, store: Option<&Path>, env: &Env) -> Outcome {
     if json {
         return failed(
@@ -2127,7 +2129,8 @@ fn propose(
         .expect("a proposal written is in the state");
     let status = version.status.as_str();
     // What waits on a person is said: the command a person runs to accept
-    // the version, while it is proposed (agent-tools; design 7).
+    // the version, while it is proposed (agent-tools;
+    // boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
     let accept = (status == "proposed").then(|| {
         format!(
             "boom accept {}@{} --key <key>",
@@ -3892,7 +3895,8 @@ fn elaboration_json(origin: &Origin) -> Value {
 }
 
 /// What the entry that proposed a version says of where it came from
-/// and its history (design 5).
+/// and its history
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 fn proposed_with(
     conn: &rusqlite::Connection,
     seq: u64,
@@ -4839,14 +4843,16 @@ fn repo_show(path: &Path, name: Option<&str>) -> Result<Answer, Failure> {
     })
 }
 
-/// The claims that stand for the repository `named`, or else the one the
-/// working folder declares (repository-rules; design 5): taken from the
-/// views, once they are at the log's last entry (record 0008, point 2, as
-/// amended on 2026-11-20), and appending nothing. With `if_declared`,
-/// where none is named or declared, nothing: no store opened, no words,
-/// and `boom-query/1` with no repository (design 10). With `paths`, the
-/// claims for those files of one repository, and the contexts each falls
-/// in (context-claims, "The claims for a path").
+/// The claims that stand for the repository `named`, or else the one
+/// the working folder declares (repository-rules;
+/// an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds):
+/// taken from the views, once they are at the log's last entry, and
+/// appending nothing. With `if_declared`, where none is named or
+/// declared, nothing: no store opened, no words, and `boom-query/1`
+/// with no repository
+/// (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+/// With `paths`, the claims for those files of one repository, and the
+/// contexts each falls in (context-claims, "The claims for a path").
 fn query(
     path: Result<PathBuf, Failure>,
     named: Option<&str>,
@@ -5049,9 +5055,10 @@ fn elaboration_notes(
 
 /// The claims that stand whose words hold every word of `given`, for
 /// the repository `named`, or else the one the working folder declares,
-/// or with `all` every claim (claim-search; designs 1 to 6): taken from
-/// the views, once they are at the log's last entry, searched in memory,
-/// keeping no index and appending nothing.
+/// or with `all` every claim (claim-search;
+/// an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log):
+/// taken from the views, once they are at the log's last entry,
+/// searched in memory, keeping no index and appending nothing.
 fn search(
     path: &Path,
     given: &[String],
@@ -5273,8 +5280,8 @@ fn import(
             act: Act::Proposed {
                 claim: Box::new(record.proposal()),
                 imported: Some(Box::new(record.imported.clone())),
-                // Imported for one repository, it stands for that one
-                // alone (design 7).
+                // Imported for one repository, it stands for that one alone
+                // (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds).
                 attach: Some(Attach {
                     repositories: vec![repository.clone()],
                     contexts: Vec::new(),

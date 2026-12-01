@@ -1,5 +1,6 @@
 //! The store: one SQLite file holding the log, the blobs and the views
-//! (record-store; design 2, 3).
+//! (record-store;
+//! boom-keeps-its-records-in-a-database-on-each-machine-and-the-drive-orders-them-when-attached).
 //!
 //! The log is the truth. A blob is content the log names by its
 //! fingerprint, checked against that name whenever it is read. The
@@ -7,7 +8,7 @@
 //! computed from the log by [`judge::replay`]: each append updates them
 //! in the transaction that appends its entry, and they are rebuilt
 //! before any answer wherever they are missing or were built at an
-//! entry other than the log's last (core.2).
+//! entry other than the log's last (views-computed-from-the-ledger).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -463,11 +464,12 @@ impl Store {
 
     /// Appends `entries`, each with its signature and blob, in one
     /// `IMMEDIATE` transaction: it brings the views to the log's last
-    /// entry, judges each entry against the state the views and the
-    /// entries before it hold, and updates the rows each one touches
-    /// (design 8). A refusal of any rolls the transaction back, so
-    /// nothing is written; a repeat adds nothing. Answers what each
-    /// wrote, in order, and the state after them.
+    /// entry, judges each entry against the state the views and the entries
+    /// before it hold, and updates the rows each one touches
+    /// (boom-keeps-its-records-in-a-database-on-each-machine-and-the-drive-orders-them-when-attached).
+    /// A refusal of any rolls the transaction back, so nothing is written;
+    /// a repeat adds nothing. Answers what each wrote, in order, and the
+    /// state after them.
     pub fn append_all(&mut self, entries: &[Append<'_>]) -> Result<(Vec<Written>, State), Failure> {
         let parsed = entries
             .iter()
@@ -1986,8 +1988,9 @@ pub fn head_entry(conn: &Connection) -> Result<(u64, String), Failure> {
 }
 
 /// The state the views hold, built from `persons`, `claims` and
-/// `versions` with no entry of the log read (design 1). It is the state a
-/// replay of the log up to the views' head builds.
+/// `versions` with no entry of the log read
+/// (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds).
+/// It is the state a replay of the log up to the views' head builds.
 pub fn load_state(conn: &Connection) -> Result<State, Failure> {
     let mut state = load_persons(conn)?;
     load_claims(conn, &mut state, "", [])?;

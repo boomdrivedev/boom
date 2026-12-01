@@ -1,11 +1,12 @@
 //! An entry of the log: its signed part and its place in the chain
-//! (design 4).
+//! (boom-keeps-its-records-in-a-database-on-each-machine-and-the-drive-orders-them-when-attached).
 //!
 //! The signed part is one JSON object, written once from a struct whose
-//! fields are in a fixed order and stored exactly as written, so nothing
-//! depends on writing JSON the same way twice. It holds no number, no
-//! chain and no signature, so a person's signature holds wherever the
-//! entry is ordered (record 0006, point 4).
+//! fields are in a fixed order and stored exactly as written, so
+//! nothing depends on writing JSON the same way twice. It holds no
+//! number, no chain and no signature, so a person's signature holds
+//! wherever the entry is ordered
+//! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 
 use serde::{Deserialize, Serialize};
 
@@ -52,8 +53,10 @@ impl Form {
 }
 
 /// Where an imported version came from: the repository, the file and
-/// what the file said of it (record-import; design 5). It is where a
-/// version came from, not what it says, and no part of its fingerprint.
+/// what the file said of it (record-import;
+/// an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
+/// It is where a version came from, not what it says, and no part of
+/// its fingerprint.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Imported {
@@ -80,8 +83,8 @@ pub struct Imported {
 }
 
 impl Imported {
-    /// The record's source: its repository, its file and its number or
-    /// id (design 7).
+    /// The record's source: its repository, its file and its number or id
+    /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
     pub fn source(&self) -> (&str, &str, Option<&str>) {
         (&self.repository, &self.from, self.legacy.as_deref())
     }
@@ -356,9 +359,11 @@ impl Change {
 }
 
 /// What a proposed version binds, written after its claim and no part
-/// of its fingerprint (claim-attachments; design 1): its repositories and
-/// its contexts, each field written only where it names one, so an entry
-/// written before contexts reads and writes as it did.
+/// of its fingerprint (claim-attachments;
+/// an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds):
+/// its repositories and its contexts, each field written only where it
+/// names one, so an entry written before contexts reads and writes as
+/// it did.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Attach {
@@ -568,9 +573,9 @@ fn one_or_several(
 impl Entry {
     /// The entry's signed part: one JSON object, its fields `format`,
     /// `act`, `at`, `rules` where it is not 0, `actor` and then the act's
-    /// own, in that order, so a signature covers the rule set; a
-    /// proposal's `imported` after its `claim` and its `attach` after
-    /// that, each only where present (design 7).
+    /// own, in that order, so a signature covers the rule set; a proposal's
+    /// `imported` after its `claim` and its `attach` after that, each only
+    /// where present.
     pub fn signed_part(&self) -> String {
         let format = FORMAT.to_owned();
         let act = self.act.name().to_owned();

@@ -1,5 +1,6 @@
 //! The rules that decide whether an entry counts, and the state a
-//! replay of the log builds (design 6).
+//! replay of the log builds
+//! (boom-keeps-its-records-in-a-database-on-each-machine-and-the-drive-orders-them-when-attached).
 //!
 //! One judge, asked before a write signs, again inside the write's
 //! transaction, and for every entry whenever the views are rebuilt, so
@@ -493,12 +494,13 @@ impl State {
 
     /// Each claim that stands with its standing version: for
     /// `Some(repository)`, those whose standing version binds that
-    /// repository, a context named in `contexts`, or the whole system,
-    /// less each term of the whole system that a term of the repository
-    /// stands over; for `None`, every one. In the order invariants,
-    /// decisions, assumptions, terms, contexts, narratives and outlines,
-    /// each kind by name and a term then by its repository (claim-search;
-    /// design 4; term-claims; context-claims; narratives; views).
+    /// repository, a context named in `contexts`, or the whole system, less
+    /// each term of the whole system that a term of the repository stands
+    /// over; for `None`, every one. In the order invariants, decisions,
+    /// assumptions, terms, contexts, narratives and outlines, each kind by
+    /// name and a term then by its repository (claim-search;
+    /// an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log;
+    /// term-claims; context-claims; narratives; views).
     pub fn standing_for(
         &self,
         repository: Option<&str>,
@@ -857,9 +859,11 @@ fn check_versions(act: &str, versions: &[crate::entry::Named], reason: &str) -> 
 }
 
 /// An attachment's form: a repository or a context at least; each
-/// repository kebab case, in ascending order and none twice; each context
-/// `<name>@<version>`, in the order of their names and each name once
-/// (claim-attachments; design 2; context-claims).
+/// repository kebab case, in ascending order and none twice; each
+/// context `<name>@<version>`, in the order of their names and each
+/// name once (claim-attachments;
+/// an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds;
+/// context-claims).
 fn check_attach(attach: Option<&Attach>) -> Result<(), String> {
     let Some(attach) = attach else {
         return Ok(());
@@ -1373,9 +1377,9 @@ fn check_proposal(
 ) -> Result<Verdict, String> {
     let name = &proposal.name;
     if let Some(held) = state.holding(name, &proposal.version) {
-        // The same version under the same attachment is a repeat;
-        // under another, a move, which no proposal makes (record
-        // 0008, point 4).
+        // The same version under the same attachment is a repeat; under
+        // another, a move, which no proposal makes
+        // (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds).
         let version = held
             .version(&proposal.version)
             .expect("the claim holds the version");
@@ -1631,11 +1635,12 @@ fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
 }
 
 /// The rules an imported proposal is held to, after those every
-/// proposal keeps (design 7): its record read once, its name held by no
-/// claim, and a decision's number held by no other claim that came in
-/// with it. A record that came in before as this version passes, for
-/// `check_proposal` to answer as a repeat where its attachment is the
-/// same.
+/// proposal keeps
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts):
+/// its record read once, its name held by no claim, and a decision's
+/// number held by no other claim that came in with it. A record that
+/// came in before as this version passes, for `check_proposal` to
+/// answer as a repeat where its attachment is the same.
 fn check_imported(state: &State, proposal: &Proposal, imported: &Imported) -> Result<(), String> {
     let name = &proposal.name;
     let versions = || {
@@ -1750,10 +1755,11 @@ fn check_accept(
         ));
     }
     // A version that comes in as history never stands, so it is accepted
-    // whatever stands (design 6). Any other is accepted on the nearest
-    // version in its line of bases that a person accepted, past the
-    // drafts before it (claim-versions, "An accept stands only on its
-    // base").
+    // whatever stands
+    // (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
+    // Any other is accepted on the nearest version in its line of bases
+    // that a person accepted, past the drafts before it (claim-versions,
+    // "An accept stands only on its base").
     let base = claim.accepted_base(found);
     if found.proposal.history.is_none() && base != claim.standing.as_deref() {
         let builds_on = base.map_or("no version".to_owned(), |base| format!("{name}@{base}"));

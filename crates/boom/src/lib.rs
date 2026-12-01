@@ -1,11 +1,12 @@
 //! boom keeps a store's claims, invariants, decisions and assumptions,
 //! in a log on the machine: one SQLite file whose entries are appended,
 //! never edited, and chained, so an entry changed or removed is found.
-//! An agent proposes a version of a claim; only a person, signing with a
-//! security key the store registers to them, accepts or rejects it
-//! (record 0006). Every answer is computed from the log (core.1,
-//! core.2): the views the store keeps beside it are rebuilt from it
-//! whenever they are missing or behind.
+//! An agent proposes a version of a claim; only a person, signing with
+//! a security key the store registers to them, accepts or rejects it
+//! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key). Every
+//! answer is computed from the log (status-read-from-events;
+//! views-computed-from-the-ledger): the views the store keeps beside it
+//! are rebuilt from it whenever they are missing or behind.
 //!
 //! The binary is a thin command line over [`cli::run`], and `boom mcp`
 //! serves an agent's program the commands it may run as tools, through
