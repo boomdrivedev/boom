@@ -1,4 +1,5 @@
-//! The keys seam and a person's signature (design 7, 8; record 0006).
+//! The keys seam and a person's signature
+//! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 
 use super::support;
 

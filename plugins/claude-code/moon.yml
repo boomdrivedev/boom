@@ -4,13 +4,14 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # boom hook session-start, its PreToolUse hook, which runs boom hook
 # pre-tool-use (session-context), and its skills, which teach an agent to
 # use Boom (claude-code-plugin). Each check is one task, in the fast layer
-# (core.5).
+# (one-task-per-check).
 language: 'bash'
 layer: 'application'
 
 tasks:
   # The plugin's JSON and the JavaScript of its tests, by Biome with the
-  # settings /biome.json holds, which treefmt formats them by too (core.5).
+  # settings /biome.json holds, which treefmt formats them by too
+  # (each-tracked-file-has-a-formatter).
   format:
     command: 'biome format .'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'tests/**/*.mjs', '/biome.json', '/devenv.nix', '/devenv.lock']
@@ -20,7 +21,7 @@ tasks:
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'tests/**/*.mjs', '/biome.json', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
   # The manifest, its hooks and its skills, read by the pinned Claude Code
-  # (design 9).
+  # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
   typecheck:
     command: '../claude.sh plugin validate --strict .'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'skills/**/*', '/plugins/claude.sh', '/devenv.nix', '/devenv.lock']

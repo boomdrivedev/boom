@@ -1,6 +1,7 @@
 //! `boom mcp`: boom's commands served to an agent's program as tools
 //! over the Model Context Protocol, none of them a person's act
-//! (agent-tools; record 0011).
+//! (agent-tools;
+//! boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 
 use super::support;
 

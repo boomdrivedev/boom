@@ -1,7 +1,8 @@
 //! The tests' keys: security keys made in software from seeds a test
 //! names, signing as an authenticator does with the flags the test
-//! chooses, and plain `ssh-ed25519` keys for the refusals (design 8).
-//! No key is committed; each is made when its test runs (core.3).
+//! chooses, and plain `ssh-ed25519` keys for the refusals.
+//! No key is committed; each is made when its test runs
+//! (no-credential-in-the-repository).
 //! No one test file uses all of it.
 #![allow(dead_code)]
 
@@ -607,7 +608,7 @@ impl Place {
     /// Serves `lines`, each one line of a client's, through
     /// `boom::mcp::serve` in the test's own process, on the place's store
     /// with `cwd` its working folder, and gives each answer read back as
-    /// JSON (design 9).
+    /// JSON.
     pub fn mcp_lines(&self, cwd: &Path, lines: &[String]) -> Vec<serde_json::Value> {
         let mut env = self.env.clone();
         env.cwd = Some(cwd.to_owned());

@@ -1,18 +1,20 @@
 # boom as a nix package, for `nix profile install github:boomdrivedev/boom/v<x.y.z>`,
 # and boom's Claude Code plugin from the same tree at the same version, for a
-# host's configuration and Boomdrive's set to take from one tag (record
-# 0010, design 6; blueprints principle 17; boomdrive record 0023). The
-# development shell is devenv's (devenv.nix); everything else of the
-# flake's is under nix/, the moon project `nix`. Rust is the version
-# .prototools names, so the package is built by the compiler the checks ran
-# with. The release's binaries are cargo's, built by the release workflow to
-# run on a host with no Nix, and not this package, which links against the
-# store (design 4). The version is the tree's, Cargo.toml's workspace
-# version: 0.0.0 on main, and the release's in the release commit its tag
-# names (set-version.sh). A build is given nothing: `nix build
-# github:boomdrivedev/boom/v<x.y.z>` says that release's version (core.8).
-# boom writes no file on a host, so the flake gives no module: a host's
-# configuration installs the package.
+# host's configuration and Boomdrive's set to take from one tag
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# plugins-come-from-the-tools-flake;
+# the-flakes-set-is-each-tool-at-a-release-tag). The development shell is
+# devenv's (devenv.nix); everything else of the flake's is under nix/, the
+# moon project `nix`. Rust is the version .prototools names, so the package is
+# built by the compiler the checks ran with. The release's binaries are
+# cargo's, built by the release workflow to run on a host with no Nix, and not
+# this package, which links against the store
+# (boom-release-binaries-need-no-nix). The version is the tree's, Cargo.toml's
+# workspace version: 0.0.0 on main, and the release's in the release commit
+# its tag names (set-version.sh). A build is given nothing: `nix build
+# github:boomdrivedev/boom/v<x.y.z>` says that release's version
+# (a-build-takes-its-version-from-its-tree). boom writes no file on a host, so
+# the flake gives no module: a host's configuration installs the package.
 {
   description = "boom: a ledger of what a project has claimed about itself";
 

@@ -1,15 +1,18 @@
-//! `boom mcp` (agent-tools; record 0011): boom served over the Model
-//! Context Protocol on standard input and output, one JSON-RPC message a
-//! line, to an agent's program.
+//! `boom mcp` (agent-tools;
+//! boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
+//! boom served over the Model Context Protocol on standard input and
+//! output, one JSON-RPC message a line, to an agent's program.
 //!
-//! The design is `flume mcp`'s, which flume owns and boom cites (flume's
-//! `crates/flume/src/commands/mcp.rs`, its clause 60 and record 0069): a
-//! loop over `serde_json`, each answer one line, flushed before the next
-//! line is read, with no protocol crate (core.6).
+//! The design is `flume mcp`'s, which flume owns and boom cites
+//! (flume's `crates/flume/src/commands/mcp.rs`): a loop over
+//! `serde_json`, each answer one line, flushed before the next line is
+//! read, with no protocol crate (tools-at-their-pinned-versions).
 //!
 //! Its tools are the commands an agent may run, each read from the
-//! command line's own definition (design 3): no tool exists without its
-//! command, and every command boom has is served or named absent.
+//! command line's own definition
+//! (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
+//! no tool exists without its command, and every command boom has is
+//! served or named absent.
 
 use std::ffi::OsString;
 use std::io::{BufRead, Write};
@@ -22,7 +25,8 @@ use crate::cli::Env;
 use crate::sign::{Key, Keys, Signer};
 use crate::Failure;
 
-/// Each command served as a tool, by its words (design 3).
+/// Each command served as a tool, by its words
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 pub(crate) const SERVED: &[&str] = &[
     "propose",
     "record change",
@@ -35,7 +39,8 @@ pub(crate) const SERVED: &[&str] = &[
     "import rules",
 ];
 
-/// Each command no tool serves, by its words, with why (design 3).
+/// Each command no tool serves, by its words, with why
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 pub(crate) const ABSENT: &[(&str, &str)] = &[
     (
         "init",
@@ -115,8 +120,8 @@ pub(crate) const LEFT_OUT: &[(&str, &str)] = &[(
     "a person signs with their key in their own terminal, and boom mcp signs nothing",
 )];
 
-/// The command line's global arguments, which no tool takes (design 4,
-/// 6).
+/// The command line's global arguments, which no tool takes
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 const GLOBAL: &[(&str, &str)] = &[
     (
         "store",
@@ -125,7 +130,8 @@ const GLOBAL: &[(&str, &str)] = &[
     ("json", "each tool answers its command's JSON"),
 ];
 
-/// What `initialize` says waits on a person (design 7).
+/// What `initialize` says waits on a person
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 pub const INSTRUCTIONS: &str =
     "boom keeps this project's claims. Its tools propose claims and read \
 what stands; none accepts, rejects or registers. Only a person accepts \
@@ -261,9 +267,9 @@ fn error(id: Value, code: i64, message: String) -> Value {
 }
 
 /// The key source every command the server runs is given: it signs
-/// nothing, so no call reaches a person's `ssh-keygen` or sets off their
-/// key's prompt, even by an argument a later change lets through
-/// (design 5).
+/// nothing, so no call reaches a person's `ssh-keygen` or sets off
+/// their key's prompt, even by an argument a later change lets through
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoKeys;
 
@@ -327,11 +333,13 @@ fn result(text: &str, error: bool) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": error})
 }
 
-/// A call's arguments, `raw`, held to `tool`'s schema before anything runs
-/// (design 4): absent read as `{}`, and refused where they are not an
-/// object, name an argument the tool does not take, or give one a value
-/// of another type than its property's. The command line's own refusal
-/// of a flag it does not take, said in the tool's terms.
+/// A call's arguments, `raw`, held to `tool`'s schema before anything
+/// runs
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
+/// absent read as `{}`, and refused where they are not an object, name
+/// an argument the tool does not take, or give one a value of another
+/// type than its property's. The command line's own refusal of a flag
+/// it does not take, said in the tool's terms.
 fn checked(tool: &Tool, raw: &Value) -> Result<Map<String, Value>, String> {
     let given = match raw {
         Value::Null => return Ok(Map::new()),

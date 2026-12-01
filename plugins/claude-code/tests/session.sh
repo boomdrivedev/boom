@@ -11,8 +11,9 @@
 # cannot read. A session in a registered repository, and delivery off, are
 # proven in crates/boom/tests/hooks.rs through this command with the boom
 # the tree builds, with a store that the tests' keys sign, which a shell
-# cannot make (record 0006). Each case that fails prints
-# `claude-code: <case>: <what>`, and every case runs.
+# cannot make (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+# Each case that fails prints `claude-code: <case>: <what>`, and every
+# case runs.
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

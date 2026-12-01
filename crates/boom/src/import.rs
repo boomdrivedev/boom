@@ -1,7 +1,7 @@
 //! Reading a repository's records and rules: a folder of MADR decision
 //! records and a rules page in the family's form, each read into a
-//! [`Record`] in its file's own words (record-import; design 1 to 4;
-//! record 0007).
+//! [`Record`] in its file's own words (record-import;
+//! an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 //!
 //! Lines are read as text, with no Markdown parser: a title, a status
 //! and a bullet are each one line in the forms read. Everything is read
@@ -64,8 +64,8 @@ impl Record {
         }
     }
 
-    /// Whether its file left it proposed, so it waits to be accepted on
-    /// its own (design 9).
+    /// Whether its file left it proposed, so it waits to be accepted on its
+    /// own.
     pub fn waits(&self) -> bool {
         self.imported
             .status
@@ -380,7 +380,7 @@ fn first_number(status: &str) -> Option<u64> {
 
 /// Reads a folder of MADR files: each `.md` file directly in it whose
 /// name begins with digits and a hyphen, or whose frontmatter gives a
-/// `name`, as a decision; every other file skipped (design 2).
+/// `name`, as a decision; every other file skipped.
 pub fn read_adr(dir: &Path, repository: &str) -> Result<Read, Failure> {
     let folder = dir.display().to_string();
     let entries = std::fs::read_dir(dir)
@@ -543,7 +543,8 @@ fn details_opening(line: &str) -> Option<(&str, &str)> {
 /// Reads a rules page: each bullet of its `## Rules` that opens
 /// `**[<id>]**` an invariant, its words its statement and its details
 /// its body, from the page's `## Details` or, where it has none,
-/// `<stem>-details.md` beside it (design 3).
+/// `<stem>-details.md` beside it
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 pub fn read_rules(page: &Path, repository: &str) -> Result<Read, Failure> {
     let file = file_name(page);
     let text = read_text(page, &file)?;
@@ -627,7 +628,7 @@ pub struct Draft {
 }
 
 /// A drafts file: what an agent drafted for each record, by its source
-/// (design 4).
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drafts {
     /// The file's name, as a refusal names it.
@@ -701,7 +702,7 @@ impl Drafts {
 }
 
 /// Refuses two records of one import under one name, naming both files
-/// (design 7).
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 pub fn check_names(records: &[Record]) -> Result<(), Failure> {
     for (at, record) in records.iter().enumerate() {
         let Some(name) = &record.name else { continue };

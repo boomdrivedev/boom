@@ -1,7 +1,9 @@
 #!/bin/sh
 # shellcheck disable=SC2016 # The workflow's lines name their own $TAG.
-# The workflow releases as record 0010 (design 3, 4, 5) and rule core.8
-# have it, read from .github/workflows/release.yml's text, job by job:
+# The workflow releases as Boom's claims have it
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# a-release-tags-a-release-commit-off-main), read from
+# .github/workflows/release.yml's text, job by job:
 #   landing   reads the head's Sluice-Tested trailer by
 #             git interpret-trailers --parse;
 #   version   runs only where that trailer was read, reckons the next
@@ -21,9 +23,10 @@
 # with no job in a group of its own, so two landings get two tags,
 # and no line of the workflow names BOOM_VERSION or --impure, so no build
 # is given its version, and none pushes anything but the tag. It reads
-# YAML, never a Markdown file (core.5); yamlfmt, under root:format, lays
-# the workflow out, and this holds its steps. Each failure is one line,
-# release: <job>: <what>, and every step missing is named.
+# YAML, never a Markdown file (no-task-reads-markdown); yamlfmt, under
+# root:format, lays the workflow out, and this holds its steps. Each
+# failure is one line, release: <job>: <what>, and every step missing is
+# named.
 #
 # sluice's check-release.sh at boomdrivedev/sluice b6c30e78, for boom: its
 # workflow is release.yml and its binary boom; the landing and version jobs

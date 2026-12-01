@@ -3,7 +3,8 @@
 //! (lineage, "boom lineage walks the links").
 //!
 //! The walk reads the views `acts` and `links`, kept in step with the
-//! log, and each entry it gives from the log itself (core.2).
+//! log, and each entry it gives from the log itself
+//! (views-computed-from-the-ledger).
 
 use std::collections::{BTreeSet, VecDeque};
 

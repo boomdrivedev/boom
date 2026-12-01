@@ -1,8 +1,10 @@
 # What every case reads: flake.nix imported as an attribute set, and its
 # outputs called with the lock's inputs and `self` as this tree, as
-# flake-compat calls them (record 0010, design 7). timber's
-# nix/tests/lib.nix at boomdrivedev/timber 1adfecc7, for boom's flake,
-# which gives no module, so the systems of a module's cases are dropped.
+# flake-compat calls them
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+# timber's nix/tests/lib.nix at boomdrivedev/timber 1adfecc7, for boom's
+# flake, which gives no module, so the systems of a module's cases are
+# dropped.
 { paths }:
 let
   inherit ((import ../inputs.nix { inherit paths; })) inputs;

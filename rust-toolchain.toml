@@ -2,8 +2,9 @@
 # pins, with the tools the gate runs, installed by the first rustup proxy
 # that runs here where the toolchain lacks them. Without it a tool the
 # pinned toolchain lacks is not installed, or is found further along PATH
-# in rustup's default toolchain, at whatever version that host has (rule
-# core.6). check-toolchain.sh holds the channel to .prototools.
+# in rustup's default toolchain, at whatever version that host has
+# (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
+# to .prototools.
 [toolchain]
 channel = "1.98.1"
 components = ["clippy", "rustfmt"]

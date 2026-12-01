@@ -89,7 +89,7 @@ fn common_git_dir(root: &Path) -> Option<PathBuf> {
 
 /// The remotes of the git repository that holds `cwd`, each as its
 /// configuration names it, read from that repository's `config` with no
-/// process started (design 3).
+/// process started.
 pub fn remotes(cwd: &Path) -> Vec<String> {
     let Some(config) = root(cwd)
         .and_then(|root| common_git_dir(&root))

@@ -5,9 +5,10 @@
 # deploys.
 #
 # The build runs in the devenv shell, by the moon task the gate runs, so
-# bun is the version devenv.nix pins and no second file pins it (core.6).
-# Nothing reads the pages for their words, which their writers keep
-# (core.5; record 0002).
+# bun is the version devenv.nix pins and no second file pins it
+# (tools-at-their-pinned-versions). Nothing reads the pages for their
+# words, which their writers keep (no-task-reads-markdown;
+# booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says).
 name: pages
 
 on:

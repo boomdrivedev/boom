@@ -1,8 +1,10 @@
 //! A search of the claims that stand by their words (claim-search;
-//! record 0009): the words an agent gives, each searched as written,
-//! never as a query language (design 2), in an FTS5 table filled in
-//! memory for one answer and dropped with it, so no index is kept
-//! (design 3; core.2), and ranked by where the words fall (design 5).
+//! an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log):
+//! the words an agent gives, each searched as written, never as a query
+//! language, in an FTS5 table filled in memory for one answer and
+//! dropped with it, so no index is kept
+//! (views-computed-from-the-ledger), and ranked by where the words
+//! fall.
 
 use rusqlite::Connection;
 

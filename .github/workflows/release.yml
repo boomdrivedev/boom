@@ -6,9 +6,10 @@
 # from the landing, in which set-version.sh writes the release's version
 # into every file that carries boom's; main's tree names 0.0.0. A push no
 # landing made is released with the next landing, whose range holds it.
-# The binaries are cargo's, run on a runner with no Nix (record 0010,
-# design 1, 3, 4; core.8). root:release holds this file to these steps
-# (check-release.sh).
+# The binaries are cargo's, run on a runner with no Nix
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# boom-release-binaries-need-no-nix). root:release holds this file to
+# these steps (check-release.sh).
 #
 # sluice's .github/workflows/ci.yml at boomdrivedev/sluice b6c30e78, for
 # boom: its release jobs alone, run only on a landing, since boom's gate
@@ -79,7 +80,8 @@ jobs:
   # musl-tools' compiler building the SQLite rusqlite bundles, and macOS's
   # linking only the system's libraries. The job installs no Nix, so its
   # run of the binary, which fails unless it says the release's version, is
-  # on a runner with nothing in /nix/store (design 4).
+  # on a runner with nothing in /nix/store
+  # (boom-release-binaries-need-no-nix).
   binaries:
     needs: version
     if: needs.version.outputs.tag != ''
@@ -126,7 +128,8 @@ jobs:
   # set-version.sh lists, committed by path. The tag names it and is pushed
   # alone, and the binaries are published under it. Nothing is committed to
   # main, which only sluice lands, no branch is pushed and no tag moves
-  # (design 1, 3). The run's own token is the only credential (core.3).
+  # (a-release-tags-a-release-commit-off-main). The run's own token is the
+  # only credential (no-credential-in-the-repository).
   release:
     if: ${{ !cancelled() && needs.binaries.result == 'success' }}
     needs: [version, binaries]

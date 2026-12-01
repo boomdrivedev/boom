@@ -1,5 +1,6 @@
 # nix:typecheck: everything the flake gives evaluates, each system's boom
-# and boom-claude-plugin to a derivation (record 0010, design 7).
+# and boom-claude-plugin to a derivation
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
 t:
 let
   inherit (t) lib outputs systems;

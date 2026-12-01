@@ -4,9 +4,9 @@
 //! with no index kept, and ranked (claim-search).
 //!
 //! Each claim a test proposes takes a scenario and a body written so
-//! that only the fields its scenario names hold the words it searches
-//! (design 8): the tests' `SCENARIO` holds `amount` and `currency`, so
-//! these take `HOLDS` unless a test names another.
+//! that only the fields its scenario names hold the words it searches:
+//! the tests' `SCENARIO` holds `amount` and `currency`, so these take
+//! `HOLDS` unless a test names another.
 
 use super::support;
 

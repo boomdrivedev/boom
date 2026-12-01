@@ -1,8 +1,8 @@
-//! Claims: their kinds, their names, their statements and scenarios,
-//! a version as the fingerprint of its content, the history a version
-//! that comes in from an import may carry (claim-versions; design 5),
-//! and the edges a version stores: its sources, the claims a decision
-//! changes, and its origins (claim-edges), the globs of a context
+//! Claims: their kinds, their names, their statements and scenarios, a
+//! version as the fingerprint of its content, the history a version
+//! that comes in from an import may carry (claim-versions), and the
+//! edges a version stores: its sources, the claims a decision changes,
+//! and its origins (claim-edges), the globs of a context
 //! (context-claims), the claims a narrative includes and the notes its
 //! version answers (narratives; narrative-notes), and the view of an
 //! outline and the narratives it holds (views).
@@ -51,7 +51,8 @@ impl Kind {
 }
 
 /// What a record's file said of it where it no longer holds: a record
-/// that comes in as history (record-import; record 0007, point 3).
+/// that comes in as history (record-import;
+/// an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum HistoryStatus {
@@ -76,7 +77,8 @@ impl HistoryStatus {
 
 /// A version's history: what its record's file said of it, and the
 /// claim that succeeded it, where one did. A version with a history is
-/// accepted as history and never stands (design 6).
+/// accepted as history and never stands
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct History {
@@ -617,18 +619,18 @@ impl Proposal {
     /// kind needs, its history, and its version the fingerprint of its
     /// content. A version with scenarios is in the old form, valid as it
     /// was written, none of them empty. A version with none is in the new
-    /// form: a decision needs a body. A version with a history has no
-    /// base, and names as its successor another claim (design 6). A
-    /// term binds one repository of `repositories`, the ones its entry
+    /// form: a decision needs a body. A version with a history has no base,
+    /// and names as its successor another claim
+    /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
+    /// A term binds one repository of `repositories`, the ones its entry
     /// binds, or the whole system where they are none, and only a term
-    /// replaces words (term-claims). A context
-    /// owns one glob at least, each one time and sorted, and binds the
-    /// repositories of its globs; only a context owns globs
-    /// (context-claims). A narrative has no scenarios and no history, and
-    /// only a narrative includes claims and answers notes (narratives).
-    /// Only an invariant, a decision or an assumption with no history
-    /// supersedes another claim, with a reason of one line where it gives
-    /// one (claim-versions).
+    /// replaces words (term-claims). A context owns one glob at least, each
+    /// one time and sorted, and binds the repositories of its globs; only a
+    /// context owns globs (context-claims). A narrative has no scenarios
+    /// and no history, and only a narrative includes claims and answers
+    /// notes (narratives). Only an invariant, a decision or an assumption
+    /// with no history supersedes another claim, with a reason of one line
+    /// where it gives one (claim-versions).
     pub fn check(&self, repositories: &[String]) -> Result<(), String> {
         check_name(&self.name)?;
         check_statement(&self.statement)?;
