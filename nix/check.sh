@@ -1,6 +1,7 @@
 #!/bin/sh
-# The nix project's type check and test (record 0010, design 7): the nix
-# devenv.nix pins, BOOM_FLAKE_NIX, evaluates nix/tests, offline and
+# The nix project's type check and test
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# the nix devenv.nix pins, BOOM_FLAKE_NIX, evaluates nix/tests, offline and
 # read-only, against a dummy store whose store directory is none of the
 # host's. So it computes every path and writes none, reads the flake's
 # inputs where the devenv shell fetched them (BOOM_FLAKE_INPUTS) as plain

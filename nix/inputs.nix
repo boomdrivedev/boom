@@ -1,13 +1,15 @@
 # The flake's inputs as flake.lock locks them, for boom's devenv shell and
-# the nix project's checks, which evaluate flake.nix's outputs without
-# nix's flake machinery (record 0010, design 7). Each node of the lock is
-# its locked source: fetched by builtins.fetchTree, as the devenv shell
-# does outside the gate's sandbox, or, where `paths` names it, read where
-# the shell fetched it to, as the checks do inside it against no store. A
-# flake's node is its outputs, called with its own inputs and `follows`
-# followed from the root, as flake-compat does. timber's nix/inputs.nix
-# at boomdrivedev/timber 1adfecc7 (itself sluice's at 7ce112b4), its
-# comments naming boom's shell, checks and BOOM_FLAKE_INPUTS.
+# the nix project's checks, which evaluate flake.nix's outputs without nix's
+# flake machinery
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+# Each node of the lock is its locked source: fetched by builtins.fetchTree,
+# as the devenv shell does outside the gate's sandbox, or, where `paths`
+# names it, read where the shell fetched it to, as the checks do inside it
+# against no store. A flake's node is its outputs, called with its own
+# inputs and `follows` followed from the root, as flake-compat does.
+# timber's nix/inputs.nix at boomdrivedev/timber 1adfecc7 (itself sluice's
+# at 7ce112b4), its comments naming boom's shell, checks and
+# BOOM_FLAKE_INPUTS.
 {
   lock ? builtins.fromJSON (builtins.readFile ../flake.lock),
   paths ? { },

@@ -1,7 +1,8 @@
-# nix:test: what the flake gives (record 0010, design 6, 7): each system's
-# boom at the tree's version, Cargo.toml's [workspace.package] and nothing
-# else; its plugin at that same version, the tree's plugins/claude-code;
-# and the three systems alone, with no module.
+# nix:test: what the flake gives
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# each system's boom at the tree's version, Cargo.toml's [workspace.package]
+# and nothing else; its plugin at that same version, the tree's
+# plugins/claude-code; and the three systems alone, with no module.
 t:
 let
   inherit (t) lib outputs systems;

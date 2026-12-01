@@ -1,8 +1,9 @@
 # boom's Claude Code plugin: plugins/claude-code of the flake's own tree,
 # copied whole, at the boom package's version, so a host installs boom and
-# its plugin from one tag at one version (record 0010, design 6;
-# blueprints principle 17). Its hook calls `boom` from PATH, the boom of the
-# same release beside it.
+# its plugin from one tag at one version
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# plugins-come-from-the-tools-flake). Its hook calls `boom` from PATH, the
+# boom of the same release beside it.
 {
   lib,
   stdenvNoCC,
