@@ -1,9 +1,10 @@
 #!/bin/sh
 # Every tool the gate runs is the version the tree pins, on every host
-# (rule core.6): rustc, cargo, clippy and rustfmt the build .prototools
-# pins, which rust-toolchain.toml names too; OpenSpec and Vale, which
-# the pages' writers run and no task does (record 0002), the releases
-# devenv.nix pins; and the plugin's tools, Claude Code and jq, and the
+# (tools-at-their-pinned-versions): rustc, cargo, clippy and rustfmt the
+# build .prototools pins, which rust-toolchain.toml names too; OpenSpec
+# and Vale, which the pages' writers run and no task does
+# (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
+# the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, and the
 # flake's, nix and statix, the versions devenv.nix pins and asserts. A tool found outside its pin, a runner's rustup
 # default say, fails here rather than holding the tree to another
 # version's rules.
@@ -56,10 +57,11 @@ release() {
 release openspec "$(pinned openspecVersion)" openspec --version
 release vale "$(pinned valeVersion)" vale --version
 
-# The plugin's checks' tools (design 9): Claude Code, the release
-# devenv.nix derives, asked through plugins/claude.sh so it reads and
-# writes nothing of the user's, and jq, the version devenv.nix asserts of
-# nixpkgs' build.
+# The plugin's checks' tools
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# Claude Code, the release devenv.nix derives, asked through
+# plugins/claude.sh so it reads and writes nothing of the user's, and jq,
+# the version devenv.nix asserts of nixpkgs' build.
 asserted() {
   version=$(sed -n "s/^ *assert pkgs\.$1\.version == \"\(.*\)\";$/\1/p" devenv.nix)
   [ -n "$version" ] || fail "devenv.nix asserts no version of $1"
@@ -68,9 +70,10 @@ asserted() {
 release claude "$(pinned claudeVersion)" bash plugins/claude.sh --version
 release jq "$(asserted jq)" jq --version
 
-# The flake's checks' tools (design 7): the nix nix:typecheck and nix:test
-# evaluate with, by its path, and statix, which nix:lint runs. statix
-# answers no --version, so the one on PATH is held to its pin by the name
+# The flake's checks' tools
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# the nix nix:typecheck and nix:test evaluate with, by its path, and
+# statix, which nix:lint runs. statix answers no --version, so the one on PATH is held to its pin by the name
 # of the store path it runs from, which nixpkgs names by its version.
 [ -n "${BOOM_FLAKE_NIX:-}" ] || fail "BOOM_FLAKE_NIX is not set: run in devenv shell"
 release nix "$(asserted nix)" "$BOOM_FLAKE_NIX" --version

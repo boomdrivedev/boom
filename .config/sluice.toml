@@ -17,7 +17,8 @@ network = "localhost"
 # deneb, where the sessions run and submit, signing as sessions with its
 # own key. Naming a signer keeps every branch with a remote on it, its
 # state there beside the branch, so the host that keeps main on origin
-# takes main's pull requests in (sluice's record 0125).
+# takes main's pull requests in
+# (a-branch-in-each-hosts-own-files-takes-no-pull-requests).
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 

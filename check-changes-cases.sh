@@ -1,15 +1,17 @@
 #!/bin/sh
-# The cases of check-changes.sh (record 0004, core.7), which
-# root:changes-cases runs, copied whole but for this header from
-# boomdrivedev/flume's check-changes-cases.sh (its record 0073, point 7,
-# and core.59): each runs sh check-changes.sh over a scratch tree of its
-# own, holding OpenSpec's configuration, a spec alpha and the changes the
-# case names, written here as data that OpenSpec alone reads, and reads
-# its exit and its words. Among them is a MODIFIED requirement past
-# OpenSpec's 500 characters, which openspec validate --changes --strict
-# passes and only the spec its archive writes fails. It prints each
-# failure as one line, changes-cases: <case>: <what>, exits non-zero
-# where any case fails, and says every case holds otherwise.
+# The cases of check-changes.sh
+# (each-open-change-is-validated-as-it-would-archive-alone-against-the-trees-specs;
+# open-changes-archive-cleanly), which root:changes-cases runs, copied
+# whole but for this header from boomdrivedev/flume's
+# check-changes-cases.sh: each runs sh check-changes.sh over a scratch
+# tree of its own, holding OpenSpec's configuration, a spec alpha and the
+# changes the case names, written here as data that OpenSpec alone
+# reads, and reads its exit and its words. Among them is a MODIFIED
+# requirement past OpenSpec's 500 characters, which openspec validate
+# --changes --strict passes and only the spec its archive writes fails.
+# It prints each failure as one line, changes-cases: <case>: <what>,
+# exits non-zero where any case fails, and says every case holds
+# otherwise.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)

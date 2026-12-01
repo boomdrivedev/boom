@@ -56,10 +56,13 @@ let
 
   # The site's packages as site/bun.lock locks them, fetched by this shell
   # outside the gate's sandbox into bun's cache, from which site:install
-  # installs with no network (record 0003). flume's function at the release
-  # devenv.yaml's input `flume` names, which owns how a site's packages
-  # reach a sandboxed gate (flume's record 0059); a release that changes its
-  # arguments fails this shell's evaluation in the change that moves it.
+  # installs with no network
+  # (the-sites-packages-are-installed-with-no-network-by-flumes-packages-nix).
+  # flume's function at the release devenv.yaml's input `flume` names,
+  # which owns how a site's packages reach a sandboxed gate
+  # (flumes-site-installs-its-packages-with-no-network); a release that
+  # changes its arguments fails this shell's evaluation in the change that
+  # moves it.
   sitePackages = import "${inputs.flume}/site/packages.nix" {
     inherit pkgs lib;
     lock = ./site/bun.lock;
@@ -89,9 +92,10 @@ let
   );
 
   # Vale, for the pages' writers to run on their prose (.vale.ini,
-  # styles/Boom); no check runs it (core.5; record 0002). From its own
-  # release: nixpkgs trails it. Bump the version and the four hashes from
-  # the release's checksums file.
+  # styles/Boom); no check runs it (no-task-reads-markdown;
+  # booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says).
+  # From its own release: nixpkgs trails it. Bump the version and the four
+  # hashes from the release's checksums file.
   valeVersion = "3.24.0";
   valeAssets = {
     aarch64-darwin = {
@@ -128,7 +132,8 @@ let
   # release timber's and sluice's plugins are checked with, derived as
   # timber's devenv.nix derives it (boomdrivedev/timber 1adfecc7), so every
   # host checks the plugin against one engine and never the user's own
-  # `claude`, which may be a wrapper adding options of its own (core.6).
+  # `claude`, which may be a wrapper adding options of its own
+  # (tools-at-their-pinned-versions).
   # Bump the version and the four checksums from the release's
   # manifest.zst.json, as timber's and sluice's are bumped.
   claudeVersion = "2.1.296";
@@ -178,19 +183,23 @@ let
 
   # jq, which the plugin's test (claude-code:test) reads the hook's command
   # with: nixpkgs' build, pinned by devenv.lock and asserted to be this
-  # version, so every host that runs the gate runs the same (core.6).
+  # version, so every host that runs the gate runs the same
+  # (tools-at-their-pinned-versions).
   jq =
     assert pkgs.jq.version == "1.8.2";
     pkgs.jq;
 
-  # The flake's checks' tools (record 0010, design 7): the nix nix:typecheck
-  # and nix:test evaluate with, and the statix nix:lint runs, as timber's
-  # are pinned (boomdrivedev/timber 1adfecc7, its record 0035). nixpkgs'
+  # The flake's checks' tools
+  # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+  # the nix nix:typecheck and nix:test evaluate with, and the statix
+  # nix:lint runs, as timber's are pinned (boomdrivedev/timber 1adfecc7;
+  # timbers-flake-gives-a-module-for-the-bindings-file). nixpkgs'
   # builds, pinned by devenv.lock and asserted to be these versions, so
-  # every host that runs the gate runs the same (core.6). treefmt.nix's
-  # nixfmt and deadnix are from the same nixpkgs. The nix is reached by its
-  # path, BOOM_FLAKE_NIX, and is not on PATH, where the host's own nix,
-  # which devenv runs on, stays.
+  # every host that runs the gate runs the same
+  # (tools-at-their-pinned-versions). treefmt.nix's nixfmt and deadnix are
+  # from the same nixpkgs. The nix is reached by its path, BOOM_FLAKE_NIX,
+  # and is not on PATH, where the host's own nix, which devenv runs on,
+  # stays.
   flakeNix =
     assert pkgs.nix.version == "2.34.8";
     pkgs.nix;
@@ -236,9 +245,10 @@ in
   # The system tools are this file's, pinned by devenv.lock; moon and Rust
   # are .prototools', installed by the boom:proto:install task on
   # entering the shell and activated by enterShell. OpenSpec and Vale are
-  # the releases pinned above, never the host's (core.6). The site's tools
-  # are bun and Biome, which treefmt runs too, and Playwright with the one
-  # browser it drives, for the site's screenshots (site/scripts/shots.mjs).
+  # the releases pinned above, never the host's
+  # (tools-at-their-pinned-versions). The site's tools are bun and Biome,
+  # which treefmt runs too, and Playwright with the one browser it drives,
+  # for the site's screenshots (site/scripts/shots.mjs).
   packages = [
     # Allium's checker (models:typecheck).
     allium
@@ -263,12 +273,14 @@ in
   # this shell outside the gate's sandbox and given to nix:typecheck and
   # nix:test by their store paths, which they read with no network and no
   # nix daemon, so every host evaluates the flake against the inputs the
-  # lock pins (core.6; record 0010, design 7).
+  # lock pins (tools-at-their-pinned-versions;
+  # a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
   env.BOOM_FLAKE_NIX = "${flakeNix}/bin/nix";
   env.BOOM_FLAKE_INPUTS = builtins.toJSON (import ./nix/inputs.nix { }).paths;
 
   # The site's packages, given to site:install by their store path
-  # (site/scripts/install.sh; record 0003).
+  # (site/scripts/install.sh;
+  # the-sites-packages-are-installed-with-no-network-by-flumes-packages-nix).
   env.BOOM_SITE_PACKAGES = "${sitePackages}";
 
   env.PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Every open change under openspec/changes is valid as OpenSpec takes it
-# (record 0004, core.7; boomdrivedev/blueprints design/principles.md 16
-# as amended on 2026-11-15): each passes openspec validate --strict, and
-# each would archive cleanly. A change archives cleanly where openspec
+# (each-open-change-is-validated-as-it-would-archive-alone-against-the-trees-specs;
+# the-gate-validates-specs-strictly; open-changes-archive-cleanly): each
+# passes openspec validate --strict, and each would archive cleanly. A change archives cleanly where openspec
 # archive, in a scratch copy of openspec/ holding the tree's specs, its
 # configuration and that change alone, applies the change's deltas, and
 # every spec the archive writes passes openspec validate --strict.
@@ -13,8 +13,8 @@
 # archives at its own merge, and a spec it leaves as it was is
 # root:specs' to check. A task left unchecked fails nothing, since a
 # change is open while its tasks are worked. A change that fails is
-# named, with OpenSpec's words. Boomdrive's check-changes.sh (its record
-# 0050, core.61) is the pattern this one copies.
+# named, with OpenSpec's words. Boomdrive's check-changes.sh is the
+# pattern this one copies.
 #
 #   sh check-changes.sh [<root>]
 #
