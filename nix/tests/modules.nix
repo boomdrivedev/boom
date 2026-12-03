@@ -10,10 +10,12 @@ t:
 let
   inherit (t) lib outputs;
 
-  # Each platform: its systems, its modules, its system's derivation, and
-  # the paths of its configuration that run something on the host.
+  # Each platform: its host's system, its systems, its modules, its
+  # system's derivation, and the paths of its configuration that run
+  # something on the host.
   platforms = {
     nix-darwin = {
+      host = "aarch64-darwin";
       system = t.darwinSystem;
       without = t.darwinWithout;
       attr = "darwinModules";
@@ -40,6 +42,7 @@ let
       ];
     };
     NixOS = {
+      host = "x86_64-linux";
       system = t.nixosSystem;
       without = t.nixosWithout;
       attr = "nixosModules";
@@ -75,7 +78,32 @@ let
   # A platform's system with Boom off, the module still imported.
   offOf = p: p.system { services.boom.enable = lib.mkForce false; };
 
+  # The flake's package `name` for the platform's host.
+  flakes = p: name: outputs.packages.${p.host}.${name};
+
   profileOf = evaluated: map (p: p.outPath) evaluated.config.environment.systemPackages;
+  installs =
+    evaluated: name: package:
+    t.expect (builtins.elem package.outPath (profileOf evaluated)) "the system profile does not hold ${name}";
+  installsNo =
+    evaluated: name: package:
+    t.expect (!builtins.elem package.outPath (profileOf evaluated)) "the system profile holds ${name}";
+
+  # The module's packages in the profile that link a plugin.
+  linksOf =
+    evaluated:
+    builtins.filter (
+      p: (p.name or null) == "boom-claude-code" && p ? plugin
+    ) evaluated.config.environment.systemPackages;
+  pluginsOf = evaluated: map (p: p.plugin.outPath) (linksOf evaluated);
+  # The profile links `plugin` at share/boom/claude-code, and links
+  # /share/boom.
+  links =
+    evaluated: name: plugin:
+    t.expect (
+      pluginsOf evaluated == [ plugin.outPath ]
+    ) "the system profile links ${toString (pluginsOf evaluated)}, not ${name} alone"
+    ++ t.expect (builtins.elem "/share/boom" (linkedOf evaluated)) "environment.pathsToLink is ${toString (linkedOf evaluated)}, with no /share/boom";
   linkedOf = evaluated: evaluated.config.environment.pathsToLink;
   # Compared as text.
   initOf = evaluated: builtins.unsafeDiscardStringContext evaluated.config.environment.extraInit;
@@ -144,4 +172,40 @@ onEach "The modules given" (
     t.expect (namesOf on path == namesOf off path)
       "${lib.concatStringsSep "." path} names ${toString (namesOf on path)} with Boom on, and ${toString (namesOf off path)} with Boom off"
   ) p.running
+)
+// onEach "The flake's boom" (
+  platform: p:
+  let
+    on = p.system { };
+  in
+  t.expect (t.failures on == [ ]) "the ${platform} system fails: ${toString (t.failures on)}"
+  ++ installs on "the flake's boom for ${p.host}" (flakes p "boom")
+)
+// onEach "A host's own boom" (
+  platform: p:
+  let
+    own = p.system (
+      { pkgs, ... }:
+      {
+        services.boom.package = pkgs.writeTextDir "bin/boom" "";
+      }
+    );
+  in
+  t.expect (t.failures own == [ ]) "the ${platform} system fails: ${toString (t.failures own)}"
+  ++ installs own "the host's own boom" own.config.services.boom.package
+  ++ installsNo own "the flake's boom" (flakes p "boom")
+)
+// onEach "No package" (
+  platform: p:
+  let
+    none = p.system { services.boom.package = null; };
+    # What the module adds to the profile without the module's.
+    added = lib.subtractLists (profileOf p.without) (profileOf none);
+  in
+  t.expect (t.failures none == [ ]) "the ${platform} system fails: ${toString (t.failures none)}"
+  ++ installsNo none "the flake's boom" (flakes p "boom")
+  ++ t.expect (
+    added == map (p: p.outPath) (linksOf none)
+  ) "the system profile with no package adds ${toString added}, not the plugin's link alone"
+  ++ links none "the flake's boom-claude-plugin" (flakes p "boom-claude-plugin")
 )
