@@ -209,3 +209,41 @@ onEach "The modules given" (
   ) "the system profile with no package adds ${toString added}, not the plugin's link alone"
   ++ links none "the flake's boom-claude-plugin" (flakes p "boom-claude-plugin")
 )
+// onEach "The flake's plugin" (
+  platform: p:
+  let
+    on = p.system { };
+    plugin = flakes p "boom-claude-plugin";
+    # The link's build, as text.
+    builds = map (link: builtins.unsafeDiscardStringContext link.buildCommand) (linksOf on);
+    linkLine = builtins.unsafeDiscardStringContext ''ln -s ${plugin} "$out/share/boom/claude-code"'';
+  in
+  t.expect (t.failures on == [ ]) "the ${platform} system fails: ${toString (t.failures on)}"
+  ++ links on "the flake's boom-claude-plugin for ${p.host}" plugin
+  ++ t.expect (builtins.any (lib.hasInfix linkLine) builds) "the plugin's link does not link share/boom/claude-code to ${plugin}: ${toString builds}"
+)
+// onEach "No plugin" (
+  platform: p:
+  let
+    none = p.system { services.boom.plugin = null; };
+  in
+  t.expect (t.failures none == [ ]) "the ${platform} system fails: ${toString (t.failures none)}"
+  ++ t.expect (
+    linksOf none == [ ]
+  ) "the system profile with no plugin links ${toString (pluginsOf none)}"
+  ++ t.expect (
+    initOf none == initOf p.without
+  ) "environment.extraInit with no plugin holds a line of the module's: ${initOf none}"
+  ++ installs none "the flake's boom for ${p.host}" (flakes p "boom")
+)
+// onEach "The lines in the shell's start" (
+  platform: p:
+  let
+    on = p.system { };
+    lines = ''
+      boom_plugin=/run/current-system/sw/share/boom/claude-code
+    ''
+    + builtins.readFile ../modules/plugin-dirs.sh;
+  in
+  t.expect (lib.hasInfix lines (initOf on)) "the ${platform} system's environment.extraInit does not hold boom_plugin=/run/current-system/sw/share/boom/claude-code and then plugin-dirs.sh: ${initOf on}"
+)
