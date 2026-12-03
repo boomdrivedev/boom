@@ -63,9 +63,9 @@ The name of a note SHALL be the first 12 hexadecimal characters of a SHA-256. Th
 - **WHEN** chuck writes the same words on the same paragraph of the same version two times
 - **THEN** both runs give the same name, and the log holds one `noted` entry
 
-### Requirement: Only a note counts with no signature
+### Requirement: Only a note or a withdrawal counts with no signature
 
-The judge SHALL count an entry of a person with no signature only if its act is `noted`. The store SHALL register the person before that entry. An entry of an agent with the act `noted` SHALL count for nothing.
+The judge SHALL count an entry of a person with no signature only if its act is `noted` or `withdrawn`. The store SHALL register the person before that entry. An entry of an agent with the act `noted` SHALL count for nothing.
 
 #### Scenario: An unsigned accept
 
@@ -77,9 +77,14 @@ The judge SHALL count an entry of a person with no signature only if its act is 
 - **WHEN** another program appends a `noted` entry whose actor is an agent, chained correctly
 - **THEN** the entry counts for nothing, and `boom show` gives no note
 
+#### Scenario: A signed withdrawal
+
+- **WHEN** another program appends a `withdrawn` entry of chuck, signed by chuck's key, that names a version chuck proposed
+- **THEN** the entry counts for nothing, and the version stays proposed
+
 ### Requirement: A note is open until a version answers it
 
-A note SHALL be open until a version of its narrative answers it and no person rejects that version. `--answers <note>=<words>` SHALL answer a note in a new version. The answers SHALL be part of the content of the version. Boom SHALL refuse a new version of a narrative that leaves a note of that narrative open, and SHALL name each open note. Boom SHALL refuse an answer to a note that does not exist. Boom SHALL refuse an answer to a note of another narrative or to a note that is not open.
+A note SHALL be open until a version of its narrative answers it, while no person rejects that version and no author withdraws it. `--answers <note>=<words>` SHALL answer a note in a new version, as part of its content. Boom SHALL refuse a new version of a narrative that leaves a note of that narrative open, and SHALL name each open note. Boom SHALL refuse an answer to a note that does not exist, is of another narrative or is not open.
 
 #### Scenario: An amendment answers the note
 
