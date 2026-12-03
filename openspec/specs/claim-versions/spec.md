@@ -186,7 +186,7 @@ A version that `--amends <version>` proposes SHALL name a version of the same cl
 
 ### Requirement: An accept stands only on its base
 
-Boom SHALL refuse to accept a version unless its base is the accepted version of its claim. For a first version, boom SHALL refuse unless the claim has no accepted version. A refusal SHALL name the accepted version and record nothing. Boom SHALL NOT merge two amendments into one text.
+The base that an accept checks SHALL be the nearest version in the line of bases of the version that a person accepted, or none. Boom SHALL refuse to accept a version unless that base is the accepted version of its claim, or both are none. A refusal SHALL name the accepted version and record nothing. Boom SHALL NOT merge two amendments into one text.
 
 #### Scenario: Two amendments of one base
 
@@ -198,15 +198,26 @@ Boom SHALL refuse to accept a version unless its base is the accepted version of
 - **WHEN** an agent proposes the words of the second amendment again, as an amendment of the new accepted version, and a person accepts it
 - **THEN** the new version is accepted, and the second amendment stays proposed
 
+#### Scenario: An amendment of a rejected version
+
+- **WHEN** `<v1>` is accepted, a person rejects `<v2>` that amends `<v1>`, an agent proposes `<v3>` amending `<v2>`, and a person accepts `<v3>`
+- **THEN** boom exits 0, `<v3>` is `accepted`, and `<v2>` stays `rejected`
+
+#### Scenario: A draft of a draft on an old base
+
+- **WHEN** `<v2>` amends the draft `<v1>`, a person accepts another first version `<w1>`, and then accepts `<v2>`
+- **THEN** boom exits 2 and names `<w1>` as the accepted version, and `<v2>` stays proposed
+
 ### Requirement: Each version's status is read from the log
 
-Boom SHALL compute the status of a version from the log. The status SHALL be one of these:
+Boom SHALL compute a version's status from the log:
 
-- `proposed`, until a counted accept or reject.
+- `proposed`, until it takes another status.
 - `accepted`, after an accept, while no later version of its claim is accepted.
-- `superseded`, after a later version of its claim is accepted.
+- `superseded`, after a later version of its claim is accepted, or, while proposed, after a new draft amends it.
 - `rejected`, after a person rejects it.
-- For an accepted version that came in as history, the status of its file.
+- `withdrawn`, after its author withdraws it.
+- For accepted history, the status of its file.
 
 No act makes a version `deprecated` yet. The log SHALL keep each entry.
 
@@ -219,6 +230,11 @@ No act makes a version `deprecated` yet. The log SHALL keep each entry.
 
 - **WHEN** a person rejects a proposed version, with a reason
 - **THEN** `boom show <name> --json` gives it as `rejected`, with the person who rejected it and the reason
+
+#### Scenario: Withdrawn
+
+- **WHEN** an agent withdraws a version that an agent proposed, with a reason
+- **THEN** `boom show <name> --json` gives it as `withdrawn`, with the entry that withdrew it and the reason, and with no person who accepted or rejected it
 
 #### Scenario: History accepted
 
@@ -411,3 +427,188 @@ Before the key signs, `boom accept` SHALL list, beside each version that superse
 
 - **WHEN** `boom show invoice-writers@<w1> --json` runs
 - **THEN** it gives `supersedes` as `billing-owns-invoices@<b1>`, with the reason of the supersession
+
+### Requirement: A new draft supersedes the draft it amends
+
+When a version that amends a proposed version counts, boom SHALL give the proposed version the status `superseded`. Boom SHALL refuse an accept or a reject of a draft that a newer draft superseded, SHALL name the newer draft, and SHALL record nothing. Boom SHALL refuse an amendment of such a draft and SHALL name the newer draft. A reject of the newer draft SHALL leave the old draft superseded.
+
+#### Scenario: A draft amended
+
+- **WHEN** `<v1>` is accepted, an agent proposes `<v2>` amending `<v1>`, then `<v3>` amending `<v2>`, and `boom show <name> --json` runs
+- **THEN** it gives `<v2>` as `superseded`, `<v3>` as `proposed` and the newest, and `<v1>` as the accepted version
+
+#### Scenario: The newest draft accepted
+
+- **WHEN** `<v1>` is accepted, `<v2>` amends `<v1>`, `<v3>` amends `<v2>`, and a person accepts `<v3>`
+- **THEN** boom exits 0, and `<v3>` is `accepted`, and `<v1>` and `<v2>` are `superseded`
+
+#### Scenario: A first draft amended
+
+- **WHEN** no version of a claim is accepted, an agent proposes `<v1>`, then `<v2>` amending `<v1>`, and a person accepts `<v2>`
+- **THEN** boom exits 0, `<v2>` is `accepted`, and `<v1>` is `superseded`
+
+#### Scenario: An old draft accepted
+
+- **WHEN** `<v3>` amends the draft `<v2>`, and a person accepts `<v2>`
+- **THEN** boom exits 2 and names `<v3>` as the draft that superseded it, and boom appends nothing
+
+#### Scenario: An old draft rejected
+
+- **WHEN** `<v3>` amends the draft `<v2>`, and a person rejects `<v2>`
+- **THEN** boom exits 2 and names `<v3>`, and boom appends nothing
+
+#### Scenario: An old draft amended
+
+- **WHEN** `<v3>` amends the draft `<v2>`, and an agent proposes `<v4>` amending `<v2>`
+- **THEN** boom exits 2 and names `<v3>` as the draft to amend, and boom appends nothing
+
+#### Scenario: The newer draft rejected
+
+- **WHEN** `<v3>` amends the draft `<v2>`, and a person rejects `<v3>`
+- **THEN** `<v3>` is `rejected`, and `<v2>` stays `superseded`
+
+#### Scenario: The notes on an old draft
+
+- **WHEN** a note on the narrative draft `<v2>` is open, and an agent proposes `<v3>` amending `<v2>` with `--answers <note>=<words>`
+- **THEN** boom exits 0, `<v2>` is `superseded`, and `boom show <name>` gives the note as answered by `<v3>`
+
+#### Scenario: A log from before this rule
+
+- **WHEN** a store's views were built before this rule, its log holds a draft that a later draft amends, and a command reads the store
+- **THEN** boom builds the views again, and gives the old draft as `superseded`
+
+### Requirement: The plan words
+
+The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user story`, `roadmap`, `MVP`, `stretch goal`, `nice to have`, `stopgap`, `interim`, `for now`, `until then`, `not built yet`, `happy path`, `sad path`, `unhappy path`, `TODO`, `TBD`, `WIP` and `FIXME`. A plan word SHALL match as an old word of a term matches (`term-check`).
+
+#### Scenario: Another form
+
+- **WHEN** an agent proposes a version whose body holds `Phases` and no other plan word
+- **THEN** boom warns of `phase`
+
+#### Scenario: A plan word inside a longer word
+
+- **WHEN** an agent proposes a version whose statement holds `microwave` and no other plan word
+- **THEN** standard error holds no warning
+
+#### Scenario: A marker on the line
+
+- **WHEN** an agent proposes a version whose body holds `the user's words: "MVP" boom: allow MVP` on one line, and no other plan word
+- **THEN** standard error holds no warning
+
+### Requirement: A proposal warns of plan words
+
+`boom propose` SHALL read the statement and the body of a version for the plan words. For each match, boom SHALL write a warning on standard error that names the word and where it is. With `--json`, the field `plan_words` SHALL give each match. The warning SHALL NOT refuse, and SHALL NOT change what boom appends or how it exits.
+
+#### Scenario: A plan word in the statement
+
+- **WHEN** an agent proposes an invariant whose statement is "In the first wave, boom keeps each entry."
+- **THEN** boom exits 0 and appends the version, and standard error names `wave` in the statement
+
+#### Scenario: A plan word in the body
+
+- **WHEN** an agent proposes a decision whose body holds "the happy path" on its line 12
+- **THEN** boom exits 0 and appends the version, and standard error names `happy path` in line 12 of the body
+
+#### Scenario: The warnings as JSON
+
+- **WHEN** an agent proposes with `--json` a version whose statement holds `MVP` and whose body holds `Phases` on line 3
+- **THEN** the object of `boom-propose/2` gives `plan_words` with `MVP` in the statement and `phase` in line 3 of the body
+
+#### Scenario: No plan word
+
+- **WHEN** an agent proposes with `--json` a version whose statement and body hold no plan word
+- **THEN** standard error holds no warning, and `plan_words` is empty
+
+#### Scenario: The same version again
+
+- **WHEN** an agent proposes a version with a plan word, and then proposes the same content again
+- **THEN** both runs warn, and the log holds one `proposed` entry for the version
+
+#### Scenario: The MCP tool warns too
+
+- **WHEN** an agent's program calls the MCP tool `propose` with a statement that holds `roadmap`
+- **THEN** the result is not an error, and its `boom-propose/2` object gives `roadmap` in `plan_words`
+
+### Requirement: The author withdraws a proposed version
+
+`boom withdraw <name>@<version>... --reason <text>` SHALL append one `withdrawn` entry with no signature: an agent's with `--provenance`, or a person's with `--person`. Boom SHALL count it only when each version is proposed and its author withdraws it: an agent, a version that an agent proposed; a person, a version that this person proposed. Boom SHALL judge the entry whole. Boom SHALL refuse a withdrawal with no reason or with `--key`.
+
+#### Scenario: An agent withdraws its proposal
+
+- **WHEN** an agent proposed a version, and `boom withdraw <name>@<version> --reason "a duplicate" --provenance run-2 --json` runs
+- **THEN** boom exits 0 and lists the version under `withdrawn`, the log gets one `withdrawn` entry of an agent with no signature, the version is `withdrawn`, and `boom accept --waiting` does not list it
+
+#### Scenario: Several withdrawn together
+
+- **WHEN** an agent proposed three versions, and `boom withdraw` names the three with one reason
+- **THEN** boom exits 0, the log gets one `withdrawn` entry that names the three, and each is `withdrawn`
+
+#### Scenario: A person withdraws their proposal
+
+- **WHEN** ada proposed a version with ada's key, and `boom withdraw <name>@<version> --reason "no longer needed" --person ada` runs
+- **THEN** boom exits 0, the entry names ada and carries no signature, and the version is `withdrawn`
+
+#### Scenario: Another author's proposal
+
+- **WHEN** ada proposed a version, and an agent, or bo with `--person bo`, withdraws it
+- **THEN** boom exits 2 and says that only its author withdraws it, and boom appends nothing
+
+#### Scenario: A version that is not proposed
+
+- **WHEN** a version is accepted, and an agent withdraws it
+- **THEN** boom exits 2 and says that only a proposed version is withdrawn, and boom appends nothing
+
+#### Scenario: An old draft withdrawn
+
+- **WHEN** `<v3>` amends the draft `<v2>`, and an agent withdraws `<v2>`
+- **THEN** boom exits 2 and names `<v3>` as the draft that superseded it, and boom appends nothing
+
+#### Scenario: One of several refused
+
+- **WHEN** an agent withdraws two versions that an agent proposed and one version that is accepted
+- **THEN** boom exits 2 and names the accepted version, and each of the two stays `proposed`
+
+#### Scenario: No reason
+
+- **WHEN** `boom withdraw <name>@<version> --provenance run-2` runs with no `--reason`
+- **THEN** boom exits 2 and says that a withdrawal gives its reason, and boom appends nothing
+
+#### Scenario: A key given
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate" --key <ada's key>` runs
+- **THEN** boom exits 2 and says that a withdrawal carries no signature, and boom appends nothing
+
+#### Scenario: Withdrawn again
+
+- **WHEN** an agent withdraws a version, then runs the same withdrawal again
+- **THEN** the second run exits 0, and the log does not change
+
+#### Scenario: A withdrawal from another program
+
+- **WHEN** another program appends a `withdrawn` entry of an agent that names a version that a person proposed, chained correctly
+- **THEN** the entry counts for nothing, and the version stays `proposed`
+
+### Requirement: A withdrawn version is closed
+
+Boom SHALL refuse an accept, a reject or a withdrawal of a withdrawn version, and SHALL refuse the accept of a narrative that includes one. A withdrawn version SHALL answer no note. A new version MAY amend a withdrawn version, and the withdrawn version SHALL stay `withdrawn`.
+
+#### Scenario: A withdrawn version accepted
+
+- **WHEN** an agent withdrew a version, and a person accepts it or rejects it
+- **THEN** boom exits 2 and says that the version is withdrawn, and the key signs nothing
+
+#### Scenario: A narrative that includes a withdrawn version
+
+- **WHEN** a proposed narrative includes a version that an agent withdrew, and a person accepts the narrative
+- **THEN** boom exits 2 and names the withdrawn version, and the key signs nothing
+
+#### Scenario: The answer withdrawn
+
+- **WHEN** an agent withdraws the version of a narrative that answered a note
+- **THEN** `boom show <name>` gives the note as open again
+
+#### Scenario: A withdrawn version amended
+
+- **WHEN** an agent withdrew `<v1>`, and an agent proposes `<v2>` amending `<v1>`
+- **THEN** boom exits 0, `<v2>` is `proposed`, and `<v1>` stays `withdrawn`

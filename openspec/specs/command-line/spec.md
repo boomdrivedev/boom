@@ -63,6 +63,11 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 - **WHEN** `boom show boom:contexts-own-paths --store <path> --json` runs on a store that holds that change record
 - **THEN** standard output is one JSON object whose `format` is `boom-change/1`, and boom exits 0
 
+#### Scenario: A withdrawal answered as JSON
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate" --provenance run-2 --store <path> --json` runs for a version that an agent proposed
+- **THEN** standard output is one JSON object whose `format` is `boom-withdraw/1`, with the version under `withdrawn`, and boom exits 0
+
 ### Requirement: Exit codes
 
 Each command SHALL exit 0 when it did what the caller asked. It SHALL exit 2 when it refuses. Examples are the accept of an agent, a name that a claim has, an amendment whose base is no longer accepted, an unknown name, and arguments that boom cannot read. It SHALL exit 3 when it cannot run. Examples are no store, an altered store, a blob that boom cannot read, and a signature that the program of the key did not make. On exit 2 and exit 3, boom SHALL write nothing.
