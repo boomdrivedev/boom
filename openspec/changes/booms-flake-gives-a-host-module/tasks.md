@@ -1,6 +1,6 @@
 ## 1. The flake's inputs
 
-- [ ] 1.1 Add the input `nix-darwin` to `flake.nix`, `github:nix-darwin/nix-darwin` with `inputs.nixpkgs.follows = "nixpkgs"`, its comment saying it is the tests' nix-darwin and a host's configuration brings its own (design 6). Lock it with the pinned nix, `devenv shell -- sh -c '"$BOOM_FLAKE_NIX" flake lock --extra-experimental-features "nix-command flakes"'`, so `flake.lock` holds a node `nix-darwin` whose `nixpkgs` follows the root's, and every other node is as it was. Proved by `devenv shell -- moon run nix:typecheck`
+- [x] 1.1 Add the input `nix-darwin` to `flake.nix`, `github:nix-darwin/nix-darwin` with `inputs.nixpkgs.follows = "nixpkgs"`, its comment saying it is the tests' nix-darwin and a host's configuration brings its own (design 6). Lock it with the pinned nix, `devenv shell -- sh -c '"$BOOM_FLAKE_NIX" flake lock --extra-experimental-features "nix-command flakes"'`, so `flake.lock` holds a node `nix-darwin` whose `nixpkgs` follows the root's, and every other node is as it was. Proved by `devenv shell -- moon run nix:typecheck`
 
 ## 2. The shell lines
 
