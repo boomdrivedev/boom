@@ -27,5 +27,8 @@ let
 in
 {
   typecheck = lines [ ./typecheck.nix ];
-  test = lines [ ./packages.nix ];
+  test = lines [
+    ./packages.nix
+    ./modules.nix
+  ];
 }

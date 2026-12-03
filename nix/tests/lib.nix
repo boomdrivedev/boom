@@ -15,6 +15,38 @@ let
     inherit inputs outputs;
     _type = "flake";
   };
+
+  # A minimal nix-darwin system of aarch64-darwin, and the modules
+  # `modules`.
+  darwinOf =
+    modules:
+    inputs.nix-darwin.lib.darwinSystem {
+      modules = [
+        {
+          nixpkgs.hostPlatform = "aarch64-darwin";
+          system.stateVersion = 6;
+        }
+      ]
+      ++ modules;
+    };
+
+  # A minimal NixOS system of x86_64-linux, and the modules `modules`.
+  nixosOf =
+    modules:
+    inputs.nixpkgs.lib.nixosSystem {
+      modules = [
+        {
+          nixpkgs.hostPlatform = "x86_64-linux";
+          boot.loader.grub.enable = false;
+          fileSystems."/" = {
+            device = "/dev/disk/by-label/nixos";
+            fsType = "ext4";
+          };
+          system.stateVersion = "26.11";
+        }
+      ]
+      ++ modules;
+    };
 in
 {
   inherit
@@ -46,38 +78,27 @@ in
   # on, and the module `given`.
   darwinSystem =
     given:
-    inputs.nix-darwin.lib.darwinSystem {
-      modules = [
-        outputs.darwinModules.default
-        {
-          nixpkgs.hostPlatform = "aarch64-darwin";
-          system.stateVersion = 6;
-          services.boom.enable = true;
-        }
-        given
-      ];
-    };
+    darwinOf [
+      outputs.darwinModules.default
+      { services.boom.enable = true; }
+      given
+    ];
+
+  # The same nix-darwin system without the flake's module.
+  darwinWithout = darwinOf [ ];
 
   # A NixOS system of x86_64-linux with the flake's module and Boom on, and
   # the module `given`.
   nixosSystem =
     given:
-    inputs.nixpkgs.lib.nixosSystem {
-      modules = [
-        outputs.nixosModules.default
-        {
-          nixpkgs.hostPlatform = "x86_64-linux";
-          boot.loader.grub.enable = false;
-          fileSystems."/" = {
-            device = "/dev/disk/by-label/nixos";
-            fsType = "ext4";
-          };
-          system.stateVersion = "26.11";
-          services.boom.enable = true;
-        }
-        given
-      ];
-    };
+    nixosOf [
+      outputs.nixosModules.default
+      { services.boom.enable = true; }
+      given
+    ];
+
+  # The same NixOS system without the flake's module.
+  nixosWithout = nixosOf [ ];
 
   # The messages of the assertions a system fails.
   failures =

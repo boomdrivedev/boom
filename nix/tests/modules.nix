@@ -1,0 +1,147 @@
+# nix:test: the host-module spec, evaluated on nix-darwin and on NixOS
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version,
+# point 6; design 6 of the change booms-flake-gives-a-host-module): each
+# case in a system of each platform with Boom on, against the same system
+# with Boom off or without the module. A case reads the configuration a
+# system evaluates and builds nothing. timber's nix/tests/darwin.nix and
+# nix/tests/nixos.nix at boomdrivedev/timber d76c28e8, in one file for
+# boom's one module.
+t:
+let
+  inherit (t) lib outputs;
+
+  # Each platform: its systems, its modules, its system's derivation, and
+  # the paths of its configuration that run something on the host.
+  platforms = {
+    nix-darwin = {
+      system = t.darwinSystem;
+      without = t.darwinWithout;
+      attr = "darwinModules";
+      modules = outputs.darwinModules or { };
+      drvPath = evaluated: evaluated.system.drvPath;
+      running = [
+        [
+          "system"
+          "activationScripts"
+        ]
+        [
+          "launchd"
+          "agents"
+        ]
+        [
+          "launchd"
+          "daemons"
+        ]
+        [
+          "launchd"
+          "user"
+          "agents"
+        ]
+      ];
+    };
+    NixOS = {
+      system = t.nixosSystem;
+      without = t.nixosWithout;
+      attr = "nixosModules";
+      modules = outputs.nixosModules or { };
+      drvPath = evaluated: evaluated.config.system.build.toplevel.drvPath;
+      running = [
+        [
+          "system"
+          "activationScripts"
+        ]
+        [
+          "system"
+          "userActivationScripts"
+        ]
+        [
+          "systemd"
+          "services"
+        ]
+        [
+          "systemd"
+          "user"
+          "services"
+        ]
+      ];
+    };
+  };
+
+  # A case on each platform, `<name> on <platform>`, from `f platform p`.
+  onEach =
+    name: f:
+    lib.mapAttrs' (platform: p: lib.nameValuePair "${name} on ${platform}" (f platform p)) platforms;
+
+  # A platform's system with Boom off, the module still imported.
+  offOf = p: p.system { services.boom.enable = lib.mkForce false; };
+
+  profileOf = evaluated: map (p: p.outPath) evaluated.config.environment.systemPackages;
+  linkedOf = evaluated: evaluated.config.environment.pathsToLink;
+  # Compared as text.
+  initOf = evaluated: builtins.unsafeDiscardStringContext evaluated.config.environment.extraInit;
+
+  # The names under `path` of a system's configuration.
+  namesOf = evaluated: path: builtins.attrNames (lib.attrByPath path { } evaluated.config);
+
+  keyOf = module: module.key or null;
+in
+onEach "The modules given" (
+  _: p:
+  let
+    key = "github:boomdrivedev/boom#${p.attr}.boom";
+    given = builtins.attrNames p.modules;
+  in
+  t.expect (
+    given == [
+      "boom"
+      "default"
+    ]
+  ) "${p.attr} gives ${toString given}, not boom and default"
+  ++
+    t.expect (keyOf (p.modules.boom or { }) == key)
+      "${p.attr}.boom's key is ${toString (keyOf (p.modules.boom or { }))}, not ${key}"
+  ++
+    t.expect (keyOf (p.modules.default or { }) == key)
+      "${p.attr}.default's key is ${toString (keyOf (p.modules.default or { }))}, not boom's, ${key}"
+)
+// onEach "A module imported twice" (
+  _: p:
+  let
+    # Imported again under another module, as another flake's module that
+    # imports it does.
+    twice = p.system { imports = [ { imports = [ (p.modules.boom or { }) ]; } ]; };
+    evaluates = (builtins.tryEval (p.drvPath twice)).success;
+    declared = builtins.length twice.options.services.boom.enable.declarations;
+  in
+  t.expect evaluates "a system importing ${p.attr}.boom twice does not evaluate"
+  ++ lib.optionals evaluates (
+    t.expect (declared == 1) "services.boom.enable is declared ${toString declared} times"
+  )
+)
+// onEach "Not turned on" (
+  platform: p:
+  let
+    off = offOf p;
+  in
+  t.expect (
+    profileOf off == profileOf p.without
+  ) "the ${platform} system profile with Boom off is not the profile without the module"
+  ++
+    t.expect (linkedOf off == linkedOf p.without)
+      "environment.pathsToLink with Boom off is ${toString (linkedOf off)}, and ${toString (linkedOf p.without)} without the module"
+  ++ t.expect (
+    initOf off == initOf p.without
+  ) "environment.extraInit with Boom off is not that without the module: ${initOf off}"
+)
+// onEach "No service and no activation" (
+  _: p:
+  let
+    on = p.system { };
+    off = offOf p;
+  in
+  lib.concatMap (
+    path:
+    t.expect (namesOf on path == namesOf off path)
+      "${lib.concatStringsSep "." path} names ${toString (namesOf on path)} with Boom on, and ${toString (namesOf off path)} with Boom off"
+  ) p.running
+)
