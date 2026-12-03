@@ -13,8 +13,10 @@
 # workspace version: 0.0.0 on main, and the release's in the release commit
 # its tag names (set-version.sh). A build is given nothing: `nix build
 # github:boomdrivedev/boom/v<x.y.z>` says that release's version
-# (a-build-takes-its-version-from-its-tree). boom writes no file on a host, so
-# the flake gives no module: a host's configuration installs the package.
+# (a-build-takes-its-version-from-its-tree). services.boom, the nix-darwin and
+# NixOS module, darwinModules.boom and nixosModules.boom, installs both on a
+# host whose configuration turns Boom on, boom in the system profile and its
+# plugin in each login's sessions, and writes no file (nix/modules/boom.nix).
 {
   description = "boom: a ledger of what a project has claimed about itself";
 
@@ -22,6 +24,11 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # The tests' nix-darwin; a host's configuration brings its own.
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -54,8 +61,6 @@
         );
       rustVersion = (builtins.fromTOML (builtins.readFile ./.prototools)).rust;
       inherit ((builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package) version;
-    in
-    {
       packages = forAll (
         pkgs:
         let
@@ -75,5 +80,30 @@
           };
         }
       );
+
+      # A module of a platform, keyed as timber's, flume's and sluice's
+      # flakes key their own, so a configuration that imports it twice,
+      # directly and through Boomdrive's flake, declares services.boom once.
+      # timber's moduleOf at boomdrivedev/timber d76c28e8, for boom's one
+      # file.
+      moduleOf = platform: file: {
+        _file = file;
+        key = "github:boomdrivedev/boom#${platform}Modules.boom";
+        imports = [ (import file { inherit packages; }) ];
+      };
+    in
+    {
+      inherit packages;
+
+      # services.boom: boom and its plugin on a host, from one release
+      # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+      darwinModules = rec {
+        boom = moduleOf "darwin" ./nix/modules/boom.nix;
+        default = boom;
+      };
+      nixosModules = rec {
+        boom = moduleOf "nixos" ./nix/modules/boom.nix;
+        default = boom;
+      };
     };
 }

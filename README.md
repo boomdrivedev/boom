@@ -446,6 +446,29 @@ nix profile install github:boomdrivedev/boom/v<x.y.z>
 nix build github:boomdrivedev/boom/v<x.y.z>#boom-claude-plugin
 ```
 
+A host's configuration can turn Boom on instead. Take boom's flake as
+an input at a release's tag. Import `darwinModules.boom` on nix-darwin
+or `nixosModules.boom` on NixOS, and set `services.boom.enable = true`:
+
+```nix
+inputs.boom.url = "github:boomdrivedev/boom/v<x.y.z>";
+
+# In the host's modules:
+imports = [ inputs.boom.darwinModules.boom ];
+services.boom.enable = true;
+```
+
+The module puts boom in the system profile. It links the plugin at
+`/run/current-system/sw/share/boom/claude-code`, and each login's shell
+puts that folder on `CLAUDE_CODE_PLUGIN_DIRS`. So each Claude Code
+session loads the plugin. The folder stays the same at a switch, so a
+process that started before the switch gets the new plugin beside the
+new boom. Set `services.boom.package = null` where the host installs
+boom another way, and `services.boom.plugin = null` where its Claude
+Code installs the plugin another way. Where the module is on, remove the
+host's own line that puts the plugin on `CLAUDE_CODE_PLUGIN_DIRS`, or
+Claude Code loads the plugin two times.
+
 Without Nix, take `boom-<system>.tar.gz` from the release's GitHub page
 for `aarch64-darwin`, `aarch64-linux` or `x86_64-linux`, put `boom` on
 your `PATH`, and add the marketplace at the same tag with Claude Code's
@@ -477,7 +500,7 @@ tag.
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the gate's terms task: `boom terms check` on the files that a change adds or modifies |
-| `flake.nix`, `nix/` | boom's flake, giving `boom` and `boom-claude-plugin` at one version, and its offline checks |
+| `flake.nix`, `nix/` | boom's flake, giving `boom` and `boom-claude-plugin` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
