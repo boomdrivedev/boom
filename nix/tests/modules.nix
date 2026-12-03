@@ -247,3 +247,47 @@ onEach "The modules given" (
   in
   t.expect (lib.hasInfix lines (initOf on)) "the ${platform} system's environment.extraInit does not hold boom_plugin=/run/current-system/sw/share/boom/claude-code and then plugin-dirs.sh: ${initOf on}"
 )
+// onEach "A host's boom of another release" (
+  platform: p:
+  let
+    other = p.system (
+      { pkgs, ... }:
+      {
+        services.boom.package = pkgs.runCommand "boom-9.9.9" { version = "9.9.9"; } ''
+          mkdir -p "$out/bin"
+        '';
+      }
+    );
+    failed = t.failures other;
+    plugin = (flakes p "boom-claude-plugin").version;
+    # One failure that names each of `words`.
+    names = words: builtins.any (message: builtins.all (word: lib.hasInfix word message) words) failed;
+  in
+  t.expect (
+    failed != [ ]
+  ) "the ${platform} system with boom 9.9.9 and the plugin ${plugin} fails no assertion"
+  ++ lib.optionals (failed != [ ]) (
+    t.expect
+      (names [
+        "services.boom.package"
+        "9.9.9"
+        "services.boom.plugin"
+        plugin
+      ])
+      "no failure names services.boom.package, 9.9.9, services.boom.plugin and ${plugin}: ${toString failed}"
+  )
+)
+// onEach "A host's boom with no version" (
+  platform: p:
+  let
+    unversioned = p.system (
+      { pkgs, ... }:
+      {
+        services.boom.package = pkgs.writeTextDir "bin/boom" "";
+      }
+    );
+  in
+  t.expect (
+    t.failures unversioned == [ ]
+  ) "the ${platform} system with a boom of no version fails: ${toString (t.failures unversioned)}"
+)
