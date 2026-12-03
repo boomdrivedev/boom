@@ -139,7 +139,7 @@ Each paragraph SHALL have a form that sends a note on it. A `POST` of the form S
 
 ### Requirement: The page runs nothing from a body or another host
 
-The page SHALL give each raw HTML of a body as text. Each response SHALL have the header `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'`. The page SHALL hold its own style, SHALL load nothing from another host, and SHALL hold no script.
+The page SHALL give each raw HTML of a body as text. Each response SHALL have the header `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'`. The page SHALL hold its own style, SHALL load nothing from another host, and SHALL hold no script but Mermaid's, which boom serves.
 
 #### Scenario: A script in a body
 
@@ -150,6 +150,11 @@ The page SHALL give each raw HTML of a body as text. Each response SHALL have th
 
 - **WHEN** the page of a narrative is asked for
 - **THEN** its HTML holds no URL of another host, and the response has the policy header
+
+#### Scenario: A script in a diagram
+
+- **WHEN** a narrative's body holds a fenced `mermaid` code block with `a["<script>alert(1)</script>"] --> b`
+- **THEN** the page gives the characters `<script>alert(1)</script>` as text in the block, and the HTML of the page holds one `<script>` element, Mermaid's
 
 ### Requirement: The design book on the page
 
@@ -183,3 +188,139 @@ The page of a narrative that the design book gives SHALL link to the book, to th
 
 - **WHEN** the page of `the-drives-log` is asked for
 - **THEN** the page links to the book and to `boom-end-to-end` as the one after, and gives no link to a narrative before
+
+### Requirement: The page draws a diagram
+
+The page SHALL give a fenced code block whose language is `mermaid` as `<pre class="mermaid">`, with its source as text. A page that holds one SHALL load one script, `<base>/mermaid-<version>.min.js`, and SHALL link to `<base>/mermaid-<version>.LICENSE`. A page that holds none SHALL hold no `<script>` element.
+
+#### Scenario: A diagram in a body
+
+- **WHEN** a narrative's body holds a fenced `mermaid` code block with `a --> b`, and its page is asked for
+- **THEN** the page gives `<pre class="mermaid">` with the text `a --&gt; b`, one `<script>` element, whose source is `/<token>/mermaid-11.17.2.min.js`, and a link to `/<token>/mermaid-11.17.2.LICENSE`
+
+#### Scenario: A body with no diagram
+
+- **WHEN** a narrative's body holds a fenced `rust` code block and no `mermaid` block, and its page is asked for
+- **THEN** the page holds no `<script>` element
+
+### Requirement: boom serves Mermaid's script from itself
+
+Boom SHALL hold Mermaid's script and Mermaid's license in its binary, at the version of the file `crates/boom/assets/mermaid/mermaid.min.js`. `GET <base>/mermaid-<version>.min.js` SHALL answer the script, with `Content-Type: text/javascript`. `GET <base>/mermaid-<version>.LICENSE` SHALL answer the license, with `Content-Type: text/plain`. Boom SHALL need no network for either.
+
+#### Scenario: The script served
+
+- **WHEN** `boom page` runs, and a request with the token asks for `mermaid-11.17.2.min.js`
+- **THEN** boom answers 200 with `Content-Type: text/javascript`, and the bytes of `crates/boom/assets/mermaid/mermaid.min.js`
+
+#### Scenario: The license served
+
+- **WHEN** `boom page` runs, and a request with the token asks for `mermaid-11.17.2.LICENSE`
+- **THEN** boom answers 200 with `Content-Type: text/plain`, and the bytes of `crates/boom/assets/mermaid/LICENSE`
+
+#### Scenario: The script with no token
+
+- **WHEN** a request asks for `/mermaid-11.17.2.min.js` with no token
+- **THEN** boom answers 404
+
+#### Scenario: The pinned script
+
+- **WHEN** the tests of the crate run
+- **THEN** the SHA-256 of the script that boom holds is the one that the code names, and the script names the version `11.17.2`
+
+### Requirement: A browser sends the page's own origin with its form
+
+Each response SHALL give the header `Referrer-Policy: same-origin`, and each page SHALL give the same policy in `<meta name="referrer">`. A browser then sends the page's own `Origin` with the page's form, and sends no URL of the page to another host. Boom SHALL refuse a `POST` with `Origin: null`.
+
+#### Scenario: A note sent from the page's form
+
+- **WHEN** a browser sends the form of paragraph 3 of the page, with the `Origin` that it sends under the page's referrer policy
+- **THEN** the log gets one `noted` entry for paragraph 3, and the page at `#p3` gives the note
+
+#### Scenario: A form of another site with no referrer
+
+- **WHEN** a `POST` with the token gives the header `Origin: null`
+- **THEN** boom answers 403, and appends nothing
+
+### Requirement: The batches that wait on a person
+
+Boom SHALL compute the batches that wait on a person from the views. A batch SHALL be a narrative, a proposed narrative with each proposed version it includes; a revision, a cause with each proposed version that names it and the cause where proposed; or a ruling, each other proposed version alone. Each batch SHALL have one command. A batch with a closed version that refuses it SHALL name it and give no command. The batches SHALL be the oldest first.
+
+#### Scenario: The three shapes
+
+- **WHEN** the narrative `boom-end-to-end` includes `status-read-from-events`, proposed, `money-has-currency` names the cause `names-no-plan`, proposed, and `amounts-in-cents` is proposed alone
+- **THEN** Boom gives a narrative batch of `boom-end-to-end` and `status-read-from-events`, a revision batch of `names-no-plan` and `money-has-currency`, and a ruling of `amounts-in-cents`
+
+#### Scenario: A version that a narrative includes is no ruling
+
+- **WHEN** `status-read-from-events` is proposed and only the proposed narrative `boom-end-to-end` includes it
+- **THEN** Boom gives no ruling of `status-read-from-events`
+
+### Requirement: The view "Waiting on you"
+
+`boom page` SHALL give the view "Waiting on you" at `<base>/waiting`, first in the bar, with the number of batches that wait. The view SHALL give each batch in its order: its shape in words, its title, why it exists, its counts, a link to read it, and its one command, or the versions that refuse it. Above the batches, it SHALL give the number of batches and versions, and the command `boom accept --waiting`. When nothing waits, it SHALL say so.
+
+#### Scenario: The view of three batches
+
+- **WHEN** a narrative batch, a revision batch and a ruling wait, and `<base>/waiting` is asked for
+- **THEN** the page gives the three, each with its shape, its counts, a link to its page and its command, and the bar gives "Waiting on you" with `3`, marked `aria-current="page"`
+
+#### Scenario: A narrative batch refused
+
+- **WHEN** a narrative includes a rejected version, and `<base>/waiting` is asked for
+- **THEN** its batch names the rejected version, and gives no command
+
+#### Scenario: Nothing waits
+
+- **WHEN** no version is proposed, and `<base>/waiting` is asked for
+- **THEN** the page says that nothing waits on you, and the bar gives "Waiting on you" with no number
+
+### Requirement: A narrative's page lists what its accept takes
+
+The page of a proposed version of a narrative SHALL give, under "To accept", the command and each version that the accept takes: the narrative, then each proposed version that it includes. Where it includes a rejected, superseded or deprecated version, it SHALL name each one and give no command.
+
+#### Scenario: What the accept takes
+
+- **WHEN** `boom-end-to-end@<v>` is proposed and includes `status-read-from-events@<v>`, proposed, and its page is asked for
+- **THEN** "To accept" gives `boom accept boom-end-to-end@<v> --key <key>` and lists `boom-end-to-end@<v>` and `status-read-from-events@<v>`
+
+#### Scenario: An include that refuses the accept
+
+- **WHEN** `boom-end-to-end@<v>` includes a rejected version, and its page is asked for
+- **THEN** "To accept" names the rejected version, and gives no command
+
+### Requirement: The view "Waiting on you" gives the person's own command
+
+Each command SHALL be the one that the person runs. This SHALL hold on the view "Waiting on you", on the page of a proposed claim and on the page of a narrative. It SHALL have no `--key` where Boom's settings name a key that the store registers to a person, and `--key <key>` otherwise. With no such key, the view SHALL give the line of the settings that names one. Boom SHALL read the settings for each request.
+
+#### Scenario: A key in the settings
+
+- **WHEN** the settings name chuck's key, a narrative batch, a revision and a ruling wait, and `<base>/waiting` is asked for
+- **THEN** the view gives `boom accept <narrative>@<v>` and `boom accept --cause <cause>@<v>`, each with no `--key`, and says that the key is chuck's
+
+#### Scenario: No key in the settings
+
+- **WHEN** the settings name no key, or a key that the store does not register, and `<base>/waiting` is asked for
+- **THEN** each command ends with `--key <key>`, and the view gives the line `key = { path = "~/.ssh/<your key>", askpass = "<program>" }`
+
+### Requirement: The view "Waiting on you" gives one command for every batch
+
+Where more than one batch waits, the view SHALL give one command for each batch that Boom does not refuse, in one sign. It SHALL give the heads of the narratives and the rulings in the order of the batches, then `--cause` with the head of each revision. It SHALL say that `boom accept --waiting` lists the batches. `boom accept --waiting` SHALL give the same command, as `command`.
+
+#### Scenario: Three batches in one command
+
+- **WHEN** a narrative batch, a revision and a ruling wait, and `<base>/waiting` is asked for
+- **THEN** the view gives `boom accept <narrative>@<v> <ruling>@<v> --cause <cause>@<v>`, and `boom accept --waiting --json` gives it as `command`
+
+### Requirement: The person picks batches into one command
+
+Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<shape>-<name>` of its head. A form SHALL send `GET` to `<base>/waiting` with each box checked. Above the batches, the view SHALL then give the one command for the picked batches, in their order. Each picked box SHALL stay checked. A value that names no batch that waits SHALL be passed over. The view SHALL hold no `<script>` element.
+
+#### Scenario: Two batches picked
+
+- **WHEN** `<base>/waiting?pick=narrative-<narrative>&pick=revision-<cause>&pick=ruling-gone` is asked for
+- **THEN** the view gives "The 2 batches you picked, in one sign" and `boom accept <narrative>@<v> --cause <cause>@<v>`, the two boxes checked and the box of the ruling not checked
+
+#### Scenario: Nothing picked
+
+- **WHEN** `<base>/waiting` is asked for with no `pick`
+- **THEN** the view gives a box on each batch that Boom does not refuse, no command of picked batches, and no `<script>` element

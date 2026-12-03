@@ -71,7 +71,7 @@ A `source` edge and a `changes` edge SHALL be `<name>` or `<name>@<version>` of 
 
 ### Requirement: The origin of a claim
 
-An `origin` edge SHALL name a file that boom keeps, or a file in a commit. For `--origin <file>`, boom SHALL keep the bytes of the file under their SHA-256 fingerprint, with the name of the file. Boom SHALL store that fingerprint. For `--origin git:<repository>@<commit>:<path>`, boom SHALL store that reference. The commit SHALL be 40 hexadecimal characters. The path SHALL be relative, with no `..`. Boom SHALL NOT read a repository.
+An `origin` edge SHALL name a file that boom keeps, a file in a commit, or an elaboration. For `--origin <file>`, boom SHALL keep the bytes of the file under their SHA-256 fingerprint, with the name of the file. Boom SHALL store that fingerprint. For `--origin git:<repository>@<commit>:<path>`, boom SHALL store that reference. The commit SHALL be 40 hexadecimal characters. The path SHALL be relative, with no `..`. Boom SHALL NOT read a repository.
 
 #### Scenario: A mockup kept by its fingerprint
 
@@ -159,3 +159,51 @@ An `origin` edge SHALL name a file that boom keeps, or a file in a commit. For `
 
 - **WHEN** `boom show flume-has-a-resident --json` runs two times, and `boom verify` drops and builds the views between the two runs
 - **THEN** both runs print the same bytes
+
+### Requirement: A version names its cause
+
+`boom propose --cause <claim>` SHALL store the edge `cause`: the version of another claim of the store that forced the new version, resolved as `--source` is. A version SHALL have one cause at most, and the cause SHALL be part of its content. Boom SHALL refuse a cause that the store does not hold, or that names the version's own claim. `boom show <name>@<version>` SHALL give the cause with its statement.
+
+#### Scenario: A revision with its cause
+
+- **WHEN** the store holds `names-no-plan`, and `boom propose invariant money-has-currency "<statement>" --amends <v1> --cause names-no-plan --provenance run-1` runs
+- **THEN** boom exits 0, the entry of the proposal holds the edge `cause` to `names-no-plan@<version>`, and `boom show money-has-currency@<version>` gives `cause: names-no-plan@<version>` with its statement
+
+#### Scenario: A cause that the store does not hold
+
+- **WHEN** an agent proposes a claim with `--cause no-such-claim`
+- **THEN** boom exits 2 and names `no-such-claim`, and boom appends nothing
+
+#### Scenario: The cause is part of the content
+
+- **WHEN** two versions differ only by their cause
+- **THEN** their versions differ
+
+### Requirement: An origin names the elaboration that a version came from
+
+`--origin elaboration:<repository>/<name>` SHALL name the elaboration that a version came from, as sounding names it. The repository SHALL be in kebab case. The name SHALL be lowercase letters, digits and hyphens, beginning and ending with a letter or a digit. A version SHALL name one elaboration at most. Boom SHALL NOT read the elaboration. `boom show` SHALL give its repository, its name and its reference.
+
+#### Scenario: A narrative from an elaboration
+
+- **WHEN** an agent proposes a narrative with `--origin elaboration:boom/the-design-book`
+- **THEN** boom exits 0, and the entry stores the elaboration with the repository `boom` and the name `the-design-book`. `boom show <name>@<version> --json` gives the origin with `repository` `boom`, `elaboration` `the-design-book` and `reference` `elaboration:boom/the-design-book`
+
+#### Scenario: An elaboration with no name
+
+- **WHEN** an agent proposes a claim with `--origin elaboration:boom`
+- **THEN** boom exits 2 and says that an elaboration is `elaboration:<repository>/<name>`, and boom appends nothing
+
+#### Scenario: A name out of its form
+
+- **WHEN** an agent proposes a claim with `--origin elaboration:boom/The_Book`
+- **THEN** boom exits 2 and says what an elaboration's name holds, and boom appends nothing
+
+#### Scenario: Two elaborations
+
+- **WHEN** an agent proposes a claim with `--origin elaboration:boom/one` and `--origin elaboration:boom/two`
+- **THEN** boom exits 2 and says that a version came from one elaboration at most, and boom appends nothing
+
+#### Scenario: Two elaborations appended by hand
+
+- **WHEN** another program appends a proposal whose origin names two elaborations, chained correctly
+- **THEN** `boom log --json` gives the entry as not counted, saying why, and `boom show` has no such version

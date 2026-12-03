@@ -59,7 +59,7 @@ boom SHALL register only a key that signs with its person present, a security ke
 
 ### Requirement: A person's act is signed with the person present
 
-Except a note, an entry whose actor is a person SHALL carry an SSH signature, namespace `boom`, over the entry's signed part. The key SHALL be the key the store registered to that person before the entry, with the security key's user-presence flag set. boom SHALL verify it before it writes the entry and whenever it reads it.
+Except a note or a withdrawal, an entry whose actor is a person SHALL carry an SSH signature, namespace `boom`, over the entry's signed part. The key SHALL be the key the store registered to that person before the entry, with the security key's user-presence flag set. boom SHALL verify it before it writes the entry and whenever it reads it.
 
 #### Scenario: Signed without presence
 
@@ -76,6 +76,11 @@ Except a note, an entry whose actor is a person SHALL carry an SSH signature, na
 - **WHEN** chuck, registered, writes a note with `boom note` and no `--key`
 - **THEN** the `noted` entry names chuck and carries no signature, and it counts
 
+#### Scenario: A withdrawal with no signature
+
+- **WHEN** chuck, registered, withdraws a version that chuck proposed, with `boom withdraw --person chuck` and no `--key`
+- **THEN** the `withdrawn` entry names chuck and carries no signature, and it counts
+
 ### Requirement: A signature covers the act, not its place in the log
 
 An entry's signed part SHALL be the entry without its number, its chain and its signature, so the signature holds wherever the entry is ordered. `boom log --json` SHALL give each signed entry's signed part and signature, so a reader can verify it with `ssh-keygen -Y verify` and no boom.
@@ -87,7 +92,7 @@ An entry's signed part SHALL be the entry without its number, its chain and its 
 
 ### Requirement: An agent proposes
 
-Except a note of a person, an entry with no signature SHALL be an agent's. It SHALL name its session or run as provenance from `--provenance`, and SHALL only propose. An unsigned proposal with no provenance SHALL be refused. A person MAY propose by signing the proposal with `--key`.
+Except a note or a withdrawal of a person, an entry with no signature SHALL be an agent's. It SHALL name its session or run as provenance from `--provenance`, and SHALL only propose or withdraw. An unsigned proposal or withdrawal of an agent with no provenance SHALL be refused. A person MAY propose by signing the proposal with `--key`.
 
 #### Scenario: An agent's proposal
 
@@ -99,13 +104,23 @@ Except a note of a person, an entry with no signature SHALL be an agent's. It SH
 - **WHEN** `boom propose` runs with neither `--key` nor `--provenance`
 - **THEN** it exits 2 saying an agent's proposal names its provenance, and nothing is appended
 
+#### Scenario: An agent's withdrawal
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate" --provenance flume:place-7` runs for a version that an agent proposed
+- **THEN** the `withdrawn` entry names an agent with the provenance `flume:place-7` and carries no signature
+
+#### Scenario: A withdrawal with no author
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate"` runs with neither `--provenance` nor `--person`
+- **THEN** it exits 2 saying a withdrawal names its author, and nothing is appended
+
 ### Requirement: Only a person accepts or rejects
 
-`boom accept <name>@<version> --key <key>` and `boom reject <name>@<version> --reason <text> --key <key>` SHALL each append a person's signed entry. An accept or a reject with no `--key` SHALL be refused saying only a person accepts or rejects, and one found in the log unsigned SHALL count for nothing. A reject SHALL carry its reason.
+`boom accept <name>@<version> --key <key>` and `boom reject <name>@<version> --reason <text> --key <key>` SHALL each append a person's signed entry. With no `--key` and no key in Boom's settings, Boom SHALL refuse an accept or a reject, and say that only a person accepts or rejects. An unsigned one in the log SHALL count for nothing. A reject SHALL carry its reason.
 
 #### Scenario: An agent's accept
 
-- **WHEN** `boom accept refund-within-payment@<version>` runs with no `--key`
+- **WHEN** `boom accept refund-within-payment@<version>` runs with no `--key`, and Boom's settings name no key
 - **THEN** it exits 2 saying only a person accepts, and the version stays proposed
 
 #### Scenario: A person accepts an agent's proposal
@@ -165,3 +180,173 @@ Accepting a version SHALL be refused, recording nothing, where the person accept
 
 - **WHEN** one entry accepts three versions, and `boom verify` runs
 - **THEN** `boom show` gives each version as accepted by that entry, before and after `boom verify`
+
+### Requirement: The accept of a narrative takes the claims that it includes
+
+For each target of `boom accept` that is a version of a narrative, Boom SHALL put in the one entry that version, then each version that it includes whose status is proposed, in the narrative's order. Boom SHALL leave out an included version that is accepted. Boom SHALL refuse the accept while a narrative of it includes a version that is rejected, superseded or deprecated, SHALL name each such version, and SHALL append nothing. A version that two targets take SHALL be in the entry one time.
+
+#### Scenario: A narrative and its proposed claim
+
+- **WHEN** `boom-end-to-end@<v>` includes `status-read-from-events@<v>`, proposed, and `money-has-currency@<v>`, accepted, and ada runs `boom accept boom-end-to-end@<v> --key <ada's key> --json`
+- **THEN** it exits 0, the log gets one `accepted` entry that names `boom-end-to-end@<v>` then `status-read-from-events@<v>`, the key of ada signs one time, and `accepted` lists the two
+
+#### Scenario: A narrative that includes a rejected version
+
+- **WHEN** `boom-end-to-end@<v>` includes `status-read-from-events@<v>`, which a person rejected, and ada accepts `boom-end-to-end@<v>`
+- **THEN** it exits 2 and names `status-read-from-events@<v>` as rejected, the key signs nothing, and the log is as it was
+
+#### Scenario: A narrative that includes a superseded draft
+
+- **WHEN** `boom-end-to-end@<v>` includes a draft of `status-read-from-events`, a newer draft supersedes it, and ada accepts `boom-end-to-end@<v>`
+- **THEN** it exits 2 and names the included draft as superseded, and the log is as it was
+
+#### Scenario: Two narratives that include one claim
+
+- **WHEN** `boom-end-to-end@<v>` and `change-records@<v>` each include `status-read-from-events@<v>`, proposed, and ada accepts the two narratives in one command
+- **THEN** it exits 0, and the one `accepted` entry names `status-read-from-events@<v>` one time
+
+#### Scenario: A narrative accepted again
+
+- **WHEN** ada runs that accept of `boom-end-to-end@<v>` again
+- **THEN** it exits 0 and lists the two versions under `accepted`, the key signs nothing, and the log does not change
+
+### Requirement: The accept of a cause takes its revision
+
+`boom accept --cause <name>@<version> --key <key>` SHALL put in one entry the cause, where it is proposed, then each version whose edge `cause` names it and whose status is proposed, in the order of the entries that proposed them. A version that names the cause and is accepted SHALL be listed and SHALL not be signed again. Boom SHALL refuse a cause that is rejected, superseded or deprecated, and a cause that no version names, and SHALL append nothing.
+
+#### Scenario: A cause and its two versions
+
+- **WHEN** `names-no-plan@<v>` is proposed, `money-has-currency@<v2>` and `status-read-from-events@<v2>` each amend an accepted version with `--cause names-no-plan@<v>`, and ada runs `boom accept --cause names-no-plan@<v> --key <ada's key> --json`
+- **THEN** it exits 0, the one `accepted` entry names `names-no-plan@<v>`, `money-has-currency@<v2>` and `status-read-from-events@<v2>`, and each of the two amended claims has its new version accepted
+
+#### Scenario: A superseded draft is left out
+
+- **WHEN** a newer draft of `money-has-currency` with the same cause supersedes `money-has-currency@<v2>`, and ada accepts `--cause names-no-plan@<v>`
+- **THEN** the entry names the newer draft, and not `money-has-currency@<v2>`
+
+#### Scenario: A cause that no version names
+
+- **WHEN** ada runs `boom accept --cause money-has-currency@<v> --key <ada's key>`, and no version names it as its cause
+- **THEN** it exits 2 and says that no version names `money-has-currency@<v>` as its cause, and the log is as it was
+
+### Requirement: An accept lists what it takes
+
+Before the key signs, `boom accept` SHALL write on standard error each version that its entry takes, one on each line, with its kind, after a line that gives their number. Its answer SHALL list under `accepted` each version that the accept takes, with its status.
+
+#### Scenario: The list before the key
+
+- **WHEN** ada accepts `boom-end-to-end@<v>`, which includes `status-read-from-events@<v>`, proposed
+- **THEN** standard error says that the accept takes 2 versions in one entry, then gives `narrative boom-end-to-end@<v>` and `invariant status-read-from-events@<v>`, each on its line
+
+### Requirement: boom accept --waiting
+
+`boom accept --waiting` SHALL give the batches that wait on a person, as the view "Waiting on you" of `boom page` gives them, each with its shape, its versions, its counts and the command that accepts it, and SHALL take no target and no `--cause`. With no `--key` it SHALL exit 0 and append nothing. With `--key` it SHALL accept, in one entry that the key signs one time, each version of each batch that Boom does not refuse, and SHALL name each batch that it leaves out.
+
+#### Scenario: The batches listed
+
+- **WHEN** a narrative with one proposed claim, a cause with one version that names it, and one other proposed claim wait, and `boom accept --waiting --json` runs with no `--key`
+- **THEN** it exits 0 and gives three batches, a narrative, a revision and a ruling, each with its command, and the log does not change
+
+#### Scenario: Nothing waits
+
+- **WHEN** no version is proposed, and `boom accept --waiting` runs
+- **THEN** it exits 0 and says that nothing waits on a person
+
+#### Scenario: Each batch in one sign
+
+- **WHEN** ada runs `boom accept --waiting --key <ada's key> --json` on those three batches
+- **THEN** it exits 0, the key of ada signs one time, one `accepted` entry names each of the five versions, and `boom accept --waiting` then gives no batch
+
+#### Scenario: A refused batch is left out
+
+- **WHEN** a narrative that includes a rejected version waits beside a ruling, and ada runs `boom accept --waiting --key <ada's key>`
+- **THEN** it exits 0, the entry names the ruling's version, the narrative stays proposed, and the answer names the narrative as left out with the rejected version
+
+### Requirement: Several versions rejected together
+
+`boom reject` SHALL take several `<name>@<version>` targets with one `--reason` and one `--key`. It SHALL write one `rejected` entry that names each version, in the order given, with the reason. Boom SHALL judge that entry whole before the key signs it, and the key SHALL sign it one time. A refusal of any version SHALL name it, and nothing is signed or appended. Its answer SHALL be `boom-reject/3` and list each version under `rejected`.
+
+#### Scenario: Three rejected together
+
+- **WHEN** ada runs `boom reject <a>@<version> <b>@<version> <c>@<version> --reason "stray drafts" --key <ada's key> --json` for three versions an agent proposed
+- **THEN** it exits 0 and lists the three under `rejected`, and each is `rejected` with the reason. The key of ada signs one time, and the log gets one `rejected` entry that names the three
+
+#### Scenario: One of them refused
+
+- **WHEN** one of the three is accepted
+- **THEN** it exits 2 naming that version, ada's key signs nothing, and the log is as it was
+
+#### Scenario: Rejected again
+
+- **WHEN** ada runs that reject again
+- **THEN** it exits 0 and lists the three under `rejected`, the key signs nothing, and the log does not change
+
+#### Scenario: Two versions of one claim
+
+- **WHEN** two versions of one claim wait, neither amends the other, and ada rejects both together
+- **THEN** it exits 0, and both are `rejected`
+
+#### Scenario: One version keeps its form
+
+- **WHEN** ada rejects one version
+- **THEN** its `rejected` entry names it by `name` and `version`, as a reject did before this change
+
+### Requirement: A person's key in Boom's settings
+
+Boom SHALL read its settings from `$XDG_CONFIG_HOME/boom/config.toml`, else `$HOME/.config/boom/config.toml`. The table `key` SHALL name the private key file, `path`, and as an option the program that gives its passphrase, `askpass`. Each path SHALL be absolute or start with `~/`, read as the home. No command SHALL write the file.
+
+#### Scenario: A path under the home
+
+- **WHEN** the settings hold `key = { path = "~/.ssh/id_ecdsa_sk", askpass = "~/bin/askpass" }`
+- **THEN** Boom reads the key as `<home>/.ssh/id_ecdsa_sk` and the program as `<home>/bin/askpass`
+
+#### Scenario: A path that is not absolute
+
+- **WHEN** the settings hold `key = { path = "keys/ada" }`, and ada runs `boom accept <name>@<version>` with no `--key`
+- **THEN** it exits 2 and says that `key.path` is a path that is absolute or starts with `~/`, and nothing is appended
+
+### Requirement: Boom refuses settings that it does not read
+
+Boom SHALL refuse a settings file that it cannot read. It SHALL refuse a file with a key that it does not read, or with a path of another form. The refusal SHALL name the setting, and nothing SHALL be appended.
+
+#### Scenario: A key that Boom does not read
+
+- **WHEN** the settings hold `key = { path = "/keys/ada", passphrase = "x" }`, and ada runs `boom accept <name>@<version>` with no `--key`
+- **THEN** it exits 2 and says that the settings are not read, and nothing is appended
+
+### Requirement: A person's act signs with the key of the settings
+
+`boom accept`, `boom reject`, `boom approve`, `boom register`, `boom repo add` and `boom repo set` SHALL sign with the key of Boom's settings where no `--key` is given. `boom propose` and `boom accept --waiting` SHALL take only `--key`.
+
+#### Scenario: An accept with no --key
+
+- **WHEN** the settings name ada's key, and ada runs `boom accept <narrative>@<version>` with no `--key`
+- **THEN** it exits 0, ada's key signs one time, and one `accepted` entry names the narrative and each proposed version that it includes
+
+#### Scenario: The batches listed with a key in the settings
+
+- **WHEN** the settings name ada's key, and `boom accept --waiting` runs with no `--key`
+- **THEN** it exits 0, gives each batch with its command and no `--key`, and the log does not change
+
+### Requirement: The passphrase program of the settings
+
+Where Boom's settings name a passphrase program, Boom SHALL run `ssh-keygen` with `SSH_ASKPASS` set to it and `SSH_ASKPASS_REQUIRE` set to `force`, for the key of the settings. A `--key` that names the key of the settings SHALL take that program, and a `--key` that names another key SHALL take none. Boom SHALL never read the passphrase.
+
+#### Scenario: The passphrase program reaches ssh-keygen
+
+- **WHEN** a key with a passphrase program signs
+- **THEN** `ssh-keygen` runs with `SSH_ASKPASS` set to the program and `SSH_ASKPASS_REQUIRE` set to `force`, and gets the passphrase from the program
+
+#### Scenario: Another key
+
+- **WHEN** the settings name ada's key and a passphrase program, and bo runs `boom accept <name>@<version> --key <bo's key>`
+- **THEN** bo's key signs with no passphrase program
+
+### Requirement: One accept takes several batches
+
+`boom accept` SHALL take `--cause` more than one time, with targets. One entry SHALL take each target, after a narrative each proposed version that it includes, then each cause with each version that names it. The key SHALL sign one time.
+
+#### Scenario: Two causes in one sign
+
+- **WHEN** two causes wait, each with one revision that names it, and ada runs `boom accept --cause <first> --cause <second> --key <ada's key>`
+- **THEN** it exits 0, ada's key signs one time, and one `accepted` entry names the first cause, its revision, the second cause and its revision
