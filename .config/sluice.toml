@@ -1,6 +1,13 @@
 # sluice gates every merge onto main: the checks moon tags, in
 # boom's devenv shell, main on GitHub as the sluice app lands
-# it. The layers are .moon/workspace.yml's.
+# it. Every branch requires the tasks tagged check-static alone, each
+# project's format, lint and typecheck, for the projects a candidate
+# affects: no test, and no cargo, nix or site build, runs in any gate of a
+# boomdrive kit. The user, 2026-12-03, through afterthought-design and
+# boomdrive-design: "We still want Crew, Flume, and Sluice running but we
+# do not want the slow tests running anywhere." The layer's tag,
+# check-fast, stays on its tasks for agents and people to run by hand
+# (.moon/workspace.yml).
 # Every merge into a bolt is gated on main's checks too; crew makes
 # each bolt on GitHub with `sluice branch create`, and it lands into
 # main by sluice.
@@ -24,7 +31,7 @@ ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxT
 
 # A bolt is gated as main is, and trusts the replays main trusts.
 [branches."bolt/*"]
-required = ["#check-fast"]
+required = ["#check-static"]
 trust = ["sessions"]
 parallel = 2
 batch = false
@@ -35,7 +42,7 @@ remote = "origin"
 # A replay counts on main only when a run deneb signed recorded a pass
 # for its key: the cache also holds what open shells ran.
 [branches.main]
-required = ["#check-fast"]
+required = ["#check-static"]
 trust = ["sessions"]
 parallel = 2
 batch = false

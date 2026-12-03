@@ -499,7 +499,7 @@ tag.
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
-| `check-terms.sh` | the gate's terms task: `boom terms check` on the files that a change adds or modifies |
+| `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom` and `boom-claude-plugin` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
@@ -507,7 +507,8 @@ tag.
 
 ```sh
 devenv shell -- cargo run -p boom -- --version
-devenv shell -- moon run :#check-fast   # every check in the fast layer
+devenv shell -- moon run :#check-static # what every branch's gate requires: format, lint, typecheck
+devenv shell -- moon run :#check-fast   # every check in the fast layer, the tests among them
 devenv shell -- site-build              # the site, through moon
 devenv shell -- prose                   # the prose, through Vale, for its writers
 ```

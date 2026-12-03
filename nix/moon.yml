@@ -15,7 +15,7 @@ tasks:
   lint:
     script: 'statix check flake.nix && statix check nix'
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Every system's boom and boom-claude-plugin evaluates to a derivation,
   # and each module in a system of its platform, against no store
@@ -23,7 +23,7 @@ tasks:
   typecheck:
     command: 'sh nix/check.sh typecheck'
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*', '/crates/**/*']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The evaluated cases under nix/tests, against no store, then the module's
   # shell lines' cases by sh in scratch folders (nix/check.sh): a system's

@@ -71,7 +71,7 @@ that it replaces, which only the log keeps: `boom query` gives the term
 and never its old words. `boom terms check` names each old word of an
 accepted term in a file, reading the store and writing nothing;
 `boom hook pre-tool-use` runs the same check on what an agent writes,
-and the gate's `root:terms` on the files that a change adds or modifies. A line
+and the task `root:terms` on the files that a change adds or modifies. A line
 that names an old word on purpose holds `boom: allow <old word>`.
 `boom mcp` serves an agent's program the commands it may run,
 `propose`, `show`, `log`, `query`, `search` and the imports, as MCP
@@ -165,22 +165,27 @@ until a person accepts it in Boom.
 
 Every tool runs through the shell, one command at a time:
 `devenv shell -- <command>`. moon runs the checks, tagged by layer
-(`.moon/workspace.yml`); `.config/sluice.toml` says which layers each
-branch requires:
+(`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`
+alone of every branch, for the projects a candidate affects: no test,
+and no cargo, nix or site build, runs in a gate (the user, 2026-12-03).
+The layer `check-fast` is for agents and people to run by hand:
 
-| layer | what | who requires it |
+| tag | what | who requires it |
 |---|---|---|
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings), type check and tests; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | main |
+| `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
+| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings), type check and tests; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | no gate |
 
 Run checks through sluice, so the agents on this host take turns under
-its bound. Run the tasks of each project that you changed:
+its bound. Run the tasks of each project that you changed, the tests
+among them, since no gate runs a test:
 `sluice exec main -- moon run <project>:<task>`. Then submit. The queue
-runs the full gate one time for each submission. Do not run
+runs the gate one time for each submission. Do not run
 `sluice exec main` without a command before you submit. The projects are those `.moon/workspace.yml` lists:
 `boom` (`crates/boom`), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
 `README.md`) and `root`. A quick, narrow call, `cargo check` or one
-unit test, is fine to run directly. `devenv shell -- moon run :#check-fast` runs the fast
+unit test, is fine to run directly. `devenv shell -- moon run :#check-static` runs
+what the gate requires, and `devenv shell -- moon run :#check-fast` the fast
 layer. `devenv shell -- prose` runs Vale over the pages and the README
 for their writers; no task or workflow runs it, and none reads a
 Markdown file for its words (`no-task-reads-markdown`).

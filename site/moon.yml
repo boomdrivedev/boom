@@ -15,11 +15,11 @@ tasks:
   format:
     command: 'biome format .'
     inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
   lint:
     command: 'biome lint .'
     inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
   # astro's bin starts `#!/usr/bin/env node`, and the devenv holds no node:
   # `bun run` would stand in a `node` of bun's own written under /tmp, which
   # the gate's sandbox does not let it write, so bun runs astro's bin
@@ -33,7 +33,7 @@ tasks:
       ASTRO_TELEMETRY_DISABLED: '1'
     inputs: ['src/**/*', 'scripts/**/*', 'astro.config.mjs', 'package.json', 'bun.lock', 'tsconfig.json', '/devenv.nix', '/devenv.lock']
     deps: ['~:install']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {mutex: 'astro'}
   # Every diagram drawn in both layouts holds together, and the README's
   # copy of the start page's is the one the site draws now.

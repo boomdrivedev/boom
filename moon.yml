@@ -34,7 +34,7 @@ tasks:
       - '!/site/shots/**'
       - '/devenv.nix'
       - '/devenv.lock'
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Each file the change adds or modifies against main, but those under
   # openspec/changes/archive/, holds no old word of a term that a person
