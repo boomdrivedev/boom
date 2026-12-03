@@ -2,9 +2,8 @@
 # outputs called with the lock's inputs and `self` as this tree, as
 # flake-compat calls them
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
-# timber's nix/tests/lib.nix at boomdrivedev/timber 1adfecc7, for boom's
-# flake, which gives no module, so the systems of a module's cases are
-# dropped.
+# timber's nix/tests/lib.nix at boomdrivedev/timber d76c28e8, for boom's
+# flake, whose module needs no user, so its systems name none.
 { paths }:
 let
   inherit ((import ../inputs.nix { inherit paths; })) inputs;
@@ -16,6 +15,38 @@ let
     inherit inputs outputs;
     _type = "flake";
   };
+
+  # A minimal nix-darwin system of aarch64-darwin, and the modules
+  # `modules`.
+  darwinOf =
+    modules:
+    inputs.nix-darwin.lib.darwinSystem {
+      modules = [
+        {
+          nixpkgs.hostPlatform = "aarch64-darwin";
+          system.stateVersion = 6;
+        }
+      ]
+      ++ modules;
+    };
+
+  # A minimal NixOS system of x86_64-linux, and the modules `modules`.
+  nixosOf =
+    modules:
+    inputs.nixpkgs.lib.nixosSystem {
+      modules = [
+        {
+          nixpkgs.hostPlatform = "x86_64-linux";
+          boot.loader.grub.enable = false;
+          fileSystems."/" = {
+            device = "/dev/disk/by-label/nixos";
+            fsType = "ext4";
+          };
+          system.stateVersion = "26.11";
+        }
+      ]
+      ++ modules;
+    };
 in
 {
   inherit
@@ -42,4 +73,34 @@ in
 
   # A failure where `holds` is false, as a list of what fails.
   expect = holds: what: if holds then [ ] else [ what ];
+
+  # A nix-darwin system of aarch64-darwin with the flake's module and Boom
+  # on, and the module `given`.
+  darwinSystem =
+    given:
+    darwinOf [
+      outputs.darwinModules.default
+      { services.boom.enable = true; }
+      given
+    ];
+
+  # The same nix-darwin system without the flake's module.
+  darwinWithout = darwinOf [ ];
+
+  # A NixOS system of x86_64-linux with the flake's module and Boom on, and
+  # the module `given`.
+  nixosSystem =
+    given:
+    nixosOf [
+      outputs.nixosModules.default
+      { services.boom.enable = true; }
+      given
+    ];
+
+  # The same NixOS system without the flake's module.
+  nixosWithout = nixosOf [ ];
+
+  # The messages of the assertions a system fails.
+  failures =
+    evaluated: map (a: a.message) (builtins.filter (a: !a.assertion) evaluated.config.assertions);
 }

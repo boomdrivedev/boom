@@ -2,7 +2,7 @@
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
 # each system's boom at the tree's version, Cargo.toml's [workspace.package]
 # and nothing else; its plugin at that same version, the tree's
-# plugins/claude-code; and the three systems alone, with no module.
+# plugins/claude-code; and packages for the three systems alone.
 t:
 let
   inherit (t) lib outputs systems;
@@ -42,10 +42,7 @@ in
       "packages.${system}.boom-claude-plugin's source is ${toString src}, not the tree's plugins/claude-code"
   ) given;
 
-  "Three systems and no module" =
-    t.expect (
-      builtins.attrNames outputs.packages == lib.sort lib.lessThan systems
-    ) "packages gives ${toString (builtins.attrNames outputs.packages)}, not ${toString systems}"
-    ++ t.expect (!(outputs ? darwinModules)) "the flake gives darwinModules"
-    ++ t.expect (!(outputs ? nixosModules)) "the flake gives nixosModules";
+  "Three systems" = t.expect (
+    builtins.attrNames outputs.packages == lib.sort lib.lessThan systems
+  ) "packages gives ${toString (builtins.attrNames outputs.packages)}, not ${toString systems}";
 }

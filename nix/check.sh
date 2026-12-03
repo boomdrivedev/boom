@@ -7,12 +7,13 @@
 # inputs where the devenv shell fetched them (BOOM_FLAKE_INPUTS) as plain
 # files, and needs neither the network nor the nix daemon, which the gate's
 # sandbox denies. Its configuration, caches and state are a scratch
-# folder's, never the host's or the home's. Each failure is one line,
-# nix: <case>: <what>.
+# folder's, never the host's or the home's. The test also runs the module's
+# shell lines' cases, nix/tests/plugin-dirs.sh, by sh in scratch folders,
+# after the evaluated ones. Each failure is one line, nix: <case>: <what>.
 #
 # timber's nix/check.sh at boomdrivedev/timber 1adfecc7, for boom's
-# inputs, nix and store; the flake gives no module, so the test runs no
-# activation.
+# inputs, nix and store, and for the shell lines' cases in place of
+# timber's activation's.
 set -eu
 
 case ${1:-} in
@@ -49,6 +50,10 @@ failures=$("$BOOM_FLAKE_NIX" eval --raw --offline --read-only --impure \
   --store 'dummy://?store=/boom-check/store' \
   --extra-experimental-features nix-command \
   --file nix/tests "$check")
+if [ "$check" = test ]; then
+  lines=$(sh nix/tests/plugin-dirs.sh)
+  failures=$(printf '%s\n%s\n' "$failures" "$lines" | sed '/^$/d')
+fi
 
 if [ -n "$failures" ]; then
   printf '%s\n' "$failures"
