@@ -158,13 +158,13 @@ A line that holds `boom: allow <old word>` SHALL NOT give that old word as found
 - **WHEN** the hook reads a `Write` event whose `content` holds `keeper` on a line with `boom: allow keeper`
 - **THEN** boom exits 0
 
-### Requirement: The gate checks the files that a change touches
+### Requirement: The terms task checks the files that a change touches
 
-A gate task SHALL run `boom terms check` on each file that a change adds or modifies. The task SHALL find those files from the difference between the change and the branch that it lands on. The task SHALL skip the files under `openspec/changes/archive/`, and the files that the change deletes. The task SHALL fail when the check exits 2, and name each old word.
+The terms task, `root:terms`, SHALL run `boom terms check` on each file that a change adds or modifies. The task SHALL find those files from the difference between the change and the branch that it lands on. The task SHALL skip the files under `openspec/changes/archive/`, and the files that the change deletes. The task SHALL fail when the check exits 2, and name each old word.
 
 #### Scenario: A change that adds an old word
 
-- **WHEN** a change adds `The keeper signs.` to `README.md` of `boom`, and the gate runs <!-- boom: allow keeper -->
+- **WHEN** a change adds `The keeper signs.` to `README.md` of `boom`, and the terms task runs <!-- boom: allow keeper -->
 - **THEN** the terms task fails, and names `README.md`, the line, `keeper` and `owner` <!-- boom: allow keeper -->
 
 #### Scenario: An old word that the change does not touch

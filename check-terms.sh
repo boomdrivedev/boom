@@ -1,14 +1,14 @@
 #!/bin/sh
-# The terms task of the gate (term-check, "The gate checks the files that
-# a change touches"): boom terms check, by the boom the tree builds, on
-# each file that the change adds or modifies against the branch that it
-# lands on, for the accepted terms of the repository. It skips the files
+# The terms task, root:terms (term-check, "The terms task checks the
+# files that a change touches"): boom terms check, by the boom the tree
+# builds, on each file that the change adds or modifies against the branch
+# that it lands on, for the accepted terms of the repository. It skips the files
 # under openspec/changes/archive/, the history of changes that landed,
 # and the files that the change deletes. It reads each file for the old
 # words of the accepted terms and for nothing else: the check of the
 # term tool of its own words (no-task-reads-markdown). boom reads the
-# store and writes nothing, so it runs where the gate's sandbox lets
-# nothing write beside the store. The store is outside the tree, so the
+# store and writes nothing, so it runs where a sandbox lets nothing
+# write beside the store. The store is outside the tree, so the
 # task never replays, and its last line names the entry of the store's
 # log that it read.
 #

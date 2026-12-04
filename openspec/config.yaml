@@ -22,8 +22,10 @@ context: |
   with its layer; every crate is a moon project of its own in
   .moon/workspace.yml (`each-part-is-a-moon-project`), and every tool a
   task runs is the version the tree pins (`tools-at-their-pinned-versions`).
-  sluice gates every merge onto main on the layers .config/sluice.toml
-  requires.
+  sluice gates every merge onto main and into a bolt on the tasks
+  tagged check-static alone, each project's format, lint and typecheck,
+  for the projects a candidate affects: no test runs in a gate, and the
+  layer check-fast is run by hand.
 
   Commits: stage by pathspec and commit the paths you wrote, git add
   <paths>, then git commit -m "<subject>" -- <paths>; never -a, never
@@ -38,7 +40,7 @@ rules:
     - "Where the design reaches the control plane, it goes through the one control-plane interface and names the implementation that serves it (`the-control-plane-is-reached-through-one-interface`)."
   tasks:
     - "Each task says what must be true and names the moon task that proves it, run as `devenv shell -- moon run <project>:<task>`. No task is a step done by hand, a deploy or work after the landing."
-    - "A task that adds a crate adds it to the cargo workspace's `members` and as a moon project of its own in .moon/workspace.yml, with its language declared and check-fast tasks for format, lint, type check and test, one task per check, each declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (`each-part-is-a-moon-project`, `one-task-per-check`)."
+    - "A task that adds a crate adds it to the cargo workspace's `members` and as a moon project of its own in .moon/workspace.yml, with its language declared and check-fast tasks for format, lint, type check and test, one task per check, the format, lint and type check tagged check-static too, each declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (`each-part-is-a-moon-project`, `one-task-per-check`)."
     - "A task that adds a tool pins its version in devenv.nix or .prototools, never a range, and runs it from there in every task (`tools-at-their-pinned-versions`)."
     - "A task that adds a file type has treefmt.nix claim it with a formatter or name it in an exclude, with its reason, in the same task (`each-tracked-file-has-a-formatter`)."
     - "The last task runs the checks of the moon projects the change touches, never the whole workspace, which sluice runs at the merge."

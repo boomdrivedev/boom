@@ -1,6 +1,6 @@
 //! The old words of the accepted terms through the tools that a change
 //! meets them in: the plugin's hook as Claude Code runs it, by `sh -c`,
-//! and the gate's task, check-terms.sh, on a git repository, each with
+//! and the terms task, check-terms.sh, on a git repository, each with
 //! the boom the tree builds (term-check). The other tests of the terms
 //! run in the crate, in src/tests/terms.rs.
 
