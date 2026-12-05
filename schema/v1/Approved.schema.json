@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A plan approved",
+  "description": "A person approved a plan by the SHA-256 of its document, with the accepted claims that it covers and the entries that it links.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"approved\",\"at\":1763424000,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70819\"},\"signers_last_act\":\"cd7e4ef345c9db5e218c4260deb77fa2072e592e24b2bca6c26959febaad8474\",\"plan\":\"8b7a6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b\",\"links\":[\"a25c9b5d6edf2b6d1f4c36e51a04d4595620eea2862e000dc9c52887a98b748c\"],\"outputs\":[],\"covers\":[\"money-has-currency@5d1c3b2a9f8e\"]}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgioo\nUotZeNacuNud8OuBkPtWXm1gAjYIcsxE/4zdPLsAAAAEc3NoOgAAAARib29tAAAAAAAA\nAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK4m0Vd5\nbOMJyTHNjQGcDqBkn2k9qDkkqlpm8JX1N5WvnV5O4bc6sQzT2YB7Uq+UdhdTkvTn3hMd\nMWvYJbWOrwgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+      "blobs": []
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A person registered",
+  "description": "An owner registered a person and their key, or a store's first entry registered its first owner, signed by the key it registers.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqKFKLWXjWnLjbnfDrgZD7Vl5tYAI2CHLMRP+M3Ty7AAAAABHNzaDo=\",\"owner\":true}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgioo\nUotZeNacuNud8OuBkPtWXm1gAjYIcsxE/4zdPLsAAAAEc3NoOgAAAARib29tAAAAAAAA\nAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK4m0Vd5\nbOMJyTHNjQGcDqBkn2k9qDkkqlpm8JX1N5WvnV5O4bc6sQzT2YB7Uq+UdhdTkvTn3hMd\nMWvYJbWOrwgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+      "blobs": []
+    }
+  ]
+}
