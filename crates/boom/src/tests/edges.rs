@@ -518,10 +518,7 @@ fn the_same_answer_after_the_views_are_built_again() {
     assert_eq!(rows, 3);
     let verified = place.json(&["verify"]);
     assert_eq!(verified["rebuilt"], json!([]), "{verified}");
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE edges; DROP TABLE views_head;")
-        .unwrap();
+    place.tables_deleted();
     let after = place.run(&["show", RESIDENT, "--json"]).stdout;
     assert_eq!(before, after);
 }
@@ -536,10 +533,7 @@ fn a_version_from_before_the_edges_keeps_its_fingerprint() {
     for edge in ["source", "changes", "origin"] {
         assert_eq!(claim.get(edge), None, "{claim}");
     }
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE views_head;")
-        .unwrap();
+    place.tables_deleted();
     assert_eq!(
         place.show(&format!("money-has-currency@{version}"))["status"],
         "accepted"
@@ -561,10 +555,8 @@ fn views_of_the_form_before_the_edges_are_built_again() {
     let before = place.run(&["show", RESIDENT, "--json"]).stdout;
     // Views as the release before the edges wrote them: form 5, with no
     // table of edges.
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE edges; UPDATE views_head SET form = 5;")
-        .unwrap();
+    place.sqlite().execute_batch("DROP TABLE edges;").unwrap();
+    place.older_form();
     let after = place.run(&["show", RESIDENT, "--json"]).stdout;
     assert_eq!(before, after);
     let shown: Value = serde_json::from_str(&after).unwrap();
@@ -860,6 +852,7 @@ fn two_elaborations_appended_by_hand_count_for_nothing() {
     let entry = boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "another-program".to_owned(),
         },

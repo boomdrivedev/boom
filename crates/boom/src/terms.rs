@@ -9,7 +9,6 @@
 
 use std::path::{Path, PathBuf};
 
-use rusqlite::Connection;
 use serde_json::{json, Value};
 
 use crate::claim::Kind;
@@ -165,7 +164,7 @@ pub fn find(text: &str, terms: &[Term]) -> Result<Vec<Found>, Failure> {
     }
     let failed =
         |error: rusqlite::Error| Failure::not_run(format!("the check could not run: {error}"));
-    let conn = Connection::open_in_memory().map_err(failed)?;
+    let conn = rusqlite::Connection::open_in_memory().map_err(failed)?;
     conn.execute(TABLE, []).map_err(failed)?;
     let lines: Vec<&str> = text.lines().collect();
     {

@@ -15,11 +15,12 @@ use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::claim::{History, Kind, Origin, Proposal};
+use crate::db::Db;
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::sign::{self, Key, Keys, Signer};
-use crate::store::{self, Append, Scope, Store, Written};
+use crate::store::{self, Append, Location, Scope, Store, Written};
 use crate::{batch, context, repository, settings, Failure};
 
 /// What a command reads from its process: the folders a store's path
@@ -41,6 +42,14 @@ pub struct Env {
     /// `BOOM_REPOSITORY`, the repository a launcher names for the
     /// session, where it is set.
     pub boom_repository: Option<String>,
+    /// `BOOM_DRIVE`, the drive a launcher names for the session, where it
+    /// is set (boom-takes-its-drive-from-drive-boom-drive-or-local).
+    pub boom_drive: Option<String>,
+    /// What starts `boom host` for a write to a drive that a `host.toml`
+    /// names: this program as its own process.
+    pub start_host: store::Starter,
+    /// How long a command waits for a store that another process holds.
+    pub store_wait: store::Wait,
     /// The clock.
     pub clock: Clock,
 }
@@ -79,6 +88,9 @@ impl Env {
             home: var("HOME").map(PathBuf::from),
             cwd: std::env::current_dir().ok(),
             boom_repository: var(repository::LAUNCHER).and_then(|value| value.into_string().ok()),
+            boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
+            start_host: store::Starter::default(),
+            store_wait: store::Wait::default(),
             clock: Clock::System,
         }
     }
@@ -106,10 +118,15 @@ pub struct Outcome {
     about = "boom keeps a store's claims in a log on the machine"
 )]
 struct Cli {
-    /// The store's file: by default `boom/boom.sqlite` under
-    /// `$XDG_DATA_HOME`, or under `~/.local/share`.
-    #[arg(long, global = true, value_name = "PATH")]
+    /// The folder of boom's stores: by default `boom/` under
+    /// `$XDG_DATA_HOME`, or under `~/.local/share`. A drive's store is
+    /// `stores/boom_<drive>/` of it.
+    #[arg(long, global = true, value_name = "FOLDER")]
     store: Option<PathBuf>,
+    /// The drive whose store a command uses: by default `BOOM_DRIVE`, else
+    /// `local`.
+    #[arg(long, global = true, value_name = "ID")]
+    drive: Option<String>,
     /// Answer as one JSON object on standard output, every word on
     /// standard error.
     #[arg(long, global = true)]
@@ -238,7 +255,7 @@ enum Command {
         cause: Option<String>,
     },
     /// Write a person's note on one paragraph of a version of a
-    /// narrative: an entry with the person's name and no signature.
+    /// narrative: an entry of the person's, signed by their key.
     Note {
         /// The version, `<name>@<version>`.
         target: String,
@@ -251,8 +268,9 @@ enum Command {
         /// registers.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
-        /// Refused: a note carries the person's name and no signature.
-        #[arg(long, hide = true)]
+        /// The person's key, which signs the note; by default the key of
+        /// Boom's settings.
+        #[arg(long, value_name = "PATH")]
         key: Option<PathBuf>,
         /// Refused: only a person writes a note.
         #[arg(long, hide = true, value_name = "TEXT")]
@@ -280,6 +298,11 @@ enum Command {
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
     },
+    /// Lead boom's store of each drive that a command of this host asks
+    /// of it, from the folder that --store names, and sync each store
+    /// whose drive a host.toml names: boom's resident. It ends once no
+    /// command has asked for ten minutes and no event waits to sync.
+    Host,
     /// Serve the page of a narrative on 127.0.0.1, where a person reads it
     /// with the claims it includes and writes a note on a paragraph, and
     /// open it in the browser; with no name, the design book.
@@ -691,6 +714,14 @@ enum ImportCommand {
         #[command(flatten)]
         options: ImportOptions,
     },
+    /// Move a ledger that boom kept in one SQLite file whole into the
+    /// drive's store: each entry in order, at its number, with its signed
+    /// part, its signature and the blobs it names, after the entries of
+    /// the file that the store already holds. The file stays as it was.
+    Ledger {
+        /// The ledger file, such as `~/.local/share/boom/boom.sqlite`.
+        file: PathBuf,
+    },
 }
 
 #[derive(clap::Args, Debug)]
@@ -765,7 +796,43 @@ where
         }
     };
     if let Command::Mcp = cli.command {
-        return mcp(cli.json, cli.store.as_deref(), env);
+        // Each tool runs on the drive boom mcp was started with.
+        let mut served = env.clone();
+        if let Some(drive) = cli.drive.as_deref() {
+            served.boom_drive = Some(drive.to_owned());
+        }
+        return mcp(cli.json, cli.store.as_deref(), &served);
+    }
+    if let Command::Host = &cli.command {
+        if cli.json {
+            return failed(
+                false,
+                Failure::refused("boom host takes no --json: it serves until it ends"),
+            );
+        }
+        if cli.drive.is_some() {
+            return failed(
+                false,
+                Failure::refused(
+                    "boom host takes no --drive: it leads the store of each drive that a command asks of it",
+                ),
+            );
+        }
+        let served = store::resolve(cli.store.as_deref(), None, env).and_then(|location| {
+            crate::host::run(
+                &location.folder,
+                location.accounts.as_deref().map(crate::host::Accounts::at),
+            )
+        });
+        return match served {
+            Ok(()) => Outcome {
+                bytes: None,
+                code: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+            },
+            Err(failure) => failed(false, failure),
+        };
     }
     if let Command::Page {
         target,
@@ -782,11 +849,7 @@ where
                 Failure::refused("boom page takes no --json: it serves a page until it stops"),
             );
         }
-        let path = store::resolve(
-            cli.store.as_deref(),
-            env.xdg_data_home.as_deref(),
-            env.home.as_deref(),
-        );
+        let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
         let options = crate::page::Options {
             target: target.clone(),
             view: view.clone(),
@@ -806,18 +869,10 @@ where
         };
     }
     if let Command::Hook { what } = &cli.command {
-        let path = store::resolve(
-            cli.store.as_deref(),
-            env.xdg_data_home.as_deref(),
-            env.home.as_deref(),
-        );
+        let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
         return hook(cli.json, what, path, env, input);
     }
-    let path = store::resolve(
-        cli.store.as_deref(),
-        env.xdg_data_home.as_deref(),
-        env.home.as_deref(),
-    );
+    let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
     if let Command::Terms {
         what:
             TermsCommand::Check {
@@ -894,7 +949,7 @@ fn mcp(json: bool, store: Option<&Path>, env: &Env) -> Outcome {
 fn hook(
     json: bool,
     what: &HookCommand,
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     env: &Env,
     input: &mut dyn std::io::Read,
 ) -> Outcome {
@@ -933,7 +988,7 @@ fn hook(
 /// an artifact"): the bytes of the artifact as they are; with `--json`,
 /// one object with its name and its bytes, as `text` where they are
 /// UTF-8 and as `base64` where they are not.
-fn artifact(json: bool, path: Result<PathBuf, Failure>, fingerprint: &str) -> Outcome {
+fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> Outcome {
     let read = path.and_then(|path| {
         let mut store = Store::open(&path)?;
         store.read(|conn| {
@@ -1040,7 +1095,7 @@ pub(crate) fn failed(json: bool, failure: Failure) -> Outcome {
 /// where it opens the store.
 fn execute(
     command: Command,
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
@@ -1142,19 +1197,29 @@ fn execute(
             key,
             provenance,
         } => {
-            if key.is_some() {
-                return Err(Failure::refused(
-                    "a note carries the person's name and no signature: boom note takes no --key",
-                ));
-            }
             if provenance.is_some() {
                 return Err(Failure::refused(
                     "only a person writes a note: boom note takes no --provenance",
                 ));
             }
-            note(&path?, &target, paragraph, &words, person.as_deref(), env)
+            let Some(key) = person_key(key.as_deref(), env)? else {
+                return Err(Failure::refused(
+                    "a note is signed by the person's key: name it with --key <key>, or as key in Boom's settings",
+                ));
+            };
+            let signer = keys.signer(&key)?;
+            note(
+                &path?,
+                &target,
+                paragraph,
+                &words,
+                person.as_deref(),
+                signer.as_ref(),
+                env,
+            )
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
+        Command::Host => unreachable!("boom host serves before a command answers"),
         Command::Accept {
             targets,
             cause,
@@ -1359,6 +1424,7 @@ fn execute(
         },
         Command::Import { what } => match what {
             ImportCommand::Adr { dir, options } => import(&path?, Form::Madr, &dir, options, env),
+            ImportCommand::Ledger { file } => import_ledger(&path?, &file),
             ImportCommand::Rules { page, options } => {
                 import(&path?, Form::Rules, &page, options, env)
             }
@@ -1376,8 +1442,11 @@ fn write(
     blobs: &[&[u8]],
     build: impl FnOnce(&State) -> Result<Entry, Failure>,
 ) -> Result<(Written, State), Failure> {
-    let state = store.state_for(scope)?;
-    let entry = build(&state)?;
+    let mut state = store.state_for(scope)?;
+    let mut entry = build(&state)?;
+    if signer.is_some() {
+        read_now(store, &mut state, &mut entry)?;
+    }
     let signed = entry.signed_part();
     let proof = signer.map_or(Proof::Unsigned, |signer| {
         Proof::ToBeSigned(signer.public_key())
@@ -1391,7 +1460,69 @@ fn write(
         Some(signer) => Some(signer.sign(signed.as_bytes())?),
         None => None,
     };
-    store.append(&signed, signature.as_deref(), blobs)
+    match (store.append(&signed, signature.as_deref(), blobs), signer) {
+        // The store moved past the base the command read, and the person
+        // signed another act meanwhile: the act names their last signed
+        // act now, and their key signs it again. Where only the base moved,
+        // the act holds as signed (persons-acts, "A signed act names its
+        // signer's last signed act").
+        (Err(Failure::Refused(why)), Some(signer)) if why.contains("signers_last_act") => {
+            read_now(store, &mut state, &mut entry)?;
+            let signed = entry.signed_part();
+            let signature = signer.sign(signed.as_bytes())?;
+            store.append(&signed, Some(&signature), blobs)
+        }
+        (appended, _) => appended,
+    }
+}
+
+/// Names in `entry`, a person's act that a key is about to sign, how far
+/// the person had read the log and their last signed act, and gives
+/// `state` the head and the act that the judge holds them to (persons-acts,
+/// "A signed act names how far its signer had read" and "A signed act
+/// names its signer's last signed act").
+fn read_now(store: &mut Store, state: &mut State, entry: &mut Entry) -> Result<(), Failure> {
+    let Actor::Person(person) = &entry.actor else {
+        return Ok(());
+    };
+    if entry.rules < judge::READS {
+        return Ok(());
+    }
+    let read = store.reading(person)?;
+    store::held_to(state, person, &read);
+    entry.read = Some(read);
+    Ok(())
+}
+
+/// `boom import ledger <file>`: moves an old ledger file whole into the
+/// drive's store (ledger-move).
+fn import_ledger(path: &Location, file: &Path) -> Result<Answer, Failure> {
+    let moved = crate::ledger_file::import(file, path)?;
+    let (number, hash) = &moved.head;
+    let mut words = format!(
+        "moved {} of the {} entries of {} into the store {path}, to entry {number}, its head {hash}\n",
+        moved.moved,
+        moved.entries,
+        file.display()
+    );
+    if moved.unnamed > 0 {
+        words.push_str(&format!(
+            "left {} that no entry names\n",
+            plural(moved.unnamed, "blob", "blobs")
+        ));
+    }
+    Ok(Answer {
+        json: json!({
+            "format": "boom-import-ledger/1",
+            "file": file.display().to_string(),
+            "store": path.display().to_string(),
+            "entries": moved.entries,
+            "moved": moved.moved,
+            "unnamed_blobs": moved.unnamed,
+            "head": {"number": number, "hash": hash},
+        }),
+        words,
+    })
 }
 
 /// The person the store registers `signer`'s key to.
@@ -1431,7 +1562,13 @@ fn person_of(state: &State, signer: &dyn Signer, key: &Key) -> Result<String, Fa
         })
 }
 
-fn registration_answer(format: &str, path: &Path, state: &State, person: &str, seq: u64) -> Answer {
+fn registration_answer(
+    format: &str,
+    path: &Location,
+    state: &State,
+    person: &str,
+    seq: u64,
+) -> Answer {
     let registered = &state.persons[person];
     let owner = if registered.owner { ", an owner" } else { "" };
     let words = if format == "boom-init/1" {
@@ -1456,7 +1593,7 @@ fn registration_answer(format: &str, path: &Path, state: &State, person: &str, s
 }
 
 fn init(
-    path: &Path,
+    path: &Location,
     person: &str,
     key: &Key,
     keys: &dyn Keys,
@@ -1464,7 +1601,7 @@ fn init(
 ) -> Result<Answer, Failure> {
     let signer = keys.signer(key)?;
     let public_key = signer.public_key();
-    if path.exists() {
+    if path.exists() && Store::create_or_open(path)?.last()? > 0 {
         let state = Store::open(path)?.state_for(&Scope::default())?;
         return match state
             .first_owner
@@ -1496,6 +1633,7 @@ fn init(
     let entry = Entry {
         at: env.clock.now(),
         rules: crate::judge::RULES,
+        read: None,
         actor: Actor::Person(person.to_owned()),
         act: Act::Registered {
             person: person.to_owned(),
@@ -1503,8 +1641,18 @@ fn init(
             owner: true,
         },
     };
+    let mut entry = entry;
+    let mut empty = State::default();
+    let read = crate::entry::Read {
+        read_up_to: crate::entry::ReadUpTo {
+            number: 0,
+            head: crate::tree::EMPTY.to_owned(),
+        },
+        signers_last_act: None,
+    };
+    store::held_to(&mut empty, person, &read);
+    entry.read = Some(read);
     let signed = entry.signed_part();
-    let empty = State::default();
     if let Verdict::Refused(why) =
         judge::judge(&empty, &entry, &signed, Proof::ToBeSigned(public_key))
     {
@@ -1517,7 +1665,7 @@ fn init(
     }
     let mut store = Store::create(path)?;
     let (written, state) = store.append(&signed, Some(&signature), &[])?;
-    store.finish()?;
+    drop(store);
     Ok(registration_answer(
         "boom-init/1",
         path,
@@ -1528,7 +1676,7 @@ fn init(
 }
 
 fn register(
-    path: &Path,
+    path: &Location,
     person: &str,
     public_key_file: &Path,
     owner: bool,
@@ -1541,7 +1689,7 @@ fn register(
             "only an owner registers a person: boom register takes the owner's --key, or the key in Boom's settings",
         ));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let registered = sign::read_public_key(public_key_file)?;
     let signer = keys.signer(key)?;
     let (written, state) = write(
@@ -1553,6 +1701,7 @@ fn register(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
                 act: Act::Registered {
                     person: person.to_owned(),
@@ -1821,7 +1970,7 @@ fn attachment(
 }
 
 fn propose(
-    path: &Path,
+    path: &Location,
     proposed: Proposed,
     key: Option<&Key>,
     keys: &dyn Keys,
@@ -1837,7 +1986,7 @@ fn propose(
             "an agent's proposal names its provenance, with --provenance; a person's is signed, with --key",
         ));
     }
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let body = match &proposed.body {
         Some(file) => {
             let bytes = std::fs::read(file).map_err(|error| {
@@ -2112,6 +2261,7 @@ fn propose(
         Ok(Entry {
             at: env.clock.now(),
             rules: crate::judge::RULES,
+            read: None,
             actor,
             act: Act::Proposed {
                 claim: Box::new(proposal),
@@ -2229,7 +2379,7 @@ struct Superseding {
 /// again in the write's transaction, so a claim that changed after the
 /// read is refused there.
 fn supersede(
-    path: &Path,
+    path: &Location,
     given: Superseding,
     key: Option<&Key>,
     keys: &dyn Keys,
@@ -2259,7 +2409,7 @@ fn supersede(
     if let Some(reason) = &given.reason {
         crate::claim::check_reason(reason).map_err(Failure::Refused)?;
     }
-    let state = Store::open(path)?.state_for(&Scope::names([name, new_name]))?;
+    let state = Store::open_to_write(path)?.state_for(&Scope::names([name, new_name]))?;
     let Some(old) = state.named(name).first().copied() else {
         return Err(Failure::refused(format!("no claim has the name {name}")));
     };
@@ -2411,19 +2561,21 @@ fn plan_word_warnings(json: &Value) -> String {
 }
 
 /// `boom note`: a person's note on one paragraph of a version of a
-/// narrative, with the person's name and no signature (narrative-notes).
+/// narrative, signed by the person's key (narrative-notes).
 fn note(
-    path: &Path,
+    path: &Location,
     target: &str,
     paragraph: u64,
     words: &str,
     person: Option<&str>,
+    signer: &dyn Signer,
     env: &Env,
 ) -> Result<Answer, Failure> {
     let (name, version) = version_target("note", target)?;
-    let mut store = Store::open(path)?;
-    let written =
-        crate::page::write_note(&mut store, name, version, paragraph, words, person, env)?;
+    let mut store = Store::open_to_write(path)?;
+    let written = crate::page::write_note(
+        &mut store, name, version, paragraph, words, person, signer, env,
+    )?;
     let mut lines = format!(
         "note {} on paragraph {paragraph} of {name}@{version}, by {}, by entry {}\n",
         written.note, written.person, written.entry
@@ -2500,7 +2652,7 @@ fn version_target<'a>(command: &str, target: &'a str) -> Result<(&'a str, &'a st
 }
 
 fn accept(
-    path: &Path,
+    path: &Location,
     targets: &[String],
     causes: &[String],
     key: Option<&Key>,
@@ -2525,7 +2677,7 @@ fn accept(
             "only a person accepts: boom accept takes the person's --key, or the key in Boom's settings",
         ));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let taken = store.read(|conn| accept_takes(conn, &versions, &causes))?;
     let (accepted, words) = accept_versions(&mut store, &taken, key, keys, env)?;
     Ok(accepted_answer(accepted, words, serde_json::Map::new()))
@@ -2539,7 +2691,7 @@ fn accept(
 /// revision" and "One accept takes several batches"). A closed include
 /// or cause refuses it.
 fn accept_takes(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
 ) -> Result<Vec<(String, String)>, Failure> {
@@ -2646,12 +2798,16 @@ fn accept_versions(
 ) -> Result<(Vec<Value>, String), Failure> {
     let signer = keys.signer(key)?;
     let scope = Scope::names(versions.iter().map(|(name, _)| name.as_str()));
-    let state = store.state_for(&scope)?;
+    let mut state = store.state_for(&scope)?;
     let person = person_of(&state, signer.as_ref(), key)?;
+    let read = store.reading(&person)?;
+    store::held_to(&mut state, &person, &read);
+    let state = state;
     let now = env.clock.now();
     let one = |name: &str, version: &str| Entry {
         at: now,
         rules: crate::judge::RULES,
+        read: Some(read.clone()),
         actor: Actor::Person(person.clone()),
         act: Act::accepted(name, version),
     };
@@ -2709,6 +2865,7 @@ fn accept_versions(
         let entry = Entry {
             at: now,
             rules: crate::judge::RULES,
+            read: Some(read.clone()),
             actor: Actor::Person(person.clone()),
             act: Act::Accepted { versions: waiting },
         };
@@ -2871,12 +3028,12 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
 /// "boom accept --waiting"). A batch that Boom refuses gets no command,
 /// and the command for every batch leaves it out.
 fn accept_waiting(
-    path: &Path,
+    path: &Location,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let state = store.state_for(&Scope::default())?;
     let signing = settings::signing(env, &state);
     // The person whose accept the batches are judged as: the key's, else
@@ -2946,7 +3103,7 @@ fn accept_waiting(
             "Nothing waits on a person that Boom does not refuse.\n".to_owned(),
         )
     } else {
-        let mut store = Store::open(path)?;
+        let mut store = Store::open_to_write(path)?;
         accept_versions(&mut store, &versions, key, keys, env)?
     };
     for (batch, why) in &every.left_out {
@@ -2975,7 +3132,7 @@ fn naming(name: &str, version: &str, why: String) -> String {
 /// reason, in one entry that the key signs one time (persons-acts,
 /// "Several versions rejected together").
 fn reject(
-    path: &Path,
+    path: &Location,
     targets: &[String],
     reason: Option<String>,
     key: Option<&Key>,
@@ -2991,7 +3148,7 @@ fn reject(
     let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) else {
         return Err(Failure::refused("a reject gives its reason, with --reason"));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let signer = keys.signer(key)?;
     let (written, state) = write(
         &mut store,
@@ -3002,6 +3159,7 @@ fn reject(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
                 act: Act::Rejected {
                     versions: versions.clone(),
@@ -3017,7 +3175,7 @@ fn reject(
 /// author, with one reason and no signature (claim-versions, "The author
 /// withdraws a proposed version").
 fn withdraw(
-    path: &Path,
+    path: &Location,
     targets: &[String],
     reason: Option<String>,
     provenance: Option<String>,
@@ -3037,7 +3195,7 @@ fn withdraw(
             "a withdrawal gives its reason, with --reason",
         ));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let (written, state) = write(
         &mut store,
         &Scope::names(versions.iter().map(|named| named.name.clone())),
@@ -3047,6 +3205,7 @@ fn withdraw(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor,
                 act: Act::Withdrawn {
                     versions: versions.clone(),
@@ -3198,7 +3357,7 @@ fn version_words(view: &store::VersionView) -> String {
     words
 }
 
-fn show(path: &Path, target: &str, repository: Option<&str>) -> Result<Answer, Failure> {
+fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     store.read(|conn| {
         if target.contains(':') {
@@ -3395,7 +3554,7 @@ fn show(path: &Path, target: &str, repository: Option<&str>) -> Result<Answer, F
 /// now; for a change, `Before:` and `Now:`; for an origin, its file and
 /// fingerprint, or its repository, commit and path.
 fn edges_shown(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     view: &store::VersionView,
     kind: &str,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
@@ -3496,10 +3655,7 @@ fn edges_shown(
 /// The versions that supersede a version of `claim`, as `boom show
 /// <name>` gives them under `superseded by:`, each with its status and
 /// the version of `claim` that its edge meant (claim-versions).
-fn superseding_shown(
-    conn: &rusqlite::Connection,
-    claim: &store::ClaimView,
-) -> Result<(Value, String), Failure> {
+fn superseding_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String), Failure> {
     let found = store::superseding(conn, &claim.name)?;
     let mut words = String::new();
     if !found.is_empty() {
@@ -3533,10 +3689,7 @@ fn superseding_shown(
 /// them (context-claims, "boom show gives a context and a binding"): each
 /// with the version that the binding meant, marked out of date where
 /// another version of that context is accepted now.
-fn bindings_shown(
-    conn: &rusqlite::Connection,
-    view: &store::VersionView,
-) -> Result<(Value, String), Failure> {
+fn bindings_shown(conn: &dyn Db, view: &store::VersionView) -> Result<(Value, String), Failure> {
     let mut shown = Vec::with_capacity(view.contexts.len());
     let mut words = String::new();
     for stored in &view.contexts {
@@ -3567,10 +3720,7 @@ fn bindings_shown(
 /// The claims whose accepted version binds the context `claim`, as
 /// `boom show <context>` gives them under `bound:`, each with the version
 /// of the context that its binding meant.
-fn bound_shown(
-    conn: &rusqlite::Connection,
-    claim: &store::ClaimView,
-) -> Result<(Value, String), Failure> {
+fn bound_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String), Failure> {
     let bound = store::bound_to(conn, &claim.name)?;
     let mut words = String::new();
     if !bound.is_empty() {
@@ -3636,7 +3786,7 @@ fn tree_words(others: &[&store::VersionView]) -> String {
 /// version that counts for its claim and names a version of `claim` as a
 /// source, then each that changes one.
 fn resting_shown(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     claim: &store::ClaimView,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
     let resting: Vec<store::Resting> = store::resting_on(conn, &claim.name)?
@@ -3688,7 +3838,7 @@ fn resting_shown(
 /// base, then the claims that rest on it (claim-versions, "A claim shown
 /// by its name"; claim-edges).
 fn claim_shown(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     claim: &store::ClaimView,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
     // The newest version in full, then the others by base, newest first
@@ -3758,8 +3908,16 @@ fn claim_shown(
     // narratives of the book that it does not hold (views, "boom show
     // gives an outline").
     let book = if claim.kind == Kind::Outline.as_str() {
-        let state = store::view_state(conn)?;
-        let book = crate::view::book(&state, Some(&claim.name));
+        let kept = store::book(conn)?;
+        let book = if kept
+            .outline
+            .as_ref()
+            .is_some_and(|head| head.name == claim.name)
+        {
+            kept
+        } else {
+            crate::view::book(&store::view_state(conn)?, Some(&claim.name))
+        };
         words.push('\n');
         words.push_str(&book.words());
         let unheld: Vec<&str> = book
@@ -3897,10 +4055,7 @@ fn elaboration_json(origin: &Origin) -> Value {
 /// What the entry that proposed a version says of where it came from
 /// and its history
 /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
-fn proposed_with(
-    conn: &rusqlite::Connection,
-    seq: u64,
-) -> Result<(Option<Imported>, Option<History>), Failure> {
+fn proposed_with(conn: &dyn Db, seq: u64) -> Result<(Option<Imported>, Option<History>), Failure> {
     let signed = store::signed_at(conn, seq)?
         .ok_or_else(|| Failure::not_run(format!("the log holds no entry {seq}")))?;
     match Entry::parse(&signed) {
@@ -3917,10 +4072,7 @@ fn proposed_with(
 }
 
 /// The text of the body whose fingerprint is `fingerprint`, or none.
-fn body_text(
-    conn: &rusqlite::Connection,
-    fingerprint: Option<&str>,
-) -> Result<Option<String>, Failure> {
+fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>, Failure> {
     fingerprint
         .map(|fingerprint| {
             String::from_utf8(store::blob(conn, fingerprint)?)
@@ -3933,7 +4085,7 @@ fn body_text(
 /// names (record-log, "Each line of the log names its version"): refused
 /// where the log has no such entry, where the entry names no version, or
 /// where it names several, which it lists.
-fn entry_target(conn: &rusqlite::Connection, number: &str) -> Result<(String, String), Failure> {
+fn entry_target(conn: &dyn Db, number: &str) -> Result<(String, String), Failure> {
     let seq: u64 = number
         .parse()
         .map_err(|_| Failure::refused(format!("the log has no entry {number}")))?;
@@ -4048,7 +4200,7 @@ fn change_files(folder: &Path) -> Result<Vec<(String, Vec<u8>)>, Failure> {
 /// `boom record change`: an agent's version of a change record
 /// (change-records).
 fn record_change(
-    path: &Path,
+    path: &Location,
     target: &str,
     given: Recording,
     env: &Env,
@@ -4085,7 +4237,7 @@ fn record_change(
             .join(&name),
     };
     let read = change_files(&folder)?;
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let short = approval.get(..12).unwrap_or(&approval).to_owned();
     let mut scope = Scope::default();
     scope.acts.insert(approval.clone());
@@ -4151,6 +4303,7 @@ fn record_change(
         Ok(Entry {
             at: env.clock.now(),
             rules: judge::RULES,
+            read: None,
             actor: Actor::Agent { provenance },
             act: Act::Recorded {
                 change: Box::new(change),
@@ -4187,7 +4340,7 @@ fn record_change(
 /// `boom show <repository>:<name>[@<version>]`: a change record, its
 /// status and its versions (change-records, "boom show gives a change
 /// record").
-fn show_change(conn: &rusqlite::Connection, target: &str) -> Result<Answer, Failure> {
+fn show_change(conn: &dyn Db, target: &str) -> Result<Answer, Failure> {
     let (record, only) = match target.split_once('@') {
         Some((record, version)) => (record, Some(version)),
         None => (target, None),
@@ -4310,7 +4463,7 @@ struct Approval<'a> {
 
 /// `boom approve`: a person's signed approval of a plan (plan-approvals).
 fn approve(
-    path: &Path,
+    path: &Location,
     plan: &Path,
     given: &Approval<'_>,
     key: Option<&Key>,
@@ -4339,7 +4492,7 @@ fn approve(
                 .to_owned()
         })
         .collect();
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     // Each claim it covers at its version, and the act hash of the entry
     // that proposed that version.
     let resolved: Vec<(String, Option<String>)> = store.read(|conn| {
@@ -4402,6 +4555,7 @@ fn approve(
         Ok(Entry {
             at: env.clock.now(),
             rules: judge::RULES,
+            read: None,
             actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
             act: Act::Approved {
                 plan: fingerprint.clone(),
@@ -4446,7 +4600,7 @@ fn claim_once(items: impl IntoIterator<Item = String>) -> Vec<String> {
 /// `boom append`: an entry of another tool's type (lineage, "Another
 /// tool appends its entry").
 fn append(
-    path: &Path,
+    path: &Location,
     act: &str,
     links: &[String],
     content: Option<&Path>,
@@ -4498,6 +4652,7 @@ fn append(
     let entry = Entry {
         at: env.clock.now(),
         rules: judge::RULES,
+        read: None,
         actor,
         act: Act::Other {
             act: act.to_owned(),
@@ -4507,7 +4662,7 @@ fn append(
     };
     let signed = entry.signed_part();
     let act_hash = crate::entry::act_hash(&signed);
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let (written, _) = store.append(&signed, None, &[])?;
     let (number, repeats) = match written {
         Written::Entry(seq) => (seq, false),
@@ -4532,13 +4687,13 @@ fn append(
     })
 }
 
-fn log(path: &Path) -> Result<Answer, Failure> {
+fn log(path: &Location) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
-    let path = path.to_owned();
+
     store.read(|conn| {
         let mut entries = Vec::new();
         let mut words = String::new();
-        for found in store::log_entries(conn, &path)? {
+        for found in store::log_entries(conn)? {
             let row = &found.row;
             let signed: Option<Value> = serde_json::from_str(&row.signed).ok();
             let field = |name: &str| {
@@ -4572,10 +4727,9 @@ fn log(path: &Path) -> Result<Answer, Failure> {
                 "number": row.seq,
                 "target": target,
                 "targets": targets,
-                "hash": row.hash,
+                "leaf": row.leaf,
                 "act_hash": crate::entry::act_hash(&row.signed),
                 "links": links,
-                "prev": row.prev,
                 "format": field("format"),
                 "act": field("act"),
                 "actor": field("actor"),
@@ -4627,17 +4781,22 @@ fn log(path: &Path) -> Result<Answer, Failure> {
                     .map_or(String::new(), |why| format!(", not counted: {why}"))
             ));
         }
+        let (number, hash) = store::head_entry(conn)?;
         Ok(Answer {
-            json: json!({"format": "boom-log/1", "entries": entries}),
+            json: json!({
+                "format": "boom-log/2",
+                "head": {"number": number, "hash": hash},
+                "entries": entries,
+            }),
             words,
         })
     })
 }
 
-fn verify(path: &Path) -> Result<Answer, Failure> {
+fn verify(path: &Location) -> Result<Answer, Failure> {
     let verified = Store::open(path)?.verify()?;
     let rebuilt = if verified.rebuilt.is_empty() {
-        "No view differed from the replay.".to_owned()
+        "No table differed from the replay.".to_owned()
     } else {
         format!(
             "Built again, as they differed from the replay: {}.",
@@ -4646,14 +4805,14 @@ fn verify(path: &Path) -> Result<Answer, Failure> {
     };
     Ok(Answer {
         json: json!({
-            "format": "boom-verify/1",
-            "head": {"number": verified.seq, "hash": verified.hash},
-            "chain": "holds",
+            "format": "boom-verify/2",
+            "head": {"number": verified.seq, "hash": verified.head},
+            "tree": "holds",
             "rebuilt": verified.rebuilt,
         }),
         words: format!(
-            "The chain holds, to entry {} of the store's log.\n{rebuilt}\n",
-            verified.seq
+            "The tree holds, to entry {} of the store's log, its head {}.\n{rebuilt}\n",
+            verified.seq, verified.head
         ),
     })
 }
@@ -4685,7 +4844,7 @@ fn standing_json(
 /// names, else the one `BOOM_REPOSITORY` names, else the registered one
 /// whose remote matches a remote of the working folder's repository.
 fn session_repository(
-    path: &Path,
+    path: &Location,
     named: Option<&str>,
     env: &Env,
 ) -> Result<Option<String>, Failure> {
@@ -4705,7 +4864,7 @@ fn session_repository(
 /// `boom repo add`: an owner registers a repository and its remote
 /// (repository-settings).
 fn repo_add(
-    path: &Path,
+    path: &Location,
     name: &str,
     remote: &str,
     session: bool,
@@ -4715,7 +4874,7 @@ fn repo_add(
 ) -> Result<Answer, Failure> {
     repository::check_name(name).map_err(Failure::Refused)?;
     let remote = remote_form(remote)?;
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let registered = store.read(store::repositories)?;
     if registered.iter().any(|found| found.name == name) {
         return Err(Failure::refused(format!(
@@ -4728,7 +4887,7 @@ fn repo_add(
 /// `boom repo set`: an owner changes a registered repository's remote or
 /// its delivery at session start.
 fn repo_set(
-    path: &Path,
+    path: &Location,
     name: &str,
     remote: Option<&str>,
     session: Option<bool>,
@@ -4741,7 +4900,7 @@ fn repo_set(
             "boom repo set changes --remote, --session, or both",
         ));
     }
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let registered = store.read(store::repositories)?;
     let Some(found) = registered.into_iter().find(|found| found.name == name) else {
         return Err(Failure::refused(format!(
@@ -4770,7 +4929,7 @@ fn remote_form(remote: &str) -> Result<String, Failure> {
 #[allow(clippy::too_many_arguments)]
 fn repo_write(
     store: &mut Store,
-    path: &Path,
+    path: &Location,
     name: &str,
     remote: &str,
     session: bool,
@@ -4793,6 +4952,7 @@ fn repo_write(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
                 act: Act::Repository {
                     name: name.to_owned(),
@@ -4807,7 +4967,7 @@ fn repo_write(
 
 /// `boom repo show`: the repositories the store registers, or one, with
 /// their settings and the entry and owner that set them.
-fn repo_show(path: &Path, name: Option<&str>) -> Result<Answer, Failure> {
+fn repo_show(path: &Location, name: Option<&str>) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     let mut registered = store.read(store::repositories)?;
     if let Some(name) = name {
@@ -4854,7 +5014,7 @@ fn repo_show(path: &Path, name: Option<&str>) -> Result<Answer, Failure> {
 /// With `paths`, the claims for those files of one repository, and the
 /// contexts each falls in (context-claims, "The claims for a path").
 fn query(
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     named: Option<&str>,
     if_declared: bool,
     paths: &[String],
@@ -4996,7 +5156,7 @@ fn query(
 /// narrative and its elaboration (narrative-notes): read from the views
 /// once they are at the log's last entry, appending nothing.
 fn elaboration_notes(
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     given: &str,
     repository: bool,
     if_declared: bool,
@@ -5060,7 +5220,7 @@ fn elaboration_notes(
 /// taken from the views, once they are at the log's last entry,
 /// searched in memory, keeping no index and appending nothing.
 fn search(
-    path: &Path,
+    path: &Location,
     given: &[String],
     proposed: bool,
     named: Option<&str>,
@@ -5207,7 +5367,7 @@ fn search(
 }
 
 fn import(
-    path: &Path,
+    path: &Location,
     form: Form,
     target: &Path,
     options: ImportOptions,
@@ -5255,7 +5415,7 @@ fn import(
     }
     import::check_names(&read.records)?;
     let provenance = provenance.unwrap_or_default();
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let scope = Scope {
         names: read
             .records
@@ -5263,10 +5423,7 @@ fn import(
             .filter_map(|record| record.name.clone())
             .collect(),
         imported: true,
-        notes: std::collections::BTreeSet::new(),
-        outlines: false,
-        acts: BTreeSet::new(),
-        changes: BTreeSet::new(),
+        ..Scope::default()
     };
     let mut judged = store.state_for(&scope)?;
     let mut entries = Vec::new();
@@ -5274,6 +5431,7 @@ fn import(
         let entry = Entry {
             at: env.clock.now(),
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: provenance.clone(),
             },
@@ -5434,7 +5592,7 @@ struct Checked {
 /// and no word where none is found.
 fn terms_check(
     json: bool,
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     check: &TermsCheck,
     env: &Env,
     input: &mut dyn std::io::Read,
@@ -5578,7 +5736,7 @@ struct TermsReport {
 /// Checks `checked`: none where `--if-declared` finds no store; else
 /// each file of a repository with what it holds.
 fn terms_found(
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     check: &TermsCheck,
     checked: &[Checked],
     env: &Env,

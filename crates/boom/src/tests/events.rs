@@ -1,0 +1,518 @@
+//! boom's store schema and its events (ledger-events): the Rust that weir
+//! writes from `schema/`, and each event's examples read through it.
+
+use std::path::{Path, PathBuf};
+
+use boom::events::v1;
+use livestore_schema::Event;
+use serde_json::Value;
+use weir_schema::{check, Difference, Form, Outputs};
+
+fn schema() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema")
+}
+
+fn events() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/events")
+}
+
+/// The Rust in the tree is what `weir schema gen schema --rust
+/// crates/boom/src/events` writes, at the revision of weir that boom's
+/// workspace names (ledger-events, "The Rust held to the schema").
+#[test]
+fn the_generated_rust_is_what_weir_writes() {
+    let events = events();
+    let differences = check(
+        &schema(),
+        &Outputs {
+            form: Form::Store,
+            rust: Some(&events),
+            typescript: None,
+        },
+    )
+    .unwrap_or_else(|failure| panic!("weir could not check the schema: {failure}"));
+    assert!(
+        differences.is_empty(),
+        "the Rust in the tree is not what `weir schema gen schema --rust crates/boom/src/events` writes:\n{}",
+        differences
+            .iter()
+            .map(Difference::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+/// The check of the Rust finds Rust that weir did not write: a copy of
+/// the events' Rust with one line changed differs from what weir writes.
+#[test]
+fn rust_that_weir_did_not_write_is_found() {
+    let copy = tempfile::tempdir().unwrap();
+    for entry in std::fs::read_dir(events()).unwrap() {
+        let path = entry.unwrap().path();
+        std::fs::copy(&path, copy.path().join(path.file_name().unwrap())).unwrap();
+    }
+    let v1 = copy.path().join("v1.rs");
+    let rust = std::fs::read_to_string(&v1).unwrap();
+    std::fs::write(&v1, format!("{rust}\npub struct Edited;\n")).unwrap();
+    let differences = check(
+        &schema(),
+        &Outputs {
+            form: Form::Store,
+            rust: Some(copy.path()),
+            typescript: None,
+        },
+    )
+    .unwrap_or_else(|failure| panic!("weir could not check the schema: {failure}"));
+    assert!(!differences.is_empty(), "the edit was not found");
+}
+
+/// An event's file of version 1, read as JSON.
+fn file(event: &str) -> Value {
+    let path = schema().join(format!("v1/{event}.schema.json"));
+    serde_json::from_slice(&std::fs::read(&path).unwrap())
+        .unwrap_or_else(|error| panic!("{} is no JSON: {error}", path.display()))
+}
+
+/// The examples of `event`'s file, each read through `T` and written back
+/// as it was.
+fn reads_and_writes_back<T: Event>(event: &str) -> Vec<Value> {
+    let examples = file(event)["examples"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(!examples.is_empty(), "{event} gives no example");
+    for example in &examples {
+        let read: T = serde_json::from_value(example.clone())
+            .unwrap_or_else(|error| panic!("{} refuses {example}: {error}", T::NAME));
+        assert_eq!(
+            &serde_json::to_value(&read).unwrap(),
+            example,
+            "{}",
+            T::NAME
+        );
+    }
+    examples
+}
+
+/// Each event of version 1 is one of an act, each of its examples reads
+/// through its Rust and writes back as it was, and each names the
+/// permission `boomdrive.host.report` (ledger-events, "The schema read by
+/// weir").
+#[test]
+fn each_example_reads_and_writes_back() {
+    let mut files: Vec<String> = std::fs::read_dir(schema().join("v1"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter_map(|name| name.strip_suffix(".schema.json").map(str::to_owned))
+        .filter(|name| name != "shared")
+        .collect();
+    files.sort();
+    assert_eq!(
+        files,
+        [
+            "Accepted",
+            "Appended",
+            "Approved",
+            "Noted",
+            "Proposed",
+            "Recorded",
+            "Registered",
+            "Rejected",
+            "RepositorySet",
+            "Withdrawn"
+        ]
+    );
+    for event in &files {
+        assert_eq!(
+            file(event)["x-permission"],
+            "boomdrive.host.report",
+            "{event}"
+        );
+    }
+    reads_and_writes_back::<v1::Accepted>("Accepted");
+    reads_and_writes_back::<v1::Appended>("Appended");
+    reads_and_writes_back::<v1::Approved>("Approved");
+    reads_and_writes_back::<v1::Noted>("Noted");
+    reads_and_writes_back::<v1::Proposed>("Proposed");
+    reads_and_writes_back::<v1::Recorded>("Recorded");
+    reads_and_writes_back::<v1::Registered>("Registered");
+    reads_and_writes_back::<v1::Rejected>("Rejected");
+    reads_and_writes_back::<v1::RepositorySet>("RepositorySet");
+    reads_and_writes_back::<v1::Withdrawn>("Withdrawn");
+}
+
+/// Each event of the store's log, `(number, name, arguments)`, as the
+/// store's event log holds it.
+fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
+    let conn = place.eventlog();
+    let mut statement = conn
+        .prepare("SELECT seqNumGlobal, name, argsJson FROM eventlog ORDER BY seqNumGlobal")
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .unwrap()
+        .map(|row| {
+            let (number, name, args) = row.unwrap();
+            (number, name, serde_json::from_str(&args).unwrap())
+        })
+        .collect()
+}
+
+/// ledger-events, "The schema read by weir": weir's reader takes the
+/// schema with no finding, one event for each act, each with the
+/// permission `boomdrive.host.report`.
+#[test]
+fn the_schema_read_by_weir() {
+    let tree = weir_schema::read_schema(&schema()).unwrap();
+    let read = weir_schema::check_schema(&tree, Form::Store)
+        .unwrap_or_else(|refusals| panic!("weir refuses boom's schema: {refusals:?}"));
+    let events: Vec<(String, Option<String>)> = read
+        .versions
+        .iter()
+        .flat_map(|version| &version.events)
+        .map(|event| (event.event_name(), event.permission.clone()))
+        .collect();
+    let mut names: Vec<&str> = events.iter().map(|(name, _)| name.as_str()).collect();
+    names.sort_unstable();
+    let mut acts = boom::entry::EVENT_NAMES.to_vec();
+    acts.sort_unstable();
+    assert_eq!(names, acts);
+    for (name, permission) in &events {
+        assert_eq!(
+            permission.as_deref(),
+            Some("boomdrive.host.report"),
+            "{name}"
+        );
+    }
+}
+
+/// ledger-events, "A proposal's event".
+#[test]
+fn a_proposals_event() {
+    let place = super::support::Place::new();
+    place.made();
+    let before = events_of(&place).len();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    let events = events_of(&place);
+    assert_eq!(events.len(), before + 1);
+    assert_eq!(events.last().unwrap().1, "v1.Proposed");
+    let entry = place.log().pop().unwrap();
+    assert_eq!(entry["act"], "proposed");
+    assert_eq!(entry["counted"], true);
+}
+
+/// ledger-events, "An event that names another act".
+#[test]
+fn an_event_that_names_another_act() {
+    let place = super::support::Place::new();
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    let proposal = place.log()[1]["signed"].as_str().unwrap().to_owned();
+    let mut event = boom::entry::Event::of(&proposal, None, &[]);
+    event.name = "v1.Accepted".to_owned();
+    place.commit_by_hand(&[event]);
+    let entry = place.log().pop().unwrap();
+    assert_eq!(entry["counted"], false);
+    let reason = entry["reason"].as_str().unwrap();
+    assert!(reason.contains("is not its act's"), "{reason}");
+}
+
+/// ledger-events, "The signed part read back byte for byte".
+#[test]
+fn the_signed_part_read_back_byte_for_byte() {
+    let place = super::support::Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &ada);
+    let accept = place.log().pop().unwrap();
+    let signed = accept["signed"].as_str().unwrap();
+    let (_, name, args) = events_of(&place).pop().unwrap();
+    assert_eq!(name, "v1.Accepted");
+    assert_eq!(args["signed"].as_str().unwrap(), signed);
+    let key = place.keys.public_key(std::path::Path::new(&ada));
+    boom::sign::verify(
+        &key,
+        signed.as_bytes(),
+        accept["signature"].as_str().unwrap(),
+    )
+    .unwrap();
+}
+
+/// ledger-events, "No place in the log".
+#[test]
+fn no_place_in_the_log() {
+    let place = super::support::Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &ada);
+    let log = place.log();
+    let leaves: Vec<&str> = log
+        .iter()
+        .map(|entry| entry["leaf"].as_str().unwrap())
+        .collect();
+    for (number, _, args) in events_of(&place) {
+        let mut keys: Vec<&String> = args.as_object().unwrap().keys().collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["blobs", "signature", "signed"]);
+        let signed: Value = serde_json::from_str(args["signed"].as_str().unwrap()).unwrap();
+        for field in ["number", "seq", "prev", "hash", "leaf"] {
+            assert!(signed.get(field).is_none(), "{number}: {field}");
+        }
+        // No event holds a leaf of the tree, its own or another's.
+        let text = args.to_string();
+        for leaf in &leaves {
+            assert!(!text.contains(leaf), "{number} holds a leaf");
+        }
+    }
+    let events = events_of(&place);
+    let named = |args: &Value| -> Vec<String> {
+        log.iter()
+            .map(|entry| entry["act_hash"].as_str().unwrap().to_owned())
+            .filter(|act_hash| args.to_string().contains(act_hash.as_str()))
+            .collect()
+    };
+    // An agent's proposal holds no act hash of another entry: only a
+    // signed act links what is fixed when it is signed.
+    let (_, _, proposal) = &events[1];
+    assert!(named(proposal).is_empty(), "{proposal}");
+    // The person's accept names another event only by its `read_up_to`
+    // and its `signers_last_act` (a-signed-act-links-only-what-is-fixed-
+    // when-it-is-signed): the registration's act hash, never the act hash
+    // of the proposal before it.
+    let (number, _, accept) = &events[2];
+    assert_eq!(log[2]["act"], "accepted");
+    let signed: Value = serde_json::from_str(accept["signed"].as_str().unwrap()).unwrap();
+    let registration = log[0]["act_hash"].as_str().unwrap();
+    assert_eq!(named(accept), [registration], "{accept}");
+    assert_eq!(signed["signers_last_act"], registration);
+    assert_eq!(signed["read_up_to"]["number"], number - 1);
+    assert!(!accept
+        .to_string()
+        .contains(log[1]["act_hash"].as_str().unwrap()));
+}
+
+/// ledger-events, "One body, two versions".
+#[test]
+fn one_body_two_versions_one_blob_carried() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = place.file("money.md", super::support::BODY);
+    place.proposed_with_body(
+        "money-has-currency",
+        "Every amount names its currency.",
+        &body,
+    );
+    place.proposed_with_body(
+        "money-has-currency",
+        "Every amount names one currency.",
+        &body,
+    );
+    let events = events_of(&place);
+    let carried: Vec<usize> = events[1..]
+        .iter()
+        .map(|(_, _, args)| args["blobs"].as_array().unwrap().len())
+        .collect();
+    assert_eq!(carried, [1, 0]);
+    assert_eq!(
+        events[1].2["blobs"][0]["fingerprint"],
+        boom::sha256_hex(super::support::BODY.as_bytes())
+    );
+}
+
+/// ledger-events, "A blob that does not hash".
+#[test]
+fn a_blob_that_does_not_hash() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = super::support::BODY.as_bytes();
+    let fingerprint = boom::sha256_hex(body);
+    let proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "money-has-currency",
+        "Every amount names its currency.",
+        Vec::new(),
+        Some(fingerprint.clone()),
+        None,
+        None,
+    );
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    let forged = boom::entry::Blob {
+        fingerprint: fingerprint.clone(),
+        bytes: b"Not the body.".to_vec(),
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[forged],
+    )]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains(&fingerprint), "{reason}");
+    assert_eq!(
+        place.run(&["show", "money-has-currency"]).code,
+        2,
+        "no version counts"
+    );
+}
+
+/// ledger-events, "An event carries each blob that its entry names
+/// first": an entry that names a blob that neither its event nor an
+/// event before it carries counts for nothing.
+#[test]
+fn a_blob_that_no_event_carries() {
+    let place = super::support::Place::new();
+    place.made();
+    let fingerprint = boom::sha256_hex(super::support::BODY.as_bytes());
+    let proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "money-has-currency",
+        "Every amount names its currency.",
+        Vec::new(),
+        Some(fingerprint.clone()),
+        None,
+        None,
+    );
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains(&format!(
+            "it names the blob {fingerprint}, which neither its event nor an event before it carries"
+        )),
+        "{reason}"
+    );
+    assert_eq!(place.run(&["show", "money-has-currency"]).code, 2);
+}
+
+/// ledger-events, "An argument the schema does not hold".
+#[test]
+fn an_argument_the_schema_does_not_hold() {
+    let place = super::support::Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let withdrawal = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Withdrawn {
+            versions: vec![boom::entry::Named {
+                name: "money-has-currency".to_owned(),
+                version: version.clone(),
+            }],
+            reason: "a duplicate".to_owned(),
+        },
+    };
+    let mut args = boom::entry::Event::of(&withdrawal.signed_part(), None, &[]).args();
+    args["number"] = serde_json::json!(4);
+    place
+        .opened()
+        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
+        .unwrap();
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "withdrawn");
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains("does not hold to its schema"), "{reason}");
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
+/// An event of version 1 that breaks its schema's `minLength` and a
+/// blob's `pattern`.
+pub(super) fn breaking_its_schema() -> boom::entry::Event {
+    boom::entry::Event {
+        name: "v1.Withdrawn".to_owned(),
+        signed: String::new(),
+        signature: None,
+        blobs: vec![boom::entry::Blob {
+            fingerprint: "not-a-fingerprint".to_owned(),
+            bytes: b"x".to_vec(),
+        }],
+    }
+}
+
+/// ledger-events, "Each event is checked against its schema": an event
+/// that does not hold to its schema is refused at a commit, saying where
+/// and by which keyword, and the store does not change.
+#[test]
+fn an_event_that_breaks_its_schema_is_refused_at_a_commit() {
+    let place = super::support::Place::new();
+    place.made();
+    let rows = place.rows();
+    let refused = place
+        .opened()
+        .commit_events(&[breaking_its_schema()])
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        why.contains("v1.Withdrawn does not hold to its schema"),
+        "{why}"
+    );
+    assert!(why.contains("/signed fails `minLength`"), "{why}");
+    assert!(
+        why.contains("/blobs/0/fingerprint fails `pattern`"),
+        "{why}"
+    );
+    assert_eq!(place.rows(), rows);
+}
+
+/// An event that holds serde's types but breaks a pattern of the schema,
+/// committed by another program, counts for nothing where boom reads it.
+#[test]
+fn an_event_that_breaks_a_pattern_counts_for_nothing() {
+    let place = super::support::Place::new();
+    place.made();
+    let mut args = breaking_its_schema().args();
+    args["signed"] = Value::String(
+        r#"{"format":"boom-entry/1","act":"withdrawn","at":1,"rules":2,"actor":{"agent":{"provenance":"run-1"}},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"stray"}"#
+            .to_owned(),
+    );
+    place
+        .opened()
+        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
+        .unwrap();
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("/blobs/0/fingerprint fails `pattern`"),
+        "{reason}"
+    );
+}

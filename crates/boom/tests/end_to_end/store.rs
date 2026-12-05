@@ -1,6 +1,7 @@
 //! Two runs of the binary that write one store at one time: each one
-//! lands, chained (record-store). The other tests of the store run in
-//! the crate, in src/tests/store.rs.
+//! lands, one after the other, each with the store alone (record-store,
+//! "Two writes begun at once both land"). The other tests of the store
+//! run in the crate, in src/tests/store.rs.
 
 use super::support;
 
@@ -25,7 +26,7 @@ fn agents_proposal_command(place: &Place, name: &str) -> std::process::Command {
 }
 
 #[test]
-fn two_proposals_at_once_both_land_chained() {
+fn two_proposals_at_once_both_land() {
     let _slot = super::slot();
     let place = Place::new();
     place.made();
@@ -50,8 +51,35 @@ fn two_proposals_at_once_both_land_chained() {
         .collect();
     proposed.sort();
     assert_eq!(proposed, ["money-has-currency", "refund-within-payment"]);
-    for at in 1..log.len() {
-        assert_eq!(log[at]["prev"], log[at - 1]["hash"]);
-        assert_eq!(log[at]["counted"], true);
+    for (at, entry) in log.iter().enumerate() {
+        assert_eq!(entry["number"], at + 1);
+        assert_eq!(entry["counted"], true);
+    }
+}
+
+/// boom-host, "A write to a drive of the cloud": boom starts `boom host`
+/// as its own process, the program it runs as, which answers on the
+/// folder's socket until it is asked to end.
+#[test]
+fn boom_host_started_as_its_own_process() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    boom::host::start_process_of(
+        std::path::Path::new(env!("CARGO_BIN_EXE_boom")),
+        &place.store,
+    )
+    .unwrap();
+    let mut client = boom::host::Client::connect(&place.store).expect("boom host answers");
+    client.end(&place.store);
+    assert!(boom::host::Client::connect(&place.store).is_none());
+    // The process ends and lets its folder go.
+    let since = std::time::Instant::now();
+    while boom::host::lock(&place.store).is_err() {
+        assert!(
+            since.elapsed() < std::time::Duration::from_secs(10),
+            "boom host held its folder past its end"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }

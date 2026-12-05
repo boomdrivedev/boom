@@ -1,0 +1,128 @@
+//! The hash tree that proves a store's log: the tree of Certificate
+//! Transparency, RFC 9162, over the store's events in their order
+//! (record-log, "The log is proved by a hash tree";
+//! each-stores-log-is-proved-by-a-hash-tree).
+//!
+//! A leaf is the SHA-256 of the byte 0 and the leaf's data: the JSON
+//! object, in the canonical form of RFC 8785, of `args`, the SHA-256 of
+//! the event's arguments in that form, `name`, `number`, `parent` and
+//! `writer` (record-log, "A leaf is the hash of its event's place, name,
+//! writer and arguments";
+//! a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
+//! A node is the SHA-256 of the byte 1, its left and its right. The head
+//! of a tree of no leaves is the SHA-256 of no bytes.
+//!
+//! The store keeps the tree's right edge: the root of each perfect
+//! subtree that the leaves so far make, one for each level, so that each
+//! new leaf takes one hash for each level and each head is read from the
+//! edge alone.
+
+use std::collections::BTreeMap;
+
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+/// The head of a tree of no leaves: the SHA-256 of no bytes.
+pub const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+/// An event as its leaf names it: its place, its name, its writer and its
+/// arguments.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Placed<'a> {
+    /// Its number in the log, from 1.
+    pub number: u64,
+    /// The number of the event before it, 0 for the first.
+    pub parent: u64,
+    /// Its name, `v1.<Name>`.
+    pub name: &'a str,
+    /// The client id of the store that wrote it.
+    pub writer: &'a str,
+    /// Its arguments.
+    pub args: &'a Value,
+}
+
+/// The JSON of `value` in the canonical form of RFC 8785.
+fn canonical(value: &Value) -> Vec<u8> {
+    serde_json_canonicalizer::to_vec(value).expect("JSON writes in its canonical form")
+}
+
+/// The leaf's data of `event`: the object of `args`, `name`, `number`,
+/// `parent` and `writer` in the canonical form of RFC 8785.
+pub fn leaf_data(event: &Placed<'_>) -> Vec<u8> {
+    canonical(&json!({
+        "args": crate::sha256_hex(&canonical(event.args)),
+        "name": event.name,
+        "number": event.number,
+        "parent": event.parent,
+        "writer": event.writer,
+    }))
+}
+
+/// The leaf of `event`: the SHA-256 of the byte 0 and its leaf's data.
+pub fn leaf(event: &Placed<'_>) -> String {
+    let mut hash = Sha256::new();
+    hash.update([0u8]);
+    hash.update(leaf_data(event));
+    crate::hex(&hash.finalize())
+}
+
+/// The node over `left` and `right`: the SHA-256 of the byte 1, the
+/// bytes of `left` and those of `right`, each hash given in hexadecimal.
+pub fn node(left: &str, right: &str) -> String {
+    let mut hash = Sha256::new();
+    hash.update([1u8]);
+    hash.update(unhex(left));
+    hash.update(unhex(right));
+    crate::hex(&hash.finalize())
+}
+
+fn unhex(hash: &str) -> Vec<u8> {
+    (0..hash.len() / 2)
+        .filter_map(|at| u8::from_str_radix(hash.get(at * 2..at * 2 + 2)?, 16).ok())
+        .collect()
+}
+
+/// A tree's right edge: the root of each perfect subtree of its leaves,
+/// by its level, the subtree of `2^level` leaves.
+pub type Edge = BTreeMap<u32, String>;
+
+/// Adds `leaf` to the tree whose right edge is `edge`: each perfect
+/// subtree of its level is joined with the one before it, as a binary
+/// count carries.
+pub fn push(edge: &mut Edge, leaf: String) {
+    let mut carry = leaf;
+    let mut level = 0;
+    while let Some(left) = edge.remove(&level) {
+        carry = node(&left, &carry);
+        level += 1;
+    }
+    edge.insert(level, carry);
+}
+
+/// The head of the tree whose right edge is `edge`: each subtree from the
+/// smallest, the rightmost, joined under the one on its left, as RFC
+/// 9162 builds the tree of any number of leaves.
+pub fn head(edge: &Edge) -> String {
+    let mut roots = edge.values();
+    let Some(first) = roots.next() else {
+        return EMPTY.to_owned();
+    };
+    roots.fold(first.clone(), |right, left| node(left, &right))
+}
+
+/// The head of the tree over `leaves`, by RFC 9162's definition: the
+/// tree over the first `k` leaves, `k` the largest power of 2 below their
+/// number, and the tree over the rest.
+pub fn root(leaves: &[String]) -> String {
+    match leaves {
+        [] => EMPTY.to_owned(),
+        [one] => one.clone(),
+        several => {
+            let mut k = 1;
+            while k * 2 < several.len() {
+                k *= 2;
+            }
+            node(&root(&several[..k]), &root(&several[k..]))
+        }
+    }
+}

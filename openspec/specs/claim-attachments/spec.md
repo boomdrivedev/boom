@@ -133,10 +133,10 @@ boom SHALL hold an entry's attachment to these rules wherever it reads the entry
 
 #### Scenario: A repository named twice by hand
 
-- **WHEN** a proposal whose `attach` names `shop` twice is appended to the log by another program, chained correctly
+- **WHEN** a proposal whose `attach` names `shop` twice is committed to the store by another program
 - **THEN** `boom log --json` gives the entry as not counted, saying why, and `boom show` has no such version
 
 #### Scenario: A context the log does not hold
 
-- **WHEN** a proposal whose `attach` names `shop-billing@000000000000` is appended to the log by another program, chained correctly, and no earlier entry proposes that version
+- **WHEN** a proposal whose `attach` names `shop-billing@000000000000` is committed to the store by another program, and no earlier entry proposes that version
 - **THEN** `boom log --json` gives the entry as not counted, saying why, and `boom show` has no such version

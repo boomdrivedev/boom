@@ -25,7 +25,7 @@ fn html(place: &Place, name: &str, version: Option<&str>, person: Option<&str>) 
         person: person.map(str::to_owned),
         ..Context::default()
     };
-    Store::open(&place.store)
+    Store::open(&place.location())
         .unwrap()
         .read(|conn| boom::page::narrative_page(conn, name, version, &context))
         .unwrap()
@@ -196,7 +196,7 @@ fn book_html(place: &Place, outline: Option<&str>) -> String {
         person: None,
         ..Context::default()
     };
-    Store::open(&place.store)
+    Store::open(&place.location())
         .unwrap()
         .read(|conn| boom::page::book_page(conn, outline, &context))
         .unwrap()
@@ -249,6 +249,27 @@ fn book_store(place: &Place) {
         &["--repository", "boom"],
     );
     book_outline(place, &[LOG, NAME, RECORDS]);
+}
+
+/// record-store, "The design book, search and what waits are tables":
+/// the page of the book reads the table `book`.
+#[test]
+fn the_book_on_the_page_reads_its_table() {
+    let place = Place::new();
+    book_store(&place);
+    let edited = place
+        .sqlite()
+        .execute(
+            &format!("UPDATE book SET title = 'A title edited in the table' WHERE name = '{LOG}'"),
+            [],
+        )
+        .unwrap();
+    assert_eq!(edited, 1);
+    let html = book_html(&place, None);
+    assert!(
+        item(&html, LOG).contains("A title edited in the table"),
+        "{html}"
+    );
 }
 
 #[test]
@@ -461,6 +482,7 @@ const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 /// The server of `boom page <args>` on the place's store.
 struct Served {
     server: boom::page::Server,
+    keys: support::SoftKeys,
     url: String,
     port: u16,
     token: String,
@@ -485,11 +507,12 @@ fn served(place: &Place, args: &[&str]) -> Served {
             target => options.target = Some(target.to_owned()),
         }
     }
-    let server = boom::page::Page::checked(&place.store, &options, &place.env)
+    let server = boom::page::Page::checked(&place.location(), &options, &place.env)
         .unwrap()
         .server(PORT, format!("/{TOKEN}"));
     Served {
         url: format!("http://127.0.0.1:{PORT}{}", server.first()),
+        keys: place.keys.clone(),
         server,
         port: PORT,
         token: TOKEN.to_owned(),
@@ -525,7 +548,9 @@ impl Served {
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
             .collect();
-        let reply = self.server.answer(method, path, &headers, body.as_bytes());
+        let reply = self
+            .server
+            .answer(method, path, &headers, body.as_bytes(), &self.keys);
         let bytes = reply.body.to_vec();
         Response {
             status: reply.status,
@@ -710,6 +735,7 @@ fn no_file_written() {
 fn a_note_sent() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let target = format!("{NAME}@{v1}");
     let origin = format!("http://{}", page.host());
@@ -725,18 +751,53 @@ fn a_note_sent() {
     let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["paragraph"], 3);
     assert_eq!(signed["words"], DRIVE);
+    // Signed by chuck's key, the key of Boom's settings.
+    boom::sign::verify(
+        &place
+            .keys
+            .public_key(std::path::Path::new(&place.key_of("chuck"))),
+        last["signed"].as_str().unwrap().as_bytes(),
+        last["signature"].as_str().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(last["counted"], true);
     assert!(paragraph(&page.page(&target).body, 3).contains(DRIVE));
+}
+
+/// narrative-page, "No key in the settings".
+#[test]
+fn no_key_in_the_settings() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    let body = page.page(NAME).body;
+    assert!(!body.contains("<form method=\"post\""), "{body}");
+    assert!(
+        body.contains("Boom&#39;s settings name the key that signs a note")
+            || body.contains("Boom's settings name the key that signs a note"),
+        "{body}"
+    );
 }
 
 #[test]
 fn a_form_from_another_site() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
+    // The settings name chuck's key, so the page would sign a note: only
+    // the form's origin refuses it.
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let before = place.log();
     let target = format!("{NAME}@{v1}");
     let response = page.post(&target, "https://example.com", "paragraph=3&words=Hello");
     assert_eq!(response.status, 403);
+    assert!(
+        response
+            .body
+            .contains("A note is sent from this page alone."),
+        "{}",
+        response.body
+    );
     assert_eq!(place.log(), before);
 }
 
@@ -769,6 +830,7 @@ fn origin_of_the_form(policy: &str, own: &str) -> String {
 fn a_note_sent_from_the_pages_form() {
     let place = Place::new();
     one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let shown = page.page(NAME);
     let policy = shown.header("Referrer-Policy").unwrap().to_owned();
@@ -802,21 +864,40 @@ fn a_note_sent_from_the_pages_form() {
 fn a_form_of_another_site_with_no_referrer() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let before = place.log();
     let target = format!("{NAME}@{v1}");
     for origin in ["null", "http://localhost", "http://127.0.0.1"] {
         let response = page.post(&target, origin, "paragraph=3&words=Hello");
         assert_eq!(response.status, 403, "{origin}");
+        assert!(
+            response
+                .body
+                .contains("A note is sent from this page alone."),
+            "{origin}: {}",
+            response.body
+        );
     }
     assert_eq!(place.log(), before);
+    // The page's own origin is the one that writes the note.
+    let own = format!("http://127.0.0.1:{}", page.port);
+    let response = page.post(&target, &own, "paragraph=3&words=Hello");
+    assert!(
+        response.status < 400,
+        "{}: {}",
+        response.status,
+        response.body
+    );
+    assert_eq!(place.log().len(), before.len() + 1);
 }
 
 #[test]
 fn two_persons_and_no_person() {
     let place = Place::new();
     let ada = place.made();
-    place.registered(&ada, "bo", 2);
+    let bo = place.registered(&ada, "bo", 2);
+    place.settings_key(&bo);
     place.narrative(NAME, TITLE, NARRATIVE, &[]);
     let page = served(&place, &[NAME]);
     let body = page.page(NAME).body;
@@ -910,7 +991,7 @@ fn search_html(place: &Place, query: &str) -> String {
         person: None,
         ..Context::default()
     };
-    Store::open(&place.store)
+    Store::open(&place.location())
         .unwrap()
         .read(|conn| boom::page::search_page(conn, query, &context))
         .unwrap()
@@ -2255,6 +2336,32 @@ fn three_waiting(place: &Place) -> (String, String, String, String) {
     ]);
     let amounts = place.proposed(AMOUNTS, "Amounts are kept in cents.");
     (story, cause, amounts, chuck)
+}
+
+/// record-store, "The design book, search and what waits are tables":
+/// the page's "Waiting on you" reads the table `waiting`.
+#[test]
+fn the_view_of_what_waits_reads_its_table() {
+    let place = Place::new();
+    three_waiting(&place);
+    let waits = |place: &Place| {
+        let html = served(place, &[]).at("waiting").body;
+        between(&bar(&html), "<nav class=\"views\"", "</nav>").to_owned()
+    };
+    assert!(
+        waits(&place).contains("<span class=\"waits\">3</span>"),
+        "{}",
+        waits(&place)
+    );
+    place
+        .sqlite()
+        .execute(&format!("DELETE FROM waiting WHERE name = '{AMOUNTS}'"), [])
+        .unwrap();
+    assert!(
+        waits(&place).contains("<span class=\"waits\">2</span>"),
+        "{}",
+        waits(&place)
+    );
 }
 
 #[test]

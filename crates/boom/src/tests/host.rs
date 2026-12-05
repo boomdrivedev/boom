@@ -1,0 +1,771 @@
+//! boom host, boom's resident (boom-host): the stores it leads, the
+//! commands that ask it and those that open the store alone, the writes
+//! that start it, and its end.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use boom::host::{self, Accounts, Host};
+use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+use weir_resident::kit::{self, Setup};
+use weir_resident::sync::Backend;
+
+use super::support::Place;
+
+/// A host's keys kept in memory, in place of the host's credential store.
+#[derive(Default)]
+struct MemoryKeys(Mutex<BTreeMap<String, HostKey>>);
+
+impl KeyStore for MemoryKeys {
+    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
+        self.0
+            .lock()
+            .unwrap()
+            .insert(name.account().to_string(), key.clone());
+        Ok(())
+    }
+
+    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
+        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    }
+}
+
+/// An origin of this machine that refuses every connection.
+const REFUSING: &str = "http://127.0.0.1:9";
+
+/// Writes the account `account`'s `host.toml` in `accounts`, attaching the
+/// host to the cloud at `origin` for `drives`.
+fn attach(accounts: &Path, account: &str, origin: &str, drives: &[&str]) {
+    let folder = accounts.join(account);
+    std::fs::create_dir_all(&folder).unwrap();
+    let attachment = weir_attach::Attachment {
+        host_id: "hst-21fe31dfa154a261626bf854046fd227".into(),
+        account_id: account.into(),
+        cloud_origin: weir_attach::Origin::of_address(origin).unwrap(),
+        drives: drives
+            .iter()
+            .map(|id| weir_attach::Drive {
+                id: (*id).to_string(),
+                name: None,
+            })
+            .collect(),
+        tools: Default::default(),
+    };
+    weir_attach::write_attachment(&folder.join(host::HOST_TOML), &attachment).unwrap();
+}
+
+/// The accounts of the folder `folder`, with keys in memory.
+fn accounts(folder: &Path) -> Accounts {
+    Accounts {
+        folder: folder.to_path_buf(),
+        keys: Arc::new(MemoryKeys::default()),
+        words: host::host_calls(),
+    }
+}
+
+/// boom-host, "A second boom host".
+#[test]
+fn a_second_boom_host_exits_3() {
+    let place = Place::new();
+    let lock = host::lock(&place.store).unwrap();
+    let store = place.store_arg();
+    let second = place.run_bare(&["host", "--store", &store]);
+    assert_eq!(second.code, 3, "{second:?}");
+    assert!(
+        second.stderr.contains("a boom host runs for the folder"),
+        "{second:?}"
+    );
+    // The first runs on: it holds the folder's lock still.
+    assert!(host::lock(&place.store).is_err());
+    drop(lock);
+    assert!(host::lock(&place.store).is_ok());
+}
+
+/// boom-host, "A drive that host.toml names" and "The drive local".
+#[test]
+fn boom_host_leads_booms_stores() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        let accounts_folder = kit.state().join("accounts");
+        attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
+        let tasks = kit.tasks();
+        let mut host = Host::new(
+            &folder,
+            Some(accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        host.store("d-1").await.unwrap();
+        assert_eq!(
+            host.backend("d-1"),
+            Some(Backend::Cloud {
+                origin: weir_attach::Origin::of_address(REFUSING).unwrap()
+            })
+        );
+        host.store("local").await.unwrap();
+        assert_eq!(host.backend("local"), Some(Backend::None));
+        assert!(folder.join("stores/boom_d-1").is_dir());
+        assert!(folder.join("stores/boom_local").is_dir());
+        host.shut().await;
+    });
+}
+
+/// A `boom host` of the place's folder, run on a thread of the test,
+/// which ends when the test lets it go.
+struct Serving {
+    folder: std::path::PathBuf,
+    thread: Option<std::thread::JoinHandle<Result<(), boom::Failure>>>,
+}
+
+impl Serving {
+    fn of(folder: &Path, accounts: Option<Accounts>) -> Serving {
+        let at = folder.to_path_buf();
+        let thread = std::thread::spawn(move || host::run(&at, accounts));
+        host::answers(folder).unwrap();
+        Serving {
+            folder: folder.to_path_buf(),
+            thread: Some(thread),
+        }
+    }
+}
+
+impl Drop for Serving {
+    fn drop(&mut self) {
+        if let Some(mut client) = host::Client::connect(&self.folder) {
+            client.end(&self.folder);
+        }
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Whether a process holds the lock of the store of the drive `local`.
+fn held(place: &Place) -> bool {
+    let lock = std::fs::File::open(place.store_folder().join("leader.lock")).unwrap();
+    match lock.try_lock() {
+        Ok(()) => {
+            lock.unlock().unwrap();
+            false
+        }
+        Err(_) => true,
+    }
+}
+
+/// boom-host, "A read through boom host".
+#[test]
+fn a_read_through_boom_host() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.json(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--repository",
+        "shop",
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.accepted("money-has-currency", &version, &ada);
+    let alone = place.json(&["query", "--repository", "shop"]);
+    let serving = Serving::of(&place.store, None);
+    let asked = place.json(&["query", "--repository", "shop"]);
+    // The query answered while boom host held the store: it read through
+    // boom host and opened no store.
+    assert!(held(&place));
+    assert_eq!(asked["claims"], alone["claims"]);
+    drop(serving);
+    assert!(!held(&place));
+}
+
+/// boom-host, "A boom host of another version".
+#[test]
+fn a_boom_host_of_another_version_ends() {
+    use std::io::{BufRead, BufReader, Write};
+    let place = Place::new();
+    place.made();
+    let folder = place.store.clone();
+    let lock = host::lock(&folder).unwrap();
+    let listener = std::os::unix::net::UnixListener::bind(folder.join(host::SOCKET)).unwrap();
+    let other = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut writer = stream;
+        let mut asks = Vec::new();
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap() > 0 {
+            let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
+            line.clear();
+            let answer = match ask["ask"].as_str().unwrap() {
+                "hello" => serde_json::json!({"answer": "hello", "version": "0.0.0-another"}),
+                _ => serde_json::json!({"answer": "ending"}),
+            };
+            writer.write_all(format!("{answer}\n").as_bytes()).unwrap();
+            asks.push(ask["ask"].as_str().unwrap().to_owned());
+            if asks.last().map(String::as_str) == Some("end") {
+                break;
+            }
+        }
+        drop(listener);
+        std::fs::remove_file(folder.join(host::SOCKET)).unwrap();
+        drop(lock);
+        asks
+    });
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    assert_eq!(other.join().unwrap(), ["hello", "end"]);
+    assert_eq!(place.acts(), ["registered", "proposed"]);
+}
+
+/// boom-host, "Two proposals at once", through boom host.
+#[test]
+fn two_proposals_at_once_through_boom_host() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let propose = |name: &'static str| {
+        let store = place.store_arg();
+        let env = place.env.clone();
+        let dir = place.dir.path().join("keys");
+        move || {
+            let keys = super::support::SoftKeys::new(&dir);
+            boom::cli::run(
+                [
+                    "propose",
+                    "invariant",
+                    name,
+                    "A claim proposed at the same moment as another.",
+                    "--provenance",
+                    "run-1",
+                    "--store",
+                    &store,
+                ],
+                &keys,
+                &env,
+            )
+        }
+    };
+    let (first, second) = std::thread::scope(|scope| {
+        let first = scope.spawn(propose("first-claim"));
+        let second = scope.spawn(propose("second-claim"));
+        (first.join().unwrap(), second.join().unwrap())
+    });
+    assert_eq!(first.code, 0, "{first:?}");
+    assert_eq!(second.code, 0, "{second:?}");
+    let log = place.log();
+    assert_eq!(log.len(), 3);
+    assert!(log.iter().all(|entry| entry["counted"] == true), "{log:?}");
+    // A commit at a base the store moved past commits nothing.
+    let mut client = host::Client::connect(&place.store).unwrap();
+    assert_eq!(
+        client.commit_raw("local", 1, Vec::new()).unwrap(),
+        host::Committed::Moved(3)
+    );
+    drop(client);
+    drop(serving);
+    assert_eq!(place.log().len(), 3);
+}
+
+/// boom-host, "A read with no boom host".
+#[test]
+fn a_read_with_no_boom_host() {
+    let place = Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let shown = place.run(&["show", "money-has-currency", "--json"]);
+    assert_eq!(shown.code, 0, "{shown:?}");
+    let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
+    assert_eq!(shown["claim"], "money-has-currency", "{shown}");
+    assert_eq!(shown["versions"][0]["version"], version.as_str(), "{shown}");
+    assert!(!place.store.join(host::SOCKET).exists());
+    assert!(host::Client::connect(&place.store).is_none());
+    assert!(!held(&place), "the store is free when the command exits");
+}
+
+/// boom-host, "A read with no boom host", on a drive that a `host.toml`
+/// names: the read starts no `boom host`, and opens the store alone with
+/// no backend, so it opens no connection to the drive's object.
+#[test]
+fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
+    let mut place = Place::new();
+    attached(&mut place, &["d-1"]);
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    host::Client::connect(&place.store)
+        .expect("boom host runs")
+        .end(&place.store);
+    assert!(host::Client::connect(&place.store).is_none());
+    let log = place.run(&["log", "--json", "--drive", "d-1"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let log: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
+    assert_eq!(log["entries"][0]["act"], "registered", "{log}");
+    assert!(
+        host::Client::connect(&place.store).is_none(),
+        "a read starts none"
+    );
+    let location = boom::store::Location::new(&place.store, "d-1");
+    let store = boom::store::Store::open(&location).unwrap();
+    assert_eq!(
+        store.backend(),
+        Some(weir_resident::sync::Backend::None),
+        "a command alone opens the store with no backend"
+    );
+}
+
+/// boom-host, "A store held past the limit".
+#[test]
+fn a_store_held_past_the_limit() {
+    let mut place = Place::new();
+    place.made();
+    let before = place.rows();
+    place.env.store_wait = boom::store::Wait(std::time::Duration::from_millis(300));
+    let (held_tx, held_rx) = std::sync::mpsc::channel();
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let location = place.location();
+    let holder = std::thread::spawn(move || {
+        let store = boom::store::Store::open(&location).unwrap();
+        held_tx.send(()).unwrap();
+        done_rx.recv().unwrap();
+        drop(store);
+    });
+    held_rx.recv().unwrap();
+    let outcome = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--provenance",
+        "run-1",
+    ]);
+    done_tx.send(()).unwrap();
+    holder.join().unwrap();
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains(&super::support::path_arg(&place.store_folder())),
+        "{outcome:?}"
+    );
+    assert_eq!(place.rows(), before);
+}
+
+/// Starts `boom host` on a thread of the test, with its keys in memory.
+fn start_in_thread(folder: &Path, accounts_folder: Option<&Path>) -> Result<(), boom::Failure> {
+    let at = folder.to_path_buf();
+    let attached = accounts_folder.map(accounts);
+    std::thread::spawn(move || host::run(&at, attached));
+    host::answers(folder)
+}
+
+/// Attaches the place's host for `drives`, in the accounts folder of its
+/// configuration, and starts `boom host` on a thread of the test.
+fn attached(place: &mut Place, drives: &[&str]) {
+    let accounts_folder = place
+        .env
+        .xdg_config_home
+        .clone()
+        .unwrap()
+        .join("flume/accounts");
+    attach(&accounts_folder, "acc-1", REFUSING, drives);
+    place.env.start_host = boom::store::Starter(start_in_thread);
+}
+
+/// boom-host, "A write to a drive of the cloud".
+#[test]
+fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
+    let mut place = Place::new();
+    attached(&mut place, &["d-1"]);
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    // `boom init` started one; it ends, so the proposal finds none.
+    host::Client::connect(&place.store)
+        .expect("boom host runs")
+        .end(&place.store);
+    assert!(host::Client::connect(&place.store).is_none());
+    let proposed = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--provenance",
+        "run-1",
+        "--drive",
+        "d-1",
+    ]);
+    assert_eq!(proposed.code, 0, "{proposed:?}");
+    let mut client = host::Client::connect(&place.store).expect("the proposal started boom host");
+    let (rows, _) = client
+        .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
+        .unwrap();
+    let acts: Vec<String> = rows.into_iter().map(|row| row.get(0).unwrap()).collect();
+    assert_eq!(acts, ["registered", "proposed"]);
+    // boom host refuses a read that writes.
+    assert!(matches!(
+        client.read("d-1", "DELETE FROM acts", &[]),
+        Err(boom::Failure::Refused(_))
+    ));
+    client.end(&place.store);
+}
+
+/// boom-host, "A read starts none".
+#[test]
+fn a_read_starts_no_boom_host() {
+    let mut place = Place::new();
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-2"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    attached(&mut place, &["d-2"]);
+    let query = place.run(&["query", "--drive", "d-2", "--repository", "shop"]);
+    assert_eq!(query.code, 0, "{query:?}");
+    assert!(host::Client::connect(&place.store).is_none());
+}
+
+/// boom-host, "A write to the drive local".
+#[test]
+fn a_write_to_the_drive_local_starts_no_boom_host() {
+    let mut place = Place::new();
+    attached(&mut place, &["d-1"]);
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    assert_eq!(place.acts(), ["registered", "proposed"]);
+    assert!(host::Client::connect(&place.store).is_none());
+    assert!(!held(&place));
+}
+
+/// An agent's proposal of `name`, as its event.
+fn proposal(name: &str) -> (String, serde_json::Value) {
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                "A claim holds.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    };
+    let event = boom::entry::Event::of(&entry.signed_part(), None, &[]);
+    (event.name.clone(), event.args())
+}
+
+/// boom-host, "Idle": boom host holds the store of the drive `local`,
+/// and no ask comes for ten minutes.
+#[test]
+fn boom_host_ends_when_idle() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        std::fs::create_dir_all(&folder).unwrap();
+        let tasks = kit.tasks();
+        let mut host = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        host.store("local").await.unwrap();
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop));
+        tokio::time::sleep(host::IDLE - std::time::Duration::from_secs(60)).await;
+        assert!(!served.is_finished(), "it ended before ten minutes");
+        tokio::time::sleep(std::time::Duration::from_secs(120)).await;
+        assert!(served.is_finished(), "it runs on past ten minutes");
+        served.await.unwrap().unwrap();
+        // The store is free.
+        let mut again = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        again.store("local").await.unwrap();
+        again.shut().await;
+    });
+}
+
+/// boom-host, "Events that wait to sync": an event the object has not
+/// taken keeps boom host running past ten minutes with no ask.
+#[test]
+fn boom_host_runs_on_while_an_event_waits_to_sync() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        let accounts_folder = kit.state().join("accounts");
+        attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
+        let tasks = kit.tasks();
+        let mut host = Host::new(
+            &folder,
+            Some(accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        let committed = host
+            .commit("d-1", 0, vec![proposal("a-claim")])
+            .await
+            .unwrap();
+        assert_eq!(committed, host::Committed::Committed(1));
+        assert!(host.waits_to_sync());
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop.clone()));
+        tokio::time::sleep(host::IDLE * 2).await;
+        assert!(
+            !served.is_finished(),
+            "it ended with an event that waits to sync"
+        );
+        // It ends when it is stopped, and shuts each store.
+        stop.cancel();
+        served.await.unwrap().unwrap();
+    });
+}
+
+/// boom-host, "Events that wait to sync": once the object takes the
+/// event, boom host ends at its next look. The object here is the test,
+/// which says when the event is taken.
+#[test]
+fn boom_host_ends_once_the_event_syncs() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        let accounts_folder = kit.state().join("accounts");
+        attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
+        let tasks = kit.tasks();
+        let mut host = Host::new(
+            &folder,
+            Some(accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        host.commit("d-1", 0, vec![proposal("a-claim")])
+            .await
+            .unwrap();
+        assert!(host.waits_to_sync());
+        let taken = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let synced = taken.clone();
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve_while(
+            host,
+            listener,
+            host::IDLE,
+            stop,
+            move |host: &Host| {
+                host.waits_to_sync() && !synced.load(std::sync::atomic::Ordering::SeqCst)
+            },
+        ));
+        tokio::time::sleep(host::IDLE * 2).await;
+        assert!(!served.is_finished(), "it ended while the event waits");
+        taken.store(true, std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        assert!(served.is_finished(), "it runs on once the event synced");
+        served.await.unwrap().unwrap();
+    });
+}
+
+/// boom-host: it ends on `end`.
+#[test]
+fn boom_host_ends_on_end() {
+    kit::run(Setup::default(), |kit| async move {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+        let folder = kit.state().join("boom");
+        std::fs::create_dir_all(&folder).unwrap();
+        let tasks = kit.tasks();
+        let host = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop));
+        let stream = tokio::net::UnixStream::connect(folder.join(host::SOCKET))
+            .await
+            .unwrap();
+        let (read, mut write) = stream.into_split();
+        let mut lines = tokio::io::BufReader::new(read).lines();
+        write
+            .write_all(b"{\"ask\":\"hello\",\"version\":\"x\"}\n{\"ask\":\"end\"}\n")
+            .await
+            .unwrap();
+        let hello: serde_json::Value =
+            serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(hello["answer"], "hello");
+        assert_eq!(hello["version"], host::VERSION);
+        let ending: serde_json::Value =
+            serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(ending["answer"], "ending");
+        served.await.unwrap().unwrap();
+    });
+}
+
+/// ledger-events, "Each event is checked against its schema", through
+/// `boom host`: it refuses an event that does not hold to its schema, and
+/// commits nothing.
+#[test]
+fn boom_host_refuses_an_event_that_breaks_its_schema() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let mut client = host::Client::connect(&place.store).unwrap();
+    let event = super::events::breaking_its_schema();
+    let refused = client
+        .commit_raw(
+            "local",
+            1,
+            vec![serde_json::json!({"name": event.name, "args": event.args()})],
+        )
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(why.contains("/signed fails `minLength`"), "{why}");
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}
+
+/// A `boom host` of the place's folder that answers each read from the
+/// store's tables and each commit with `moved`, as where other writers
+/// move the store under each commit; it counts the commits asked, and
+/// serves each connection on its own thread until an `end` comes.
+fn moving_host(place: &Place) -> (std::thread::JoinHandle<usize>, std::path::PathBuf) {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let state = place
+        .state_files()
+        .into_iter()
+        .find(|path| path.extension().is_some_and(|ext| ext == "db"))
+        .unwrap();
+    let socket = place.store.join(host::SOCKET);
+    let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let thread = std::thread::spawn(move || {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let ended = Arc::new(AtomicBool::new(false));
+        let mut serving = Vec::new();
+        while !ended.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    stream.set_nonblocking(false).unwrap();
+                    let (state, commits, ended) = (state.clone(), commits.clone(), ended.clone());
+                    serving.push(std::thread::spawn(move || {
+                        moving_connection(&state, stream, &commits, &ended);
+                    }));
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(5)),
+            }
+        }
+        for thread in serving {
+            let _ = thread.join();
+        }
+        commits.load(Ordering::SeqCst)
+    });
+    (thread, socket)
+}
+
+/// One connection of [`moving_host`].
+fn moving_connection(
+    state: &Path,
+    stream: std::os::unix::net::UnixStream,
+    commits: &std::sync::atomic::AtomicUsize,
+    ended: &std::sync::atomic::AtomicBool,
+) {
+    use std::io::{BufRead, BufReader, Write};
+    use std::sync::atomic::Ordering;
+    let conn =
+        rusqlite::Connection::open_with_flags(state, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+    let last: u64 = conn
+        .query_row("SELECT coalesce(max(seq), 0) FROM judgments", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    for line in BufReader::new(stream).lines() {
+        let Ok(line) = line else { return };
+        let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
+        let answer = match ask["ask"].as_str().unwrap() {
+            "hello" => serde_json::json!({"answer": "hello", "version": host::VERSION}),
+            "read" => {
+                let binds: Vec<rusqlite::types::Value> = ask["binds"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|bind| {
+                        let bind: boom::db::SqlValue =
+                            serde_json::from_value(bind.clone()).unwrap();
+                        boom::db::to_sql(&bind)
+                    })
+                    .collect();
+                let mut statement = conn.prepare(ask["sql"].as_str().unwrap()).unwrap();
+                let columns = statement.column_count();
+                let rows: Vec<serde_json::Value> = statement
+                    .query_map(rusqlite::params_from_iter(binds), |row| {
+                        (0..columns)
+                            .map(|at| {
+                                use rusqlite::types::ValueRef;
+                                Ok(match row.get_ref(at)? {
+                                    ValueRef::Null => serde_json::Value::Null,
+                                    ValueRef::Integer(n) => n.into(),
+                                    ValueRef::Real(r) => r.into(),
+                                    ValueRef::Text(t) => String::from_utf8_lossy(t).into(),
+                                    ValueRef::Blob(b) => b
+                                        .iter()
+                                        .map(|byte| serde_json::Value::from(*byte))
+                                        .collect(),
+                                })
+                            })
+                            .collect::<rusqlite::Result<Vec<_>>>()
+                            .map(serde_json::Value::Array)
+                    })
+                    .unwrap()
+                    .collect::<rusqlite::Result<_>>()
+                    .unwrap();
+                serde_json::json!({"answer": "rows", "rows": rows, "fixed": last})
+            }
+            "commit" => {
+                commits.fetch_add(1, Ordering::SeqCst);
+                serde_json::json!({"answer": "moved", "last": last + 1})
+            }
+            _ => {
+                ended.store(true, Ordering::SeqCst);
+                serde_json::json!({"answer": "ending"})
+            }
+        };
+        if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
+            return;
+        }
+    }
+}
+
+/// boom-host, "A commit through boom host holds at the base it read":
+/// where the store moves under each commit, the command reads and judges
+/// again, up to 32 times, then exits 3 and commits nothing.
+#[test]
+fn a_store_that_moves_under_each_commit() {
+    let place = Place::new();
+    place.made();
+    let before = place.rows();
+    let (moving, socket) = moving_host(&place);
+    let outcome = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--provenance",
+        "run-1",
+    ]);
+    host::Client::connect(&place.store)
+        .unwrap()
+        .end(&place.store);
+    let commits = moving.join().unwrap();
+    let _ = std::fs::remove_file(socket);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome.stderr.contains("moved under each of 32 commits"),
+        "{outcome:?}"
+    );
+    assert_eq!(commits, 32);
+    assert_eq!(place.rows(), before);
+}

@@ -329,6 +329,7 @@ fn a_withdrawal_from_another_program() {
         &Entry {
             at: 1_763_424_500,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-9".to_owned(),
             },
@@ -366,6 +367,7 @@ fn a_signed_withdrawal() {
         &Entry {
             at: 1_763_424_500,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Withdrawn {
                 versions: vec![Named {

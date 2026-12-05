@@ -6,7 +6,7 @@
 //! (views-computed-from-the-ledger), and ranked by where the words
 //! fall.
 
-use rusqlite::Connection;
+use crate::db::Db;
 
 use crate::Failure;
 
@@ -61,7 +61,7 @@ pub struct Found {
 pub fn search(claims: &[Claim<'_>], words: &[String]) -> Result<Vec<Found>, Failure> {
     let failed =
         |error: rusqlite::Error| Failure::not_run(format!("the search could not run: {error}"));
-    let conn = Connection::open_in_memory().map_err(failed)?;
+    let conn = rusqlite::Connection::open_in_memory().map_err(failed)?;
     conn.execute(TABLE, []).map_err(failed)?;
     {
         let mut insert = conn
@@ -184,34 +184,51 @@ pub struct Standing {
 /// `words`, best first: `boom search`'s answer, read from the views on
 /// `conn` (claim-search).
 pub fn standing(
-    conn: &Connection,
+    conn: &dyn Db,
     repository: Option<&str>,
     contexts: &[String],
     words: &[String],
 ) -> Result<Vec<Standing>, Failure> {
     let accepted = crate::store::accepted_for(conn, repository, contexts)?;
+    // The words of each claim in scope, as the store's table `search`
+    // keeps them (record-store, "The design book, search and what waits
+    // are tables").
+    let mut kept = crate::store::search_words(conn)?;
+    let words_of = accepted
+        .iter()
+        .map(|(claim, version)| {
+            let key = (
+                claim.name.clone(),
+                claim.repository.clone().unwrap_or_default(),
+            );
+            kept.remove(&key).ok_or_else(|| {
+                Failure::not_run(format!(
+                    "the store's table search holds no words of {}@{}",
+                    claim.name, version.proposal.version
+                ))
+            })
+        })
+        .collect::<Result<Vec<_>, Failure>>()?;
     // A body that is not text is searched as holding no word; one whose
     // bytes no longer match its fingerprint stops the search.
-    let bodies = accepted
+    let bodies = words_of
         .iter()
-        .map(|(_, version)| match &version.proposal.body {
+        .map(|words| match &words.body {
             Some(fingerprint) => Ok(String::from_utf8(crate::store::blob(conn, fingerprint)?).ok()),
             None => Ok(None),
         })
         .collect::<Result<Vec<_>, Failure>>()?;
     let searched: Vec<Claim<'_>> = accepted
         .iter()
+        .zip(&words_of)
         .zip(&bodies)
-        .map(|((claim, version), body)| {
-            let imported = version.imported.as_ref();
-            Claim {
-                name: &claim.name,
-                legacy: imported.and_then(|imported| imported.legacy.as_deref()),
-                statement: &version.proposal.statement,
-                section: imported.and_then(|imported| imported.section.as_deref()),
-                scenarios: &version.proposal.scenarios,
-                body: body.as_deref(),
-            }
+        .map(|(((claim, _), words), body)| Claim {
+            name: &claim.name,
+            legacy: words.legacy.as_deref(),
+            statement: &words.statement,
+            section: words.section.as_deref(),
+            scenarios: &words.scenarios,
+            body: body.as_deref(),
         })
         .collect();
     let found = search(&searched, words)?;
@@ -234,7 +251,7 @@ pub fn standing(
 /// whose words hold each, best first; with none, each, the oldest first
 /// (claim-search, "The versions that wait").
 pub fn proposed(
-    conn: &Connection,
+    conn: &dyn Db,
     repository: Option<&str>,
     contexts: &[String],
     words: &[String],

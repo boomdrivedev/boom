@@ -59,6 +59,10 @@ in
     "site/dist/**"
     "site/.astro/**"
     "site/shots/**"
+    # boom's events, written by `weir schema gen` from schema/ in weir's
+    # own layout, which boom:test holds to what weir writes byte for byte;
+    # rustfmt would lay them out otherwise.
+    "crates/boom/src/events/**"
     # The design models, in Allium: Allium has no formatter;
     # models:typecheck runs its checker over each model.
     "*.allium"
@@ -87,7 +91,7 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, by the settings biome.json holds,
+  # JSON, and boom's store schema, by the settings biome.json holds,
   # the ones site:format, claude-code:format and their lint tasks check by,
   # so the two never differ. Biome is the package devenv.nix puts in the
   # shell.
@@ -110,6 +114,7 @@ in
       "site/*.mjs"
       "site/*.css"
       "site/*.json"
+      "schema/*.json"
     ];
   };
 

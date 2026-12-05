@@ -29,6 +29,7 @@ fn two_level_narrative(name: &str, rules: u32) -> (Entry, String) {
     let entry = Entry {
         at: 1_763_424_600,
         rules,
+        read: None,
         actor: Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -50,6 +51,7 @@ fn ada(act: Act, rules: u32) -> Entry {
     Entry {
         at: 1_763_424_700,
         rules,
+        read: None,
         actor: Actor::Person("ada".to_owned()),
         act,
     }
@@ -116,16 +118,20 @@ fn a_proposal_and_its_accept_written_before_a_narrative_bound_one_level_count() 
     );
 }
 
+/// record-log, "A proposal written under the rule": of rule set 1, which
+/// brought the rule, and of each rule set after it.
 #[test]
 fn a_proposal_written_under_the_rule_that_a_narrative_binds_one_level_is_refused() {
-    let (place, _) = with_a_narrative();
-    let (proposed, _) = two_level_narrative("boom-across-repositories", RULES);
-    place.append_by_hand(&proposed, None);
-    let entry = place.log().pop().unwrap();
-    assert_eq!(entry["counted"], false, "{entry}");
-    assert_eq!(entry["rules"], RULES);
-    let reason = entry["reason"].as_str().unwrap();
-    assert!(reason.contains("a narrative binds one level"), "{reason}");
+    for rules in [1, RULES] {
+        let (place, _) = with_a_narrative();
+        let (proposed, _) = two_level_narrative("boom-across-repositories", rules);
+        place.append_by_hand(&proposed, None);
+        let entry = place.log().pop().unwrap();
+        assert_eq!(entry["counted"], false, "{entry}");
+        assert_eq!(entry["rules"], rules);
+        let reason = entry["reason"].as_str().unwrap();
+        assert!(reason.contains("a narrative binds one level"), "{reason}");
+    }
 }
 
 /// A store with `money-has-currency` proposed, then a newer draft that
@@ -171,15 +177,23 @@ fn a_reject_of_a_draft_signed_before_a_newer_draft_superseded_it_counts() {
     assert_eq!(place.status("money-has-currency", &first), "rejected");
 }
 
+/// record-log, "A superseded draft accepted or rejected under the rule":
+/// of rule set 1, which brought the rule, and of each rule set after it.
 #[test]
 fn an_accept_and_a_reject_of_a_superseded_draft_under_the_rule_are_refused() {
+    for rules in [1, RULES] {
+        superseded_draft_under_the_rule(rules);
+    }
+}
+
+fn superseded_draft_under_the_rule(rules: u32) {
     let (place, key, first, newer) = with_two_drafts();
     place.append_by_hand(
-        &ada(accept("money-has-currency", &first), RULES),
+        &ada(accept("money-has-currency", &first), rules),
         Some(Path::new(&key)),
     );
     place.append_by_hand(
-        &ada(reject("money-has-currency", &first), RULES),
+        &ada(reject("money-has-currency", &first), rules),
         Some(Path::new(&key)),
     );
     let log = place.log();
@@ -187,6 +201,7 @@ fn an_accept_and_a_reject_of_a_superseded_draft_under_the_rule_are_refused() {
         panic!("{log:?}")
     };
     for entry in [accepted, rejected] {
+        assert_eq!(entry["rules"], rules, "{entry}");
         assert_eq!(entry["counted"], false, "{entry}");
         let reason = entry["reason"].as_str().unwrap();
         assert!(

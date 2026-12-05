@@ -9,6 +9,7 @@
 //! at the log's last entry, for each request
 //! (`views-computed-from-the-ledger`).
 
+use crate::db::Db;
 use std::fmt::Write as _;
 
 use super::{actor_words, escape, shell, Context, Shell, WAITING};
@@ -42,11 +43,7 @@ fn read_link(base: &str, named: &Named) -> String {
 
 /// Each version that a batch takes, folded: its kind and a link to it,
 /// for a revision with its old words and its new.
-fn versions_html(
-    conn: &rusqlite::Connection,
-    batch: &Batch,
-    base: &str,
-) -> Result<String, Failure> {
+fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
     let mut html = format!(
         "<details class=\"takes\"><summary>The {} that this sign takes</summary>\n<ul class=\"edges\">\n",
         if batch.takes.versions.len() == 1 {
@@ -89,7 +86,7 @@ fn versions_html(
 
 /// One batch on the page, its box checked where `picked`.
 fn batch_html(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     batch: &Batch,
     context: &Context,
     picked: bool,
@@ -205,7 +202,7 @@ fn signing_html(context: &Context) -> String {
 
 /// The page `<base>/waiting`, with the batches that `fields` pick.
 pub fn waiting_page(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     fields: &[(String, String)],
     context: &Context,
 ) -> Result<String, Failure> {

@@ -4,17 +4,34 @@ A ledger of what a project has claimed about itself, invariants,
 decisions, assumptions and terms, with every view of it (rules for a scope,
 decision records, a design book, a context map) computed from the
 ledger, and `boom check` reading the work against the claims that hold.
-The crate keeps a store's claims in a log in one SQLite file on the
-machine: an agent proposes, a person accepts or rejects with a security
-key, and every answer is computed from the log. It imports a
-repository's MADR records and rules page once, proposing each in its
+The crate keeps a drive's ledger as the drive's boom store, the
+LiveStore store `boom_<drive>` in `stores/boom_<drive>/` of the folder
+that `--store` names, by default `boom/` under `$XDG_DATA_HOME`, opened
+through `weir-resident`. The drive is `--drive <id>`, else
+`BOOM_DRIVE`, else `local`. Each entry is an event that holds its
+signed part as written, its signature and the blobs it names first, and
+a hash tree of Certificate Transparency over the events proves the log.
+An agent proposes, a person accepts or rejects with a security key, and
+every answer is computed from the log: the views are the store's tables,
+which LiveStore's materializers make with boom's judge, the design book,
+the words of a search and what waits on a person among them. Each act
+that a person signs names `read_up_to`, the newest event that the store
+had fixed and the tree's head there, and `signers_last_act`, the act
+hash of the person's last signed act (rule set 2). `boom host`, boom's
+resident, leads the store of each drive that a command asks of it and
+syncs each store whose drive a `host.toml` names; a command asks it
+first on `host.sock`, else opens the store alone, and only a write to a
+drive that a `host.toml` names starts it. `boom import ledger <file>`
+moves a ledger that boom kept in one SQLite file whole into a drive's
+store, each entry at its number, and leaves the file as it was.
+It imports a repository's MADR records and rules page once, proposing each in its
 file's own words for a person to accept together, attached to that
 repository. A version binds the repositories its proposal names, or the
 whole system, once a person accepts it, and `boom query` gives an agent
 every claim that stands for its repository, named, set by its launcher
 in `BOOM_REPOSITORY`, or matched by its git remote against the
-repositories an owner registers with `boom repo add`, from views kept in
-step with the log, which `boom verify` checks against a full replay, and
+repositories an owner registers with `boom repo add`, from the store's
+tables, which `boom verify` checks against the tree and a full replay, and
 `boom search` finds the claims that stand by their words, in a
 repository or every repository.
 A version that amends a draft supersedes that draft, so a person
@@ -89,9 +106,10 @@ Markdown, kept by its fingerprint, that includes claims with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
 each request, where a person reads it and writes a note on a paragraph.
-`boom note` writes the same note: an entry with the person's name and
-no signature. A note stays open until a later version answers it with
-`--answers <note>=<words>`, and boom refuses a version that leaves one
+`boom note` writes the same note: an act of the person's, signed by
+their key, `--key` or the key of Boom's settings, as the page signs it
+with the key of Boom's settings. A note stays open until a later
+version answers it with `--answers <note>=<words>`, and boom refuses a version that leaves one
 open. A note's elaboration is the one its version names as its origin,
 and `boom query --elaboration <repository>/<name>` gives the open notes
 of that elaboration. No tool of `boom mcp` writes a note or serves a page.

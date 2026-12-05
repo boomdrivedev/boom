@@ -558,6 +558,7 @@ fn a_version_whose_name_is_not_its_fingerprint_counts_for_nothing() {
         &Entry {
             at: 1_763_424_900,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },

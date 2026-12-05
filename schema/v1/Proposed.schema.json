@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A version proposed",
+  "description": "An agent or a person proposed a version of a claim. The event carries the body and the files that the entry names first.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"kind\":\"invariant\",\"name\":\"money-has-currency\",\"version\":\"5d1c3b2a9f8e\",\"statement\":\"Every amount names its currency.\",\"scenarios\":[],\"body\":\"ede6c1339ce8c60a177e40699f51d5e704bbd5f623c06793bb0bf39c2f05848a\"},\"attach\":{\"repositories\":[\"shop\"],\"contexts\":[]}}",
+      "signature": null,
+      "blobs": [
+        {
+          "fingerprint": "ede6c1339ce8c60a177e40699f51d5e704bbd5f623c06793bb0bf39c2f05848a",
+          "bytes": "IyBNb25leQoKQW4gYW1vdW50IGlzIGEgbnVtYmVyIGFuZCBhIGN1cnJlbmN5Lgo="
+        }
+      ]
+    }
+  ]
+}

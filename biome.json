@@ -10,6 +10,7 @@
       "biome.json",
       "plugins/**",
       ".claude-plugin/**",
+      "schema/**",
       "site/**",
       "!site/node_modules",
       "!site/dist",

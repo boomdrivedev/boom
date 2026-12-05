@@ -16,10 +16,19 @@ pub mod batch;
 pub mod claim;
 pub mod cli;
 pub mod context;
+pub mod db;
 pub mod entry;
+// The events as `weir schema gen` writes them from `schema/`, which the
+// tests hold to what weir writes byte for byte: rustfmt leaves them as
+// written, as treefmt does (ledger-events).
+#[rustfmt::skip]
+pub mod events;
 pub mod hook;
+pub mod host;
 pub mod import;
 pub mod judge;
+pub mod ledger;
+pub mod ledger_file;
 pub mod lineage;
 pub mod mcp;
 pub mod narrative;
@@ -30,6 +39,7 @@ pub mod settings;
 pub mod sign;
 pub mod store;
 pub mod terms;
+pub mod tree;
 pub mod view;
 
 /// Why a command did not do what it was asked: it refused, exit 2, or

@@ -7,9 +7,8 @@
 //! judges each batch, and one command of several batches, before a view
 //! gives it: a view gives only a command that the accept takes.
 
+use crate::db::Db;
 use std::collections::BTreeSet;
-
-use rusqlite::Connection;
 
 use crate::claim::Kind;
 use crate::entry::{self, Actor};
@@ -166,11 +165,7 @@ pub fn refusal(state: &State, accepter: &str, takes: &Takes) -> Option<String> {
 /// Why Boom refuses the accept of `takes` by the person `accepter`, read
 /// from the views on `conn`: [`refusal`], with each claim the judge
 /// reads.
-pub fn refusal_on(
-    conn: &Connection,
-    accepter: &str,
-    takes: &Takes,
-) -> Result<Option<String>, Failure> {
+pub fn refusal_on(conn: &dyn Db, accepter: &str, takes: &Takes) -> Result<Option<String>, Failure> {
     let names: BTreeSet<String> = takes
         .versions
         .iter()
@@ -405,7 +400,7 @@ impl Waiting {
 /// the oldest first, each judged as the accept of `accepter` would be,
 /// where boom knows the person. Only the proposed versions, and the
 /// claims they include, name as their cause or supersede, are read.
-pub fn waiting(conn: &Connection, accepter: Option<&str>) -> Result<Waiting, Failure> {
+pub fn waiting(conn: &dyn Db, accepter: Option<&str>) -> Result<Waiting, Failure> {
     let state = waiting_state(conn)?;
     let accepter = accepter.unwrap_or_default().to_owned();
     Ok(Waiting {
@@ -418,7 +413,7 @@ pub fn waiting(conn: &Connection, accepter: Option<&str>) -> Result<Waiting, Fai
 /// The part of the views the batches read: each claim with a proposed
 /// version, and each claim that one of them includes, names as its cause
 /// or supersedes.
-fn waiting_state(conn: &Connection) -> Result<State, Failure> {
+fn waiting_state(conn: &dyn Db) -> Result<State, Failure> {
     let names = store::proposed_names(conn)?;
     let first = store::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
     let mut more: BTreeSet<String> = names;

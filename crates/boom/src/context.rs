@@ -8,8 +8,8 @@
 //! does not cross a `/`. Boom matches the text of a path and reads no
 //! repository.
 
+use crate::db::Db;
 use globset::{GlobBuilder, GlobMatcher};
-use rusqlite::Connection;
 
 use crate::claim::Kind;
 use crate::judge::State;
@@ -114,7 +114,7 @@ pub fn binds_words(repositories: &[String], contexts: &[String]) -> String {
 /// globs of the accepted version of each context, as the views hold them
 /// at the log's last entry: each `<name>@<version>`, sorted. This is the
 /// one answer that every command asks; none matches a glob of its own.
-pub fn falls_in(conn: &Connection, repository: &str, path: &str) -> Result<Vec<String>, Failure> {
+pub fn falls_in(conn: &dyn Db, repository: &str, path: &str) -> Result<Vec<String>, Failure> {
     matching(store::accepted_globs(conn, repository)?, path)
 }
 
