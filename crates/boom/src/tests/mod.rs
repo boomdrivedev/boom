@@ -15,6 +15,7 @@ mod claims;
 mod command_line;
 mod contexts;
 mod edges;
+mod events;
 mod hooks;
 mod hooks_store;
 mod import;
