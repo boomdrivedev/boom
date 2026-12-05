@@ -34,7 +34,7 @@
 
 ## 7. The move of an old ledger
 
-- [ ] 7.1 `boom import ledger <file>` opens the file only to read it, checks its chain, judges its entries in memory as the store will and refuses where one counts differently, then commits them in order, in batches of 256, each with the blobs that it names first, after the entries of the file that the store already holds, and answers `boom-import-ledger/1` with the entries moved, the blobs that no entry names and the tree head; `crates/boom/src/tests/import_ledger.rs` builds each ledger file with the SQL of today's `store.rs` and proves each scenario of ledger-move; `devenv shell -- moon run boom:test -- tests::import_ledger::` passes
+- [x] 7.1 `boom import ledger <file>` opens the file only to read it, checks its chain, judges its entries in memory as the store will and refuses where one counts differently, then commits them in order, in batches of 256, each with the blobs that it names first, after the entries of the file that the store already holds, and answers `boom-import-ledger/1` with the entries moved, the blobs that no entry names and the tree head; `crates/boom/src/tests/import_ledger.rs` builds each ledger file with the SQL of today's `store.rs` and proves each scenario of ledger-move; `devenv shell -- moon run boom:test -- tests::import_ledger::` passes
 
 ## 8. The command line, the tools and the pages
 

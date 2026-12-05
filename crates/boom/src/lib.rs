@@ -28,6 +28,7 @@ pub mod host;
 pub mod import;
 pub mod judge;
 pub mod ledger;
+pub mod ledger_file;
 pub mod lineage;
 pub mod mcp;
 pub mod narrative;

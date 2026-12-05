@@ -714,6 +714,14 @@ enum ImportCommand {
         #[command(flatten)]
         options: ImportOptions,
     },
+    /// Move a ledger that boom kept in one SQLite file whole into the
+    /// drive's store: each entry in order, at its number, with its signed
+    /// part, its signature and the blobs it names, after the entries of
+    /// the file that the store already holds. The file stays as it was.
+    Ledger {
+        /// The ledger file, such as `~/.local/share/boom/boom.sqlite`.
+        file: PathBuf,
+    },
 }
 
 #[derive(clap::Args, Debug)]
@@ -1411,6 +1419,7 @@ fn execute(
         },
         Command::Import { what } => match what {
             ImportCommand::Adr { dir, options } => import(&path?, Form::Madr, &dir, options, env),
+            ImportCommand::Ledger { file } => import_ledger(&path?, &file),
             ImportCommand::Rules { page, options } => {
                 import(&path?, Form::Rules, &page, options, env)
             }
@@ -1478,6 +1487,37 @@ fn read_now(store: &mut Store, state: &mut State, entry: &mut Entry) -> Result<(
     store::held_to(state, person, &read);
     entry.read = Some(read);
     Ok(())
+}
+
+/// `boom import ledger <file>`: moves an old ledger file whole into the
+/// drive's store (ledger-move).
+fn import_ledger(path: &Location, file: &Path) -> Result<Answer, Failure> {
+    let moved = crate::ledger_file::import(file, path)?;
+    let (number, hash) = &moved.head;
+    let mut words = format!(
+        "moved {} of the {} entries of {} into the store {path}, to entry {number}, its head {hash}\n",
+        moved.moved,
+        moved.entries,
+        file.display()
+    );
+    if moved.unnamed > 0 {
+        words.push_str(&format!(
+            "left {} that no entry names\n",
+            plural(moved.unnamed, "blob", "blobs")
+        ));
+    }
+    Ok(Answer {
+        json: json!({
+            "format": "boom-import-ledger/1",
+            "file": file.display().to_string(),
+            "store": path.display().to_string(),
+            "entries": moved.entries,
+            "moved": moved.moved,
+            "unnamed_blobs": moved.unnamed,
+            "head": {"number": number, "hash": hash},
+        }),
+        words,
+    })
 }
 
 /// The person the store registers `signer`'s key to.

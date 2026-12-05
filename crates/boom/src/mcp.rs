@@ -100,6 +100,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "it is boom's resident, which the host starts, and an agent does not run it",
     ),
     (
+        "import ledger",
+        "moving an old ledger into a drive's store is a person's act on their host, once",
+    ),
+    (
         "hook session-start",
         "the harness of an agent runs it when a session starts, and an agent does not call a hook",
     ),

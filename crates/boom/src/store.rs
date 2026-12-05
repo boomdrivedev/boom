@@ -328,11 +328,13 @@ impl Alone {
                     }
                     std::thread::sleep(LOOK_EVERY);
                 }
-                Err(OpenError::Held(folder)) => return Err(Failure::not_run(format!(
+                Err(OpenError::Held(folder)) => {
+                    return Err(Failure::not_run(format!(
                     "the store at {} is held by another process, and boom waited {} seconds for it",
                     folder.display(),
                     location.wait.0.as_secs()
-                ))),
+                )))
+                }
                 Err(error) => return Err(Failure::not_run(error.to_string())),
             }
         }
@@ -769,6 +771,30 @@ impl Store {
                 }
                 Err(Failure::not_run("the store moved under each commit"))
             }
+        }
+    }
+
+    /// Commits `events` as they are where the store's last event is still
+    /// `base`: not run where it moved, and nothing committed.
+    pub fn commit_at(&mut self, base: u64, events: &[Event]) -> Result<(), Failure> {
+        let moved = |last: u64| {
+            Failure::not_run(format!(
+                "the store at {} moved: its last entry is {last}, not {base}",
+                self.location
+            ))
+        };
+        match &self.access {
+            Access::Alone(alone) => {
+                let last = self.last()?;
+                if last != base {
+                    return Err(moved(last));
+                }
+                alone.commit(events)
+            }
+            Access::Host(hosted) => match hosted.commit(base, events)? {
+                crate::host::Committed::Committed(_) => Ok(()),
+                crate::host::Committed::Moved(last) => Err(moved(last)),
+            },
         }
     }
 
