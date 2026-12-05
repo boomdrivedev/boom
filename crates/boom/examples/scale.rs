@@ -173,8 +173,12 @@ fn generate(dir: &Path, entries: usize) {
     let mut made = 1;
     let mut step = 0usize;
     let started = Instant::now();
+    let mut last: Option<String> = store.reading("ada").unwrap().signers_last_act;
     while made < entries {
         let mut batch: Vec<(String, Option<String>)> = Vec::new();
+        // Each accept or reject of the batch names how far the log went
+        // when the batch began, and ada's act before it.
+        let read_up_to = store.reading("ada").unwrap().read_up_to;
         while batch.len() < BATCH && made + batch.len() < entries {
             let claim = step % CLAIMS;
             let round = step / CLAIMS;
@@ -226,11 +230,15 @@ fn generate(dir: &Path, entries: usize) {
                     let signed = Entry {
                         at: 1_763_424_700,
                         rules: boom::judge::RULES,
-                        read: None,
+                        read: Some(entry::Read {
+                            read_up_to: read_up_to.clone(),
+                            signers_last_act: last.clone(),
+                        }),
                         actor: Actor::Person("ada".to_owned()),
                         act,
                     }
                     .signed_part();
+                    last = Some(entry::act_hash(&signed));
                     let signature = soft.sign(signed.as_bytes());
                     batch.push((signed, Some(signature)));
                 }
@@ -250,49 +258,39 @@ fn generate(dir: &Path, entries: usize) {
     }
 }
 
-/// Appends `count` agents' proposals to the log as another program
-/// does, leaving the views behind.
+/// Commits `count` agents' proposals to the store as another program
+/// does, judged by the store's materializers alone.
 fn behind(dir: &Path, count: usize) {
-    let conn = rusqlite::Connection::open(store_of(dir)).unwrap();
-    let (mut seq, mut prev): (i64, String) = conn
-        .query_row(
-            "SELECT seq, hash FROM log ORDER BY seq DESC LIMIT 1",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .unwrap();
-    for at in 0..count {
-        let signed = Entry {
-            at: 1_763_424_800,
-            rules: boom::judge::RULES,
-            read: None,
-            actor: Actor::Agent {
-                provenance: "another-program".to_owned(),
-            },
-            act: Act::Proposed {
-                claim: Box::new(Proposal::new(
-                    Kind::Invariant,
-                    &format!("behind-{seq}-{at}"),
-                    "A claim another program proposed.",
-                    Vec::new(),
-                    None,
-                    None,
-                    None,
-                )),
-                imported: None,
-                attach: None,
-            },
-        }
-        .signed_part();
-        seq += 1;
-        let hash = entry::hash(&prev, &signed, None);
-        conn.execute(
-            "INSERT INTO log (seq, prev, hash, signed, signature) VALUES (?1, ?2, ?3, ?4, NULL)",
-            rusqlite::params![seq, prev, hash, signed],
-        )
-        .unwrap();
-        prev = hash;
-    }
+    let mut store = Store::open(&location_of(dir)).unwrap();
+    let from = store.last().unwrap();
+    let events: Vec<entry::Event> = (0..count)
+        .map(|at| {
+            let signed = Entry {
+                at: 1_763_424_800,
+                rules: boom::judge::RULES,
+                read: None,
+                actor: Actor::Agent {
+                    provenance: "another-program".to_owned(),
+                },
+                act: Act::Proposed {
+                    claim: Box::new(Proposal::new(
+                        Kind::Invariant,
+                        &format!("behind-{from}-{at}"),
+                        "A claim another program proposed.",
+                        Vec::new(),
+                        None,
+                        None,
+                        None,
+                    )),
+                    imported: None,
+                    attach: None,
+                },
+            }
+            .signed_part();
+            entry::Event::of(&signed, None, &[])
+        })
+        .collect();
+    store.commit_events(&events).unwrap();
 }
 
 /// Times one agent's proposal and its accept by ada, as the command
