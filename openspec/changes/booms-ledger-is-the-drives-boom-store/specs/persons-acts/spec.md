@@ -38,6 +38,44 @@ An entry's signed part SHALL be the entry without its number, its leaf and its s
 - **WHEN** `boom log --json` gives an `accepted` entry
 - **THEN** its signature verifies, by an SSH signature verifier that is not boom's, over its signed part in the namespace `boom` with the public key the store registered to its person
 
+### Requirement: An agent proposes
+
+Except a withdrawal of a person, and a note of a person of rule set 0 or 1, an entry with no signature SHALL be an agent's. It SHALL name its session or run as provenance from `--provenance`, and SHALL only propose or withdraw. An unsigned proposal or withdrawal of an agent with no provenance SHALL be refused. A person MAY propose by signing the proposal with `--key`.
+
+#### Scenario: An agent's proposal
+
+- **WHEN** `boom propose ... --provenance flume:place-7` runs with no `--key`
+- **THEN** the `proposed` entry names an agent with the provenance `flume:place-7` and carries no signature
+
+#### Scenario: No provenance
+
+- **WHEN** `boom propose` runs with neither `--key` nor `--provenance`
+- **THEN** it exits 2 saying an agent's proposal names its provenance, and nothing is appended
+
+#### Scenario: An agent's withdrawal
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate" --provenance flume:place-7` runs for a version that an agent proposed
+- **THEN** the `withdrawn` entry names an agent with the provenance `flume:place-7` and carries no signature
+
+#### Scenario: A withdrawal with no author
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate"` runs with neither `--provenance` nor `--person`
+- **THEN** it exits 2 saying a withdrawal names its author, and nothing is appended
+
+### Requirement: A person's act signs with the key of the settings
+
+`boom accept`, `boom reject`, `boom approve`, `boom register`, `boom repo add`, `boom repo set` and `boom note` SHALL sign with the key of Boom's settings where no `--key` is given. `boom propose` and `boom accept --waiting` SHALL take only `--key`.
+
+#### Scenario: An accept with no --key
+
+- **WHEN** the settings name ada's key, and ada runs `boom accept <narrative>@<version>` with no `--key`
+- **THEN** it exits 0, ada's key signs one time, and one `accepted` entry names the narrative and each proposed version that it includes
+
+#### Scenario: The batches listed with a key in the settings
+
+- **WHEN** the settings name ada's key, and `boom accept --waiting` runs with no `--key`
+- **THEN** it exits 0, gives each batch with its command and no `--key`, and the log does not change
+
 ## ADDED Requirements
 
 ### Requirement: A signed act names how far its signer had read

@@ -548,6 +548,29 @@ fn an_altered_body_stops_the_search() {
     assert_eq!(log_rows(&place), before);
 }
 
+/// claim-search, "A statement edited in the views": `boom verify` builds
+/// the table again, and the search gives the words the person accepted.
+#[test]
+fn a_statement_edited_in_the_views() {
+    let place = Place::new();
+    let (_, version) = money_in_shop(&place);
+    let edited = place
+        .sqlite()
+        .execute(
+            "UPDATE versions SET statement = 'Every forged amount.' \
+             WHERE name = 'money-has-currency' AND version = ?1",
+            [&version],
+        )
+        .unwrap();
+    assert_eq!(edited, 1);
+    let verified = place.json(&["verify"]);
+    assert_eq!(verified["rebuilt"], json!(["versions"]));
+    assert!(names(&search(&place, &["forged"])).is_empty());
+    let answer = search(&place, &["currency"]);
+    assert_eq!(names(&answer), ["money-has-currency"]);
+    assert_eq!(answer["claims"][0]["version"], version.as_str());
+}
+
 #[test]
 fn nothing_is_kept() {
     let place = Place::new();

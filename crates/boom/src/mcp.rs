@@ -632,10 +632,7 @@ mod tests {
             let mut expected = Vec::new();
             for arg in command.get_arguments() {
                 let id = arg.get_id().as_str();
-                if GLOBAL.iter().any(|(name, _)| *name == id) {
-                    continue;
-                }
-                if LEFT_OUT.iter().any(|(name, _)| *name == id) {
+                if LEFT_OUT.iter().chain(GLOBAL).any(|(name, _)| *name == id) {
                     assert!(!properties.contains_key(id), "{words} takes {id}");
                     continue;
                 }

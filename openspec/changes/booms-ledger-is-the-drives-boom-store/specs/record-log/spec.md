@@ -166,7 +166,7 @@ Boom SHALL judge an entry by the rules of its rule set, and SHALL NOT hold it to
 
 ### Requirement: The log is proved by a hash tree
 
-The store's log SHALL be proved by the hash tree of Certificate Transparency: each event a leaf, in the log's order, and each node the SHA-256 of the byte 1, its left and its right. The host's copy SHALL keep the tree in the transaction that stores each event. No entry SHALL carry the hash of another. `boom log --json` SHALL give each entry's `leaf`, with the format `boom-log/2`.
+The store's log SHALL be proved by the hash tree of Certificate Transparency: each event a leaf, in the log's order, and each node the SHA-256 of the byte 1, its left and its right. The host's copy SHALL keep the tree in the transaction that stores each event. No entry SHALL carry the hash of the entry before it, as a chain would (ledger-events, "An event names no place in the log"). `boom log --json` SHALL give each entry's `leaf`, with the format `boom-log/2`.
 
 #### Scenario: The tree head given
 

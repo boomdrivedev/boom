@@ -23,17 +23,21 @@ Each entry SHALL be one event of the drive's boom store. The event's name SHALL 
 
 ### Requirement: An event holds the signed part as written
 
-An event's arguments SHALL hold `signed`, the entry's signed part as one string, exactly as boom wrote it, and `signature`, the entry's signature or null. Boom SHALL verify a signature over the bytes of `signed` as the event holds them. No argument SHALL hold the entry's number, the number of the event before it, or a hash of another event.
+An event's arguments SHALL hold `signed`, the entry's signed part as one string, exactly as boom wrote it, and `signature`, the entry's signature or null. Boom SHALL verify a signature over the bytes of `signed` as the event holds them.
 
 #### Scenario: The signed part read back byte for byte
 
 - **WHEN** a person accepts a version, and `boom log --json` runs
 - **THEN** the entry's `signed` is the string that the person's key signed, byte for byte, and its signature verifies over it
 
+### Requirement: An event names no place in the log
+
+No argument SHALL hold the entry's own number, or name the event before it as the one before it, as a chain would. An entry SHALL name another event only by what is fixed when the entry is written: a link and `signers_last_act` by the act hash of the entry that they name, and `read_up_to` by the number of an event that the store had fixed and the tree head there, as persons-acts gives them.
+
 #### Scenario: No place in the log
 
-- **WHEN** boom commits an entry
-- **THEN** no argument of its event holds a number of the log or a hash of another event
+- **WHEN** boom commits a proposal, and then a person accepts it
+- **THEN** no argument of either event holds the entry's own number or the act hash of the entry before it, and the accept names another event only by its `read_up_to`, the act hash it accepts and its `signers_last_act`
 
 ### Requirement: An event carries each blob that its entry names first
 

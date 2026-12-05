@@ -24,6 +24,42 @@
 - **WHEN** the store registers chuck only, Boom's settings name no key, and `boom note` runs with no `--key`
 - **THEN** boom exits 2, says that a note is signed by the person's key and how to name it, and appends nothing
 
+### Requirement: A note names what it meant
+
+Boom SHALL refuse a note, and append nothing, if one of these is true:
+
+- The person is not registered.
+- The version is not a version of a narrative.
+- The version has no paragraph with that number.
+- The words are empty.
+- The command gives `--provenance`.
+- The command gives no `--key`, and Boom's settings name no key.
+
+#### Scenario: A person not registered
+
+- **WHEN** `boom note <name>@<version> --paragraph 1 "<words>" --person cy` runs, and the store does not register cy
+- **THEN** boom exits 2 and says that cy is not registered, and boom appends nothing
+
+#### Scenario: A note on an invariant
+
+- **WHEN** `boom note status-read-from-events@<version> --paragraph 1 "<words>"` runs
+- **THEN** boom exits 2 and says that a note is on a narrative, and boom appends nothing
+
+#### Scenario: A paragraph the version does not have
+
+- **WHEN** `boom note <name>@<version> --paragraph 40 "<words>"` runs on a version with 12 paragraphs
+- **THEN** boom exits 2 and says that the version has 12 paragraphs, and boom appends nothing
+
+#### Scenario: An agent's note
+
+- **WHEN** `boom note <name>@<version> --paragraph 1 "<words>" --provenance run-1` runs
+- **THEN** boom exits 2 and says that only a person writes a note, and boom appends nothing
+
+#### Scenario: A note signed with --key
+
+- **WHEN** the store registers chuck only, and `boom note <name>@<version> --paragraph 1 "<words>" --key <chuck's key>` runs
+- **THEN** boom exits 0, and the log gets one `noted` entry of chuck, signed by that key
+
 ### Requirement: Only a withdrawal counts with no signature
 
 The judge SHALL count an entry of a person with no signature only if its act is `withdrawn`, or `noted` of rule set 0 or 1. The store SHALL register the person before that entry. An entry of an agent with the act `noted` SHALL count for nothing.

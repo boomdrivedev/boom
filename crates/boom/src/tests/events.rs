@@ -246,13 +246,31 @@ fn no_place_in_the_log() {
             assert!(!text.contains(leaf), "{number} holds a leaf");
         }
     }
+    let events = events_of(&place);
+    let named = |args: &Value| -> Vec<String> {
+        log.iter()
+            .map(|entry| entry["act_hash"].as_str().unwrap().to_owned())
+            .filter(|act_hash| args.to_string().contains(act_hash.as_str()))
+            .collect()
+    };
     // An agent's proposal holds no act hash of another entry: only a
     // signed act links what is fixed when it is signed.
-    let (_, _, proposal) = &events_of(&place)[1];
-    for entry in &log {
-        let act_hash = entry["act_hash"].as_str().unwrap();
-        assert!(!proposal.to_string().contains(act_hash), "{entry}");
-    }
+    let (_, _, proposal) = &events[1];
+    assert!(named(proposal).is_empty(), "{proposal}");
+    // The person's accept names another event only by its `read_up_to`
+    // and its `signers_last_act` (a-signed-act-links-only-what-is-fixed-
+    // when-it-is-signed): the registration's act hash, never the act hash
+    // of the proposal before it.
+    let (number, _, accept) = &events[2];
+    assert_eq!(log[2]["act"], "accepted");
+    let signed: Value = serde_json::from_str(accept["signed"].as_str().unwrap()).unwrap();
+    let registration = log[0]["act_hash"].as_str().unwrap();
+    assert_eq!(named(accept), [registration], "{accept}");
+    assert_eq!(signed["signers_last_act"], registration);
+    assert_eq!(signed["read_up_to"]["number"], number - 1);
+    assert!(!accept
+        .to_string()
+        .contains(log[1]["act_hash"].as_str().unwrap()));
 }
 
 /// ledger-events, "One body, two versions".

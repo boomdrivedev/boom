@@ -72,6 +72,27 @@ fn a_note_written() {
     assert_eq!(signed["words"], DRIVE);
 }
 
+/// narrative-notes, "A note signed with --key": the key of `--key`
+/// signs, and Boom's settings name none.
+#[test]
+fn a_note_signed_with_key() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let target = format!("{NAME}@{v1}");
+    let outcome = place.run(&["note", &target, "--paragraph", "1", DRIVE, "--key", &chuck]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["act"], "noted");
+    assert_eq!(last["actor"], json!({"person": "chuck"}));
+    assert_eq!(last["counted"], true);
+    boom::sign::verify(
+        &place.keys.public_key(std::path::Path::new(&chuck)),
+        last["signed"].as_str().unwrap().as_bytes(),
+        last["signature"].as_str().unwrap(),
+    )
+    .unwrap();
+}
+
 #[test]
 fn two_persons_and_no_person() {
     let place = Place::new();

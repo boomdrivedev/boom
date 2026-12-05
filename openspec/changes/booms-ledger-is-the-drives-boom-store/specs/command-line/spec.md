@@ -66,7 +66,7 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 
 ### Requirement: One JSON object with its format
 
-With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major version SHALL be 2 for `propose`, `accept`, `reject`, `show`, `query`, `search` and `import`, and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major version SHALL be 3 for `reject`; 2 for `propose`, `accept`, `show`, `query`, `search`, `log`, `verify` and the `import` of a repository's records; and 1 for the other commands, `import ledger` among them. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
 
 #### Scenario: A proposal answered as JSON
 

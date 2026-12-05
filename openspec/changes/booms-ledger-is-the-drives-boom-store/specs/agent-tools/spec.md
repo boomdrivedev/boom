@@ -2,7 +2,7 @@
 
 ### Requirement: Each tool is one of boom's commands
 
-`tools/list` SHALL give one tool for each command that boom serves, with the command's name and description. Each tool SHALL take its command's arguments by their names, except `key`, and SHALL require what its command requires. No tool SHALL exist without its command. Boom SHALL serve each command or name it absent, and SHALL name `terms check`, `approve`, `append`, `host` and `import ledger` absent.
+`tools/list` SHALL give one tool for each command that boom serves, with the command's name and description. Each tool SHALL take its command's arguments by their names, except `key` and the arguments of every command, `store`, `drive` and `json`, and SHALL require what its command requires. Each tool SHALL run on the store and the drive that `boom mcp` was started with, and answer its command's JSON. No tool SHALL exist without its command. Boom SHALL serve each command or name it absent, and SHALL name `terms check`, `approve`, `append`, `host` and `import ledger` absent.
 
 #### Scenario: The tools listed
 
@@ -17,7 +17,7 @@
 #### Scenario: Each command served or absent
 
 - **WHEN** boom reads its commands from the definition of its command line
-- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Each argument of a served command is an argument of its tool, except `key`
+- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Each argument of a served command is an argument of its tool, except `key`, `store`, `drive` and `json`
 
 #### Scenario: A term proposed through its tool
 

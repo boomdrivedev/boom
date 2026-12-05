@@ -2,16 +2,16 @@
 
 ### Requirement: As the person accepted it
 
-`boom query` SHALL answer from the views after the views are at the last entry of the log. It SHALL read the accepted version of each claim, and no other version. An entry that fails the checks of boom SHALL NOT change the answer. When a program edits a view, `boom verify` SHALL find the change and build the view again. After that, `boom query` SHALL give what the person accepted.
+`boom query` SHALL answer from the store's tables. It SHALL read the accepted version of each claim, and no other version. An entry that fails the checks of boom SHALL NOT change the answer. When a program edits a view, `boom verify` SHALL find the change and build the view again. After that, `boom query` SHALL give what the person accepted.
 
 #### Scenario: A statement edited in the views
 
-- **WHEN** another program changes the statement of an accepted version in the `versions` table, and does not change `views_head`, and then `boom verify` runs
+- **WHEN** another program changes the statement of an accepted version in the `versions` table of the store, and then `boom verify` runs
 - **THEN** `boom query` gives the statement that the person accepted
 
 #### Scenario: A status edited in the views
 
-- **WHEN** another program marks a proposed version that binds `shop` as accepted in the `versions` and `claims` tables, and does not change `views_head`, and then `boom verify` runs
+- **WHEN** another program marks a proposed version that binds `shop` as accepted in the `versions` and `claims` tables of the store, and then `boom verify` runs
 - **THEN** `boom query --repository shop` does not give that version
 
 #### Scenario: An accept written by hand
