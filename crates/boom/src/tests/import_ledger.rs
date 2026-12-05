@@ -258,7 +258,7 @@ fn a_move_that_stopped_goes_on() {
 #[test]
 fn statuses_kept() {
     let place = Place::new();
-    let (ledger, key, _) = three(&place);
+    let (ledger, key, version) = three(&place);
     let act = proposal(
         "refund-within-payment",
         "A refund never exceeds the payment.",
@@ -291,11 +291,213 @@ fn statuses_kept() {
         None,
         &[],
     );
+    // How the file judges each entry, before the move.
+    let rows: Vec<(u64, String, Option<String>)> = {
+        let mut statement = ledger
+            .conn
+            .prepare("SELECT seq, signed, signature FROM log ORDER BY seq")
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let (_, in_the_file) = boom::judge::replay_with(
+        rows.iter()
+            .map(|(seq, signed, signature)| (*seq, signed.as_str(), signature.as_deref())),
+        |_, _| {},
+    );
     place.json(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
     assert_eq!(place.status("refund-within-payment", &rejected), "rejected");
-    let last = place.log().pop().unwrap();
+    let log = place.log();
+    assert_eq!(log.len(), in_the_file.len());
+    for (entry, (seq, judged)) in log.iter().zip(&in_the_file) {
+        assert_eq!(entry["number"], *seq);
+        assert_eq!(entry["counted"], judged.counted, "{entry}");
+        assert_eq!(entry["reason"], json!(judged.reason), "{entry}");
+    }
+    let last = log.last().unwrap();
     assert_eq!(last["counted"], false);
     assert_eq!(last["reason"], "a person's act needs their signature");
+}
+
+/// ledger-move: a file of more entries than a batch moves whole, in
+/// order, each at its number.
+#[test]
+fn a_ledger_of_several_batches_moved() {
+    let place = Place::new();
+    let ledger = Ledger::new(&place);
+    let key = place.key("ada", 1);
+    let registered = Act::Registered {
+        person: "ada".to_owned(),
+        key: boom::sign::key_line(&place.keys.public_key(Path::new(&key))),
+        owner: true,
+    };
+    ledger.append(&place, &old(ada(), registered), Some(&key), &[]);
+    let count = 2 * boom::ledger_file::BATCH + 88;
+    for at in 1..count {
+        ledger.append(
+            &place,
+            &old(
+                agent(),
+                proposal(&format!("claim-{at}"), &format!("Claim {at} holds."), None),
+            ),
+            None,
+            &[],
+        );
+    }
+    let answer = place.json(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(answer["entries"], count);
+    assert_eq!(answer["moved"], count);
+    let log = place.log();
+    assert_eq!(log.len(), count);
+    let signed: Vec<String> = {
+        let mut statement = ledger
+            .conn
+            .prepare("SELECT signed FROM log ORDER BY seq")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    for (at, (entry, signed)) in log.iter().zip(&signed).enumerate() {
+        assert_eq!(entry["number"], at + 1);
+        assert_eq!(entry["act_hash"], boom::sha256_hex(signed.as_bytes()));
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+}
+
+/// ledger-move, "Each blob that an entry names SHALL be carried by the
+/// event of the first entry that names it": two proposals of one body.
+#[test]
+fn a_blob_that_two_entries_name() {
+    let place = Place::new();
+    let (ledger, _, _) = three(&place);
+    let act = proposal(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        Some(support::BODY),
+    );
+    ledger.append(
+        &place,
+        &old(agent(), act),
+        None,
+        &[support::BODY.as_bytes()],
+    );
+    place.json(&["import", "ledger", &ledger.arg()]);
+    let fingerprint = boom::sha256_hex(support::BODY.as_bytes());
+    let carried: Vec<i64> = {
+        let conn = place.eventlog();
+        let mut statement = conn
+            .prepare(
+                "SELECT seqNumGlobal FROM eventlog WHERE argsJson LIKE ?1 ORDER BY seqNumGlobal",
+            )
+            .unwrap();
+        statement
+            .query_map([format!("%\"fingerprint\":\"{fingerprint}\"%")], |row| {
+                row.get(0)
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        carried,
+        [2],
+        "only the first entry that names it carries it"
+    );
+    let log = place.log();
+    assert!(log.iter().all(|entry| entry["counted"] == true), "{log:?}");
+    let shown = place.show("refund-within-payment");
+    assert_eq!(shown["versions"][0]["status"], "proposed");
+    let blobs: i64 = place
+        .sqlite()
+        .query_row("SELECT count(*) FROM blobs", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(blobs, 1);
+}
+
+/// ledger-move, "Each moved entry counts as it did": an entry that would
+/// count in the store and not in the file. A signed accept of rule set 2
+/// names the head of the tree that the store builds; the file has no
+/// tree, so it counts for nothing there.
+#[test]
+fn an_entry_that_would_count_in_the_store_alone() {
+    let place = Place::new();
+    let (ledger, key, _) = three(&place);
+    let act = proposal(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        None,
+    );
+    let proposed = match &act {
+        Act::Proposed { claim, .. } => claim.version.clone(),
+        _ => unreachable!(),
+    };
+    ledger.append(&place, &old(agent(), act), None, &[]);
+    // The leaves the store will build over the file's four entries, as
+    // the move judges them.
+    let signed: Vec<(String, Option<String>)> = {
+        let mut statement = ledger
+            .conn
+            .prepare("SELECT signed, signature FROM log ORDER BY seq")
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let leaves: Vec<String> = signed
+        .iter()
+        .enumerate()
+        .map(|(at, (signed, signature))| {
+            let event = boom::entry::Event::of(
+                signed,
+                signature.as_deref(),
+                &if signed.contains(&boom::sha256_hex(support::BODY.as_bytes())) {
+                    vec![boom::entry::Blob::of(support::BODY.as_bytes())]
+                } else {
+                    Vec::new()
+                },
+            );
+            boom::tree::leaf(&boom::tree::Placed {
+                number: at as u64 + 1,
+                parent: at as u64,
+                name: &event.name,
+                writer: "import",
+                args: &event.args(),
+            })
+        })
+        .collect();
+    let accept = Entry {
+        at: 1_763_424_000,
+        rules: boom::judge::READS,
+        read: Some(boom::entry::Read {
+            read_up_to: boom::entry::ReadUpTo {
+                number: 4,
+                head: boom::tree::root(&leaves),
+            },
+            signers_last_act: Some(boom::sha256_hex(signed[2].0.as_bytes())),
+        }),
+        actor: ada(),
+        act: Act::accepted("refund-within-payment", &proposed),
+    };
+    ledger.append(&place, &accept, Some(&key), &[]);
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome.stderr.contains("entry 5 counts for nothing")
+            && outcome
+                .stderr
+                .contains("in the file and counts in the store"),
+        "{outcome:?}"
+    );
+    assert!(!place.store_folder().join("eventlog.db").exists());
 }
 
 /// ledger-move, "An entry changed in the file".
