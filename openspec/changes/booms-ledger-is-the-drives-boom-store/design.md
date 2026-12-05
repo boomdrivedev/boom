@@ -204,6 +204,23 @@ another, and the materializer builds its leaf again.
 Proposed for the whole system:
 `a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments`.
 
+The tree is a table, so LiveStore builds it again from the log where the
+tables are lost. A changed event and lost tables then leave the log and
+the tree in step. Each signed act keeps the head that its signer read in
+`read_up_to`. `boom verify` checks each head of an act whose signature
+holds against the tree that the log gives there. Where the log does not
+give the head, `boom verify` reports the store as altered, and names the
+act and the entry it read up to.
+
+- Not taken: the tree head kept in a file of boom's own beside the
+  store. The file would be lost with the tables, and the same fact kept
+  twice.
+- Not taken: a head that does not hold counts the act for nothing and
+  nothing more. A changed log then passes `boom verify`.
+
+Proposed for boom:
+`boom-verify-checks-the-head-that-each-signed-act-names`.
+
 ### 5. Rule set 2: what a signed act links, and a signed note
 
 Rule set 2 adds `read_up_to` and `signers_last_act` to each signed
