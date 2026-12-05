@@ -32,12 +32,13 @@ fn events_of(place: &Place) -> Vec<(String, Value)> {
 }
 
 /// The leaf of an event at its place, as record-log gives it.
-fn leaf(number: i64, parent: i64, name: &str, writer: &str, args: &Value) -> String {
+fn leaf(number: i64, parent: i64, name: &str, writer: (&str, &str), args: &Value) -> String {
     boom::tree::leaf(&boom::tree::Placed {
         number: u64::try_from(number).unwrap(),
         parent: u64::try_from(parent).unwrap(),
         name,
-        writer,
+        client: writer.0,
+        session: writer.1,
         args,
     })
 }
@@ -139,7 +140,7 @@ async fn ordered_by_the_object(held: Vec<(String, Value)>) {
                 event.seq_num,
                 event.parent_seq_num,
                 &event.name,
-                &event.client_id,
+                (&event.client_id, &event.session_id),
                 &event.args,
             )
         })

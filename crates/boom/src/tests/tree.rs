@@ -11,13 +11,13 @@ use sha2::{Digest, Sha256};
 use support::Place;
 
 /// Each event of the store's log, `(number, parent, name, arguments,
-/// writer)`, as its event log holds it.
-fn events(place: &Place) -> Vec<(i64, i64, String, Value, String)> {
+/// client id, session id)`, as its event log holds it.
+fn events(place: &Place) -> Vec<(i64, i64, String, Value, String, String)> {
     let conn = place.eventlog();
     let mut statement = conn
         .prepare(
-            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId FROM eventlog \
-             ORDER BY seqNumGlobal",
+            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+             FROM eventlog ORDER BY seqNumGlobal",
         )
         .unwrap();
     statement
@@ -28,6 +28,7 @@ fn events(place: &Place) -> Vec<(i64, i64, String, Value, String)> {
                 row.get::<_, String>(2)?,
                 serde_json::from_str::<Value>(&row.get::<_, String>(3)?).unwrap(),
                 row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
             ))
         })
         .unwrap()
@@ -41,18 +42,19 @@ fn hex(bytes: &[u8]) -> String {
 
 /// The leaf of an event, by record-log's words alone: the SHA-256 of the
 /// byte 0 and the JSON object, in the form of RFC 8785, of `args`, the
-/// SHA-256 of the arguments in that form, `name`, `number`, `parent` and
-/// `writer`.
-fn leaf(number: i64, parent: i64, name: &str, args: &Value, writer: &str) -> String {
+/// SHA-256 of the arguments in that form, `client`, `name`, `number`,
+/// `parent` and `session`.
+fn leaf(number: i64, parent: i64, name: &str, args: &Value, writer: (&str, &str)) -> String {
     let args = hex(&Sha256::digest(
         serde_json_canonicalizer::to_vec(args).unwrap(),
     ));
     let data = serde_json_canonicalizer::to_vec(&json!({
         "args": args,
+        "client": writer.0,
         "name": name,
         "number": number,
         "parent": parent,
-        "writer": writer,
+        "session": writer.1,
     }))
     .unwrap();
     let mut hash = Sha256::new();
@@ -99,7 +101,8 @@ fn a_leaf_computed_from_its_event() {
     let log = place.log();
     let events = events(&place);
     assert_eq!(events.len(), log.len());
-    for ((number, parent, name, args, writer), entry) in events.iter().zip(&log) {
+    for ((number, parent, name, args, client, session), entry) in events.iter().zip(&log) {
+        let writer = (client.as_str(), session.as_str());
         assert_eq!(entry["number"], *number);
         assert_eq!(*parent, number - 1);
         let computed = leaf(*number, *parent, name, args, writer);
@@ -149,7 +152,9 @@ fn each_head_is_the_tree_of_rfc_9162() {
     assert_eq!(events.len(), 64);
     let leaves: Vec<String> = events
         .iter()
-        .map(|(number, parent, name, args, writer)| leaf(*number, *parent, name, args, writer))
+        .map(|(number, parent, name, args, client, session)| {
+            leaf(*number, *parent, name, args, (client, session))
+        })
         .collect();
     let heads: Vec<(i64, String, String)> = {
         let conn = place.sqlite();

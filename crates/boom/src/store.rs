@@ -862,8 +862,8 @@ impl Store {
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         let conn = db.eventlog_conn();
         let mut statement = conn.prepare(
-            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId FROM eventlog \
-             WHERE seqNumClient = 0 ORDER BY seqNumGlobal, seqNumClient",
+            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+             FROM eventlog WHERE seqNumClient = 0 ORDER BY seqNumGlobal, seqNumClient",
         )?;
         let events = statement
             .query_map([], |row| {
@@ -873,18 +873,20 @@ impl Store {
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         count_read(events.len());
         events
             .into_iter()
-            .map(|(number, parent, name, args, writer)| {
+            .map(|(number, parent, name, args, client, session)| {
                 Ok(Logged {
                     number: u64::try_from(number).unwrap_or(0),
                     parent: u64::try_from(parent).unwrap_or(0),
                     name,
-                    writer,
+                    client,
+                    session,
                     args: serde_json::from_str(&args).map_err(|error| {
                         Failure::not_run(format!(
                             "the store's event {number} does not read: {error}"
@@ -959,7 +961,8 @@ fn check_tree(
             number: event.number,
             parent: event.parent,
             name: &event.name,
-            writer: &event.writer,
+            client: &event.client,
+            session: &event.session,
             args: &event.args,
         });
         match kept.get(at) {
