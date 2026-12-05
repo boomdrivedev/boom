@@ -1,0 +1,201 @@
+## MODIFIED Requirements
+
+### Requirement: Every change is an entry appended
+
+Every change to a store SHALL be one entry, the event of its act, committed to the drive's boom store: a person registered, a version proposed, accepted or rejected, or a note written. An entry SHALL name its format, `boom-entry/1`, its act, its actor and the time it was made. boom SHALL never change or remove an event. No command edits or deletes one.
+
+#### Scenario: A proposal and its accept
+
+- **WHEN** a version is proposed and a person accepts it
+- **THEN** `boom log --json` gives the store's entries with a `proposed` entry and, after it, an `accepted` entry, and the `proposed` entry is as it was before the accept
+
+#### Scenario: An entry names its format
+
+- **WHEN** `boom log --json` runs on a store
+- **THEN** every entry it gives names the format `boom-entry/1`
+
+#### Scenario: A note is an entry
+
+- **WHEN** a person writes a note on a narrative
+- **THEN** `boom log --json` gives a `noted` entry after the `proposed` entry of the version, and the `proposed` entry is as it was before the note
+
+### Requirement: boom numbers the entries in order
+
+An entry's number SHALL be its event's number in the store's log, from 1. Where the store has no backend, the host's copy SHALL order the entries, each after the last that it committed. Where the store syncs with the drive's object, the object SHALL order them. A status SHALL depend on that order and never on an entry's time.
+
+#### Scenario: Numbered from one
+
+- **WHEN** a store is made and two claims are proposed
+- **THEN** the log's entries are numbered 1, 2 and 3: the first owner's registration, then each proposal in the order it was committed
+
+#### Scenario: A clock set back
+
+- **WHEN** a version is accepted by an entry whose time is earlier than its proposal's
+- **THEN** the version stands, read from the order of the entries
+
+### Requirement: A changed or removed entry is found
+
+Where the tree does not hold, boom SHALL report the store as altered, naming the first entry whose leaf differs, and the command SHALL exit 3 writing nothing and answering nothing else. `boom verify` SHALL find a change to any event of the log.
+
+#### Scenario: The head entry's words changed
+
+- **WHEN** the signed part of the last entry of a three-entry store is changed in the store's log, and `boom verify` runs
+- **THEN** it exits 3 naming entry 3 as altered
+
+#### Scenario: An entry's words changed
+
+- **WHEN** the signed part of entry 2 of a three-entry store is changed in the store's log
+- **THEN** `boom show <name>` answers from the tables, and `boom verify` exits 3 naming entry 2 as altered
+
+#### Scenario: An entry removed
+
+- **WHEN** entry 2 of a three-entry store is deleted from the store's log, and `boom verify` runs
+- **THEN** it exits 3 naming the first entry whose leaf no longer matches, and the log is as it was
+
+### Requirement: An entry that fails boom's checks counts for nothing
+
+boom SHALL hold every entry it reads to the checks of the rule set that the entry names, as it holds a write to them: its form, its signature and its actor's right to the act. An entry that fails SHALL count for nothing in any status, and `boom log` SHALL show it as not counted, with why.
+
+#### Scenario: An accept written by hand
+
+- **WHEN** an agent commits to the store, with another program, an `accepted` entry with no signature for a proposed version
+- **THEN** `boom show` gives the version as proposed, and `boom log --json` gives that entry as not counted, saying a person's act needs their signature
+
+#### Scenario: An accept signed by a key no one registered
+
+- **WHEN** an `accepted` entry signed by a key the store does not register is committed to the store by another program
+- **THEN** it counts for nothing, and `boom log --json` says its key is not registered
+
+### Requirement: Each entry has an act hash
+
+The act hash of an entry SHALL be the SHA-256 of its signed part, 64 lowercase hexadecimal characters. It SHALL leave out the entry's number, its leaf and its signature. No entry SHALL store its own act hash. `boom log --json` SHALL give each entry's `act_hash`, and `links`, the act hashes that the entry links, or an empty list.
+
+#### Scenario: The act hash of an entry
+
+- **WHEN** `boom log --json` runs on a store of three entries
+- **THEN** each entry gives `act_hash`, the SHA-256 of its signed part, and no two entries give the same `act_hash`
+
+#### Scenario: The act hash leaves out the chain
+
+- **WHEN** two stores hold the same signed part at different numbers, after different entries
+- **THEN** `boom log --json` gives the same `act_hash` for both, and a different `leaf`
+
+#### Scenario: An entry of rule set 0
+
+- **WHEN** `boom log --json` runs on a store whose entries name no rule set
+- **THEN** each entry gives the SHA-256 of its signed part as stored as its `act_hash`
+
+### Requirement: A link names an entry that the log holds
+
+Boom SHALL refuse an entry whose link names an act hash that no counted entry before it in the log has. Each link SHALL be 64 lowercase hexadecimal characters, and an entry SHALL name each link once. On a replay, an entry that breaks this SHALL count for nothing, and `boom log` SHALL show it as not counted, with the link that it names.
+
+#### Scenario: A link to an entry that the log does not hold
+
+- **WHEN** `boom append sluice.landed --link <64 hexadecimal characters that no entry has> --provenance run-1` runs
+- **THEN** boom exits 2, names the link, and appends nothing
+
+#### Scenario: A short link
+
+- **WHEN** `boom append sluice.landed --link <12 hexadecimal characters> --provenance run-1` runs
+- **THEN** boom exits 2 and says that a link is the 64 characters of an act hash, and boom appends nothing
+
+#### Scenario: A link given two times
+
+- **WHEN** `boom append sluice.landed --link <h> --link <h> --provenance run-1` runs, and `<h>` is the act hash of an entry of the log
+- **THEN** boom exits 0, and the entry names `<h>` once
+
+#### Scenario: A link to a later entry, appended by hand
+
+- **WHEN** another program commits to the store an entry whose link names the act hash of an entry after it, and `boom verify` runs
+- **THEN** boom counts the entry for nothing, and `boom log --json` gives it as not counted, naming the link
+
+### Requirement: An entry names its rule set
+
+Each entry that boom writes SHALL name its rule set, `rules`, in its signed part, so that a signature covers it. An entry that names no rule set SHALL be of rule set 0. Boom SHALL refuse an entry of a rule set that it does not hold. `boom log --json` SHALL give each entry's `rules`.
+
+#### Scenario: A new entry names its rule set
+
+- **WHEN** a store is made and an agent proposes a claim
+- **THEN** `boom log --json` gives `rules` 2 for each entry, and each signed part holds `"rules":2` before `actor`
+
+#### Scenario: A rule set that this boom does not hold
+
+- **WHEN** an entry of rule set 3 is committed to the store
+- **THEN** it counts for nothing, and `boom log --json` says that a newer boom judges it
+
+### Requirement: An entry is judged by the rules it was written under
+
+Boom SHALL judge an entry by the rules of its rule set, and SHALL NOT hold it to a rule that a later rule set brought. Rule set 1 SHALL bring two rules: "a narrative binds one level", and "a draft that a newer draft superseded is not accepted, rejected or amended". Under rule set 0, such a draft SHALL be judged as a draft that waits. Rule set 2 SHALL bring two rules: "a signed act names how far its signer had read and its signer's last signed act", and "a note is signed".
+
+#### Scenario: An accept signed before a rule
+
+- **WHEN** a log holds an agent's proposal of a narrative that binds `boom` and `sluice`, and a person's signed accept of it, each of rule set 0, and `boom verify` runs
+- **THEN** both entries count, and the narrative is `accepted`
+
+#### Scenario: A proposal written under the rule
+
+- **WHEN** an agent's proposal of a narrative that binds `boom` and `sluice`, of rule set 1, is committed to the store
+- **THEN** it counts for nothing, and `boom log --json` says that a narrative binds one level
+
+#### Scenario: A draft accepted before a newer draft superseded it
+
+- **WHEN** `<v2>` amends the draft `<v1>`, and the log holds a person's signed accept of `<v1>` of rule set 0
+- **THEN** the accept counts, `<v1>` is `accepted`, and `<v2>` is `proposed`
+
+#### Scenario: A draft rejected before a newer draft superseded it
+
+- **WHEN** `<v2>` amends the draft `<v1>`, and the log holds a person's signed reject of `<v1>` of rule set 0
+- **THEN** the reject counts, and `<v1>` is `rejected`
+
+#### Scenario: A superseded draft accepted or rejected under the rule
+
+- **WHEN** `<v2>` amends the draft `<v1>`, and the log holds a person's signed accept of `<v1>` and a signed reject of `<v1>`, each of rule set 1
+- **THEN** each counts for nothing and names `<v2>`, and `<v1>` stays `superseded`
+
+#### Scenario: A signed accept of rule set 1 names no read
+
+- **WHEN** the log holds a person's signed accept of rule set 1 that names neither `read_up_to` nor `signers_last_act`
+- **THEN** the accept counts
+
+#### Scenario: An unsigned note of rule set 1
+
+- **WHEN** the log holds a person's note of rule set 1 with no signature
+- **THEN** the note counts
+
+## ADDED Requirements
+
+### Requirement: The log is proved by a hash tree
+
+The store's log SHALL be proved by the hash tree of Certificate Transparency: each event a leaf, in the log's order, and each node the SHA-256 of the byte 1, its left and its right. The host's copy SHALL keep the tree in the transaction that stores each event. No entry SHALL carry the hash of another. `boom log --json` SHALL give each entry's `leaf`, with the format `boom-log/2`.
+
+#### Scenario: The tree head given
+
+- **WHEN** `boom verify --json` runs on a store of three entries
+- **THEN** it gives the head at entry 3, the root of the tree over the three leaves that `boom log --json` gives
+
+#### Scenario: The same events, the same head
+
+- **WHEN** two stores hold the same events in the same order
+- **THEN** `boom verify --json` gives the same head for both
+
+### Requirement: A leaf is the hash of its event's place, name, writer and arguments
+
+A leaf SHALL be the SHA-256 of the byte 0 and the leaf's data: the JSON object, in the canonical form of RFC 8785, of `args`, the SHA-256 of the event's arguments in that form, `name`, the event's name, `number`, its number, `parent`, the number before it, and `writer`, its client id. Each hash SHALL be 64 lowercase hexadecimal characters.
+
+#### Scenario: A leaf computed
+
+- **WHEN** `boom log --json` gives an entry
+- **THEN** its `leaf` is the SHA-256 of the byte 0 and that object, computed by a test from the entry's event, with no boom code
+
+#### Scenario: An argument changed
+
+- **WHEN** the arguments of an event change and nothing else of it
+- **THEN** its leaf changes
+
+## REMOVED Requirements
+
+### Requirement: The log is chained
+
+**Reason**: The hash tree of Certificate Transparency over the store's events proves the log in place of the chain (`each-stores-log-is-proved-by-a-hash-tree`), and an entry carries no hash of another (`a-signed-act-links-only-what-is-fixed-when-it-is-signed`).
+
+**Migration**: `boom verify` checks the tree, and `boom log --json` gives each entry's `leaf` in place of `hash` and `prev`. `boom import ledger` checks a ledger file's chain before it moves it.
