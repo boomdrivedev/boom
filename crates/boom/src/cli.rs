@@ -45,6 +45,11 @@ pub struct Env {
     /// `BOOM_DRIVE`, the drive a launcher names for the session, where it
     /// is set (boom-takes-its-drive-from-drive-boom-drive-or-local).
     pub boom_drive: Option<String>,
+    /// What starts `boom host` for a write to a drive that a `host.toml`
+    /// names: this program as its own process.
+    pub start_host: store::Starter,
+    /// How long a command waits for a store that another process holds.
+    pub store_wait: store::Wait,
     /// The clock.
     pub clock: Clock,
 }
@@ -84,6 +89,8 @@ impl Env {
             cwd: std::env::current_dir().ok(),
             boom_repository: var(repository::LAUNCHER).and_then(|value| value.into_string().ok()),
             boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
+            start_host: store::Starter::default(),
+            store_wait: store::Wait::default(),
             clock: Clock::System,
         }
     }
@@ -291,6 +298,11 @@ enum Command {
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
     },
+    /// Lead boom's store of each drive that a command of this host asks
+    /// of it, from the folder that --store names, and sync each store
+    /// whose drive a host.toml names: boom's resident. It ends once no
+    /// command has asked for ten minutes and no event waits to sync.
+    Host,
     /// Serve the page of a narrative on 127.0.0.1, where a person reads it
     /// with the claims it includes and writes a note on a paragraph, and
     /// open it in the browser; with no name, the design book.
@@ -778,6 +790,37 @@ where
     if let Command::Mcp = cli.command {
         return mcp(cli.json, cli.store.as_deref(), env);
     }
+    if let Command::Host = &cli.command {
+        if cli.json {
+            return failed(
+                false,
+                Failure::refused("boom host takes no --json: it serves until it ends"),
+            );
+        }
+        if cli.drive.is_some() {
+            return failed(
+                false,
+                Failure::refused(
+                    "boom host takes no --drive: it leads the store of each drive that a command asks of it",
+                ),
+            );
+        }
+        let served = store::resolve(cli.store.as_deref(), None, env).and_then(|location| {
+            crate::host::run(
+                &location.folder,
+                location.accounts.as_deref().map(crate::host::Accounts::at),
+            )
+        });
+        return match served {
+            Ok(()) => Outcome {
+                bytes: None,
+                code: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+            },
+            Err(failure) => failed(false, failure),
+        };
+    }
     if let Command::Page {
         target,
         view,
@@ -793,13 +836,7 @@ where
                 Failure::refused("boom page takes no --json: it serves a page until it stops"),
             );
         }
-        let path = store::resolve(
-            cli.store.as_deref(),
-            cli.drive.as_deref(),
-            env.boom_drive.as_deref(),
-            env.xdg_data_home.as_deref(),
-            env.home.as_deref(),
-        );
+        let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
         let options = crate::page::Options {
             target: target.clone(),
             view: view.clone(),
@@ -819,22 +856,10 @@ where
         };
     }
     if let Command::Hook { what } = &cli.command {
-        let path = store::resolve(
-            cli.store.as_deref(),
-            cli.drive.as_deref(),
-            env.boom_drive.as_deref(),
-            env.xdg_data_home.as_deref(),
-            env.home.as_deref(),
-        );
+        let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
         return hook(cli.json, what, path, env, input);
     }
-    let path = store::resolve(
-        cli.store.as_deref(),
-        cli.drive.as_deref(),
-        env.boom_drive.as_deref(),
-        env.xdg_data_home.as_deref(),
-        env.home.as_deref(),
-    );
+    let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
     if let Command::Terms {
         what:
             TermsCommand::Check {
@@ -1181,6 +1206,7 @@ fn execute(
             )
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
+        Command::Host => unreachable!("boom host serves before a command answers"),
         Command::Accept {
             targets,
             cause,

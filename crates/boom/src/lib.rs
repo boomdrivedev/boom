@@ -24,6 +24,7 @@ pub mod entry;
 #[rustfmt::skip]
 pub mod events;
 pub mod hook;
+pub mod host;
 pub mod import;
 pub mod judge;
 pub mod ledger;

@@ -234,6 +234,8 @@ impl Place {
             cwd: Some(dir.path().to_owned()),
             boom_repository: None,
             boom_drive: None,
+            start_host: boom::store::Starter::default(),
+            store_wait: boom::store::Wait::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
         };
         let store = dir.path().join("boom");
@@ -332,10 +334,7 @@ impl Place {
 
     /// Where the store of the drive `local` is.
     pub fn location(&self) -> boom::store::Location {
-        boom::store::Location {
-            folder: self.store.clone(),
-            drive: boom::store::LOCAL.to_owned(),
-        }
+        boom::store::Location::new(&self.store, boom::store::LOCAL)
     }
 
     /// The folder of the store of the drive `local`.

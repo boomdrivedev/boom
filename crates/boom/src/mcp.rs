@@ -96,6 +96,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
     ),
     ("mcp", "it is the server itself"),
     (
+        "host",
+        "it is boom's resident, which the host starts, and an agent does not run it",
+    ),
+    (
         "hook session-start",
         "the harness of an agent runs it when a session starts, and an agent does not call a hook",
     ),

@@ -101,6 +101,8 @@ fn env(dir: &Path) -> boom::cli::Env {
     boom::cli::Env {
         boom_repository: None,
         boom_drive: None,
+        start_host: boom::store::Starter::default(),
+        store_wait: boom::store::Wait::default(),
         xdg_data_home: Some(dir.join("data")),
         xdg_config_home: Some(dir.join("config")),
         xdg_state_home: Some(dir.join("state")),
@@ -115,10 +117,7 @@ fn store_of(dir: &Path) -> PathBuf {
 }
 
 fn location_of(dir: &Path) -> boom::store::Location {
-    boom::store::Location {
-        folder: store_of(dir),
-        drive: boom::store::LOCAL.to_owned(),
-    }
+    boom::store::Location::new(&store_of(dir), boom::store::LOCAL)
 }
 
 fn run(dir: &Path, args: &[&str]) -> boom::cli::Outcome {

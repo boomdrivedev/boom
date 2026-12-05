@@ -76,17 +76,82 @@ fn count_read(entries: usize) {
     ENTRIES_READ.with(|read| read.set(read.get() + entries as u64));
 }
 
+/// What starts `boom host` for a folder of boom's stores, given the
+/// accounts folder of the host's attachments, and returns once it
+/// answers: by default this program, as its own process.
+#[derive(Clone, Copy)]
+pub struct Starter(pub fn(&Path, Option<&Path>) -> Result<(), Failure>);
+
+impl Default for Starter {
+    fn default() -> Starter {
+        Starter(start_host)
+    }
+}
+
+impl fmt::Debug for Starter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Starter")
+    }
+}
+
+/// Starts `boom host` as its own process: the program of this process.
+pub fn start_host(folder: &Path, _accounts: Option<&Path>) -> Result<(), Failure> {
+    crate::host::start_process(folder)
+}
+
+/// How long a command waits for a store that another process holds:
+/// [`WAIT`], unless a test names less.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wait(pub Duration);
+
+impl Default for Wait {
+    fn default() -> Wait {
+        Wait(WAIT)
+    }
+}
+
 /// Where a drive's store is: the folder of boom's stores, which
-/// `--store` names, and the drive.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `--store` names, and the drive; with the accounts folder whose
+/// `host.toml` names the drives that sync, and what starts `boom host`.
+#[derive(Debug, Clone)]
 pub struct Location {
     /// The folder of boom's stores, which holds `stores/`.
     pub folder: PathBuf,
     /// The drive's id.
     pub drive: String,
+    /// flume's accounts folder, each account's `host.toml` in it; none
+    /// where no configuration folder is named.
+    pub accounts: Option<PathBuf>,
+    /// What starts `boom host`.
+    pub start: Starter,
+    /// How long a command waits for the store while another process
+    /// holds it.
+    pub wait: Wait,
 }
 
 impl Location {
+    /// The store of the drive `drive` in the folder `folder`, attached
+    /// through no accounts.
+    pub fn new(folder: &Path, drive: &str) -> Location {
+        Location {
+            folder: folder.to_path_buf(),
+            drive: drive.to_owned(),
+            accounts: None,
+            start: Starter::default(),
+            wait: Wait::default(),
+        }
+    }
+
+    /// Whether a `host.toml` of the accounts names the drive, whose store
+    /// syncs with its object (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    pub fn attached(&self) -> bool {
+        self.accounts.as_ref().is_some_and(|folder| {
+            crate::host::Accounts::at(folder)
+                .naming(&self.drive)
+                .is_some()
+        })
+    }
+
     /// The folder of the drive's store, `stores/boom_<drive>/`.
     pub fn store(&self) -> PathBuf {
         self.folder
@@ -150,10 +215,11 @@ impl fmt::Display for Location {
 pub fn resolve(
     named: Option<&Path>,
     drive: Option<&str>,
-    boom_drive: Option<&str>,
-    xdg_data_home: Option<&Path>,
-    home: Option<&Path>,
+    env: &crate::cli::Env,
 ) -> Result<Location, Failure> {
+    let boom_drive = env.boom_drive.as_deref();
+    let xdg_data_home = env.xdg_data_home.as_deref();
+    let home = env.home.as_deref();
     fn set(path: Option<&Path>) -> Option<&Path> {
         path.filter(|path| !path.as_os_str().is_empty())
     }
@@ -175,7 +241,13 @@ pub fn resolve(
         .to_owned();
     weir_resident::store::DriveId::new(&drive)
         .map_err(|error| Failure::refused(error.to_string()))?;
-    Ok(Location { folder, drive })
+    Ok(Location {
+        folder,
+        drive,
+        accounts: crate::host::accounts_folder(env.xdg_config_home.as_deref(), home),
+        start: env.start_host,
+        wait: env.store_wait,
+    })
 }
 
 /// One entry of the log, as the store's tables keep it: its number, its
@@ -223,8 +295,9 @@ struct Alone {
 
 impl Alone {
     /// Opens the store at `location` alone, waiting up to [`WAIT`] while
-    /// another process holds it.
-    fn open(location: &Location) -> Result<Alone, Failure> {
+    /// another process holds it; where that process is `boom host`, it
+    /// answers instead.
+    fn open(location: &Location) -> Result<Way, Failure> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -232,7 +305,7 @@ impl Alone {
         let tasks = TaskTracker::new();
         let stop = CancellationToken::new();
         let schema = ledger::schema();
-        let until = Instant::now() + WAIT;
+        let until = Instant::now() + location.wait.0;
         loop {
             let opening = Opening::new(&location.folder, STORE, &location.drive, schema.clone());
             let opened = runtime.block_on(weir_resident::store::open(
@@ -242,23 +315,24 @@ impl Alone {
             ));
             match opened {
                 Ok(open) => {
-                    return Ok(Alone {
+                    return Ok(Way::Alone(Alone {
                         runtime,
                         tasks,
                         stop,
                         open: Some(open),
-                    })
+                    }))
                 }
                 Err(OpenError::Held(_)) if Instant::now() < until => {
+                    if let Some(client) = crate::host::Client::connect(&location.folder) {
+                        return Ok(Way::Host(client));
+                    }
                     std::thread::sleep(LOOK_EVERY);
                 }
-                Err(OpenError::Held(folder)) => {
-                    return Err(Failure::not_run(format!(
+                Err(OpenError::Held(folder)) => return Err(Failure::not_run(format!(
                     "the store at {} is held by another process, and boom waited {} seconds for it",
                     folder.display(),
-                    WAIT.as_secs()
-                )))
-                }
+                    location.wait.0.as_secs()
+                ))),
                 Err(error) => return Err(Failure::not_run(error.to_string())),
             }
         }
@@ -308,21 +382,85 @@ thread_local! {
         std::cell::RefCell::default();
 }
 
-/// The store at `location` held alone by this thread: the one it holds
-/// already, or else the store opened alone.
-fn held(location: &Location) -> Result<std::rc::Rc<Alone>, Failure> {
+/// How a command reaches its store: alone, or through `boom host`.
+enum Way {
+    Alone(Alone),
+    Host(crate::host::Client),
+}
+
+/// How a command holds its store: alone, shared by each opening of this
+/// thread, or through `boom host`.
+#[derive(Clone)]
+enum Access {
+    Alone(std::rc::Rc<Alone>),
+    Host(std::rc::Rc<crate::host::Hosted>),
+}
+
+/// The store at `location`: the one this thread holds alone already, else
+/// the one that `boom host` leads where it answers, else the store
+/// opened alone. For a write to a drive that a `host.toml` names, where no
+/// `boom host` answers, it starts one (boom-host, "Only a write to a
+/// drive that host.toml names starts boom host").
+fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     let folder = location.store();
     let kept = HELD.with(|held| held.borrow().get(&folder).and_then(std::rc::Weak::upgrade));
     if let Some(alone) = kept {
-        return Ok(alone);
+        return Ok(Access::Alone(alone));
     }
-    let alone = std::rc::Rc::new(Alone::open(location)?);
-    HELD.with(|held| {
-        let mut held = held.borrow_mut();
-        held.retain(|_, kept| kept.strong_count() > 0);
-        held.insert(folder, std::rc::Rc::downgrade(&alone));
-    });
-    Ok(alone)
+    if let Some(client) = crate::host::Client::connect(&location.folder) {
+        return Ok(hosted(client, location));
+    }
+    if writes && location.attached() {
+        (location.start.0)(&location.folder, location.accounts.as_deref())?;
+        let client = crate::host::Client::connect(&location.folder).ok_or_else(|| {
+            Failure::not_run(format!(
+                "boom host did not answer at {}",
+                location.folder.display()
+            ))
+        })?;
+        return Ok(hosted(client, location));
+    }
+    alone(location)
+}
+
+fn hosted(client: crate::host::Client, location: &Location) -> Access {
+    Access::Host(std::rc::Rc::new(crate::host::Hosted::new(
+        client,
+        &location.drive,
+    )))
+}
+
+/// The store at `location` opened alone, or through `boom host` where one
+/// answers while it waits.
+fn alone(location: &Location) -> Result<Access, Failure> {
+    let folder = location.store();
+    match Alone::open(location)? {
+        Way::Host(client) => Ok(hosted(client, location)),
+        Way::Alone(alone) => {
+            let alone = std::rc::Rc::new(alone);
+            HELD.with(|held| {
+                let mut held = held.borrow_mut();
+                held.retain(|_, kept| kept.strong_count() > 0);
+                held.insert(folder, std::rc::Rc::downgrade(&alone));
+            });
+            Ok(Access::Alone(alone))
+        }
+    }
+}
+
+/// The store's reads, alone or through `boom host`.
+enum Reads<'a> {
+    Leading(Leading),
+    Hosted(&'a crate::host::Hosted),
+}
+
+impl Db for Reads<'_> {
+    fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
+        match self {
+            Reads::Leading(leading) => leading.rows(sql, binds),
+            Reads::Hosted(hosted) => hosted.rows(sql, binds),
+        }
+    }
 }
 
 /// The reads of a store held alone: the tables of the store's leader.
@@ -338,8 +476,13 @@ impl Db for Leading {
 /// A store, open.
 pub struct Store {
     location: Location,
-    alone: std::rc::Rc<Alone>,
+    access: Access,
 }
+
+/// How many times a command commits through `boom host` at a base that
+/// moved before it gives up (boom-host, "A commit through boom host holds
+/// at the base it read").
+const TRIES: usize = 32;
 
 impl Store {
     /// Opens the drive's store at `location`, making nothing: not run
@@ -351,7 +494,24 @@ impl Store {
         }
         let store = Store {
             location: location.clone(),
-            alone: held(location)?,
+            access: held(location, false)?,
+        };
+        if store.last()? == 0 {
+            return Err(location.none());
+        }
+        Ok(store)
+    }
+
+    /// Opens the drive's store at `location` to write it, making nothing:
+    /// [`Store::open`], which starts `boom host` where no `boom host`
+    /// answers and a `host.toml` names the drive.
+    pub fn open_to_write(location: &Location) -> Result<Store, Failure> {
+        if !location.made() {
+            return Err(location.none());
+        }
+        let store = Store {
+            location: location.clone(),
+            access: held(location, true)?,
         };
         if store.last()? == 0 {
             return Err(location.none());
@@ -363,7 +523,10 @@ impl Store {
     /// for `boom init` and `boom import ledger`: refused where it holds an
     /// entry.
     pub fn create(location: &Location) -> Result<Store, Failure> {
-        let store = Store::create_or_open(location)?;
+        let store = Store {
+            location: location.clone(),
+            access: held(location, true)?,
+        };
         if store.last()? > 0 {
             return Err(Failure::refused(format!("the store at {location} exists")));
         }
@@ -375,8 +538,28 @@ impl Store {
     pub fn create_or_open(location: &Location) -> Result<Store, Failure> {
         Ok(Store {
             location: location.clone(),
-            alone: held(location)?,
+            access: held(location, false)?,
         })
+    }
+
+    /// The store held alone: where `boom host` leads it, the host is asked
+    /// to end first, for a command that reads the log's events or builds
+    /// the tables again.
+    fn alone(&mut self) -> Result<std::rc::Rc<Alone>, Failure> {
+        if let Access::Host(hosted) = &self.access {
+            hosted.end(&self.location.folder);
+            self.access = alone(&self.location)?;
+            if let Access::Host(_) = self.access {
+                return Err(Failure::not_run(format!(
+                    "boom host of {} did not end",
+                    self.location.folder.display()
+                )));
+            }
+        }
+        match &self.access {
+            Access::Alone(alone) => Ok(alone.clone()),
+            Access::Host(_) => unreachable!("the store is held alone"),
+        }
     }
 
     /// Where the store is.
@@ -385,8 +568,20 @@ impl Store {
     }
 
     /// The store's reads.
-    fn db(&self) -> Result<Leading, Failure> {
-        Ok(Leading(self.alone.leader()?))
+    fn db(&self) -> Result<Reads<'_>, Failure> {
+        Ok(match &self.access {
+            Access::Alone(alone) => Reads::Leading(Leading(alone.leader()?)),
+            Access::Host(hosted) => Reads::Hosted(hosted),
+        })
+    }
+
+    /// The number of the newest event that the store's orderer had fixed:
+    /// the log's last with no backend.
+    fn fixed(&self) -> Result<u64, Failure> {
+        match &self.access {
+            Access::Alone(_) => self.last(),
+            Access::Host(hosted) => hosted.fixed(),
+        }
     }
 
     /// The number of the log's last event, 0 for an empty log.
@@ -403,9 +598,23 @@ impl Store {
         answer(&db)
     }
 
-    /// What a signed act of `person` names of the log now.
+    /// What a signed act of `person` names of the log now: the newest
+    /// event that the store's orderer had fixed and the tree's head there,
+    /// and `person`'s last signed act.
     pub fn reading(&mut self, person: &str) -> Result<entry::Read, Failure> {
-        self.read(|db| reading(db, person))
+        let fixed = self.fixed()?;
+        self.read(|db| {
+            let head = head_at(db, fixed)?.ok_or_else(|| {
+                Failure::not_run(format!("the store's tree holds no head at entry {fixed}"))
+            })?;
+            Ok(entry::Read {
+                read_up_to: entry::ReadUpTo {
+                    number: fixed,
+                    head,
+                },
+                signers_last_act: last_signed(db, person)?,
+            })
+        })
     }
 
     /// The whole state the log's entries build, read from the tables.
@@ -448,14 +657,33 @@ impl Store {
             .iter()
             .map(|append| Entry::parse(append.signed).map_err(Failure::Refused))
             .collect::<Result<Vec<_>, _>>()?;
+        for _ in 0..TRIES {
+            if let Some(appended) = self.append_at_base(entries, &parsed)? {
+                return Ok(appended);
+            }
+        }
+        Err(Failure::not_run(format!(
+            "the store at {} moved under each of {TRIES} commits",
+            self.location
+        )))
+    }
+
+    /// One try of [`Store::append_all`]: none where the store moved past
+    /// the base it read before the commit.
+    #[allow(clippy::type_complexity)]
+    fn append_at_base(
+        &mut self,
+        entries: &[Append<'_>],
+        parsed: &[Entry],
+    ) -> Result<Option<(Vec<Written>, State)>, Failure> {
         let db = self.db()?;
-        let mut state = load_state_for(&db, &Scope::of(&parsed))?;
+        let mut state = load_state_for(&db, &Scope::of(parsed))?;
         let base = head_entry(&db)?.0;
         let mut seq = base;
         let mut written = Vec::with_capacity(entries.len());
         let mut events: Vec<Event> = Vec::new();
         let mut carried: BTreeSet<String> = BTreeSet::new();
-        for (append, entry) in entries.iter().zip(&parsed) {
+        for (append, entry) in entries.iter().zip(parsed) {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
             match judge::judge(&state, entry, append.signed, Proof::of(append.signature)) {
@@ -493,10 +721,17 @@ impl Store {
         }
         drop(db);
         if !events.is_empty() {
-            self.alone.commit(&events)?;
+            match &self.access {
+                Access::Alone(alone) => alone.commit(&events)?,
+                Access::Host(hosted) => {
+                    if let crate::host::Committed::Moved(_) = hosted.commit(base, &events)? {
+                        return Ok(None);
+                    }
+                }
+            }
             self.check_counted(base, seq)?;
         }
-        Ok((written, state))
+        Ok(Some((written, state)))
     }
 
     /// Checks that each entry after `base`, to `last`, counted, as the
@@ -522,7 +757,19 @@ impl Store {
     /// materializers, as another program commits them: for a move of an
     /// old ledger, and for a test.
     pub fn commit_events(&mut self, events: &[Event]) -> Result<(), Failure> {
-        self.alone.commit(events)
+        match &self.access {
+            Access::Alone(alone) => alone.commit(events),
+            Access::Host(hosted) => {
+                for _ in 0..TRIES {
+                    if let crate::host::Committed::Committed(_) =
+                        hosted.commit(self.last()?, events)?
+                    {
+                        return Ok(());
+                    }
+                }
+                Err(Failure::not_run("the store moved under each commit"))
+            }
+        }
     }
 
     /// Commits `inputs` as they are, whatever they hold, as another
@@ -532,12 +779,12 @@ impl Store {
         &mut self,
         inputs: Vec<livestore_schema::EventInput>,
     ) -> Result<(), Failure> {
-        self.alone.commit_inputs(inputs)
+        self.alone()?.commit_inputs(inputs)
     }
 
     /// The log's events, in order, as the store's event log holds them.
-    pub fn events(&self) -> Result<Vec<Logged>, Failure> {
-        let leader = self.alone.leader()?;
+    pub fn events(&mut self) -> Result<Vec<Logged>, Failure> {
+        let leader = self.alone()?.leader()?;
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         let conn = db.eventlog_conn();
         let mut statement = conn.prepare(
@@ -581,8 +828,9 @@ impl Store {
     /// views"). Where the tree does not hold, not run, naming the first
     /// entry whose leaf differs, and nothing written.
     pub fn verify(&mut self) -> Result<Verified, Failure> {
+        let alone = self.alone()?;
         let events = self.events()?;
-        let db = self.db()?;
+        let db = Leading(alone.leader()?);
         let replayed = ledger::replay(&events)?;
         let leaves = |db: &dyn Db| -> Result<Vec<(u64, String)>, Failure> {
             db.rows("SELECT number, leaf FROM tree ORDER BY number", &[])?
@@ -602,7 +850,7 @@ impl Store {
             }
         }
         if !rebuilt.is_empty() {
-            let leader = self.alone.leader()?;
+            let leader = alone.leader()?;
             let held = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
             held.rebuild_state().map_err(|error| {
                 Failure::not_run(format!("the tables could not be built again: {error}"))

@@ -34,6 +34,9 @@ yaml-rust2 = { version = "0.13.0", default-features = false }
 # its store, and synced while a host.toml names its drive
 # (a-tool-opens-its-store-for-a-drive-through-weir-resident).
 weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+# A host's attachment: the host.toml that names a drive, and the key that
+# signs its store's sync tokens, as boom host finds them.
+weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
 # LiveStore's Rust client, at the source and revision that weir's
 # workspace names at the revision above, so a build holds one copy of
 # each crate

@@ -18,6 +18,7 @@ mod edges;
 mod events;
 mod hooks;
 mod hooks_store;
+mod host;
 mod import;
 mod ledger;
 mod lineage;
