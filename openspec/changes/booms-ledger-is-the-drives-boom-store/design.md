@@ -158,6 +158,11 @@ nothing, as on a replay today. The tables are today's views, `persons`,
   batches from it.
 - `tree`: decision 4.
 
+`acts` keeps each entry's signed part, its signature and the person
+whose key signed it, so `boom log`, `boom lineage` and `boom show
+<number>` answer from the tables, and the judge finds a signer's last
+signed act there.
+
 `views_head` and the views' form go: LiveStore keeps its own head, and
 builds the tables again when a table's shape changes
 (`views-computed-from-the-ledger`, `status-read-from-events`).
@@ -255,6 +260,14 @@ them, and as `boom page` and `boom mcp`, which serve for hours. So:
   A read starts none (`the-service-manager-starts-each-resident`).
 - `boom page` and `boom mcp` open the store for each request, and hold
   it between none.
+- A `read` answer names `fixed`, the newest event that the store's
+  orderer had fixed, which a signed act names in its `read_up_to`.
+- `boom verify` and `boom import ledger` read the log's events, and
+  verify builds the tables again, which only the store's leader does.
+  Each asks a `boom host` that answers to end, and opens the store
+  alone.
+- A command opens its store once for its length: each opening of the
+  same store in one thread shares the one it holds.
 - `boom host` ends once no ask has come for 10 minutes and no event
   waits to sync. A client of another version asks it to end.
 
