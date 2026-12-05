@@ -86,27 +86,34 @@ fn the_store_does_not_change() {
     let place = Place::new();
     let (_, folder) = sluice(&place);
     // Tables of an older shape: each hook answers from the tables built
-    // again from the log, and commits nothing.
-    place.older_form();
-    let bytes = || (place.rows(), place.log());
-    let before = bytes();
-    let started = answer(&hook(
-        &place,
-        "session-start",
-        &started("s-1", &folder, "startup"),
-    ));
-    assert!(started["systemMessage"]
-        .as_str()
-        .unwrap()
-        .starts_with("Boom: 4 claims for sluice"));
-    assert_eq!(bytes(), before);
-    let stopped = answer(&hook(
-        &place,
-        "pre-tool-use",
-        &edit("s-1", &folder, FORGE, "x"),
-    ));
-    assert!(reason(&stopped).contains(ONE_READ), "{stopped}");
-    assert_eq!(bytes(), before);
+    // again from the log, and commits nothing. The test reads the log's
+    // events itself, so no command of its own builds the tables first.
+    let current = || {
+        place.state_files().iter().any(|path| {
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(&format!("state{}", boom::ledger::state_hash()))
+        })
+    };
+    let before = place.rows();
+    for (event, given) in [
+        ("session-start", started("s-1", &folder, "startup")),
+        ("pre-tool-use", edit("s-1", &folder, FORGE, "x")),
+    ] {
+        place.older_form();
+        assert!(!current(), "the tables are of an older shape");
+        let answered = answer(&hook(&place, event, &given));
+        assert!(current(), "{event} built the tables again");
+        match event {
+            "session-start" => assert!(answered["systemMessage"]
+                .as_str()
+                .unwrap()
+                .starts_with("Boom: 4 claims for sluice")),
+            _ => assert!(reason(&answered).contains(ONE_READ), "{answered}"),
+        }
+        assert_eq!(place.rows(), before, "{event} committed nothing");
+    }
 }
 
 // Session start
@@ -608,15 +615,19 @@ fn a_store_that_cannot_be_read() {
         b"not a database, of any SQLite",
     )
     .unwrap();
-    let outcome = hook(&place, "pre-tool-use", &edit("s-1", &folder, FORGE, "x"));
-    assert_eq!(outcome.code, 3, "{outcome:?}");
-    assert!(
-        outcome
-            .stderr
-            .contains(&support::path_arg(&place.store_folder())),
-        "{outcome:?}"
-    );
-    assert_eq!(outcome.stdout, "");
+    for outcome in [
+        hook(&place, "pre-tool-use", &edit("s-1", &folder, FORGE, "x")),
+        hook(&place, "session-start", &started("s-1", &folder, "startup")),
+    ] {
+        assert_eq!(outcome.code, 3, "{outcome:?}");
+        assert!(
+            outcome
+                .stderr
+                .contains(&support::path_arg(&place.store_folder())),
+            "{outcome:?}"
+        );
+        assert_eq!(outcome.stdout, "");
+    }
 }
 
 #[test]

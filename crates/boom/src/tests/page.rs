@@ -783,11 +783,21 @@ fn no_key_in_the_settings() {
 fn a_form_from_another_site() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
+    // The settings name chuck's key, so the page would sign a note: only
+    // the form's origin refuses it.
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let before = place.log();
     let target = format!("{NAME}@{v1}");
     let response = page.post(&target, "https://example.com", "paragraph=3&words=Hello");
     assert_eq!(response.status, 403);
+    assert!(
+        response
+            .body
+            .contains("A note is sent from this page alone."),
+        "{}",
+        response.body
+    );
     assert_eq!(place.log(), before);
 }
 
@@ -854,14 +864,32 @@ fn a_note_sent_from_the_pages_form() {
 fn a_form_of_another_site_with_no_referrer() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let before = place.log();
     let target = format!("{NAME}@{v1}");
     for origin in ["null", "http://localhost", "http://127.0.0.1"] {
         let response = page.post(&target, origin, "paragraph=3&words=Hello");
         assert_eq!(response.status, 403, "{origin}");
+        assert!(
+            response
+                .body
+                .contains("A note is sent from this page alone."),
+            "{origin}: {}",
+            response.body
+        );
     }
     assert_eq!(place.log(), before);
+    // The page's own origin is the one that writes the note.
+    let own = format!("http://127.0.0.1:{}", page.port);
+    let response = page.post(&target, &own, "paragraph=3&words=Hello");
+    assert!(
+        response.status < 400,
+        "{}: {}",
+        response.status,
+        response.body
+    );
+    assert_eq!(place.log().len(), before.len() + 1);
 }
 
 #[test]

@@ -58,3 +58,50 @@ fn one_answer_before_the_next_request() {
     assert!(lines.next().is_none(), "boom mcp writes nothing else");
     assert_eq!(child.0.wait().unwrap().code(), Some(0));
 }
+
+/// command-line, "Each command names the store's folder and its drive":
+/// `boom mcp --drive <id>` serves each tool on that drive's store.
+#[test]
+fn boom_mcp_serves_the_drive_it_names() {
+    let _slot = super::slot();
+    let place = Place::new();
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_boom"))
+        .args(["mcp", "--store", &place.store_arg(), "--drive", "d-1"])
+        .env("XDG_DATA_HOME", place.dir.path().join("data"))
+        .env("XDG_CONFIG_HOME", place.dir.path().join("config"))
+        .env("HOME", place.dir.path().join("home"))
+        .env_remove("BOOM_DRIVE")
+        .current_dir(place.dir.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the binary runs");
+    struct Ends(Child);
+    impl Drop for Ends {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let mut stdin = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut child = Ends(child);
+    let mut answer = |line: String| -> Value {
+        writeln!(stdin, "{line}").unwrap();
+        stdin.flush().unwrap();
+        serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap()
+    };
+    answer(initialize(1).to_string());
+    let logged =
+        answer(request(2, "tools/call", json!({"name": "log", "arguments": {}})).to_string());
+    assert_ne!(logged["result"]["isError"], true, "{logged}");
+    let log = support::text(&logged["result"]);
+    assert_eq!(log["entries"][0]["act"], "registered", "{log}");
+    assert_eq!(log["entries"].as_array().unwrap().len(), 1, "{log}");
+    drop(stdin);
+    assert_eq!(child.0.wait().unwrap().code(), Some(0));
+}

@@ -644,3 +644,43 @@ fn an_outline_with_its_title() {
     assert_eq!(shown["kind"], "outline");
     assert_eq!(shown["newest"]["body"], serde_json::Value::Null);
 }
+
+/// claim-versions, "An old version with scenarios": another program
+/// commits an old proposal that holds a scenario; the entry counts, and
+/// `boom show` gives the version with its scenario.
+#[test]
+fn an_old_version_with_scenarios() {
+    let place = Place::new();
+    place.made();
+    let scenario = "Given a payment, then the ledger records it once.";
+    let old = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "orders-are-paid-once",
+        "An order is paid once.",
+        vec![scenario.to_owned()],
+        None,
+        None,
+        None,
+    );
+    place.append_by_hand(
+        &boom::entry::Entry {
+            at: 1_763_424_600,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: boom::entry::Actor::Agent {
+                provenance: "an-old-boom".to_owned(),
+            },
+            act: boom::entry::Act::Proposed {
+                claim: Box::new(old.clone()),
+                imported: None,
+                attach: None,
+            },
+        },
+        None,
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
+    let shown = place.show(&format!("orders-are-paid-once@{}", old.version));
+    assert_eq!(shown["scenarios"], serde_json::json!([scenario]), "{shown}");
+}
