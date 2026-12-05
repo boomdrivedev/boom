@@ -259,7 +259,7 @@ fn the_commands() {
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
         "init", "register", "propose", "accept", "reject", "show", "log", "verify", "import",
-        "repo", "terms", "note", "page", "hook", "mcp",
+        "repo", "terms", "note", "page", "host", "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -267,6 +267,75 @@ fn the_commands() {
             "{command}: {help}"
         );
     }
+    let import = place.run_bare(&["import", "--help"]).stdout;
+    assert!(
+        import
+            .lines()
+            .any(|line| line.trim_start().starts_with("ledger ")),
+        "{import}"
+    );
     place.made();
     place.refused(&["page", "--json"], "boom page takes no --json");
+    place.refused(&["host", "--json"], "boom host takes no --json");
+    place.refused(&["host", "--drive", "d-1"], "boom host takes no --drive");
+}
+
+/// command-line, "Each command names the store's folder and its drive":
+/// each command takes --store, and each but host --drive.
+#[test]
+fn each_command_takes_the_store_and_its_drive() {
+    fn leaves(command: &clap::Command, words: &str, found: &mut Vec<(String, clap::Command)>) {
+        let subcommands: Vec<&clap::Command> = command
+            .get_subcommands()
+            .filter(|sub| sub.get_name() != "help")
+            .collect();
+        if subcommands.is_empty() {
+            found.push((words.trim().to_owned(), command.clone()));
+        }
+        for sub in subcommands {
+            leaves(sub, &format!("{words} {}", sub.get_name()), found);
+        }
+    }
+    let mut found = Vec::new();
+    let mut definition = boom::cli::definition();
+    definition.build();
+    leaves(&definition, "", &mut found);
+    assert!(found.iter().any(|(words, _)| words == "host"));
+    assert!(found.iter().any(|(words, _)| words == "import ledger"));
+    for (words, command) in &found {
+        let takes = |id: &str| command.get_arguments().any(|arg| arg.get_id() == id);
+        assert!(takes("store"), "boom {words} takes --store");
+        assert!(
+            takes("drive"),
+            "boom {words} takes --drive, refused where it names none"
+        );
+    }
+}
+
+/// command-line, "A drive named on the command line".
+#[test]
+fn a_drive_named_on_the_command_line() {
+    let place = Place::new();
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-7"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    let log = place.run(&["log", "--drive", "d-7", "--json"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let answer: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
+    assert_eq!(answer["entries"].as_array().unwrap().len(), 1);
+    assert!(place.store.join("stores/boom_d-7/eventlog.db").is_file());
+}
+
+/// command-line, "Verify answered as JSON".
+#[test]
+fn verify_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let outcome = place.run(&["verify", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-verify/2");
+    assert_eq!(answer["head"], place.head());
+    assert_eq!(answer["rebuilt"], serde_json::json!([]));
 }

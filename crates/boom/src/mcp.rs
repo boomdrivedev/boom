@@ -136,6 +136,10 @@ const GLOBAL: &[(&str, &str)] = &[
         "each tool runs on the store boom mcp was started with",
     ),
     ("json", "each tool answers its command's JSON"),
+    (
+        "drive",
+        "each tool runs on the drive boom mcp was started with",
+    ),
 ];
 
 /// What `initialize` says waits on a person

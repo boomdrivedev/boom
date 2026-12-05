@@ -816,3 +816,39 @@ fn the_open_notes_of_an_elaboration_through_its_tool() {
     assert_eq!(result["content"][0]["text"], command.stdout.trim());
     assert_eq!(text(&result)["notes"][0]["narrative"], "boom-end-to-end");
 }
+
+/// agent-tools, "Each tool is one of boom's commands": boom host and boom
+/// import ledger are named absent.
+#[test]
+fn host_and_import_ledger_are_absent() {
+    let place = Place::new();
+    place.made();
+    for name in ["host", "import_ledger"] {
+        let answers = place.mcp(&[
+            initialize(1),
+            request(2, "tools/call", json!({"name": name, "arguments": {}})),
+        ]);
+        assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+        let message = answers[1]["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(&format!("no tool is named {name}")),
+            "{message}"
+        );
+        assert!(message.contains("boom mcp serves no"), "{message}");
+    }
+    let listed = tools(&place);
+    assert!(listed
+        .iter()
+        .all(|tool| tool["name"] != "host" && tool["name"] != "import_ledger"));
+}
+
+/// agent-tools, "A drive given".
+#[test]
+fn a_drive_given() {
+    let place = Place::new();
+    place.made();
+    let result = place.call("query", json!({"repository": "shop", "drive": "another"}));
+    let reason = refusal(&result);
+    assert!(reason.contains("argument drive"), "{reason}");
+    assert!(!place.store.join("stores/boom_another").exists());
+}

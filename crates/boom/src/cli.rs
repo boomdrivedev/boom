@@ -796,7 +796,12 @@ where
         }
     };
     if let Command::Mcp = cli.command {
-        return mcp(cli.json, cli.store.as_deref(), env);
+        // Each tool runs on the drive boom mcp was started with.
+        let mut served = env.clone();
+        if let Some(drive) = cli.drive.as_deref() {
+            served.boom_drive = Some(drive.to_owned());
+        }
+        return mcp(cli.json, cli.store.as_deref(), &served);
     }
     if let Command::Host = &cli.command {
         if cli.json {
