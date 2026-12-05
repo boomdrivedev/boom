@@ -6,6 +6,6 @@
 # (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
 # to .prototools.
 [toolchain]
-channel = "1.98.1"
+channel = "1.99.1"
 components = ["clippy", "rustfmt"]
 profile = "minimal"

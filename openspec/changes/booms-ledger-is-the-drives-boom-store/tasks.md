@@ -1,6 +1,6 @@
 ## 1. The toolchain and the crates
 
-- [ ] 1.1 `.prototools` pins `rust = "1.99.1"` and `rust-toolchain.toml` names the channel `1.99.1`, the least release that builds LiveStore's Rust client; `devenv shell -- moon run root:toolchain` passes
+- [x] 1.1 `.prototools` pins `rust = "1.99.1"` and `rust-toolchain.toml` names the channel `1.99.1`, the least release that builds LiveStore's Rust client; `devenv shell -- moon run root:toolchain` passes
 - [ ] 1.2 `crates/boom/Cargo.toml` takes `weir-resident` from `https://github.com/boomdrivedev/weir` at `d6e409427050c76268624ef53e15f395e9ca3345`, with its `kit` feature in the dev-dependencies, `weir-schema` at the same revision as a dev-dependency, `livestore`, `livestore-schema`, `livestore-sync` and `livestore-sync-cf` from `https://github.com/afterthought/livestore-contrib` at `fc59ceea48433714d97ba23bd27273d40aac11a2`, the source and revision of weir's workspace (`each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision`), `tokio`, and one crate that writes JSON in the form of RFC 8785, each at an exact version; `Cargo.lock` holds one copy of each LiveStore crate; `devenv shell -- moon run boom:typecheck` passes
 - [ ] 1.3 `nix/packages/boom.nix` gives `cargoLock.outputHashes` for each git crate of `Cargo.lock`; `devenv shell -- moon run nix:typecheck` passes
 

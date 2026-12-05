@@ -3,4 +3,6 @@
 # (.moon/toolchains.yml reads the pin). The system tools, proto among
 # them, are devenv.nix's.
 moon = "2.6.1"
-rust = "1.98.1"
+# 1.99.1 is the least release that builds LiveStore's Rust client, which
+# boom's store runs on through weir-resident.
+rust = "1.99.1"
