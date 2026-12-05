@@ -366,15 +366,6 @@ fn an_entry_that_would_count_differently() {
         outcome.stderr.contains("entry 2 counts in the file"),
         "{outcome:?}"
     );
-    let events: Value = place
-        .run(&["log", "--json"])
-        .stdout
-        .parse::<String>()
-        .map(|_| Value::Null)
-        .unwrap();
-    let _ = events;
-    assert!(
-        !place.store_folder().join("eventlog.db").exists() || place.run(&["log"]).code == 3,
-        "the store holds no event"
-    );
+    // It judged before it made the store: the store holds no event.
+    assert!(!place.store_folder().join("eventlog.db").exists());
 }
