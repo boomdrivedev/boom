@@ -398,3 +398,122 @@ fn a_write_to_the_drive_local_starts_no_boom_host() {
     assert!(host::Client::connect(&place.store).is_none());
     assert!(!held(&place));
 }
+
+/// An agent's proposal of `name`, as its event.
+fn proposal(name: &str) -> (String, serde_json::Value) {
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                "A claim holds.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    };
+    let event = boom::entry::Event::of(&entry.signed_part(), None, &[]);
+    (event.name.clone(), event.args())
+}
+
+/// boom-host, "Idle": boom host holds the store of the drive `local`,
+/// and no ask comes for ten minutes.
+#[test]
+fn boom_host_ends_when_idle() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        std::fs::create_dir_all(&folder).unwrap();
+        let tasks = kit.tasks();
+        let mut host = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        host.store("local").await.unwrap();
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop));
+        tokio::time::sleep(host::IDLE - std::time::Duration::from_secs(60)).await;
+        assert!(!served.is_finished(), "it ended before ten minutes");
+        tokio::time::sleep(std::time::Duration::from_secs(120)).await;
+        assert!(served.is_finished(), "it runs on past ten minutes");
+        served.await.unwrap().unwrap();
+        // The store is free.
+        let mut again = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        again.store("local").await.unwrap();
+        again.shut().await;
+    });
+}
+
+/// boom-host, "Events that wait to sync": an event the object has not
+/// taken keeps boom host running past ten minutes with no ask.
+#[test]
+fn boom_host_runs_on_while_an_event_waits_to_sync() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        let accounts_folder = kit.state().join("accounts");
+        attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
+        let tasks = kit.tasks();
+        let mut host = Host::new(
+            &folder,
+            Some(accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        let committed = host
+            .commit("d-1", 0, vec![proposal("a-claim")])
+            .await
+            .unwrap();
+        assert_eq!(committed, host::Committed::Committed(1));
+        assert!(host.waits_to_sync());
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop.clone()));
+        tokio::time::sleep(host::IDLE * 2).await;
+        assert!(
+            !served.is_finished(),
+            "it ended with an event that waits to sync"
+        );
+        // It ends when it is stopped, and shuts each store.
+        stop.cancel();
+        served.await.unwrap().unwrap();
+    });
+}
+
+/// boom-host: it ends on `end`.
+#[test]
+fn boom_host_ends_on_end() {
+    kit::run(Setup::default(), |kit| async move {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+        let folder = kit.state().join("boom");
+        std::fs::create_dir_all(&folder).unwrap();
+        let tasks = kit.tasks();
+        let host = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop));
+        let stream = tokio::net::UnixStream::connect(folder.join(host::SOCKET))
+            .await
+            .unwrap();
+        let (read, mut write) = stream.into_split();
+        let mut lines = tokio::io::BufReader::new(read).lines();
+        write
+            .write_all(b"{\"ask\":\"hello\",\"version\":\"x\"}\n{\"ask\":\"end\"}\n")
+            .await
+            .unwrap();
+        let hello: serde_json::Value =
+            serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(hello["answer"], "hello");
+        assert_eq!(hello["version"], host::VERSION);
+        let ending: serde_json::Value =
+            serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(ending["answer"], "ending");
+        served.await.unwrap().unwrap();
+    });
+}
