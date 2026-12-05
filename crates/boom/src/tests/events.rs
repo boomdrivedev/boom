@@ -42,6 +42,30 @@ fn the_generated_rust_is_what_weir_writes() {
     );
 }
 
+/// The check of the Rust finds Rust that weir did not write: a copy of
+/// the events' Rust with one line changed differs from what weir writes.
+#[test]
+fn rust_that_weir_did_not_write_is_found() {
+    let copy = tempfile::tempdir().unwrap();
+    for entry in std::fs::read_dir(events()).unwrap() {
+        let path = entry.unwrap().path();
+        std::fs::copy(&path, copy.path().join(path.file_name().unwrap())).unwrap();
+    }
+    let v1 = copy.path().join("v1.rs");
+    let rust = std::fs::read_to_string(&v1).unwrap();
+    std::fs::write(&v1, format!("{rust}\npub struct Edited;\n")).unwrap();
+    let differences = check(
+        &schema(),
+        &Outputs {
+            form: Form::Store,
+            rust: Some(copy.path()),
+            typescript: None,
+        },
+    )
+    .unwrap_or_else(|failure| panic!("weir could not check the schema: {failure}"));
+    assert!(!differences.is_empty(), "the edit was not found");
+}
+
 /// An event's file of version 1, read as JSON.
 fn file(event: &str) -> Value {
     let path = schema().join(format!("v1/{event}.schema.json"));
@@ -348,6 +372,49 @@ fn a_blob_that_does_not_hash() {
         2,
         "no version counts"
     );
+}
+
+/// ledger-events, "An event carries each blob that its entry names
+/// first": an entry that names a blob that neither its event nor an
+/// event before it carries counts for nothing.
+#[test]
+fn a_blob_that_no_event_carries() {
+    let place = super::support::Place::new();
+    place.made();
+    let fingerprint = boom::sha256_hex(super::support::BODY.as_bytes());
+    let proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "money-has-currency",
+        "Every amount names its currency.",
+        Vec::new(),
+        Some(fingerprint.clone()),
+        None,
+        None,
+    );
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains(&format!(
+            "it names the blob {fingerprint}, which neither its event nor an event before it carries"
+        )),
+        "{reason}"
+    );
+    assert_eq!(place.run(&["show", "money-has-currency"]).code, 2);
 }
 
 /// ledger-events, "An argument the schema does not hold".

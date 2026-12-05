@@ -76,6 +76,11 @@ tempfile = "3.27.0"
 weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345", features = [
   "kit",
 ] }
+# LiveStore's sync object in memory, which orders a synced store's events
+# in a test.
+livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2", features = [
+  "testing",
+] }
 # The check that the events' committed Rust is what weir writes from
 # `schema/`.
 weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
