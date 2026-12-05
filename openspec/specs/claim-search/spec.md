@@ -104,7 +104,7 @@ record 0008; record 0009; core.1, core.2).
 
 ### Requirement: Only what stands, as the person accepted it
 
-`boom search` SHALL search the accepted versions that the views hold, after the views are at the last entry of the log. It SHALL NOT search a version that is proposed, rejected, superseded or deprecated, or that only an entry that fails the checks of boom makes accepted. It SHALL read no other version. It SHALL keep no index and append nothing. When the bytes of a body do not match its fingerprint, boom SHALL exit 3 and name the body.
+`boom search` SHALL search the accepted versions that the store's tables hold. It SHALL NOT search a version that is proposed, rejected, superseded or deprecated, or that only an entry that fails the checks of boom makes accepted. It SHALL read no other version. It SHALL keep no index but the store's `search` table, and append nothing. When the bytes of a body do not match its fingerprint, boom SHALL exit 3 and name the body.
 
 #### Scenario: A proposal not given
 
@@ -123,7 +123,7 @@ record 0008; record 0009; core.1, core.2).
 
 #### Scenario: A statement edited in the views
 
-- **WHEN** another program changes the statement of an accepted version in the `versions` table to hold the word `forged`, and does not change `views_head`, and then `boom verify` runs
+- **WHEN** another program changes the statement of an accepted version in the `versions` table of the store to hold the word `forged`, and then `boom verify` runs
 - **THEN** `boom search forged --repository shop --json` gives no claim, and a search for a word of the accepted statement gives the version
 
 #### Scenario: An altered body
@@ -133,13 +133,13 @@ record 0008; record 0009; core.1, core.2).
 
 #### Scenario: Nothing kept
 
-- **WHEN** `boom search refund --repository shop` runs on a store whose views are at the last entry of the log
+- **WHEN** `boom search refund --repository shop` runs
 - **THEN** the store holds the same tables and the same log as before the run
 
 #### Scenario: A large log
 
-- **WHEN** the log of a store holds 20 000 entries, its views are at its last entry, and `boom search refund --repository shop --json` runs
-- **THEN** boom reads one entry of the log, the last, and answers
+- **WHEN** the log of a store holds 20 000 entries, and `boom search refund --repository shop --json` runs
+- **THEN** boom reads no event of the log, and answers
 
 ### Requirement: Ranked, the best first
 

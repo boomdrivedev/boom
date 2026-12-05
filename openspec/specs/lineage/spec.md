@@ -48,7 +48,7 @@ Boom SHALL judge an entry of another tool's type by its form, its actor and its 
 
 #### Scenario: A signed entry of another tool, appended by hand
 
-- **WHEN** another program appends, chained correctly, an entry of the act `sluice.landed` with a signature
+- **WHEN** another program commits to the store an entry of the act `sluice.landed` with a signature
 - **THEN** boom counts it for nothing, and `boom log --json` says that the key signs no entry of another tool
 
 #### Scenario: Both an agent and a person

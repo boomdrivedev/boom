@@ -41,7 +41,7 @@ record 0011).
 
 ### Requirement: Each tool is one of boom's commands
 
-`tools/list` SHALL give one tool for each command that boom serves, with the command's name and description. Each tool SHALL take its command's arguments by their names, except `key`, and SHALL require what its command requires. No tool SHALL exist without its command. Boom SHALL serve each command or name it absent, and SHALL name `terms check`, `approve` and `append` absent.
+`tools/list` SHALL give one tool for each command that boom serves, with the command's name and description. Each tool SHALL take its command's arguments by their names, except `key`, `store`, `drive` and `json`, and SHALL require what its command requires. Each tool SHALL run on the store and the drive that `boom mcp` was started with, and answer its command's JSON. No tool SHALL exist without its command. Boom SHALL serve each command or name it absent.
 
 #### Scenario: The tools listed
 
@@ -56,7 +56,7 @@ record 0011).
 #### Scenario: Each command served or absent
 
 - **WHEN** boom reads its commands from the definition of its command line
-- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Each argument of a served command is an argument of its tool, except `key`
+- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Boom names `terms check`, `approve`, `append`, `host` and `import ledger` as absent. Each argument of a served command is an argument of its tool, except `key`, `store`, `drive` and `json`
 
 #### Scenario: A term proposed through its tool
 
@@ -158,8 +158,8 @@ When a call names an argument that its tool does not take, boom SHALL run nothin
 
 #### Scenario: A store given
 
-- **WHEN** an agent calls `show` with `target` `money-has-currency` and `store`, which names another file
-- **THEN** the result is marked an error that names `store`, and boom does not open that file
+- **WHEN** an agent calls `show` with `target` `money-has-currency` and `store`, which names another folder
+- **THEN** the result is marked an error that names `store`, and boom does not open a store in that folder
 
 #### Scenario: A value of another type
 
@@ -175,6 +175,11 @@ When a call names an argument that its tool does not take, boom SHALL run nothin
 
 - **WHEN** an agent calls `propose` with `scenarios`
 - **THEN** the result is marked an error that names `scenarios`, and the log does not change
+
+#### Scenario: A drive given
+
+- **WHEN** an agent calls `query` with `repository` `shop` and `drive`, which names another drive
+- **THEN** the result is marked an error that names `drive`, and boom opens no store of that drive
 
 ### Requirement: No tool does what only a person may do
 
