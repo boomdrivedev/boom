@@ -358,7 +358,7 @@ impl Place {
     }
 
     /// The store's state database and the files SQLite keeps beside it.
-    fn state_files(&self) -> Vec<PathBuf> {
+    pub fn state_files(&self) -> Vec<PathBuf> {
         std::fs::read_dir(self.store_folder())
             .unwrap()
             .map(|entry| entry.unwrap().path())

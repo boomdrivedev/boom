@@ -378,6 +378,19 @@ pub async fn serve(
     idle: Duration,
     stop: CancellationToken,
 ) -> Result<(), Failure> {
+    serve_while(host, listener, idle, stop, Host::waits_to_sync).await
+}
+
+/// Serves `host` as [`serve`] does, with `waits` telling whether one of
+/// its stores holds an event that waits to sync: the seam where a test
+/// stands in for the object that takes the event.
+pub async fn serve_while(
+    host: Host,
+    listener: UnixListener,
+    idle: Duration,
+    stop: CancellationToken,
+    waits: impl Fn(&Host) -> bool,
+) -> Result<(), Failure> {
     let host = Arc::new(tokio::sync::Mutex::new(host));
     let asked: Asked = Arc::new(std::sync::Mutex::new(tokio::time::Instant::now()));
     let ended = stop.child_token();
@@ -393,7 +406,7 @@ pub async fn serve(
             }
             _ = look.tick() => {
                 let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
-                if since >= idle && !host.lock().await.waits_to_sync() {
+                if since >= idle && !waits(&*host.lock().await) {
                     break;
                 }
             }
@@ -715,6 +728,12 @@ fn lock_is_free(folder: &Path) -> bool {
 pub fn start_process(folder: &Path) -> Result<(), Failure> {
     let program = std::env::current_exe()
         .map_err(|error| Failure::not_run(format!("boom cannot name its own program: {error}")))?;
+    start_process_of(&program, folder)
+}
+
+/// Starts `boom host --store <folder>` as its own process, from the
+/// program `program`, and returns once it answers.
+pub fn start_process_of(program: &Path, folder: &Path) -> Result<(), Failure> {
     std::process::Command::new(program)
         .arg("host")
         .arg("--store")

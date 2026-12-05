@@ -275,12 +275,46 @@ fn two_proposals_at_once_through_boom_host() {
 fn a_read_with_no_boom_host() {
     let place = Place::new();
     place.made();
-    place.proposed("money-has-currency", "Every amount names its currency.");
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
     let shown = place.run(&["show", "money-has-currency", "--json"]);
     assert_eq!(shown.code, 0, "{shown:?}");
+    let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
+    assert_eq!(shown["claim"], "money-has-currency", "{shown}");
+    assert_eq!(shown["versions"][0]["version"], version.as_str(), "{shown}");
     assert!(!place.store.join(host::SOCKET).exists());
     assert!(host::Client::connect(&place.store).is_none());
     assert!(!held(&place), "the store is free when the command exits");
+}
+
+/// boom-host, "A read with no boom host", on a drive that a `host.toml`
+/// names: the read starts no `boom host`, and opens the store alone with
+/// no backend, so it opens no connection to the drive's object.
+#[test]
+fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
+    let mut place = Place::new();
+    attached(&mut place, &["d-1"]);
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    host::Client::connect(&place.store)
+        .expect("boom host runs")
+        .end(&place.store);
+    assert!(host::Client::connect(&place.store).is_none());
+    let log = place.run(&["log", "--json", "--drive", "d-1"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let log: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
+    assert_eq!(log["entries"][0]["act"], "registered", "{log}");
+    assert!(
+        host::Client::connect(&place.store).is_none(),
+        "a read starts none"
+    );
+    let location = boom::store::Location::new(&place.store, "d-1");
+    let store = boom::store::Store::open(&location).unwrap();
+    assert_eq!(
+        store.backend(),
+        Some(weir_resident::sync::Backend::None),
+        "a command alone opens the store with no backend"
+    );
 }
 
 /// boom-host, "A store held past the limit".
@@ -349,7 +383,11 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    let mut client = host::Client::connect(&place.store).expect("boom host runs");
+    // `boom init` started one; it ends, so the proposal finds none.
+    host::Client::connect(&place.store)
+        .expect("boom host runs")
+        .end(&place.store);
+    assert!(host::Client::connect(&place.store).is_none());
     let proposed = place.run(&[
         "propose",
         "invariant",
@@ -361,6 +399,7 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
         "d-1",
     ]);
     assert_eq!(proposed.code, 0, "{proposed:?}");
+    let mut client = host::Client::connect(&place.store).expect("the proposal started boom host");
     let (rows, _) = client
         .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
         .unwrap();
@@ -486,6 +525,48 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
     });
 }
 
+/// boom-host, "Events that wait to sync": once the object takes the
+/// event, boom host ends at its next look. The object here is the test,
+/// which says when the event is taken.
+#[test]
+fn boom_host_ends_once_the_event_syncs() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        let accounts_folder = kit.state().join("accounts");
+        attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
+        let tasks = kit.tasks();
+        let mut host = Host::new(
+            &folder,
+            Some(accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        host.commit("d-1", 0, vec![proposal("a-claim")])
+            .await
+            .unwrap();
+        assert!(host.waits_to_sync());
+        let taken = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let synced = taken.clone();
+        let listener = host::bind(&folder).unwrap();
+        let stop = tasks.token().child_token();
+        let served = tokio::spawn(host::serve_while(
+            host,
+            listener,
+            host::IDLE,
+            stop,
+            move |host: &Host| {
+                host.waits_to_sync() && !synced.load(std::sync::atomic::Ordering::SeqCst)
+            },
+        ));
+        tokio::time::sleep(host::IDLE * 2).await;
+        assert!(!served.is_finished(), "it ended while the event waits");
+        taken.store(true, std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        assert!(served.is_finished(), "it runs on once the event synced");
+        served.await.unwrap().unwrap();
+    });
+}
+
 /// boom-host: it ends on `end`.
 #[test]
 fn boom_host_ends_on_end() {
@@ -543,4 +624,148 @@ fn boom_host_refuses_an_event_that_breaks_its_schema() {
     drop(client);
     drop(serving);
     assert_eq!(place.rows(), rows);
+}
+
+/// A `boom host` of the place's folder that answers each read from the
+/// store's tables and each commit with `moved`, as where other writers
+/// move the store under each commit; it counts the commits asked, and
+/// serves each connection on its own thread until an `end` comes.
+fn moving_host(place: &Place) -> (std::thread::JoinHandle<usize>, std::path::PathBuf) {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let state = place
+        .state_files()
+        .into_iter()
+        .find(|path| path.extension().is_some_and(|ext| ext == "db"))
+        .unwrap();
+    let socket = place.store.join(host::SOCKET);
+    let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let thread = std::thread::spawn(move || {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let ended = Arc::new(AtomicBool::new(false));
+        let mut serving = Vec::new();
+        while !ended.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    stream.set_nonblocking(false).unwrap();
+                    let (state, commits, ended) = (state.clone(), commits.clone(), ended.clone());
+                    serving.push(std::thread::spawn(move || {
+                        moving_connection(&state, stream, &commits, &ended);
+                    }));
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(5)),
+            }
+        }
+        for thread in serving {
+            let _ = thread.join();
+        }
+        commits.load(Ordering::SeqCst)
+    });
+    (thread, socket)
+}
+
+/// One connection of [`moving_host`].
+fn moving_connection(
+    state: &Path,
+    stream: std::os::unix::net::UnixStream,
+    commits: &std::sync::atomic::AtomicUsize,
+    ended: &std::sync::atomic::AtomicBool,
+) {
+    use std::io::{BufRead, BufReader, Write};
+    use std::sync::atomic::Ordering;
+    let conn =
+        rusqlite::Connection::open_with_flags(state, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+    let last: u64 = conn
+        .query_row("SELECT coalesce(max(seq), 0) FROM judgments", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    for line in BufReader::new(stream).lines() {
+        let Ok(line) = line else { return };
+        let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
+        let answer = match ask["ask"].as_str().unwrap() {
+            "hello" => serde_json::json!({"answer": "hello", "version": host::VERSION}),
+            "read" => {
+                let binds: Vec<rusqlite::types::Value> = ask["binds"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|bind| {
+                        let bind: boom::db::SqlValue =
+                            serde_json::from_value(bind.clone()).unwrap();
+                        boom::db::to_sql(&bind)
+                    })
+                    .collect();
+                let mut statement = conn.prepare(ask["sql"].as_str().unwrap()).unwrap();
+                let columns = statement.column_count();
+                let rows: Vec<serde_json::Value> = statement
+                    .query_map(rusqlite::params_from_iter(binds), |row| {
+                        (0..columns)
+                            .map(|at| {
+                                use rusqlite::types::ValueRef;
+                                Ok(match row.get_ref(at)? {
+                                    ValueRef::Null => serde_json::Value::Null,
+                                    ValueRef::Integer(n) => n.into(),
+                                    ValueRef::Real(r) => r.into(),
+                                    ValueRef::Text(t) => String::from_utf8_lossy(t).into(),
+                                    ValueRef::Blob(b) => b
+                                        .iter()
+                                        .map(|byte| serde_json::Value::from(*byte))
+                                        .collect(),
+                                })
+                            })
+                            .collect::<rusqlite::Result<Vec<_>>>()
+                            .map(serde_json::Value::Array)
+                    })
+                    .unwrap()
+                    .collect::<rusqlite::Result<_>>()
+                    .unwrap();
+                serde_json::json!({"answer": "rows", "rows": rows, "fixed": last})
+            }
+            "commit" => {
+                commits.fetch_add(1, Ordering::SeqCst);
+                serde_json::json!({"answer": "moved", "last": last + 1})
+            }
+            _ => {
+                ended.store(true, Ordering::SeqCst);
+                serde_json::json!({"answer": "ending"})
+            }
+        };
+        if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
+            return;
+        }
+    }
+}
+
+/// boom-host, "A commit through boom host holds at the base it read":
+/// where the store moves under each commit, the command reads and judges
+/// again, up to 32 times, then exits 3 and commits nothing.
+#[test]
+fn a_store_that_moves_under_each_commit() {
+    let place = Place::new();
+    place.made();
+    let before = place.rows();
+    let (moving, socket) = moving_host(&place);
+    let outcome = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--provenance",
+        "run-1",
+    ]);
+    host::Client::connect(&place.store)
+        .unwrap()
+        .end(&place.store);
+    let commits = moving.join().unwrap();
+    let _ = std::fs::remove_file(socket);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome.stderr.contains("moved under each of 32 commits"),
+        "{outcome:?}"
+    );
+    assert_eq!(commits, 32);
+    assert_eq!(place.rows(), before);
 }

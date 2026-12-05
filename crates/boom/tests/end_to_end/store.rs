@@ -56,3 +56,30 @@ fn two_proposals_at_once_both_land() {
         assert_eq!(entry["counted"], true);
     }
 }
+
+/// boom-host, "A write to a drive of the cloud": boom starts `boom host`
+/// as its own process, the program it runs as, which answers on the
+/// folder's socket until it is asked to end.
+#[test]
+fn boom_host_started_as_its_own_process() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    boom::host::start_process_of(
+        std::path::Path::new(env!("CARGO_BIN_EXE_boom")),
+        &place.store,
+    )
+    .unwrap();
+    let mut client = boom::host::Client::connect(&place.store).expect("boom host answers");
+    client.end(&place.store);
+    assert!(boom::host::Client::connect(&place.store).is_none());
+    // The process ends and lets its folder go.
+    let since = std::time::Instant::now();
+    while boom::host::lock(&place.store).is_err() {
+        assert!(
+            since.elapsed() < std::time::Duration::from_secs(10),
+            "boom host held its folder past its end"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}

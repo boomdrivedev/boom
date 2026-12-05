@@ -601,6 +601,17 @@ impl Store {
         }
     }
 
+    /// The backend of the store where this process holds it alone: none,
+    /// for a command opens a store alone with no backend (boom-host, "A
+    /// command opens the store alone where no boom host answers"); and
+    /// nothing where `boom host` holds it.
+    pub fn backend(&self) -> Option<weir_resident::sync::Backend> {
+        match &self.access {
+            Access::Alone(alone) => Some(alone.store().backend().clone()),
+            Access::Host(_) => None,
+        }
+    }
+
     /// Where the store is.
     pub fn location(&self) -> &Location {
         &self.location
