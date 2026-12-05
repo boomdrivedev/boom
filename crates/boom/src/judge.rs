@@ -10,7 +10,8 @@
 //! that person before it, with presence (for the store's first entry,
 //! the key it registers); for an agent's, an act that is `proposed` or
 //! `withdrawn`, and a provenance; then the act's own rules. A person's
-//! note or withdrawal alone carries the person's name and no signature
+//! withdrawal alone carries the person's name and no signature, and a
+//! note of rule set 0 or 1; from rule set 2 a note is signed
 //! (narrative-notes; claim-versions).
 //!
 //! An entry is judged by the rules it was written under, never by a rule
@@ -1001,16 +1002,19 @@ fn check_person(
     proof: Proof<'_>,
 ) -> Result<(), String> {
     let unsigned = match &entry.act {
-        Act::Noted { .. } => Some("a note"),
+        Act::Noted { .. } if entry.rules < READS => Some("a note"),
+        Act::Noted { .. } if matches!(proof, Proof::Unsigned) => {
+            return Err("a note is signed by the person's key".to_owned());
+        }
         Act::Withdrawn { .. } => Some("a withdrawal"),
         Act::Other { .. } => Some("another tool's entry"),
         _ => None,
     };
     if let Some(act) = unsigned {
-        // A note or a withdrawal binds nothing: it is the person's name
-        // and no signature (narrative-notes, "Only a note or a withdrawal
-        // counts with no signature"). So is another tool's entry of a
-        // person (lineage).
+        // A withdrawal binds nothing: it is the person's name and no
+        // signature, as a note of rule set 0 or 1 is (narrative-notes,
+        // "Only a withdrawal counts with no signature"). So is another
+        // tool's entry of a person (lineage).
         if !state.persons.contains_key(name) {
             return Err(format!("no person {name} is registered"));
         }

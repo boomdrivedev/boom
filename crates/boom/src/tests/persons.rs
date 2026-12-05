@@ -554,6 +554,34 @@ fn a_note_with_no_signature() {
         .unwrap()
         .to_owned();
     let signatures = place.keys.signatures();
+    place.refused(
+        &[
+            "note",
+            &format!("boom-end-to-end@{version}"),
+            "--paragraph",
+            "2",
+            "Say what a claim is.",
+        ],
+        "a note is signed by the person's key",
+    );
+    assert_eq!(place.keys.signatures(), signatures, "no key signed");
+}
+
+#[test]
+fn a_note_signed() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let version = place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        support::NARRATIVE,
+        &[],
+    )["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let signatures = place.keys.signatures();
     let outcome = place.run(&[
         "note",
         &format!("boom-end-to-end@{version}"),
@@ -562,9 +590,46 @@ fn a_note_with_no_signature() {
         "Say what a claim is.",
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(place.keys.signatures(), signatures, "no key signed");
+    assert_eq!(
+        place.keys.signatures(),
+        signatures + 1,
+        "chuck's key signed"
+    );
     let last = place.log().last().unwrap().clone();
     assert_eq!(last["act"], "noted");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    assert!(last["signature"].is_string(), "{last}");
+    assert_eq!(last["counted"], true);
+}
+
+#[test]
+fn a_withdrawal_with_no_signature() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let version = place.json(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        MONEY,
+        "--key",
+        &chuck,
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let signatures = place.keys.signatures();
+    let outcome = place.run(&[
+        "withdraw",
+        &format!("money-has-currency@{version}"),
+        "--reason",
+        "a duplicate",
+        "--person",
+        "chuck",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(place.keys.signatures(), signatures, "no key signed");
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["act"], "withdrawn");
     assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
     assert_eq!(last["signature"], serde_json::Value::Null);
     assert_eq!(last["counted"], true);

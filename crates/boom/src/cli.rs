@@ -248,7 +248,7 @@ enum Command {
         cause: Option<String>,
     },
     /// Write a person's note on one paragraph of a version of a
-    /// narrative: an entry with the person's name and no signature.
+    /// narrative: an entry of the person's, signed by their key.
     Note {
         /// The version, `<name>@<version>`.
         target: String,
@@ -261,8 +261,9 @@ enum Command {
         /// registers.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
-        /// Refused: a note carries the person's name and no signature.
-        #[arg(long, hide = true)]
+        /// The person's key, which signs the note; by default the key of
+        /// Boom's settings.
+        #[arg(long, value_name = "PATH")]
         key: Option<PathBuf>,
         /// Refused: only a person writes a note.
         #[arg(long, hide = true, value_name = "TEXT")]
@@ -1158,17 +1159,26 @@ fn execute(
             key,
             provenance,
         } => {
-            if key.is_some() {
-                return Err(Failure::refused(
-                    "a note carries the person's name and no signature: boom note takes no --key",
-                ));
-            }
             if provenance.is_some() {
                 return Err(Failure::refused(
                     "only a person writes a note: boom note takes no --provenance",
                 ));
             }
-            note(&path?, &target, paragraph, &words, person.as_deref(), env)
+            let Some(key) = person_key(key.as_deref(), env)? else {
+                return Err(Failure::refused(
+                    "a note is signed by the person's key: name it with --key <key>, or as key in Boom's settings",
+                ));
+            };
+            let signer = keys.signer(&key)?;
+            note(
+                &path?,
+                &target,
+                paragraph,
+                &words,
+                person.as_deref(),
+                signer.as_ref(),
+                env,
+            )
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Accept {
@@ -1426,27 +1436,9 @@ fn read_now(store: &mut Store, state: &mut State, entry: &mut Entry) -> Result<(
         return Ok(());
     }
     let read = store.reading(person)?;
-    held_to(state, person, &read);
+    store::held_to(state, person, &read);
     entry.read = Some(read);
     Ok(())
-}
-
-/// Gives `state` what `read`, the read of `person`'s act, is held to:
-/// the tree's head that it names, `person`'s last signed act, and the
-/// number its entry takes.
-fn held_to(state: &mut State, person: &str, read: &crate::entry::Read) {
-    state
-        .heads
-        .insert(read.read_up_to.number, read.read_up_to.head.clone());
-    match &read.signers_last_act {
-        Some(act) => {
-            state.signed_last.insert(person.to_owned(), act.clone());
-        }
-        None => {
-            state.signed_last.remove(person);
-        }
-    }
-    state.next = read.read_up_to.number + 1;
 }
 
 /// The person the store registers `signer`'s key to.
@@ -1574,7 +1566,7 @@ fn init(
         },
         signers_last_act: None,
     };
-    held_to(&mut empty, person, &read);
+    store::held_to(&mut empty, person, &read);
     entry.read = Some(read);
     let signed = entry.signed_part();
     if let Verdict::Refused(why) =
@@ -2485,19 +2477,21 @@ fn plan_word_warnings(json: &Value) -> String {
 }
 
 /// `boom note`: a person's note on one paragraph of a version of a
-/// narrative, with the person's name and no signature (narrative-notes).
+/// narrative, signed by the person's key (narrative-notes).
 fn note(
     path: &Location,
     target: &str,
     paragraph: u64,
     words: &str,
     person: Option<&str>,
+    signer: &dyn Signer,
     env: &Env,
 ) -> Result<Answer, Failure> {
     let (name, version) = version_target("note", target)?;
     let mut store = Store::open(path)?;
-    let written =
-        crate::page::write_note(&mut store, name, version, paragraph, words, person, env)?;
+    let written = crate::page::write_note(
+        &mut store, name, version, paragraph, words, person, signer, env,
+    )?;
     let mut lines = format!(
         "note {} on paragraph {paragraph} of {name}@{version}, by {}, by entry {}\n",
         written.note, written.person, written.entry
@@ -2723,7 +2717,7 @@ fn accept_versions(
     let mut state = store.state_for(&scope)?;
     let person = person_of(&state, signer.as_ref(), key)?;
     let read = store.reading(&person)?;
-    held_to(&mut state, &person, &read);
+    store::held_to(&mut state, &person, &read);
     let state = state;
     let now = env.clock.now();
     let one = |name: &str, version: &str| Entry {

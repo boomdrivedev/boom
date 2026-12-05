@@ -461,6 +461,7 @@ const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 /// The server of `boom page <args>` on the place's store.
 struct Served {
     server: boom::page::Server,
+    keys: support::SoftKeys,
     url: String,
     port: u16,
     token: String,
@@ -490,6 +491,7 @@ fn served(place: &Place, args: &[&str]) -> Served {
         .server(PORT, format!("/{TOKEN}"));
     Served {
         url: format!("http://127.0.0.1:{PORT}{}", server.first()),
+        keys: place.keys.clone(),
         server,
         port: PORT,
         token: TOKEN.to_owned(),
@@ -525,7 +527,9 @@ impl Served {
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
             .collect();
-        let reply = self.server.answer(method, path, &headers, body.as_bytes());
+        let reply = self
+            .server
+            .answer(method, path, &headers, body.as_bytes(), &self.keys);
         let bytes = reply.body.to_vec();
         Response {
             status: reply.status,
@@ -710,6 +714,7 @@ fn no_file_written() {
 fn a_note_sent() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let target = format!("{NAME}@{v1}");
     let origin = format!("http://{}", page.host());
@@ -725,7 +730,32 @@ fn a_note_sent() {
     let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["paragraph"], 3);
     assert_eq!(signed["words"], DRIVE);
+    // Signed by chuck's key, the key of Boom's settings.
+    boom::sign::verify(
+        &place
+            .keys
+            .public_key(std::path::Path::new(&place.key_of("chuck"))),
+        last["signed"].as_str().unwrap().as_bytes(),
+        last["signature"].as_str().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(last["counted"], true);
     assert!(paragraph(&page.page(&target).body, 3).contains(DRIVE));
+}
+
+/// narrative-page, "No key in the settings".
+#[test]
+fn no_key_in_the_settings() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    let body = page.page(NAME).body;
+    assert!(!body.contains("<form method=\"post\""), "{body}");
+    assert!(
+        body.contains("Boom&#39;s settings name the key that signs a note")
+            || body.contains("Boom's settings name the key that signs a note"),
+        "{body}"
+    );
 }
 
 #[test]
@@ -769,6 +799,7 @@ fn origin_of_the_form(policy: &str, own: &str) -> String {
 fn a_note_sent_from_the_pages_form() {
     let place = Place::new();
     one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let shown = page.page(NAME);
     let policy = shown.header("Referrer-Policy").unwrap().to_owned();
@@ -816,7 +847,8 @@ fn a_form_of_another_site_with_no_referrer() {
 fn two_persons_and_no_person() {
     let place = Place::new();
     let ada = place.made();
-    place.registered(&ada, "bo", 2);
+    let bo = place.registered(&ada, "bo", 2);
+    place.settings_key(&bo);
     place.narrative(NAME, TITLE, NARRATIVE, &[]);
     let page = served(&place, &[NAME]);
     let body = page.page(NAME).body;

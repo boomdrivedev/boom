@@ -235,7 +235,17 @@ fn a_note_answered_as_json() {
         .unwrap()
         .to_owned();
     let target = format!("boom-end-to-end@{version}");
-    let outcome = place.run(&["note", &target, "--paragraph", "1", "A word.", "--json"]);
+    let key = place.key_of("chuck");
+    let outcome = place.run(&[
+        "note",
+        &target,
+        "--paragraph",
+        "1",
+        "A word.",
+        "--key",
+        &key,
+        "--json",
+    ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();

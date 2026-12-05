@@ -81,6 +81,7 @@ impl SoftKey {
 /// Keys made in software, each at a path in a test's folder with its
 /// public half beside it, `<path>.pub`, counting the signatures they
 /// make.
+#[derive(Clone)]
 pub struct SoftKeys {
     dir: PathBuf,
     keys: RefCell<HashMap<PathBuf, SoftKey>>,
@@ -859,9 +860,44 @@ impl Place {
     }
 
     /// A note on paragraph `paragraph` of `target`, by the one person of
-    /// the store, giving its answer.
+    /// the store, signed by their key, giving its answer.
     pub fn noted(&self, target: &str, paragraph: u64, words: &str) -> serde_json::Value {
         let paragraph = paragraph.to_string();
-        self.json(&["note", target, "--paragraph", &paragraph, words])
+        let persons: Vec<String> = self
+            .log()
+            .iter()
+            .filter(|entry| entry["act"] == "registered")
+            .map(|entry| {
+                let signed: serde_json::Value =
+                    serde_json::from_str(entry["signed"].as_str().unwrap()).unwrap();
+                signed["person"].as_str().unwrap().to_owned()
+            })
+            .collect();
+        let key = self.key_of(&persons[0]);
+        self.json(&[
+            "note",
+            target,
+            "--paragraph",
+            &paragraph,
+            words,
+            "--key",
+            &key,
+        ])
+    }
+
+    /// The path of the key of `person`, as `key` made it, as an argument.
+    pub fn key_of(&self, person: &str) -> String {
+        path_arg(&self.dir.path().join("keys").join(person))
+    }
+
+    /// Writes Boom's settings, naming `key` as the person's key.
+    pub fn settings_key(&self, key: &str) {
+        let folder = self.env.xdg_config_home.as_ref().unwrap().join("boom");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("config.toml"),
+            format!("[key]\npath = \"{key}\"\n"),
+        )
+        .unwrap();
     }
 }

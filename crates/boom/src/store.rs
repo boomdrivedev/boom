@@ -2060,6 +2060,24 @@ pub fn last_signed(db: &dyn Db, person: &str) -> Result<Option<String>, Failure>
     .transpose()
 }
 
+/// Gives `state` what `read`, the read of `person`'s act, is held to:
+/// the tree's head that it names, `person`'s last signed act, and the
+/// number its entry takes.
+pub fn held_to(state: &mut State, person: &str, read: &entry::Read) {
+    state
+        .heads
+        .insert(read.read_up_to.number, read.read_up_to.head.clone());
+    match &read.signers_last_act {
+        Some(act) => {
+            state.signed_last.insert(person.to_owned(), act.clone());
+        }
+        None => {
+            state.signed_last.remove(person);
+        }
+    }
+    state.next = read.read_up_to.number + 1;
+}
+
 /// What a signed act of `person` names of the log now: the log's last
 /// event and the tree's head there, and `person`'s last signed act.
 pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {

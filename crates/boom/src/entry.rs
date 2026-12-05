@@ -159,8 +159,8 @@ pub enum Act {
         /// Why.
         reason: String,
     },
-    /// A person's note on one paragraph of a version of a narrative: an
-    /// entry with the person's name and no signature (narrative-notes).
+    /// A person's note on one paragraph of a version of a narrative,
+    /// signed by the person's key from rule set 2 (narrative-notes).
     Noted {
         /// The narrative's name.
         name: String,

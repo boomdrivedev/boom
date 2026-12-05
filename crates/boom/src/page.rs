@@ -129,8 +129,9 @@ fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
 }
 
 /// Writes a person's note on paragraph `paragraph` of `name@version`, the
-/// entry that `boom note` and the page append: the person's name and no
-/// signature (narrative-notes).
+/// entry that `boom note` and the page append, signed by `signer`, the
+/// person's key, with the person present (narrative-notes).
+#[allow(clippy::too_many_arguments)]
 pub fn write_note(
     store: &mut Store,
     name: &str,
@@ -138,10 +139,13 @@ pub fn write_note(
     paragraph: u64,
     words: &str,
     person: Option<&str>,
+    signer: &dyn crate::sign::Signer,
     env: &Env,
 ) -> Result<Written, Failure> {
-    let state = store.state_for(&Scope::names([name]))?;
+    let mut state = store.state_for(&Scope::names([name]))?;
     let person = person_of(&state, person)?;
+    let read = store.reading(&person)?;
+    store::held_to(&mut state, &person, &read);
     let Some(claim) = state.holding(name, version) else {
         return Err(Failure::refused(if state.named(name).is_empty() {
             format!("no claim has the name {name}")
@@ -186,7 +190,7 @@ pub fn write_note(
     let entry = Entry {
         at: env.clock.now(),
         rules: crate::judge::RULES,
-        read: None,
+        read: Some(read),
         actor: Actor::Person(person.clone()),
         act: Act::Noted {
             name: name.to_owned(),
@@ -204,7 +208,12 @@ pub fn write_note(
         fingerprint: fingerprint.clone(),
         entry: 0,
     };
-    match judge::judge(&state, &entry, &signed, Proof::Unsigned) {
+    match judge::judge(
+        &state,
+        &entry,
+        &signed,
+        Proof::ToBeSigned(signer.public_key()),
+    ) {
         Verdict::Counts => {}
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => {
@@ -214,7 +223,8 @@ pub fn write_note(
             })
         }
     }
-    let (appended, _) = store.append(&signed, None, &[])?;
+    let signature = signer.sign(signed.as_bytes())?;
+    let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
         entry: appended.seq(),
         ..written
@@ -222,6 +232,33 @@ pub fn write_note(
 }
 
 // The HTML
+
+/// Why the page gives no form where Boom's settings name no key.
+const NO_KEY: &str =
+    "Boom's settings name the key that signs a note: set key in them to the person's security key";
+
+/// Whether the key of Boom's settings signs the notes of the page's
+/// person: the store registers it to them.
+fn signs(context: &Context) -> bool {
+    matches!(
+        (&context.signing, &context.person),
+        (Signing::Settings { person: keyed }, Some(person)) if keyed == person
+    )
+}
+
+/// Why the page gives no form to its person: Boom's settings name no key
+/// that the store registers, or one of another person's.
+fn no_key_words(context: &Context) -> String {
+    match (&context.signing, &context.person) {
+        (Signing::Settings { person: keyed }, Some(person)) if keyed != person => format!(
+            "The key of Boom's settings is {keyed}'s, and a note of {person} is signed by {person}'s key"
+        ),
+        _ => match &context.settings {
+            Some(file) => format!("{NO_KEY}, {}", file.display()),
+            None => NO_KEY.to_owned(),
+        },
+    }
+}
 
 /// Where the page's paths start and who writes its notes.
 #[derive(Debug, Clone, Default)]
@@ -694,6 +731,12 @@ pub fn narrative_page(
             "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>",
             escape(name)
         );
+    } else if !signs(context) {
+        let _ = writeln!(
+            main,
+            "<p class=\"hint\">{}</p>",
+            escape(&no_key_words(context))
+        );
     }
 
     // Each included claim, after the first paragraph that names it.
@@ -726,7 +769,7 @@ pub fn narrative_page(
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
             html_of(&paragraph.events)
         );
-        if let Some(person) = &context.person {
+        if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
             let _ = write!(
                 main,
                 "<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
@@ -1609,6 +1652,7 @@ impl Server {
         url: &str,
         headers: &[(String, String)],
         body: &[u8],
+        keys: &dyn crate::sign::Keys,
     ) -> Reply {
         let base = &self.context.base;
         let path = url.split(['?', '#']).next().unwrap_or_default();
@@ -1695,7 +1739,7 @@ impl Server {
                 let Some(target) = target.strip_suffix("/note") else {
                     return Reply::words(404, "Not found.");
                 };
-                self.note(target, body)
+                self.note(target, body, keys)
             }
             _ => Reply::words(404, "Not found."),
         }
@@ -1725,12 +1769,25 @@ impl Server {
         }
     }
 
-    fn note(&self, target: &str, body: &[u8]) -> Reply {
+    fn note(&self, target: &str, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
         let Some(person) = self.context.person.as_deref() else {
             return Reply::words(
                 403,
                 "boom knows no person of this page: start it with --person <name>",
             );
+        };
+        // The key of Boom's settings signs the note, the person present
+        // (narrative-page, "A note written on the page").
+        let key = match settings::key(&self.env) {
+            Ok(Some(key)) => key,
+            Ok(None) => return Reply::words(403, NO_KEY),
+            Err(Failure::Refused(why) | Failure::NotRun(why)) => return Reply::words(403, &why),
+        };
+        let signer = match keys.signer(&key) {
+            Ok(signer) => signer,
+            Err(Failure::Refused(why) | Failure::NotRun(why)) => {
+                return Reply::words(403, &format!("The note was not written: {why}"))
+            }
         };
         let Some((name, version)) = target.split_once('@') else {
             return Reply::words(404, "A note is on a version, <name>@<version>.");
@@ -1754,6 +1811,7 @@ impl Server {
                 paragraph,
                 words,
                 Some(person),
+                signer.as_ref(),
                 &self.env,
             )
         });
@@ -1873,7 +1931,13 @@ pub fn serve(path: &crate::store::Location, options: &Options, env: &Env) -> Res
                 .take(LARGEST_FORM)
                 .read_to_end(&mut body);
         }
-        let reply = served.answer(&method, &url, &fields, &body);
+        let reply = served.answer(
+            &method,
+            &url,
+            &fields,
+            &body,
+            &crate::sign::SshKeygen::default(),
+        );
         let length = reply.body.len();
         let mut response = tiny_http::Response::new(
             tiny_http::StatusCode(reply.status),
