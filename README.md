@@ -19,11 +19,21 @@ claims that hold.
 
 ## What it does
 
-- **One store on the machine.** A store is one SQLite file,
-  `boom/boom.sqlite` under `$XDG_DATA_HOME` unless `--store` names
-  another. Its log holds the truth: boom appends each entry and never
-  edits one, and each entry carries the hash of the one before it, so
-  boom finds an entry changed or removed.
+- **A store for each drive.** boom keeps a drive's ledger as the
+  drive's boom store, `boom_<drive>`, a LiveStore store in
+  `stores/boom_<drive>/` of the folder of boom's stores. That folder is
+  `boom/` under `$XDG_DATA_HOME`, unless `--store` names another. The
+  drive is the one `--drive <id>` names, else the one `BOOM_DRIVE` names,
+  which a launcher such as flume sets, else `local`. Each entry is an
+  event of the store. The event holds the entry's signed part exactly as
+  boom wrote it, its signature, and the blobs that it names first. boom
+  never changes or removes an event.
+- **A hash tree proves the log.** Each event is a leaf of the hash tree
+  of Certificate Transparency, in the log's order, and the store keeps
+  the tree with each event. No entry carries the hash of another, so a
+  signature holds wherever the entry is ordered. `boom log --json` gives
+  each entry's leaf, and `boom verify` finds an event that was changed
+  or removed.
 - **Claims by name, versions by fingerprint.** A claim, an invariant, a
   decision or an assumption, keeps its name for life and gains a
   version for each change, named by the fingerprint of its words. An
@@ -131,12 +141,39 @@ claims that hold.
   by those rules alone. A rule that a later release adds holds only for
   the entries after it, so it never voids an entry or a signature that
   came before it. An entry that names no rule set is of rule set 0.
-- **Views kept in step with the log.** Each write updates the views in
-  the same transaction. A command checks the log's last entry against
-  the views, applies any entries after them, and answers from the
-  views. It reads no older entry, so it does not slow down as the log
-  grows. `boom verify` checks the whole chain, replays the whole log,
-  and builds the views again, naming any view that differed.
+- **The views are the store's tables.** LiveStore's materializers make
+  each table from the store's events, in the transaction that stores
+  each event, and boom's judge judges each event as it is made. The
+  design book, the words that a search reads, and the versions that
+  wait on a person are tables too. A command answers from the tables and
+  reads no event of the log, so it does not slow down as the log grows.
+  `boom verify` checks each leaf against the store's tree, replays the
+  whole log, and builds the tables again, naming each table that
+  differed.
+- **A signed act names what it read.** Each act that a person signs
+  names `read_up_to`: the number of the newest event that the store had
+  fixed when the person signed, and the tree's head there. It names
+  `signers_last_act` too: the act hash of the person's last signed act,
+  or null for the first. An act whose links do not hold counts for
+  nothing, so a signed act that was dropped is found.
+- **boom host, boom's resident.** One `boom host` on a host leads boom's
+  store of each drive that a command asks of it. It syncs each store
+  whose drive a `host.toml` of flume's accounts names with the drive's
+  object in the cloud. A command asks it first, on `host.sock` in the
+  folder of boom's stores, and reads and commits through it. Where none
+  answers, a command opens the store alone, with no backend, for its own
+  length, and waits up to 30 seconds while another command holds it. A
+  write to a drive that a `host.toml` names starts `boom host`, so its
+  events sync. A read starts none. `boom host` ends once no command has
+  asked for ten minutes and no event waits to sync.
+- **An old ledger moves once.** boom kept its ledger in one SQLite file
+  before, `boom/boom.sqlite`. `boom import ledger <file>` moves it whole
+  into the drive's store: each entry in order, at its number, with its
+  signed part, its signature and the blobs it names. It checks the
+  file's chain first, and judges each entry as the store will, and
+  refuses where one would count differently. The file stays as it was.
+  A command on a store that holds no entry names this command where the
+  file lies beside it.
 - **A version binds repositories, contexts, or the whole system.** A
   proposal names the repositories its version binds with
   `--repository`, the contexts with `--context`, or the whole system
@@ -236,8 +273,10 @@ claims that hold.
   number, each included claim after the first paragraph that names it,
   and each note at its paragraph. A person writes a note on a paragraph
   in the page, or with `boom note <name>@<version> --paragraph <n>
-  "<words>"`. A note is an entry of the log with the person's name and
-  no signature, because a note binds nothing. boom computes the page
+  "<words>"`. A note is an act of the person's, signed by their key: the
+  one `--key` names, else the key of Boom's settings. The page signs the
+  note of its form with the key of Boom's settings, and gives no form
+  where they name none of the person's. boom computes the page
   from the log for each request, and no file holds it. The page loads
   nothing from another host. A `mermaid` code block in a body shows as a
   picture, drawn by Mermaid's script, which boom holds in its binary and
@@ -402,7 +441,7 @@ boom keeps the contexts that a session got in
 `~/.local/state/boom/sessions/<session_id>/`, outside each repository
 and outside the store. A session that Claude Code clears or compacts
 gets the rules again. A session start deletes each record that no hook
-changed in 30 days. The hooks read the store and write nothing into it.
+changed in 30 days. The hooks read the store and commit nothing to it.
 
 A session anywhere else, or in a repository whose delivery at session
 start is off, hears nothing, and the terms are still checked. A
@@ -420,10 +459,11 @@ session and `propose` attaches a first version to it:
 { "mcpServers": { "boom": { "command": "boom", "args": ["mcp"] } } }
 ```
 
-Each tool runs on the store `boom mcp` starts with, and no call names
-another. Where the harness's environment differs from the person's
-terminal, its `$XDG_DATA_HOME` or `HOME` naming another store, the
-`.mcp.json` names the store: `"args": ["mcp", "--store", "<path>"]`.
+Each tool runs on the store and the drive that `boom mcp` starts with,
+and no call names another. Where the harness's environment differs from
+the person's terminal, its `$XDG_DATA_HOME` or `HOME` naming another
+folder, the `.mcp.json` names the folder of boom's stores: `"args":
+["mcp", "--store", "<folder>"]`.
 
 Each command answers in words, or with `--json` as one JSON object
 that names its format. It exits 0 when it answers, 2 when it refuses
