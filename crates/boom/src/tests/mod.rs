@@ -39,6 +39,7 @@ mod store;
 mod supersede;
 mod tables;
 mod terms;
+mod tree;
 mod verify;
 mod views;
 mod withdraw;
