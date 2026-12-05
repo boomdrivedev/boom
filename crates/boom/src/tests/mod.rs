@@ -37,6 +37,7 @@ mod search;
 mod signatures;
 mod store;
 mod supersede;
+mod tables;
 mod terms;
 mod verify;
 mod views;
