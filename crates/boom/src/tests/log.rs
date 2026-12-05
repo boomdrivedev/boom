@@ -131,6 +131,21 @@ fn each_entry_has_an_act_hash_and_no_two_the_same() {
 }
 
 #[test]
+fn an_entry_of_rule_set_0_gives_the_hash_of_its_signed_part() {
+    let place = Place::new();
+    place.made();
+    let entry = boom::entry::Entry {
+        rules: 0,
+        ..support::accept_entry("ada", "money-has-currency", "000000000000")
+    };
+    let signed = place.append_by_hand(&entry, None);
+    assert!(!signed.contains("\"rules\""), "{signed}");
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["rules"], 0);
+    assert_eq!(logged["act_hash"], boom::sha256_hex(signed.as_bytes()));
+}
+
+#[test]
 fn the_act_hash_leaves_out_the_place_and_the_leaf_does_not() {
     let first = Place::new();
     first.made();
