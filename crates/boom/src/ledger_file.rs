@@ -89,8 +89,11 @@ fn open_to_read(path: &Path) -> Result<Connection, Failure> {
     )?)
 }
 
+/// A file's blobs, each by its fingerprint.
+type Blobs = BTreeMap<String, Vec<u8>>;
+
 /// The file's entries in order, and its blobs by fingerprint.
-fn read(conn: &Connection, path: &Path) -> Result<(Vec<Kept>, BTreeMap<String, Vec<u8>>), Failure> {
+fn read(conn: &Connection, path: &Path) -> Result<(Vec<Kept>, Blobs), Failure> {
     let unread = |error: rusqlite::Error| {
         Failure::not_run(format!(
             "{} is not a ledger file of boom: {error}",

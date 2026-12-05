@@ -40,3 +40,7 @@
 
 - [x] 8.1 `boom --help` lists `host` and `import ledger`, each command takes `--store <folder>` and each but `host` `--drive <id>`; `boom mcp` names `host` and `import ledger` absent and refuses a call that names `drive`; `tests::command_line` and `tests::mcp` prove the scenarios of command-line's "The commands" and "Each command names the store's folder and its drive", and agent-tools' "Each tool is one of boom's commands" and "An argument a tool does not take is refused"; `devenv shell -- moon run boom:test -- tests::command_line::` and `devenv shell -- moon run boom:test -- tests::mcp::` pass
 - [x] 8.2 `README.md` and `CLAUDE.md` say, in Plain, that boom keeps a drive's ledger as the drive's boom store in `stores/boom_<drive>/` of the folder that `--store` names, how `--drive` and `BOOM_DRIVE` name the drive, what `boom host` does and when it starts, that a hash tree proves the log, that a signed act names `read_up_to` and `signers_last_act`, that a note is signed, and how `boom import ledger` moves an old ledger; `devenv shell -- moon run root:terms` passes
+
+## 9. What verify found
+
+- [x] 9.1 `binds!` gives an array of its binds and `Writes::exec` takes any that turns into a `Vec`, so a read borrows its binds as a slice; `ledger_file.rs` names the file's blobs `Blobs`; `tests::store` passes the location without a borrow; `sluice exec main -- moon run boom:lint` passes

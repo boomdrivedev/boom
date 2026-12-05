@@ -385,7 +385,7 @@ fn a_read_during_a_write_waits_for_the_store() {
         let location = &location;
         let holder = scope.spawn(move || {
             // Another command holds the store alone while it proposes.
-            let mut store = boom::store::Store::open(&location).unwrap();
+            let mut store = boom::store::Store::open(location).unwrap();
             held_tx.send(()).unwrap();
             go_rx.recv().unwrap();
             let entry = boom::entry::Entry {

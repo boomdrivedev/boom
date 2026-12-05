@@ -160,7 +160,7 @@ impl Bind for &Option<String> {
 #[macro_export]
 macro_rules! binds {
     ($($value:expr),* $(,)?) => {
-        vec![$($crate::db::Bind::bind($value)),*]
+        [$($crate::db::Bind::bind($value)),*]
     };
 }
 
@@ -172,8 +172,8 @@ pub struct Writes(pub Vec<SqlStatement>);
 
 impl Writes {
     /// Adds the statement `sql` with `binds`.
-    pub fn exec(&mut self, sql: &str, binds: Vec<SqlValue>) {
-        self.0.push(SqlStatement::new(sql, binds));
+    pub fn exec(&mut self, sql: &str, binds: impl Into<Vec<SqlValue>>) {
+        self.0.push(SqlStatement::new(sql, binds.into()));
     }
 }
 
