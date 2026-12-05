@@ -64,6 +64,25 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 - **WHEN** `boom import ledger <file> --store <folder> --json` runs on a drive whose store holds no event
 - **THEN** standard output is one JSON object whose `format` is `boom-import-ledger/1`, and boom exits 0
 
+### Requirement: One JSON object with its format
+
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major version SHALL be 2 for `propose`, `accept`, `reject`, `show`, `query`, `search` and `import`, and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+
+#### Scenario: A proposal answered as JSON
+
+- **WHEN** `boom propose ... --json` runs
+- **THEN** standard output is one JSON object whose `format` is `boom-propose/2`, and it names the claim, its version and its status
+
+#### Scenario: A refusal answered as JSON
+
+- **WHEN** `boom accept <name>@<version> --json` runs with no `--key`
+- **THEN** standard output is one JSON object whose `format` is `boom-refused/1`, with `refused.reason`, and boom exits 2
+
+#### Scenario: Not run, answered as JSON
+
+- **WHEN** `boom show <name> --json` runs where the drive's store holds no event
+- **THEN** standard output is one JSON object whose `format` is `boom-not-run/1`, with `not_run.reason` that names the store, and boom exits 3
+
 ## ADDED Requirements
 
 ### Requirement: Each command names the store's folder and its drive
