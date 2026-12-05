@@ -10,7 +10,8 @@
 //! that person before it, with presence (for the store's first entry,
 //! the key it registers); for an agent's, an act that is `proposed` or
 //! `withdrawn`, and a provenance; then the act's own rules. A person's
-//! note or withdrawal alone carries the person's name and no signature
+//! withdrawal alone carries the person's name and no signature, and a
+//! note of rule set 0 or 1; from rule set 2 a note is signed
 //! (narrative-notes; claim-versions).
 //!
 //! An entry is judged by the rules it was written under, never by a rule
@@ -31,11 +32,17 @@ use crate::{repository, sign};
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (record-log, "An entry is judged by the rules it was
 /// written under").
-pub const RULES: u32 = 1;
+pub const RULES: u32 = 2;
 
 /// The rule set from which a narrative binds one level (narratives, "A
 /// narrative binds one level").
 const ONE_LEVEL: u32 = 1;
+
+/// The rule set from which a signed act names how far its signer had
+/// read and its signer's last signed act (persons-acts, "A signed act
+/// names how far its signer had read" and "A signed act names its
+/// signer's last signed act"), and a note is signed (narrative-notes).
+pub const READS: u32 = 2;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (claim-versions, "A new draft
@@ -395,6 +402,14 @@ pub struct State {
     /// The change record and version of each counted `recorded` entry,
     /// by its act hash.
     pub recorded: BTreeMap<String, (String, String, String)>,
+    /// The number the entry being judged takes in the log.
+    pub next: u64,
+    /// The tree's head at each entry that an entry judged names in its
+    /// `read_up_to`, by the entry's number.
+    pub heads: BTreeMap<u64, String>,
+    /// The act hash of each person's last signed act, by the person's
+    /// name: the newest entry their key signed, counted or not.
+    pub signed_last: BTreeMap<String, String>,
 }
 
 impl State {
@@ -631,7 +646,12 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
         );
     }
     match &entry.actor {
-        Actor::Person(name) => check_person(state, entry, name, signed, proof)?,
+        Actor::Person(name) => {
+            check_person(state, entry, name, signed, proof)?;
+            if !matches!(proof, Proof::Unsigned) {
+                check_read(state, entry, name)?;
+            }
+        }
         Actor::Agent { provenance } => check_agent(&entry.act, provenance, proof)?,
     }
     check_links(state, entry.act.links())?;
@@ -641,6 +661,41 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
         }
     }
     check_act(state, entry)
+}
+
+/// What a signed act of rule set 2 links holds: its `read_up_to` names an
+/// event before it and the tree's head there, and its `signers_last_act`
+/// the act hash of the newest entry before it that the same person signed,
+/// or null where they signed none (persons-acts). An act of an earlier
+/// rule set names neither.
+fn check_read(state: &State, entry: &Entry, person: &str) -> Result<(), String> {
+    if entry.rules < READS {
+        return Ok(());
+    }
+    let Some(read) = &entry.read else {
+        return Err(format!(
+            "a signed act of rule set {READS} names read_up_to and signers_last_act"
+        ));
+    };
+    let number = read.read_up_to.number;
+    if number >= state.next {
+        return Err(format!(
+            "its read_up_to names entry {number}, which is not before it"
+        ));
+    }
+    if state.heads.get(&number) != Some(&read.read_up_to.head) {
+        return Err(format!(
+            "its read_up_to names entry {number} with a head that the store's tree does not give there"
+        ));
+    }
+    let last = state.signed_last.get(person);
+    if read.signers_last_act.as_ref() != last {
+        return Err(format!(
+            "its signers_last_act is not {person}'s last signed act in the log, {}",
+            last.map_or("none", String::as_str)
+        ));
+    }
+    Ok(())
 }
 
 /// Each link names a counted entry before it, by its act hash (record-log,
@@ -947,16 +1002,19 @@ fn check_person(
     proof: Proof<'_>,
 ) -> Result<(), String> {
     let unsigned = match &entry.act {
-        Act::Noted { .. } => Some("a note"),
+        Act::Noted { .. } if entry.rules < READS => Some("a note"),
+        Act::Noted { .. } if matches!(proof, Proof::Unsigned) => {
+            return Err("a note is signed by the person's key".to_owned());
+        }
         Act::Withdrawn { .. } => Some("a withdrawal"),
         Act::Other { .. } => Some("another tool's entry"),
         _ => None,
     };
     if let Some(act) = unsigned {
-        // A note or a withdrawal binds nothing: it is the person's name
-        // and no signature (narrative-notes, "Only a note or a withdrawal
-        // counts with no signature"). So is another tool's entry of a
-        // person (lineage).
+        // A withdrawal binds nothing: it is the person's name and no
+        // signature, as a note of rule set 0 or 1 is (narrative-notes,
+        // "Only a withdrawal counts with no signature"). So is another
+        // tool's entry of a person (lineage).
         if !state.persons.contains_key(name) {
             return Err(format!("no person {name} is registered"));
         }
@@ -1000,6 +1058,36 @@ fn check_person(
             })
         }
     }
+}
+
+/// The person whose key signed `entry`, where its actor is a person and
+/// `signature` verifies over `signed` by the key the store registered to
+/// them before it, or, for the store's first entry, by the key it
+/// registers: whether or not the entry counts (persons-acts, "A signed
+/// act names its signer's last signed act").
+pub fn signed_by(
+    state: &State,
+    entry: &Entry,
+    signed: &str,
+    signature: Option<&str>,
+) -> Option<String> {
+    let (Actor::Person(name), Some(signature)) = (&entry.actor, signature) else {
+        return None;
+    };
+    let key = match state.persons.get(name) {
+        Some(person) => person.key.clone(),
+        None => match &entry.act {
+            Act::Registered { person, key, owner }
+                if state.persons.is_empty() && person == name && *owner =>
+            {
+                registered_key(key).ok()?
+            }
+            _ => return None,
+        },
+    };
+    sign::verify(&key, signed.as_bytes(), signature)
+        .ok()
+        .map(|()| name.clone())
 }
 
 /// An agent's entry: unsigned, a proposal, naming its provenance.
@@ -2244,9 +2332,16 @@ pub fn step(state: &mut State, seq: u64, signed: &str, signature: Option<&str>) 
         Ok(entry) => entry,
         Err(why) => return Judgment::of(Verdict::Refused(why)),
     };
+    state.next = seq;
+    let signer = signed_by(state, &entry, signed, signature);
     let verdict = judge(state, &entry, signed, Proof::of(signature));
     if verdict == Verdict::Counts {
         apply(state, seq, signed, &entry);
+    }
+    if let Some(person) = signer {
+        state
+            .signed_last
+            .insert(person, crate::entry::act_hash(signed));
     }
     Judgment::of(verdict)
 }
@@ -2265,9 +2360,18 @@ pub fn replay<'a>(
 /// reads the body of a narrative proposed, for the notes after it.
 pub fn replay_with<'a>(
     entries: impl IntoIterator<Item = (u64, &'a str, Option<&'a str>)>,
+    counted: impl FnMut(&mut State, &Entry),
+) -> (State, Vec<(u64, Judgment)>) {
+    replay_from(State::default(), entries, counted)
+}
+
+/// Replays a log's entries as [`replay_with`] does, from `state`: where
+/// the caller gives the tree's heads that the entries of rule set 2 name.
+pub fn replay_from<'a>(
+    mut state: State,
+    entries: impl IntoIterator<Item = (u64, &'a str, Option<&'a str>)>,
     mut counted: impl FnMut(&mut State, &Entry),
 ) -> (State, Vec<(u64, Judgment)>) {
-    let mut state = State::default();
     let judgments = entries
         .into_iter()
         .map(|(seq, signed, signature)| {
@@ -2541,6 +2645,7 @@ mod tests {
             Entry {
                 at: 1,
                 rules: RULES,
+                read: None,
                 actor: Actor::Agent {
                     provenance: "run-1".to_owned(),
                 },

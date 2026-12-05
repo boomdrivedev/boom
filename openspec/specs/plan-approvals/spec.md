@@ -62,7 +62,7 @@ Boom SHALL refuse an approval that covers no claim and links no entry, a covered
 
 #### Scenario: An approval appended by hand with no signature
 
-- **WHEN** an agent appends, chained correctly, an `approved` entry with no signature
+- **WHEN** an agent commits to the store, with another program, an `approved` entry with no signature
 - **THEN** boom counts it for nothing, and `boom log --json` says that a person's act needs their signature
 
 ### Requirement: The log names an approval

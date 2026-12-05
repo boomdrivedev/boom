@@ -1,6 +1,6 @@
 //! A person's note on a paragraph of a version of a narrative: an entry
-//! with the person's name and no signature, open until a later version
-//! of the narrative answers it (narrative-notes).
+//! of the person's, signed by their key, open until a later version of
+//! the narrative answers it (narrative-notes).
 
 use super::support;
 
@@ -49,15 +49,22 @@ fn amend(place: &Place, base: &str, extra: &[&str]) -> boom::cli::Outcome {
 #[test]
 fn a_note_written() {
     let place = Place::new();
-    let (_, v1) = one_narrative(&place);
+    let (chuck, v1) = one_narrative(&place);
+    place.settings_key(&chuck);
     let target = format!("{NAME}@{v1}");
     let outcome = place.run(&["note", &target, "--paragraph", "3", DRIVE]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     let last = place.log().last().unwrap().clone();
     assert_eq!(last["act"], "noted");
     assert_eq!(last["actor"], json!({"person": "chuck"}));
-    assert_eq!(last["signature"], Value::Null);
     assert_eq!(last["counted"], true);
+    // Signed by chuck's key, the key of Boom's settings.
+    boom::sign::verify(
+        &place.keys.public_key(std::path::Path::new(&chuck)),
+        last["signed"].as_str().unwrap().as_bytes(),
+        last["signature"].as_str().unwrap(),
+    )
+    .unwrap();
     let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["name"], NAME);
     assert_eq!(signed["version"], v1);
@@ -65,14 +72,43 @@ fn a_note_written() {
     assert_eq!(signed["words"], DRIVE);
 }
 
+/// narrative-notes, "A note signed with --key": the key of `--key`
+/// signs, and Boom's settings name none.
+#[test]
+fn a_note_signed_with_key() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let target = format!("{NAME}@{v1}");
+    let outcome = place.run(&["note", &target, "--paragraph", "1", DRIVE, "--key", &chuck]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["act"], "noted");
+    assert_eq!(last["actor"], json!({"person": "chuck"}));
+    assert_eq!(last["counted"], true);
+    boom::sign::verify(
+        &place.keys.public_key(std::path::Path::new(&chuck)),
+        last["signed"].as_str().unwrap().as_bytes(),
+        last["signature"].as_str().unwrap(),
+    )
+    .unwrap();
+}
+
 #[test]
 fn two_persons_and_no_person() {
     let place = Place::new();
     let ada = place.made();
-    place.registered(&ada, "bo", 2);
+    let bo = place.registered(&ada, "bo", 2);
     let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
     place.refused(
-        &["note", &format!("{NAME}@{v1}"), "--paragraph", "1", DRIVE],
+        &[
+            "note",
+            &format!("{NAME}@{v1}"),
+            "--paragraph",
+            "1",
+            DRIVE,
+            "--key",
+            &bo,
+        ],
         "--person names the person",
     );
     let outcome = place.run(&[
@@ -83,6 +119,8 @@ fn two_persons_and_no_person() {
         DRIVE,
         "--person",
         "bo",
+        "--key",
+        &bo,
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
 }
@@ -90,7 +128,7 @@ fn two_persons_and_no_person() {
 #[test]
 fn a_person_not_registered() {
     let place = Place::new();
-    let (_, v1) = one_narrative(&place);
+    let (chuck, v1) = one_narrative(&place);
     place.refused(
         &[
             "note",
@@ -100,6 +138,8 @@ fn a_person_not_registered() {
             DRIVE,
             "--person",
             "cy",
+            "--key",
+            &chuck,
         ],
         "cy is not registered",
     );
@@ -108,7 +148,7 @@ fn a_person_not_registered() {
 #[test]
 fn a_note_on_an_invariant() {
     let place = Place::new();
-    place.made_by("chuck");
+    let chuck = place.made_by("chuck");
     let status = place.proposed(
         "status-read-from-events",
         "A record never holds its status.",
@@ -120,6 +160,8 @@ fn a_note_on_an_invariant() {
             "--paragraph",
             "1",
             DRIVE,
+            "--key",
+            &chuck,
         ],
         "a note is on a narrative",
     );
@@ -128,11 +170,19 @@ fn a_note_on_an_invariant() {
 #[test]
 fn a_paragraph_the_version_does_not_have() {
     let place = Place::new();
-    place.made_by("chuck");
+    let chuck = place.made_by("chuck");
     let body: String = (1..=12).map(|n| format!("Paragraph {n}.\n\n")).collect();
     let v1 = version(&place.narrative(NAME, TITLE, &body, &[]));
     place.refused(
-        &["note", &format!("{NAME}@{v1}"), "--paragraph", "40", DRIVE],
+        &[
+            "note",
+            &format!("{NAME}@{v1}"),
+            "--paragraph",
+            "40",
+            DRIVE,
+            "--key",
+            &chuck,
+        ],
         "has 12 paragraphs",
     );
 }
@@ -155,11 +205,7 @@ fn an_agents_note() {
         "only a person writes a note",
     );
     place.refused(
-        &["note", &target, "--paragraph", "1", DRIVE, "--key", &chuck],
-        "no signature",
-    );
-    place.refused(
-        &["note", &target, "--paragraph", "1", "  "],
+        &["note", &target, "--paragraph", "1", "  ", "--key", &chuck],
         "a note holds words",
     );
 }
@@ -185,6 +231,7 @@ fn a_note_from_an_agent() {
         &Entry {
             at: 1_763_424_500,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },
@@ -210,14 +257,101 @@ fn a_note_from_an_agent() {
     assert_eq!(place.show(NAME)["notes"], json!([]));
 }
 
+// Only a withdrawal counts with no signature (narrative-notes)
+
 #[test]
-fn a_note_on_a_paragraph_of_another_fingerprint() {
+fn an_unsigned_accept_counts_for_nothing() {
     let place = Place::new();
     let (_, v1) = one_narrative(&place);
+    place.append_by_hand(&support::accept_entry("chuck", NAME, &v1), None);
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], false);
+    assert_eq!(last["reason"], "a person's act needs their signature");
+    assert_eq!(place.status(NAME, &v1), "proposed");
+}
+
+#[test]
+fn a_signed_withdrawal_counts_for_nothing() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let version = place.json(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--key",
+        &chuck,
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     place.append_by_hand(
         &Entry {
             at: 1_763_424_500,
             rules: boom::judge::RULES,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Withdrawn {
+                versions: vec![boom::entry::Named {
+                    name: "money-has-currency".to_owned(),
+                    version: version.clone(),
+                }],
+                reason: "a duplicate".to_owned(),
+            },
+        },
+        Some(std::path::Path::new(&chuck)),
+    );
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], false, "{last}");
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
+#[test]
+fn an_unsigned_note_of_rule_set_2_counts_for_nothing() {
+    let place = Place::new();
+    let (_, v1) = one_narrative(&place);
+    let fingerprint = boom::narrative::fingerprints(NARRATIVE)[1].clone();
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_500,
+            rules: 2,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Noted {
+                name: NAME.to_owned(),
+                version: v1,
+                paragraph: 2,
+                fingerprint,
+                words: DRIVE.to_owned(),
+            },
+        },
+        None,
+    );
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], false);
+    assert_eq!(last["reason"], "a note is signed by the person's key");
+    assert_eq!(place.show(NAME)["notes"], json!([]));
+}
+
+#[test]
+fn a_note_without_a_key_is_refused() {
+    let place = Place::new();
+    let (_, v1) = one_narrative(&place);
+    place.refused(
+        &["note", &format!("{NAME}@{v1}"), "--paragraph", "3", DRIVE],
+        "a note is signed by the person's key: name it with --key",
+    );
+}
+
+#[test]
+fn a_note_on_a_paragraph_of_another_fingerprint() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_500,
+            rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Person("chuck".to_owned()),
             act: Act::Noted {
                 name: NAME.to_owned(),
@@ -227,7 +361,7 @@ fn a_note_on_a_paragraph_of_another_fingerprint() {
                 words: DRIVE.to_owned(),
             },
         },
-        None,
+        Some(std::path::Path::new(&chuck)),
     );
     let last = place.log().last().unwrap().clone();
     assert_eq!(last["counted"], false, "{last}");

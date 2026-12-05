@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "What version 1's events share: an entry's signed part as boom wrote it, its signature, and the blobs that it names first.",
+  "$defs": {
+    "signed": {
+      "description": "The entry's signed part, one JSON object as one string, exactly as boom wrote it: a signature covers these bytes. It holds no number of the log and no hash of another event.",
+      "type": "string",
+      "minLength": 1
+    },
+    "signature": {
+      "description": "The entry's armored SSH signature over its signed part, in the namespace boom, or null for an entry that a person or an agent makes with no signature.",
+      "type": ["string", "null"]
+    },
+    "blobs": {
+      "description": "Each blob that the entry names and that no event before it carries, each once.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/blob"
+      }
+    },
+    "blob": {
+      "description": "A blob: a body or a file that an entry names by its fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "bytes"],
+      "properties": {
+        "fingerprint": {
+          "description": "The SHA-256 of the blob's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "description": "The blob's bytes in base64.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        }
+      }
+    }
+  }
+}

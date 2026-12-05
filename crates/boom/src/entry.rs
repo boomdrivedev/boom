@@ -8,6 +8,8 @@
 //! wherever the entry is ordered
 //! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::claim::Proposal;
@@ -159,8 +161,8 @@ pub enum Act {
         /// Why.
         reason: String,
     },
-    /// A person's note on one paragraph of a version of a narrative: an
-    /// entry with the person's name and no signature (narrative-notes).
+    /// A person's note on one paragraph of a version of a narrative,
+    /// signed by the person's key from rule set 2 (narrative-notes).
     Noted {
         /// The narrative's name.
         name: String,
@@ -390,8 +392,56 @@ pub struct Entry {
     pub rules: u32,
     /// Who made it.
     pub actor: Actor,
+    /// For a signed act of rule set 2, how far its signer had read and
+    /// its signer's last signed act (persons-acts); none otherwise.
+    pub read: Option<Read>,
     /// What it does.
     pub act: Act,
+}
+
+/// How far a signer had read the log: the number of the newest event
+/// that the store's orderer had fixed, and the tree's head there.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ReadUpTo {
+    /// The event's number, 0 for a log of no event.
+    pub number: u64,
+    /// The tree's head at it.
+    pub head: String,
+}
+
+/// What a signed act of rule set 2 links, fixed when it is signed
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed): how far its
+/// signer had read, and the act hash of its signer's last signed act, or
+/// none where they signed none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Read {
+    /// How far the signer had read.
+    pub read_up_to: ReadUpTo,
+    /// The act hash of the signer's last signed act.
+    pub signers_last_act: Option<String>,
+}
+
+/// A field present in a signed part, null or not.
+fn present<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
+/// The read of a signed part's two fields: both or neither.
+fn read_of(
+    read_up_to: Option<ReadUpTo>,
+    signers_last_act: Option<Option<String>>,
+) -> Result<Option<Read>, String> {
+    match (read_up_to, signers_last_act) {
+        (Some(read_up_to), Some(signers_last_act)) => Ok(Some(Read {
+            read_up_to,
+            signers_last_act,
+        })),
+        (None, None) => Ok(None),
+        _ => Err("a signed act names both read_up_to and signers_last_act, or neither".to_owned()),
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -403,6 +453,14 @@ struct RegisteredPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     person: String,
     key: String,
     owner: bool,
@@ -417,6 +475,14 @@ struct ProposedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     claim: Box<Proposal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     imported: Option<Box<Imported>>,
@@ -437,6 +503,14 @@ struct AcceptedPart {
     rules: u32,
     actor: Actor,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     version: Option<String>,
@@ -453,6 +527,14 @@ struct RepositoryPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     name: String,
     remote: String,
     session: bool,
@@ -467,6 +549,14 @@ struct NotedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     name: String,
     version: String,
     paragraph: u64,
@@ -486,6 +576,14 @@ struct ApprovedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     plan: String,
     links: Vec<String>,
     outputs: Vec<String>,
@@ -501,6 +599,14 @@ struct RecordedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     change: Box<Change>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<String>,
@@ -515,6 +621,14 @@ struct OtherPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     links: Vec<String>,
     content: Box<serde_json::value::RawValue>,
 }
@@ -528,6 +642,14 @@ struct RejectedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -546,6 +668,14 @@ struct WithdrawnPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     versions: Vec<Named>,
     reason: String,
 }
@@ -582,6 +712,8 @@ impl Entry {
         let at = self.at;
         let rules = self.rules;
         let actor = self.actor.clone();
+        let read_up_to = self.read.as_ref().map(|read| read.read_up_to.clone());
+        let signers_last_act = self.read.as_ref().map(|read| read.signers_last_act.clone());
         let written = match &self.act {
             Act::Registered { person, key, owner } => serde_json::to_string(&RegisteredPart {
                 format,
@@ -589,6 +721,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 person: person.clone(),
                 key: key.clone(),
                 owner: *owner,
@@ -603,6 +737,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 claim: claim.clone(),
                 imported: imported.clone(),
                 attach: attach.clone(),
@@ -614,6 +750,8 @@ impl Entry {
                     at,
                     rules,
                     actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
                     name: Some(one.name.clone()),
                     version: Some(one.version.clone()),
                     versions: None,
@@ -624,6 +762,8 @@ impl Entry {
                     at,
                     rules,
                     actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
                     name: None,
                     version: None,
                     versions: Some(several.to_vec()),
@@ -639,6 +779,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 name: name.clone(),
                 remote: remote.clone(),
                 session: *session,
@@ -654,6 +796,8 @@ impl Entry {
                     at,
                     rules,
                     actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
                     name,
                     version,
                     versions,
@@ -666,6 +810,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 versions: versions.clone(),
                 reason: reason.clone(),
             }),
@@ -681,6 +827,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 name: name.clone(),
                 version: version.clone(),
                 paragraph: *paragraph,
@@ -698,6 +846,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 plan: plan.clone(),
                 links: links.clone(),
                 outputs: outputs.clone(),
@@ -709,6 +859,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 change: change.clone(),
                 origin: origin.clone(),
             }),
@@ -718,6 +870,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 links: links.clone(),
                 content: serde_json::value::RawValue::from_string(content.clone())
                     .expect("an entry's content is JSON"),
@@ -745,6 +899,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Registered {
                         person: part.person,
                         key: part.key,
@@ -758,6 +913,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Proposed {
                         claim: part.claim,
                         imported: part.imported,
@@ -772,6 +928,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Accepted { versions },
                 })
             }
@@ -781,6 +938,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Repository {
                         name: part.name,
                         remote: part.remote,
@@ -795,6 +953,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Rejected {
                         versions,
                         reason: part.reason,
@@ -807,6 +966,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Withdrawn {
                         versions: part.versions,
                         reason: part.reason,
@@ -819,6 +979,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Noted {
                         name: part.name,
                         version: part.version,
@@ -834,6 +995,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Approved {
                         plan: part.plan,
                         links: part.links,
@@ -848,6 +1010,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Recorded {
                         change: part.change,
                         origin: part.origin,
@@ -860,6 +1023,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Other {
                         act: part.act,
                         links: part.links,
@@ -901,6 +1065,390 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
+/// The name of the event of each act, `v1.<Name>`, by the act's name as
+/// an entry writes it; another tool's act is `v1.Appended`
+/// (ledger-events, "One event for each act").
+pub fn event_name(act: &str) -> &'static str {
+    match act {
+        "registered" => "v1.Registered",
+        "proposed" => "v1.Proposed",
+        "accepted" => "v1.Accepted",
+        "repository" => "v1.RepositorySet",
+        "rejected" => "v1.Rejected",
+        "withdrawn" => "v1.Withdrawn",
+        "noted" => "v1.Noted",
+        "approved" => "v1.Approved",
+        "recorded" => "v1.Recorded",
+        _ => "v1.Appended",
+    }
+}
+
+/// The name of each event of boom's store, in the order of the acts.
+pub const EVENT_NAMES: [&str; 10] = [
+    "v1.Registered",
+    "v1.Proposed",
+    "v1.Accepted",
+    "v1.RepositorySet",
+    "v1.Rejected",
+    "v1.Withdrawn",
+    "v1.Noted",
+    "v1.Approved",
+    "v1.Recorded",
+    "v1.Appended",
+];
+
+/// A blob that an event carries: its fingerprint, the SHA-256 of its
+/// bytes, and its bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blob {
+    /// The fingerprint the event gives it.
+    pub fingerprint: String,
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+}
+
+impl Blob {
+    /// The blob of `bytes`, named by their SHA-256.
+    pub fn of(bytes: &[u8]) -> Blob {
+        Blob {
+            fingerprint: crate::sha256_hex(bytes),
+            bytes: bytes.to_vec(),
+        }
+    }
+}
+
+/// Version 1 of the store's schema as the crate holds it: each event's
+/// file by the event's name, and the definitions they share.
+const SCHEMA_V1: &[(&str, &str)] = &[
+    (
+        "Registered",
+        include_str!("../../../schema/v1/Registered.schema.json"),
+    ),
+    (
+        "Proposed",
+        include_str!("../../../schema/v1/Proposed.schema.json"),
+    ),
+    (
+        "Accepted",
+        include_str!("../../../schema/v1/Accepted.schema.json"),
+    ),
+    (
+        "RepositorySet",
+        include_str!("../../../schema/v1/RepositorySet.schema.json"),
+    ),
+    (
+        "Rejected",
+        include_str!("../../../schema/v1/Rejected.schema.json"),
+    ),
+    (
+        "Withdrawn",
+        include_str!("../../../schema/v1/Withdrawn.schema.json"),
+    ),
+    (
+        "Noted",
+        include_str!("../../../schema/v1/Noted.schema.json"),
+    ),
+    (
+        "Approved",
+        include_str!("../../../schema/v1/Approved.schema.json"),
+    ),
+    (
+        "Recorded",
+        include_str!("../../../schema/v1/Recorded.schema.json"),
+    ),
+    (
+        "Appended",
+        include_str!("../../../schema/v1/Appended.schema.json"),
+    ),
+];
+const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
+
+/// A validator for each event of version 1, by its name, built once.
+fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
+    static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
+        std::sync::OnceLock::new();
+    VALIDATORS.get_or_init(|| {
+        let parse = |text: &str| -> serde_json::Value {
+            serde_json::from_str(text).expect("the crate's schema of version 1 reads")
+        };
+        let registry = jsonschema::Registry::new()
+            .add("json-schema:///v1/shared.schema.json", parse(SHARED_V1))
+            .and_then(|registry| registry.prepare())
+            .expect("the crate's schema of version 1 resolves");
+        SCHEMA_V1
+            .iter()
+            .map(|(name, text)| {
+                let validator = jsonschema::options()
+                    .with_registry(&registry)
+                    .with_base_uri(format!("json-schema:///v1/{name}.schema.json"))
+                    .build(&parse(text))
+                    .expect("the crate's schema of version 1 builds");
+                (format!("v1.{name}"), validator)
+            })
+            .collect()
+    })
+}
+
+/// Holds the arguments `args` of the event `name` to its file of boom's
+/// store schema, as JSON Schema gives it: refused, saying where and by
+/// which keyword, where the event is none of the schema's or does not
+/// hold to it (ledger-events, "Each event is checked against its
+/// schema").
+pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
+    let Some(validator) = validators().get(name) else {
+        return Err(format!("its event {name} is none of boom's schema"));
+    };
+    let mut places: Vec<String> = validator
+        .iter_errors(args)
+        .map(|error| {
+            let at = error.instance_path().as_str();
+            let at = if at.is_empty() { "its root" } else { at };
+            format!("{at} fails `{}`", error.kind().keyword())
+        })
+        .collect();
+    if places.is_empty() {
+        return Ok(());
+    }
+    places.sort();
+    places.dedup();
+    Err(format!(
+        "its event {name} does not hold to its schema: {}",
+        places.join(", ")
+    ))
+}
+
+/// An entry's event: its name, `v1.<Name>` for its act, the entry's
+/// signed part exactly as boom wrote it, its signature, and the blobs
+/// it carries (ledger-events;
+/// booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
+/// names no place in the log (ledger-events, "An event names no place in
+/// the log").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Event {
+    /// The event's name.
+    pub name: String,
+    /// The entry's signed part, as written.
+    pub signed: String,
+    /// Its armored signature, where it has one.
+    pub signature: Option<String>,
+    /// The blobs it carries, each once.
+    pub blobs: Vec<Blob>,
+}
+
+/// The arguments of each event, as weir writes them from the schema.
+#[derive(Serialize)]
+struct Args<'a> {
+    signed: &'a str,
+    signature: Option<&'a str>,
+    blobs: Vec<BlobArg>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BlobArg {
+    fingerprint: String,
+    bytes: String,
+}
+
+impl Event {
+    /// The event of the entry whose signed part is `signed`, with its
+    /// signature and `blobs`, the blobs it names that no event before it
+    /// carries, each once.
+    pub fn of(signed: &str, signature: Option<&str>, blobs: &[Blob]) -> Event {
+        let act = serde_json::from_str::<serde_json::Value>(signed)
+            .ok()
+            .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        let mut carried: Vec<Blob> = Vec::new();
+        for blob in blobs {
+            if !carried
+                .iter()
+                .any(|kept| kept.fingerprint == blob.fingerprint)
+            {
+                carried.push(blob.clone());
+            }
+        }
+        Event {
+            name: event_name(&act).to_owned(),
+            signed: signed.to_owned(),
+            signature: signature.map(str::to_owned),
+            blobs: carried,
+        }
+    }
+
+    /// The event's arguments: `signed`, `signature` and `blobs`, each
+    /// blob's bytes in base64.
+    pub fn args(&self) -> serde_json::Value {
+        use base64::Engine as _;
+        serde_json::to_value(Args {
+            signed: &self.signed,
+            signature: self.signature.as_deref(),
+            blobs: self
+                .blobs
+                .iter()
+                .map(|blob| BlobArg {
+                    fingerprint: blob.fingerprint.clone(),
+                    bytes: base64::engine::general_purpose::STANDARD.encode(&blob.bytes),
+                })
+                .collect(),
+        })
+        .expect("an event's arguments are JSON")
+    }
+
+    /// The event as LiveStore commits it, through the Rust that weir
+    /// writes from the schema: refused, saying why, where it does not
+    /// hold to its schema (ledger-events, "Each event is checked against
+    /// its schema").
+    pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
+        use crate::events::v1;
+        let args = self.args();
+        held_to_schema(&self.name, &args)?;
+        fn typed<E: livestore_schema::Event>(
+            args: serde_json::Value,
+        ) -> Result<livestore_schema::EventInput, String> {
+            serde_json::from_value::<E>(args)
+                .map(Into::into)
+                .map_err(|error| {
+                    format!("its event {} does not hold to its schema: {error}", E::NAME)
+                })
+        }
+        match self.name.as_str() {
+            "v1.Registered" => typed::<v1::Registered>(args),
+            "v1.Proposed" => typed::<v1::Proposed>(args),
+            "v1.Accepted" => typed::<v1::Accepted>(args),
+            "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
+            "v1.Rejected" => typed::<v1::Rejected>(args),
+            "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
+            "v1.Noted" => typed::<v1::Noted>(args),
+            "v1.Approved" => typed::<v1::Approved>(args),
+            "v1.Recorded" => typed::<v1::Recorded>(args),
+            "v1.Appended" => typed::<v1::Appended>(args),
+            other => Err(format!("its event {other} is none of boom's schema")),
+        }
+    }
+
+    /// Reads the event `name` back from its arguments `args`, held to its
+    /// schema, through the Rust that weir writes from it: refused, saying
+    /// why, where the event is not one of the schema's, or does not hold
+    /// to it (ledger-events, "Each event is checked against its schema").
+    pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
+        use crate::events::v1;
+        fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
+            serde_json::from_value::<E>(args.clone())
+                .map(|_| ())
+                .map_err(|error| {
+                    format!("its event {} does not hold to its schema: {error}", E::NAME)
+                })
+        }
+        held_to_schema(name, args)?;
+        match name {
+            "v1.Registered" => held::<v1::Registered>(args),
+            "v1.Proposed" => held::<v1::Proposed>(args),
+            "v1.Accepted" => held::<v1::Accepted>(args),
+            "v1.RepositorySet" => held::<v1::RepositorySet>(args),
+            "v1.Rejected" => held::<v1::Rejected>(args),
+            "v1.Withdrawn" => held::<v1::Withdrawn>(args),
+            "v1.Noted" => held::<v1::Noted>(args),
+            "v1.Approved" => held::<v1::Approved>(args),
+            "v1.Recorded" => held::<v1::Recorded>(args),
+            "v1.Appended" => held::<v1::Appended>(args),
+            other => Err(format!("its event {other} is none of boom's schema")),
+        }?;
+        let field = |name: &str| args.get(name).cloned().unwrap_or_default();
+        let signed = field("signed").as_str().unwrap_or_default().to_owned();
+        let signature = field("signature").as_str().map(str::to_owned);
+        let blobs: Vec<BlobArg> = serde_json::from_value(field("blobs"))
+            .map_err(|error| format!("its event {name} does not hold to its schema: {error}"))?;
+        let blobs = blobs
+            .into_iter()
+            .map(|blob| {
+                use base64::Engine as _;
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(&blob.bytes)
+                    .map_err(|error| {
+                        format!("its blob {} is not base64: {error}", blob.fingerprint)
+                    })?;
+                Ok(Blob {
+                    fingerprint: blob.fingerprint,
+                    bytes,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Event {
+            name: name.to_owned(),
+            signed,
+            signature,
+            blobs,
+        })
+    }
+
+    /// The signed part that the arguments `args` of an event hold, where
+    /// they hold one as text, whether or not the event holds to its
+    /// schema.
+    pub fn signed_of(args: &serde_json::Value) -> String {
+        args.get("signed")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Checks the event against the entry its signed part gives: its
+    /// name is the one of the entry's act, and each blob it carries
+    /// hashes to its fingerprint (ledger-events, "One event for each
+    /// act" and "An event carries each blob that its entry names first").
+    pub fn check(&self, entry: &Entry) -> Result<(), String> {
+        let named = event_name(entry.act.name());
+        if self.name != named {
+            return Err(format!(
+                "its event's name, {}, is not its act's: the act {} is the event {named}",
+                self.name,
+                entry.act.name()
+            ));
+        }
+        for blob in &self.blobs {
+            if crate::sha256_hex(&blob.bytes) != blob.fingerprint {
+                return Err(format!(
+                    "its blob {} does not hash to its fingerprint",
+                    blob.fingerprint
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Entry {
+    /// The fingerprints of the blobs the entry names, each once, in
+    /// order: a proposal's body and the files of its origin, and the
+    /// files of a change record's version.
+    pub fn blobs_named(&self) -> Vec<String> {
+        let mut named: Vec<String> = Vec::new();
+        let mut name = |fingerprint: &str| {
+            if !named.iter().any(|kept| kept == fingerprint) {
+                named.push(fingerprint.to_owned());
+            }
+        };
+        match &self.act {
+            Act::Proposed { claim, .. } => {
+                if let Some(body) = &claim.body {
+                    name(body);
+                }
+                for origin in &claim.origin {
+                    if let crate::claim::Origin::File { fingerprint, .. } = origin {
+                        name(fingerprint);
+                    }
+                }
+            }
+            Act::Recorded { change, .. } => {
+                for file in &change.files {
+                    name(&file.sha256);
+                }
+            }
+            _ => {}
+        }
+        named
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -910,6 +1458,7 @@ mod tests {
         Entry {
             at: 1_763_424_000,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Registered {
                 person: "ada".to_owned(),
@@ -927,6 +1476,7 @@ mod tests {
         Entry {
             at: 1_763_424_100,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },
@@ -1133,6 +1683,7 @@ mod tests {
         let one = Entry {
             at: 1_763_424_200,
             rules: 1,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Rejected {
                 versions: named(&["a"]),
@@ -1152,6 +1703,7 @@ mod tests {
         let several = Entry {
             at: 1_763_424_200,
             rules: 1,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Rejected {
                 versions: named(&["a", "b"]),
@@ -1174,6 +1726,7 @@ mod tests {
         let withdrawn = Entry {
             at: 1_763_424_300,
             rules: 1,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-2".to_owned(),
             },
@@ -1248,6 +1801,7 @@ mod tests {
         Entry {
             at: 1_763_424_200,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "sluice host deneb".to_owned(),
             },
@@ -1283,6 +1837,7 @@ mod tests {
         let entry = Entry {
             at: 1_763_424_300,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Approved {
                 plan: "9".repeat(64),
@@ -1325,6 +1880,7 @@ mod tests {
         let entry = Entry {
             at: 1_763_424_400,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },

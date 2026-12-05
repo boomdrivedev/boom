@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A change record's version recorded",
+  "description": "An agent recorded a version of a change record, linking its approval. The event carries the change's files that the entry names first.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"recorded\",\"at\":1763424000,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"change\":{\"repository\":\"boom\",\"name\":\"contexts-own-paths\",\"version\":\"3c2b1a0f9e8d\",\"base\":null,\"approval\":\"ef8401c06b2303f29655aceb54a31905084d34aa616fe9a77290d8c226c12b1c\",\"unit\":\"contexts\",\"bolt\":\"b-12\",\"covers\":[\"money-has-currency@5d1c3b2a9f8e\"],\"files\":[{\"path\":\"proposal.md\",\"sha256\":\"ede6c1339ce8c60a177e40699f51d5e704bbd5f623c06793bb0bf39c2f05848a\"}]}}",
+      "signature": null,
+      "blobs": [
+        {
+          "fingerprint": "ede6c1339ce8c60a177e40699f51d5e704bbd5f623c06793bb0bf39c2f05848a",
+          "bytes": "IyBNb25leQoKQW4gYW1vdW50IGlzIGEgbnVtYmVyIGFuZCBhIGN1cnJlbmN5Lgo="
+        }
+      ]
+    }
+  ]
+}

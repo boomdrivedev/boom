@@ -289,6 +289,25 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
     }
 }
 
+/// Adds `entry` to the section of `context` that ends `sections`, or to a
+/// new section of it.
+fn push_section(sections: &mut Vec<Section>, context: &str, entry: Entry) {
+    if sections
+        .last()
+        .is_none_or(|section| section.context != context)
+    {
+        sections.push(Section {
+            context: context.to_owned(),
+            narratives: Vec::new(),
+        });
+    }
+    sections
+        .last_mut()
+        .expect("a section")
+        .narratives
+        .push(entry);
+}
+
 fn empty_chapter(repository: &str) -> Chapter {
     Chapter {
         repository: repository.to_owned(),
@@ -309,6 +328,150 @@ fn first_held(entries: &[Entry], positions: &BTreeMap<String, usize>) -> Option<
 fn in_order<T>(mut groups: Vec<(Option<usize>, T)>, name: impl Fn(&T) -> &String) -> Vec<T> {
     groups.sort_by_key(|(a, x)| group_key(*a, name(x)));
     groups.into_iter().map(|(_, group)| group).collect()
+}
+
+/// A row of the design book as the store's table `book` keeps it: the
+/// outline's row first, then each narrative in the book's order, with its
+/// part, its chapter and its section (record-store, "The design book,
+/// search and what waits are tables").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placed {
+    /// `outline` for the outline's row, `system` for Part I, and
+    /// `repositories` for Part II.
+    pub part: String,
+    /// The repository of a chapter of Part II, else empty.
+    pub chapter: String,
+    /// The context of a section, else empty.
+    pub section: String,
+    /// The narrative's name, or the outline's.
+    pub name: String,
+    /// Its shown version.
+    pub version: String,
+    /// Its title.
+    pub title: String,
+    /// The shown version's status.
+    pub status: &'static str,
+    /// The count of its open notes.
+    pub open_notes: usize,
+    /// Whether the outline holds it.
+    pub held: bool,
+    /// The fingerprint of the outline's body.
+    pub body: Option<String>,
+}
+
+/// The part of the outline's row of the book.
+const OUTLINE: &str = "outline";
+
+/// The part of Part I's rows.
+const SYSTEM: &str = "system";
+
+/// The part of Part II's rows.
+const REPOSITORIES: &str = "repositories";
+
+impl Book {
+    /// The book's rows: its outline's, then each narrative in the book's
+    /// order.
+    pub fn rows(&self) -> Vec<Placed> {
+        let entry = |part: &str, chapter: &str, section: &str, entry: &Entry| Placed {
+            part: part.to_owned(),
+            chapter: chapter.to_owned(),
+            section: section.to_owned(),
+            name: entry.narrative.clone(),
+            version: entry.version.clone(),
+            title: entry.title.clone(),
+            status: entry.status,
+            open_notes: entry.open_notes,
+            held: entry.held,
+            body: None,
+        };
+        let mut rows = Vec::new();
+        if let Some(head) = &self.outline {
+            rows.push(Placed {
+                part: OUTLINE.to_owned(),
+                chapter: String::new(),
+                section: String::new(),
+                name: head.name.clone(),
+                version: head.version.clone(),
+                title: head.title.clone(),
+                status: head.status,
+                open_notes: 0,
+                held: false,
+                body: head.body.clone(),
+            });
+        }
+        for narrative in &self.system.narratives {
+            rows.push(entry(SYSTEM, "", "", narrative));
+        }
+        for section in &self.system.sections {
+            for narrative in &section.narratives {
+                rows.push(entry(SYSTEM, "", &section.context, narrative));
+            }
+        }
+        for chapter in &self.repositories {
+            for narrative in &chapter.narratives {
+                rows.push(entry(REPOSITORIES, &chapter.repository, "", narrative));
+            }
+            for section in &chapter.sections {
+                for narrative in &section.narratives {
+                    rows.push(entry(
+                        REPOSITORIES,
+                        &chapter.repository,
+                        &section.context,
+                        narrative,
+                    ));
+                }
+            }
+        }
+        rows
+    }
+
+    /// The book that `rows`, in order, keep.
+    pub fn of_rows(rows: Vec<Placed>) -> Book {
+        let mut book = Book {
+            outline: None,
+            system: System::default(),
+            repositories: Vec::new(),
+        };
+        for row in rows {
+            let entry = Entry {
+                narrative: row.name.clone(),
+                version: row.version.clone(),
+                title: row.title.clone(),
+                status: row.status,
+                open_notes: row.open_notes,
+                held: row.held,
+            };
+            match row.part.as_str() {
+                OUTLINE => {
+                    book.outline = Some(Head {
+                        name: row.name,
+                        version: row.version,
+                        status: row.status,
+                        title: row.title,
+                        body: row.body,
+                    });
+                }
+                SYSTEM if row.section.is_empty() => book.system.narratives.push(entry),
+                SYSTEM => push_section(&mut book.system.sections, &row.section, entry),
+                _ => {
+                    if book
+                        .repositories
+                        .last()
+                        .is_none_or(|chapter| chapter.repository != row.chapter)
+                    {
+                        book.repositories.push(empty_chapter(&row.chapter));
+                    }
+                    let chapter = book.repositories.last_mut().expect("a chapter");
+                    if row.section.is_empty() {
+                        chapter.narratives.push(entry);
+                    } else {
+                        push_section(&mut chapter.sections, &row.section, entry);
+                    }
+                }
+            }
+        }
+        book
+    }
 }
 
 impl Book {

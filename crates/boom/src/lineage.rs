@@ -6,9 +6,9 @@
 //! log, and each entry it gives from the log itself
 //! (views-computed-from-the-ledger).
 
+use crate::db::Db;
 use std::collections::{BTreeSet, VecDeque};
 
-use rusqlite::{Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 use crate::entry::{Act, Actor, Entry};
@@ -23,7 +23,7 @@ pub const FORMAT: &str = "boom-lineage/1";
 /// The walk from `target`: its entry, then each entry back and forward,
 /// each once, the nearest first and then by number. Answers the JSON
 /// object and the words.
-pub fn walk(conn: &Connection, target: &str) -> Result<(Value, String), Failure> {
+pub fn walk(conn: &dyn Db, target: &str) -> Result<(Value, String), Failure> {
     let seq = resolve(conn, target)?;
     let start = shown(conn, seq)?;
     let back = reached(conn, seq, Way::Back)?;
@@ -69,7 +69,7 @@ pub fn walk(conn: &Connection, target: &str) -> Result<(Value, String), Failure>
 /// starts one act hash alone, `<repository>:<name>` for the newest
 /// version of a change record, or `<repository>:<name>@<version>`
 /// (lineage, "The target of a walk").
-fn resolve(conn: &Connection, target: &str) -> Result<u64, Failure> {
+fn resolve(conn: &dyn Db, target: &str) -> Result<u64, Failure> {
     if let Some((record, version)) = target.split_once(':') {
         let (name, version) = match version.split_once('@') {
             Some((name, version)) => (name, Some(version)),
@@ -98,14 +98,14 @@ fn resolve(conn: &Connection, target: &str) -> Result<u64, Failure> {
             "boom lineage takes an act hash of {PREFIX} characters or more, <repository>:<name> or <repository>:<name>@<version>: {target} is none of them"
         )));
     }
-    let mut statement = conn.prepare(
-        "SELECT act_hash, seq FROM acts WHERE substr(act_hash, 1, ?2) = ?1 ORDER BY counted DESC, seq",
-    )?;
-    let found = statement
-        .query_map(rusqlite::params![target, target.len() as i64], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
+    let found = conn
+        .rows(
+            "SELECT act_hash, seq FROM acts WHERE substr(act_hash, 1, ?2) = ?1 ORDER BY counted DESC, seq",
+            &crate::binds![target, target.len()],
+        )?
+        .into_iter()
+        .map(|row| Ok((row.get::<String>(0)?, row.get::<i64>(1)?)))
+        .collect::<Result<Vec<_>, Failure>>()?;
     let hashes: BTreeSet<&str> = found.iter().map(|(hash, _)| hash.as_str()).collect();
     match (hashes.len(), found.first()) {
         (0, _) | (_, None) => Err(Failure::refused(format!(
@@ -137,7 +137,7 @@ enum Way {
 }
 
 /// The entries one hop from the entry `seq`, each by its number.
-fn next(conn: &Connection, seq: u64, way: Way) -> Result<Vec<u64>, Failure> {
+fn next(conn: &dyn Db, seq: u64, way: Way) -> Result<Vec<u64>, Failure> {
     let sql = match way {
         Way::Back => {
             "SELECT acts.seq FROM links JOIN acts ON acts.act_hash = links.target \
@@ -151,21 +151,15 @@ fn next(conn: &Connection, seq: u64, way: Way) -> Result<Vec<u64>, Failure> {
              WHERE acts.seq = ?1 ORDER BY links.seq"
         }
     };
-    let mut statement = conn.prepare_cached(sql)?;
-    let found = statement
-        .query_map([i64::try_from(seq).unwrap_or(i64::MAX)], |row| {
-            row.get::<_, i64>(0)
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(found
+    conn.rows(sql, &crate::binds![seq])?
         .into_iter()
-        .map(|seq| u64::try_from(seq).unwrap_or(0))
-        .collect())
+        .map(|row| row.get::<u64>(0))
+        .collect()
 }
 
 /// Each entry the walk from `seq` reaches `way`, each once with its
 /// number of hops, the nearest first and then by number.
-fn reached(conn: &Connection, seq: u64, way: Way) -> Result<Vec<(u64, Shown)>, Failure> {
+fn reached(conn: &dyn Db, seq: u64, way: Way) -> Result<Vec<(u64, Shown)>, Failure> {
     let mut seen = BTreeSet::from([seq]);
     let mut queue = VecDeque::from([(seq, 0_u64)]);
     let mut found: Vec<(u64, u64)> = Vec::new();
@@ -193,7 +187,7 @@ struct Shown {
 /// The entry `seq`: its number, act, act hash, actor and links, and for
 /// an approval or a version of a change record the claims it covers,
 /// each marked where its accepted version moved on.
-fn shown(conn: &Connection, seq: u64) -> Result<Shown, Failure> {
+fn shown(conn: &dyn Db, seq: u64) -> Result<Shown, Failure> {
     let row = store::row_at(conn, seq)?
         .ok_or_else(|| Failure::not_run(format!("the log holds no entry {seq}")))?;
     let act_hash = crate::entry::act_hash(&row.signed);
@@ -268,12 +262,11 @@ fn shown(conn: &Connection, seq: u64) -> Result<Shown, Failure> {
 }
 
 /// The accepted version of the claim `name`, as the views hold it.
-fn accepted_version(conn: &Connection, name: &str) -> Result<Option<String>, Failure> {
-    Ok(conn
-        .query_row(
-            "SELECT standing FROM claims WHERE name = ?1 AND standing IS NOT NULL ORDER BY term LIMIT 1",
-            [name],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()?)
+fn accepted_version(conn: &dyn Db, name: &str) -> Result<Option<String>, Failure> {
+    conn.row(
+        "SELECT standing FROM claims WHERE name = ?1 AND standing IS NOT NULL ORDER BY term LIMIT 1",
+        &crate::binds![name],
+    )?
+    .map(|row| row.get::<String>(0))
+    .transpose()
 }

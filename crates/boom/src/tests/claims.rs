@@ -342,15 +342,15 @@ fn the_newer_draft_rejected() {
 fn a_log_from_before_this_rule() {
     let place = Place::new();
     let (_, [_, v2, _]) = a_draft_of_a_draft(&place);
-    // Views as the release before this rule wrote them: form 8, with the
-    // old draft still proposed.
+    // Tables as the release before this rule wrote them, of another
+    // shape, with the old draft still proposed.
     place
         .sqlite()
         .execute_batch(&format!(
-            "UPDATE versions SET status = 'proposed' WHERE version = '{v2}'; \
-             UPDATE views_head SET form = 8;"
+            "UPDATE versions SET status = 'proposed' WHERE version = '{v2}';"
         ))
         .unwrap();
+    place.older_form();
     assert_eq!(place.status("money-has-currency", &v2), "superseded");
     assert_eq!(place.json(&["verify"])["rebuilt"], json!([]));
 }
@@ -596,21 +596,16 @@ fn a_version_from_before_narratives() {
         assert!(!signed.contains("\"includes\""), "{signed}");
         assert!(!signed.contains("\"answers\""), "{signed}");
     }
-    // Views as the release before narratives wrote them: form 7, with no
-    // table of notes; then none at all.
+    // Tables as the release before narratives wrote them, of another
+    // shape, with no table of notes; then none at all.
     let before = place.run(&["show", "amounts-in-cents", "--json"]).stdout;
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE notes; UPDATE views_head SET form = 7;")
-        .unwrap();
+    place.sqlite().execute_batch("DROP TABLE notes;").unwrap();
+    place.older_form();
     assert_eq!(
         place.run(&["show", "amounts-in-cents", "--json"]).stdout,
         before
     );
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE versions; DROP TABLE views_head;")
-        .unwrap();
+    place.tables_deleted();
     for (name, version) in [
         ("money-has-currency", &money),
         ("amounts-in-cents", &decision),
@@ -648,4 +643,44 @@ fn an_outline_with_its_title() {
     let shown = place.show("boomdrive-design-book");
     assert_eq!(shown["kind"], "outline");
     assert_eq!(shown["newest"]["body"], serde_json::Value::Null);
+}
+
+/// claim-versions, "An old version with scenarios": another program
+/// commits an old proposal that holds a scenario; the entry counts, and
+/// `boom show` gives the version with its scenario.
+#[test]
+fn an_old_version_with_scenarios() {
+    let place = Place::new();
+    place.made();
+    let scenario = "Given a payment, then the ledger records it once.";
+    let old = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "orders-are-paid-once",
+        "An order is paid once.",
+        vec![scenario.to_owned()],
+        None,
+        None,
+        None,
+    );
+    place.append_by_hand(
+        &boom::entry::Entry {
+            at: 1_763_424_600,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: boom::entry::Actor::Agent {
+                provenance: "an-old-boom".to_owned(),
+            },
+            act: boom::entry::Act::Proposed {
+                claim: Box::new(old.clone()),
+                imported: None,
+                attach: None,
+            },
+        },
+        None,
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
+    let shown = place.show(&format!("orders-are-paid-once@{}", old.version));
+    assert_eq!(shown["scenarios"], serde_json::json!([scenario]), "{shown}");
 }

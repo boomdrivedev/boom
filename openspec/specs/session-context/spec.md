@@ -16,12 +16,12 @@ the store
 
 ### Requirement: boom hook answers an event of Claude Code
 
-`boom hook session-start` and `boom hook pre-tool-use` SHALL each read one event of Claude Code as JSON on standard input. Each SHALL write one JSON object of the hook output of Claude Code on standard output, or nothing. Each SHALL take `--store`. Each SHALL refuse `--json`. Each SHALL read the store as `boom terms check` reads it, and SHALL write nothing into the store.
+`boom hook session-start` and `boom hook pre-tool-use` SHALL each read one event of Claude Code as JSON on standard input. Each SHALL write one JSON object of the hook output of Claude Code on standard output, or nothing. Each SHALL take `--store`. Each SHALL refuse `--json`. Each SHALL read the store as `boom terms check` reads it, and SHALL commit nothing to the store.
 
 #### Scenario: The store does not change
 
-- **WHEN** `boom hook session-start` and `boom hook pre-tool-use` run on a store whose views are behind the log
-- **THEN** each answers from the log, and the store file has the same bytes after each run
+- **WHEN** `boom hook session-start` and `boom hook pre-tool-use` run on a store whose tables are of an older shape
+- **THEN** each answers from the store's tables, built again from the log, and the store's log holds the same events after each run
 
 #### Scenario: JSON refused
 
@@ -199,5 +199,5 @@ Where `BOOM_REPOSITORY` names a repository that the store does not register, `bo
 
 #### Scenario: A store that cannot be read
 
-- **WHEN** the chain of the store fails at an entry, and an edit runs
-- **THEN** `boom hook pre-tool-use` exits 3 and names the entry, so Claude Code shows the error and lets the edit run
+- **WHEN** the drive's store does not open, as where its tables are not a database, and an edit runs
+- **THEN** `boom hook pre-tool-use` exits 3 and names the store, so Claude Code shows the error and lets the edit run

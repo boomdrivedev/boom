@@ -11,7 +11,7 @@ nothing, so an agent or another tool can call boom and read its answer
 
 ### Requirement: The commands
 
-Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `repo add`, `repo set`, `repo show`, `terms check`, `note`, `withdraw`, `page`, `hook session-start` and `hook pre-tool-use`. Each command SHALL take `--store <path>`, and each but `hook` and `page` SHALL take `--json`. Boom SHALL keep `boom --version`. Each command SHALL be a thin command line over the library's engine.
+Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `terms check`, `note`, `withdraw`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each command SHALL be a thin command line over the library's engine.
 
 #### Scenario: The version
 
@@ -31,7 +31,7 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 #### Scenario: Verify answered as JSON
 
 - **WHEN** `boom verify --store <path> --json` runs on a new store
-- **THEN** standard output is one JSON object whose `format` is `boom-verify/1`. It names the last entry of the log and no view built again. Boom exits 0
+- **THEN** standard output is one JSON object whose `format` is `boom-verify/2`. It names the last entry of the log and the tree head there, and no table built again. Boom exits 0
 
 #### Scenario: The repositories answered as JSON
 
@@ -68,6 +68,11 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 - **WHEN** `boom withdraw <name>@<version> --reason "a duplicate" --provenance run-2 --store <path> --json` runs for a version that an agent proposed
 - **THEN** standard output is one JSON object whose `format` is `boom-withdraw/1`, with the version under `withdrawn`, and boom exits 0
 
+#### Scenario: A move answered as JSON
+
+- **WHEN** `boom import ledger <file> --store <folder> --json` runs on a drive whose store holds no event
+- **THEN** standard output is one JSON object whose `format` is `boom-import-ledger/1`, and boom exits 0
+
 ### Requirement: Exit codes
 
 Each command SHALL exit 0 when it did what the caller asked. It SHALL exit 2 when it refuses. Examples are the accept of an agent, a name that a claim has, an amendment whose base is no longer accepted, an unknown name, and arguments that boom cannot read. It SHALL exit 3 when it cannot run. Examples are no store, an altered store, a blob that boom cannot read, and a signature that the program of the key did not make. On exit 2 and exit 3, boom SHALL write nothing.
@@ -89,7 +94,7 @@ Each command SHALL exit 0 when it did what the caller asked. It SHALL exit 2 whe
 
 ### Requirement: One JSON object with its format
 
-With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major version SHALL be 2 for `propose`, `accept`, `reject`, `show`, `query`, `search` and `import`, and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major SHALL be 3 for `reject`; 2 for `propose`, `accept`, `show`, `query`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
 
 #### Scenario: A proposal answered as JSON
 
@@ -103,8 +108,8 @@ With `--json`, a command SHALL print one JSON object on standard output, and eac
 
 #### Scenario: Not run, answered as JSON
 
-- **WHEN** `boom show <name> --json` runs on a store whose chain fails at the head of its views
-- **THEN** standard output is one JSON object whose `format` is `boom-not-run/1`, with `not_run.reason` that names the altered entry, and boom exits 3
+- **WHEN** `boom show <name> --json` runs where the drive's store holds no event
+- **THEN** standard output is one JSON object whose `format` is `boom-not-run/1`, with `not_run.reason` that names the store, and boom exits 3
 
 ### Requirement: No prompts
 
@@ -128,3 +133,12 @@ When a write runs again with the same arguments, boom SHALL add nothing to the l
 
 - **WHEN** an owner registers `bo` with the key of bo two times
 - **THEN** the second run exits 0, and the log holds one `registered` entry for `bo`
+
+### Requirement: Each command names the store's folder and its drive
+
+Each command SHALL take `--store <folder>`, the folder of boom's stores. Each command but `host` SHALL take `--drive <id>`, the drive whose store it uses.
+
+#### Scenario: A drive named on the command line
+
+- **WHEN** `boom init --store <folder> --drive <id>` runs, and then `boom log --store <folder> --drive <id> --json`
+- **THEN** the second command answers from the store in `<folder>/stores/boom_<id>/`, and exits 0

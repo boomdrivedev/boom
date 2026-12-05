@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Another tool's entry",
+  "description": "An entry of a type that another tool owns, `<tool>.<type>`, judged by its form, its actor and its links.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424000,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"links\":[\"47eed130757ed895503509d0a8741471e4391a70542e61bd22f3f3ba48cab92e\"],\"content\":{\"bolt\":\"b-12\",\"revision\":\"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d\"}}",
+      "signature": null,
+      "blobs": []
+    },
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"planning.held\",\"at\":1763424000,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"links\":[\"ef8401c06b2303f29655aceb54a31905084d34aa616fe9a77290d8c226c12b1c\"],\"content\":{\"reason\":\"waits on the cloud\"}}",
+      "signature": null,
+      "blobs": []
+    }
+  ]
+}

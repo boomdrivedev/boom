@@ -44,7 +44,7 @@ A claim SHALL have one kind: `invariant`, `decision`, `assumption`, `term`, `con
 
 #### Scenario: An old version with scenarios
 
-- **WHEN** another program appends an old proposal entry that holds a scenario, chained correctly
+- **WHEN** another program commits to the store an old proposal entry that holds a scenario
 - **THEN** the entry counts, and `boom show` gives the version with its scenario
 
 #### Scenario: A term with no body
@@ -382,7 +382,7 @@ A version that supersedes SHALL store the edge `supersedes`, `<name>@<version>` 
 
 #### Scenario: A version no longer accepted, from another program
 
-- **WHEN** `billing-owns-invoices@<b2>` amends `<b1>` and is accepted, and another program appends, chained correctly, a proposal of an invariant that supersedes `billing-owns-invoices@<b1>`
+- **WHEN** `billing-owns-invoices@<b2>` amends `<b1>` and is accepted, and another program commits to the store a proposal of an invariant that supersedes `billing-owns-invoices@<b1>`
 - **THEN** the entry counts for nothing, and its judgment names `billing-owns-invoices@<b2>` as the accepted version
 
 ### Requirement: The accept of a supersession takes the claim it names out of force
@@ -586,7 +586,7 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 
 #### Scenario: A withdrawal from another program
 
-- **WHEN** another program appends a `withdrawn` entry of an agent that names a version that a person proposed, chained correctly
+- **WHEN** another program commits to the store a `withdrawn` entry of an agent that names a version that a person proposed
 - **THEN** the entry counts for nothing, and the version stays `proposed`
 
 ### Requirement: A withdrawn version is closed

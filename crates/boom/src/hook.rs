@@ -362,7 +362,7 @@ fn check_launcher(env: &Env) -> Result<(), Failure> {
 /// changed in 30 days. It gives the session layer and the menu of the
 /// repository of the session, found from the `cwd` of the event.
 pub fn session_start(
-    path: Result<PathBuf, Failure>,
+    path: Result<crate::store::Location, Failure>,
     env: &Env,
     event: &Value,
 ) -> Result<Option<Value>, Failure> {
@@ -459,7 +459,7 @@ struct Gives {
 /// first and then the rules, and puts each context that it gives into
 /// the record.
 pub fn pre_tool_use(
-    path: Result<PathBuf, Failure>,
+    path: Result<crate::store::Location, Failure>,
     env: &Env,
     event: &Value,
 ) -> Result<Option<Value>, Failure> {

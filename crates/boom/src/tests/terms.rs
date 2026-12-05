@@ -63,7 +63,7 @@ fn check(place: &Place, args: &[&str], input: &str) -> boom::cli::Outcome {
 fn written(place: &Place) -> Vec<String> {
     let mut rows: Vec<String> = place.log().iter().map(Value::to_string).collect();
     let conn = place.sqlite();
-    for table in ["views_head", "claims", "versions", "judgments"] {
+    for table in ["claims", "versions", "judgments"] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
         let columns = statement.column_count();
         let found: Vec<String> = statement
@@ -493,12 +493,9 @@ fn a_version_from_before_terms_keeps_its_fingerprint() {
     place.accepted("money-has-currency", &money, &ada);
     // The views are built again from the whole log: each version keeps
     // the fingerprint its entry names.
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE views_head")
-        .unwrap();
+    place.tables_deleted();
     let verified = place.json(&["verify"]);
-    assert_eq!(verified["chain"], "holds");
+    assert_eq!(verified["tree"], "holds");
     assert_eq!(place.status("money-has-currency", &money), "accepted");
     let signed = place.log()[1]["signed"].as_str().unwrap().to_owned();
     assert!(signed.contains(&format!("\"version\":\"{money}\"")));
@@ -687,11 +684,9 @@ fn the_views_behind_the_log_are_not_written() {
     let place = Place::new();
     owner_accepted(&place);
     let file = place.file("x.md", "A keeper.\n"); // boom: allow keeper
-                                                  // Views of an older form: the check replays the log in memory.
-    place
-        .sqlite()
-        .execute("UPDATE views_head SET form = 4", [])
-        .unwrap();
+                                                  // Tables of an older shape: the check builds them again from the log
+                                                  // and appends nothing.
+    place.older_form();
     let before = written(&place);
     let outcome = check(&place, &[&file, "--repository", "boom"], "");
     assert_eq!(outcome.code, 2, "{outcome:?}");
@@ -705,7 +700,7 @@ fn a_store_in_a_folder_that_cannot_be_written() {
     let place = Place::new();
     let data = place.dir.path().join("locked");
     std::fs::create_dir(&data).unwrap();
-    let store = data.join("boom.sqlite");
+    let store = data.join("boom");
     let store_arg = path_arg(&store);
     let ada = place.key("ada", 1);
     let run = |args: &[&str]| {

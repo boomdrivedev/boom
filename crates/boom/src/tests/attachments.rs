@@ -139,6 +139,7 @@ fn a_repository_named_twice_by_hand_counts_for_nothing() {
     let entry = boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "another-program".to_owned(),
         },
@@ -233,6 +234,7 @@ fn the_same_words_for_another_repository_are_refused() {
     let entry = boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "another-program".to_owned(),
         },
@@ -337,11 +339,6 @@ fn a_version_shown_gives_what_it_binds() {
     let words = place.run(&["show", &target]);
     assert_eq!(words.code, 0, "{words:?}");
     assert!(words.stdout.contains("\nbinds: shop\n"), "{words:?}");
-    let schema: i64 = place
-        .sqlite()
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .unwrap();
-    assert_eq!(schema, 1);
 }
 
 #[test]

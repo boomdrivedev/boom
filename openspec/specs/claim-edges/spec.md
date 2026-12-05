@@ -205,5 +205,5 @@ An `origin` edge SHALL name a file that boom keeps, a file in a commit, or an el
 
 #### Scenario: Two elaborations appended by hand
 
-- **WHEN** another program appends a proposal whose origin names two elaborations, chained correctly
+- **WHEN** another program commits to the store a proposal whose origin names two elaborations
 - **THEN** `boom log --json` gives the entry as not counted, saying why, and `boom show` has no such version

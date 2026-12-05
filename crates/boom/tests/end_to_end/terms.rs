@@ -25,8 +25,7 @@ fn an_agent_writes_the_old_word_and_the_hook_names_owner() {
     let folder = boom_folder(&place, &ada);
     // The store at the default path of the environment the hook runs in.
     let data = place.dir.path().join("data/boom");
-    std::fs::create_dir_all(&data).unwrap();
-    std::fs::copy(&place.store, data.join("boom.sqlite")).unwrap();
+    support::copy_folder(&place.store, &data);
     let bin = place.dir.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_boom"), bin.join("boom")).unwrap();
@@ -217,7 +216,7 @@ fn gate(place: &Place, folder: &Path, args: &[&str]) -> std::process::Output {
     let data = place.dir.path().join("data/boom");
     std::fs::create_dir_all(&data).unwrap();
     if place.store.exists() {
-        std::fs::copy(&place.store, data.join("boom.sqlite")).unwrap();
+        support::copy_folder(&place.store, &data);
     }
     Command::new("sh")
         .arg(root().join("check-terms.sh"))

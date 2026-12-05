@@ -264,6 +264,7 @@ fn an_approval_appended_by_hand_with_no_signature_counts_for_nothing() {
             &Entry {
                 at: 1_763_424_900,
                 rules: boom::judge::RULES,
+                read: None,
                 actor,
                 act: Act::Approved {
                     plan: "9".repeat(64),

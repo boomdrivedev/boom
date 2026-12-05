@@ -1,72 +1,84 @@
 # record-store Specification
 
 ## Purpose
-Where boom keeps its records on a machine: one database file holding the
-log, the long text by fingerprint and the views of the current records,
-the views always computed from the log (record 0005; core.1, core.2).
+Where boom keeps its records: the drive's boom store, the LiveStore
+store `boom_<drive>` in `stores/boom_<drive>/` of boom's folder, holding
+the log, the long text by fingerprint and the views of the current
+records as its tables, the views always computed from the log
+(record 0005; core.1, core.2).
 
 ## Requirements
 
-### Requirement: One store file on the machine
+### Requirement: A store for each drive on the machine
 
-boom SHALL keep a store in one SQLite file: the file `--store` names, or else `boom.sqlite` under `$XDG_DATA_HOME/boom/`, or under `~/.local/share/boom/` where `XDG_DATA_HOME` is unset or empty. `boom init` SHALL make the file and any folder above it; every other command SHALL use a store that exists and make none.
+boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init` and `boom import ledger` SHALL make a store.
 
 #### Scenario: The default store
 
-- **WHEN** `boom init` runs with `XDG_DATA_HOME` set to a folder and no `--store`
-- **THEN** the store is the file `boom/boom.sqlite` under that folder, made with its folder
+- **WHEN** `boom init` runs with `XDG_DATA_HOME` set to a folder, no `--store`, no `--drive` and no `BOOM_DRIVE`
+- **THEN** the store is the folder `boom/stores/boom_local/` under that folder, made with the folders above it
 
 #### Scenario: A store named outright
 
-- **WHEN** `boom init --store <path>` runs, then `boom log --store <path>`
-- **THEN** both use the file at `<path>`, and nothing is made under `XDG_DATA_HOME`
+- **WHEN** `boom init --store <folder>` runs, then `boom log --store <folder>`
+- **THEN** both use the store in `<folder>/stores/boom_local/`, and nothing is made under `XDG_DATA_HOME`
+
+#### Scenario: A drive named
+
+- **WHEN** `boom init --store <folder> --drive <id>` runs, then `boom log --store <folder>` runs with `BOOM_DRIVE` set to `<id>`
+- **THEN** both use the store in `<folder>/stores/boom_<id>/`
 
 #### Scenario: No store yet
 
-- **WHEN** `boom propose` runs where no store exists at the path it resolves
-- **THEN** it exits 3 naming the path and saying `boom init` makes one, and no file is made
+- **WHEN** `boom propose` runs where the drive's store holds no event
+- **THEN** it exits 3 naming the store and saying `boom init` makes one, and no folder is made
 
-### Requirement: Views are computed from the log
+#### Scenario: An old ledger file beside it
 
-The store's views SHALL be computed from the log and kept in step with it. Each append SHALL update the rows its entry touches, in the transaction that appends it. A command SHALL bring the views to the log's last entry before it answers: it applies each entry after the views' head, in order. Where the views are missing or of another form, it SHALL build them again from the whole log. No answer SHALL change when the views are deleted.
+- **WHEN** `boom show <name>` runs where the drive's store holds no event and the folder holds a ledger file `boom.sqlite`
+- **THEN** it exits 3 and says that `boom import ledger <folder>/boom.sqlite` moves that file into the store
+
+### Requirement: The views are the store's tables
+
+The store's views SHALL be its tables, each made by LiveStore's materializers from the store's events, each event judged by boom's checks. A commit's events SHALL change the tables in the transaction that stores them. Where a table's shape changes, the tables SHALL be built again from the whole log. No answer SHALL change when the tables are built again.
 
 #### Scenario: Views deleted
 
-- **WHEN** a store holds a proposed and an accepted version, its view tables are dropped, and `boom show <name> --json` runs
-- **THEN** the answer is the one given before the tables were dropped, and the tables are there again
+- **WHEN** a store holds a proposed and an accepted version, its tables are deleted, and `boom show <name> --json` runs
+- **THEN** the answer is the one given before the tables were deleted, and the tables are there again
 
 #### Scenario: Views behind the log
 
-- **WHEN** an entry is appended to the log by another program and the views are left as they were
-- **THEN** the next command applies that entry to the views before it answers, and its answer counts that entry as the log's checks judge it
+- **WHEN** another program commits an entry to the store
+- **THEN** the next command's answer counts that entry as the log's checks judge it
 
 #### Scenario: One transaction
 
-- **WHEN** writing a proposal's version to the views fails
-- **THEN** the command exits 3, and the proposal's entry is not in the log either
+- **WHEN** writing a proposal's version to the tables fails
+- **THEN** the command exits 3, and the proposal's event is not in the log either
 
 #### Scenario: Views of an older form
 
-- **WHEN** a store's views were written in an earlier form and `boom query --repository shop --json` runs
-- **THEN** the views are built again from the whole log, and the answer is the one a full replay gives
+- **WHEN** a store's tables were made by a boom whose tables had another shape, and `boom query --repository shop --json` runs
+- **THEN** the tables are built again from the whole log, and the answer is the one a full replay gives
 
-### Requirement: Many readers beside one writer
+### Requirement: Two writes begun at once both land
 
-boom SHALL let any number of commands read a store while one appends, and SHALL make a second writer wait for the first rather than fail, so two appends begun at once both land, one after the other, the chain whole.
+boom SHALL make a second write wait for the first, through `boom host` or the store's one leader, rather than fail, so two writes begun at once both land, one after the other.
 
 #### Scenario: Two proposals at once
 
-- **WHEN** two processes each propose a different claim to one store at the same moment
-- **THEN** both exit 0, the log holds both entries one after the other, and the chain verifies
+- **WHEN** no `boom host` runs, and two processes each propose a different claim to one store at the same moment
+- **THEN** both exit 0, and the log holds both entries one after the other, each counted
 
 #### Scenario: A read during a write
 
-- **WHEN** another connection holds the store's write with an entry appended and not yet committed, and `boom show <name>` runs
-- **THEN** it answers without waiting for that write, from the log as it stood before the entry
+- **WHEN** a command holds the store alone while it proposes a claim, and `boom show <name>` starts
+- **THEN** it waits for the store, and answers once the first command has shut it, with the proposal
 
 ### Requirement: Long text stored once by its fingerprint
 
-boom SHALL store the body of a version as a blob named by the SHA-256 of its bytes, written once however many versions name it; the version SHALL name the blob's fingerprint, and a blob whose bytes do not hash to its name SHALL be reported as unreadable, never shown.
+boom SHALL store the body of a version as a blob named by the SHA-256 of its bytes, carried once in the store, by the event of the first entry that names it; the version SHALL name the blob's fingerprint, and a blob whose bytes do not hash to its name SHALL be reported as unreadable, never shown.
 
 #### Scenario: One body, two versions
 
@@ -80,32 +92,32 @@ boom SHALL store the body of a version as a blob named by the SHA-256 of its byt
 
 #### Scenario: A blob altered
 
-- **WHEN** a blob's bytes are changed in the file and `boom show <name>@<version>` asks for the version that names it
+- **WHEN** a blob's bytes are changed in the store's table of blobs and `boom show <name>@<version>` asks for the version that names it
 - **THEN** it exits 3 naming the fingerprint whose bytes no longer match, and shows no body
 
 ### Requirement: A command answers from the views
 
-A command SHALL answer from the views after the views are at the last entry of the log. It SHALL check that the head of the views names that entry and its hash. It SHALL NOT read the entries before the head. It SHALL read only the view rows that it needs:
+A command SHALL answer from the store's tables, and SHALL read no event of the log to answer. It SHALL read only the rows that it needs:
 
 - `boom query` and `boom search`: the accepted version of each claim.
-- A write: each person, the claims that its entries name, and for an import the claims with an imported version.
+- A write: each person, the claims that its entries name, the head of the store's tree, and for an import the claims with an imported version.
 
 A write SHALL judge its entries against those rows.
 
 #### Scenario: A large log
 
-- **WHEN** the log of a store holds 20 000 entries, its views are at its last entry, and `boom query --repository shop --json` runs
-- **THEN** boom reads one entry of the log, the last, and answers
+- **WHEN** the log of a store holds 20 000 entries, and `boom query --repository shop --json` runs
+- **THEN** boom reads no event of the log, and answers
 
 #### Scenario: A large log, three entries behind
 
-- **WHEN** another program appends three entries to that log, and `boom query --repository shop --json` runs
-- **THEN** boom reads the head entry of the views and the three entries after it, and no other entry of the log
+- **WHEN** another program commits three entries to that store, and `boom query --repository shop --json` runs
+- **THEN** boom reads no event of the log, and its answer counts the three entries as the log's checks judge them
 
 #### Scenario: A write on a large log
 
-- **WHEN** `boom propose` runs on that log, with its views at its last entry
-- **THEN** boom reads the last entry of the log, and no other, before it appends. It reads as many entries as it does on a log of ten entries
+- **WHEN** `boom propose` runs on that log
+- **THEN** boom reads no event of the log before it commits. It reads as many rows as it does on a log of ten entries
 
 #### Scenario: A query reads the accepted versions only
 
@@ -119,12 +131,12 @@ A write SHALL judge its entries against those rows.
 
 ### Requirement: boom verify checks the log and rebuilds the views
 
-`boom verify` SHALL check the whole chain and replay the whole log. It SHALL compare each view with the replay, build again any view that differs, and name each one it built again. Where the chain does not hold, it SHALL report the store as altered, naming the first entry whose chain fails, exit 3 and write nothing.
+`boom verify` SHALL compute each event's leaf and the tree from the whole log, compare them with the store's tree, and replay the whole log. It SHALL compare each table with the replay, build the tables again where one differs, and name each that differed. Where the tree does not hold, it SHALL report the store as altered, naming the first entry whose leaf differs, exit 3 and write nothing.
 
 #### Scenario: Nothing differs
 
-- **WHEN** `boom verify --json` runs on a store whose log and views agree
-- **THEN** it exits 0, says the chain holds, and names no view built again
+- **WHEN** `boom verify --json` runs on a store whose log, tree and tables agree
+- **THEN** it exits 0 with a `boom-verify/2` object that says the tree holds, gives the tree head, and names no table built again
 
 #### Scenario: A view edited by hand
 
@@ -133,5 +145,24 @@ A write SHALL judge its entries against those rows.
 
 #### Scenario: An older entry changed
 
-- **WHEN** the text of entry 2 of a three-entry store is changed in the file, and `boom verify` runs
+- **WHEN** the signed part of entry 2 of a three-entry store is changed in the store's log, and `boom verify` runs
 - **THEN** it exits 3 naming entry 2 as altered, and the store is as it was
+
+### Requirement: The design book, search and what waits are tables
+
+The store SHALL keep three tables of its own: `book`, each narrative of the design book in its order, with its part, its chapter and its mark; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
+
+#### Scenario: The book read from its table
+
+- **WHEN** a person accepts an outline of two narratives, and `boom show <outline> --json` runs
+- **THEN** the `book` table holds the two narratives in the outline's order, and the answer gives the book that a full replay gives
+
+#### Scenario: Search reads its table
+
+- **WHEN** a claim is accepted, and `boom search <a word of its statement> --all --json` runs
+- **THEN** the `search` table holds the claim's words, and the search finds the claim
+
+#### Scenario: What waits
+
+- **WHEN** an agent proposes a version, and a person then accepts it
+- **THEN** the `waiting` table holds the version after the proposal, and does not hold it after the accept

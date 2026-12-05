@@ -96,6 +96,14 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
     ),
     ("mcp", "it is the server itself"),
     (
+        "host",
+        "it is boom's resident, which the host starts, and an agent does not run it",
+    ),
+    (
+        "import ledger",
+        "moving an old ledger into a drive's store is a person's act on their host, once",
+    ),
+    (
         "hook session-start",
         "the harness of an agent runs it when a session starts, and an agent does not call a hook",
     ),
@@ -128,6 +136,10 @@ const GLOBAL: &[(&str, &str)] = &[
         "each tool runs on the store boom mcp was started with",
     ),
     ("json", "each tool answers its command's JSON"),
+    (
+        "drive",
+        "each tool runs on the drive boom mcp was started with",
+    ),
 ];
 
 /// What `initialize` says waits on a person
@@ -620,10 +632,7 @@ mod tests {
             let mut expected = Vec::new();
             for arg in command.get_arguments() {
                 let id = arg.get_id().as_str();
-                if GLOBAL.iter().any(|(name, _)| *name == id) {
-                    continue;
-                }
-                if LEFT_OUT.iter().any(|(name, _)| *name == id) {
+                if LEFT_OUT.iter().chain(GLOBAL).any(|(name, _)| *name == id) {
                     assert!(!properties.contains_key(id), "{words} takes {id}");
                     continue;
                 }

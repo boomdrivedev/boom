@@ -874,10 +874,7 @@ fn the_same_answer_after_the_views_are_built_again() {
     let before = place.run(&args).stdout;
     let verified = place.json(&["verify"]);
     assert_eq!(verified["rebuilt"], json!([]));
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE paths; DROP TABLE bindings; DROP TABLE views_head;")
-        .unwrap();
+    place.tables_deleted();
     assert_eq!(place.run(&args).stdout, before);
     place
         .sqlite()
@@ -898,8 +895,9 @@ fn views_of_the_form_before_contexts_are_built_again() {
     // table of globs or bindings.
     place
         .sqlite()
-        .execute_batch("DROP TABLE paths; DROP TABLE bindings; UPDATE views_head SET form = 6;")
+        .execute_batch("DROP TABLE paths; DROP TABLE bindings;")
         .unwrap();
+    place.older_form();
     assert_eq!(place.run(&args).stdout, before);
 }
 
@@ -1013,6 +1011,7 @@ fn a_context_the_log_does_not_hold() {
     let proposal = |contexts: Vec<String>, kind: boom::claim::Kind| boom::entry::Entry {
         at: 1_763_424_100,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -1086,6 +1085,7 @@ fn a_binding_to_a_claim_that_is_not_a_context_counts_for_nothing() {
     let entry = boom::entry::Entry {
         at: 1_763_424_100,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -1126,6 +1126,7 @@ fn a_context_whose_attachment_is_not_its_globs_counts_for_nothing() {
     let entry = |repositories: Vec<String>, contexts: Vec<String>| boom::entry::Entry {
         at: 1_763_424_100,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -1200,10 +1201,7 @@ fn a_version_from_before_contexts_keeps_its_fingerprint_and_its_attachment() {
         assert!(!signed.contains("\"paths\""), "{signed}");
         assert!(!signed.contains("\"contexts\""), "{signed}");
     }
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE versions; DROP TABLE views_head;")
-        .unwrap();
+    place.tables_deleted();
     for (name, version, repositories) in [
         ("money-has-currency", &money, json!(["shop"])),
         ("refund", &term, json!(["shop"])),
