@@ -517,3 +517,30 @@ fn boom_host_ends_on_end() {
         served.await.unwrap().unwrap();
     });
 }
+
+/// ledger-events, "Each event is checked against its schema", through
+/// `boom host`: it refuses an event that does not hold to its schema, and
+/// commits nothing.
+#[test]
+fn boom_host_refuses_an_event_that_breaks_its_schema() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let mut client = host::Client::connect(&place.store).unwrap();
+    let event = super::events::breaking_its_schema();
+    let refused = client
+        .commit_raw(
+            "local",
+            1,
+            vec![serde_json::json!({"name": event.name, "args": event.args()})],
+        )
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(why.contains("/signed fails `minLength`"), "{why}");
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}

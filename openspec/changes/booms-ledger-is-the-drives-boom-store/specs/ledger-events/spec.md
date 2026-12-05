@@ -55,12 +55,22 @@ An event's argument `blobs` SHALL hold each blob that its entry names and that n
 
 ### Requirement: Each event is checked against its schema
 
-Boom SHALL check each event against its version of boom's store schema before it commits the event, and before it judges an event that it reads. An event that does not hold to its schema SHALL be refused at a commit, and SHALL count for nothing where boom reads it.
+Boom SHALL check each event against its file of boom's store schema, as JSON Schema gives it, before it commits the event, alone or through `boom host`, and before it judges an event that it reads. An event that does not hold to its schema SHALL be refused at a commit, and SHALL count for nothing where boom reads it. Boom SHALL name where the event fails and the keyword that refused it.
 
 #### Scenario: An argument the schema does not hold
 
 - **WHEN** the store's log holds a `v1.Withdrawn` event with an argument that its schema does not name
 - **THEN** the entry counts for nothing, and `boom log --json` says that the event does not hold to its schema
+
+#### Scenario: An event refused at a commit
+
+- **WHEN** boom is to commit an event whose `signed` is empty, alone or through `boom host`
+- **THEN** it refuses, naming `/signed` and the keyword `minLength`, and the store does not change
+
+#### Scenario: A pattern that an event breaks
+
+- **WHEN** another program commits to the store a `v1.Withdrawn` event whose blob's fingerprint is not 64 lowercase hexadecimal characters
+- **THEN** the entry counts for nothing, and `boom log --json` names the place of the fingerprint and the keyword `pattern`
 
 ### Requirement: The schema names each event and its permission
 

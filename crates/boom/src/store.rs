@@ -351,7 +351,11 @@ impl Alone {
     }
 
     fn commit(&self, events: &[Event]) -> Result<(), Failure> {
-        let inputs = events.iter().map(Event::input).collect();
+        let inputs = events
+            .iter()
+            .map(Event::input)
+            .collect::<Result<Vec<_>, String>>()
+            .map_err(Failure::refused)?;
         self.commit_inputs(inputs)
     }
 

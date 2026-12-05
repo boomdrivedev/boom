@@ -8,6 +8,8 @@
 //! wherever the entry is ordered
 //! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::claim::Proposal;
@@ -1115,11 +1117,112 @@ impl Blob {
     }
 }
 
+/// Version 1 of the store's schema as the crate holds it: each event's
+/// file by the event's name, and the definitions they share.
+const SCHEMA_V1: &[(&str, &str)] = &[
+    (
+        "Registered",
+        include_str!("../../../schema/v1/Registered.schema.json"),
+    ),
+    (
+        "Proposed",
+        include_str!("../../../schema/v1/Proposed.schema.json"),
+    ),
+    (
+        "Accepted",
+        include_str!("../../../schema/v1/Accepted.schema.json"),
+    ),
+    (
+        "RepositorySet",
+        include_str!("../../../schema/v1/RepositorySet.schema.json"),
+    ),
+    (
+        "Rejected",
+        include_str!("../../../schema/v1/Rejected.schema.json"),
+    ),
+    (
+        "Withdrawn",
+        include_str!("../../../schema/v1/Withdrawn.schema.json"),
+    ),
+    (
+        "Noted",
+        include_str!("../../../schema/v1/Noted.schema.json"),
+    ),
+    (
+        "Approved",
+        include_str!("../../../schema/v1/Approved.schema.json"),
+    ),
+    (
+        "Recorded",
+        include_str!("../../../schema/v1/Recorded.schema.json"),
+    ),
+    (
+        "Appended",
+        include_str!("../../../schema/v1/Appended.schema.json"),
+    ),
+];
+const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
+
+/// A validator for each event of version 1, by its name, built once.
+fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
+    static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
+        std::sync::OnceLock::new();
+    VALIDATORS.get_or_init(|| {
+        let parse = |text: &str| -> serde_json::Value {
+            serde_json::from_str(text).expect("the crate's schema of version 1 reads")
+        };
+        let registry = jsonschema::Registry::new()
+            .add("json-schema:///v1/shared.schema.json", parse(SHARED_V1))
+            .and_then(|registry| registry.prepare())
+            .expect("the crate's schema of version 1 resolves");
+        SCHEMA_V1
+            .iter()
+            .map(|(name, text)| {
+                let validator = jsonschema::options()
+                    .with_registry(&registry)
+                    .with_base_uri(format!("json-schema:///v1/{name}.schema.json"))
+                    .build(&parse(text))
+                    .expect("the crate's schema of version 1 builds");
+                (format!("v1.{name}"), validator)
+            })
+            .collect()
+    })
+}
+
+/// Holds the arguments `args` of the event `name` to its file of boom's
+/// store schema, as JSON Schema gives it: refused, saying where and by
+/// which keyword, where the event is none of the schema's or does not
+/// hold to it (ledger-events, "Each event is checked against its
+/// schema").
+pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
+    let Some(validator) = validators().get(name) else {
+        return Err(format!("its event {name} is none of boom's schema"));
+    };
+    let mut places: Vec<String> = validator
+        .iter_errors(args)
+        .map(|error| {
+            let at = error.instance_path().as_str();
+            let at = if at.is_empty() { "its root" } else { at };
+            format!("{at} fails `{}`", error.kind().keyword())
+        })
+        .collect();
+    if places.is_empty() {
+        return Ok(());
+    }
+    places.sort();
+    places.dedup();
+    Err(format!(
+        "its event {name} does not hold to its schema: {}",
+        places.join(", ")
+    ))
+}
+
 /// An entry's event: its name, `v1.<Name>` for its act, the entry's
 /// signed part exactly as boom wrote it, its signature, and the blobs
 /// it carries (ledger-events;
 /// booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
-/// holds no number of the log and no hash of another event.
+/// names no place in the log (ledger-events, "An event names no place in
+/// the log").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     /// The event's name.
@@ -1192,16 +1295,21 @@ impl Event {
     }
 
     /// The event as LiveStore commits it, through the Rust that weir
-    /// writes from the schema.
-    pub fn input(&self) -> livestore_schema::EventInput {
+    /// writes from the schema: refused, saying why, where it does not
+    /// hold to its schema (ledger-events, "Each event is checked against
+    /// its schema").
+    pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
         use crate::events::v1;
         let args = self.args();
+        held_to_schema(&self.name, &args)?;
         fn typed<E: livestore_schema::Event>(
             args: serde_json::Value,
-        ) -> livestore_schema::EventInput {
+        ) -> Result<livestore_schema::EventInput, String> {
             serde_json::from_value::<E>(args)
-                .expect("boom writes each event as its schema holds it")
-                .into()
+                .map(Into::into)
+                .map_err(|error| {
+                    format!("its event {} does not hold to its schema: {error}", E::NAME)
+                })
         }
         match self.name.as_str() {
             "v1.Registered" => typed::<v1::Registered>(args),
@@ -1213,7 +1321,8 @@ impl Event {
             "v1.Noted" => typed::<v1::Noted>(args),
             "v1.Approved" => typed::<v1::Approved>(args),
             "v1.Recorded" => typed::<v1::Recorded>(args),
-            _ => typed::<v1::Appended>(args),
+            "v1.Appended" => typed::<v1::Appended>(args),
+            other => Err(format!("its event {other} is none of boom's schema")),
         }
     }
 
@@ -1230,6 +1339,7 @@ impl Event {
                     format!("its event {} does not hold to its schema: {error}", E::NAME)
                 })
         }
+        held_to_schema(name, args)?;
         match name {
             "v1.Registered" => held::<v1::Registered>(args),
             "v1.Proposed" => held::<v1::Proposed>(args),

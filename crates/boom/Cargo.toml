@@ -30,6 +30,10 @@ toml = { version = "1.2.3", default-features = false, features = [
   "std",
 ] }
 yaml-rust2 = { version = "0.13.0", default-features = false }
+# Each event held to its file of the store's schema at a commit and at a
+# read, as weir-attach holds a body to its schema: the release that
+# weir-attach takes, so the build holds one copy.
+jsonschema = { version = "=0.60.2", default-features = false }
 # The drive's boom store, opened through weir's one way for a tool to open
 # its store, and synced while a host.toml names its drive
 # (a-tool-opens-its-store-for-a-drive-through-weir-resident).

@@ -217,6 +217,7 @@ dependencies = [
  "clap",
  "ed25519-dalek 3.0.0",
  "globset",
+ "jsonschema 0.60.2",
  "livestore",
  "livestore-schema",
  "livestore-sync",

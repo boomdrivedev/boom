@@ -384,3 +384,68 @@ fn an_argument_the_schema_does_not_hold() {
     assert!(reason.contains("does not hold to its schema"), "{reason}");
     assert_eq!(place.status("money-has-currency", &version), "proposed");
 }
+
+/// An event of version 1 that breaks its schema's `minLength` and a
+/// blob's `pattern`.
+pub(super) fn breaking_its_schema() -> boom::entry::Event {
+    boom::entry::Event {
+        name: "v1.Withdrawn".to_owned(),
+        signed: String::new(),
+        signature: None,
+        blobs: vec![boom::entry::Blob {
+            fingerprint: "not-a-fingerprint".to_owned(),
+            bytes: b"x".to_vec(),
+        }],
+    }
+}
+
+/// ledger-events, "Each event is checked against its schema": an event
+/// that does not hold to its schema is refused at a commit, saying where
+/// and by which keyword, and the store does not change.
+#[test]
+fn an_event_that_breaks_its_schema_is_refused_at_a_commit() {
+    let place = super::support::Place::new();
+    place.made();
+    let rows = place.rows();
+    let refused = place
+        .opened()
+        .commit_events(&[breaking_its_schema()])
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        why.contains("v1.Withdrawn does not hold to its schema"),
+        "{why}"
+    );
+    assert!(why.contains("/signed fails `minLength`"), "{why}");
+    assert!(
+        why.contains("/blobs/0/fingerprint fails `pattern`"),
+        "{why}"
+    );
+    assert_eq!(place.rows(), rows);
+}
+
+/// An event that holds serde's types but breaks a pattern of the schema,
+/// committed by another program, counts for nothing where boom reads it.
+#[test]
+fn an_event_that_breaks_a_pattern_counts_for_nothing() {
+    let place = super::support::Place::new();
+    place.made();
+    let mut args = breaking_its_schema().args();
+    args["signed"] = Value::String(
+        r#"{"format":"boom-entry/1","act":"withdrawn","at":1,"rules":2,"actor":{"agent":{"provenance":"run-1"}},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"stray"}"#
+            .to_owned(),
+    );
+    place
+        .opened()
+        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
+        .unwrap();
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("/blobs/0/fingerprint fails `pattern`"),
+        "{reason}"
+    );
+}
