@@ -924,6 +924,9 @@ pub(crate) fn materialize_entry(
     if judgment.counted {
         read_body_of(db, &mut state, &entry, &read.blobs);
         write_touched(writes, &state, &entry)?;
+        if changes_the_book(&state, &entry) {
+            write_book(writes, &book_state(db, &state)?);
+        }
     }
     write_judgment(writes, seq, &judgment);
     write_act(
@@ -1361,6 +1364,8 @@ fn write_claim(writes: &mut Writes, claim: &Claim) {
         "INSERT OR REPLACE INTO claims (name, term, kind, standing) VALUES (?, ?, ?, ?)",
         binds![&claim.name, term, claim.kind.as_str(), &claim.standing],
     );
+    write_search(writes, claim, term);
+    write_waiting(writes, claim, term);
     for version in &claim.versions {
         writes.exec(
             "INSERT INTO versions (name, term, version, base, statement, scenarios, body, \
@@ -1390,6 +1395,192 @@ fn write_claim(writes: &mut Writes, claim: &Claim) {
         write_edges(writes, &claim.name, term, &version.proposal);
         write_scope(writes, &claim.name, term, version);
     }
+}
+
+/// The words of `claim` in `search` where it stands, which a search reads
+/// (record-store, "The design book, search and what waits are tables").
+fn write_search(writes: &mut Writes, claim: &Claim, term: &str) {
+    writes.exec(
+        "DELETE FROM search WHERE name = ? AND term = ?",
+        binds![&claim.name, term],
+    );
+    let Some(version) = claim
+        .standing
+        .as_deref()
+        .and_then(|standing| claim.version(standing))
+    else {
+        return;
+    };
+    let imported = version.imported.as_ref();
+    writes.exec(
+        "INSERT INTO search (name, term, version, legacy, statement, section, scenarios, body) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        binds![
+            &claim.name,
+            term,
+            &version.proposal.version,
+            imported.and_then(|imported| imported.legacy.as_deref()),
+            &version.proposal.statement,
+            imported.and_then(|imported| imported.section.as_deref()),
+            to_json(&version.proposal.scenarios),
+            &version.proposal.body,
+        ],
+    );
+}
+
+/// The versions of `claim` that wait on a person, in `waiting`, each with
+/// its author and the entry that proposed it.
+fn write_waiting(writes: &mut Writes, claim: &Claim, term: &str) {
+    writes.exec(
+        "DELETE FROM waiting WHERE name = ? AND term = ?",
+        binds![&claim.name, term],
+    );
+    for version in claim
+        .versions
+        .iter()
+        .filter(|version| version.status == Status::Proposed)
+    {
+        writes.exec(
+            "INSERT INTO waiting (name, term, version, author, proposed_in) VALUES (?, ?, ?, ?, ?)",
+            binds![
+                &claim.name,
+                term,
+                &version.proposal.version,
+                to_json(&version.proposer),
+                version.proposed_in
+            ],
+        );
+    }
+}
+
+/// The words of each claim that stands, from `search`, by its name and
+/// its repository: its legacy id, its statement, its section, its
+/// scenarios and the fingerprint of its body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Words {
+    /// An imported record's number or a rule's id.
+    pub legacy: Option<String>,
+    /// Its statement.
+    pub statement: String,
+    /// An imported rule's heading.
+    pub section: Option<String>,
+    /// Its scenarios.
+    pub scenarios: Vec<String>,
+    /// The fingerprint of its body.
+    pub body: Option<String>,
+}
+
+/// The words of each claim that stands, as `search` holds them, by its
+/// name and its repository's name, or none for one of no repository.
+pub fn search_words(
+    db: &dyn Db,
+) -> Result<std::collections::BTreeMap<(String, String), Words>, Failure> {
+    db.rows(
+        "SELECT name, term, legacy, statement, section, scenarios, body FROM search",
+        &[],
+    )?
+    .into_iter()
+    .map(|row| {
+        let scenarios: String = row.get(5)?;
+        Ok((
+            (row.get(0)?, row.get(1)?),
+            Words {
+                legacy: row.get(2)?,
+                statement: row.get(3)?,
+                section: row.get(4)?,
+                scenarios: from_json(&scenarios)?,
+                body: row.get(6)?,
+            },
+        ))
+    })
+    .collect()
+}
+
+/// The design book as `book` holds it.
+pub fn book(db: &dyn Db) -> Result<crate::view::Book, Failure> {
+    let rows = db.rows(
+        "SELECT part, chapter, section, name, version, title, status, open_notes, held, body \
+         FROM book ORDER BY position",
+        &[],
+    )?;
+    let mut placed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let status: String = row.get(6)?;
+        placed.push(crate::view::Placed {
+            part: row.get(0)?,
+            chapter: row.get(1)?,
+            section: row.get(2)?,
+            name: row.get(3)?,
+            version: row.get(4)?,
+            title: row.get(5)?,
+            status: Status::from_name(&status)
+                .ok_or_else(|| Failure::not_run(format!("the book holds no status {status}")))?
+                .as_str(),
+            open_notes: usize::try_from(row.get::<u64>(7)?).unwrap_or(0),
+            held: row.get(8)?,
+            body: row.get(9)?,
+        });
+    }
+    Ok(crate::view::Book::of_rows(placed))
+}
+
+/// Writes the design book of `state` into `book`, in place of its rows.
+fn write_book(writes: &mut Writes, state: &State) {
+    writes.exec("DELETE FROM book", Vec::new());
+    for (position, row) in crate::view::book(state, None)
+        .rows()
+        .into_iter()
+        .enumerate()
+    {
+        writes.exec(
+            "INSERT INTO book (position, part, chapter, section, name, version, title, status, \
+             open_notes, held, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            binds![
+                position,
+                row.part,
+                row.chapter,
+                row.section,
+                row.name,
+                row.version,
+                row.title,
+                row.status,
+                row.open_notes,
+                row.held,
+                row.body
+            ],
+        );
+    }
+}
+
+/// Whether a counted `entry` changes the design book: it proposes,
+/// decides or withdraws a version of a narrative, a context or an
+/// outline, or writes a note.
+fn changes_the_book(state: &State, entry: &Entry) -> bool {
+    let kinds = [Kind::Narrative, Kind::Context, Kind::Outline];
+    match &entry.act {
+        Act::Noted { .. } => true,
+        act => act.targets().iter().any(|(name, version)| {
+            state
+                .holding(name, version)
+                .is_some_and(|claim| kinds.contains(&claim.kind))
+        }),
+    }
+}
+
+/// The state the design book reads after `entry`: each narrative, context
+/// and outline the tables hold, and every note, with those of `state`,
+/// which the entry changed, in place of theirs.
+fn book_state(db: &dyn Db, state: &State) -> Result<State, Failure> {
+    let mut viewed = view_state(db)?;
+    for (key, claim) in &state.claims {
+        if matches!(claim.kind, Kind::Narrative | Kind::Context | Kind::Outline) {
+            viewed.claims.insert(key.clone(), claim.clone());
+        }
+    }
+    for (name, note) in &state.notes {
+        viewed.notes.insert(name.clone(), note.clone());
+    }
+    Ok(viewed)
 }
 
 /// A row for each glob of a context version, with its repository and its
@@ -1648,13 +1839,10 @@ pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, F
 /// the claims that the batches that wait on a person start from
 /// (narrative-page, "The batches that wait on a person").
 pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
-    db.rows(
-        "SELECT DISTINCT name FROM versions WHERE status = 'proposed'",
-        &[],
-    )?
-    .into_iter()
-    .map(|row| row.get(0))
-    .collect()
+    db.rows("SELECT DISTINCT name FROM waiting", &[])?
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect()
 }
 
 /// A version whose edge `supersedes` names a version of a claim, as the
@@ -1791,8 +1979,19 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
         load_claims(db, &mut state, "WHERE kind = 'outline'", &[])?;
     }
     // The notes on each narrative named, and each note an answer names
-    // (narrative-notes).
-    for name in &scope.names {
+    // (narrative-notes). Only a narrative has notes.
+    let narratives: Vec<String> = scope
+        .names
+        .iter()
+        .filter(|name| {
+            state
+                .named(name)
+                .iter()
+                .any(|claim| claim.kind == Kind::Narrative)
+        })
+        .cloned()
+        .collect();
+    for name in &narratives {
         load_notes(db, &mut state, "WHERE narrative = ?", &binds![name])?;
     }
     for note in &scope.notes {
@@ -1864,8 +2063,8 @@ pub fn proposed_for(
     load_claims(
         db,
         &mut state,
-        "WHERE EXISTS (SELECT 1 FROM versions WHERE versions.name = claims.name \
-         AND versions.term = claims.term AND versions.status = 'proposed')",
+        "WHERE EXISTS (SELECT 1 FROM waiting WHERE waiting.name = claims.name \
+         AND waiting.term = claims.term)",
         &[],
     )?;
     let mut waiting: Vec<(Claim, Version)> = state

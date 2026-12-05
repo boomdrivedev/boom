@@ -877,7 +877,15 @@ fn book_of(conn: &dyn Db, outline: Option<&str>) -> Result<(State, Book), Failur
     if let Some(name) = outline {
         outline_claim(&state, name)?;
     }
-    let book = crate::view::book(&state, outline);
+    // The design book as the store's table keeps it; the view of another
+    // outline, computed for the request.
+    let kept = store::book(conn)?;
+    let book = match outline {
+        Some(name) if kept.outline.as_ref().is_none_or(|head| head.name != name) => {
+            crate::view::book(&state, outline)
+        }
+        _ => kept,
+    };
     Ok((state, book))
 }
 

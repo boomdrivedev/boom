@@ -3771,8 +3771,16 @@ fn claim_shown(
     // narratives of the book that it does not hold (views, "boom show
     // gives an outline").
     let book = if claim.kind == Kind::Outline.as_str() {
-        let state = store::view_state(conn)?;
-        let book = crate::view::book(&state, Some(&claim.name));
+        let kept = store::book(conn)?;
+        let book = if kept
+            .outline
+            .as_ref()
+            .is_some_and(|head| head.name == claim.name)
+        {
+            kept
+        } else {
+            crate::view::book(&store::view_state(conn)?, Some(&claim.name))
+        };
         words.push('\n');
         words.push_str(&book.words());
         let unheld: Vec<&str> = book

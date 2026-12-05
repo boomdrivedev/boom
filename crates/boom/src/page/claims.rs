@@ -1060,7 +1060,7 @@ fn origin_html(origins: &[Origin]) -> String {
 /// Each narrative of the book that includes `name`, as a link to the
 /// paragraph that names it, and the notes on that paragraph.
 fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result<String, Failure> {
-    let book = crate::view::book(state, None);
+    let book = crate::store::book(conn)?;
     let mut html = String::new();
     for entry in book.order() {
         let Some(version) = state

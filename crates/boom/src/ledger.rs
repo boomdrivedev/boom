@@ -38,7 +38,8 @@ fn int(name: &str) -> Column {
     Column::integer(name)
 }
 
-/// The store's tables: today's views, the blobs, and the tree.
+/// The store's tables: today's views, the blobs, the design book, the
+/// words of the claims that stand, what waits on a person, and the tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -153,6 +154,42 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         Table::new("blobs")
             .column(text("fingerprint").primary_key())
             .column(text("bytes")),
+        // The design book: each narrative in its order, with its part,
+        // its chapter, its section and its mark, after the row of its
+        // outline (views).
+        Table::new("book")
+            .column(int("position").primary_key())
+            .column(text("part"))
+            .column(text("chapter"))
+            .column(text("section"))
+            .column(text("name"))
+            .column(text("version"))
+            .column(text("title"))
+            .column(text("status"))
+            .column(int("open_notes"))
+            .column(int("held"))
+            .column(text("body").nullable()),
+        // The words of each claim that stands, which a search puts in its
+        // table in memory (claim-search).
+        Table::new("search")
+            .column(text("name").primary_key())
+            .column(text("term").primary_key())
+            .column(text("version"))
+            .column(text("legacy").nullable())
+            .column(text("statement"))
+            .column(text("section").nullable())
+            .column(text("scenarios"))
+            .column(text("body").nullable()),
+        // Each version that waits on a person, its author and the entry
+        // that proposed it (narrative-page, "The batches that wait on a
+        // person").
+        Table::new("waiting")
+            .column(text("name").primary_key())
+            .column(text("term"))
+            .column(text("version").primary_key())
+            .column(text("author"))
+            .column(int("proposed_in"))
+            .index("waiting_proposed_in", &["proposed_in"]),
         Table::new("tree")
             .column(int("number").primary_key())
             .column(text("leaf"))
