@@ -97,3 +97,45 @@ fn an_older_entry_changed_is_found_and_nothing_written() {
     assert!(outcome.stdout.is_empty(), "{outcome:?}");
     assert_eq!(place.rows(), rows);
 }
+
+/// record-log, "An entry changed and the tables lost": the tables are
+/// built again from the changed log, tree and all, and the head that a
+/// later signed act names finds the change.
+#[test]
+fn an_entry_changed_and_the_tables_lost_is_found() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.proposed(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+    );
+    place.accepted("money-has-currency", &version, &ada);
+    place.alter_event(2, "its currency", "any currency");
+    place.tables_deleted();
+    let rows = place.rows();
+    let outcome = place.run(&["verify"]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains("is altered: entry 4, signed by ada, read the log up to entry 3 "),
+        "{outcome:?}"
+    );
+    assert!(outcome.stdout.is_empty(), "{outcome:?}");
+    assert_eq!(place.rows(), rows);
+}
+
+/// The tables lost from a log that no one changed: the heads that the
+/// signed acts name hold, and `boom verify` passes.
+#[test]
+fn the_tables_lost_from_a_log_unchanged() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &ada);
+    place.tables_deleted();
+    let verified = place.json(&["verify"]);
+    assert_eq!(verified["format"], "boom-verify/2");
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+}

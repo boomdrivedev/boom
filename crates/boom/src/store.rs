@@ -19,7 +19,7 @@
 //! Its write judges its entries against the tables before it commits
 //! them, at the base it read, as the materializers will judge them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
@@ -867,6 +867,7 @@ impl Store {
         // A tree table that does not read is built again with the others.
         let kept = leaves(&db).or_else(|_| leaves(&replayed))?;
         check_tree(&self.location, &events, &kept)?;
+        check_signed_heads(&self.location, &replayed)?;
         let mut rebuilt = Vec::new();
         for table in ledger::table_names() {
             // A table that does not read, as one dropped, differs.
@@ -928,6 +929,50 @@ fn check_tree(
             events.len() as u64 + 1,
             "is missing from the log: the store's tree holds its leaf",
         ));
+    }
+    Ok(())
+}
+
+/// Checks the head that each act a person signed names in its
+/// `read_up_to` against the tree that the log gives there. The tree in
+/// the store's tables is built again from the log where the tables are
+/// lost, so a changed event and lost tables leave the two in step; a
+/// signed act still holds the head its signer read, and where the log
+/// does not give it, the log is not the one the signer read: not run,
+/// naming the act and the entry it read up to (record-log, "A changed or
+/// removed entry is found").
+fn check_signed_heads(location: &Location, replayed: &dyn Db) -> Result<(), Failure> {
+    let heads: BTreeMap<u64, String> = replayed
+        .rows("SELECT number, head FROM tree", &[])?
+        .into_iter()
+        .map(|row| Ok((row.get::<u64>(0)?, row.get::<String>(1)?)))
+        .collect::<Result<_, Failure>>()?;
+    for row in replayed.rows(
+        "SELECT seq, signer, signed FROM acts WHERE signer IS NOT NULL ORDER BY seq",
+        &[],
+    )? {
+        let seq = row.get::<u64>(0)?;
+        let signed: serde_json::Value =
+            serde_json::from_str(&row.get::<String>(2)?).unwrap_or_default();
+        let Ok(read) = serde_json::from_value::<entry::ReadUpTo>(signed["read_up_to"].clone())
+        else {
+            continue;
+        };
+        if read.number >= seq {
+            continue;
+        }
+        let given = if read.number == 0 {
+            crate::tree::EMPTY
+        } else {
+            heads.get(&read.number).map_or("", String::as_str)
+        };
+        if given != read.head {
+            return Err(Failure::not_run(format!(
+                "the store at {location} is altered: entry {seq}, signed by {}, read the log up to entry {} with a tree head that the log does not give there",
+                row.get::<String>(1)?,
+                read.number
+            )));
+        }
     }
     Ok(())
 }
