@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 1,
+  "branch": "bolt/booms-ledger-lives-in-the-drives-store",
+  "head": "aa1aa901d73715fd3987c5d3863579594d6ee76a",
+  "from": {
+    "agent": "change/booms-ledger-is-the-drives-boom-store",
+    "worktree": "change/booms-ledger-is-the-drives-boom-store",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-ledger-is-the-drives-boom-store",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-05T18:57:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "23d5b9f591f0290638e7baa05dfe76e67894d57a",
+    "on": "10113f2ad717a23548dfe921e31a7842e49ef58a",
+    "submissions": [
+      1
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7486042b8a9beb90112215b30c6e1067911a41ef",
+  "drive": "local",
+  "under_test_ms": 93000
+}

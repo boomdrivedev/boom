@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 2,
+  "branch": "bolt/booms-ledger-lives-in-the-drives-store",
+  "head": "b9e1b495237001cf750edc757008a8bb8036b97b",
+  "from": {
+    "agent": "fix/booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form",
+    "worktree": "fix/booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/fix--booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-05T19:18:19Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "51620be1d8c57ce0b007474bf481b845f150e553",
+    "on": "7486042b8a9beb90112215b30c6e1067911a41ef",
+    "submissions": [
+      2
+    ]
+  },
+  "result": "passed",
+  "landed_as": "94c757a0d7ea7c23639c9c4c7caff541d6b16652",
+  "drive": "local",
+  "under_test_ms": 47000
+}

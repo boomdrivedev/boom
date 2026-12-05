@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "change/booms-ledger-is-the-drives-boom-store", "known_at": "2026-12-05T18:59:14Z"}
+{"format": "weir-delivery/1", "key": "2:landed", "readers": ["fix/booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form"], "message": "[sluice] #2 landed on bolt/booms-ledger-lives-in-the-drives-store as 94c757a.", "recorded_at": "2026-12-05T19:19:31Z", "expires_at": "2026-12-12T19:19:31Z"}
+{"format": "weir-handover/1", "key": "2:landed", "reader": "fix/booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form", "by": "inbox", "at": "2026-12-05T19:19:38Z"}
+{"format": "weir-confirmation/1", "key": "2:landed", "reader": "fix/booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form", "at": "2026-12-05T19:19:42Z"}
+{"format": "weir-known/1", "reader": "fix/booms-ledger-lives-in-the-drives-store--the-tree-leaf-is-the-shared-json-form", "known_at": "2026-12-05T19:19:42Z"}

@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-ledger-lives-in-the-drives-store",
+  "log": "sluice/log@1",
+  "base": "94c757a0d7ea7c23639c9c4c7caff541d6b16652",
+  "verified": true,
+  "covered_by": {
+    "at": "94c757a0d7ea7c23639c9c4c7caff541d6b16652",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 4,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "94c757a0d7ea7c23639c9c4c7caff541d6b16652",
+  "kept": "2026-12-05T19:19:42Z"
+}
