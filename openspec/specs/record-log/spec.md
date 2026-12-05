@@ -2,9 +2,9 @@
 
 ## Purpose
 The log every change to a store is written to: entries appended and
-never edited, numbered in order, chained so that an entry changed or
-removed is found, and each held to boom's checks whenever it is read
-(record 0005, points 2, 4 and 6; core.1).
+never edited, numbered in order, proved by a hash tree so that an entry
+changed or removed is found, and each held to boom's checks whenever it
+is read (record 0005, points 2, 4 and 6; core.1).
 
 ## Requirements
 

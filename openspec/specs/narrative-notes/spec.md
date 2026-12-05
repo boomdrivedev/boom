@@ -2,9 +2,9 @@
 
 ## Purpose
 A note of a person on one paragraph of a version of a narrative: an
-entry of the log that names the person and has no signature, open
-until a later version of the narrative answers it. The note is the
-signal that goes back to the author of the narrative
+entry of the log that names the person and that the person's key
+signs, open until a later version of the narrative answers it. The
+note is the signal that goes back to the author of the narrative
 (`events-are-appended-never-changed`, `status-read-from-events`,
 `a-link-remembers-the-version-it-meant`).
 

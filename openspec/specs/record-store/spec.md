@@ -1,9 +1,11 @@
 # record-store Specification
 
 ## Purpose
-Where boom keeps its records on a machine: one database file holding the
-log, the long text by fingerprint and the views of the current records,
-the views always computed from the log (record 0005; core.1, core.2).
+Where boom keeps its records: the drive's boom store, the LiveStore
+store `boom_<drive>` in `stores/boom_<drive>/` of boom's folder, holding
+the log, the long text by fingerprint and the views of the current
+records as its tables, the views always computed from the log
+(record 0005; core.1, core.2).
 
 ## Requirements
 

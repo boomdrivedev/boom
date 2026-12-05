@@ -35,7 +35,7 @@ An entry's number SHALL be its event's number in the store's log, from 1. Where 
 
 ### Requirement: A changed or removed entry is found
 
-Where the tree does not hold, boom SHALL report the store as altered, naming the first entry whose leaf differs, and the command SHALL exit 3 writing nothing and answering nothing else. `boom verify` SHALL find a change to any event of the log that the store's tree holds. Where the tables are built again from the log, the tree is built again with them, so `boom verify` SHALL also check the head that each act signed by a registered person's key names in its `read_up_to`, and report the store as altered where the log does not give that head, naming the act and the entry it read up to.
+Where the tree does not hold, boom SHALL report the store as altered, naming the first entry whose leaf differs, and the command SHALL exit 3 writing nothing and answering nothing else. `boom verify` SHALL find a change to any event of the log that the store's tree holds. It SHALL also check the head that each act signed by a registered person's key names in its `read_up_to`, and report the store as altered where the log does not give that head, naming the act and the entry it read up to.
 
 #### Scenario: The head entry's words changed
 
