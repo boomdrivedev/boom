@@ -251,6 +251,27 @@ fn book_store(place: &Place) {
     book_outline(place, &[LOG, NAME, RECORDS]);
 }
 
+/// record-store, "The design book, search and what waits are tables":
+/// the page of the book reads the table `book`.
+#[test]
+fn the_book_on_the_page_reads_its_table() {
+    let place = Place::new();
+    book_store(&place);
+    let edited = place
+        .sqlite()
+        .execute(
+            &format!("UPDATE book SET title = 'A title edited in the table' WHERE name = '{LOG}'"),
+            [],
+        )
+        .unwrap();
+    assert_eq!(edited, 1);
+    let html = book_html(&place, None);
+    assert!(
+        item(&html, LOG).contains("A title edited in the table"),
+        "{html}"
+    );
+}
+
 #[test]
 fn the_book_on_the_page() {
     let place = Place::new();
@@ -2287,6 +2308,32 @@ fn three_waiting(place: &Place) -> (String, String, String, String) {
     ]);
     let amounts = place.proposed(AMOUNTS, "Amounts are kept in cents.");
     (story, cause, amounts, chuck)
+}
+
+/// record-store, "The design book, search and what waits are tables":
+/// the page's "Waiting on you" reads the table `waiting`.
+#[test]
+fn the_view_of_what_waits_reads_its_table() {
+    let place = Place::new();
+    three_waiting(&place);
+    let waits = |place: &Place| {
+        let html = served(place, &[]).at("waiting").body;
+        between(&bar(&html), "<nav class=\"views\"", "</nav>").to_owned()
+    };
+    assert!(
+        waits(&place).contains("<span class=\"waits\">3</span>"),
+        "{}",
+        waits(&place)
+    );
+    place
+        .sqlite()
+        .execute(&format!("DELETE FROM waiting WHERE name = '{AMOUNTS}'"), [])
+        .unwrap();
+    assert!(
+        waits(&place).contains("<span class=\"waits\">2</span>"),
+        "{}",
+        waits(&place)
+    );
 }
 
 #[test]

@@ -74,6 +74,24 @@ fn the_book_read_from_its_table() {
         json!(boom::view::book(&state, Some("boomdrive-design-book")))
     );
     each_table_is_the_replays(&place);
+    // `boom show <outline>` reads the book from its table.
+    let edited = place
+        .sqlite()
+        .execute(
+            "UPDATE book SET title = 'A title edited in the table' WHERE name = 'the-drives-log'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(edited, 1);
+    let shown = place.show("boomdrive-design-book");
+    assert!(
+        shown["book"]
+            .to_string()
+            .contains("A title edited in the table"),
+        "{shown}"
+    );
+    place.json(&["verify"]);
+    each_table_is_the_replays(&place);
 }
 
 #[test]
@@ -117,6 +135,14 @@ fn what_waits() {
         json!({"agent": {"provenance": "run-1"}}).to_string()
     );
     assert_eq!(waiting[0][4], 2);
+    each_table_is_the_replays(&place);
+    // `boom accept --waiting` makes its batches from the table.
+    let batches = |place: &Place| place.json(&["accept", "--waiting"])["batches"].clone();
+    assert_eq!(batches(&place).as_array().unwrap().len(), 1);
+    place.sqlite().execute("DELETE FROM waiting", []).unwrap();
+    assert_eq!(batches(&place), json!([]));
+    place.json(&["verify"]);
+    assert_eq!(batches(&place).as_array().unwrap().len(), 1);
     each_table_is_the_replays(&place);
     place.accepted("money-has-currency", &version, &ada);
     assert_eq!(rows(&place, "waiting"), Vec::<Value>::new());

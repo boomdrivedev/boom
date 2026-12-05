@@ -63,8 +63,8 @@ fn proposals_for_other(place: &Place, from: usize, count: usize) {
 }
 
 /// A store with ada, two claims standing for `shop`, and `other` more
-/// entries proposing claims for `other`.
-fn store_of(other: usize) -> Place {
+/// entries proposing claims for `other`; gives ada's key.
+fn store_of(other: usize) -> (Place, String) {
     let place = Place::new();
     let ada = place.made();
     for (name, statement) in [
@@ -87,7 +87,7 @@ fn store_of(other: usize) -> Place {
     proposals_for_other(&place, 0, other);
     // One command brings the views to the log's last entry.
     place.json(&["query", "--repository", "shop"]);
-    place
+    (place, ada)
 }
 
 /// The events of the log one command reads, and its outcome.
@@ -97,38 +97,49 @@ fn reads(place: &Place, args: &[&str]) -> (u64, boom::cli::Outcome) {
     (store::entries_read() - before, outcome)
 }
 
-/// Commits three agents' proposals to the store as another program does.
-fn three_by_hand(place: &Place, from: usize) {
-    for at in from..from + 3 {
-        let entry = Entry {
-            at: 1_763_424_700,
-            rules: boom::judge::RULES,
-            read: None,
-            actor: Actor::Agent {
-                provenance: "another-program".to_owned(),
-            },
-            act: Act::Proposed {
-                claim: Box::new(Proposal::new(
-                    Kind::Invariant,
-                    &format!("by-hand-{at}"),
-                    "A claim another program proposed.",
-                    Vec::new(),
-                    None,
-                    None,
-                    None,
-                )),
-                imported: None,
-                attach: None,
-            },
-        };
-        place.append_by_hand(&entry, None);
-    }
+/// Commits three entries to the store as another program does: an
+/// agent's proposal of `by-hand-<from>` for `shop`, ada's accept of it
+/// with no signature, which counts for nothing, and ada's signed accept
+/// of it, which counts. Gives its version.
+fn three_by_hand(place: &Place, from: usize, ada: &str) -> String {
+    let name = format!("by-hand-{from}");
+    let claim = Proposal::new(
+        Kind::Invariant,
+        &name,
+        "A claim another program proposed.",
+        Vec::new(),
+        None,
+        None,
+        None,
+    );
+    let version = claim.version.clone();
+    let proposal = Entry {
+        at: 1_763_424_700,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: Some(Attach {
+                repositories: vec!["shop".to_owned()],
+                contexts: Vec::new(),
+            }),
+        },
+    };
+    place.append_by_hand(&proposal, None);
+    let accept = support::accept_entry("ada", &name, &version);
+    place.append_by_hand(&accept, None);
+    place.append_by_hand(&accept, Some(std::path::Path::new(ada)));
+    version
 }
 
 #[test]
 fn a_command_does_not_grow_with_the_log() {
-    let small = store_of(10);
-    let large = store_of(20_000);
+    let (small, small_ada) = store_of(10);
+    let (large, large_ada) = store_of(20_000);
     let log_size = |place: &Place| -> i64 {
         place
             .eventlog()
@@ -153,20 +164,44 @@ fn a_command_does_not_grow_with_the_log() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(large_reads, 0, "a search reads no event of the log");
 
-    // Three entries that another program commits: the query counts them,
-    // and reads no event of the log.
-    three_by_hand(&small, 0);
-    three_by_hand(&large, 0);
-    let (small_reads, _) = reads(&small, &query);
+    // Three entries that another program commits: the query counts them
+    // as the log's checks judge them, and reads no event of the log.
+    three_by_hand(&small, 0, &small_ada);
+    let version = three_by_hand(&large, 0, &large_ada);
+    let (small_reads, small_answer) = reads(&small, &query);
     let (large_reads, outcome) = reads(&large, &query);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(large_reads, small_reads);
     assert_eq!(large_reads, 0, "read {large_reads} events");
-    let shown = large.show("by-hand-0");
-    assert_eq!(shown["versions"][0]["status"], "proposed");
+    let given = |outcome: &boom::cli::Outcome| -> Vec<(String, String)> {
+        claims(outcome)
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|claim| {
+                (
+                    claim["name"].as_str().unwrap().to_owned(),
+                    claim["version"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(given(&outcome), given(&small_answer));
+    assert_eq!(given(&outcome).len(), 3, "{outcome:?}");
+    let by_hand = claims(&outcome)
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|claim| claim["name"] == "by-hand-0")
+        .cloned()
+        .unwrap();
+    assert_eq!(by_hand["version"], version.as_str());
+    // The signed accept, the last entry, and not the unsigned one.
+    let last = large.head()["number"].as_u64().unwrap();
+    assert_eq!(by_hand["accepted"]["entry"], last, "{by_hand}");
 
     // A write reads no event of the log before it commits, and as many
-    // versions as on a log of ten entries.
+    // rows, versions among them, as on a log of ten entries.
     let propose = [
         "propose",
         "invariant",
@@ -177,16 +212,20 @@ fn a_command_does_not_grow_with_the_log() {
         "--provenance",
         "run-2",
     ];
-    let before = store::versions_read();
+    let before = (store::versions_read(), store::rows_read());
     let (small_reads, _) = reads(&small, &propose);
-    let small_versions = store::versions_read() - before;
-    let before = store::versions_read();
+    let small_versions = store::versions_read() - before.0;
+    let small_rows = store::rows_read() - before.1;
+    let before = (store::versions_read(), store::rows_read());
     let (large_reads, outcome) = reads(&large, &propose);
-    let large_versions = store::versions_read() - before;
+    let large_versions = store::versions_read() - before.0;
+    let large_rows = store::rows_read() - before.1;
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(large_reads, small_reads);
     assert_eq!(large_reads, 0, "read {large_reads} events");
     assert_eq!(large_versions, small_versions);
+    assert!(small_rows > 0);
+    assert_eq!(large_rows, small_rows, "the rows a write reads");
 
     // The tables give what a full replay gives.
     let kept = large.run(&query);

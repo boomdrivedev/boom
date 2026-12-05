@@ -21,6 +21,28 @@ fn the_default_store_is_under_xdg_data_home() {
     assert!(!place.store.exists());
 }
 
+/// record-store, "A store for each drive on the machine": where
+/// `XDG_DATA_HOME` is unset or empty, the store is under
+/// `~/.local/share/`.
+#[test]
+fn the_default_store_falls_back_to_local_share() {
+    for unset in [None, Some(std::path::PathBuf::new())] {
+        let mut place = Place::new();
+        place.env.xdg_data_home = unset;
+        let ada = place.key("ada", 1);
+        let outcome = place.run_bare(&["init", "--person", "ada", "--key", &ada, "--json"]);
+        assert_eq!(outcome.code, 0, "{outcome:?}");
+        let expected = place
+            .dir
+            .path()
+            .join("home/.local/share/boom/stores/boom_local");
+        assert!(expected.join("eventlog.db").is_file(), "{outcome:?}");
+        let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+        assert_eq!(answer["store"], expected.to_str().unwrap());
+        assert!(!place.dir.path().join("data").exists());
+    }
+}
+
 #[test]
 fn a_store_named_outright_is_used_and_nothing_else_made() {
     let place = Place::new();
@@ -427,6 +449,14 @@ fn a_read_during_a_write_waits_for_the_store() {
             )
         });
         // The reader waits on the store; the holder writes and lets it go.
+        let since = std::time::Instant::now();
+        while boom::store::waits_on(location) == 0 {
+            assert!(
+                since.elapsed() < std::time::Duration::from_secs(20),
+                "the reader never waited for the store"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         go_tx.send(()).unwrap();
         holder.join().unwrap();
         reader.join().unwrap()

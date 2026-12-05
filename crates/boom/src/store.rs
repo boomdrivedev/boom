@@ -58,6 +58,13 @@ pub const OLD_LEDGER: &str = "boom.sqlite";
 thread_local! {
     static ENTRIES_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static VERSIONS_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static ROWS_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The number of rows this thread has read from a store's tables, of
+/// every table, for a test to count what one command reads.
+pub fn rows_read() -> u64 {
+    ROWS_READ.with(std::cell::Cell::get)
 }
 
 /// The number of versions this thread has read from a store's tables,
@@ -70,6 +77,29 @@ pub fn versions_read() -> u64 {
 /// a test to count what one command reads.
 pub fn entries_read() -> u64 {
     ENTRIES_READ.with(std::cell::Cell::get)
+}
+
+/// How many times a command found each store held by another process
+/// and waited, by the store's folder.
+static WAITED: std::sync::Mutex<BTreeMap<PathBuf, u64>> = std::sync::Mutex::new(BTreeMap::new());
+
+fn waited_on(location: &Location) {
+    *WAITED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry(location.store())
+        .or_default() += 1;
+}
+
+/// How many times a command found the store at `location` held by
+/// another process and waited for it, for a test to see a wait.
+pub fn waits_on(location: &Location) -> u64 {
+    WAITED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&location.store())
+        .copied()
+        .unwrap_or(0)
 }
 
 fn count_read(entries: usize) {
@@ -326,6 +356,7 @@ impl Alone {
                     if let Some(client) = crate::host::Client::connect(&location.folder) {
                         return Ok(Way::Host(client));
                     }
+                    waited_on(location);
                     std::thread::sleep(LOOK_EVERY);
                 }
                 Err(OpenError::Held(folder)) => {
@@ -462,10 +493,12 @@ enum Reads<'a> {
 
 impl Db for Reads<'_> {
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
-        match self {
+        let rows = match self {
             Reads::Leading(leading) => leading.rows(sql, binds),
             Reads::Hosted(hosted) => hosted.rows(sql, binds),
-        }
+        }?;
+        ROWS_READ.with(|read| read.set(read.get() + rows.len() as u64));
+        Ok(rows)
     }
 }
 
