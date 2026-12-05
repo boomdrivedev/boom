@@ -12,10 +12,11 @@
 //! serves under the token, loaded only by a page that draws a diagram;
 //! each response refuses each other script with its policy.
 
+use crate::db::Db;
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use pulldown_cmark::{CodeBlockKind, CowStr, Event, Tag, TagEnd};
@@ -381,7 +382,7 @@ pub const WAITING: View = View {
 pub const VIEWS: &[View] = &[WAITING, BOOK, RULES, DECISIONS, TERMS, CLAIMS];
 
 /// The number of batches that wait on a person, which the bar gives.
-fn waiting_count(conn: &rusqlite::Connection) -> Result<usize, Failure> {
+fn waiting_count(conn: &dyn Db) -> Result<usize, Failure> {
     Ok(crate::batch::waiting(conn, None)?.batches.len())
 }
 
@@ -613,7 +614,7 @@ fn binds(version: &Version) -> String {
 /// newest where none is given, from the views on `conn`
 /// (narrative-page, "What the page gives").
 pub fn narrative_page(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     name: &str,
     version: Option<&str>,
     context: &Context,
@@ -871,7 +872,7 @@ fn neighbors(book: &Book, name: &str, base: &str) -> String {
 /// The design book of the store at the log's last entry, from the
 /// outline `outline`, or from the outline of the view `book` where none
 /// is named, computed once for a request.
-fn book_of(conn: &rusqlite::Connection, outline: Option<&str>) -> Result<(State, Book), Failure> {
+fn book_of(conn: &dyn Db, outline: Option<&str>) -> Result<(State, Book), Failure> {
     let state = store::view_state(conn)?;
     if let Some(name) = outline {
         outline_claim(&state, name)?;
@@ -968,7 +969,7 @@ fn narrative_claim<'a>(state: &'a State, name: &str) -> Result<&'a Claim, Failur
     Ok(claim)
 }
 
-fn body_text(conn: &rusqlite::Connection, fingerprint: Option<&str>) -> Result<String, Failure> {
+fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<String, Failure> {
     let Some(fingerprint) = fingerprint else {
         return Ok(String::new());
     };
@@ -982,7 +983,7 @@ fn body_text(conn: &rusqlite::Connection, fingerprint: Option<&str>) -> Result<S
 /// it is accepted (narrative-page, "An included claim links to the
 /// claims view").
 fn claim_box(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     base: &str,
     state: &State,
     name: &str,
@@ -1106,7 +1107,7 @@ fn entries_html(entries: &[crate::view::Entry], base: &str) -> String {
 /// head, each part, chapter and section as a heading, and each narrative
 /// as a link to its page (narrative-page, "The design book on the page").
 pub fn book_page(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     outline: Option<&str>,
     context: &Context,
 ) -> Result<String, Failure> {
@@ -1179,11 +1180,7 @@ pub fn book_page(
 /// claim that `boom search --all` gives, each linked to its page in the
 /// claims view (narrative-page, "A search from the page", "A narrative
 /// found links to its paragraph").
-pub fn search_page(
-    conn: &rusqlite::Connection,
-    query: &str,
-    context: &Context,
-) -> Result<String, Failure> {
+pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<String, Failure> {
     let (state, book) = book_of(conn, None)?;
     let (entry, _) = store::head_entry(conn)?;
     let base = &context.base;
@@ -1221,7 +1218,7 @@ pub fn search_page(
 /// the book's order, each with a link to the first paragraph that holds
 /// them all and that paragraph's words.
 fn found_narratives(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     state: &State,
     book: &Book,
     words: &[String],
@@ -1287,11 +1284,7 @@ fn found_narratives(
 /// but the narratives, which [`found_narratives`] gives: its kind,
 /// `<name>@<version>`, status, statement and excerpt, as a link to its
 /// page in the claims view.
-fn found_claims(
-    conn: &rusqlite::Connection,
-    words: &[String],
-    base: &str,
-) -> Result<String, Failure> {
+fn found_claims(conn: &dyn Db, words: &[String], base: &str) -> Result<String, Failure> {
     let found: Vec<crate::search::Standing> = crate::search::standing(conn, None, &[], words)?
         .into_iter()
         .filter(|found| found.claim.kind != Kind::Narrative)
@@ -1480,7 +1473,7 @@ impl Reply {
 /// the words of its line, the path of its first page and the person of
 /// its notes.
 pub struct Page {
-    path: PathBuf,
+    path: crate::store::Location,
     shown: String,
     first: String,
     person: Option<String>,
@@ -1490,7 +1483,11 @@ pub struct Page {
 impl Page {
     /// Checks what `options` asks `boom page` to serve from the store at
     /// `path`: the narrative or the outline, and the person.
-    pub fn checked(path: &Path, options: &Options, env: &Env) -> Result<Page, Failure> {
+    pub fn checked(
+        path: &crate::store::Location,
+        options: &Options,
+        env: &Env,
+    ) -> Result<Page, Failure> {
         let mut store = Store::open(path)?;
         let name = options
             .target
@@ -1582,7 +1579,7 @@ impl Page {
 
 /// The server of one run of `boom page`.
 pub struct Server {
-    path: PathBuf,
+    path: crate::store::Location,
     port: u16,
     first: String,
     context: Context,
@@ -1697,7 +1694,7 @@ impl Server {
 
     /// The page's context for one request: how its commands name the
     /// key, from Boom's settings as they are now.
-    fn now(&self, conn: &rusqlite::Connection) -> Result<Context, Failure> {
+    fn now(&self, conn: &dyn Db) -> Result<Context, Failure> {
         let state = store::load_state_for(conn, &Scope::default())?;
         Ok(Context {
             signing: settings::signing(&self.env, &state),
@@ -1705,10 +1702,7 @@ impl Server {
         })
     }
 
-    fn read(
-        &self,
-        page: impl FnOnce(&rusqlite::Connection, &Context) -> Result<String, Failure>,
-    ) -> Reply {
+    fn read(&self, page: impl FnOnce(&dyn Db, &Context) -> Result<String, Failure>) -> Reply {
         let answered = Store::open(&self.path).and_then(|mut store| {
             store.read(|conn| {
                 let context = self.now(conn)?;
@@ -1800,7 +1794,7 @@ impl Idle {
 /// `boom page`: checks what it serves, binds `127.0.0.1`, prints its
 /// line, opens the URL unless asked not to, and serves until `idle`
 /// passes with no request (narrative-page).
-pub fn serve(path: &Path, options: &Options, env: &Env) -> Result<(), Failure> {
+pub fn serve(path: &crate::store::Location, options: &Options, env: &Env) -> Result<(), Failure> {
     let page = Page::checked(path, options, env)?;
     let server = tiny_http::Server::http(("127.0.0.1", options.port)).map_err(|error| {
         Failure::not_run(format!(

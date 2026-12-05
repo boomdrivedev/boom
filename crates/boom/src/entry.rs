@@ -901,6 +901,282 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
+/// The name of the event of each act, `v1.<Name>`, by the act's name as
+/// an entry writes it; another tool's act is `v1.Appended`
+/// (ledger-events, "One event for each act").
+pub fn event_name(act: &str) -> &'static str {
+    match act {
+        "registered" => "v1.Registered",
+        "proposed" => "v1.Proposed",
+        "accepted" => "v1.Accepted",
+        "repository" => "v1.RepositorySet",
+        "rejected" => "v1.Rejected",
+        "withdrawn" => "v1.Withdrawn",
+        "noted" => "v1.Noted",
+        "approved" => "v1.Approved",
+        "recorded" => "v1.Recorded",
+        _ => "v1.Appended",
+    }
+}
+
+/// The name of each event of boom's store, in the order of the acts.
+pub const EVENT_NAMES: [&str; 10] = [
+    "v1.Registered",
+    "v1.Proposed",
+    "v1.Accepted",
+    "v1.RepositorySet",
+    "v1.Rejected",
+    "v1.Withdrawn",
+    "v1.Noted",
+    "v1.Approved",
+    "v1.Recorded",
+    "v1.Appended",
+];
+
+/// A blob that an event carries: its fingerprint, the SHA-256 of its
+/// bytes, and its bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blob {
+    /// The fingerprint the event gives it.
+    pub fingerprint: String,
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+}
+
+impl Blob {
+    /// The blob of `bytes`, named by their SHA-256.
+    pub fn of(bytes: &[u8]) -> Blob {
+        Blob {
+            fingerprint: crate::sha256_hex(bytes),
+            bytes: bytes.to_vec(),
+        }
+    }
+}
+
+/// An entry's event: its name, `v1.<Name>` for its act, the entry's
+/// signed part exactly as boom wrote it, its signature, and the blobs
+/// it carries (ledger-events;
+/// booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
+/// holds no number of the log and no hash of another event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Event {
+    /// The event's name.
+    pub name: String,
+    /// The entry's signed part, as written.
+    pub signed: String,
+    /// Its armored signature, where it has one.
+    pub signature: Option<String>,
+    /// The blobs it carries, each once.
+    pub blobs: Vec<Blob>,
+}
+
+/// The arguments of each event, as weir writes them from the schema.
+#[derive(Serialize)]
+struct Args<'a> {
+    signed: &'a str,
+    signature: Option<&'a str>,
+    blobs: Vec<BlobArg>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BlobArg {
+    fingerprint: String,
+    bytes: String,
+}
+
+impl Event {
+    /// The event of the entry whose signed part is `signed`, with its
+    /// signature and `blobs`, the blobs it names that no event before it
+    /// carries, each once.
+    pub fn of(signed: &str, signature: Option<&str>, blobs: &[Blob]) -> Event {
+        let act = serde_json::from_str::<serde_json::Value>(signed)
+            .ok()
+            .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        let mut carried: Vec<Blob> = Vec::new();
+        for blob in blobs {
+            if !carried
+                .iter()
+                .any(|kept| kept.fingerprint == blob.fingerprint)
+            {
+                carried.push(blob.clone());
+            }
+        }
+        Event {
+            name: event_name(&act).to_owned(),
+            signed: signed.to_owned(),
+            signature: signature.map(str::to_owned),
+            blobs: carried,
+        }
+    }
+
+    /// The event's arguments: `signed`, `signature` and `blobs`, each
+    /// blob's bytes in base64.
+    pub fn args(&self) -> serde_json::Value {
+        use base64::Engine as _;
+        serde_json::to_value(Args {
+            signed: &self.signed,
+            signature: self.signature.as_deref(),
+            blobs: self
+                .blobs
+                .iter()
+                .map(|blob| BlobArg {
+                    fingerprint: blob.fingerprint.clone(),
+                    bytes: base64::engine::general_purpose::STANDARD.encode(&blob.bytes),
+                })
+                .collect(),
+        })
+        .expect("an event's arguments are JSON")
+    }
+
+    /// The event as LiveStore commits it, through the Rust that weir
+    /// writes from the schema.
+    pub fn input(&self) -> livestore_schema::EventInput {
+        use crate::events::v1;
+        let args = self.args();
+        fn typed<E: livestore_schema::Event>(
+            args: serde_json::Value,
+        ) -> livestore_schema::EventInput {
+            serde_json::from_value::<E>(args)
+                .expect("boom writes each event as its schema holds it")
+                .into()
+        }
+        match self.name.as_str() {
+            "v1.Registered" => typed::<v1::Registered>(args),
+            "v1.Proposed" => typed::<v1::Proposed>(args),
+            "v1.Accepted" => typed::<v1::Accepted>(args),
+            "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
+            "v1.Rejected" => typed::<v1::Rejected>(args),
+            "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
+            "v1.Noted" => typed::<v1::Noted>(args),
+            "v1.Approved" => typed::<v1::Approved>(args),
+            "v1.Recorded" => typed::<v1::Recorded>(args),
+            _ => typed::<v1::Appended>(args),
+        }
+    }
+
+    /// Reads the event `name` back from its arguments `args`, held to its
+    /// schema, through the Rust that weir writes from it: refused, saying
+    /// why, where the event is not one of the schema's, or does not hold
+    /// to it (ledger-events, "Each event is checked against its schema").
+    pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
+        use crate::events::v1;
+        fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
+            serde_json::from_value::<E>(args.clone())
+                .map(|_| ())
+                .map_err(|error| {
+                    format!("its event {} does not hold to its schema: {error}", E::NAME)
+                })
+        }
+        match name {
+            "v1.Registered" => held::<v1::Registered>(args),
+            "v1.Proposed" => held::<v1::Proposed>(args),
+            "v1.Accepted" => held::<v1::Accepted>(args),
+            "v1.RepositorySet" => held::<v1::RepositorySet>(args),
+            "v1.Rejected" => held::<v1::Rejected>(args),
+            "v1.Withdrawn" => held::<v1::Withdrawn>(args),
+            "v1.Noted" => held::<v1::Noted>(args),
+            "v1.Approved" => held::<v1::Approved>(args),
+            "v1.Recorded" => held::<v1::Recorded>(args),
+            "v1.Appended" => held::<v1::Appended>(args),
+            other => Err(format!("its event {other} is none of boom's schema")),
+        }?;
+        let field = |name: &str| args.get(name).cloned().unwrap_or_default();
+        let signed = field("signed").as_str().unwrap_or_default().to_owned();
+        let signature = field("signature").as_str().map(str::to_owned);
+        let blobs: Vec<BlobArg> = serde_json::from_value(field("blobs"))
+            .map_err(|error| format!("its event {name} does not hold to its schema: {error}"))?;
+        let blobs = blobs
+            .into_iter()
+            .map(|blob| {
+                use base64::Engine as _;
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(&blob.bytes)
+                    .map_err(|error| {
+                        format!("its blob {} is not base64: {error}", blob.fingerprint)
+                    })?;
+                Ok(Blob {
+                    fingerprint: blob.fingerprint,
+                    bytes,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Event {
+            name: name.to_owned(),
+            signed,
+            signature,
+            blobs,
+        })
+    }
+
+    /// The signed part that the arguments `args` of an event hold, where
+    /// they hold one as text, whether or not the event holds to its
+    /// schema.
+    pub fn signed_of(args: &serde_json::Value) -> String {
+        args.get("signed")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Checks the event against the entry its signed part gives: its
+    /// name is the one of the entry's act, and each blob it carries
+    /// hashes to its fingerprint (ledger-events, "One event for each
+    /// act" and "An event carries each blob that its entry names first").
+    pub fn check(&self, entry: &Entry) -> Result<(), String> {
+        let named = event_name(entry.act.name());
+        if self.name != named {
+            return Err(format!(
+                "its event's name, {}, is not its act's: the act {} is the event {named}",
+                self.name,
+                entry.act.name()
+            ));
+        }
+        for blob in &self.blobs {
+            if crate::sha256_hex(&blob.bytes) != blob.fingerprint {
+                return Err(format!(
+                    "its blob {} does not hash to its fingerprint",
+                    blob.fingerprint
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Entry {
+    /// The fingerprints of the blobs the entry names, each once, in
+    /// order: a proposal's body and the files of its origin, and the
+    /// files of a change record's version.
+    pub fn blobs_named(&self) -> Vec<String> {
+        let mut named: Vec<String> = Vec::new();
+        let mut name = |fingerprint: &str| {
+            if !named.iter().any(|kept| kept == fingerprint) {
+                named.push(fingerprint.to_owned());
+            }
+        };
+        match &self.act {
+            Act::Proposed { claim, .. } => {
+                if let Some(body) = &claim.body {
+                    name(body);
+                }
+                for origin in &claim.origin {
+                    if let crate::claim::Origin::File { fingerprint, .. } = origin {
+                        name(fingerprint);
+                    }
+                }
+            }
+            Act::Recorded { change, .. } => {
+                for file in &change.files {
+                    name(&file.sha256);
+                }
+            }
+            _ => {}
+        }
+        named
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

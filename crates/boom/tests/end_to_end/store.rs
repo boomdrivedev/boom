@@ -1,6 +1,7 @@
 //! Two runs of the binary that write one store at one time: each one
-//! lands, chained (record-store). The other tests of the store run in
-//! the crate, in src/tests/store.rs.
+//! lands, one after the other, each with the store alone (record-store,
+//! "Two writes begun at once both land"). The other tests of the store
+//! run in the crate, in src/tests/store.rs.
 
 use super::support;
 
@@ -25,7 +26,7 @@ fn agents_proposal_command(place: &Place, name: &str) -> std::process::Command {
 }
 
 #[test]
-fn two_proposals_at_once_both_land_chained() {
+fn two_proposals_at_once_both_land() {
     let _slot = super::slot();
     let place = Place::new();
     place.made();
@@ -50,8 +51,8 @@ fn two_proposals_at_once_both_land_chained() {
         .collect();
     proposed.sort();
     assert_eq!(proposed, ["money-has-currency", "refund-within-payment"]);
-    for at in 1..log.len() {
-        assert_eq!(log[at]["prev"], log[at - 1]["hash"]);
-        assert_eq!(log[at]["counted"], true);
+    for (at, entry) in log.iter().enumerate() {
+        assert_eq!(entry["number"], at + 1);
+        assert_eq!(entry["counted"], true);
     }
 }

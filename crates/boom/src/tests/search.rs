@@ -474,25 +474,9 @@ fn a_repository_and_every_repository_are_refused() {
     assert!(words.contains("--all"), "{words}");
 }
 
-/// The log as the file holds it, every column.
-fn log_rows(place: &Place) -> Vec<(i64, String, String, String, Option<String>)> {
-    let conn = place.sqlite();
-    let mut statement = conn
-        .prepare("SELECT seq, prev, hash, signed, signature FROM log ORDER BY seq")
-        .unwrap();
-    statement
-        .query_map([], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                row.get(3)?,
-                row.get(4)?,
-            ))
-        })
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
+/// The log's events as the store's event log holds them.
+fn log_rows(place: &Place) -> Vec<(i64, String)> {
+    place.rows()
 }
 
 #[test]
@@ -537,6 +521,7 @@ fn an_amendment_waiting_gives_the_standing_words() {
 
 #[test]
 fn an_altered_body_stops_the_search() {
+    use base64::Engine as _;
     let place = Place::new();
     let ada = place.made();
     Claim::decision("amounts-in-cents", CENTS)
@@ -547,7 +532,10 @@ fn an_altered_body_stops_the_search() {
         .sqlite()
         .execute(
             "UPDATE blobs SET bytes = ?1 WHERE fingerprint = ?2",
-            rusqlite::params![b"Amounts are floats.".to_vec(), fingerprint],
+            rusqlite::params![
+                base64::engine::general_purpose::STANDARD.encode(b"Amounts are floats."),
+                fingerprint
+            ],
         )
         .unwrap();
     assert_eq!(altered, 1);
@@ -655,14 +643,13 @@ fn answered_as_json() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
-    let last = place.log().pop().unwrap();
     assert_eq!(
         answer,
         json!({
             "format": "boom-search/2",
             "words": ["amount"],
             "repository": "shop",
-            "head": {"number": last["number"], "hash": last["hash"]},
+            "head": place.head(),
             "total": 1,
             "claims": [{
                 "name": "money-has-currency",
@@ -743,13 +730,7 @@ fn the_same_log_the_same_answer() {
     let args = ["search", "amount", "--repository", "shop", "--json"];
     let first = place.run(&args);
     assert_eq!(first.code, 0, "{first:?}");
-    place
-        .sqlite()
-        .execute_batch(
-            "DROP TABLE views_head; DROP TABLE persons; DROP TABLE claims; \
-             DROP TABLE versions; DROP TABLE judgments;",
-        )
-        .unwrap();
+    place.tables_deleted();
     let second = place.run(&args);
     assert_eq!(second.code, 0, "{second:?}");
     assert_eq!(second.stdout.as_bytes(), first.stdout.as_bytes());

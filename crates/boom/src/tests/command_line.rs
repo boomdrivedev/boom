@@ -93,12 +93,12 @@ fn a_refusal_writes_nothing() {
     let place = Place::new();
     place.made();
     let version = agents_proposal(&place);
-    let before = std::fs::read(&place.store).unwrap();
+    let before = place.rows();
     let log = place.log();
     let refused = place.run(&["accept", &format!("money-has-currency@{version}")]);
     assert_eq!(refused.code, 2, "{refused:?}");
     assert_eq!(place.log(), log);
-    assert_eq!(std::fs::read(&place.store).unwrap(), before);
+    assert_eq!(place.rows(), before);
 }
 
 #[test]
@@ -144,14 +144,23 @@ fn a_key_whose_program_cannot_sign_could_not_run() {
 #[test]
 fn not_run_answered_as_json() {
     let place = Place::new();
+    let outcome = place.run(&["show", "money-has-currency", "--json"]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-not-run/1");
+    let reason = answer["not_run"]["reason"].as_str().unwrap();
+    assert!(
+        reason.contains(&support::path_arg(&place.store_folder())),
+        "{reason}"
+    );
+}
+
+#[test]
+fn an_altered_entry_not_run_answered_as_json() {
+    let place = Place::new();
     place.three_entries();
-    place
-        .sqlite()
-        .execute(
-            "UPDATE log SET signed = replace(signed, 'its currency', 'any currency') WHERE seq = 2",
-            [],
-        )
-        .unwrap();
+    place.alter_event(2, "its currency", "any currency");
     // An older entry changed is found by boom verify (record-log).
     let outcome = place.run(&["verify", "--json"]);
     assert_eq!(outcome.code, 3, "{outcome:?}");

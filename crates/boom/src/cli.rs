@@ -15,11 +15,12 @@ use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::claim::{History, Kind, Origin, Proposal};
+use crate::db::Db;
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::sign::{self, Key, Keys, Signer};
-use crate::store::{self, Append, Scope, Store, Written};
+use crate::store::{self, Append, Location, Scope, Store, Written};
 use crate::{batch, context, repository, settings, Failure};
 
 /// What a command reads from its process: the folders a store's path
@@ -41,6 +42,9 @@ pub struct Env {
     /// `BOOM_REPOSITORY`, the repository a launcher names for the
     /// session, where it is set.
     pub boom_repository: Option<String>,
+    /// `BOOM_DRIVE`, the drive a launcher names for the session, where it
+    /// is set (boom-takes-its-drive-from-drive-boom-drive-or-local).
+    pub boom_drive: Option<String>,
     /// The clock.
     pub clock: Clock,
 }
@@ -79,6 +83,7 @@ impl Env {
             home: var("HOME").map(PathBuf::from),
             cwd: std::env::current_dir().ok(),
             boom_repository: var(repository::LAUNCHER).and_then(|value| value.into_string().ok()),
+            boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
             clock: Clock::System,
         }
     }
@@ -106,10 +111,15 @@ pub struct Outcome {
     about = "boom keeps a store's claims in a log on the machine"
 )]
 struct Cli {
-    /// The store's file: by default `boom/boom.sqlite` under
-    /// `$XDG_DATA_HOME`, or under `~/.local/share`.
-    #[arg(long, global = true, value_name = "PATH")]
+    /// The folder of boom's stores: by default `boom/` under
+    /// `$XDG_DATA_HOME`, or under `~/.local/share`. A drive's store is
+    /// `stores/boom_<drive>/` of it.
+    #[arg(long, global = true, value_name = "FOLDER")]
     store: Option<PathBuf>,
+    /// The drive whose store a command uses: by default `BOOM_DRIVE`, else
+    /// `local`.
+    #[arg(long, global = true, value_name = "ID")]
+    drive: Option<String>,
     /// Answer as one JSON object on standard output, every word on
     /// standard error.
     #[arg(long, global = true)]
@@ -784,6 +794,8 @@ where
         }
         let path = store::resolve(
             cli.store.as_deref(),
+            cli.drive.as_deref(),
+            env.boom_drive.as_deref(),
             env.xdg_data_home.as_deref(),
             env.home.as_deref(),
         );
@@ -808,6 +820,8 @@ where
     if let Command::Hook { what } = &cli.command {
         let path = store::resolve(
             cli.store.as_deref(),
+            cli.drive.as_deref(),
+            env.boom_drive.as_deref(),
             env.xdg_data_home.as_deref(),
             env.home.as_deref(),
         );
@@ -815,6 +829,8 @@ where
     }
     let path = store::resolve(
         cli.store.as_deref(),
+        cli.drive.as_deref(),
+        env.boom_drive.as_deref(),
         env.xdg_data_home.as_deref(),
         env.home.as_deref(),
     );
@@ -894,7 +910,7 @@ fn mcp(json: bool, store: Option<&Path>, env: &Env) -> Outcome {
 fn hook(
     json: bool,
     what: &HookCommand,
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     env: &Env,
     input: &mut dyn std::io::Read,
 ) -> Outcome {
@@ -933,7 +949,7 @@ fn hook(
 /// an artifact"): the bytes of the artifact as they are; with `--json`,
 /// one object with its name and its bytes, as `text` where they are
 /// UTF-8 and as `base64` where they are not.
-fn artifact(json: bool, path: Result<PathBuf, Failure>, fingerprint: &str) -> Outcome {
+fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> Outcome {
     let read = path.and_then(|path| {
         let mut store = Store::open(&path)?;
         store.read(|conn| {
@@ -1040,7 +1056,7 @@ pub(crate) fn failed(json: bool, failure: Failure) -> Outcome {
 /// where it opens the store.
 fn execute(
     command: Command,
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
@@ -1431,7 +1447,13 @@ fn person_of(state: &State, signer: &dyn Signer, key: &Key) -> Result<String, Fa
         })
 }
 
-fn registration_answer(format: &str, path: &Path, state: &State, person: &str, seq: u64) -> Answer {
+fn registration_answer(
+    format: &str,
+    path: &Location,
+    state: &State,
+    person: &str,
+    seq: u64,
+) -> Answer {
     let registered = &state.persons[person];
     let owner = if registered.owner { ", an owner" } else { "" };
     let words = if format == "boom-init/1" {
@@ -1456,7 +1478,7 @@ fn registration_answer(format: &str, path: &Path, state: &State, person: &str, s
 }
 
 fn init(
-    path: &Path,
+    path: &Location,
     person: &str,
     key: &Key,
     keys: &dyn Keys,
@@ -1464,7 +1486,7 @@ fn init(
 ) -> Result<Answer, Failure> {
     let signer = keys.signer(key)?;
     let public_key = signer.public_key();
-    if path.exists() {
+    if path.exists() && Store::create_or_open(path)?.last()? > 0 {
         let state = Store::open(path)?.state_for(&Scope::default())?;
         return match state
             .first_owner
@@ -1517,7 +1539,7 @@ fn init(
     }
     let mut store = Store::create(path)?;
     let (written, state) = store.append(&signed, Some(&signature), &[])?;
-    store.finish()?;
+    drop(store);
     Ok(registration_answer(
         "boom-init/1",
         path,
@@ -1528,7 +1550,7 @@ fn init(
 }
 
 fn register(
-    path: &Path,
+    path: &Location,
     person: &str,
     public_key_file: &Path,
     owner: bool,
@@ -1821,7 +1843,7 @@ fn attachment(
 }
 
 fn propose(
-    path: &Path,
+    path: &Location,
     proposed: Proposed,
     key: Option<&Key>,
     keys: &dyn Keys,
@@ -2229,7 +2251,7 @@ struct Superseding {
 /// again in the write's transaction, so a claim that changed after the
 /// read is refused there.
 fn supersede(
-    path: &Path,
+    path: &Location,
     given: Superseding,
     key: Option<&Key>,
     keys: &dyn Keys,
@@ -2413,7 +2435,7 @@ fn plan_word_warnings(json: &Value) -> String {
 /// `boom note`: a person's note on one paragraph of a version of a
 /// narrative, with the person's name and no signature (narrative-notes).
 fn note(
-    path: &Path,
+    path: &Location,
     target: &str,
     paragraph: u64,
     words: &str,
@@ -2500,7 +2522,7 @@ fn version_target<'a>(command: &str, target: &'a str) -> Result<(&'a str, &'a st
 }
 
 fn accept(
-    path: &Path,
+    path: &Location,
     targets: &[String],
     causes: &[String],
     key: Option<&Key>,
@@ -2539,7 +2561,7 @@ fn accept(
 /// revision" and "One accept takes several batches"). A closed include
 /// or cause refuses it.
 fn accept_takes(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
 ) -> Result<Vec<(String, String)>, Failure> {
@@ -2871,7 +2893,7 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
 /// "boom accept --waiting"). A batch that Boom refuses gets no command,
 /// and the command for every batch leaves it out.
 fn accept_waiting(
-    path: &Path,
+    path: &Location,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -2975,7 +2997,7 @@ fn naming(name: &str, version: &str, why: String) -> String {
 /// reason, in one entry that the key signs one time (persons-acts,
 /// "Several versions rejected together").
 fn reject(
-    path: &Path,
+    path: &Location,
     targets: &[String],
     reason: Option<String>,
     key: Option<&Key>,
@@ -3017,7 +3039,7 @@ fn reject(
 /// author, with one reason and no signature (claim-versions, "The author
 /// withdraws a proposed version").
 fn withdraw(
-    path: &Path,
+    path: &Location,
     targets: &[String],
     reason: Option<String>,
     provenance: Option<String>,
@@ -3198,7 +3220,7 @@ fn version_words(view: &store::VersionView) -> String {
     words
 }
 
-fn show(path: &Path, target: &str, repository: Option<&str>) -> Result<Answer, Failure> {
+fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     store.read(|conn| {
         if target.contains(':') {
@@ -3395,7 +3417,7 @@ fn show(path: &Path, target: &str, repository: Option<&str>) -> Result<Answer, F
 /// now; for a change, `Before:` and `Now:`; for an origin, its file and
 /// fingerprint, or its repository, commit and path.
 fn edges_shown(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     view: &store::VersionView,
     kind: &str,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
@@ -3496,10 +3518,7 @@ fn edges_shown(
 /// The versions that supersede a version of `claim`, as `boom show
 /// <name>` gives them under `superseded by:`, each with its status and
 /// the version of `claim` that its edge meant (claim-versions).
-fn superseding_shown(
-    conn: &rusqlite::Connection,
-    claim: &store::ClaimView,
-) -> Result<(Value, String), Failure> {
+fn superseding_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String), Failure> {
     let found = store::superseding(conn, &claim.name)?;
     let mut words = String::new();
     if !found.is_empty() {
@@ -3533,10 +3552,7 @@ fn superseding_shown(
 /// them (context-claims, "boom show gives a context and a binding"): each
 /// with the version that the binding meant, marked out of date where
 /// another version of that context is accepted now.
-fn bindings_shown(
-    conn: &rusqlite::Connection,
-    view: &store::VersionView,
-) -> Result<(Value, String), Failure> {
+fn bindings_shown(conn: &dyn Db, view: &store::VersionView) -> Result<(Value, String), Failure> {
     let mut shown = Vec::with_capacity(view.contexts.len());
     let mut words = String::new();
     for stored in &view.contexts {
@@ -3567,10 +3583,7 @@ fn bindings_shown(
 /// The claims whose accepted version binds the context `claim`, as
 /// `boom show <context>` gives them under `bound:`, each with the version
 /// of the context that its binding meant.
-fn bound_shown(
-    conn: &rusqlite::Connection,
-    claim: &store::ClaimView,
-) -> Result<(Value, String), Failure> {
+fn bound_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String), Failure> {
     let bound = store::bound_to(conn, &claim.name)?;
     let mut words = String::new();
     if !bound.is_empty() {
@@ -3636,7 +3649,7 @@ fn tree_words(others: &[&store::VersionView]) -> String {
 /// version that counts for its claim and names a version of `claim` as a
 /// source, then each that changes one.
 fn resting_shown(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     claim: &store::ClaimView,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
     let resting: Vec<store::Resting> = store::resting_on(conn, &claim.name)?
@@ -3688,7 +3701,7 @@ fn resting_shown(
 /// base, then the claims that rest on it (claim-versions, "A claim shown
 /// by its name"; claim-edges).
 fn claim_shown(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     claim: &store::ClaimView,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
     // The newest version in full, then the others by base, newest first
@@ -3897,10 +3910,7 @@ fn elaboration_json(origin: &Origin) -> Value {
 /// What the entry that proposed a version says of where it came from
 /// and its history
 /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
-fn proposed_with(
-    conn: &rusqlite::Connection,
-    seq: u64,
-) -> Result<(Option<Imported>, Option<History>), Failure> {
+fn proposed_with(conn: &dyn Db, seq: u64) -> Result<(Option<Imported>, Option<History>), Failure> {
     let signed = store::signed_at(conn, seq)?
         .ok_or_else(|| Failure::not_run(format!("the log holds no entry {seq}")))?;
     match Entry::parse(&signed) {
@@ -3917,10 +3927,7 @@ fn proposed_with(
 }
 
 /// The text of the body whose fingerprint is `fingerprint`, or none.
-fn body_text(
-    conn: &rusqlite::Connection,
-    fingerprint: Option<&str>,
-) -> Result<Option<String>, Failure> {
+fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>, Failure> {
     fingerprint
         .map(|fingerprint| {
             String::from_utf8(store::blob(conn, fingerprint)?)
@@ -3933,7 +3940,7 @@ fn body_text(
 /// names (record-log, "Each line of the log names its version"): refused
 /// where the log has no such entry, where the entry names no version, or
 /// where it names several, which it lists.
-fn entry_target(conn: &rusqlite::Connection, number: &str) -> Result<(String, String), Failure> {
+fn entry_target(conn: &dyn Db, number: &str) -> Result<(String, String), Failure> {
     let seq: u64 = number
         .parse()
         .map_err(|_| Failure::refused(format!("the log has no entry {number}")))?;
@@ -4048,7 +4055,7 @@ fn change_files(folder: &Path) -> Result<Vec<(String, Vec<u8>)>, Failure> {
 /// `boom record change`: an agent's version of a change record
 /// (change-records).
 fn record_change(
-    path: &Path,
+    path: &Location,
     target: &str,
     given: Recording,
     env: &Env,
@@ -4187,7 +4194,7 @@ fn record_change(
 /// `boom show <repository>:<name>[@<version>]`: a change record, its
 /// status and its versions (change-records, "boom show gives a change
 /// record").
-fn show_change(conn: &rusqlite::Connection, target: &str) -> Result<Answer, Failure> {
+fn show_change(conn: &dyn Db, target: &str) -> Result<Answer, Failure> {
     let (record, only) = match target.split_once('@') {
         Some((record, version)) => (record, Some(version)),
         None => (target, None),
@@ -4310,7 +4317,7 @@ struct Approval<'a> {
 
 /// `boom approve`: a person's signed approval of a plan (plan-approvals).
 fn approve(
-    path: &Path,
+    path: &Location,
     plan: &Path,
     given: &Approval<'_>,
     key: Option<&Key>,
@@ -4446,7 +4453,7 @@ fn claim_once(items: impl IntoIterator<Item = String>) -> Vec<String> {
 /// `boom append`: an entry of another tool's type (lineage, "Another
 /// tool appends its entry").
 fn append(
-    path: &Path,
+    path: &Location,
     act: &str,
     links: &[String],
     content: Option<&Path>,
@@ -4532,13 +4539,13 @@ fn append(
     })
 }
 
-fn log(path: &Path) -> Result<Answer, Failure> {
+fn log(path: &Location) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
-    let path = path.to_owned();
+
     store.read(|conn| {
         let mut entries = Vec::new();
         let mut words = String::new();
-        for found in store::log_entries(conn, &path)? {
+        for found in store::log_entries(conn)? {
             let row = &found.row;
             let signed: Option<Value> = serde_json::from_str(&row.signed).ok();
             let field = |name: &str| {
@@ -4572,10 +4579,9 @@ fn log(path: &Path) -> Result<Answer, Failure> {
                 "number": row.seq,
                 "target": target,
                 "targets": targets,
-                "hash": row.hash,
+                "leaf": row.leaf,
                 "act_hash": crate::entry::act_hash(&row.signed),
                 "links": links,
-                "prev": row.prev,
                 "format": field("format"),
                 "act": field("act"),
                 "actor": field("actor"),
@@ -4627,17 +4633,22 @@ fn log(path: &Path) -> Result<Answer, Failure> {
                     .map_or(String::new(), |why| format!(", not counted: {why}"))
             ));
         }
+        let (number, hash) = store::head_entry(conn)?;
         Ok(Answer {
-            json: json!({"format": "boom-log/1", "entries": entries}),
+            json: json!({
+                "format": "boom-log/2",
+                "head": {"number": number, "hash": hash},
+                "entries": entries,
+            }),
             words,
         })
     })
 }
 
-fn verify(path: &Path) -> Result<Answer, Failure> {
+fn verify(path: &Location) -> Result<Answer, Failure> {
     let verified = Store::open(path)?.verify()?;
     let rebuilt = if verified.rebuilt.is_empty() {
-        "No view differed from the replay.".to_owned()
+        "No table differed from the replay.".to_owned()
     } else {
         format!(
             "Built again, as they differed from the replay: {}.",
@@ -4646,14 +4657,14 @@ fn verify(path: &Path) -> Result<Answer, Failure> {
     };
     Ok(Answer {
         json: json!({
-            "format": "boom-verify/1",
-            "head": {"number": verified.seq, "hash": verified.hash},
-            "chain": "holds",
+            "format": "boom-verify/2",
+            "head": {"number": verified.seq, "hash": verified.head},
+            "tree": "holds",
             "rebuilt": verified.rebuilt,
         }),
         words: format!(
-            "The chain holds, to entry {} of the store's log.\n{rebuilt}\n",
-            verified.seq
+            "The tree holds, to entry {} of the store's log, its head {}.\n{rebuilt}\n",
+            verified.seq, verified.head
         ),
     })
 }
@@ -4685,7 +4696,7 @@ fn standing_json(
 /// names, else the one `BOOM_REPOSITORY` names, else the registered one
 /// whose remote matches a remote of the working folder's repository.
 fn session_repository(
-    path: &Path,
+    path: &Location,
     named: Option<&str>,
     env: &Env,
 ) -> Result<Option<String>, Failure> {
@@ -4705,7 +4716,7 @@ fn session_repository(
 /// `boom repo add`: an owner registers a repository and its remote
 /// (repository-settings).
 fn repo_add(
-    path: &Path,
+    path: &Location,
     name: &str,
     remote: &str,
     session: bool,
@@ -4728,7 +4739,7 @@ fn repo_add(
 /// `boom repo set`: an owner changes a registered repository's remote or
 /// its delivery at session start.
 fn repo_set(
-    path: &Path,
+    path: &Location,
     name: &str,
     remote: Option<&str>,
     session: Option<bool>,
@@ -4770,7 +4781,7 @@ fn remote_form(remote: &str) -> Result<String, Failure> {
 #[allow(clippy::too_many_arguments)]
 fn repo_write(
     store: &mut Store,
-    path: &Path,
+    path: &Location,
     name: &str,
     remote: &str,
     session: bool,
@@ -4807,7 +4818,7 @@ fn repo_write(
 
 /// `boom repo show`: the repositories the store registers, or one, with
 /// their settings and the entry and owner that set them.
-fn repo_show(path: &Path, name: Option<&str>) -> Result<Answer, Failure> {
+fn repo_show(path: &Location, name: Option<&str>) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     let mut registered = store.read(store::repositories)?;
     if let Some(name) = name {
@@ -4854,7 +4865,7 @@ fn repo_show(path: &Path, name: Option<&str>) -> Result<Answer, Failure> {
 /// With `paths`, the claims for those files of one repository, and the
 /// contexts each falls in (context-claims, "The claims for a path").
 fn query(
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     named: Option<&str>,
     if_declared: bool,
     paths: &[String],
@@ -4996,7 +5007,7 @@ fn query(
 /// narrative and its elaboration (narrative-notes): read from the views
 /// once they are at the log's last entry, appending nothing.
 fn elaboration_notes(
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     given: &str,
     repository: bool,
     if_declared: bool,
@@ -5060,7 +5071,7 @@ fn elaboration_notes(
 /// taken from the views, once they are at the log's last entry,
 /// searched in memory, keeping no index and appending nothing.
 fn search(
-    path: &Path,
+    path: &Location,
     given: &[String],
     proposed: bool,
     named: Option<&str>,
@@ -5207,7 +5218,7 @@ fn search(
 }
 
 fn import(
-    path: &Path,
+    path: &Location,
     form: Form,
     target: &Path,
     options: ImportOptions,
@@ -5434,7 +5445,7 @@ struct Checked {
 /// and no word where none is found.
 fn terms_check(
     json: bool,
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     check: &TermsCheck,
     env: &Env,
     input: &mut dyn std::io::Read,
@@ -5578,7 +5589,7 @@ struct TermsReport {
 /// Checks `checked`: none where `--if-declared` finds no store; else
 /// each file of a repository with what it holds.
 fn terms_found(
-    path: Result<PathBuf, Failure>,
+    path: Result<Location, Failure>,
     check: &TermsCheck,
     checked: &[Checked],
     env: &Env,

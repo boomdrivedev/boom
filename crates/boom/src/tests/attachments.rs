@@ -337,11 +337,6 @@ fn a_version_shown_gives_what_it_binds() {
     let words = place.run(&["show", &target]);
     assert_eq!(words.code, 0, "{words:?}");
     assert!(words.stdout.contains("\nbinds: shop\n"), "{words:?}");
-    let schema: i64 = place
-        .sqlite()
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .unwrap();
-    assert_eq!(schema, 1);
 }
 
 #[test]

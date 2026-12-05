@@ -214,7 +214,8 @@ pub struct Place {
     pub keys: SoftKeys,
     /// The environment commands run in.
     pub env: boom::cli::Env,
-    /// The store's path, `<dir>/boom.sqlite`.
+    /// The folder of boom's stores, `<dir>/boom`, which `--store` names:
+    /// the drive's store is `stores/boom_local/` of it.
     pub store: PathBuf,
 }
 
@@ -231,9 +232,10 @@ impl Place {
             home: Some(dir.path().join("home")),
             cwd: Some(dir.path().to_owned()),
             boom_repository: None,
+            boom_drive: None,
             clock: boom::cli::Clock::Fixed(1_763_424_000),
         };
-        let store = dir.path().join("boom.sqlite");
+        let store = dir.path().join("boom");
         Place {
             keys: SoftKeys::new(&keys_dir),
             env,
@@ -327,9 +329,110 @@ impl Place {
         self.json(&["show", target])
     }
 
-    /// A connection of the test's own to the store's file.
+    /// Where the store of the drive `local` is.
+    pub fn location(&self) -> boom::store::Location {
+        boom::store::Location {
+            folder: self.store.clone(),
+            drive: boom::store::LOCAL.to_owned(),
+        }
+    }
+
+    /// The folder of the store of the drive `local`.
+    pub fn store_folder(&self) -> PathBuf {
+        self.location().store()
+    }
+
+    /// A connection of the test's own to the store's tables, its state
+    /// database, as another program opens it while no one holds the
+    /// store.
     pub fn sqlite(&self) -> rusqlite::Connection {
-        rusqlite::Connection::open(&self.store).unwrap()
+        let state = std::fs::read_dir(self.store_folder())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| {
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                name.starts_with("state") && name.ends_with(".db")
+            })
+            .expect("the store's state database");
+        rusqlite::Connection::open(state).unwrap()
+    }
+
+    /// The store's state database and the files SQLite keeps beside it.
+    fn state_files(&self) -> Vec<PathBuf> {
+        std::fs::read_dir(self.store_folder())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                name.starts_with("state") && name.contains(".db")
+            })
+            .collect()
+    }
+
+    /// Makes the store's tables of another shape, as a boom whose tables
+    /// had another shape made them: its state database under the name of
+    /// another shape, which the next opening of the store leaves, building
+    /// its tables again from the whole log.
+    pub fn older_form(&self) {
+        for path in self.state_files() {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let rest = name.trim_start_matches("state");
+            let suffix = &rest[rest.find(".db").unwrap()..];
+            std::fs::rename(&path, path.with_file_name(format!("state0{suffix}"))).unwrap();
+        }
+    }
+
+    /// Deletes the store's tables: its state database, which the next
+    /// opening of the store builds again from the whole log.
+    pub fn tables_deleted(&self) {
+        for path in self.state_files() {
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+
+    /// A connection of the test's own to the store's event log, as
+    /// another program opens it while no one holds the store.
+    pub fn eventlog(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.store_folder().join("eventlog.db")).unwrap()
+    }
+
+    /// Replaces `from` with `to` in the arguments of the event numbered
+    /// `seq` in the store's event log, as another program does while no
+    /// one holds the store.
+    pub fn alter_event(&self, seq: i64, from: &str, to: &str) {
+        let changed = self
+            .eventlog()
+            .execute(
+                "UPDATE eventlog SET argsJson = replace(argsJson, ?1, ?2) WHERE seqNumGlobal = ?3",
+                rusqlite::params![from, to, seq],
+            )
+            .unwrap();
+        assert_eq!(changed, 1);
+    }
+
+    /// The store, opened alone by the test, as another program opens it.
+    pub fn opened(&self) -> boom::store::Store {
+        boom::store::Store::create_or_open(&self.location()).unwrap()
+    }
+
+    /// Commits `events` to the store as another program would, judged by
+    /// the store's materializers alone.
+    pub fn commit_by_hand(&self, events: &[boom::entry::Event]) {
+        self.opened().commit_events(events).unwrap();
+    }
+}
+
+/// Copies the folder `from`, each file and folder in it, to `to`.
+pub fn copy_folder(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if path.is_dir() {
+            copy_folder(&path, &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(&path, to.join(entry.file_name())).unwrap();
+        }
     }
 }
 
@@ -445,41 +548,36 @@ impl Place {
         ada
     }
 
-    /// The log's rows as the file holds them, `(seq, signed)`.
+    /// The log's events as the store's event log holds them, `(number,
+    /// signed)`.
     pub fn rows(&self) -> Vec<(i64, String)> {
-        let conn = self.sqlite();
+        let conn = self.eventlog();
         let mut statement = conn
-            .prepare("SELECT seq, signed FROM log ORDER BY seq")
+            .prepare("SELECT seqNumGlobal, argsJson FROM eventlog ORDER BY seqNumGlobal")
             .unwrap();
         statement
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .query_map([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+            })
             .unwrap()
-            .collect::<Result<_, _>>()
+            .collect::<Result<Vec<_>, _>>()
             .unwrap()
+            .into_iter()
+            .map(|(seq, args)| {
+                let args: serde_json::Value = serde_json::from_str(&args).unwrap();
+                (seq, args["signed"].as_str().unwrap().to_owned())
+            })
+            .collect()
     }
 }
 
 impl Place {
-    /// Appends `entry` to the log as another program would, chained
-    /// correctly and leaving the views as they are, giving its signed
-    /// part.
+    /// Commits `entry`'s event to the store as another program would,
+    /// judged by the store's materializers alone, giving its signed part.
     pub fn append_by_hand(&self, entry: &boom::entry::Entry, sign_with: Option<&Path>) -> String {
         let signed = entry.signed_part();
         let signature = sign_with.map(|key| self.keys.sign_with(key, "boom", signed.as_bytes()));
-        let conn = self.sqlite();
-        let (seq, prev): (i64, String) = conn
-            .query_row(
-                "SELECT seq, hash FROM log ORDER BY seq DESC LIMIT 1",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .unwrap();
-        let hash = boom::entry::hash(&prev, &signed, signature.as_deref());
-        conn.execute(
-            "INSERT INTO log (seq, prev, hash, signed, signature) VALUES (?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![seq + 1, prev, hash, signed, signature],
-        )
-        .unwrap();
+        self.commit_by_hand(&[boom::entry::Event::of(&signed, signature.as_deref(), &[])]);
         signed
     }
 }
@@ -563,6 +661,21 @@ impl Place {
         let outcome = self.run_in(cwd, &all);
         assert_eq!(outcome.code, 0, "{args:?}: {outcome:?}");
         serde_json::from_str(&outcome.stdout).unwrap()
+    }
+
+    /// The log's last entry and the tree's head there, as an answer's
+    /// `head` gives them: the root of the tree over the leaves that `boom
+    /// log --json` gives.
+    pub fn head(&self) -> serde_json::Value {
+        let log = self.log();
+        let leaves: Vec<String> = log
+            .iter()
+            .map(|entry| entry["leaf"].as_str().unwrap().to_owned())
+            .collect();
+        serde_json::json!({
+            "number": log.len(),
+            "hash": boom::tree::root(&leaves),
+        })
     }
 
     /// The signed part of the log's last entry, as JSON.

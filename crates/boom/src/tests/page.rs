@@ -25,7 +25,7 @@ fn html(place: &Place, name: &str, version: Option<&str>, person: Option<&str>) 
         person: person.map(str::to_owned),
         ..Context::default()
     };
-    Store::open(&place.store)
+    Store::open(&place.location())
         .unwrap()
         .read(|conn| boom::page::narrative_page(conn, name, version, &context))
         .unwrap()
@@ -196,7 +196,7 @@ fn book_html(place: &Place, outline: Option<&str>) -> String {
         person: None,
         ..Context::default()
     };
-    Store::open(&place.store)
+    Store::open(&place.location())
         .unwrap()
         .read(|conn| boom::page::book_page(conn, outline, &context))
         .unwrap()
@@ -485,7 +485,7 @@ fn served(place: &Place, args: &[&str]) -> Served {
             target => options.target = Some(target.to_owned()),
         }
     }
-    let server = boom::page::Page::checked(&place.store, &options, &place.env)
+    let server = boom::page::Page::checked(&place.location(), &options, &place.env)
         .unwrap()
         .server(PORT, format!("/{TOKEN}"));
     Served {
@@ -910,7 +910,7 @@ fn search_html(place: &Place, query: &str) -> String {
         person: None,
         ..Context::default()
     };
-    Store::open(&place.store)
+    Store::open(&place.location())
         .unwrap()
         .read(|conn| boom::page::search_page(conn, query, &context))
         .unwrap()

@@ -342,15 +342,15 @@ fn the_newer_draft_rejected() {
 fn a_log_from_before_this_rule() {
     let place = Place::new();
     let (_, [_, v2, _]) = a_draft_of_a_draft(&place);
-    // Views as the release before this rule wrote them: form 8, with the
-    // old draft still proposed.
+    // Tables as the release before this rule wrote them, of another
+    // shape, with the old draft still proposed.
     place
         .sqlite()
         .execute_batch(&format!(
-            "UPDATE versions SET status = 'proposed' WHERE version = '{v2}'; \
-             UPDATE views_head SET form = 8;"
+            "UPDATE versions SET status = 'proposed' WHERE version = '{v2}';"
         ))
         .unwrap();
+    place.older_form();
     assert_eq!(place.status("money-has-currency", &v2), "superseded");
     assert_eq!(place.json(&["verify"])["rebuilt"], json!([]));
 }
@@ -596,21 +596,16 @@ fn a_version_from_before_narratives() {
         assert!(!signed.contains("\"includes\""), "{signed}");
         assert!(!signed.contains("\"answers\""), "{signed}");
     }
-    // Views as the release before narratives wrote them: form 7, with no
-    // table of notes; then none at all.
+    // Tables as the release before narratives wrote them, of another
+    // shape, with no table of notes; then none at all.
     let before = place.run(&["show", "amounts-in-cents", "--json"]).stdout;
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE notes; UPDATE views_head SET form = 7;")
-        .unwrap();
+    place.sqlite().execute_batch("DROP TABLE notes;").unwrap();
+    place.older_form();
     assert_eq!(
         place.run(&["show", "amounts-in-cents", "--json"]).stdout,
         before
     );
-    place
-        .sqlite()
-        .execute_batch("DROP TABLE versions; DROP TABLE views_head;")
-        .unwrap();
+    place.tables_deleted();
     for (name, version) in [
         ("money-has-currency", &money),
         ("amounts-in-cents", &decision),

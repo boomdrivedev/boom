@@ -1002,6 +1002,36 @@ fn check_person(
     }
 }
 
+/// The person whose key signed `entry`, where its actor is a person and
+/// `signature` verifies over `signed` by the key the store registered to
+/// them before it, or, for the store's first entry, by the key it
+/// registers: whether or not the entry counts (persons-acts, "A signed
+/// act names its signer's last signed act").
+pub fn signed_by(
+    state: &State,
+    entry: &Entry,
+    signed: &str,
+    signature: Option<&str>,
+) -> Option<String> {
+    let (Actor::Person(name), Some(signature)) = (&entry.actor, signature) else {
+        return None;
+    };
+    let key = match state.persons.get(name) {
+        Some(person) => person.key.clone(),
+        None => match &entry.act {
+            Act::Registered { person, key, owner }
+                if state.persons.is_empty() && person == name && *owner =>
+            {
+                registered_key(key).ok()?
+            }
+            _ => return None,
+        },
+    };
+    sign::verify(&key, signed.as_bytes(), signature)
+        .ok()
+        .map(|()| name.clone())
+}
+
 /// An agent's entry: unsigned, a proposal, naming its provenance.
 fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), String> {
     if !matches!(proof, Proof::Unsigned) {

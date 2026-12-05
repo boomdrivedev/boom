@@ -55,25 +55,9 @@ fn names(answer: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The log as the file holds it, every column.
-fn log_rows(place: &Place) -> Vec<(i64, String, String, String, Option<String>)> {
-    let conn = place.sqlite();
-    let mut statement = conn
-        .prepare("SELECT seq, prev, hash, signed, signature FROM log ORDER BY seq")
-        .unwrap();
-    statement
-        .query_map([], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                row.get(3)?,
-                row.get(4)?,
-            ))
-        })
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
+/// The log's events as the store's event log holds them.
+fn log_rows(place: &Place) -> Vec<(i64, String)> {
+    place.rows()
 }
 
 /// `money-has-currency` attached to `shop`, standing, accepted by ada;
@@ -233,11 +217,7 @@ fn answered_as_json() {
     let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(answer["format"], "boom-query/2");
     assert_eq!(answer["repository"], "shop");
-    let last = place.log().pop().unwrap();
-    assert_eq!(
-        answer["head"],
-        json!({"number": last["number"], "hash": last["hash"]})
-    );
+    assert_eq!(answer["head"], place.head());
     assert_eq!(names(&answer), ["money-has-currency", "amounts-in-cents"]);
     assert_eq!(answer["claims"][0]["kind"], "invariant");
     assert_eq!(answer["claims"][1]["kind"], "decision");
@@ -290,13 +270,7 @@ fn the_same_log_the_same_answer() {
     let args = ["query", "--repository", "shop", "--json"];
     let first = place.run(&args);
     assert_eq!(first.code, 0, "{first:?}");
-    place
-        .sqlite()
-        .execute_batch(
-            "DROP TABLE views_head; DROP TABLE persons; DROP TABLE claims; \
-             DROP TABLE versions; DROP TABLE judgments;",
-        )
-        .unwrap();
+    place.tables_deleted();
     let second = place.run(&args);
     assert_eq!(second.code, 0, "{second:?}");
     assert_eq!(second.stdout.as_bytes(), first.stdout.as_bytes());

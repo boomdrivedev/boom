@@ -6,7 +6,7 @@
 //! (views-computed-from-the-ledger), and ranked by where the words
 //! fall.
 
-use rusqlite::Connection;
+use crate::db::Db;
 
 use crate::Failure;
 
@@ -61,7 +61,7 @@ pub struct Found {
 pub fn search(claims: &[Claim<'_>], words: &[String]) -> Result<Vec<Found>, Failure> {
     let failed =
         |error: rusqlite::Error| Failure::not_run(format!("the search could not run: {error}"));
-    let conn = Connection::open_in_memory().map_err(failed)?;
+    let conn = rusqlite::Connection::open_in_memory().map_err(failed)?;
     conn.execute(TABLE, []).map_err(failed)?;
     {
         let mut insert = conn
@@ -184,7 +184,7 @@ pub struct Standing {
 /// `words`, best first: `boom search`'s answer, read from the views on
 /// `conn` (claim-search).
 pub fn standing(
-    conn: &Connection,
+    conn: &dyn Db,
     repository: Option<&str>,
     contexts: &[String],
     words: &[String],
@@ -234,7 +234,7 @@ pub fn standing(
 /// whose words hold each, best first; with none, each, the oldest first
 /// (claim-search, "The versions that wait").
 pub fn proposed(
-    conn: &Connection,
+    conn: &dyn Db,
     repository: Option<&str>,
     contexts: &[String],
     words: &[String],

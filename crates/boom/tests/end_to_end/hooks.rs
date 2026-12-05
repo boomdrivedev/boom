@@ -89,8 +89,7 @@ fn plugin(place: &Place, event: &str, folder: &Path, given: &Value) -> std::proc
     use std::io::Write;
     use std::process::{Command, Stdio};
     let data = place.dir.path().join("data/boom");
-    std::fs::create_dir_all(&data).unwrap();
-    std::fs::copy(&place.store, data.join("boom.sqlite")).unwrap();
+    support::copy_folder(&place.store, &data);
     let bin = place.dir.path().join("bin");
     if !bin.exists() {
         std::fs::create_dir_all(&bin).unwrap();

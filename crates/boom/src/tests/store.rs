@@ -1,9 +1,11 @@
-//! The store's file, its views, its readers and writers, and its blobs
+//! The drive's store, its tables, its writers and its blobs
 //! (record-store).
 
 use super::support;
 
-use support::Place;
+use support::{path_arg, Place};
+
+// A store for each drive on the machine
 
 #[test]
 fn the_default_store_is_under_xdg_data_home() {
@@ -11,8 +13,8 @@ fn the_default_store_is_under_xdg_data_home() {
     let ada = place.key("ada", 1);
     let outcome = place.run_bare(&["init", "--person", "ada", "--key", &ada, "--json"]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
-    let expected = place.dir.path().join("data/boom/boom.sqlite");
-    assert!(expected.is_file());
+    let expected = place.dir.path().join("data/boom/stores/boom_local");
+    assert!(expected.join("eventlog.db").is_file());
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(answer["store"], expected.to_str().unwrap());
     assert!(!place.dir.path().join("home").exists());
@@ -23,7 +25,7 @@ fn the_default_store_is_under_xdg_data_home() {
 fn a_store_named_outright_is_used_and_nothing_else_made() {
     let place = Place::new();
     place.made();
-    assert!(place.store.is_file());
+    assert!(place.store_folder().join("eventlog.db").is_file());
     let log = place.run(&["log"]);
     assert_eq!(log.code, 0, "{log:?}");
     assert!(!place.dir.path().join("data").exists());
@@ -31,10 +33,37 @@ fn a_store_named_outright_is_used_and_nothing_else_made() {
     let mut made: Vec<String> = std::fs::read_dir(place.dir.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| !name.starts_with("boom.sqlite-"))
         .collect();
     made.sort();
-    assert_eq!(made, ["boom.sqlite", "keys"]);
+    assert_eq!(made, ["boom", "keys"]);
+    let stores: Vec<String> = std::fs::read_dir(place.store.join("stores"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(stores, ["boom_local"]);
+}
+
+#[test]
+fn a_drive_named_is_its_own_store() {
+    let mut place = Place::new();
+    let ada = place.key("ada", 1);
+    let store = place.store_arg();
+    let init = place.run_bare(&[
+        "init", "--person", "ada", "--key", &ada, "--store", &store, "--drive", "d-1",
+    ]);
+    assert_eq!(init.code, 0, "{init:?}");
+    assert!(place.store.join("stores/boom_d-1/eventlog.db").is_file());
+    assert!(!place.store.join("stores/boom_local").exists());
+    // The drive of BOOM_DRIVE.
+    place.env.boom_drive = Some("d-1".to_owned());
+    let log = place.run(&["log", "--json"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let entries: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
+    assert_eq!(entries["entries"].as_array().unwrap().len(), 1);
+    // --drive names the drive over BOOM_DRIVE.
+    let other = place.run(&["log", "--drive", "local"]);
+    assert_eq!(other.code, 3, "{other:?}");
+    assert!(other.stderr.contains("boom_local"), "{other:?}");
 }
 
 #[test]
@@ -49,7 +78,10 @@ fn no_store_yet_exits_3_and_makes_nothing() {
         "run-1",
     ]);
     assert_eq!(outcome.code, 3, "{outcome:?}");
-    assert!(outcome.stderr.contains(&place.store_arg()), "{outcome:?}");
+    assert!(
+        outcome.stderr.contains(&path_arg(&place.store_folder())),
+        "{outcome:?}"
+    );
     assert!(
         outcome.stderr.contains("boom init makes one"),
         "{outcome:?}"
@@ -61,6 +93,24 @@ fn no_store_yet_exits_3_and_makes_nothing() {
         .collect();
     assert_eq!(made, ["keys"]);
 }
+
+#[test]
+fn an_old_ledger_file_beside_it_is_named() {
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    std::fs::write(place.store.join("boom.sqlite"), b"").unwrap();
+    let outcome = place.run(&["show", "money-has-currency"]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    let file = path_arg(&place.store.join("boom.sqlite"));
+    assert!(
+        outcome
+            .stderr
+            .contains(&format!("boom import ledger {file}")),
+        "{outcome:?}"
+    );
+}
+
+// Long text stored once by its fingerprint
 
 fn fingerprint(text: &str) -> String {
     boom::sha256_hex(text.as_bytes())
@@ -115,6 +165,7 @@ fn a_body_read_back_is_its_bytes() {
 
 #[test]
 fn an_altered_blob_is_unreadable() {
+    use base64::Engine as _;
     let place = Place::new();
     place.made();
     let body = place.file("money.md", support::BODY);
@@ -129,7 +180,7 @@ fn an_altered_blob_is_unreadable() {
         .execute(
             "UPDATE blobs SET bytes = ?1 WHERE fingerprint = ?2",
             rusqlite::params![
-                b"An amount is a number.".to_vec(),
+                base64::engine::general_purpose::STANDARD.encode(b"An amount is a number."),
                 fingerprint(support::BODY)
             ],
         )
@@ -145,12 +196,14 @@ fn an_altered_blob_is_unreadable() {
     assert!(!outcome.stderr.contains("An amount is"), "{outcome:?}");
 }
 
-const VIEWS: [&str; 5] = ["views_head", "persons", "claims", "versions", "judgments"];
+// The views are the store's tables
 
 fn tables(place: &Place) -> Vec<String> {
     let conn = place.sqlite();
     let mut statement = conn
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_\\_%' ESCAPE '\\' ORDER BY name",
+        )
         .unwrap();
     statement
         .query_map([], |row| row.get(0))
@@ -173,21 +226,15 @@ fn views_deleted_change_no_answer() {
     let before = place.show("money-has-currency");
     let log = place.log();
     let made = tables(&place);
-    let conn = place.sqlite();
-    for table in VIEWS {
-        conn.execute_batch(&format!("DROP TABLE {table}")).unwrap();
-    }
-    drop(conn);
-    assert!(VIEWS
-        .iter()
-        .all(|view| !tables(&place).iter().any(|table| table == view)));
+    assert!(made.iter().any(|table| table == "versions"), "{made:?}");
+    place.tables_deleted();
     assert_eq!(place.show("money-has-currency"), before);
     assert_eq!(tables(&place), made);
     assert_eq!(place.log(), log);
 }
 
 #[test]
-fn views_behind_the_log_are_rebuilt_before_an_answer() {
+fn views_behind_the_log_count_the_entry_another_program_commits() {
     let place = Place::new();
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
@@ -213,20 +260,10 @@ fn views_behind_the_log_are_rebuilt_before_an_answer() {
         },
     };
     place.append_by_hand(&entry, None);
-    let head: i64 = place
-        .sqlite()
-        .query_row("SELECT seq FROM views_head", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(head, 2, "the views were left behind");
     let shown = place.show("orders-are-paid-once");
     assert_eq!(shown["kind"], "assumption");
     assert_eq!(shown["versions"][0]["version"], proposal.version.as_str());
     assert_eq!(shown["versions"][0]["status"], "proposed");
-    let head: i64 = place
-        .sqlite()
-        .query_row("SELECT seq FROM views_head", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(head, 3);
 
     // The same proposal again, by hand, repeats it and counts for nothing.
     place.append_by_hand(&entry, None);
@@ -240,29 +277,6 @@ fn views_behind_the_log_are_rebuilt_before_an_answer() {
             .len(),
         1
     );
-}
-
-#[test]
-fn a_read_during_a_write_sees_none_of_it() {
-    let place = Place::new();
-    place.made();
-    place.proposed("money-has-currency", "Every amount names its currency.");
-    let before = place.show("money-has-currency");
-    let writer = place.sqlite();
-    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
-    writer
-        .execute(
-            "INSERT INTO log (seq, prev, hash, signed, signature) VALUES (3, 'p', 'h', '{}', NULL)",
-            [],
-        )
-        .unwrap();
-    // The writer holds its lock until the read ends: a read that waited
-    // on it would give up when the store's wait for a write passes, and
-    // fail. The test waits on the read's answer, and on no clock
-    // (a-gate-test-asserts-no-real-time-bound).
-    let during = place.show("money-has-currency");
-    assert_eq!(during, before);
-    writer.execute_batch("ROLLBACK").unwrap();
 }
 
 #[test]
@@ -298,30 +312,124 @@ fn views_of_an_older_form_are_built_again() {
     place.accepted("money-has-currency", &version, &ada);
     let args = ["show", "money-has-currency", "--json"];
     let before = place.run(&args);
-    // Views as boom wrote them before they held a form: a head with no
-    // `form`.
-    let conn = place.sqlite();
-    let (seq, hash): (i64, String) = conn
-        .query_row("SELECT seq, hash FROM views_head", [], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })
+    // Tables of another shape, with a version that a full replay does not
+    // give: they are built again from the whole log.
+    place
+        .sqlite()
+        .execute_batch("UPDATE versions SET statement = 'Forged.'")
         .unwrap();
-    conn.execute_batch(
-        "DROP TABLE views_head; CREATE TABLE views_head (seq INTEGER NOT NULL, hash TEXT NOT NULL);",
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO views_head (seq, hash) VALUES (?1, ?2)",
-        rusqlite::params![seq, hash],
-    )
-    .unwrap();
-    drop(conn);
+    place.older_form();
     let after = place.run(&args);
     assert_eq!(after.code, 0, "{after:?}");
     assert_eq!(after.stdout, before.stdout);
-    let form: i64 = place
-        .sqlite()
-        .query_row("SELECT form FROM views_head", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(form, 11);
+    let verified = place.json(&["verify"]);
+    assert_eq!(verified["rebuilt"], serde_json::json!([]));
+}
+
+// Two writes begun at once both land
+
+#[test]
+fn two_proposals_at_once_both_land() {
+    let place = Place::new();
+    place.made();
+    let propose = |name: &'static str| {
+        let store = place.store_arg();
+        let env = place.env.clone();
+        let dir = place.dir.path().join("keys");
+        move || {
+            let keys = support::SoftKeys::new(&dir);
+            let args = [
+                "propose",
+                "invariant",
+                name,
+                "A claim proposed at the same moment as another.",
+                "--provenance",
+                "run-1",
+                "--store",
+                &store,
+            ];
+            boom::cli::run(args, &keys, &env)
+        }
+    };
+    let (first, second) = std::thread::scope(|scope| {
+        let first = scope.spawn(propose("first-claim"));
+        let second = scope.spawn(propose("second-claim"));
+        (first.join().unwrap(), second.join().unwrap())
+    });
+    assert_eq!(first.code, 0, "{first:?}");
+    assert_eq!(second.code, 0, "{second:?}");
+    let log = place.log();
+    assert_eq!(log.len(), 3);
+    assert!(log.iter().all(|entry| entry["counted"] == true), "{log:?}");
+    let mut proposed: Vec<&str> = log[1..]
+        .iter()
+        .map(|entry| entry["target"].as_str().unwrap())
+        .map(|target| target.split_once('@').unwrap().0)
+        .collect();
+    proposed.sort_unstable();
+    assert_eq!(proposed, ["first-claim", "second-claim"]);
+}
+
+#[test]
+fn a_read_during_a_write_waits_for_the_store() {
+    let place = Place::new();
+    place.made();
+    let (held_tx, held_rx) = std::sync::mpsc::channel();
+    let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+    let location = place.location();
+    let store_arg = place.store_arg();
+    let env = place.env.clone();
+    let dir = place.dir.path().join("keys");
+    let shown = std::thread::scope(|scope| {
+        let location = &location;
+        let holder = scope.spawn(move || {
+            // Another command holds the store alone while it proposes.
+            let mut store = boom::store::Store::open(&location).unwrap();
+            held_tx.send(()).unwrap();
+            go_rx.recv().unwrap();
+            let entry = boom::entry::Entry {
+                at: 1_763_424_600,
+                rules: boom::judge::RULES,
+                actor: boom::entry::Actor::Agent {
+                    provenance: "run-1".to_owned(),
+                },
+                act: boom::entry::Act::Proposed {
+                    claim: Box::new(boom::claim::Proposal::new(
+                        boom::claim::Kind::Invariant,
+                        "money-has-currency",
+                        "Every amount names its currency.",
+                        Vec::new(),
+                        None,
+                        None,
+                        None,
+                    )),
+                    imported: None,
+                    attach: None,
+                },
+            };
+            store.append(&entry.signed_part(), None, &[]).unwrap();
+        });
+        held_rx.recv().unwrap();
+        let reader = scope.spawn(|| {
+            let keys = support::SoftKeys::new(&dir);
+            boom::cli::run(
+                [
+                    "show",
+                    "money-has-currency",
+                    "--json",
+                    "--store",
+                    &store_arg,
+                ],
+                &keys,
+                &env,
+            )
+        });
+        // The reader waits on the store; the holder writes and lets it go.
+        go_tx.send(()).unwrap();
+        holder.join().unwrap();
+        reader.join().unwrap()
+    });
+    assert_eq!(shown.code, 0, "{shown:?}");
+    let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
+    assert_eq!(shown["claim"], "money-has-currency", "{shown}");
 }

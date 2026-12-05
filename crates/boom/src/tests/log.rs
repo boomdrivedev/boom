@@ -1,5 +1,6 @@
-//! The log: entries appended and never edited, numbered in order,
-//! chained, and each judged whenever it is read (record-log).
+//! The log: entries committed and never edited, numbered in order, proved
+//! by the store's hash tree, and each judged as the store's tables are
+//! made (record-log).
 
 use super::support;
 
@@ -57,7 +58,7 @@ fn every_entry_names_its_format() {
     for entry in &log {
         assert_eq!(entry["format"], "boom-entry/1", "{entry}");
     }
-    assert_eq!(place.json(&["log"])["format"], "boom-log/1");
+    assert_eq!(place.json(&["log"])["format"], "boom-log/2");
 }
 
 #[test]
@@ -86,43 +87,92 @@ fn entries_are_numbered_from_one_in_order() {
 }
 
 #[test]
-fn each_entry_gives_its_hash_and_the_one_before() {
+fn each_entry_gives_its_leaf_and_the_tree_its_head() {
     let place = Place::new();
     let ada = place.made();
     let version = place.proposed("money-has-currency", MONEY);
     place.accepted("money-has-currency", &version, &ada);
+    let log = place.json(&["log"]);
+    assert_eq!(log["format"], "boom-log/2");
+    let entries = log["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 3);
+    let leaves: Vec<String> = entries
+        .iter()
+        .map(|entry| {
+            assert!(entry.get("hash").is_none(), "{entry}");
+            assert!(entry.get("prev").is_none(), "{entry}");
+            entry["leaf"].as_str().unwrap().to_owned()
+        })
+        .collect();
+    let head = boom::tree::root(&leaves);
+    assert_eq!(log["head"], serde_json::json!({"number": 3, "hash": head}));
+    assert_eq!(place.json(&["verify"])["head"]["hash"], head);
+}
+
+#[test]
+fn each_entry_has_an_act_hash_and_no_two_the_same() {
+    let place = Place::new();
+    place.three_entries();
     let log = place.log();
-    assert_eq!(log.len(), 3);
-    assert_eq!(log[0]["prev"], boom::entry::GENESIS);
-    for (at, entry) in log.iter().enumerate() {
-        if at > 0 {
-            assert_eq!(entry["prev"], log[at - 1]["hash"]);
-        }
-        assert_eq!(
-            entry["hash"],
-            boom::entry::hash(
-                entry["prev"].as_str().unwrap(),
-                entry["signed"].as_str().unwrap(),
-                entry["signature"].as_str()
-            )
-        );
-    }
+    let mut hashes: Vec<&str> = log
+        .iter()
+        .map(|entry| {
+            let act_hash = entry["act_hash"].as_str().unwrap();
+            assert_eq!(
+                act_hash,
+                boom::sha256_hex(entry["signed"].as_str().unwrap().as_bytes())
+            );
+            act_hash
+        })
+        .collect();
+    hashes.sort_unstable();
+    hashes.dedup();
+    assert_eq!(hashes.len(), 3);
+}
+
+#[test]
+fn the_act_hash_leaves_out_the_place_and_the_leaf_does_not() {
+    let first = Place::new();
+    first.made();
+    first.proposed("money-has-currency", MONEY);
+    let second = Place::new();
+    second.made();
+    second.proposed(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+    );
+    let proposal = first.log()[1].clone();
+    // The same signed part, at another number after other entries.
+    second.commit_by_hand(&[boom::entry::Event::of(
+        proposal["signed"].as_str().unwrap(),
+        None,
+        &[],
+    )]);
+    let moved = second.log()[2].clone();
+    assert_eq!(moved["number"], 3);
+    assert_eq!(moved["act_hash"], proposal["act_hash"]);
+    assert_ne!(moved["leaf"], proposal["leaf"]);
+}
+
+#[test]
+fn the_same_events_give_the_same_head() {
+    let place = Place::new();
+    place.three_entries();
+    let copy = Place::new();
+    support::copy_folder(&place.store, &copy.store);
+    assert_eq!(
+        copy.json(&["verify"])["head"],
+        place.json(&["verify"])["head"]
+    );
 }
 
 #[test]
 fn an_entrys_words_changed_is_found_by_verify() {
     let place = Place::new();
     place.three_entries();
-    let changed = place
-        .sqlite()
-        .execute(
-            "UPDATE log SET signed = replace(signed, 'its currency', 'any currency') WHERE seq = 2",
-            [],
-        )
-        .unwrap();
-    assert_eq!(changed, 1);
+    place.alter_event(2, "its currency", "any currency");
     let rows = place.rows();
-    // A command reads the views' head and what follows it, not entry 2.
+    // A command answers from the tables, and reads no event of the log.
     let shown = place.run(&["show", "money-has-currency"]);
     assert_eq!(shown.code, 0, "{shown:?}");
     let outcome = place.run(&["verify"]);
@@ -136,19 +186,12 @@ fn an_entrys_words_changed_is_found_by_verify() {
 }
 
 #[test]
-fn the_head_entrys_words_changed_is_found_by_every_command() {
+fn the_head_entrys_words_changed_is_found_by_verify() {
     let place = Place::new();
     place.three_entries();
-    let changed = place
-        .sqlite()
-        .execute(
-            "UPDATE log SET signed = replace(signed, 'the payment', 'any payment') WHERE seq = 3",
-            [],
-        )
-        .unwrap();
-    assert_eq!(changed, 1);
+    place.alter_event(3, "the payment", "any payment");
     let rows = place.rows();
-    let outcome = place.run(&["show", "money-has-currency"]);
+    let outcome = place.run(&["verify"]);
     assert_eq!(outcome.code, 3, "{outcome:?}");
     assert!(
         outcome.stderr.contains("is altered: entry 3 "),
@@ -159,81 +202,22 @@ fn the_head_entrys_words_changed_is_found_by_every_command() {
 }
 
 #[test]
-fn an_entry_appended_by_hand_that_does_not_follow_is_found() {
-    let place = Place::new();
-    place.three_entries();
-    let conn = place.sqlite();
-    let signed: String = conn
-        .query_row("SELECT signed FROM log WHERE seq = 3", [], |row| row.get(0))
-        .unwrap();
-    let signed = signed.replace("refund-within-payment", "refund-within-order");
-    let prev = boom::entry::GENESIS;
-    conn.execute(
-        "INSERT INTO log (seq, prev, hash, signed, signature) VALUES (4, ?1, ?2, ?3, NULL)",
-        rusqlite::params![prev, boom::entry::hash(prev, &signed, None), signed],
-    )
-    .unwrap();
-    let head: i64 = conn
-        .query_row("SELECT seq FROM views_head", [], |row| row.get(0))
-        .unwrap();
-    drop(conn);
-    let outcome = place.run(&["query", "--repository", "shop"]);
-    assert_eq!(outcome.code, 3, "{outcome:?}");
-    assert!(
-        outcome.stderr.contains("is altered: entry 4 "),
-        "{outcome:?}"
-    );
-    assert!(
-        outcome.stderr.contains("previous hash does not match"),
-        "{outcome:?}"
-    );
-    let after: i64 = place
-        .sqlite()
-        .query_row("SELECT seq FROM views_head", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(after, head, "the views are as they were");
-}
-
-#[test]
 fn an_entry_removed_is_found_by_verify() {
     let place = Place::new();
     place.three_entries();
     let removed = place
-        .sqlite()
-        .execute("DELETE FROM log WHERE seq = 2", [])
+        .eventlog()
+        .execute("DELETE FROM eventlog WHERE seqNumGlobal = 2", [])
         .unwrap();
     assert_eq!(removed, 1);
     let rows = place.rows();
     let outcome = place.run(&["verify"]);
     assert_eq!(outcome.code, 3, "{outcome:?}");
     assert!(
-        outcome.stderr.contains("is altered: entry 3 "),
-        "{outcome:?}"
-    );
-    assert!(
-        outcome.stderr.contains("previous hash does not match"),
-        "{outcome:?}"
-    );
-    assert_eq!(place.rows(), rows);
-}
-
-#[test]
-fn boom_log_checks_the_whole_chain() {
-    let place = Place::new();
-    place.three_entries();
-    place
-        .sqlite()
-        .execute(
-            "UPDATE log SET signed = replace(signed, 'its currency', 'any currency') WHERE seq = 2",
-            [],
-        )
-        .unwrap();
-    let outcome = place.run(&["log"]);
-    assert_eq!(outcome.code, 3, "{outcome:?}");
-    assert!(
         outcome.stderr.contains("is altered: entry 2 "),
         "{outcome:?}"
     );
+    assert_eq!(place.rows(), rows);
 }
 
 #[test]

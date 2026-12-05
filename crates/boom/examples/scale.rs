@@ -100,6 +100,7 @@ impl Keys for AdasKey {
 fn env(dir: &Path) -> boom::cli::Env {
     boom::cli::Env {
         boom_repository: None,
+        boom_drive: None,
         xdg_data_home: Some(dir.join("data")),
         xdg_config_home: Some(dir.join("config")),
         xdg_state_home: Some(dir.join("state")),
@@ -110,7 +111,14 @@ fn env(dir: &Path) -> boom::cli::Env {
 }
 
 fn store_of(dir: &Path) -> PathBuf {
-    dir.join("boom.sqlite")
+    dir.join("boom")
+}
+
+fn location_of(dir: &Path) -> boom::store::Location {
+    boom::store::Location {
+        folder: store_of(dir),
+        drive: boom::store::LOCAL.to_owned(),
+    }
 }
 
 fn run(dir: &Path, args: &[&str]) -> boom::cli::Outcome {
@@ -154,7 +162,7 @@ fn generate(dir: &Path, entries: usize) {
         dir,
         &["init", "--person", "ada", "--key", key.to_str().unwrap()],
     );
-    let mut store = Store::open(&store_of(dir)).unwrap();
+    let mut store = Store::open(&location_of(dir)).unwrap();
     let mut lives: Vec<Life> = (0..CLAIMS)
         .map(|_| Life {
             standing: None,

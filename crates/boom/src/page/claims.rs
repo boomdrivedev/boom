@@ -5,6 +5,7 @@
 //! computed from the views at the log's last entry, for each request
 //! (`views-computed-from-the-ledger`).
 
+use crate::db::Db;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -224,7 +225,7 @@ fn filters(
 
 /// The repositories of the store: those registered, and each that a
 /// version or a context names.
-fn repositories_of(conn: &rusqlite::Connection) -> Result<Vec<String>, Failure> {
+fn repositories_of(conn: &dyn Db) -> Result<Vec<String>, Failure> {
     Ok(store::repositories(conn)?
         .into_iter()
         .map(|repository| repository.name)
@@ -243,7 +244,7 @@ fn level_title(level: &ClaimLevel) -> String {
 /// The page of the view `of`, with the query's `fields`: `Ok(Err(words))`
 /// for a value that a field does not take.
 pub fn view_page(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     of: Of,
     fields: &[(String, String)],
     context: &Context,
@@ -351,7 +352,7 @@ pub fn view_page(
 
 /// The levels that `filters` keep, each with the versions that they keep.
 fn kept<'a>(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     levels: Vec<LevelClaims<'a>>,
     filters: &Filters,
 ) -> Result<Vec<LevelClaims<'a>>, Failure> {
@@ -598,7 +599,7 @@ fn accept_command(targets: &[(&str, &str)], signing: &Signing) -> String {
 /// own, with the command that accepts it, and at its head one command
 /// that accepts each.
 fn proposed_html(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     of: Of,
     levels: &[LevelClaims<'_>],
     proposed: &[(&str, &str)],
@@ -660,7 +661,7 @@ fn sort_held(of: Of, held: &mut [Held<'_>]) {
 
 /// The date of the entry `seq`, `YYYY-MM-DD`, where its signed part
 /// gives one.
-fn entry_date(conn: &rusqlite::Connection, seq: u64) -> Result<Option<String>, Failure> {
+fn entry_date(conn: &dyn Db, seq: u64) -> Result<Option<String>, Failure> {
     let Some(row) = store::row_at(conn, seq)? else {
         return Ok(None);
     };
@@ -674,7 +675,7 @@ fn entry_date(conn: &rusqlite::Connection, seq: u64) -> Result<Option<String>, F
 /// to its page, and its statement, with its body folded; a proposed one
 /// in a frame of its own, marked, with the command that accepts it.
 fn item_html(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     of: Of,
     (claim, version): &Held<'_>,
     base: &str,
@@ -742,7 +743,7 @@ fn item_html(
 /// Each level with its accepted versions: Part I, the whole system; Part
 /// II, each repository and its contexts, each context with its globs.
 fn levels_html(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     of: Of,
     levels: &[LevelClaims<'_>],
     base: &str,
@@ -799,7 +800,7 @@ fn levels_html(
 /// The page of the claim `name` at `version`, or at its accepted
 /// version, else its newest (claims-view, "A claim's page").
 pub fn claim_page(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     name: &str,
     version: Option<&str>,
     context: &Context,
@@ -1058,12 +1059,7 @@ fn origin_html(origins: &[Origin]) -> String {
 
 /// Each narrative of the book that includes `name`, as a link to the
 /// paragraph that names it, and the notes on that paragraph.
-fn included_html(
-    conn: &rusqlite::Connection,
-    state: &State,
-    name: &str,
-    base: &str,
-) -> Result<String, Failure> {
+fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result<String, Failure> {
     let book = crate::view::book(state, None);
     let mut html = String::new();
     for entry in book.order() {
@@ -1124,7 +1120,7 @@ fn included_html(
 
 /// A context's globs, and each accepted claim that binds it, by kind.
 fn context_html(
-    conn: &rusqlite::Connection,
+    conn: &dyn Db,
     state: &State,
     name: &str,
     shown: &Version,
