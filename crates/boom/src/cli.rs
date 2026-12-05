@@ -1446,7 +1446,20 @@ fn write(
         Some(signer) => Some(signer.sign(signed.as_bytes())?),
         None => None,
     };
-    store.append(&signed, signature.as_deref(), blobs)
+    match (store.append(&signed, signature.as_deref(), blobs), signer) {
+        // The store moved past the base the command read, and the person
+        // signed another act meanwhile: the act names their last signed
+        // act now, and their key signs it again. Where only the base moved,
+        // the act holds as signed (persons-acts, "A signed act names its
+        // signer's last signed act").
+        (Err(Failure::Refused(why)), Some(signer)) if why.contains("signers_last_act") => {
+            read_now(store, &mut state, &mut entry)?;
+            let signed = entry.signed_part();
+            let signature = signer.sign(signed.as_bytes())?;
+            store.append(&signed, Some(&signature), blobs)
+        }
+        (appended, _) => appended,
+    }
 }
 
 /// Names in `entry`, a person's act that a key is about to sign, how far
@@ -1631,7 +1644,7 @@ fn register(
             "only an owner registers a person: boom register takes the owner's --key, or the key in Boom's settings",
         ));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let registered = sign::read_public_key(public_key_file)?;
     let signer = keys.signer(key)?;
     let (written, state) = write(
@@ -1928,7 +1941,7 @@ fn propose(
             "an agent's proposal names its provenance, with --provenance; a person's is signed, with --key",
         ));
     }
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let body = match &proposed.body {
         Some(file) => {
             let bytes = std::fs::read(file).map_err(|error| {
@@ -2351,7 +2364,7 @@ fn supersede(
     if let Some(reason) = &given.reason {
         crate::claim::check_reason(reason).map_err(Failure::Refused)?;
     }
-    let state = Store::open(path)?.state_for(&Scope::names([name, new_name]))?;
+    let state = Store::open_to_write(path)?.state_for(&Scope::names([name, new_name]))?;
     let Some(old) = state.named(name).first().copied() else {
         return Err(Failure::refused(format!("no claim has the name {name}")));
     };
@@ -2514,7 +2527,7 @@ fn note(
     env: &Env,
 ) -> Result<Answer, Failure> {
     let (name, version) = version_target("note", target)?;
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let written = crate::page::write_note(
         &mut store, name, version, paragraph, words, person, signer, env,
     )?;
@@ -2619,7 +2632,7 @@ fn accept(
             "only a person accepts: boom accept takes the person's --key, or the key in Boom's settings",
         ));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let taken = store.read(|conn| accept_takes(conn, &versions, &causes))?;
     let (accepted, words) = accept_versions(&mut store, &taken, key, keys, env)?;
     Ok(accepted_answer(accepted, words, serde_json::Map::new()))
@@ -2975,7 +2988,7 @@ fn accept_waiting(
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let state = store.state_for(&Scope::default())?;
     let signing = settings::signing(env, &state);
     // The person whose accept the batches are judged as: the key's, else
@@ -3045,7 +3058,7 @@ fn accept_waiting(
             "Nothing waits on a person that Boom does not refuse.\n".to_owned(),
         )
     } else {
-        let mut store = Store::open(path)?;
+        let mut store = Store::open_to_write(path)?;
         accept_versions(&mut store, &versions, key, keys, env)?
     };
     for (batch, why) in &every.left_out {
@@ -3090,7 +3103,7 @@ fn reject(
     let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) else {
         return Err(Failure::refused("a reject gives its reason, with --reason"));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let signer = keys.signer(key)?;
     let (written, state) = write(
         &mut store,
@@ -3137,7 +3150,7 @@ fn withdraw(
             "a withdrawal gives its reason, with --reason",
         ));
     };
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let (written, state) = write(
         &mut store,
         &Scope::names(versions.iter().map(|named| named.name.clone())),
@@ -4179,7 +4192,7 @@ fn record_change(
             .join(&name),
     };
     let read = change_files(&folder)?;
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let short = approval.get(..12).unwrap_or(&approval).to_owned();
     let mut scope = Scope::default();
     scope.acts.insert(approval.clone());
@@ -4434,7 +4447,7 @@ fn approve(
                 .to_owned()
         })
         .collect();
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     // Each claim it covers at its version, and the act hash of the entry
     // that proposed that version.
     let resolved: Vec<(String, Option<String>)> = store.read(|conn| {
@@ -4604,7 +4617,7 @@ fn append(
     };
     let signed = entry.signed_part();
     let act_hash = crate::entry::act_hash(&signed);
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let (written, _) = store.append(&signed, None, &[])?;
     let (number, repeats) = match written {
         Written::Entry(seq) => (seq, false),
@@ -4816,7 +4829,7 @@ fn repo_add(
 ) -> Result<Answer, Failure> {
     repository::check_name(name).map_err(Failure::Refused)?;
     let remote = remote_form(remote)?;
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let registered = store.read(store::repositories)?;
     if registered.iter().any(|found| found.name == name) {
         return Err(Failure::refused(format!(
@@ -4842,7 +4855,7 @@ fn repo_set(
             "boom repo set changes --remote, --session, or both",
         ));
     }
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let registered = store.read(store::repositories)?;
     let Some(found) = registered.into_iter().find(|found| found.name == name) else {
         return Err(Failure::refused(format!(
@@ -5357,7 +5370,7 @@ fn import(
     }
     import::check_names(&read.records)?;
     let provenance = provenance.unwrap_or_default();
-    let mut store = Store::open(path)?;
+    let mut store = Store::open_to_write(path)?;
     let scope = Scope {
         names: read
             .records
