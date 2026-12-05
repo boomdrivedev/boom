@@ -123,6 +123,7 @@ fn each_head_is_the_tree_of_rfc_9162() {
             let entry = boom::entry::Entry {
                 at: 1_763_424_600,
                 rules: boom::judge::RULES,
+                read: None,
                 actor: boom::entry::Actor::Agent {
                     provenance: "run-1".to_owned(),
                 },

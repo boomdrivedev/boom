@@ -96,3 +96,101 @@ fn a_key_whose_program_cannot_be_run_does_not_sign() {
         other => panic!("{other:?}"),
     }
 }
+
+// The rule set an entry names (record-log, "An entry names its rule set"
+// and "An entry is judged by the rules it was written under")
+
+#[test]
+fn a_new_entry_names_its_rule_set() {
+    let place = support::Place::new();
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    for entry in place.log() {
+        assert_eq!(entry["rules"], boom::judge::RULES, "{entry}");
+        assert_eq!(boom::judge::RULES, 2);
+        let signed = entry["signed"].as_str().unwrap();
+        let rules = signed.find("\"rules\":2").unwrap();
+        assert!(rules < signed.find("\"actor\"").unwrap(), "{signed}");
+    }
+}
+
+#[test]
+fn a_rule_set_that_this_boom_does_not_hold() {
+    let place = support::Place::new();
+    place.made();
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: 3,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "a-newer-boom".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                "money-has-currency",
+                "Every amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.append_by_hand(&entry, None);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false);
+    assert_eq!(logged["rules"], 3);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains("a newer boom judges it"), "{reason}");
+}
+
+#[test]
+fn a_signed_accept_of_rule_set_1_names_no_read_and_counts() {
+    let place = support::Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let entry = boom::entry::Entry {
+        rules: 1,
+        ..support::accept_entry("ada", "money-has-currency", &version)
+    };
+    let signed = place.append_by_hand(&entry, Some(Path::new(&ada)));
+    assert!(!signed.contains("read_up_to"), "{signed}");
+    assert!(!signed.contains("signers_last_act"), "{signed}");
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+}
+
+#[test]
+fn an_unsigned_note_of_rule_set_1_counts() {
+    let place = support::Place::new();
+    place.made_by("chuck");
+    let narrative = place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        support::NARRATIVE,
+        &[],
+    );
+    let version = narrative["version"].as_str().unwrap().to_owned();
+    let paragraph = boom::narrative::fingerprints(support::NARRATIVE)[1].clone();
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: 1,
+        read: None,
+        actor: boom::entry::Actor::Person("chuck".to_owned()),
+        act: boom::entry::Act::Noted {
+            name: "boom-end-to-end".to_owned(),
+            version,
+            paragraph: 2,
+            fingerprint: paragraph,
+            words: "Say what a claim is.".to_owned(),
+        },
+    };
+    place.append_by_hand(&entry, None);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "noted");
+    assert_eq!(logged["counted"], true, "{logged}");
+}

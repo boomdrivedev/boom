@@ -25,6 +25,7 @@ fn proposals_for_other(place: &Place, from: usize, count: usize) {
                 Entry {
                     at: 1_763_424_600,
                     rules: boom::judge::RULES,
+                    read: None,
                     actor: Actor::Agent {
                         provenance: "a-large-log".to_owned(),
                     },
@@ -102,6 +103,7 @@ fn three_by_hand(place: &Place, from: usize) {
         let entry = Entry {
             at: 1_763_424_700,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "another-program".to_owned(),
             },

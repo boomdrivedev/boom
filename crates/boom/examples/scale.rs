@@ -188,6 +188,7 @@ fn generate(dir: &Path, entries: usize) {
                     let entry = Entry {
                         at: 1_763_424_600,
                         rules: boom::judge::RULES,
+                        read: None,
                         actor: Actor::Agent {
                             provenance: format!("run-{round}"),
                         },
@@ -225,6 +226,7 @@ fn generate(dir: &Path, entries: usize) {
                     let signed = Entry {
                         at: 1_763_424_700,
                         rules: boom::judge::RULES,
+                        read: None,
                         actor: Actor::Person("ada".to_owned()),
                         act,
                     }
@@ -263,6 +265,7 @@ fn behind(dir: &Path, count: usize) {
         let signed = Entry {
             at: 1_763_424_800,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "another-program".to_owned(),
             },

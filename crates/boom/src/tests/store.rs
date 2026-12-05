@@ -250,6 +250,7 @@ fn views_behind_the_log_count_the_entry_another_program_commits() {
     let entry = boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "another-program".to_owned(),
         },
@@ -390,6 +391,7 @@ fn a_read_during_a_write_waits_for_the_store() {
             let entry = boom::entry::Entry {
                 at: 1_763_424_600,
                 rules: boom::judge::RULES,
+                read: None,
                 actor: boom::entry::Actor::Agent {
                     provenance: "run-1".to_owned(),
                 },

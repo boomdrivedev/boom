@@ -1392,8 +1392,11 @@ fn write(
     blobs: &[&[u8]],
     build: impl FnOnce(&State) -> Result<Entry, Failure>,
 ) -> Result<(Written, State), Failure> {
-    let state = store.state_for(scope)?;
-    let entry = build(&state)?;
+    let mut state = store.state_for(scope)?;
+    let mut entry = build(&state)?;
+    if signer.is_some() {
+        read_now(store, &mut state, &mut entry)?;
+    }
     let signed = entry.signed_part();
     let proof = signer.map_or(Proof::Unsigned, |signer| {
         Proof::ToBeSigned(signer.public_key())
@@ -1408,6 +1411,42 @@ fn write(
         None => None,
     };
     store.append(&signed, signature.as_deref(), blobs)
+}
+
+/// Names in `entry`, a person's act that a key is about to sign, how far
+/// the person had read the log and their last signed act, and gives
+/// `state` the head and the act that the judge holds them to (persons-acts,
+/// "A signed act names how far its signer had read" and "A signed act
+/// names its signer's last signed act").
+fn read_now(store: &mut Store, state: &mut State, entry: &mut Entry) -> Result<(), Failure> {
+    let Actor::Person(person) = &entry.actor else {
+        return Ok(());
+    };
+    if entry.rules < judge::READS {
+        return Ok(());
+    }
+    let read = store.reading(person)?;
+    held_to(state, person, &read);
+    entry.read = Some(read);
+    Ok(())
+}
+
+/// Gives `state` what `read`, the read of `person`'s act, is held to:
+/// the tree's head that it names, `person`'s last signed act, and the
+/// number its entry takes.
+fn held_to(state: &mut State, person: &str, read: &crate::entry::Read) {
+    state
+        .heads
+        .insert(read.read_up_to.number, read.read_up_to.head.clone());
+    match &read.signers_last_act {
+        Some(act) => {
+            state.signed_last.insert(person.to_owned(), act.clone());
+        }
+        None => {
+            state.signed_last.remove(person);
+        }
+    }
+    state.next = read.read_up_to.number + 1;
 }
 
 /// The person the store registers `signer`'s key to.
@@ -1518,6 +1557,7 @@ fn init(
     let entry = Entry {
         at: env.clock.now(),
         rules: crate::judge::RULES,
+        read: None,
         actor: Actor::Person(person.to_owned()),
         act: Act::Registered {
             person: person.to_owned(),
@@ -1525,8 +1565,18 @@ fn init(
             owner: true,
         },
     };
+    let mut entry = entry;
+    let mut empty = State::default();
+    let read = crate::entry::Read {
+        read_up_to: crate::entry::ReadUpTo {
+            number: 0,
+            head: crate::tree::EMPTY.to_owned(),
+        },
+        signers_last_act: None,
+    };
+    held_to(&mut empty, person, &read);
+    entry.read = Some(read);
     let signed = entry.signed_part();
-    let empty = State::default();
     if let Verdict::Refused(why) =
         judge::judge(&empty, &entry, &signed, Proof::ToBeSigned(public_key))
     {
@@ -1575,6 +1625,7 @@ fn register(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
                 act: Act::Registered {
                     person: person.to_owned(),
@@ -2134,6 +2185,7 @@ fn propose(
         Ok(Entry {
             at: env.clock.now(),
             rules: crate::judge::RULES,
+            read: None,
             actor,
             act: Act::Proposed {
                 claim: Box::new(proposal),
@@ -2668,12 +2720,16 @@ fn accept_versions(
 ) -> Result<(Vec<Value>, String), Failure> {
     let signer = keys.signer(key)?;
     let scope = Scope::names(versions.iter().map(|(name, _)| name.as_str()));
-    let state = store.state_for(&scope)?;
+    let mut state = store.state_for(&scope)?;
     let person = person_of(&state, signer.as_ref(), key)?;
+    let read = store.reading(&person)?;
+    held_to(&mut state, &person, &read);
+    let state = state;
     let now = env.clock.now();
     let one = |name: &str, version: &str| Entry {
         at: now,
         rules: crate::judge::RULES,
+        read: Some(read.clone()),
         actor: Actor::Person(person.clone()),
         act: Act::accepted(name, version),
     };
@@ -2731,6 +2787,7 @@ fn accept_versions(
         let entry = Entry {
             at: now,
             rules: crate::judge::RULES,
+            read: Some(read.clone()),
             actor: Actor::Person(person.clone()),
             act: Act::Accepted { versions: waiting },
         };
@@ -3024,6 +3081,7 @@ fn reject(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
                 act: Act::Rejected {
                     versions: versions.clone(),
@@ -3069,6 +3127,7 @@ fn withdraw(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor,
                 act: Act::Withdrawn {
                     versions: versions.clone(),
@@ -4166,6 +4225,7 @@ fn record_change(
         Ok(Entry {
             at: env.clock.now(),
             rules: judge::RULES,
+            read: None,
             actor: Actor::Agent { provenance },
             act: Act::Recorded {
                 change: Box::new(change),
@@ -4417,6 +4477,7 @@ fn approve(
         Ok(Entry {
             at: env.clock.now(),
             rules: judge::RULES,
+            read: None,
             actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
             act: Act::Approved {
                 plan: fingerprint.clone(),
@@ -4513,6 +4574,7 @@ fn append(
     let entry = Entry {
         at: env.clock.now(),
         rules: judge::RULES,
+        read: None,
         actor,
         act: Act::Other {
             act: act.to_owned(),
@@ -4812,6 +4874,7 @@ fn repo_write(
             Ok(Entry {
                 at: env.clock.now(),
                 rules: crate::judge::RULES,
+                read: None,
                 actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
                 act: Act::Repository {
                     name: name.to_owned(),
@@ -5282,10 +5345,7 @@ fn import(
             .filter_map(|record| record.name.clone())
             .collect(),
         imported: true,
-        notes: std::collections::BTreeSet::new(),
-        outlines: false,
-        acts: BTreeSet::new(),
-        changes: BTreeSet::new(),
+        ..Scope::default()
     };
     let mut judged = store.state_for(&scope)?;
     let mut entries = Vec::new();
@@ -5293,6 +5353,7 @@ fn import(
         let entry = Entry {
             at: env.clock.now(),
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: provenance.clone(),
             },

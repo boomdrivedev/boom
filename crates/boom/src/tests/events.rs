@@ -227,15 +227,10 @@ fn no_place_in_the_log() {
     let ada = place.made();
     let version = place.proposed("money-has-currency", "Every amount names its currency.");
     place.accepted("money-has-currency", &version, &ada);
-    let hashes: Vec<String> = place
-        .log()
+    let log = place.log();
+    let leaves: Vec<&str> = log
         .iter()
-        .flat_map(|entry| {
-            [
-                entry["leaf"].as_str().unwrap().to_owned(),
-                entry["act_hash"].as_str().unwrap().to_owned(),
-            ]
-        })
+        .map(|entry| entry["leaf"].as_str().unwrap())
         .collect();
     for (number, _, args) in events_of(&place) {
         let mut keys: Vec<&String> = args.as_object().unwrap().keys().collect();
@@ -245,15 +240,18 @@ fn no_place_in_the_log() {
         for field in ["number", "seq", "prev", "hash", "leaf"] {
             assert!(signed.get(field).is_none(), "{number}: {field}");
         }
+        // No event holds a leaf of the tree, its own or another's.
         let text = args.to_string();
-        for hash in &hashes {
-            // A later entry's act hash, or any leaf, is in no event.
-            if !text.contains(hash) {
-                continue;
-            }
-            let own = boom::sha256_hex(args["signed"].as_str().unwrap().as_bytes());
-            assert_eq!(hash, &own, "{number} holds another event's hash");
+        for leaf in &leaves {
+            assert!(!text.contains(leaf), "{number} holds a leaf");
         }
+    }
+    // An agent's proposal holds no act hash of another entry: only a
+    // signed act links what is fixed when it is signed.
+    let (_, _, proposal) = &events_of(&place)[1];
+    for entry in &log {
+        let act_hash = entry["act_hash"].as_str().unwrap();
+        assert!(!proposal.to_string().contains(act_hash), "{entry}");
     }
 }
 
@@ -304,6 +302,7 @@ fn a_blob_that_does_not_hash() {
     let entry = boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "another-program".to_owned(),
         },
@@ -342,6 +341,7 @@ fn an_argument_the_schema_does_not_hold() {
     let withdrawal = boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },

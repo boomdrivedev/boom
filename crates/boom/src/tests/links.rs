@@ -21,6 +21,7 @@ fn landing(links: &[&str], actor: Actor) -> Entry {
     Entry {
         at: 1_763_424_300,
         rules: boom::judge::RULES,
+        read: None,
         actor,
         act: Act::Other {
             act: "sluice.landed".to_owned(),

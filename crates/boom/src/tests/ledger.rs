@@ -131,7 +131,28 @@ fn each_table_is_what_the_judge_replays() {
             .flat_map(|event| event.blobs.iter())
             .map(|blob| (blob.fingerprint.clone(), blob.bytes.clone()))
             .collect();
-        let (replayed, judgments) = boom::judge::replay_with(
+        // The tree's heads that the signed acts name, as the store's tree
+        // gives them.
+        let at = ledger::table_names()
+            .iter()
+            .position(|table| *table == "tree")
+            .unwrap();
+        let heads = rows[at]
+            .iter()
+            .map(|row| {
+                (
+                    row[0].as_u64().unwrap(),
+                    row[2].as_str().unwrap().to_owned(),
+                )
+            })
+            .chain([(0, boom::tree::EMPTY.to_owned())])
+            .collect();
+        let seeded = boom::judge::State {
+            heads,
+            ..boom::judge::State::default()
+        };
+        let (replayed, judgments) = boom::judge::replay_from(
+            seeded,
             read.iter().zip(&logged).map(|(event, logged)| {
                 (
                     logged.number,

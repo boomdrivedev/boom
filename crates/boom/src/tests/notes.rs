@@ -185,6 +185,7 @@ fn a_note_from_an_agent() {
         &Entry {
             at: 1_763_424_500,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },
@@ -218,6 +219,7 @@ fn a_note_on_a_paragraph_of_another_fingerprint() {
         &Entry {
             at: 1_763_424_500,
             rules: boom::judge::RULES,
+            read: None,
             actor: Actor::Person("chuck".to_owned()),
             act: Act::Noted {
                 name: NAME.to_owned(),

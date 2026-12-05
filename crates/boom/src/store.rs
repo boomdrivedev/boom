@@ -403,6 +403,11 @@ impl Store {
         answer(&db)
     }
 
+    /// What a signed act of `person` names of the log now.
+    pub fn reading(&mut self, person: &str) -> Result<entry::Read, Failure> {
+        self.read(|db| reading(db, person))
+    }
+
     /// The whole state the log's entries build, read from the tables.
     pub fn state(&mut self) -> Result<State, Failure> {
         self.read(load_state)
@@ -451,6 +456,8 @@ impl Store {
         let mut events: Vec<Event> = Vec::new();
         let mut carried: BTreeSet<String> = BTreeSet::new();
         for (append, entry) in entries.iter().zip(&parsed) {
+            state.next = seq + 1;
+            let signer = judge::signed_by(&state, entry, append.signed, append.signature);
             match judge::judge(&state, entry, append.signed, Proof::of(append.signature)) {
                 Verdict::Counts => {}
                 Verdict::Refused(why) => return Err(Failure::Refused(why)),
@@ -475,6 +482,11 @@ impl Store {
                 .chain(blobs.iter().cloned())
                 .collect();
             judge::apply(&mut state, seq, append.signed, entry);
+            if let Some(person) = signer {
+                state
+                    .signed_last
+                    .insert(person, entry::act_hash(append.signed));
+            }
             read_body_of(&db, &mut state, entry, &pending);
             events.push(Event::of(append.signed, append.signature, &blobs));
             written.push(Written::Entry(seq));
@@ -723,6 +735,12 @@ pub struct Scope {
     /// The change records named, each by its repository and its name
     /// (change-records).
     pub changes: BTreeSet<(String, String)>,
+    /// The entries that the signed acts name in their `read_up_to`, by
+    /// number, whose heads the judge reads (persons-acts).
+    pub reads: BTreeSet<u64>,
+    /// The persons whose acts are judged, whose last signed acts the
+    /// judge reads (persons-acts).
+    pub signers: BTreeSet<String>,
 }
 
 impl Scope {
@@ -739,6 +757,12 @@ impl Scope {
         let mut scope = Scope::default();
         for entry in entries {
             scope.acts.extend(entry.act.links().iter().cloned());
+            if let Some(read) = &entry.read {
+                scope.reads.insert(read.read_up_to.number);
+            }
+            if let Actor::Person(person) = &entry.actor {
+                scope.signers.insert(person.clone());
+            }
             match &entry.act {
                 Act::Registered { .. } => {}
                 Act::Other { .. } => {
@@ -2010,7 +2034,40 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     }
     load_approvals(db, &mut state)?;
     read_all_paragraphs(db, &mut state);
+    for number in &scope.reads {
+        if let Some(head) = head_at(db, *number)? {
+            state.heads.insert(*number, head);
+        }
+    }
+    for person in &scope.signers {
+        if let Some(act) = last_signed(db, person)? {
+            state.signed_last.insert(person.clone(), act);
+        }
+    }
+    state.next = head_entry(db)?.0 + 1;
     Ok(state)
+}
+
+/// The act hash of `person`'s last signed act in the log, counted or
+/// not, where they signed one (persons-acts, "A signed act names its
+/// signer's last signed act").
+pub fn last_signed(db: &dyn Db, person: &str) -> Result<Option<String>, Failure> {
+    db.row(
+        "SELECT act_hash FROM acts WHERE signer = ? ORDER BY seq DESC LIMIT 1",
+        &binds![person],
+    )?
+    .map(|row| row.get(0))
+    .transpose()
+}
+
+/// What a signed act of `person` names of the log now: the log's last
+/// event and the tree's head there, and `person`'s last signed act.
+pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {
+    let (number, head) = head_entry(db)?;
+    Ok(entry::Read {
+        read_up_to: entry::ReadUpTo { number, head },
+        signers_last_act: last_signed(db, person)?,
+    })
 }
 
 /// What the views of a store read: each narrative, each context and each

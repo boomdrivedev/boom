@@ -1011,6 +1011,7 @@ fn a_context_the_log_does_not_hold() {
     let proposal = |contexts: Vec<String>, kind: boom::claim::Kind| boom::entry::Entry {
         at: 1_763_424_100,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -1084,6 +1085,7 @@ fn a_binding_to_a_claim_that_is_not_a_context_counts_for_nothing() {
     let entry = boom::entry::Entry {
         at: 1_763_424_100,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -1124,6 +1126,7 @@ fn a_context_whose_attachment_is_not_its_globs_counts_for_nothing() {
     let entry = |repositories: Vec<String>, contexts: Vec<String>| boom::entry::Entry {
         at: 1_763_424_100,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-1".to_owned(),
         },

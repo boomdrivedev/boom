@@ -574,7 +574,18 @@ impl Place {
 impl Place {
     /// Commits `entry`'s event to the store as another program would,
     /// judged by the store's materializers alone, giving its signed part.
+    /// A person's act that a key signs, of rule set 2 and naming no read,
+    /// names the read that boom would give it: how far the store's log
+    /// goes, and the person's last signed act.
     pub fn append_by_hand(&self, entry: &boom::entry::Entry, sign_with: Option<&Path>) -> String {
+        let mut entry = entry.clone();
+        if let (Some(_), None, boom::entry::Actor::Person(person)) =
+            (sign_with, &entry.read, &entry.actor)
+        {
+            if entry.rules >= boom::judge::READS {
+                entry.read = Some(self.opened().reading(person).unwrap());
+            }
+        }
         let signed = entry.signed_part();
         let signature = sign_with.map(|key| self.keys.sign_with(key, "boom", signed.as_bytes()));
         self.commit_by_hand(&[boom::entry::Event::of(&signed, signature.as_deref(), &[])]);
@@ -587,6 +598,7 @@ pub fn accept_entry(person: &str, name: &str, version: &str) -> boom::entry::Ent
     boom::entry::Entry {
         at: 1_763_424_500,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Person(person.to_owned()),
         act: boom::entry::Act::accepted(name, version),
     }

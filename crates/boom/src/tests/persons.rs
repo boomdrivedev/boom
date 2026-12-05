@@ -442,6 +442,7 @@ fn one_accept_of(targets: &[&str]) -> boom::entry::Entry {
     boom::entry::Entry {
         at: 1_763_424_500,
         rules: boom::judge::RULES,
+        read: None,
         actor: boom::entry::Actor::Person("ada".to_owned()),
         act: boom::entry::Act::Accepted {
             versions: targets
@@ -567,4 +568,124 @@ fn a_note_with_no_signature() {
     assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
     assert_eq!(last["signature"], serde_json::Value::Null);
     assert_eq!(last["counted"], true);
+}
+
+// What a signed act links (persons-acts, "A signed act names how far its
+// signer had read" and "A signed act names its signer's last signed act")
+
+/// The read that a signed part names: its `read_up_to` and its
+/// `signers_last_act`.
+fn read_of(entry: &serde_json::Value) -> (serde_json::Value, serde_json::Value) {
+    let signed: serde_json::Value =
+        serde_json::from_str(entry["signed"].as_str().unwrap()).unwrap();
+    (
+        signed["read_up_to"].clone(),
+        signed["signers_last_act"].clone(),
+    )
+}
+
+#[test]
+fn an_accept_names_what_its_person_had_read() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", MONEY);
+    place.proposed(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+    );
+    place.proposed("orders-are-paid-once", "An order is paid once.");
+    let head = place.head();
+    assert_eq!(head["number"], 4);
+    place.accepted("money-has-currency", &version, &ada);
+    let accept = place.log().pop().unwrap();
+    assert_eq!(accept["counted"], true, "{accept}");
+    let (read_up_to, _) = read_of(&accept);
+    assert_eq!(
+        read_up_to,
+        serde_json::json!({"number": 4, "head": head["hash"]})
+    );
+}
+
+#[test]
+fn a_head_that_the_tree_does_not_give() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", MONEY);
+    let reading = place.opened().reading("ada").unwrap();
+    let entry = boom::entry::Entry {
+        read: Some(boom::entry::Read {
+            read_up_to: boom::entry::ReadUpTo {
+                number: 2,
+                head: "0".repeat(64),
+            },
+            ..reading
+        }),
+        ..support::accept_entry("ada", "money-has-currency", &version)
+    };
+    place.append_by_hand(&entry, Some(std::path::Path::new(&ada)));
+    let accept = place.log().pop().unwrap();
+    assert_eq!(accept["counted"], false);
+    let reason = accept["reason"].as_str().unwrap();
+    assert!(reason.contains("read_up_to"), "{reason}");
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
+#[test]
+fn the_first_owners_first_act_names_no_last_act() {
+    let place = Place::new();
+    place.made();
+    let registration = place.log().pop().unwrap();
+    let (read_up_to, last) = read_of(&registration);
+    assert_eq!(last, serde_json::Value::Null);
+    assert_eq!(
+        read_up_to,
+        serde_json::json!({"number": 0, "head": boom::tree::EMPTY})
+    );
+    assert_eq!(registration["counted"], true);
+}
+
+#[test]
+fn an_accept_after_the_registration_names_it() {
+    let place = Place::new();
+    let ada = place.made();
+    let registration = place.log()[0]["act_hash"].clone();
+    let version = place.proposed("money-has-currency", MONEY);
+    place.accepted("money-has-currency", &version, &ada);
+    let accept = place.log().pop().unwrap();
+    let (_, last) = read_of(&accept);
+    assert_eq!(last, registration);
+    assert_eq!(accept["counted"], true);
+}
+
+#[test]
+fn a_signed_act_dropped() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = place.proposed("money-has-currency", MONEY);
+    let second = place.proposed(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+    );
+    let reading = place.opened().reading("ada").unwrap();
+    // The person signs two accepts; only the second reaches the store.
+    let dropped = boom::entry::Entry {
+        read: Some(reading.clone()),
+        ..support::accept_entry("ada", "money-has-currency", &first)
+    };
+    let kept = boom::entry::Entry {
+        read: Some(boom::entry::Read {
+            signers_last_act: Some(boom::sha256_hex(dropped.signed_part().as_bytes())),
+            ..reading
+        }),
+        ..support::accept_entry("ada", "refund-within-payment", &second)
+    };
+    place.append_by_hand(&kept, Some(std::path::Path::new(&ada)));
+    let accept = place.log().pop().unwrap();
+    assert_eq!(accept["counted"], false);
+    let reason = accept["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("signers_last_act is not ada's last signed act"),
+        "{reason}"
+    );
+    assert_eq!(place.status("refund-within-payment", &second), "proposed");
 }

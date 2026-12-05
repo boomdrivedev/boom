@@ -390,8 +390,56 @@ pub struct Entry {
     pub rules: u32,
     /// Who made it.
     pub actor: Actor,
+    /// For a signed act of rule set 2, how far its signer had read and
+    /// its signer's last signed act (persons-acts); none otherwise.
+    pub read: Option<Read>,
     /// What it does.
     pub act: Act,
+}
+
+/// How far a signer had read the log: the number of the newest event
+/// that the store's orderer had fixed, and the tree's head there.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ReadUpTo {
+    /// The event's number, 0 for a log of no event.
+    pub number: u64,
+    /// The tree's head at it.
+    pub head: String,
+}
+
+/// What a signed act of rule set 2 links, fixed when it is signed
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed): how far its
+/// signer had read, and the act hash of its signer's last signed act, or
+/// none where they signed none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Read {
+    /// How far the signer had read.
+    pub read_up_to: ReadUpTo,
+    /// The act hash of the signer's last signed act.
+    pub signers_last_act: Option<String>,
+}
+
+/// A field present in a signed part, null or not.
+fn present<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
+/// The read of a signed part's two fields: both or neither.
+fn read_of(
+    read_up_to: Option<ReadUpTo>,
+    signers_last_act: Option<Option<String>>,
+) -> Result<Option<Read>, String> {
+    match (read_up_to, signers_last_act) {
+        (Some(read_up_to), Some(signers_last_act)) => Ok(Some(Read {
+            read_up_to,
+            signers_last_act,
+        })),
+        (None, None) => Ok(None),
+        _ => Err("a signed act names both read_up_to and signers_last_act, or neither".to_owned()),
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -403,6 +451,14 @@ struct RegisteredPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     person: String,
     key: String,
     owner: bool,
@@ -417,6 +473,14 @@ struct ProposedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     claim: Box<Proposal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     imported: Option<Box<Imported>>,
@@ -437,6 +501,14 @@ struct AcceptedPart {
     rules: u32,
     actor: Actor,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     version: Option<String>,
@@ -453,6 +525,14 @@ struct RepositoryPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     name: String,
     remote: String,
     session: bool,
@@ -467,6 +547,14 @@ struct NotedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     name: String,
     version: String,
     paragraph: u64,
@@ -486,6 +574,14 @@ struct ApprovedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     plan: String,
     links: Vec<String>,
     outputs: Vec<String>,
@@ -501,6 +597,14 @@ struct RecordedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     change: Box<Change>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<String>,
@@ -515,6 +619,14 @@ struct OtherPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     links: Vec<String>,
     content: Box<serde_json::value::RawValue>,
 }
@@ -528,6 +640,14 @@ struct RejectedPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -546,6 +666,14 @@ struct WithdrawnPart {
     #[serde(default, skip_serializing_if = "is_zero")]
     rules: u32,
     actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
     versions: Vec<Named>,
     reason: String,
 }
@@ -582,6 +710,8 @@ impl Entry {
         let at = self.at;
         let rules = self.rules;
         let actor = self.actor.clone();
+        let read_up_to = self.read.as_ref().map(|read| read.read_up_to.clone());
+        let signers_last_act = self.read.as_ref().map(|read| read.signers_last_act.clone());
         let written = match &self.act {
             Act::Registered { person, key, owner } => serde_json::to_string(&RegisteredPart {
                 format,
@@ -589,6 +719,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 person: person.clone(),
                 key: key.clone(),
                 owner: *owner,
@@ -603,6 +735,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 claim: claim.clone(),
                 imported: imported.clone(),
                 attach: attach.clone(),
@@ -614,6 +748,8 @@ impl Entry {
                     at,
                     rules,
                     actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
                     name: Some(one.name.clone()),
                     version: Some(one.version.clone()),
                     versions: None,
@@ -624,6 +760,8 @@ impl Entry {
                     at,
                     rules,
                     actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
                     name: None,
                     version: None,
                     versions: Some(several.to_vec()),
@@ -639,6 +777,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 name: name.clone(),
                 remote: remote.clone(),
                 session: *session,
@@ -654,6 +794,8 @@ impl Entry {
                     at,
                     rules,
                     actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
                     name,
                     version,
                     versions,
@@ -666,6 +808,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 versions: versions.clone(),
                 reason: reason.clone(),
             }),
@@ -681,6 +825,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 name: name.clone(),
                 version: version.clone(),
                 paragraph: *paragraph,
@@ -698,6 +844,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 plan: plan.clone(),
                 links: links.clone(),
                 outputs: outputs.clone(),
@@ -709,6 +857,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 change: change.clone(),
                 origin: origin.clone(),
             }),
@@ -718,6 +868,8 @@ impl Entry {
                 at,
                 rules,
                 actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
                 links: links.clone(),
                 content: serde_json::value::RawValue::from_string(content.clone())
                     .expect("an entry's content is JSON"),
@@ -745,6 +897,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Registered {
                         person: part.person,
                         key: part.key,
@@ -758,6 +911,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Proposed {
                         claim: part.claim,
                         imported: part.imported,
@@ -772,6 +926,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Accepted { versions },
                 })
             }
@@ -781,6 +936,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Repository {
                         name: part.name,
                         remote: part.remote,
@@ -795,6 +951,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Rejected {
                         versions,
                         reason: part.reason,
@@ -807,6 +964,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Withdrawn {
                         versions: part.versions,
                         reason: part.reason,
@@ -819,6 +977,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Noted {
                         name: part.name,
                         version: part.version,
@@ -834,6 +993,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Approved {
                         plan: part.plan,
                         links: part.links,
@@ -848,6 +1008,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Recorded {
                         change: part.change,
                         origin: part.origin,
@@ -860,6 +1021,7 @@ impl Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
                     act: Act::Other {
                         act: part.act,
                         links: part.links,
@@ -1186,6 +1348,7 @@ mod tests {
         Entry {
             at: 1_763_424_000,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Registered {
                 person: "ada".to_owned(),
@@ -1203,6 +1366,7 @@ mod tests {
         Entry {
             at: 1_763_424_100,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },
@@ -1409,6 +1573,7 @@ mod tests {
         let one = Entry {
             at: 1_763_424_200,
             rules: 1,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Rejected {
                 versions: named(&["a"]),
@@ -1428,6 +1593,7 @@ mod tests {
         let several = Entry {
             at: 1_763_424_200,
             rules: 1,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Rejected {
                 versions: named(&["a", "b"]),
@@ -1450,6 +1616,7 @@ mod tests {
         let withdrawn = Entry {
             at: 1_763_424_300,
             rules: 1,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-2".to_owned(),
             },
@@ -1524,6 +1691,7 @@ mod tests {
         Entry {
             at: 1_763_424_200,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "sluice host deneb".to_owned(),
             },
@@ -1559,6 +1727,7 @@ mod tests {
         let entry = Entry {
             at: 1_763_424_300,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Approved {
                 plan: "9".repeat(64),
@@ -1601,6 +1770,7 @@ mod tests {
         let entry = Entry {
             at: 1_763_424_400,
             rules: crate::judge::RULES,
+            read: None,
             actor: Actor::Agent {
                 provenance: "run-1".to_owned(),
             },

@@ -160,6 +160,7 @@ fn found_by_an_old_versions_scenarios() {
         &boom::entry::Entry {
             at: 1_763_424_600,
             rules: boom::judge::RULES,
+            read: None,
             actor: boom::entry::Actor::Agent {
                 provenance: "an-old-boom".to_owned(),
             },

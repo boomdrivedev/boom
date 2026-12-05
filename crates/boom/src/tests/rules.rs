@@ -29,6 +29,7 @@ fn two_level_narrative(name: &str, rules: u32) -> (Entry, String) {
     let entry = Entry {
         at: 1_763_424_600,
         rules,
+        read: None,
         actor: Actor::Agent {
             provenance: "run-1".to_owned(),
         },
@@ -50,6 +51,7 @@ fn ada(act: Act, rules: u32) -> Entry {
     Entry {
         at: 1_763_424_700,
         rules,
+        read: None,
         actor: Actor::Person("ada".to_owned()),
         act,
     }
