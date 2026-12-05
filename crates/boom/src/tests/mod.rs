@@ -19,6 +19,7 @@ mod events;
 mod hooks;
 mod hooks_store;
 mod import;
+mod ledger;
 mod lineage;
 mod links;
 mod log;
