@@ -212,8 +212,8 @@ pub fn table_names() -> Vec<&'static str> {
     TABLES.iter().map(|table| table.name.as_str()).collect()
 }
 
-/// An event as the log holds it: its place, its name, its writer and its
-/// arguments.
+/// An event as the log holds it: its place, its name, its writer, the
+/// client id and the session id, and its arguments.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Logged {
     /// Its number in the log, from 1.
@@ -222,8 +222,10 @@ pub struct Logged {
     pub parent: u64,
     /// Its name.
     pub name: String,
-    /// The client id of the store that wrote it.
-    pub writer: String,
+    /// The client id that LiveStore records with it.
+    pub client: String,
+    /// The session id that LiveStore records with it.
+    pub session: String,
     /// Its arguments.
     pub args: Value,
 }
@@ -234,7 +236,8 @@ impl Logged {
             number: self.number,
             parent: self.parent,
             name: &self.name,
-            writer: &self.writer,
+            client: &self.client,
+            session: &self.session,
             args: &self.args,
         }
     }
@@ -284,7 +287,8 @@ fn logged(context: &MaterializeContext<'_>, args: Value) -> Logged {
         number: u64::try_from(event.seq_num.global).unwrap_or(0),
         parent: u64::try_from(event.parent_seq_num.global).unwrap_or(0),
         name: event.name.clone(),
-        writer: event.client_id.clone(),
+        client: event.client_id.clone(),
+        session: event.session_id.clone(),
         args,
     }
 }

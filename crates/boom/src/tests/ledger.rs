@@ -101,8 +101,8 @@ fn each_table_is_what_the_judge_replays() {
             let mut statement = db
                 .eventlog_conn()
                 .prepare(
-                    "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId \
-                     FROM eventlog ORDER BY seqNumGlobal",
+                    "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, \
+                     sessionId FROM eventlog ORDER BY seqNumGlobal",
                 )
                 .unwrap();
             let logged: Vec<Logged> = statement
@@ -112,7 +112,8 @@ fn each_table_is_what_the_judge_replays() {
                         parent: row.get::<_, i64>(1)? as u64,
                         name: row.get(2)?,
                         args: serde_json::from_str(&row.get::<_, String>(3)?).unwrap(),
-                        writer: row.get(4)?,
+                        client: row.get(4)?,
+                        session: row.get(5)?,
                     })
                 })
                 .unwrap()

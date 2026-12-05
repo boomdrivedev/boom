@@ -232,7 +232,8 @@ fn judged_in_the_store(events: &[Event]) -> Result<Vec<(bool, Option<String>)>, 
             number: at as u64 + 1,
             parent: at as u64,
             name: event.name.clone(),
-            writer: "import".to_owned(),
+            client: "import".to_owned(),
+            session: "import".to_owned(),
             args: event.args(),
         })
         .collect();

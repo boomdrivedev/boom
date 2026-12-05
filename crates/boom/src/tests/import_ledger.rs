@@ -469,7 +469,8 @@ fn an_entry_that_would_count_in_the_store_alone() {
                 number: at as u64 + 1,
                 parent: at as u64,
                 name: &event.name,
-                writer: "import",
+                client: "import",
+                session: "import",
                 args: &event.args(),
             })
         })

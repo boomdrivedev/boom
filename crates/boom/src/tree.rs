@@ -5,10 +5,13 @@
 //!
 //! A leaf is the SHA-256 of the byte 0 and the leaf's data: the JSON
 //! object, in the canonical form of RFC 8785, of `args`, the SHA-256 of
-//! the event's arguments in that form, `name`, `number`, `parent` and
-//! `writer` (record-log, "A leaf is the hash of its event's place, name,
-//! writer and arguments";
+//! the event's arguments in that form, `client`, `name`, `number`,
+//! `parent` and `session` (record-log, "A leaf is the hash of its event's
+//! place, name, writer and arguments";
 //! a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
+//! The client id and the session id are the event's writer as LiveStore
+//! records it, so each copy of a store, in Rust or in TypeScript,
+//! computes the same leaf from the same event.
 //! A node is the SHA-256 of the byte 1, its left and its right. The head
 //! of a tree of no leaves is the SHA-256 of no bytes.
 //!
@@ -25,8 +28,8 @@ use sha2::{Digest, Sha256};
 /// The head of a tree of no leaves: the SHA-256 of no bytes.
 pub const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
-/// An event as its leaf names it: its place, its name, its writer and its
-/// arguments.
+/// An event as its leaf names it: its place, its name, its writer, the
+/// client id and the session id, and its arguments.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placed<'a> {
     /// Its number in the log, from 1.
@@ -35,8 +38,10 @@ pub struct Placed<'a> {
     pub parent: u64,
     /// Its name, `v1.<Name>`.
     pub name: &'a str,
-    /// The client id of the store that wrote it.
-    pub writer: &'a str,
+    /// The client id that LiveStore records with it.
+    pub client: &'a str,
+    /// The session id that LiveStore records with it.
+    pub session: &'a str,
     /// Its arguments.
     pub args: &'a Value,
 }
@@ -46,15 +51,16 @@ fn canonical(value: &Value) -> Vec<u8> {
     serde_json_canonicalizer::to_vec(value).expect("JSON writes in its canonical form")
 }
 
-/// The leaf's data of `event`: the object of `args`, `name`, `number`,
-/// `parent` and `writer` in the canonical form of RFC 8785.
+/// The leaf's data of `event`: the object of `args`, `client`, `name`,
+/// `number`, `parent` and `session` in the canonical form of RFC 8785.
 pub fn leaf_data(event: &Placed<'_>) -> Vec<u8> {
     canonical(&json!({
         "args": crate::sha256_hex(&canonical(event.args)),
+        "client": event.client,
         "name": event.name,
         "number": event.number,
         "parent": event.parent,
-        "writer": event.writer,
+        "session": event.session,
     }))
 }
 
@@ -124,5 +130,37 @@ pub fn root(leaves: &[String]) -> String {
             }
             node(&root(&several[..k]), &root(&several[k..]))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{leaf, leaf_data, Placed};
+
+    /// The example of
+    /// a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments:
+    /// each copy of a store, the cloud's among them, computes this leaf
+    /// from this event.
+    #[test]
+    fn the_claims_example_leaf() {
+        let args = json!({"b": 2, "a": "x"});
+        let event = Placed {
+            number: 1,
+            parent: 0,
+            name: "v1.Example",
+            client: "c1",
+            session: "s1",
+            args: &args,
+        };
+        assert_eq!(
+            String::from_utf8(leaf_data(&event)).unwrap(),
+            r#"{"args":"768ca668c0f84dd39bf269e25c9a3f0af4812e41026b6fead9a2666078ef16f6","client":"c1","name":"v1.Example","number":1,"parent":0,"session":"s1"}"#
+        );
+        assert_eq!(
+            leaf(&event),
+            "16e7186af3ca46dd7f44e1ec50a2a48ba961cbdb00dc88f66b98359d05e2b138"
+        );
     }
 }
