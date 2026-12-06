@@ -153,11 +153,11 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 #### Scenario: A new entry names its rule set
 
 - **WHEN** a store is made and an agent proposes a claim
-- **THEN** `boom log --json` gives `rules` 3 for each entry, and each signed part holds `"rules":3` before `actor`
+- **THEN** `boom log --json` gives `rules` 2 for each entry, and each signed part holds `"rules":2` before `actor`
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** an entry of rule set 4 is committed to the store
+- **WHEN** an entry of rule set 3 is committed to the store
 - **THEN** it counts for nothing, and `boom log --json` says that a newer boom judges it
 
 ### Requirement: An entry is judged by the rules it was written under
@@ -231,22 +231,3 @@ A leaf SHALL be the SHA-256 of the byte 0 and the JSON object, in the canonical 
 
 - **WHEN** boom computes the leaf of the event `v1.Example` at number 1, parent 0, client `c1` and session `s1`, with the arguments `{"b":2,"a":"x"}`
 - **THEN** the leaf is `16e7186af3ca46dd7f44e1ec50a2a48ba961cbdb00dc88f66b98359d05e2b138`
-
-### Requirement: Rule set 3 names images on a narrative alone
-
-Rule set 3 SHALL bring one rule: "only a narrative's version names images". An entry of rule set 3 that proposes a version of another kind with images SHALL count for nothing. An entry of rule set 2 or earlier whose version names images SHALL count for nothing, since no version named images under those rule sets.
-
-#### Scenario: A decision that names images
-
-- **WHEN** another program commits to the store a proposal of a decision of rule set 3 whose version names an image that its event carries
-- **THEN** the entry counts for nothing, and `boom log --json` says that only a narrative names images
-
-#### Scenario: A narrative that names images under rule set 2
-
-- **WHEN** another program commits to the store a proposal of a narrative of rule set 2 whose version names an image that its event carries
-- **THEN** the entry counts for nothing, and `boom log --json` says that a version names images from rule set 3
-
-#### Scenario: A narrative of rule set 2 with no images
-
-- **WHEN** the log holds a proposal of a narrative of rule set 2 whose version names no image
-- **THEN** the entry counts
