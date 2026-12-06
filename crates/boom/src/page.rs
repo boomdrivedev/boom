@@ -34,11 +34,13 @@ use crate::Failure;
 mod claims;
 mod waiting;
 
-/// The policy of each response: nothing from another host, no script
-/// but the page's own origin's, which serves Mermaid's alone, the style
-/// the page holds, and forms sent to the page alone.
-pub const POLICY: &str =
-    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'";
+/// The policy of each response but an image's: nothing from another
+/// host, no script but the page's own origin's, which serves Mermaid's
+/// alone, the style the page holds, the images of the page's own origin,
+/// which serves a narrative's images alone, and forms sent to the page
+/// alone (narrative-page, "The page runs nothing from a body or another
+/// host").
+pub const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'";
 
 /// The policy of an image's response: an SVG opened alone in the browser
 /// runs no script and loads nothing (narrative-page, "boom serves an

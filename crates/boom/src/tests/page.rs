@@ -2895,3 +2895,26 @@ fn a_png_with_the_name_of_an_svg() {
     assert_eq!(response.status, 200, "{}", response.body);
     assert_eq!(response.header("Content-Type"), Some("image/png"));
 }
+
+/// narrative-page, "The image of a page loads": the page's policy allows
+/// an image of its own origin.
+#[test]
+fn the_image_of_a_page_loads() {
+    let place = Place::new();
+    with_images(
+        &place,
+        "![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let page = served(&place, &[NAME]);
+    let response = page.page(NAME);
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert!(response.body.contains("<img src=\""), "{}", response.body);
+    assert_eq!(
+        response.header("Content-Security-Policy"),
+        Some(
+            "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'"
+        )
+    );
+    assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
+}

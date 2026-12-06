@@ -74,6 +74,12 @@ fn the_page_served() {
         head.contains(&format!("Content-Security-Policy: {POLICY}")),
         "{head}"
     );
+    assert!(
+        head.contains(
+            "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'"
+        ),
+        "{head}"
+    );
     assert!(String::from_utf8_lossy(&body).contains(&format!("{NAME}@{v1}")));
     let (head, body) = get(&format!("/{token}/mermaid-11.17.2.min.js"));
     let script = mermaid_file("mermaid.min.js");
