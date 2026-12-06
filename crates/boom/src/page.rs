@@ -651,7 +651,7 @@ details.history>summary h2{display:inline-block}
 pre.mermaid{background:#fff;color:#1d1d1f;border-color:#dcdce2}
 pre.mermaid[data-processed]{font:inherit;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
-button.figures{margin:0 0 .6rem;padding:.25rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;cursor:pointer}
+button.figures{position:sticky;top:.6rem;z-index:1;display:block;margin:0 0 .6rem auto;padding:.3rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 button.figures[hidden]{display:none}
 .figure{cursor:zoom-in}
 dialog.viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--paper);color:var(--ink);overflow:hidden}

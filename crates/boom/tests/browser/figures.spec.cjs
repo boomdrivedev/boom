@@ -202,3 +202,14 @@ test("A step past the last figure", async ({ page }) => {
   await expect(placeOf(page)).toHaveText("3 of 3");
   expect(page.url()).toBe(narrative("boom-end-to-end"));
 });
+
+test("The control shows the first figure", async ({ page }) => {
+  await drawn(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const control = page.getByRole("button", { name: "Figures" });
+  await expect(control).toBeVisible();
+  await expect(control).toBeInViewport();
+  await control.click();
+  await shows(page, 1);
+  await expect(placeOf(page)).toHaveText("1 of 3");
+});

@@ -227,6 +227,14 @@
     }
   });
 
+  // The Figures control, which the page hides until the script runs,
+  // shows the first figure.
+  const control = document.querySelector("button.figures");
+  if (control) {
+    control.hidden = false;
+    control.addEventListener("click", () => show(0));
+  }
+
   window.addEventListener("resize", () => {
     if (viewer?.dialog.open) {
       fit();
