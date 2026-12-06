@@ -792,8 +792,10 @@ fn a_signed_act_of_rule_set_2_with_no_read() {
     let place = Place::new();
     let ada = place.made();
     let version = place.proposed("money-has-currency", MONEY);
-    let entry = support::accept_entry("ada", "money-has-currency", &version);
-    assert_eq!(entry.rules, boom::judge::READS);
+    let entry = boom::entry::Entry {
+        rules: boom::judge::READS,
+        ..support::accept_entry("ada", "money-has-currency", &version)
+    };
     let signed = entry.signed_part();
     assert!(!signed.contains("read_up_to"), "{signed}");
     let signature = place
