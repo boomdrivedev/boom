@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 3,
+  "branch": "main",
+  "head": "94c757a0d7ea7c23639c9c4c7caff541d6b16652",
+  "from": {
+    "agent": "bolt/booms-ledger-lives-in-the-drives-store",
+    "worktree": "pull/78",
+    "head": "bolt/booms-ledger-lives-in-the-drives-store"
+  },
+  "submitted": "2026-12-05T22:07:39Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "1fd89e3e64ca88ab78c47fdff6a649453b569611",
+    "on": "10113f2ad717a23548dfe921e31a7842e49ef58a",
+    "submissions": [
+      3
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7195c4ca46430e097246c5a088ee49f35d5e258a",
+  "subject": "bolt/booms-ledger-lives-in-the-drives-store",
+  "under_test_ms": 24000
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 10,
+  "branch": "main",
+  "head": "44488b019516001279abbd79ee8145e3d6d1a4a3",
+  "from": {
+    "agent": "bolt/booms-spec-rules-check-the-archive",
+    "worktree": "pull/81",
+    "head": "bolt/booms-spec-rules-check-the-archive"
+  },
+  "submitted": "2026-12-06T02:48:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "667cab9271e379c518d7876fe76e4889d3310f84",
+    "on": "0c025ae449a7bf050d9030667fcc12a3d2b56c53",
+    "submissions": [
+      10
+    ]
+  },
+  "result": "passed",
+  "landed_as": "66481b1491cc98606c8b9a7b88c453a9c48d0bf0",
+  "subject": "bolt/booms-spec-rules-check-the-archive",
+  "under_test_ms": 22000
+}
