@@ -328,11 +328,10 @@ mod tests {
             ),
             (
                 "an SVG after each of them",
-                format!(
-                    "\u{feff}<?xml version=\"1.0\"?>\n<!-- one -->\n<!DOCTYPE svg>\n\
-                     <!-- two -->\n<svg>\n</svg>"
-                )
-                .into(),
+                "\u{feff}<?xml version=\"1.0\"?>\n<!-- one -->\n<!DOCTYPE svg>\n\
+                 <!-- two -->\n<svg>\n</svg>"
+                    .to_string()
+                    .into(),
                 Some("image/svg+xml"),
             ),
             ("a GIF", b"GIF89a\x01\x00\x01\x00".to_vec(), None),

@@ -34,3 +34,7 @@ scenario. Each task names the moon task that proves it, run as written.
 
 - [x] 6.1 `plugins/claude-code/skills/writing-narratives/SKILL.md` says, in Plain, that an agent puts each image file beside the body and names it by its relative path; that an image is SVG, PNG, JPEG or WebP of 1 MiB or less; that one version's event holds about 660 000 bytes of images at most; and that a diagram is SVG or Mermaid, and a screenshot a cut PNG or WebP. `devenv shell -- moon run claude-code:typecheck` passes
 - [x] 6.2 `README.md` and `CLAUDE.md` say, in Plain, that `boom propose` keeps each image beside a narrative's body as a blob of its entry, named by its fingerprint in the body and in the version, that rule set 3 lets only a narrative name images, that boom commits no event larger than one push of the sync, and that `boom page` shows each image and serves it under its token. `devenv shell -- moon run root:terms` passes
+
+## 7. The crate's lint
+
+- [ ] 7.1 Clippy finds nothing in the code of this change: `grouped` in `crates/boom/src/lib.rs` tests a group of three with `(digits.len() - at).is_multiple_of(3)`, and the case "an SVG after each of them" of `image::tests::each_kind_of_bytes` writes its bytes from a string literal with `.to_string()`, with no `format!`. `devenv shell -- sluice exec main -- moon run boom:format`, `devenv shell -- sluice exec main -- moon run boom:lint` and `devenv shell -- sluice exec main -- moon run boom:test` pass
