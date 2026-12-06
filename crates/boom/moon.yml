@@ -6,14 +6,17 @@ language: 'rust'
 layer: 'application'
 
 tasks:
+  # The Rust by rustfmt, then the page script and its browser test by
+  # Biome, with the settings /biome.json holds, which treefmt formats them
+  # by too (each-tracked-file-has-a-formatter).
   format:
-    command: 'cargo fmt --check -p boom'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo fmt --check -p boom && biome format crates/boom/assets/page crates/boom/tests/browser'
+    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
-    command: 'cargo clippy -p boom --all-targets --all-features -- -D warnings'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser'
+    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:

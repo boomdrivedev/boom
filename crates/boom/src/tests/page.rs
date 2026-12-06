@@ -391,7 +391,8 @@ fn a_script_in_a_body() {
         html.contains("&lt;script&gt;alert(2)&lt;/script&gt;"),
         "{html}"
     );
-    assert!(!html.to_lowercase().contains("<script"), "{html}");
+    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
 }
 
 #[test]
@@ -418,7 +419,11 @@ fn a_diagram_in_a_body() {
         paragraph(&html, 2).contains("<pre class=\"mermaid\">flowchart LR\n  a --&gt; b\n</pre>"),
         "{html}"
     );
-    assert_eq!(html.matches("<script").count(), 1, "{html}");
+    assert_eq!(
+        html.matches("<script src=\"/t/mermaid-").count(),
+        1,
+        "{html}"
+    );
     assert!(
         html.contains(&format!(
             "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\"></script>"
@@ -442,7 +447,7 @@ fn a_body_with_no_diagram() {
     assert!(html.contains("language-rust"), "{html}");
     assert!(!html.contains("<pre class=\"mermaid\">"), "{html}");
     assert!(!html.contains("mermaid-"), "{html}");
-    assert!(!html.to_lowercase().contains("<script"), "{html}");
+    assert!(!html.contains("Mermaid"), "{html}");
 }
 
 /// narrative-page, "The page runs nothing from a body or another host".
@@ -461,13 +466,84 @@ fn a_script_in_a_diagram() {
         html.contains("a[\"&lt;script&gt;alert(1)&lt;/script&gt;\"] --&gt; b"),
         "{html}"
     );
-    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert_eq!(html.to_lowercase().matches("<script").count(), 2, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
     assert!(
         html.contains(&format!(
             "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\">"
         )),
         "{html}"
     );
+}
+
+/// The tag of boom's page script on a page whose base is `/t`.
+const PAGE_SCRIPT: &str = "<script src=\"/t/page.js\"></script>";
+
+/// narrative-page, "A narrative's page loads the page script", "A
+/// narrative's page with no figure".
+#[test]
+fn a_narratives_page_with_no_figure() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, "Before.\n\n```rust\nfn main() {}\n```\n", &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
+}
+
+/// narrative-page, "A narrative's page loads the page script", "A
+/// narrative's page with a diagram".
+#[test]
+fn a_narratives_page_with_a_diagram() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, DIAGRAM, &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert_eq!(html.to_lowercase().matches("<script").count(), 2, "{html}");
+    let ours = html.find(PAGE_SCRIPT).expect("boom's page script");
+    let mermaid = html
+        .find(&format!(
+            "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\"></script>"
+        ))
+        .expect("Mermaid's script");
+    assert!(ours < mermaid, "{html}");
+}
+
+/// narrative-page, "The Figures control", "The control in the page".
+#[test]
+fn the_control_in_the_page() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, DIAGRAM, &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    let control = "<button type=\"button\" class=\"figures\" hidden>Figures</button>";
+    assert_eq!(html.matches(">Figures</button>").count(), 1, "{html}");
+    let meta = html.find("<p class=\"meta\">").expect("the meta line");
+    let at = html.find(control).expect("the control");
+    let versions = html.find("<p class=\"versions\">").expect("the versions");
+    assert!(meta < at && at < versions, "{html}");
+}
+
+/// narrative-page, "The Figures control", "No figure and no control".
+#[test]
+fn no_figure_and_no_control() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, "Before.\n\n```rust\nfn main() {}\n```\n", &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(!html.contains(">Figures</button>"), "{html}");
+    assert!(!html.contains("class=\"figures\""), "{html}");
+}
+
+/// narrative-page, "A narrative's page loads the page script", "The book
+/// page and the page of a search".
+#[test]
+fn the_book_page_and_the_page_of_a_search() {
+    let place = Place::new();
+    book_store(&place);
+    for html in [book_html(&place, None), search_html(&place, "bolt")] {
+        assert!(!html.contains("page.js"), "{html}");
+    }
 }
 
 // The server, in the test's process: each request goes to the server's
@@ -626,6 +702,46 @@ fn the_license_served() {
         response.headers
     );
     assert_eq!(response.bytes, mermaid_file("LICENSE"));
+}
+
+/// narrative-page, "boom serves its page script from itself", "The page
+/// script served".
+#[test]
+fn the_page_script_served() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/page.js", page.token));
+    assert_eq!(response.status, 200);
+    assert_eq!(
+        response.header("Content-Type"),
+        Some("text/javascript; charset=utf-8"),
+        "{:?}",
+        response.headers
+    );
+    let file =
+        std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/page/page.js"))
+            .unwrap();
+    assert!(response.bytes == file);
+    assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
+}
+
+/// narrative-page, "boom serves its page script from itself", "The page
+/// script with no token".
+#[test]
+fn the_page_script_with_no_token() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    for path in [
+        "/page.js".to_owned(),
+        format!("/{}/page.js", "0".repeat(32)),
+        format!("/{}x/page.js", page.token),
+    ] {
+        let response = page.get(&path);
+        assert_eq!(response.status, 404, "{path}");
+        assert!(response.bytes.len() < 1024, "{path}");
+    }
 }
 
 #[test]
