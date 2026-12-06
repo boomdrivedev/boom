@@ -135,7 +135,7 @@ On a narrative's page, the box of each included claim SHALL link its `<name>@<ve
 
 ### Requirement: The shell runs no script
 
-The bar, the sidebar, the control that folds it and the search SHALL work with HTML and CSS alone. A page with no diagram SHALL hold no `<script>` element, and each response SHALL give the policy header that a narrative's page gives.
+The bar, the sidebar, the control that folds it and the search SHALL work with HTML and CSS alone. The book page and the page of a search SHALL hold no `<script>` element where they hold no diagram, and each response SHALL give the policy header that a narrative's page gives.
 
 #### Scenario: The page of a search
 

@@ -8,9 +8,10 @@
 //! computed from the views at the log's last entry, and no file holds
 //! the page (`views-computed-from-the-ledger`). The page holds its own
 //! style and loads nothing from another host. A note is a plain HTML
-//! form. Its one script is Mermaid's, which boom holds in its binary and
-//! serves under the token, loaded only by a page that draws a diagram;
-//! each response refuses each other script with its policy.
+//! form. Its scripts are boom's page script, loaded by a narrative's page
+//! alone, and Mermaid's, loaded only by a page that draws a diagram; boom
+//! holds both in its binary and serves them under the token, and each
+//! response refuses each other script with its policy.
 
 use crate::db::Db;
 use std::borrow::Cow;
@@ -35,11 +36,11 @@ mod claims;
 mod waiting;
 
 /// The policy of each response but an image's: nothing from another
-/// host, no script but the page's own origin's, which serves Mermaid's
-/// alone, the style the page holds, the images of the page's own origin,
-/// which serves a narrative's images alone, and forms sent to the page
-/// alone (narrative-page, "The page runs nothing from a body or another
-/// host").
+/// host, no script but the page's own origin's, which serves boom's page
+/// script and Mermaid's alone, the style the page holds, the images of
+/// the page's own origin, which serves a narrative's images alone, and
+/// forms sent to the page alone (narrative-page, "The page runs nothing
+/// from a body or another host").
 pub const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'";
 
 /// The policy of an image's response: an SVG opened alone in the browser
@@ -68,9 +69,26 @@ pub const MERMAID_SCRIPT: &[u8] = include_bytes!("../assets/mermaid/mermaid.min.
 /// Mermaid's license, `LICENSE` of its package, byte for byte.
 pub const MERMAID_LICENSE: &[u8] = include_bytes!("../assets/mermaid/LICENSE");
 
+/// boom's page script, `crates/boom/assets/page/page.js`: the viewer of
+/// a narrative's figures and mdBook's keys (narrative-page, "boom serves
+/// its page script from itself").
+pub const PAGE_SCRIPT: &[u8] = include_bytes!("../assets/page/page.js");
+
+/// The path of boom's page script under the token.
+const PAGE_SCRIPT_PATH: &str = "page.js";
+
 /// The mark of a diagram in the page's HTML. Only [`html_of`] writes it:
 /// a body's raw HTML is text, so a page that holds it draws a diagram.
 const DIAGRAM: &str = "<pre class=\"mermaid\">";
+
+/// The mark of an image in the page's HTML: a body's raw HTML is text,
+/// so only boom writes it.
+const IMAGE: &str = "<img";
+
+/// The control that shows a narrative's first figure, hidden until boom's
+/// page script shows it, so a reader with no script sees no control that
+/// does nothing (narrative-page, "The Figures control").
+const FIGURES: &str = "<button type=\"button\" class=\"figures\" hidden>Figures</button>\n";
 
 /// The path of Mermaid's script under the token.
 fn script_path() -> String {
@@ -480,25 +498,42 @@ struct Shell<'a> {
     query: &'a str,
     /// The number of batches that wait on a person.
     waiting: usize,
+    /// Whether the page loads boom's page script: a narrative's page
+    /// alone does (narrative-page, "A narrative's page loads the page
+    /// script").
+    script: bool,
 }
 
 /// The whole document around `main`: the bar with each view, the search
 /// form and the log's entry; the control that folds the sidebar and the
-/// sidebar, where the view gives one; `<main>`; and Mermaid's script and
-/// license where `main` draws a diagram (narrative-page, "One shell for
-/// each view").
+/// sidebar, where the view gives one; `<main>`; Mermaid's license where
+/// `main` draws a diagram; boom's page script where the page loads it;
+/// and Mermaid's script where `main` draws a diagram (narrative-page, "One
+/// shell for each view").
 fn shell(page: &Shell<'_>, main: &str) -> String {
     let base = page.base;
-    let mermaid = if main.contains(DIAGRAM) {
-        format!(
-            "<footer class=\"hint\">Diagrams drawn by Mermaid {MERMAID_VERSION}, under its <a href=\"{base}/{}\">license</a>.</footer>\n\
-             <script src=\"{base}/{}\"></script>\n",
-            license_path(),
+    let diagram = main.contains(DIAGRAM);
+    let mut scripts = String::new();
+    if diagram {
+        let _ = writeln!(
+            scripts,
+            "<footer class=\"hint\">Diagrams drawn by Mermaid {MERMAID_VERSION}, under its <a href=\"{base}/{}\">license</a>.</footer>",
+            license_path()
+        );
+    }
+    if page.script {
+        let _ = writeln!(
+            scripts,
+            "<script src=\"{base}/{PAGE_SCRIPT_PATH}\"></script>"
+        );
+    }
+    if diagram {
+        let _ = writeln!(
+            scripts,
+            "<script src=\"{base}/{}\"></script>",
             script_path()
-        )
-    } else {
-        String::new()
-    };
+        );
+    }
     let views: String = VIEWS
         .iter()
         .map(|view| {
@@ -536,7 +571,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
          <input type=\"search\" name=\"q\" value=\"{query}\" placeholder=\"Search the book and the claims\" aria-label=\"Search the book and the claims\">\
          <button type=\"submit\">Search</button></form>\
          <span class=\"entry\">entry {entry}</span></header>\n\
-         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{mermaid}</body>\n</html>\n",
+         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
         title = escape(page.title),
         query = escape(page.query),
         entry = page.entry,
@@ -655,6 +690,24 @@ details.history>summary h2{display:inline-block}
 pre.mermaid{background:#fff;color:#1d1d1f;border-color:#dcdce2}
 pre.mermaid[data-processed]{font:inherit;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
+button.figures{position:sticky;top:.6rem;z-index:1;display:block;margin:0 0 .6rem auto;padding:.3rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+button.figures[hidden]{display:none}
+.figure{cursor:zoom-in}
+dialog.viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--paper);color:var(--ink);overflow:hidden}
+dialog.viewer[open]{display:flex;flex-direction:column}
+dialog.viewer::backdrop{background:var(--paper)}
+.viewer .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:3.2rem 1rem 1rem}
+.viewer .copy{display:block;margin:0;padding:0;border:0;border-radius:4px;max-width:100%;max-height:100%}
+.viewer img.copy{object-fit:contain}
+.viewer pre.copy{background:#fff;color:#1d1d1f;overflow:hidden}
+.viewer pre.copy:not([data-processed]){padding:1rem;overflow:auto}
+.viewer pre.copy svg{display:block}
+.viewer button{min-width:2.6rem;padding:.45rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 15px/1 system-ui,sans-serif;cursor:pointer}
+.viewer .close{position:absolute;top:.6rem;right:.6rem}
+dialog.viewer{touch-action:pinch-zoom}
+.viewer .controls{display:flex;justify-content:center;align-items:center;gap:1rem;padding:.6rem 1rem 1rem;font:600 14px/1.4 system-ui,sans-serif;color:var(--soft)}
+.viewer .place{min-width:5.5rem;text-align:center;font-variant-numeric:tabular-nums}
+.viewer button[aria-disabled=true]{opacity:.4;cursor:default}
 footer.hint{max-width:46rem;margin:0 auto;padding:0 1rem 2rem}
 .bar .views .waits{display:inline-block;margin-left:.3rem;padding:0 .35rem;border-radius:9px;background:var(--note-edge);color:#fff;font-size:11px}
 .how,.total{margin:.4rem 0 1rem;padding:.6rem .8rem;border-radius:6px;border:1px solid var(--line);background:var(--card);font:14px/1.5 system-ui,sans-serif}
@@ -749,6 +802,9 @@ pub fn narrative_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    // The Figures control goes here, once the page is written and holds
+    // a figure.
+    let control_at = main.len();
     main.push_str("<p class=\"versions\">versions: ");
     let links: Vec<String> = claim
         .versions
@@ -911,6 +967,9 @@ pub fn narrative_page(
     }
     let (_, book) = book_of(conn, None)?;
     main.push_str(&neighbors(&book, name, base));
+    if main.contains(DIAGRAM) || main.contains(IMAGE) {
+        main.insert_str(control_at, FIGURES);
+    }
     let page = Shell {
         title: &shown.proposal.statement,
         entry,
@@ -919,6 +978,7 @@ pub fn narrative_page(
         side: Some(book_side(&book, base, BOOK.path, Some(name))),
         query: "",
         waiting: waiting_count(conn)?,
+        script: true,
     };
     Ok(shell(&page, &main))
 }
@@ -1262,6 +1322,7 @@ pub fn book_page(
         side: Some(book_side(&book, base, &home, None)),
         query: "",
         waiting: waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }
@@ -1302,6 +1363,7 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         side: Some(book_side(&book, base, BOOK.path, None)),
         query,
         waiting: waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }
@@ -1730,6 +1792,9 @@ impl Server {
         }
         let rest = rest.trim_start_matches('/');
         match (method, rest.strip_prefix("n/")) {
+            ("GET" | "HEAD", None) if rest == PAGE_SCRIPT_PATH => {
+                Reply::held("text/javascript; charset=utf-8", PAGE_SCRIPT)
+            }
             ("GET" | "HEAD", None) if rest == script_path() => {
                 Reply::held("text/javascript; charset=utf-8", MERMAID_SCRIPT)
             }

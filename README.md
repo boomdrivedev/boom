@@ -292,12 +292,19 @@ claims that hold.
   from the log for each request, and no file holds it. The page loads
   nothing from another host. A `mermaid` code block in a body shows as a
   picture, drawn by Mermaid's script, which boom holds in its binary and
-  serves itself. The page runs no other script, and a reader with no
-  script reads the block's source. The page shows each image that the
-  version names, and boom serves the image under the token at
+  serves itself. A narrative's page runs boom's own script beside
+  Mermaid's, which boom serves the same way. The page shows each image
+  that the version names, and boom serves the image under the token at
   `images/sha256-<hex>`, with the type that its bytes give and a policy
-  under which a script inside an SVG never runs. Each path of the page
-  starts with a token that only the line that boom prints holds.
+  under which a script inside an SVG never runs. A click on a figure, an
+  image or a diagram, shows it over the whole window, and Escape closes
+  it. The Left and Right arrow keys, a swipe or the Figures control step
+  through the figures of the page. While no figure shows, the arrow keys
+  open the narratives before and after the page in the book, and `/` or
+  `s` puts the cursor in the search, as mdBook's keys do. A reader with
+  no script reads each block's source and follows each link. Each path
+  of the page starts with a token that only the line that boom prints
+  holds.
 - **A new version answers each open note.** A note stays open until a
   later version of its narrative answers it, with `--answers
   <note>=<words>`. boom refuses a new version that leaves a note open,
