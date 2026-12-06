@@ -54,17 +54,18 @@ and name it by its relative path: `![The parts](parts.svg)`. Boom
 proposes the image with the body. It keeps the image by the SHA-256 of
 its bytes, writes its address as `blob:sha256-<hex>` in the body that
 it keeps, and names the image in the version. The file on the disk does
-not change. To name an image that the store keeps already, such as in
-the body that `boom show` gives, keep its `blob:sha256-<hex>` address.
+not change. To name an image that this machine keeps already, such as
+in the body that `boom show` gives, keep its `blob:sha256-<hex>`
+address.
 
 - An image is SVG, PNG, JPEG or WebP, by its bytes, and of 1 MiB or
   less.
 - Boom refuses an address of another host, an absolute path and a path
   that leaves the folder of the body.
-- The event of one version holds about 660 000 bytes of images at most,
-  together with its body. Boom refuses a larger version and names each
-  image with its size. Keep each image small: SVG for a diagram, and a
-  cut PNG or WebP for a screenshot.
+- Boom keeps each image beside the store, by its fingerprint, and the
+  event of the version only lists it, so a version can name many images.
+  Keep each image small all the same, so each copy shows it fast: SVG
+  for a diagram, and a cut PNG or WebP for a screenshot.
 - `boom page` shows each image of the version.
 
 ## An open question is a proposed decision
