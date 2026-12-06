@@ -47,12 +47,12 @@ The page of a version SHALL give each image whose address is `blob:sha256-<hex>`
 
 ### Requirement: The page runs nothing from a body or another host
 
-The page SHALL give each raw HTML of a body as text. Each response but an image's SHALL have the header `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'`. The page SHALL hold its own style, SHALL load nothing from another host, and SHALL hold no script but Mermaid's, which boom serves.
+The page SHALL give each raw HTML of a body as text. Each response but an image's SHALL have the header `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'`. The page SHALL hold its own style, SHALL load nothing from another host, and SHALL hold no script but boom's page script and Mermaid's, each of which boom serves.
 
 #### Scenario: A script in a body
 
 - **WHEN** a narrative's body holds `<script>alert(1)</script>`
-- **THEN** the page gives the characters `<script>alert(1)</script>` as text, and the HTML of the page holds no `<script>` element
+- **THEN** the page gives the characters `<script>alert(1)</script>` as text, and the one `<script>` element of the page is boom's page script, whose source is `/<token>/page.js`
 
 #### Scenario: Nothing from another host
 
@@ -62,7 +62,7 @@ The page SHALL give each raw HTML of a body as text. Each response but an image'
 #### Scenario: A script in a diagram
 
 - **WHEN** a narrative's body holds a fenced `mermaid` code block with `a["<script>alert(1)</script>"] --> b`
-- **THEN** the page gives the characters `<script>alert(1)</script>` as text in the block, and the HTML of the page holds one `<script>` element, Mermaid's
+- **THEN** the page gives the characters `<script>alert(1)</script>` as text in the block, and the HTML of the page holds two `<script>` elements, boom's page script and Mermaid's
 
 #### Scenario: The image of a page loads
 
