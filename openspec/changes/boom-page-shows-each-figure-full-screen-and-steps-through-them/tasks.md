@@ -28,7 +28,7 @@ names is part of `boom:test`, and each Biome check part of
 
 ## 3. The README
 
-- [ ] 3.1 `README.md`'s paragraph on the page says, in Plain, that a narrative's page shows a figure over the whole window on a click and closes it on Escape, steps through the figures with the arrow keys, a swipe or the Figures control, and takes mdBook's keys for the narratives before and after it and for the search, with boom's own script beside Mermaid's, in place of "The page runs no other script". Proved by `devenv shell -- boom terms check --repository boom README.md`
+- [x] 3.1 `README.md`'s paragraph on the page says, in Plain, that a narrative's page shows a figure over the whole window on a click and closes it on Escape, steps through the figures with the arrow keys, a swipe or the Figures control, and takes mdBook's keys for the narratives before and after it and for the search, with boom's own script beside Mermaid's, in place of "The page runs no other script". Proved by `devenv shell -- boom terms check --repository boom README.md`
 
 ## Workflow follow-up
 
