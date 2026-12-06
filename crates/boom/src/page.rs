@@ -653,6 +653,18 @@ pre.mermaid[data-processed]{font:inherit;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
 button.figures{margin:0 0 .6rem;padding:.25rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;cursor:pointer}
 button.figures[hidden]{display:none}
+.figure{cursor:zoom-in}
+dialog.viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--paper);color:var(--ink);overflow:hidden}
+dialog.viewer[open]{display:flex;flex-direction:column}
+dialog.viewer::backdrop{background:var(--paper)}
+.viewer .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:3.2rem 1rem 1rem}
+.viewer .copy{display:block;margin:0;padding:0;border:0;border-radius:4px;max-width:100%;max-height:100%}
+.viewer img.copy{object-fit:contain}
+.viewer pre.copy{background:#fff;color:#1d1d1f;overflow:hidden}
+.viewer pre.copy:not([data-processed]){padding:1rem;overflow:auto}
+.viewer pre.copy svg{display:block}
+.viewer button{min-width:2.6rem;padding:.45rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 15px/1 system-ui,sans-serif;cursor:pointer}
+.viewer .close{position:absolute;top:.6rem;right:.6rem}
 footer.hint{max-width:46rem;margin:0 auto;padding:0 1rem 2rem}
 .bar .views .waits{display:inline-block;margin-left:.3rem;padding:0 .35rem;border-radius:9px;background:var(--note-edge);color:#fff;font-size:11px}
 .how,.total{margin:.4rem 0 1rem;padding:.6rem .8rem;border-radius:6px;border:1px solid var(--line);background:var(--card);font:14px/1.5 system-ui,sans-serif}
