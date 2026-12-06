@@ -2347,6 +2347,7 @@ fn propose(
             "origin": proposal.origin.iter().map(origin_json).collect::<Vec<_>>(),
             "includes": proposal.includes,
             "answers": proposal.answers,
+            "images": proposal.images,
             "view": proposal.view,
             "narratives": proposal.narratives,
             "cause": proposal.cause,
@@ -3476,12 +3477,18 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
                         .collect(),
                 ),
             );
+            object.insert("images".into(), json!(view.images));
             let (answers, answer_words) = answers_shown(view);
             object.insert("answers".into(), answers);
             let (notes, note_words) = notes_shown(&state, name, Some(version));
             object.insert("notes".into(), notes);
+            let image_words: String = view
+                .images
+                .iter()
+                .map(|image| format!("image: sha256-{image}\n"))
+                .collect();
             narrative_words = format!(
-                "paragraphs: {}\n{answer_words}{note_words}",
+                "paragraphs: {}\n{image_words}{answer_words}{note_words}",
                 paragraphs.len()
             );
         }

@@ -1418,8 +1418,8 @@ impl Event {
 
 impl Entry {
     /// The fingerprints of the blobs the entry names, each once, in
-    /// order: a proposal's body and the files of its origin, and the
-    /// files of a change record's version.
+    /// order: a proposal's body, the files of its origin and the images
+    /// of a narrative, and the files of a change record's version.
     pub fn blobs_named(&self) -> Vec<String> {
         let mut named: Vec<String> = Vec::new();
         let mut name = |fingerprint: &str| {
@@ -1436,6 +1436,9 @@ impl Entry {
                     if let crate::claim::Origin::File { fingerprint, .. } = origin {
                         name(fingerprint);
                     }
+                }
+                for image in &claim.images {
+                    name(image);
                 }
             }
             Act::Recorded { change, .. } => {

@@ -19,6 +19,7 @@ mod events;
 mod hooks;
 mod hooks_store;
 mod host;
+mod images;
 mod import;
 mod import_ledger;
 mod ledger;
