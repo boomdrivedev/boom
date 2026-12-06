@@ -8,9 +8,10 @@
 //! computed from the views at the log's last entry, and no file holds
 //! the page (`views-computed-from-the-ledger`). The page holds its own
 //! style and loads nothing from another host. A note is a plain HTML
-//! form. Its one script is Mermaid's, which boom holds in its binary and
-//! serves under the token, loaded only by a page that draws a diagram;
-//! each response refuses each other script with its policy.
+//! form. Its scripts are boom's page script, loaded by a narrative's page
+//! alone, and Mermaid's, loaded only by a page that draws a diagram; boom
+//! holds both in its binary and serves them under the token, and each
+//! response refuses each other script with its policy.
 
 use crate::db::Db;
 use std::borrow::Cow;
@@ -35,7 +36,8 @@ mod claims;
 mod waiting;
 
 /// The policy of each response: nothing from another host, no script
-/// but the page's own origin's, which serves Mermaid's alone, the style
+/// but the page's own origin's, which serves boom's page script and
+/// Mermaid's alone, the style
 /// the page holds, and forms sent to the page alone.
 pub const POLICY: &str =
     "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'";
@@ -60,6 +62,14 @@ pub const MERMAID_SCRIPT: &[u8] = include_bytes!("../assets/mermaid/mermaid.min.
 
 /// Mermaid's license, `LICENSE` of its package, byte for byte.
 pub const MERMAID_LICENSE: &[u8] = include_bytes!("../assets/mermaid/LICENSE");
+
+/// boom's page script, `crates/boom/assets/page/page.js`: the viewer of
+/// a narrative's figures and mdBook's keys (narrative-page, "boom serves
+/// its page script from itself").
+pub const PAGE_SCRIPT: &[u8] = include_bytes!("../assets/page/page.js");
+
+/// The path of boom's page script under the token.
+const PAGE_SCRIPT_PATH: &str = "page.js";
 
 /// The mark of a diagram in the page's HTML. Only [`html_of`] writes it:
 /// a body's raw HTML is text, so a page that holds it draws a diagram.
@@ -1673,6 +1683,9 @@ impl Server {
         }
         let rest = rest.trim_start_matches('/');
         match (method, rest.strip_prefix("n/")) {
+            ("GET" | "HEAD", None) if rest == PAGE_SCRIPT_PATH => {
+                Reply::held("text/javascript; charset=utf-8", PAGE_SCRIPT)
+            }
             ("GET" | "HEAD", None) if rest == script_path() => {
                 Reply::held("text/javascript; charset=utf-8", MERMAID_SCRIPT)
             }

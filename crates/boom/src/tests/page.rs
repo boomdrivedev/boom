@@ -628,6 +628,46 @@ fn the_license_served() {
     assert_eq!(response.bytes, mermaid_file("LICENSE"));
 }
 
+/// narrative-page, "boom serves its page script from itself", "The page
+/// script served".
+#[test]
+fn the_page_script_served() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/page.js", page.token));
+    assert_eq!(response.status, 200);
+    assert_eq!(
+        response.header("Content-Type"),
+        Some("text/javascript; charset=utf-8"),
+        "{:?}",
+        response.headers
+    );
+    let file =
+        std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/page/page.js"))
+            .unwrap();
+    assert!(response.bytes == file);
+    assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
+}
+
+/// narrative-page, "boom serves its page script from itself", "The page
+/// script with no token".
+#[test]
+fn the_page_script_with_no_token() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    for path in [
+        "/page.js".to_owned(),
+        format!("/{}/page.js", "0".repeat(32)),
+        format!("/{}x/page.js", page.token),
+    ] {
+        let response = page.get(&path);
+        assert_eq!(response.status, 404, "{path}");
+        assert!(response.bytes.len() < 1024, "{path}");
+    }
+}
+
 #[test]
 fn not_a_narrative() {
     let place = Place::new();
