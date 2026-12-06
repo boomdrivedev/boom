@@ -202,7 +202,12 @@ runs the gate one time for each submission. Do not run
 `boom` (`crates/boom`), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
 `README.md`) and `root`. A quick, narrow call, `cargo check` or one
-unit test, is fine to run directly. `devenv shell -- moon run :#check-static` runs
+unit test, is fine to run directly. A project's `test` always runs its
+whole suite and takes no argument after `--`; some of the crate's tests,
+or some of the plugin's test files, run by its `test-files`, which is
+never cached, as `moon run boom:test-files -- --test end_to_end hooks::`
+or `moon run claude-code:test-files -- tests/write.sh`.
+`devenv shell -- moon run :#check-static` runs
 what the gate requires, and `devenv shell -- moon run :#check-fast` the fast
 layer. `devenv shell -- prose` runs Vale over the pages and the README
 for their writers; no task or workflow runs it, and none reads a
