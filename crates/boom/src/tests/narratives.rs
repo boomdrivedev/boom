@@ -154,6 +154,48 @@ fn a_paragraphs_fingerprint() {
     );
 }
 
+/// The kinds of the paragraphs of `body`, a narrative's body that names
+/// `parts.svg` beside it, as `boom show --json` gives them.
+fn kinds_with_an_image(body: &str) -> Vec<String> {
+    let place = Place::new();
+    place.made();
+    std::fs::write(
+        place.dir.path().join("parts.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#,
+    )
+    .unwrap();
+    let answer = place.narrative(NAME, TITLE, body, &[]);
+    let shown = place.show(&format!("{NAME}@{}", version(&answer)));
+    assert!(
+        shown["body"].as_str().unwrap().contains("](blob:sha256-"),
+        "{shown}"
+    );
+    shown["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["kind"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// narratives, "An image alone".
+#[test]
+fn an_image_alone() {
+    assert_eq!(
+        kinds_with_an_image("# The parts\n\n![The parts](parts.svg)\n\nBoom keeps claims.\n"),
+        ["heading", "image", "text"]
+    );
+}
+
+/// narratives, "An image in a sentence".
+#[test]
+fn an_image_in_a_sentence() {
+    assert_eq!(
+        kinds_with_an_image("See ![the parts](parts.svg) here.\n"),
+        ["text"]
+    );
+}
+
 /// narratives, "A diagram in a body is its source".
 #[test]
 fn a_diagram_is_a_paragraph() {
