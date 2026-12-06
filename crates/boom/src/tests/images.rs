@@ -517,3 +517,108 @@ fn the_kept_body_is_the_file_with_each_image_named() {
         assert_eq!(images, expected, "seed {seed}: {text}");
     }
 }
+
+/// Proposes `boom-end-to-end` with a body that names each PNG of `sizes`
+/// beside it, `extra` given, asserting that boom refuses it, naming the
+/// event's size and the limit, and each image with its size, and appends
+/// nothing; giving its words.
+fn too_large(place: &Place, sizes: &[usize], extra: &[&str]) -> String {
+    let files: Vec<(String, Vec<u8>)> = sizes
+        .iter()
+        .enumerate()
+        .map(|(at, size)| (format!("shot-{at}.png"), png(*size, at as u8 + 1)))
+        .collect();
+    let named: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    let folder = folder(place, &named);
+    let text: String = files
+        .iter()
+        .map(|(name, _)| format!("![A shot]({name})\n\n"))
+        .collect();
+    let body = folder.join("narrative.md");
+    std::fs::write(&body, text).unwrap();
+    let before = place.log();
+    let body = path_arg(&body);
+    // A person's proposal is signed, and names no provenance.
+    let mut args = propose_args(&body, extra);
+    if extra.contains(&"--key") {
+        args.retain(|arg| *arg != "--provenance" && *arg != "run-1");
+    }
+    let outcome = place.run(&args);
+    assert_eq!(outcome.code, 2, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .starts_with("boom: refused: the event of this entry is "),
+        "{outcome:?}"
+    );
+    assert!(
+        outcome
+            .stderr
+            .contains(" bytes, and one push of the sync takes 883 616 at most: its image"),
+        "{outcome:?}"
+    );
+    for (name, bytes) in &files {
+        let size = bytes.len().to_string();
+        let size = format!("{} {}", &size[..size.len() - 3], &size[size.len() - 3..]);
+        assert!(
+            outcome.stderr.contains(&format!("{name} ({size} bytes)")),
+            "{name}: {outcome:?}"
+        );
+    }
+    assert_eq!(place.log(), before, "appended");
+    outcome.stderr
+}
+
+/// ledger-events, "Three images that do not fit one event".
+#[test]
+fn three_images_that_do_not_fit_one_event() {
+    let place = Place::new();
+    place.made();
+    let words = too_large(&place, &[400_000, 400_000, 400_000], &[]);
+    assert!(
+        words.contains(
+            "its images are shot-0.png (400 000 bytes), shot-1.png (400 000 bytes) and shot-2.png (400 000 bytes)"
+        ),
+        "{words}"
+    );
+}
+
+/// ledger-events, "An image of less than 1 MiB that does not fit".
+#[test]
+fn an_image_of_less_than_1_mib_that_does_not_fit() {
+    let place = Place::new();
+    place.made();
+    let words = too_large(&place, &[700_000], &[]);
+    assert!(
+        words.ends_with("its image is shot-0.png (700 000 bytes)\n"),
+        "{words}"
+    );
+}
+
+/// ledger-events, "An image that fits".
+#[test]
+fn an_image_that_fits() {
+    let place = Place::new();
+    place.made();
+    let shot = png(600_000, 1);
+    let folder = folder(&place, &[("shot.png", &shot)]);
+    let answer = proposed(&place, &folder, "![A shot](shot.png)\n", &[]);
+    let carried = carried(&place, answer["entry"].as_u64().unwrap());
+    assert!(carried.contains(&sha(&shot)), "{carried:?}");
+}
+
+/// ledger-events, "An event fits one push of the sync": a person's
+/// proposal too large for the limit is refused before the key signs.
+#[test]
+fn a_persons_proposal_too_large_asks_the_key_for_nothing() {
+    let place = Place::new();
+    let ada = place.made();
+    let signatures = place.keys.signatures();
+    let told = place.keys.told();
+    too_large(&place, &[700_000], &["--key", &ada]);
+    assert_eq!(place.keys.signatures(), signatures);
+    assert_eq!(place.keys.told(), told);
+}

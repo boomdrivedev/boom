@@ -1189,6 +1189,28 @@ fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
     })
 }
 
+/// The most bytes that the arguments of an event hold, written as JSON:
+/// one push of LiveStore's sync to Boomdrive Cloud, less 16 KiB for the
+/// envelope of the push, its store, token, backend, event name, numbers,
+/// client and session (ledger-events, "An event fits one push of the
+/// sync"; boom-commits-no-event-larger-than-one-push-of-the-sync).
+pub const EVENT_LIMIT: usize = livestore_sync_cf::MAX_TRANSPORT_PAYLOAD_BYTES - 16 * 1024;
+
+/// Holds the arguments `args` of the event `name` to [`EVENT_LIMIT`]:
+/// refused, naming its size and the limit, where they are longer, written
+/// as JSON (ledger-events, "An event fits one push of the sync").
+pub fn fits_one_push(name: &str, args: &serde_json::Value) -> Result<(), String> {
+    let size = args.to_string().len();
+    if size > EVENT_LIMIT {
+        return Err(format!(
+            "its event {name} is {} bytes, and one push of the sync takes {} at most",
+            crate::grouped(size),
+            crate::grouped(EVENT_LIMIT)
+        ));
+    }
+    Ok(())
+}
+
 /// Holds the arguments `args` of the event `name` to its file of boom's
 /// store schema, as JSON Schema gives it: refused, saying where and by
 /// which keyword, where the event is none of the schema's or does not
@@ -1296,12 +1318,14 @@ impl Event {
 
     /// The event as LiveStore commits it, through the Rust that weir
     /// writes from the schema: refused, saying why, where it does not
-    /// hold to its schema (ledger-events, "Each event is checked against
-    /// its schema").
+    /// hold to its schema or is larger than one push of the sync
+    /// (ledger-events, "Each event is checked against its schema" and "An
+    /// event fits one push of the sync").
     pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
         use crate::events::v1;
         let args = self.args();
         held_to_schema(&self.name, &args)?;
+        fits_one_push(&self.name, &args)?;
         fn typed<E: livestore_schema::Event>(
             args: serde_json::Value,
         ) -> Result<livestore_schema::EventInput, String> {
