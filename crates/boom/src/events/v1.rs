@@ -12,6 +12,8 @@
 #[serde(deny_unknown_fields)]
 pub struct Accepted {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -27,6 +29,8 @@ pub struct Accepted {
 #[serde(deny_unknown_fields)]
 pub struct Appended {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -42,10 +46,12 @@ pub struct Appended {
 #[serde(deny_unknown_fields)]
 pub struct Approved {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
-///A blob: a body or a file that an entry names by its fingerprint.
+///A blob that an event carries: a body, or a file that an older boom's event carried, named by its fingerprint.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Blob {
@@ -54,7 +60,7 @@ pub struct Blob {
     ///The SHA-256 of the blob's bytes, 64 lowercase hexadecimal characters.
     pub fingerprint: ::std::string::String,
 }
-///Each blob that the entry names and that no event before it carries, each once.
+///The body of each version that the entry names and that no event before it carries, each once. An event of an older boom, with no files, carries each blob that its entry names first here, a body or a file.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(transparent)]
 pub struct Blobs(pub ::std::vec::Vec<Blob>);
@@ -74,6 +80,35 @@ impl ::std::convert::From<::std::vec::Vec<Blob>> for Blobs {
         Self(value)
     }
 }
+///A file that an entry names, by its fingerprint, and its size.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct File {
+    ///The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.
+    pub fingerprint: ::std::string::String,
+    ///The file's size in bytes.
+    pub size: i64,
+}
+///Each file that the entry names and that no event before it names, each once: a file of an origin, a narrative's image or a file of a change record. Its bytes are not in the event: they lie beside the store, by their fingerprint.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct Files(pub ::std::vec::Vec<File>);
+impl ::std::ops::Deref for Files {
+    type Target = ::std::vec::Vec<File>;
+    fn deref(&self) -> &::std::vec::Vec<File> {
+        &self.0
+    }
+}
+impl ::std::convert::From<Files> for ::std::vec::Vec<File> {
+    fn from(value: Files) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<File>> for Files {
+    fn from(value: ::std::vec::Vec<File>) -> Self {
+        Self(value)
+    }
+}
 ///A person wrote a note on a paragraph of a version of a narrative, signed by their key.
 #[derive(
     ::livestore_schema::Event,
@@ -86,10 +121,12 @@ impl ::std::convert::From<::std::vec::Vec<Blob>> for Blobs {
 #[serde(deny_unknown_fields)]
 pub struct Noted {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
-///An agent or a person proposed a version of a claim. The event carries the body and the files that the entry names first.
+///An agent or a person proposed a version of a claim. The event carries the body that the entry names first and lists the files that it names first.
 #[derive(
     ::livestore_schema::Event,
     ::serde::Deserialize,
@@ -101,10 +138,12 @@ pub struct Noted {
 #[serde(deny_unknown_fields)]
 pub struct Proposed {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
-///An agent recorded a version of a change record, linking its approval. The event carries the change's files that the entry names first.
+///An agent recorded a version of a change record, linking its approval. The event lists the change's files that the entry names first.
 #[derive(
     ::livestore_schema::Event,
     ::serde::Deserialize,
@@ -116,6 +155,8 @@ pub struct Proposed {
 #[serde(deny_unknown_fields)]
 pub struct Recorded {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -131,6 +172,8 @@ pub struct Recorded {
 #[serde(deny_unknown_fields)]
 pub struct Registered {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -146,6 +189,8 @@ pub struct Registered {
 #[serde(deny_unknown_fields)]
 pub struct Rejected {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -161,6 +206,8 @@ pub struct Rejected {
 #[serde(deny_unknown_fields)]
 pub struct RepositorySet {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -216,6 +263,8 @@ impl ::std::convert::From<::std::string::String> for Signed {
 #[serde(deny_unknown_fields)]
 pub struct Withdrawn {
     pub blobs: Blobs,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub files: ::std::option::Option<Files>,
     pub signature: Signature,
     pub signed: Signed,
 }
@@ -236,6 +285,22 @@ impl ::livestore_schema::SchemaType for Blob {
 impl ::livestore_schema::SchemaType for Blobs {
     fn schema() -> ::livestore_schema::ValueSchema {
         <::std::vec::Vec<Blob> as ::livestore_schema::SchemaType>::schema()
+    }
+}
+impl ::livestore_schema::SchemaType for File {
+    fn schema() -> ::livestore_schema::ValueSchema {
+        ::livestore_schema::value_schema::struct_([
+            (
+                "fingerprint",
+                <::std::string::String as ::livestore_schema::SchemaType>::schema(),
+            ),
+            ("size", <i64 as ::livestore_schema::SchemaType>::schema()),
+        ])
+    }
+}
+impl ::livestore_schema::SchemaType for Files {
+    fn schema() -> ::livestore_schema::ValueSchema {
+        <::std::vec::Vec<File> as ::livestore_schema::SchemaType>::schema()
     }
 }
 impl ::livestore_schema::SchemaType for Signature {
