@@ -35,6 +35,7 @@ context: |
 rules:
   specs:
     - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
+    - "Before you commit a change's specs, run the repository's check of each open change as it would archive (`moon run root:changes` in the shell) and fix each requirement it refuses. A requirement, as the archive writes it, holds 500 characters or less."
   design:
     - "Cite by name the claims in Boom that this design relies on. Where the design departs from a claim, name the claim and say why. A rule or decision that the design makes is proposed to Boom as a claim."
     - "Where the design reaches the control plane, it goes through the one control-plane interface and names the implementation that serves it (`the-control-plane-is-reached-through-one-interface`)."
@@ -44,6 +45,7 @@ rules:
     - "A task that adds a tool pins its version in devenv.nix or .prototools, never a range, and runs it from there in every task (`tools-at-their-pinned-versions`)."
     - "A task that adds a file type has treefmt.nix claim it with a formatter or name it in an exclude, with its reason, in the same task (`each-tracked-file-has-a-formatter`)."
     - "The last task runs the checks of the moon projects the change touches, never the whole workspace, which sluice runs at the merge."
+    - "A task that edits a spec names `moon run root:changes` as its check."
 
 operations:
   apply:
