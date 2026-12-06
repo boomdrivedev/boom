@@ -102,10 +102,16 @@ and boom's flake gives boom and its plugin from that tag at one version
 `a-release-tags-a-release-commit-off-main`).
 A narrative is a claim of the kind `narrative`: a title and a body of
 Markdown, kept by its fingerprint, that includes claims with
-`--includes`, each at the version it meant. A person accepts it with
+`--includes`, each at the version it meant. `boom propose` keeps each
+image beside a narrative's body, SVG, PNG, JPEG or WebP of 1 MiB or
+less, as a blob of its entry, named by its fingerprint in the body,
+`blob:sha256-<hex>`, and in the version's `images`. Rule set 3 lets
+only a narrative name images, and boom commits no event larger than
+one push of the sync. A person accepts a narrative with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
-each request, where a person reads it and writes a note on a paragraph.
+each request, where a person reads it and writes a note on a paragraph,
+and shows each image of the version, which it serves under its token.
 `boom note` writes the same note: an act of the person's, signed by
 their key, `--key` or the key of Boom's settings, as the page signs it
 with the key of Boom's settings. A note stays open until a later

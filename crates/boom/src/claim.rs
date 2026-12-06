@@ -108,6 +108,11 @@ pub struct Proposal {
     pub scenarios: Vec<String>,
     /// The fingerprint of its body, where it has one.
     pub body: Option<String>,
+    /// For a narrative, the fingerprint of each image of its body, in the
+    /// order of the body, each one time; written only where there is one
+    /// (narratives, "A narrative's version names its images").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
     /// The old words a term replaces, each one time, in lowercase and
     /// in order; written only where there is one (term-claims).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -463,7 +468,8 @@ pub fn once<T: PartialEq + Clone>(edges: &[T]) -> Vec<T> {
 
 /// The content a version is the fingerprint of, in the order it is
 /// written: its history, a term's repository, a term's old words, the
-/// globs of a context and its edges, the claim it supersedes last, and
+/// globs of a context and its edges, a narrative's images, the claim it
+/// supersedes last, and
 /// each only where present, so a version with none keeps the fingerprint
 /// it had before they were.
 #[derive(Serialize)]
@@ -492,6 +498,8 @@ struct Content<'a> {
     includes: &'a [String],
     #[serde(skip_serializing_if = "<[Answer]>::is_empty")]
     answers: &'a [Answer],
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    images: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
     view: Option<&'a str>,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
@@ -529,6 +537,7 @@ impl Proposal {
             statement: statement.to_owned(),
             scenarios,
             body,
+            images: Vec::new(),
             replaces: Vec::new(),
             paths: Vec::new(),
             history,
@@ -586,7 +595,7 @@ impl Proposal {
     /// it has them, its history, the repository of a term, given as
     /// `repository` and none for a term of the whole system, the old words of a term, the globs of a context, its
     /// edges `source`, `changes`, `origin` and `includes`, the answers
-    /// of a narrative, the view and the narratives of an outline, its
+    /// and the images of a narrative, the view and the narratives of an outline, its
     /// cause, and the claim it supersedes with its reason (claim-versions;
     /// claim-edges; context-claims; narratives; views).
     pub fn fingerprint(&self, repository: Option<&str>) -> String {
@@ -606,6 +615,7 @@ impl Proposal {
             origin: &self.origin,
             includes: &self.includes,
             answers: &self.answers,
+            images: &self.images,
             view: self.view.as_deref(),
             narratives: &self.narratives,
             cause: self.cause.as_deref(),
@@ -669,6 +679,7 @@ impl Proposal {
         self.check_paths(repositories)?;
         self.check_edges()?;
         self.check_narrative()?;
+        check_images(&self.images)?;
         self.check_outline()?;
         self.check_supersedes()?;
         let fingerprint = self.fingerprint(repository);
@@ -819,6 +830,30 @@ impl Proposal {
         }
         Ok(())
     }
+}
+
+/// The form of a version's images: each the 64 lowercase hexadecimal
+/// characters of the SHA-256 of an image's bytes, and each one time
+/// (narratives, "A narrative's version names its images"). Which kind of
+/// version names images is the judge's, by its rule set (record-log).
+fn check_images(images: &[String]) -> Result<(), String> {
+    for (at, image) in images.iter().enumerate() {
+        let fingerprint = image.len() == 64
+            && image
+                .chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c));
+        if !fingerprint {
+            return Err(format!(
+                "an image is named by the 64 lowercase hexadecimal characters of its SHA-256: {image} is not"
+            ));
+        }
+        if images[..at].contains(image) {
+            return Err(format!(
+                "a version names each image one time: it names {image} twice"
+            ));
+        }
+    }
+    Ok(())
 }
 
 impl Proposal {

@@ -17,8 +17,9 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 pub struct Paragraph {
     /// Its number, from 1, in the order of the body.
     pub number: u64,
-    /// Its kind: `heading`, `text`, `code`, `quote`, `table`, `html` or
-    /// `item`.
+    /// Its kind: `heading`, `text`, `image`, `code`, `quote`, `table`,
+    /// `html` or `item`. A paragraph of text whose events are one image
+    /// and white space alone is of the kind `image`.
     pub kind: &'static str,
     /// Its bytes in the body, with no line break at their end.
     pub range: Range<usize>,
@@ -118,6 +119,11 @@ pub fn paragraphs(body: &str) -> Vec<Paragraph> {
                         end -= 1;
                     }
                     let bytes = &body.as_bytes()[start..end];
+                    let kind = if kind == "text" && one_image(&events) {
+                        "image"
+                    } else {
+                        kind
+                    };
                     found.push(Paragraph {
                         number: found.len() as u64 + 1,
                         kind,
@@ -143,6 +149,30 @@ fn push(open: &mut Option<(&'static str, usize, Vec<Event<'static>>)>, event: Ev
     if let Some((_, _, events)) = open {
         events.push(event.into_static());
     }
+}
+
+/// Whether the events of a paragraph of text are one image and white
+/// space alone (narratives, "An image alone is a paragraph of the kind
+/// image").
+fn one_image(events: &[Event<'_>]) -> bool {
+    let mut images = 0;
+    let mut depth = 0usize;
+    for event in events {
+        match event {
+            Event::Start(Tag::Image { .. }) if depth == 0 => {
+                images += 1;
+                depth = 1;
+            }
+            Event::Start(Tag::Paragraph) | Event::End(TagEnd::Paragraph) if depth == 0 => {}
+            Event::Start(_) if depth > 0 => depth += 1,
+            Event::End(_) if depth > 0 => depth -= 1,
+            _ if depth > 0 => {}
+            Event::Text(text) if text.trim().is_empty() => {}
+            Event::SoftBreak | Event::HardBreak => {}
+            _ => return false,
+        }
+    }
+    images == 1
 }
 
 /// The kind of a paragraph that starts with `tag` at the top of a body.

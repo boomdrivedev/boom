@@ -266,7 +266,9 @@ impl Host {
 
     /// Commits `events`, each its name and its arguments, to `drive`'s
     /// store where its last event is still `base`: the store moved
-    /// otherwise, and nothing is committed.
+    /// otherwise, and nothing is committed. Refused, and nothing
+    /// committed, where an event does not hold to its schema or is larger
+    /// than one push of the sync (ledger-events).
     pub async fn commit(
         &mut self,
         drive: &str,
@@ -285,6 +287,7 @@ impl Host {
             .into_iter()
             .map(|(name, args)| {
                 crate::entry::held_to_schema(&name, &args).map_err(Failure::refused)?;
+                crate::entry::fits_one_push(&name, &args).map_err(Failure::refused)?;
                 crate::ledger::raw(&name, args)
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))
             })

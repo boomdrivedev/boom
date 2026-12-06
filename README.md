@@ -27,7 +27,10 @@ claims that hold.
   which a launcher such as flume sets, else `local`. Each entry is an
   event of the store. The event holds the entry's signed part exactly as
   boom wrote it, its signature, and the blobs that it names first. boom
-  never changes or removes an event.
+  never changes or removes an event. boom commits no event larger than
+  one push of the store's sync to Boomdrive Cloud, whose arguments hold
+  883 616 bytes at most, alone or through `boom host`, and names the
+  size of each event that it refuses.
 - **A hash tree proves the log.** Each event is a leaf of the hash tree
   of Certificate Transparency, in the log's order, and the store keeps
   the tree with each event. No entry carries the hash of another, so a
@@ -267,6 +270,15 @@ claims that hold.
   level: the whole system, one repository or one context. It names no
   book and no chapter, so many views can hold it. No one checks a
   narrative, and no hook gives one.
+- **A narrative's images are kept with it.** `boom propose narrative`
+  reads each image that the body names by a relative path in the folder
+  of the body: SVG, PNG, JPEG or WebP by its bytes, of 1 MiB or less.
+  boom keeps each image as a blob of the entry, named by the SHA-256 of
+  its bytes, writes its address as `blob:sha256-<hex>` in the body that
+  it keeps, and names the image in the version's `images`, so the
+  person's signature covers it. The file on the disk does not change. A
+  body that names `blob:sha256-<hex>` names an image that the store
+  holds. Rule set 3 lets only a narrative's version name images.
 - **A person reads a narrative on a page and writes notes on it.**
   `boom page <name>` serves the page of the narrative on `127.0.0.1` and
   opens it in the browser. The page gives each paragraph with its
@@ -281,7 +293,10 @@ claims that hold.
   nothing from another host. A `mermaid` code block in a body shows as a
   picture, drawn by Mermaid's script, which boom holds in its binary and
   serves itself. A narrative's page runs boom's own script beside
-  Mermaid's, which boom serves the same way. A click on a figure, an
+  Mermaid's, which boom serves the same way. The page shows each image
+  that the version names, and boom serves the image under the token at
+  `images/sha256-<hex>`, with the type that its bytes give and a policy
+  under which a script inside an SVG never runs. A click on a figure, an
   image or a diagram, shows it over the whole window, and Escape closes
   it. The Left and Right arrow keys, a swipe or the Figures control step
   through the figures of the page. While no figure shows, the arrow keys

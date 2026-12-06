@@ -32,7 +32,7 @@ use crate::{repository, sign};
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (record-log, "An entry is judged by the rules it was
 /// written under").
-pub const RULES: u32 = 2;
+pub const RULES: u32 = 3;
 
 /// The rule set from which a narrative binds one level (narratives, "A
 /// narrative binds one level").
@@ -43,6 +43,11 @@ const ONE_LEVEL: u32 = 1;
 /// names how far its signer had read" and "A signed act names its
 /// signer's last signed act"), and a note is signed (narrative-notes).
 pub const READS: u32 = 2;
+
+/// The rule set from which a narrative's version names images, and only
+/// a narrative's (record-log, "Rule set 3 names images on a narrative
+/// alone"). No version named images under an earlier rule set.
+pub const IMAGES: u32 = 3;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (claim-versions, "A new draft
@@ -1464,6 +1469,7 @@ fn check_proposal(
     rules: u32,
 ) -> Result<Verdict, String> {
     let name = &proposal.name;
+    check_images(proposal, rules)?;
     if let Some(held) = state.holding(name, &proposal.version) {
         // The same version under the same attachment is a repeat; under
         // another, a move, which no proposal makes
@@ -1580,6 +1586,29 @@ fn check_proposal(
         check_outline(state, proposal, attach)?;
     }
     Ok(Verdict::Counts)
+}
+
+/// Only a narrative's version names images, from rule set 3 (record-log,
+/// "Rule set 3 names images on a narrative alone").
+fn check_images(proposal: &Proposal, rules: u32) -> Result<(), String> {
+    if proposal.images.is_empty() {
+        return Ok(());
+    }
+    if rules < IMAGES {
+        return Err(format!(
+            "a version names images from rule set {IMAGES}: {}@{} is of rule set {rules}",
+            proposal.name, proposal.version
+        ));
+    }
+    if proposal.kind != Kind::Narrative {
+        return Err(format!(
+            "only a narrative names images: {} is {} {}",
+            proposal.name,
+            claim::article(proposal.kind),
+            proposal.kind.as_str()
+        ));
+    }
+    Ok(())
 }
 
 /// The version that a version supersedes, `stored`: a version of an

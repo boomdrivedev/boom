@@ -25,6 +25,7 @@ pub mod entry;
 pub mod events;
 pub mod hook;
 pub mod host;
+pub mod image;
 pub mod import;
 pub mod judge;
 pub mod ledger;
@@ -73,6 +74,20 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     for byte in bytes {
         out.push(DIGITS[usize::from(byte >> 4)] as char);
         out.push(DIGITS[usize::from(byte & 0x0f)] as char);
+    }
+    out
+}
+
+/// `count` in decimal digits, each group of three from the right parted
+/// by a space, as boom writes a size: `1 048 576`.
+pub(crate) fn grouped(count: usize) -> String {
+    let digits = count.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(' ');
+        }
+        out.push(digit);
     }
     out
 }

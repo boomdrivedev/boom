@@ -1240,7 +1240,8 @@ fn missing_blob(db: &dyn Db, entry: &Entry, carried: &[Blob]) -> Result<Option<S
 }
 
 /// Whether the store holds the blob `fingerprint`.
-fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
+/// Whether the store holds the blob named `fingerprint`.
+pub(crate) fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
     Ok(db
         .row(
             "SELECT 1 FROM blobs WHERE fingerprint = ?",
@@ -2765,6 +2766,9 @@ pub struct VersionView {
     /// The notes a version of a narrative answers, with its answers
     /// (narrative-notes).
     pub answers: Vec<crate::claim::Answer>,
+    /// The images a version of a narrative names, each the SHA-256 of its
+    /// bytes, in the order of its body (narratives).
+    pub images: Vec<String>,
     /// The globs of a context version (context-claims).
     pub paths: Vec<String>,
     /// The view of an outline (views).
@@ -2852,6 +2856,7 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             origin: proposal.origin,
             includes: proposal.includes,
             answers: proposal.answers,
+            images: proposal.images,
             paths: proposal.paths,
             view: proposal.view,
             narratives: proposal.narratives,
