@@ -296,45 +296,78 @@ fn is_diagram(kind: &CodeBlockKind<'_>) -> bool {
     matches!(kind, CodeBlockKind::Fenced(info) if info.split_whitespace().next() == Some("mermaid"))
 }
 
-/// The HTML of Markdown events: each raw HTML as text, each image as its
-/// words, and each `mermaid` code block as [`DIAGRAM`] with its source as
-/// text, so a body loads nothing and runs nothing.
-fn html_of(events: &[Event<'static>]) -> String {
-    let mut image = 0usize;
+/// The HTML of Markdown events: each raw HTML as text, each image of
+/// `images` as `<img>` from `base`, each other image as its words, and
+/// each `mermaid` code block as [`DIAGRAM`] with its source as text, so a
+/// body loads nothing but its own images and runs nothing
+/// (narrative-page, "The page shows a narrative's image"). An image of
+/// `images` is one whose address is `blob:sha256-<hex>`, with `<hex>` in
+/// `images`.
+fn html_of(events: &[Event<'static>], images: &[String], base: &str) -> String {
+    let mut safe: Vec<Event<'static>> = Vec::with_capacity(events.len());
     let mut diagram = false;
-    let safe = events.iter().cloned().filter_map(|event| match event {
-        Event::Start(Tag::CodeBlock(kind)) if is_diagram(&kind) => {
-            diagram = true;
-            Some(Event::Html(CowStr::Borrowed(DIAGRAM)))
+    // The words of an image that boom gives as `<img>`, while they are
+    // read, with the depth of the images inside them.
+    let mut shown: Option<(String, String, usize)> = None;
+    for event in events.iter().cloned() {
+        if let Some((hex, words, depth)) = shown.as_mut() {
+            match &event {
+                Event::Start(Tag::Image { .. }) => *depth += 1,
+                Event::End(TagEnd::Image) if *depth > 0 => *depth -= 1,
+                Event::End(TagEnd::Image) => {
+                    let img = format!(
+                        "<img src=\"{base}/images/sha256-{hex}\" alt=\"{}\">",
+                        escape(words.trim())
+                    );
+                    safe.push(Event::Html(img.into()));
+                    shown = None;
+                }
+                Event::Text(text) | Event::Code(text) => words.push_str(text),
+                Event::SoftBreak | Event::HardBreak => words.push(' '),
+                _ => {}
+            }
+            continue;
         }
-        Event::End(TagEnd::CodeBlock) if diagram => {
-            diagram = false;
-            Some(Event::Html(CowStr::Borrowed("</pre>\n")))
-        }
-        Event::Html(raw) | Event::InlineHtml(raw) => Some(Event::Text(raw)),
-        Event::Start(Tag::Image { .. }) => {
-            image += 1;
-            Some(Event::Text(CowStr::Borrowed("[image: ")))
-        }
-        Event::End(TagEnd::Image) => {
-            image = image.saturating_sub(1);
-            Some(Event::Text(CowStr::Borrowed("]")))
-        }
-        Event::Start(Tag::HtmlBlock) | Event::End(TagEnd::HtmlBlock) => None,
-        event => Some(event),
-    });
+        let kept = match event {
+            Event::Start(Tag::CodeBlock(kind)) if is_diagram(&kind) => {
+                diagram = true;
+                Some(Event::Html(CowStr::Borrowed(DIAGRAM)))
+            }
+            Event::End(TagEnd::CodeBlock) if diagram => {
+                diagram = false;
+                Some(Event::Html(CowStr::Borrowed("</pre>\n")))
+            }
+            Event::Html(raw) | Event::InlineHtml(raw) => Some(Event::Text(raw)),
+            Event::Start(Tag::Image { dest_url, .. }) => {
+                match crate::image::blob_of(&dest_url)
+                    .filter(|hex| images.iter().any(|kept| kept == hex))
+                {
+                    Some(hex) => {
+                        shown = Some((hex.to_owned(), String::new(), 0));
+                        None
+                    }
+                    None => Some(Event::Text(CowStr::Borrowed("[image: "))),
+                }
+            }
+            Event::End(TagEnd::Image) => Some(Event::Text(CowStr::Borrowed("]"))),
+            Event::Start(Tag::HtmlBlock) | Event::End(TagEnd::HtmlBlock) => None,
+            event => Some(event),
+        };
+        safe.extend(kept);
+    }
     let mut html = String::new();
-    pulldown_cmark::html::push_html(&mut html, safe);
+    pulldown_cmark::html::push_html(&mut html, safe.into_iter());
     html
 }
 
-/// The HTML of a Markdown text, with [`html_of`]'s care.
+/// The HTML of a Markdown text, with [`html_of`]'s care: a claim's body,
+/// which names no image, so each of its images is its words.
 fn markdown(text: &str) -> String {
     let events: Vec<Event<'static>> =
         pulldown_cmark::Parser::new_ext(text, pulldown_cmark::Options::ENABLE_TABLES)
             .map(Event::into_static)
             .collect();
-    html_of(&events)
+    html_of(&events, &[], "")
 }
 
 /// A time in Unix seconds as `YYYY-MM-DD HH:MM`, in UTC.
@@ -767,7 +800,7 @@ pub fn narrative_page(
         let _ = write!(
             main,
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
-            html_of(&paragraph.events)
+            html_of(&paragraph.events, &shown.proposal.images, base)
         );
         if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
             let _ = write!(

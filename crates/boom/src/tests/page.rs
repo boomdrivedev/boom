@@ -2673,3 +2673,116 @@ fn a_key_of_the_settings_that_the_store_does_not_register_is_given() {
         "{html}"
     );
 }
+
+/// The bytes of an SVG of the parts, which the tests of images name.
+const PARTS_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg"><text>The parts</text></svg>"#;
+
+/// The narrative `boom-end-to-end` of a store whose one person is chuck,
+/// with the body `body` beside the image files `files`, giving its
+/// version.
+fn with_images(place: &Place, body: &str, files: &[(&str, &[u8])]) -> String {
+    place.made_by("chuck");
+    for (name, bytes) in files {
+        std::fs::write(place.dir.path().join(name), bytes).unwrap();
+    }
+    version(&place.narrative(NAME, TITLE, body, &[]))
+}
+
+/// narrative-page, "An image on the page".
+#[test]
+fn an_image_on_the_page() {
+    let place = Place::new();
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let v1 = with_images(
+        &place,
+        "# The parts\n\n![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let html = html(&place, NAME, Some(&v1), Some("chuck"));
+    assert!(
+        paragraph(&html, 2).contains(&format!(
+            "<img src=\"/t/images/sha256-{hex}\" alt=\"The parts\">"
+        )),
+        "{html}"
+    );
+    assert!(!html.contains("[image: "), "{html}");
+}
+
+/// narrative-page, "An image that the version does not name": another
+/// program commits a version whose body names a kept image, and whose
+/// images are empty.
+#[test]
+fn an_image_that_the_version_does_not_name() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let body = format!("# The parts\n\n![The parts](blob:sha256-{hex})\n");
+    let proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Narrative,
+        NAME,
+        TITLE,
+        Vec::new(),
+        Some(boom::sha256_hex(body.as_bytes())),
+        None,
+        None,
+    );
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[
+            boom::entry::Blob::of(body.as_bytes()),
+            boom::entry::Blob::of(PARTS_SVG.as_bytes()),
+        ],
+    )]);
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(paragraph(&html, 2).contains("[image: The parts]"), "{html}");
+    assert!(!html.contains("<img"), "{html}");
+}
+
+/// narrative-page, "An image of another host in an included claim".
+#[test]
+fn an_image_of_another_host_in_an_included_claim() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let decision = place.file(
+        "decision.md",
+        &format!(
+            "{}\n![The parts](https://example.com/parts.svg)\n",
+            support::DECISION
+        ),
+    );
+    place.json(&[
+        "propose",
+        "decision",
+        "parts-are-drawn",
+        "The parts are drawn.",
+        "--body",
+        &decision,
+        "--provenance",
+        "run-1",
+    ]);
+    place.narrative(
+        NAME,
+        TITLE,
+        "# The parts\n\nThe parts are drawn: `parts-are-drawn` says how.\n",
+        &["--includes", "parts-are-drawn"],
+    );
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(paragraph(&html, 2).contains("[image: The parts]"), "{html}");
+    assert!(!html.contains("example.com"), "{html}");
+    assert!(!html.contains("<img"), "{html}");
+}
