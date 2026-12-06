@@ -213,3 +213,56 @@ test("The control shows the first figure", async ({ page }) => {
   await shows(page, 1);
   await expect(placeOf(page)).toHaveText("1 of 3");
 });
+
+// Waits long enough for a page that a key opened to start loading, and
+// asserts that the browser is still on `name`'s page.
+const staysOn = async (page, name) => {
+  await page.waitForTimeout(300);
+  expect(page.url()).toBe(narrative(name));
+};
+
+test("Right opens the narrative after", async ({ page }) => {
+  await page.goto(narrative("boom-end-to-end"));
+  await page.keyboard.press("ArrowRight");
+  await page.waitForURL(narrative("change-records"));
+});
+
+test("Left opens the narrative before", async ({ page }) => {
+  await page.goto(narrative("boom-end-to-end"));
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForURL(narrative("the-drives-log"));
+});
+
+test("Left on the first narrative", async ({ page }) => {
+  await page.goto(narrative("the-drives-log"));
+  await expect(page.locator('a[rel="prev"]')).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await staysOn(page, "the-drives-log");
+});
+
+test("The keys of the search", async ({ page }) => {
+  const search = page.locator('input[name="q"]');
+  for (const key of ["/", "s"]) {
+    await page.goto(narrative("boom-end-to-end"));
+    await expect(search).not.toBeFocused();
+    await page.keyboard.press(key);
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+  }
+});
+
+test("A key in a field", async ({ page }) => {
+  await page.goto(narrative("boom-end-to-end"));
+  const search = page.locator('input[name="q"]');
+  await search.focus();
+  await page.keyboard.type("s");
+  await page.keyboard.press("ArrowRight");
+  await expect(search).toHaveValue("s");
+  await staysOn(page, "boom-end-to-end");
+});
+
+test("A key with Control held", async ({ page }) => {
+  await page.goto(narrative("boom-end-to-end"));
+  await page.keyboard.press("Control+ArrowRight");
+  await staysOn(page, "boom-end-to-end");
+});

@@ -212,6 +212,26 @@
         event.preventDefault();
         step(by);
       }
+      return;
+    }
+    // mdBook's keys: Left and Right open the narratives before and after
+    // the page in the book's order, and `/` and `s` put the cursor in the
+    // search, which they write nothing in.
+    const rel = { ArrowLeft: "prev", ArrowRight: "next" }[event.key];
+    if (rel) {
+      const link = document.querySelector(`a[rel="${rel}"]`);
+      if (link) {
+        event.preventDefault();
+        window.location.assign(link.href);
+      }
+      return;
+    }
+    if (event.key === "/" || event.key === "s") {
+      const search = document.querySelector('input[name="q"]');
+      if (search) {
+        event.preventDefault();
+        search.focus();
+      }
     }
   });
 
