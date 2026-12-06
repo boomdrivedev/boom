@@ -393,3 +393,127 @@ fn each_wrong_image_is_refused() {
         assert_eq!(place.log(), before, "{case}: appended");
     }
 }
+
+/// A generator of numbers from a seed, xorshift, so a body that fails is
+/// made again from its seed.
+struct Seeded(u64);
+
+impl Seeded {
+    fn below(&mut self, bound: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % bound as u64) as usize
+    }
+
+    fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str {
+        from[self.below(from.len())]
+    }
+}
+
+/// The bytes of an image of the type `extension` that holds `name`, so
+/// that two files of a body are never the same bytes.
+fn image_of(extension: &str, name: &str) -> Vec<u8> {
+    let mut bytes = match extension {
+        "png" => b"\x89PNG\r\n\x1a\n".to_vec(),
+        "jpg" => vec![0xFF, 0xD8, 0xFF, 0xE0],
+        "webp" => b"RIFF\x20\0\0\0WEBPVP8 ".to_vec(),
+        _ => return svg(name),
+    };
+    bytes.extend_from_slice(name.as_bytes());
+    bytes
+}
+
+/// A body made from `seed`, with the files that it names: images of each
+/// type, inline and by a reference definition, alone, in a sentence, in
+/// a list and in a block quote.
+fn body_of(seed: u64) -> (String, Vec<(String, Vec<u8>)>) {
+    let mut seeded = Seeded(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut text = String::from("# The parts\n\n");
+    let mut definitions = String::new();
+    for at in 0..1 + seeded.below(5) {
+        // A file named again, or a new one, in the folder or under it.
+        let path = if !files.is_empty() && seeded.below(4) == 0 {
+            files[seeded.below(files.len())].0.clone()
+        } else {
+            let extension = seeded.pick(&["png", "jpg", "webp", "svg"]);
+            let folder = seeded.pick(&["", "images/", "images/deep/"]);
+            let path = format!("{folder}part-{at}.{extension}");
+            files.push((path.clone(), image_of(extension, &path)));
+            path
+        };
+        let words = seeded.pick(&["The parts", "the *flow*", "a `step`", ""]);
+        let image = match seeded.below(6) {
+            0 => format!("![{words}]({path})"),
+            1 => format!("![{words}]({path} \"The title\")"),
+            2 => format!("![{words}](<{path}>)"),
+            3 => {
+                definitions.push_str(&format!("[ref-{at}]: {path}\n"));
+                format!("![{words}][ref-{at}]")
+            }
+            4 => {
+                definitions.push_str(&format!("[ref-{at}]: <{path}> \"The title\"\n"));
+                format!("![ref-{at}][]")
+            }
+            _ => {
+                definitions.push_str(&format!("[ref-{at}]:\n  {path}\n"));
+                format!("![ref-{at}]")
+            }
+        };
+        match seeded.below(4) {
+            0 => text.push_str(&format!("{image}\n\n")),
+            1 => text.push_str(&format!("See {image} here, and more.\n\n")),
+            2 => text.push_str(&format!("- An item.\n- {image}\n  - {image} nested\n\n")),
+            _ => text.push_str(&format!("> A quote.\n> {image}\n\n")),
+        }
+    }
+    if !definitions.is_empty() {
+        text.push_str(&definitions);
+    }
+    (text, files)
+}
+
+/// narratives, "A narrative's image is read beside its body": for each
+/// body made from a seed, the kept body with each `blob:sha256-<hex>`
+/// put back as its path is the file, byte for byte.
+#[test]
+fn the_kept_body_is_the_file_with_each_image_named() {
+    let place = Place::new();
+    place.made();
+    for seed in 0..48u64 {
+        let (text, files) = body_of(seed);
+        let folder = place.dir.path().join(format!("body-{seed}"));
+        for (path, bytes) in &files {
+            let path = folder.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, bytes).unwrap();
+        }
+        let body = folder.join("narrative.md");
+        std::fs::write(&body, &text).unwrap();
+        let name = format!("body-{seed}");
+        let answer = place.json(&[
+            "propose",
+            "narrative",
+            &name,
+            "Boom, end to end",
+            "--body",
+            &path_arg(&body),
+            "--provenance",
+            "run-1",
+        ]);
+        let shown = place.show(&format!("{name}@{}", answer["version"].as_str().unwrap()));
+        let mut put_back = shown["body"].as_str().unwrap().to_owned();
+        for (path, bytes) in &files {
+            put_back = put_back.replace(&format!("blob:sha256-{}", sha(bytes)), path);
+        }
+        assert_eq!(put_back, text, "seed {seed}");
+        assert!(!put_back.contains("blob:"), "seed {seed}");
+        let named: Vec<String> = files.iter().map(|(_, bytes)| sha(bytes)).collect();
+        let mut images: Vec<String> = serde_json::from_value(shown["images"].clone()).unwrap();
+        images.sort();
+        let mut expected = named.clone();
+        expected.sort();
+        assert_eq!(images, expected, "seed {seed}: {text}");
+    }
+}
