@@ -15,8 +15,11 @@ are what binds work.
 
 - A **title** of one line, as its statement.
 - A **body** of Markdown, kept by its fingerprint. Boom numbers its
-  paragraphs from 1: each heading, paragraph of text, code block, block
-  quote, table, and each item of a top-level list.
+  paragraphs from 1: each heading, paragraph of text, image alone on its
+  line, code block, block quote, table, and each item of a top-level
+  list.
+- The **images** of the body, each kept by its fingerprint and signed
+  with the version.
 - The **claims that it includes**, each at the version that it meant,
   with `--includes <name>`. A narrative includes claims of the other
   kinds, never another narrative.
@@ -40,7 +43,29 @@ A narrative names no book, part or chapter. An outline holds it.
 5. Write in Plain, and say what the system is, never the plan
    (`proposing-claims`). A narrative never holds a list of versions, a
    section of open questions, or a list of work.
-6. A diagram is a fenced `mermaid` block. It counts as one paragraph.
+6. A diagram is a fenced `mermaid` block or an SVG image. It counts as
+   one paragraph. A screenshot is a PNG or WebP image, cut to the part
+   that the paragraph explains.
+
+## Images
+
+Put each image file in the folder of the body, or in a folder under it,
+and name it by its relative path: `![The parts](parts.svg)`. Boom
+proposes the image with the body. It keeps the image by the SHA-256 of
+its bytes, writes its address as `blob:sha256-<hex>` in the body that
+it keeps, and names the image in the version. The file on the disk does
+not change. To name an image that the store keeps already, such as in
+the body that `boom show` gives, keep its `blob:sha256-<hex>` address.
+
+- An image is SVG, PNG, JPEG or WebP, by its bytes, and of 1 MiB or
+  less.
+- Boom refuses an address of another host, an absolute path and a path
+  that leaves the folder of the body.
+- The event of one version holds about 660 000 bytes of images at most,
+  together with its body. Boom refuses a larger version and names each
+  image with its size. Keep each image small: SVG for a diagram, and a
+  cut PNG or WebP for a screenshot.
+- `boom page` shows each image of the version.
 
 ## An open question is a proposed decision
 
