@@ -266,3 +266,42 @@ test("A key with Control held", async ({ page }) => {
   await page.keyboard.press("Control+ArrowRight");
   await staysOn(page, "boom-end-to-end");
 });
+
+// What the page keeps in the browser for its origin: its local and
+// session storage, its databases and its cookies.
+const kept = async (page) => ({
+  ...(await page.evaluate(async () => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+    databases: (await indexedDB.databases()).length,
+    cookie: document.cookie,
+  }))),
+  cookies: (await page.context().cookies()).length,
+});
+
+test("The script reads the page alone", async ({ page }) => {
+  const asked = [];
+  page.on("request", (request) => asked.push(request.url()));
+  const nothing = { local: 0, session: 0, databases: 0, cookie: "", cookies: 0 };
+  const diagrams = await drawn(page);
+  await diagrams.nth(0).click();
+  await shows(page, 1);
+  expect(await kept(page)).toEqual(nothing);
+  for (const n of [2, 3]) {
+    await page.keyboard.press("ArrowRight");
+    await shows(page, n);
+    expect(await kept(page)).toEqual(nothing);
+  }
+  await page.keyboard.press("Escape");
+  await expect(viewerOf(page).dialog).toBeHidden();
+  expect(await kept(page)).toEqual(nothing);
+  // The page, then boom's page script and Mermaid's, and nothing else.
+  const [first, ...scripts] = asked;
+  expect(first).toBe(narrative("boom-end-to-end"));
+  expect(scripts).toHaveLength(2);
+  expect(scripts).toContain(`${base}/page.js`);
+  const mermaid = scripts.filter(
+    (url) => url.startsWith(`${base}/mermaid-`) && url.endsWith(".min.js"),
+  );
+  expect(mermaid).toHaveLength(1);
+});
