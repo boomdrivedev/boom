@@ -1240,7 +1240,8 @@ fn missing_blob(db: &dyn Db, entry: &Entry, carried: &[Blob]) -> Result<Option<S
 }
 
 /// Whether the store holds the blob `fingerprint`.
-fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
+/// Whether the store holds the blob named `fingerprint`.
+pub(crate) fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
     Ok(db
         .row(
             "SELECT 1 FROM blobs WHERE fingerprint = ?",

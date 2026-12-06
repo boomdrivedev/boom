@@ -2011,6 +2011,23 @@ fn propose(
         }
         None => None,
     };
+    // A narrative's images are read beside its body, and the body that
+    // boom keeps names each by its blob (narratives).
+    let kept = match (&proposed.body, &body) {
+        (Some(file), Some(bytes)) if proposed.kind == Kind::Narrative => {
+            let text = std::str::from_utf8(bytes).expect("the body is UTF-8");
+            Some(images_beside(&mut store, file, text)?)
+        }
+        _ => None,
+    };
+    let body = match &kept {
+        Some(kept) => Some(kept.body.clone().into_bytes()),
+        None => body,
+    };
+    let images = kept
+        .as_ref()
+        .map(|kept| kept.images.clone())
+        .unwrap_or_default();
     let plan_words = plan_words_of(&proposed.statement, body.as_deref())?;
     match proposed.kind {
         Kind::Context if proposed.names_its_binding() => {
@@ -2156,6 +2173,9 @@ fn propose(
     }
     let mut blobs: Vec<&[u8]> = body.as_deref().into_iter().collect();
     blobs.extend(files.iter().map(Vec::as_slice));
+    if let Some(kept) = &kept {
+        blobs.extend(kept.read.iter().map(|image| image.bytes.as_slice()));
+    }
     let body_fingerprint = body
         .as_deref()
         .map(crate::sha256_hex)
@@ -2195,6 +2215,7 @@ fn propose(
         );
         proposal.replaces = crate::claim::replaces(&proposed.replaces);
         proposal.view.clone_from(&proposed.view);
+        proposal.images.clone_from(&images);
         proposal.version = proposal.fingerprint(None);
         proposal
     };
@@ -2318,6 +2339,9 @@ fn propose(
             answer.note, answer.words
         ));
     }
+    for image in &proposal.images {
+        words.push_str(&format!("image: sha256-{image}\n"));
+    }
     if let Some(cause) = &proposal.cause {
         words.push_str(&format!("cause: {cause}\n"));
     }
@@ -2356,6 +2380,182 @@ fn propose(
         }),
         words,
     })
+}
+
+/// A narrative's body as boom keeps it, and its images (narratives).
+struct KeptImages {
+    /// The body, each address of an image that named a file written as
+    /// `blob:sha256-<hex>`, and no other byte changed.
+    body: String,
+    /// The fingerprint of each image, in the order of the body, each one
+    /// time.
+    images: Vec<String>,
+    /// Each image that a path named, one time, as boom read it.
+    read: Vec<ImageRead>,
+}
+
+/// An image that a path of a body named, as boom read it.
+struct ImageRead {
+    /// The address that named it.
+    address: String,
+    /// Its bytes.
+    bytes: Vec<u8>,
+}
+
+/// Reads each image of the narrative's body `text`, from the file `file`:
+/// a relative path in the folder of the body or a folder under it, read
+/// from the disk, or `blob:sha256-<hex>`, read from the store. Each is
+/// SVG, PNG, JPEG or WebP by its bytes, and of 1 MiB or less. Refused,
+/// naming the address, where one is not (narratives, "A narrative's
+/// image is read beside its body", "An image is SVG, PNG, JPEG or WebP
+/// of 1 MiB or less" and "A narrative's image is a path beside its body
+/// or a kept image").
+fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImages, Failure> {
+    let named = crate::image::named(text).map_err(Failure::Refused)?;
+    let folder = std::fs::canonicalize(file)
+        .ok()
+        .and_then(|path| path.parent().map(Path::to_path_buf))
+        .ok_or_else(|| {
+            Failure::refused(format!(
+                "the folder of the body {} cannot be read",
+                file.display()
+            ))
+        })?;
+    let mut images: Vec<String> = Vec::new();
+    let mut read: Vec<ImageRead> = Vec::new();
+    let mut written: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    for image in named {
+        let address = image.address.as_str();
+        let (fingerprint, bytes, from_path) = if let Some(hex) = crate::image::blob_of(address) {
+            let held = store.read(|conn| {
+                if store::held_blob(conn, hex)? {
+                    store::blob(conn, hex).map(Some)
+                } else {
+                    Ok(None)
+                }
+            })?;
+            let bytes = held.ok_or_else(|| {
+                Failure::refused(format!(
+                    "the image {address} is no blob that the store holds"
+                ))
+            })?;
+            (hex.to_owned(), bytes, false)
+        } else {
+            let bytes = image_file(&folder, address)?;
+            let fingerprint = crate::sha256_hex(&bytes);
+            written.push((image.range, format!("{}{fingerprint}", crate::image::BLOB)));
+            (fingerprint, bytes, true)
+        };
+        if bytes.len() > crate::image::LARGEST {
+            return Err(Failure::refused(format!(
+                "the image {address} is {} bytes: an image is 1 MiB or less",
+                crate::grouped(bytes.len())
+            )));
+        }
+        if crate::image::kind(&bytes).is_none() {
+            return Err(Failure::refused(format!(
+                "the image {address} is not SVG, PNG, JPEG or WebP: an image is SVG, PNG, JPEG or WebP, by its bytes"
+            )));
+        }
+        if images.contains(&fingerprint) {
+            continue;
+        }
+        if from_path {
+            read.push(ImageRead {
+                address: address.to_owned(),
+                bytes,
+            });
+        }
+        images.push(fingerprint);
+    }
+    Ok(KeptImages {
+        body: crate::image::rewritten(text, &written),
+        images,
+        read,
+    })
+}
+
+/// The bytes of the image file that the relative path `address` names in
+/// `folder`, the canonical folder of a body, or a folder under it.
+fn image_file(folder: &Path, address: &str) -> Result<Vec<u8>, Failure> {
+    let beside = "an image is a file beside the body";
+    let scheme = address.split_once(':').is_some_and(|(scheme, _)| {
+        scheme
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    });
+    if address.starts_with("blob:") {
+        return Err(Failure::refused(format!(
+            "the image {address} names no kept image: a kept image is {}<hex>, the 64 lowercase hexadecimal characters of the SHA-256 of its bytes",
+            crate::image::BLOB
+        )));
+    }
+    if scheme {
+        return Err(Failure::refused(format!(
+            "the image {address} is an address of another host: {beside}"
+        )));
+    }
+    let path = Path::new(address);
+    if address.starts_with('/') || path.is_absolute() {
+        return Err(Failure::refused(format!(
+            "the image {address} is an absolute path: {beside}"
+        )));
+    }
+    if address.is_empty() {
+        return Err(Failure::refused(format!(
+            "an image names no address: {beside}"
+        )));
+    }
+    let decoded = percent_decoded(address);
+    let canonical = match std::fs::canonicalize(folder.join(&decoded)) {
+        Ok(canonical) => canonical,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(Failure::refused(format!(
+                "the image {address} is not there: the folder of the body holds no such file"
+            )))
+        }
+        Err(error) => {
+            return Err(Failure::refused(format!(
+                "the image {address} cannot be read: {error}"
+            )))
+        }
+    };
+    if !canonical.starts_with(folder) {
+        return Err(Failure::refused(format!(
+            "the image {address} leaves the folder of the body: {beside}, in its folder or a folder under it"
+        )));
+    }
+    std::fs::read(&canonical)
+        .map_err(|error| Failure::refused(format!("the image {address} cannot be read: {error}")))
+}
+
+/// `address` with each `%` and two hexadecimal digits read as its byte,
+/// where the bytes are UTF-8; else `address` as it is.
+fn percent_decoded(address: &str) -> String {
+    let bytes = address.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = bytes
+            .get(at + 1..at + 3)
+            .and_then(|pair| std::str::from_utf8(pair).ok())
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        match (bytes[at], hex) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                at += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| address.to_owned())
 }
 
 /// `boom supersede`'s arguments.
