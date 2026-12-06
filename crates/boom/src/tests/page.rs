@@ -509,6 +509,32 @@ fn a_narratives_page_with_a_diagram() {
     assert!(ours < mermaid, "{html}");
 }
 
+/// narrative-page, "The Figures control", "The control in the page".
+#[test]
+fn the_control_in_the_page() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, DIAGRAM, &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    let control = "<button type=\"button\" class=\"figures\" hidden>Figures</button>";
+    assert_eq!(html.matches(">Figures</button>").count(), 1, "{html}");
+    let meta = html.find("<p class=\"meta\">").expect("the meta line");
+    let at = html.find(control).expect("the control");
+    let versions = html.find("<p class=\"versions\">").expect("the versions");
+    assert!(meta < at && at < versions, "{html}");
+}
+
+/// narrative-page, "The Figures control", "No figure and no control".
+#[test]
+fn no_figure_and_no_control() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, "Before.\n\n```rust\nfn main() {}\n```\n", &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(!html.contains(">Figures</button>"), "{html}");
+    assert!(!html.contains("class=\"figures\""), "{html}");
+}
+
 /// narrative-page, "A narrative's page loads the page script", "The book
 /// page and the page of a search".
 #[test]

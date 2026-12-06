@@ -75,6 +75,15 @@ const PAGE_SCRIPT_PATH: &str = "page.js";
 /// a body's raw HTML is text, so a page that holds it draws a diagram.
 const DIAGRAM: &str = "<pre class=\"mermaid\">";
 
+/// The mark of an image in the page's HTML: a body's raw HTML is text,
+/// so only boom writes it.
+const IMAGE: &str = "<img";
+
+/// The control that shows a narrative's first figure, hidden until boom's
+/// page script shows it, so a reader with no script sees no control that
+/// does nothing (narrative-page, "The Figures control").
+const FIGURES: &str = "<button type=\"button\" class=\"figures\" hidden>Figures</button>\n";
+
 /// The path of Mermaid's script under the token.
 fn script_path() -> String {
     format!("mermaid-{MERMAID_VERSION}.min.js")
@@ -642,6 +651,8 @@ details.history>summary h2{display:inline-block}
 pre.mermaid{background:#fff;color:#1d1d1f;border-color:#dcdce2}
 pre.mermaid[data-processed]{font:inherit;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
+button.figures{margin:0 0 .6rem;padding:.25rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;cursor:pointer}
+button.figures[hidden]{display:none}
 footer.hint{max-width:46rem;margin:0 auto;padding:0 1rem 2rem}
 .bar .views .waits{display:inline-block;margin-left:.3rem;padding:0 .35rem;border-radius:9px;background:var(--note-edge);color:#fff;font-size:11px}
 .how,.total{margin:.4rem 0 1rem;padding:.6rem .8rem;border-radius:6px;border:1px solid var(--line);background:var(--card);font:14px/1.5 system-ui,sans-serif}
@@ -736,6 +747,9 @@ pub fn narrative_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    // The Figures control goes here, once the page is written and holds
+    // a figure.
+    let control_at = main.len();
     main.push_str("<p class=\"versions\">versions: ");
     let links: Vec<String> = claim
         .versions
@@ -898,6 +912,9 @@ pub fn narrative_page(
     }
     let (_, book) = book_of(conn, None)?;
     main.push_str(&neighbors(&book, name, base));
+    if main.contains(DIAGRAM) || main.contains(IMAGE) {
+        main.insert_str(control_at, FIGURES);
+    }
     let page = Shell {
         title: &shown.proposal.statement,
         entry,
