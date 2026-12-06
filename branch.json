@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-page-shows-a-narratives-pictures",
+  "log": "sluice/log@1",
+  "base": "beb5db022c88968d6fd73b63daa291c6f1143abe",
+  "verified": true,
+  "covered_by": {
+    "at": "beb5db022c88968d6fd73b63daa291c6f1143abe",
+    "result": "passed",
+    "ran": 7,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 5,
+  "next_candidate": 5,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "beb5db022c88968d6fd73b63daa291c6f1143abe",
+  "kept": "2026-12-06T02:39:40Z"
+}

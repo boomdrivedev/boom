@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 7,
+  "branch": "bolt/boom-page-shows-a-narratives-pictures",
+  "head": "49431d54f120e1df0baac6cf3492d442991bc353",
+  "from": {
+    "agent": "chore/the-narrative-skill-asks-for-diagrams-and-examples",
+    "worktree": "chore/the-narrative-skill-asks-for-diagrams-and-examples",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--the-narrative-skill-asks-for-diagrams-and-examples",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-06T02:14:07Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "def742c04c7f0415b054b6fea86912a08d9ad4e5",
+    "on": "a5566b95af3bb5bef99a506d109c0191c72f9899",
+    "submissions": [
+      7
+    ]
+  },
+  "result": "passed",
+  "landed_as": "cca07a1021f02ddecfef30cc3fd2be3ccbd2db17",
+  "drive": "local",
+  "under_test_ms": 25000
+}

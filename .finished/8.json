@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 8,
+  "branch": "bolt/boom-page-shows-a-narratives-pictures",
+  "head": "50c47edba6979c241cddcf8c53dd2a2fd7de1835",
+  "from": {
+    "agent": "fix/boom-page-shows-a-narratives-pictures--images-travel-beside-the-events",
+    "worktree": "fix/boom-page-shows-a-narratives-pictures--images-travel-beside-the-events",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/fix--boom-page-shows-a-narratives-pictures--images-travel-beside-the-events",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-06T02:38:09Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "10e826727af7445781ec061598d3e7573924578f",
+    "on": "cca07a1021f02ddecfef30cc3fd2be3ccbd2db17",
+    "submissions": [
+      8
+    ]
+  },
+  "result": "passed",
+  "landed_as": "beb5db022c88968d6fd73b63daa291c6f1143abe",
+  "drive": "local",
+  "under_test_ms": 55000
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 5,
+  "branch": "bolt/boom-page-shows-a-narratives-pictures",
+  "head": "700215585d26d64a59ccea803253feac723ead81",
+  "from": {
+    "agent": "change/a-narratives-images-are-stored-with-it-and-shown-on-boom-page",
+    "worktree": "change/a-narratives-images-are-stored-with-it-and-shown-on-boom-page",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--a-narratives-images-are-stored-with-it-and-shown-on-boom-page",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-06T01:51:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "README.md",
+      "crates/boom/src/page.rs",
+      "openspec/specs/narrative-page/spec.md"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-06T02:04:19Z"
+  },
+  "drive": "local"
+}
