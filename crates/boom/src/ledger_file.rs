@@ -7,9 +7,10 @@
 //! its entries in memory as the store will judge them, refusing where one
 //! would count differently. It then commits the entries in order, in
 //! batches of 256, each the event of its act with its signed part and its
-//! signature as the file stores them and the blobs that it names first,
-//! after the entries of the file that the store already holds. It keeps
-//! nothing of the chain.
+//! signature as the file stores them, the bodies that it names first and
+//! the list of the files that it names first, after the entries of the
+//! file that the store already holds. It keeps each such file beside the
+//! store, and nothing of the chain.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -17,7 +18,7 @@ use std::path::Path;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::db::Db;
-use crate::entry::{self, Blob, Entry, Event};
+use crate::entry::{self, Blob, Entry, Event, File};
 use crate::ledger::{self, Logged};
 use crate::store::{self, Location, Store};
 use crate::Failure;
@@ -159,21 +160,28 @@ fn check_chain(path: &Path, entries: &[Kept]) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The event of each entry, each with the blobs of the file that it names
-/// and that no entry before it names, and the fingerprints of the blobs
-/// that no entry names.
-fn events_of(entries: &[Kept], blobs: &BTreeMap<String, Vec<u8>>) -> (Vec<Event>, usize) {
+/// The event of each entry, each with the bodies of the file that it
+/// names and that no entry before it names, and listing the files of the
+/// file that it names and that no entry before it names; the
+/// fingerprints of the files that some event lists; and how many blobs
+/// no entry names (ledger-move, "boom import ledger moves each entry in
+/// order").
+fn events_of(
+    entries: &[Kept],
+    blobs: &BTreeMap<String, Vec<u8>>,
+) -> (Vec<Event>, BTreeSet<String>, usize) {
     let mut carried: BTreeSet<String> = BTreeSet::new();
+    let mut listed: BTreeSet<String> = BTreeSet::new();
     let events = entries
         .iter()
         .map(|kept| {
-            let named = Entry::parse(&kept.signed)
-                .map(|entry| entry.blobs_named())
-                .unwrap_or_default();
+            let entry = Entry::parse(&kept.signed).ok();
+            let bodies = entry.as_ref().map(Entry::bodies_named).unwrap_or_default();
+            let files = entry.as_ref().map(Entry::files_named).unwrap_or_default();
             let mut first = Vec::new();
-            for fingerprint in named {
+            for fingerprint in bodies {
                 if let Some(bytes) = blobs.get(&fingerprint) {
-                    if carried.insert(fingerprint.clone()) {
+                    if !listed.contains(&fingerprint) && carried.insert(fingerprint.clone()) {
                         first.push(Blob {
                             fingerprint,
                             bytes: bytes.clone(),
@@ -181,11 +189,22 @@ fn events_of(entries: &[Kept], blobs: &BTreeMap<String, Vec<u8>>) -> (Vec<Event>
                     }
                 }
             }
-            Event::of(&kept.signed, kept.signature.as_deref(), &first)
+            let mut first_files = Vec::new();
+            for fingerprint in files {
+                if let Some(bytes) = blobs.get(&fingerprint) {
+                    if !carried.contains(&fingerprint) && listed.insert(fingerprint.clone()) {
+                        first_files.push(File::of(bytes));
+                    }
+                }
+            }
+            Event::of(&kept.signed, kept.signature.as_deref(), &first).listing(&first_files)
         })
         .collect();
-    let unnamed = blobs.keys().filter(|key| !carried.contains(*key)).count();
-    (events, unnamed)
+    let unnamed = blobs
+        .keys()
+        .filter(|key| !carried.contains(*key) && !listed.contains(*key))
+        .count();
+    (events, listed, unnamed)
 }
 
 /// How the file judges each entry, by the judge's replay of its entries
@@ -253,7 +272,7 @@ pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
     let (entries, blobs) = read(&conn, file)?;
     drop(conn);
     check_chain(file, &entries)?;
-    let (events, unnamed) = events_of(&entries, &blobs);
+    let (events, listed, unnamed) = events_of(&entries, &blobs);
     let before = judged_in_the_file(&entries, &blobs);
     let after = judged_in_the_store(&events)?;
     let differ: Vec<String> = entries
@@ -295,6 +314,15 @@ pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
             )));
         }
     }
+    // Each file that an event lists lies beside the store before the
+    // first batch (ledger-events, "A machine keeps each file beside the
+    // store").
+    store.files().keep(
+        listed
+            .iter()
+            .filter_map(|fingerprint| blobs.get(fingerprint))
+            .map(Vec::as_slice),
+    )?;
     let from = held.len();
     for (at, batch) in events[from..].chunks(BATCH).enumerate() {
         let base = (from + at * BATCH) as u64;

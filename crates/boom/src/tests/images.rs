@@ -1,5 +1,6 @@
-//! A narrative's images: read beside its body, kept as blobs of its
-//! entry and named in its version (narratives; claim-versions;
+//! A narrative's images: read beside its body, kept beside the store
+//! by their fingerprints, listed by the event of the entry that names
+//! them first and named in its version (narratives; claim-versions;
 //! ledger-events). Each test makes its images in code, in its scratch
 //! folder.
 
@@ -74,9 +75,8 @@ fn kept_body(place: &Place, version: &Value) -> String {
     shown["body"].as_str().unwrap().to_owned()
 }
 
-/// The fingerprints of the blobs that the event of the entry numbered
-/// `seq` carries.
-fn carried(place: &Place, seq: u64) -> Vec<String> {
+/// The arguments of the event of the entry numbered `seq`.
+fn args_of(place: &Place, seq: u64) -> Value {
     let args: String = place
         .eventlog()
         .query_row(
@@ -85,13 +85,24 @@ fn carried(place: &Place, seq: u64) -> Vec<String> {
             |row| row.get(0),
         )
         .unwrap();
-    let args: Value = serde_json::from_str(&args).unwrap();
-    args["blobs"]
+    serde_json::from_str(&args).unwrap()
+}
+
+/// The fingerprints of the blobs that the event of the entry numbered
+/// `seq` carries.
+fn carried(place: &Place, seq: u64) -> Vec<String> {
+    args_of(place, seq)["blobs"]
         .as_array()
         .unwrap()
         .iter()
         .map(|blob| blob["fingerprint"].as_str().unwrap().to_owned())
         .collect()
+}
+
+/// The files that the event of the entry numbered `seq` lists, each its
+/// fingerprint and its size.
+fn listed(place: &Place, seq: u64) -> Value {
+    args_of(place, seq)["files"].clone()
 }
 
 /// claim-versions, "A version from before images": a narrative's version
@@ -231,19 +242,22 @@ fn the_images_of_a_version() {
     assert_eq!(shown["images"], json!([sha(&parts), sha(&flow)]));
 }
 
-/// narratives, "Each image carried by its event".
+/// narratives, "Each image listed by its event".
 #[test]
-fn each_image_carried_by_its_event() {
+fn each_image_listed_by_its_event() {
     let place = Place::new();
     place.made();
     let parts = svg("the parts");
     let folder = folder(&place, &[("parts.svg", &parts)]);
     let answer = proposed(&place, &folder, "![The parts](parts.svg)\n", &[]);
     let body = kept_body(&place, &answer["version"]);
+    let seq = answer["entry"].as_u64().unwrap();
+    assert_eq!(carried(&place, seq), vec![sha(body.as_bytes())]);
     assert_eq!(
-        carried(&place, answer["entry"].as_u64().unwrap()),
-        vec![sha(body.as_bytes()), sha(&parts)]
+        listed(&place, seq),
+        json!([{"fingerprint": sha(&parts), "size": parts.len()}])
     );
+    assert_eq!(place.files().bytes(&sha(&parts)).unwrap(), Some(parts));
 }
 
 /// narratives, "An image that two versions name".
@@ -262,10 +276,9 @@ fn an_image_that_two_versions_name() {
         &["--amends", &v1_version],
     );
     let body = kept_body(&place, &v2["version"]);
-    assert_eq!(
-        carried(&place, v2["entry"].as_u64().unwrap()),
-        vec![sha(body.as_bytes())]
-    );
+    let seq = v2["entry"].as_u64().unwrap();
+    assert_eq!(carried(&place, seq), vec![sha(body.as_bytes())]);
+    assert_eq!(listed(&place, seq), json!([]));
     assert_eq!(v2["images"], json!([sha(&parts)]));
 }
 
@@ -340,7 +353,7 @@ fn each_wrong_image_is_refused() {
     // A file outside the folder of the body, which `../parts.svg` names.
     std::fs::write(place.dir.path().join("parts.svg"), svg("the parts")).unwrap();
     let outside = path_arg(&place.dir.path().join("parts.svg"));
-    let unheld = format!("blob:sha256-{}", sha(b"no image the store holds"));
+    let unheld = format!("blob:sha256-{}", sha(b"no image this machine keeps"));
     let cases: Vec<(&str, String, String)> = vec![
         (
             "a GIF",
@@ -375,7 +388,7 @@ fn each_wrong_image_is_refused() {
         (
             "a kept image that the store does not hold",
             unheld.clone(),
-            format!("the image {unheld} is no blob that the store holds"),
+            format!("the image {unheld} is no file that this machine keeps"),
         ),
     ];
     let body = folder.join("narrative.md");
@@ -518,107 +531,37 @@ fn the_kept_body_is_the_file_with_each_image_named() {
     }
 }
 
-/// Proposes `boom-end-to-end` with a body that names each PNG of `sizes`
-/// beside it, `extra` given, asserting that boom refuses it, naming the
-/// event's size and the limit, and each image with its size, and appends
-/// nothing; giving its words.
-fn too_large(place: &Place, sizes: &[usize], extra: &[&str]) -> String {
-    let files: Vec<(String, Vec<u8>)> = sizes
-        .iter()
-        .enumerate()
-        .map(|(at, size)| (format!("shot-{at}.png"), png(*size, at as u8 + 1)))
-        .collect();
-    let named: Vec<(&str, &[u8])> = files
-        .iter()
-        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-        .collect();
-    let folder = folder(place, &named);
-    let text: String = files
-        .iter()
-        .map(|(name, _)| format!("![A shot]({name})\n\n"))
-        .collect();
-    let body = folder.join("narrative.md");
-    std::fs::write(&body, text).unwrap();
-    let before = place.log();
-    let body = path_arg(&body);
-    // A person's proposal is signed, and names no provenance.
-    let mut args = propose_args(&body, extra);
-    if extra.contains(&"--key") {
-        args.retain(|arg| *arg != "--provenance" && *arg != "run-1");
-    }
-    let outcome = place.run(&args);
-    assert_eq!(outcome.code, 2, "{outcome:?}");
-    assert!(
-        outcome
-            .stderr
-            .starts_with("boom: refused: the event of this entry is "),
-        "{outcome:?}"
-    );
-    assert!(
-        outcome
-            .stderr
-            .contains(" bytes, and one push of the sync takes 883 616 at most: its image"),
-        "{outcome:?}"
-    );
-    for (name, bytes) in &files {
-        let size = bytes.len().to_string();
-        let size = format!("{} {}", &size[..size.len() - 3], &size[size.len() - 3..]);
-        assert!(
-            outcome.stderr.contains(&format!("{name} ({size} bytes)")),
-            "{name}: {outcome:?}"
-        );
-    }
-    assert_eq!(place.log(), before, "appended");
-    outcome.stderr
-}
-
-/// ledger-events, "Three images that do not fit one event".
+/// narratives, "Three images of 1 MiB": the event of the proposal carries
+/// no image, and stays small.
 #[test]
-fn three_images_that_do_not_fit_one_event() {
+fn three_images_of_1_mib() {
     let place = Place::new();
     place.made();
-    let words = too_large(&place, &[400_000, 400_000, 400_000], &[]);
-    assert!(
-        words.contains(
-            "its images are shot-0.png (400 000 bytes), shot-1.png (400 000 bytes) and shot-2.png (400 000 bytes)"
-        ),
-        "{words}"
+    let shots: Vec<Vec<u8>> = (0..3u8).map(|at| png(1_048_576, at + 1)).collect();
+    let folder = folder(
+        &place,
+        &[
+            ("shot-0.png", &shots[0]),
+            ("shot-1.png", &shots[1]),
+            ("shot-2.png", &shots[2]),
+        ],
     );
-}
-
-/// ledger-events, "An image of less than 1 MiB that does not fit".
-#[test]
-fn an_image_of_less_than_1_mib_that_does_not_fit() {
-    let place = Place::new();
-    place.made();
-    let words = too_large(&place, &[700_000], &[]);
-    assert!(
-        words.ends_with("its image is shot-0.png (700 000 bytes)\n"),
-        "{words}"
+    let answer = proposed(
+        &place,
+        &folder,
+        "![A shot](shot-0.png)\n\n![A shot](shot-1.png)\n\n![A shot](shot-2.png)\n",
+        &[],
     );
-}
-
-/// ledger-events, "An image that fits".
-#[test]
-fn an_image_that_fits() {
-    let place = Place::new();
-    place.made();
-    let shot = png(600_000, 1);
-    let folder = folder(&place, &[("shot.png", &shot)]);
-    let answer = proposed(&place, &folder, "![A shot](shot.png)\n", &[]);
-    let carried = carried(&place, answer["entry"].as_u64().unwrap());
-    assert!(carried.contains(&sha(&shot)), "{carried:?}");
-}
-
-/// ledger-events, "An event fits one push of the sync": a person's
-/// proposal too large for the limit is refused before the key signs.
-#[test]
-fn a_persons_proposal_too_large_asks_the_key_for_nothing() {
-    let place = Place::new();
-    let ada = place.made();
-    let signatures = place.keys.signatures();
-    let told = place.keys.told();
-    too_large(&place, &[700_000], &["--key", &ada]);
-    assert_eq!(place.keys.signatures(), signatures);
-    assert_eq!(place.keys.told(), told);
+    let seq = answer["entry"].as_u64().unwrap();
+    let body = kept_body(&place, &answer["version"]);
+    assert_eq!(carried(&place, seq), vec![sha(body.as_bytes())]);
+    let size = args_of(&place, seq).to_string().len();
+    assert!(size < 16_384, "{size}");
+    assert_eq!(
+        listed(&place, seq),
+        json!(shots
+            .iter()
+            .map(|shot| json!({"fingerprint": sha(shot), "size": 1_048_576}))
+            .collect::<Vec<_>>())
+    );
 }

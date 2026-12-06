@@ -2855,18 +2855,62 @@ fn an_image_that_the_version_does_not_name() {
             attach: None,
         },
     };
+    place.files().keep([PARTS_SVG.as_bytes()]).unwrap();
     place.commit_by_hand(&[boom::entry::Event::of(
         &entry.signed_part(),
         None,
-        &[
-            boom::entry::Blob::of(body.as_bytes()),
-            boom::entry::Blob::of(PARTS_SVG.as_bytes()),
-        ],
+        &[boom::entry::Blob::of(body.as_bytes())],
     )]);
     assert_eq!(place.log().pop().unwrap()["counted"], true);
     let html = html(&place, NAME, None, Some("chuck"));
     assert!(paragraph(&html, 2).contains("[image: The parts]"), "{html}");
     assert!(!html.contains("<img"), "{html}");
+}
+
+/// narrative-page, "An image that the machine does not keep": another
+/// copy's version names an image, which its event lists, and this
+/// machine keeps no file of it.
+#[test]
+fn an_image_that_the_machine_does_not_keep() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let body = format!("# The parts\n\n![The parts](blob:sha256-{hex})\n");
+    let mut proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Narrative,
+        NAME,
+        TITLE,
+        Vec::new(),
+        Some(boom::sha256_hex(body.as_bytes())),
+        None,
+        None,
+    );
+    proposal.images = vec![hex.clone()];
+    proposal.version = proposal.fingerprint(None);
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-copy".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.synced_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(body.as_bytes())],
+    )
+    .listing(&[boom::entry::File::of(PARTS_SVG.as_bytes())])]);
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+    assert_eq!(place.files().bytes(&hex).unwrap(), None);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/images/sha256-{hex}", page.token));
+    assert_eq!(response.status, 404);
 }
 
 /// narrative-page, "An image of another host in an included claim".

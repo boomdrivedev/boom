@@ -267,8 +267,9 @@ impl Host {
     /// Commits `events`, each its name and its arguments, to `drive`'s
     /// store where its last event is still `base`: the store moved
     /// otherwise, and nothing is committed. Refused, and nothing
-    /// committed, where an event does not hold to its schema or is larger
-    /// than one push of the sync (ledger-events).
+    /// committed, where an event does not hold to its schema or lists a
+    /// file that this machine does not keep beside the store
+    /// (ledger-events).
     pub async fn commit(
         &mut self,
         drive: &str,
@@ -283,11 +284,23 @@ impl Host {
         if last != base {
             return Ok(Committed::Moved(last));
         }
+        let files =
+            crate::files::Files::at(&crate::store::Location::new(&self.folder, drive).store());
+        let listed: Vec<String> = events
+            .iter()
+            .filter_map(|(_, args)| args.get("files")?.as_array().cloned())
+            .flatten()
+            .filter_map(|file| file.get("fingerprint")?.as_str().map(str::to_owned))
+            .collect();
+        if let Some(fingerprint) = files.first_unkept(listed.iter().map(String::as_str))? {
+            return Err(Failure::refused(format!(
+                "an event lists the file {fingerprint}, which this machine does not keep beside the store"
+            )));
+        }
         let inputs = events
             .into_iter()
             .map(|(name, args)| {
                 crate::entry::held_to_schema(&name, &args).map_err(Failure::refused)?;
-                crate::entry::fits_one_push(&name, &args).map_err(Failure::refused)?;
                 crate::ledger::raw(&name, args)
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))
             })

@@ -38,7 +38,7 @@ fn int(name: &str) -> Column {
     Column::integer(name)
 }
 
-/// The store's tables: today's views, the blobs, the design book, the
+/// The store's tables: today's views, the blobs, the files, the design book, the
 /// words of the claims that stand, what waits on a person, and the tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
@@ -154,6 +154,12 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         Table::new("blobs")
             .column(text("fingerprint").primary_key())
             .column(text("bytes")),
+        // Each file that an event lists, by its fingerprint, and its size:
+        // its bytes lie beside the store (ledger-events, "An event lists
+        // the files that its entry names first").
+        Table::new("files")
+            .column(text("fingerprint").primary_key())
+            .column(int("size")),
         // The design book: each narrative in its order, with its part,
         // its chapter, its section and its mark, after the row of its
         // outline (views).

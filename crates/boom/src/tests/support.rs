@@ -420,6 +420,21 @@ impl Place {
     pub fn commit_by_hand(&self, events: &[boom::entry::Event]) {
         self.opened().commit_events(events).unwrap();
     }
+
+    /// Commits `events` to the store as the sync brings them from another
+    /// copy, whose files this machine need not keep, judged by the
+    /// store's materializers alone.
+    pub fn synced_by_hand(&self, events: &[boom::entry::Event]) {
+        self.opened()
+            .commit_inputs(events.iter().map(|event| event.input().unwrap()).collect())
+            .unwrap();
+    }
+
+    /// The files that this machine keeps beside the store of the drive
+    /// `local`.
+    pub fn files(&self) -> boom::files::Files {
+        boom::files::Files::at(&self.store_folder())
+    }
 }
 
 /// Copies the folder `from`, each file and folder in it, to `to`.

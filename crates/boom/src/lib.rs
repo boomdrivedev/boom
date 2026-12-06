@@ -23,6 +23,7 @@ pub mod entry;
 // written, as treefmt does (ledger-events).
 #[rustfmt::skip]
 pub mod events;
+pub mod files;
 pub mod hook;
 pub mod host;
 pub mod image;

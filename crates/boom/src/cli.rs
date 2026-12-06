@@ -991,14 +991,14 @@ fn hook(
 fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> Outcome {
     let read = path.and_then(|path| {
         let mut store = Store::open(&path)?;
-        store.read(|conn| {
-            let Some(name) = store::artifact_name(conn, fingerprint)? else {
-                return Err(Failure::refused(format!(
+        let name = store.read(|conn| {
+            store::artifact_name(conn, fingerprint)?.ok_or_else(|| {
+                Failure::refused(format!(
                     "no artifact has the fingerprint {fingerprint}: boom keeps the files that an --origin names, and the files of each change record"
-                )));
-            };
-            Ok((name, store::blob(conn, fingerprint)?))
-        })
+                ))
+            })
+        })?;
+        Ok((name, store.file(fingerprint)?))
     });
     let (name, bytes) = match read {
         Ok(read) => read,
@@ -1442,26 +1442,6 @@ fn write(
     blobs: &[&[u8]],
     build: impl FnOnce(&State) -> Result<Entry, Failure>,
 ) -> Result<(Written, State), Failure> {
-    write_naming(store, scope, signer, blobs, &[], build)
-}
-
-/// The room that an armored signature takes in an event: more than the
-/// SSH signature of a security key of each type that boom takes.
-const SIGNATURE_ROOM: usize = 1024;
-
-/// [`write`], where `named` names some of `blobs` by the addresses that
-/// they came from, such as a narrative's images, for a refusal of an
-/// event larger than one push of the sync. That refusal comes before a
-/// key signs, with room for the signature (ledger-events, "An event fits
-/// one push of the sync").
-fn write_naming(
-    store: &mut Store,
-    scope: &Scope,
-    signer: Option<&dyn Signer>,
-    blobs: &[&[u8]],
-    named: &[(&str, &[u8])],
-    build: impl FnOnce(&State) -> Result<Entry, Failure>,
-) -> Result<(Written, State), Failure> {
     let mut state = store.state_for(scope)?;
     let mut entry = build(&state)?;
     if signer.is_some() {
@@ -1476,7 +1456,9 @@ fn write_naming(
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
     }
-    check_fits(store, &signed, signer.is_some(), blobs, named)?;
+    // A body larger than a body holds is refused before a key signs
+    // (record-store, "Long text stored once by its fingerprint").
+    store::bodies_fit(&entry, blobs)?;
     let signature = match signer {
         Some(signer) => Some(signer.sign(signed.as_bytes())?),
         None => None,
@@ -1495,58 +1477,6 @@ fn write_naming(
         }
         (appended, _) => appended,
     }
-}
-
-/// Holds the event of the entry whose signed part is `signed` to one
-/// push of the sync: its signed part, room for a signature where a key
-/// signs it, and each of `blobs` that the store does not hold. Refused,
-/// naming its size, the limit and each blob of `named` that it carries,
-/// with its size.
-fn check_fits(
-    store: &mut Store,
-    signed: &str,
-    signs: bool,
-    blobs: &[&[u8]],
-    named: &[(&str, &[u8])],
-) -> Result<(), Failure> {
-    let mut carried: Vec<crate::entry::Blob> = Vec::new();
-    for bytes in blobs {
-        let blob = crate::entry::Blob::of(bytes);
-        if !store.read(|conn| store::held_blob(conn, &blob.fingerprint))? {
-            carried.push(blob);
-        }
-    }
-    let room = signs.then(|| "s".repeat(SIGNATURE_ROOM));
-    let event = crate::entry::Event::of(signed, room.as_deref(), &carried);
-    let size = event.args().to_string().len();
-    if size <= crate::entry::EVENT_LIMIT {
-        return Ok(());
-    }
-    let mut words = format!(
-        "the event of this entry is {} bytes, and one push of the sync takes {} at most",
-        crate::grouped(size),
-        crate::grouped(crate::entry::EVENT_LIMIT)
-    );
-    let mut images: Vec<String> = Vec::new();
-    for (address, bytes) in named {
-        let fingerprint = crate::sha256_hex(bytes);
-        if event
-            .blobs
-            .iter()
-            .any(|blob| blob.fingerprint == fingerprint)
-        {
-            images.push(format!("{address} ({} bytes)", crate::grouped(bytes.len())));
-        }
-    }
-    match images.as_slice() {
-        [] => {}
-        [one] => words.push_str(&format!(": its image is {one}")),
-        _ => words.push_str(&format!(
-            ": its images are {}",
-            crate::repository::words(&images)
-        )),
-    }
-    Err(Failure::refused(words))
 }
 
 /// Names in `entry`, a person's act that a key is about to sign, how far
@@ -2323,59 +2253,47 @@ fn propose(
         proposal
     };
     let mut made = None;
-    let named: Vec<(&str, &[u8])> = kept
-        .iter()
-        .flat_map(|kept| &kept.read)
-        .map(|image| (image.address.as_str(), image.bytes.as_slice()))
-        .collect();
-    let (written, state) = write_naming(
-        &mut store,
-        &scope,
-        signer.as_deref(),
-        &blobs,
-        &named,
-        |state| {
-            let actor = match (&signer, key) {
-                (Some(signer), Some(key)) => Actor::Person(person_of(state, signer.as_ref(), key)?),
-                _ => Actor::Agent {
-                    provenance: proposed.provenance.clone().unwrap_or_default(),
-                },
-            };
-            let attach = attachment(&proposed, declared.as_deref(), state)?;
-            let source = resolve_edges(state, "source", &proposed.source)?;
-            let changes = resolve_edges(state, "changes", &proposed.changes)?;
-            let includes = resolve_edges(state, "includes", &proposed.includes)?;
-            // An outline's narratives keep the order given, each one time
-            // (views).
-            let narratives = proposed
-                .narratives
-                .iter()
-                .map(|given| resolve_edge(state, "narrative", given))
-                .collect::<Result<Vec<_>, _>>()?;
-            let cause = proposed
-                .cause
-                .as_deref()
-                .map(|given| resolve_edge(state, "cause", given))
-                .transpose()?;
-            let proposal = version_of(
-                attach.as_ref(),
-                [source, changes, includes, narratives],
-                cause,
-            );
-            made = Some(proposal.clone());
-            Ok(Entry {
-                at: env.clock.now(),
-                rules: crate::judge::RULES,
-                read: None,
-                actor,
-                act: Act::Proposed {
-                    claim: Box::new(proposal),
-                    imported: None,
-                    attach,
-                },
-            })
-        },
-    )?;
+    let (written, state) = write(&mut store, &scope, signer.as_deref(), &blobs, |state| {
+        let actor = match (&signer, key) {
+            (Some(signer), Some(key)) => Actor::Person(person_of(state, signer.as_ref(), key)?),
+            _ => Actor::Agent {
+                provenance: proposed.provenance.clone().unwrap_or_default(),
+            },
+        };
+        let attach = attachment(&proposed, declared.as_deref(), state)?;
+        let source = resolve_edges(state, "source", &proposed.source)?;
+        let changes = resolve_edges(state, "changes", &proposed.changes)?;
+        let includes = resolve_edges(state, "includes", &proposed.includes)?;
+        // An outline's narratives keep the order given, each one time
+        // (views).
+        let narratives = proposed
+            .narratives
+            .iter()
+            .map(|given| resolve_edge(state, "narrative", given))
+            .collect::<Result<Vec<_>, _>>()?;
+        let cause = proposed
+            .cause
+            .as_deref()
+            .map(|given| resolve_edge(state, "cause", given))
+            .transpose()?;
+        let proposal = version_of(
+            attach.as_ref(),
+            [source, changes, includes, narratives],
+            cause,
+        );
+        made = Some(proposal.clone());
+        Ok(Entry {
+            at: env.clock.now(),
+            rules: crate::judge::RULES,
+            read: None,
+            actor,
+            act: Act::Proposed {
+                claim: Box::new(proposal),
+                imported: None,
+                attach,
+            },
+        })
+    })?;
     let proposal = made.expect("a proposal written was made");
     let claim = state
         .holding(&proposal.name, &proposal.version)
@@ -2481,8 +2399,6 @@ struct KeptImages {
 
 /// An image that a path of a body named, as boom read it.
 struct ImageRead {
-    /// The address that named it.
-    address: String,
     /// Its bytes.
     bytes: Vec<u8>,
 }
@@ -2512,18 +2428,13 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
     for image in named {
         let address = image.address.as_str();
         let (fingerprint, bytes, from_path) = if let Some(hex) = crate::image::blob_of(address) {
-            let held = store.read(|conn| {
-                if store::held_blob(conn, hex)? {
-                    store::blob(conn, hex).map(Some)
-                } else {
-                    Ok(None)
-                }
-            })?;
-            let bytes = held.ok_or_else(|| {
-                Failure::refused(format!(
-                    "the image {address} is no blob that the store holds"
-                ))
-            })?;
+            let bytes = if store.keeps_file(hex)? {
+                store.file(hex)?
+            } else {
+                return Err(Failure::refused(format!(
+                    "the image {address} is no file that this machine keeps"
+                )));
+            };
             (hex.to_owned(), bytes, false)
         } else {
             let bytes = image_file(&folder, address)?;
@@ -2546,10 +2457,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
             continue;
         }
         if from_path {
-            read.push(ImageRead {
-                address: address.to_owned(),
-                bytes,
-            });
+            read.push(ImageRead { bytes });
         }
         images.push(fingerprint);
     }
