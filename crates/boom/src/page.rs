@@ -1878,20 +1878,23 @@ impl Server {
             return Reply::words(404, "Not found.");
         };
         let found = Store::open(&self.path).and_then(|mut store| {
-            store.read(|conn| {
-                let named = conn
+            let named = store.read(|conn| {
+                Ok(conn
                     .row(
                         "SELECT 1 FROM versions v, json_each(v.proposal, '$.images') i \
                          WHERE i.value = ? AND json_extract(v.proposal, '$.kind') = 'narrative' \
                          LIMIT 1",
                         &crate::binds![hex],
                     )?
-                    .is_some();
-                if !named || !store::held_blob(conn, hex)? {
-                    return Ok(None);
-                }
-                store::blob(conn, hex).map(Some)
-            })
+                    .is_some())
+            })?;
+            // The image that this machine keeps, beside the store or in an
+            // older boom's event (narrative-page, "boom serves an image
+            // under the token").
+            if !named || !store.keeps_file(hex)? {
+                return Ok(None);
+            }
+            store.file(hex).map(Some)
         });
         match found {
             Ok(Some(bytes)) if bytes.len() <= crate::image::LARGEST => {

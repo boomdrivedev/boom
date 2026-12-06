@@ -221,7 +221,6 @@ dependencies = [
  "livestore",
  "livestore-schema",
  "livestore-sync",
- "livestore-sync-cf",
  "pulldown-cmark",
  "rusqlite",
  "serde",

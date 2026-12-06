@@ -15,18 +15,23 @@
     },
     "blobs": {
       "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
     }
   },
   "examples": [
     {
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"withdrawn\",\"at\":1763424000,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"versions\":[{\"name\":\"money-has-currency\",\"version\":\"5d1c3b2a9f8e\"}],\"reason\":\"A duplicate of refund-within-payment.\"}",
       "signature": null,
-      "blobs": []
+      "blobs": [],
+      "files": []
     },
     {
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"withdrawn\",\"at\":1763424000,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"versions\":[{\"name\":\"money-has-currency\",\"version\":\"5d1c3b2a9f8e\"}],\"reason\":\"A duplicate.\"}",
       "signature": null,
-      "blobs": []
+      "blobs": [],
+      "files": []
     }
   ]
 }

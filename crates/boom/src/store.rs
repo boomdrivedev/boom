@@ -32,7 +32,8 @@ use weir_resident::store::{OpenError, OpenStore, Opening};
 use crate::binds;
 use crate::claim::{Kind, Origin, Proposal};
 use crate::db::{Db, Row as DbRow, Writes};
-use crate::entry::{self, Act, Actor, Blob, Entry, Event};
+use crate::entry::{self, Act, Actor, Blob, Entry, Event, File};
+use crate::files::Files;
 use crate::judge::{self, Claim, Judgment, Person, Proof, State, Status, Verdict, Version};
 use crate::ledger::{self, Logged};
 use crate::Failure;
@@ -667,6 +668,44 @@ impl Store {
         })
     }
 
+    /// The files that this machine keeps beside the drive's store.
+    pub fn files(&self) -> Files {
+        Files::at(&self.location.store())
+    }
+
+    /// The bytes of the file `fingerprint`: from the files that this
+    /// machine keeps beside the store, else from the table `blobs`, where
+    /// an older boom's event carried it, each checked against it. Refused
+    /// where the machine keeps no such file (ledger-events, "A machine
+    /// keeps each file beside the store" and "An event of an older boom
+    /// carries each blob").
+    pub fn file(&mut self, fingerprint: &str) -> Result<Vec<u8>, Failure> {
+        if let Some(bytes) = self.files().bytes(fingerprint)? {
+            return Ok(bytes);
+        }
+        let carried = self.read(|db| {
+            if held_blob(db, fingerprint)? {
+                blob(db, fingerprint).map(Some)
+            } else {
+                Ok(None)
+            }
+        })?;
+        carried.ok_or_else(|| {
+            Failure::refused(format!(
+                "the file {fingerprint} is not kept on this machine"
+            ))
+        })
+    }
+
+    /// Whether this machine keeps the file `fingerprint`, beside the
+    /// store or in the table `blobs`.
+    pub fn keeps_file(&mut self, fingerprint: &str) -> Result<bool, Failure> {
+        if self.files().size(fingerprint)?.is_some() {
+            return Ok(true);
+        }
+        self.read(|db| held_blob(db, fingerprint))
+    }
+
     /// The whole state the log's entries build, read from the tables.
     pub fn state(&mut self) -> Result<State, Failure> {
         self.read(load_state)
@@ -733,6 +772,9 @@ impl Store {
         let mut written = Vec::with_capacity(entries.len());
         let mut events: Vec<Event> = Vec::new();
         let mut carried: BTreeSet<String> = BTreeSet::new();
+        let mut listed: BTreeSet<String> = BTreeSet::new();
+        let mut kept: BTreeMap<String, &[u8]> = BTreeMap::new();
+        let files = self.files();
         for (append, entry) in entries.iter().zip(parsed) {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
@@ -745,15 +787,46 @@ impl Store {
                 }
             }
             seq += 1;
+            bodies_fit(entry, append.blobs)?;
+            let bodies = entry.bodies_named();
+            let named_files = entry.files_named();
             let mut blobs = Vec::new();
+            let mut given: BTreeMap<String, &[u8]> = BTreeMap::new();
             for bytes in append.blobs {
-                let blob = Blob::of(bytes);
-                if carried.contains(&blob.fingerprint) || held_blob(&db, &blob.fingerprint)? {
+                let fingerprint = crate::sha256_hex(bytes);
+                if named_files.contains(&fingerprint) {
+                    given.insert(fingerprint, bytes);
                     continue;
                 }
-                carried.insert(blob.fingerprint.clone());
-                blobs.push(blob);
+                if !bodies.contains(&fingerprint)
+                    || carried.contains(&fingerprint)
+                    || held_blob(&db, &fingerprint)?
+                {
+                    continue;
+                }
+                carried.insert(fingerprint);
+                blobs.push(Blob::of(bytes));
             }
+            let mut first: Vec<File> = Vec::new();
+            for fingerprint in &named_files {
+                if listed.contains(fingerprint) || named_file(&db, fingerprint)? {
+                    continue;
+                }
+                let size = match given.get(fingerprint) {
+                    Some(bytes) => bytes.len() as u64,
+                    None => files.size(fingerprint)?.ok_or_else(|| {
+                        Failure::refused(format!(
+                            "the entry names the file {fingerprint}, which no event names and this machine does not keep"
+                        ))
+                    })?,
+                };
+                listed.insert(fingerprint.clone());
+                first.push(File {
+                    fingerprint: fingerprint.clone(),
+                    size,
+                });
+            }
+            kept.extend(given);
             let pending: Vec<Blob> = events
                 .iter()
                 .flat_map(|event| event.blobs.iter().cloned())
@@ -766,13 +839,20 @@ impl Store {
                     .insert(person, entry::act_hash(append.signed));
             }
             read_body_of(&db, &mut state, entry, &pending);
-            events.push(Event::of(append.signed, append.signature, &blobs));
+            events.push(Event::of(append.signed, append.signature, &blobs).listing(&first));
             written.push(Written::Entry(seq));
         }
         drop(db);
         if !events.is_empty() {
+            // Each file lies beside the store before the event that lists
+            // it (ledger-events, "A machine keeps each file beside the
+            // store").
+            files.keep(kept.values().copied())?;
             match &self.access {
-                Access::Alone(alone) => alone.commit(&events)?,
+                Access::Alone(alone) => {
+                    files.hold_each(&events)?;
+                    alone.commit(&events)?;
+                }
                 Access::Host(hosted) => {
                     if let crate::host::Committed::Moved(_) = hosted.commit(base, &events)? {
                         return Ok(None);
@@ -808,7 +888,10 @@ impl Store {
     /// old ledger, and for a test.
     pub fn commit_events(&mut self, events: &[Event]) -> Result<(), Failure> {
         match &self.access {
-            Access::Alone(alone) => alone.commit(events),
+            Access::Alone(alone) => {
+                self.files().hold_each(events)?;
+                alone.commit(events)
+            }
             Access::Host(hosted) => {
                 for _ in 0..TRIES {
                     if let crate::host::Committed::Committed(_) =
@@ -837,6 +920,7 @@ impl Store {
                 if last != base {
                     return Err(moved(last));
                 }
+                self.files().hold_each(events)?;
                 alone.commit(events)
             }
             Access::Host(hosted) => match hosted.commit(base, events)? {
@@ -1217,29 +1301,51 @@ pub struct Verified {
 }
 
 /// An entry to append: its signed part, its signature where it has
-/// one, and the blobs it names: its body and the files it came from.
+/// one, and the bytes of what it names: its body, carried by its event,
+/// and its files, kept beside the store.
 #[derive(Debug, Clone, Copy)]
 pub struct Append<'a> {
     /// Its signed part, as signed.
     pub signed: &'a str,
     /// Its armored signature.
     pub signature: Option<&'a str>,
-    /// The body and the files it names, each kept under its fingerprint.
+    /// The bytes of its body and of the files it names.
     pub blobs: &'a [&'a [u8]],
 }
 
-/// The first blob that `entry` names and that neither `carried` nor the
-/// store holds, where there is one.
-fn missing_blob(db: &dyn Db, entry: &Entry, carried: &[Blob]) -> Result<Option<String>, Failure> {
-    for named in entry.blobs_named() {
-        if !carried.iter().any(|blob| blob.fingerprint == named) && !held_blob(db, &named)? {
+/// Refuses `blobs` where the body that `entry` names is among them and
+/// larger than a body holds, naming its size and the limit (record-store,
+/// "Long text stored once by its fingerprint").
+pub fn bodies_fit(entry: &Entry, blobs: &[&[u8]]) -> Result<(), Failure> {
+    let bodies = entry.bodies_named();
+    for bytes in blobs {
+        if bodies.contains(&crate::sha256_hex(bytes)) {
+            entry::body_fits(bytes).map_err(Failure::Refused)?;
+        }
+    }
+    Ok(())
+}
+
+/// The first of `named` that neither `carried` nor the store holds,
+/// where there is one: as a blob, or, where `files`, as a file that an
+/// event before lists.
+fn missing(
+    db: &dyn Db,
+    named: Vec<String>,
+    carried: &[Blob],
+    files: bool,
+) -> Result<Option<String>, Failure> {
+    for named in named {
+        let held = carried.iter().any(|blob| blob.fingerprint == named)
+            || held_blob(db, &named)?
+            || (files && listed_file(db, &named)?);
+        if !held {
             return Ok(Some(named));
         }
     }
     Ok(None)
 }
 
-/// Whether the store holds the blob `fingerprint`.
 /// Whether the store holds the blob named `fingerprint`.
 pub(crate) fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
     Ok(db
@@ -1250,12 +1356,58 @@ pub(crate) fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure>
         .is_some())
 }
 
+/// Whether an event lists the file `fingerprint`.
+fn listed_file(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
+    Ok(db
+        .row(
+            "SELECT 1 FROM files WHERE fingerprint = ?",
+            &binds![fingerprint],
+        )?
+        .is_some())
+}
+
+/// Whether an event before names the file `fingerprint`: lists it, or,
+/// as an older boom's event, carries it (ledger-events, "An event lists
+/// the files that its entry names first").
+pub(crate) fn named_file(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
+    Ok(listed_file(db, fingerprint)? || held_blob(db, fingerprint)?)
+}
+
+/// Why the files that `listed` gives differ from the files that `entry`
+/// names and that no event before names, where they do (ledger-events,
+/// "An event whose files differ from its entry's counts for nothing").
+fn files_differ(db: &dyn Db, entry: &Entry, listed: &[File]) -> Result<Option<String>, Failure> {
+    let named = entry.files_named();
+    for file in listed {
+        if !named.contains(&file.fingerprint) {
+            continue;
+        }
+        if named_file(db, &file.fingerprint)? {
+            return Ok(Some(format!(
+                "its event lists the file {}, which an event before it names",
+                file.fingerprint
+            )));
+        }
+    }
+    for fingerprint in named {
+        if !listed.iter().any(|file| file.fingerprint == fingerprint)
+            && !named_file(db, &fingerprint)?
+        {
+            return Ok(Some(format!(
+                "it names the file {fingerprint}, which its event does not list and no event before it names"
+            )));
+        }
+    }
+    Ok(None)
+}
+
 /// The statements that judge the entry of `event`, read against `db`,
 /// and write what it changes: its judgment, its act, the blobs it
-/// carries and, where it counts, the rows it touches. An event that does
-/// not hold to its schema, whose name is not its act's, whose blob does
-/// not hash, or that names a blob that no event carries, counts for
-/// nothing (ledger-events).
+/// carries, the files it lists and, where it counts, the rows it
+/// touches. An event that does not hold to its schema, whose name is not
+/// its act's, whose blob does not hash or is no body of its version,
+/// whose files differ from its entry's, or whose entry names a body that
+/// no event carries, counts for nothing (ledger-events).
 pub(crate) fn materialize_entry(
     event: &Logged,
     db: &dyn Db,
@@ -1293,6 +1445,22 @@ pub(crate) fn materialize_entry(
         refuse(writes, &read.signed, signature, why);
         return Ok(());
     }
+    // The files that the event lists, where they are those that its
+    // entry names first, as the blobs it carries, whether or not the
+    // judge counts it (ledger-events, "An event lists the files that its
+    // entry names first").
+    let differ = match &read.files {
+        Some(listed) => files_differ(db, &entry, listed)?,
+        None => None,
+    };
+    if differ.is_none() {
+        for file in read.files.iter().flatten() {
+            writes.exec(
+                "INSERT OR IGNORE INTO files (fingerprint, size) VALUES (?, ?)",
+                binds![file.fingerprint.as_str(), file.size],
+            );
+        }
+    }
     for blob in &read.blobs {
         use base64::Engine as _;
         writes.exec(
@@ -1306,8 +1474,21 @@ pub(crate) fn materialize_entry(
     let mut state = load_state_for(db, &Scope::of([&entry]))?;
     let signer = judge::signed_by(&state, &entry, &read.signed, signature);
     let mut judgment = judge::step(&mut state, seq, &read.signed, signature);
+    if let (true, Some(why)) = (judgment.counted, differ) {
+        judgment = Judgment {
+            counted: false,
+            reason: Some(why),
+        };
+    }
     if judgment.counted {
-        if let Some(named) = missing_blob(db, &entry, &read.blobs)? {
+        // An event that lists its files carries its bodies; an older
+        // boom's event carries each blob (ledger-events, "An event of an
+        // older boom carries each blob").
+        let named = match &read.files {
+            Some(_) => entry.bodies_named(),
+            None => entry.blobs_named(),
+        };
+        if let Some(named) = missing(db, named, &read.blobs, read.files.is_none())? {
             judgment = Judgment {
                 counted: false,
                 reason: Some(format!(

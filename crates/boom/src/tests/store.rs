@@ -138,6 +138,55 @@ fn fingerprint(text: &str) -> String {
     boom::sha256_hex(text.as_bytes())
 }
 
+/// record-store, "A body larger than 256 KiB".
+#[test]
+fn a_body_larger_than_256_kib() {
+    let place = Place::new();
+    place.made();
+    let body = place.file("money.md", &"x".repeat(262_145));
+    let before = place.log();
+    let outcome = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(outcome.code, 2, "{outcome:?}");
+    assert_eq!(
+        outcome.stderr,
+        "boom: refused: the body is 262 145 bytes: a body is 256 KiB or less\n"
+    );
+    assert_eq!(place.log(), before);
+}
+
+/// ledger-events, "An event whose file the machine does not keep,
+/// alone": a command that holds the store alone refuses to commit an
+/// event that lists a file that `files.sqlite` does not keep, and the
+/// store does not change.
+#[test]
+fn an_event_whose_file_the_machine_does_not_keep_alone() {
+    let place = Place::new();
+    place.made();
+    let rows = place.rows();
+    let mockup = super::events::MOCKUP;
+    let entry = super::events::proposal_naming(None, &[mockup]);
+    let event = boom::entry::Event::of(&entry.signed_part(), None, &[])
+        .listing(&[boom::entry::File::of(mockup)]);
+    let refused = place.opened().commit_events(&[event]).unwrap_err();
+    assert_eq!(
+        refused,
+        boom::Failure::Refused(format!(
+            "an event lists the file {}, which this machine does not keep beside the store",
+            boom::sha256_hex(mockup)
+        ))
+    );
+    assert_eq!(place.rows(), rows);
+}
+
 #[test]
 fn one_body_two_versions_one_blob() {
     let place = Place::new();

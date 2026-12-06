@@ -259,7 +259,7 @@ fn no_place_in_the_log() {
     for (number, _, args) in events_of(&place) {
         let mut keys: Vec<&String> = args.as_object().unwrap().keys().collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["blobs", "signature", "signed"]);
+        assert_eq!(keys, ["blobs", "files", "signature", "signed"]);
         let signed: Value = serde_json::from_str(args["signed"].as_str().unwrap()).unwrap();
         for field in ["number", "seq", "prev", "hash", "leaf"] {
             assert!(signed.get(field).is_none(), "{number}: {field}");
@@ -374,8 +374,8 @@ fn a_blob_that_does_not_hash() {
     );
 }
 
-/// ledger-events, "An event carries each blob that its entry names
-/// first": an entry that names a blob that neither its event nor an
+/// ledger-events, "An event that carries more than its bodies counts for
+/// nothing": an entry that names a body that neither its event nor an
 /// event before it carries counts for nothing.
 #[test]
 fn a_blob_that_no_event_carries() {
@@ -415,6 +415,260 @@ fn a_blob_that_no_event_carries() {
         "{reason}"
     );
     assert_eq!(place.run(&["show", "money-has-currency"]).code, 2);
+}
+
+/// The bytes of the mockup that the tests of files name.
+pub(super) const MOCKUP: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\">the parts</svg>\n";
+
+/// An agent's proposal of `money-has-currency`, as another program
+/// writes it, with the body `body` and the files `files` of its origin.
+pub(super) fn proposal_naming(body: Option<&[u8]>, files: &[&[u8]]) -> boom::entry::Entry {
+    let mut proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "money-has-currency",
+        "Every amount names its currency.",
+        Vec::new(),
+        body.map(boom::sha256_hex),
+        None,
+        None,
+    );
+    proposal.origin = files
+        .iter()
+        .enumerate()
+        .map(|(at, bytes)| boom::claim::Origin::File {
+            name: format!("mockup-{at}.svg"),
+            fingerprint: boom::sha256_hex(bytes),
+        })
+        .collect();
+    proposal.version = proposal.fingerprint(None);
+    boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    }
+}
+
+/// The reason of the last entry of the log, which counts for nothing.
+fn refused_with(place: &super::support::Place) -> String {
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false, "{logged}");
+    logged["reason"].as_str().unwrap().to_owned()
+}
+
+/// ledger-events, "A file listed and not carried".
+#[test]
+fn a_file_listed_and_not_carried() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = place.file("money.md", super::support::BODY);
+    let mockup = place.dir.path().join("mockup.svg");
+    std::fs::write(&mockup, MOCKUP).unwrap();
+    let mockup = super::support::path_arg(&mockup);
+    let outcome = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--body",
+        &body,
+        "--origin",
+        &mockup,
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let (_, _, args) = events_of(&place).pop().unwrap();
+    let carried: Vec<&Value> = args["blobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|blob| &blob["fingerprint"])
+        .collect();
+    assert_eq!(
+        carried,
+        [&Value::from(boom::sha256_hex(
+            super::support::BODY.as_bytes()
+        ))]
+    );
+    assert_eq!(
+        args["files"],
+        serde_json::json!([{"fingerprint": boom::sha256_hex(MOCKUP), "size": MOCKUP.len()}])
+    );
+}
+
+/// ledger-events, "A file kept beside the store".
+#[test]
+fn a_file_kept_beside_the_store() {
+    let place = super::support::Place::new();
+    place.made();
+    let mockup = place.dir.path().join("mockup.svg");
+    std::fs::write(&mockup, MOCKUP).unwrap();
+    let mockup = super::support::path_arg(&mockup);
+    let answer = place.json(&[
+        "propose",
+        "invariant",
+        "status-on-a-socket",
+        "Status is read from a socket.",
+        "--origin",
+        &mockup,
+        "--provenance",
+        "run-1",
+    ]);
+    let fingerprint = answer["origin"][0]["fingerprint"].as_str().unwrap();
+    assert_eq!(
+        place.store_folder().join("files.sqlite"),
+        place.files().path()
+    );
+    assert_eq!(
+        place.files().bytes(fingerprint).unwrap(),
+        Some(MOCKUP.to_vec())
+    );
+    let outcome = place.run(&["show", "--artifact", fingerprint]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.as_bytes(), MOCKUP);
+}
+
+/// ledger-events, "A file that the event leaves out".
+#[test]
+fn a_file_that_the_event_leaves_out() {
+    let place = super::support::Place::new();
+    place.made();
+    let entry = proposal_naming(None, &[MOCKUP]);
+    place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
+    let reason = refused_with(&place);
+    assert!(
+        reason.contains(&format!(
+            "it names the file {}, which its event does not list and no event before it names",
+            boom::sha256_hex(MOCKUP)
+        )),
+        "{reason}"
+    );
+}
+
+/// ledger-events, "A file that the entry does not name".
+#[test]
+fn a_file_that_the_entry_does_not_name() {
+    let place = super::support::Place::new();
+    place.made();
+    let other = b"<svg>another</svg>".as_slice();
+    place.files().keep([other]).unwrap();
+    let entry = proposal_naming(None, &[]);
+    place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])
+        .listing(&[boom::entry::File::of(other)])]);
+    let reason = refused_with(&place);
+    assert!(
+        reason.contains(&format!(
+            "its event lists the file {}, which its entry does not name",
+            boom::sha256_hex(other)
+        )),
+        "{reason}"
+    );
+}
+
+/// ledger-events, "A file carried as a blob".
+#[test]
+fn a_file_carried_as_a_blob() {
+    let place = super::support::Place::new();
+    place.made();
+    let entry = proposal_naming(None, &[MOCKUP]);
+    place.files().keep([MOCKUP]).unwrap();
+    place.commit_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(MOCKUP)],
+    )
+    .listing(&[boom::entry::File::of(MOCKUP)])]);
+    let reason = refused_with(&place);
+    assert!(
+        reason.contains(&format!(
+            "its event carries the blob {}, which is not the body of its version",
+            boom::sha256_hex(MOCKUP)
+        )),
+        "{reason}"
+    );
+}
+
+/// ledger-events, "A body larger than 256 KiB in an event".
+#[test]
+fn a_body_larger_than_256_kib_in_an_event() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = "x".repeat(262_145);
+    let entry = proposal_naming(Some(body.as_bytes()), &[]);
+    place.commit_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(body.as_bytes())],
+    )]);
+    let reason = refused_with(&place);
+    assert!(
+        reason.contains(&format!(
+            "its body {} is 262 145 bytes: a body is 262 144 bytes or less",
+            boom::sha256_hex(body.as_bytes())
+        )),
+        "{reason}"
+    );
+}
+
+/// An event as an older boom wrote it, with no `files`, carrying `blobs`.
+fn older(event: boom::entry::Event) -> boom::entry::Event {
+    boom::entry::Event {
+        files: None,
+        ..event
+    }
+}
+
+/// ledger-events, "An older boom's event with a file".
+#[test]
+fn an_older_booms_event_with_a_file() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = super::support::BODY.as_bytes();
+    let entry = proposal_naming(Some(body), &[MOCKUP]);
+    let event = older(boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(body), boom::entry::Blob::of(MOCKUP)],
+    ));
+    assert!(event.args().get("files").is_none());
+    place.commit_by_hand(&[event]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    let fingerprint = boom::sha256_hex(MOCKUP);
+    assert_eq!(place.files().bytes(&fingerprint).unwrap(), None);
+    let outcome = place.run(&["show", "--artifact", &fingerprint]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.as_bytes(), MOCKUP);
+}
+
+/// ledger-events, "An older boom's event that leaves out a blob".
+#[test]
+fn an_older_booms_event_that_leaves_out_a_blob() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = super::support::BODY.as_bytes();
+    let entry = proposal_naming(Some(body), &[MOCKUP]);
+    place.commit_by_hand(&[older(boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(body)],
+    ))]);
+    let reason = refused_with(&place);
+    assert!(
+        reason.contains(&format!(
+            "it names the blob {}, which neither its event nor an event before it carries",
+            boom::sha256_hex(MOCKUP)
+        )),
+        "{reason}"
+    );
 }
 
 /// ledger-events, "An argument the schema does not hold".
@@ -463,6 +717,7 @@ pub(super) fn breaking_its_schema() -> boom::entry::Event {
             fingerprint: "not-a-fingerprint".to_owned(),
             bytes: b"x".to_vec(),
         }],
+        files: Some(Vec::new()),
     }
 }
 

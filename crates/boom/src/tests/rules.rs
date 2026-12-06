@@ -254,8 +254,9 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0
 
 /// An agent's proposal of a first version of `name`, of the kind `kind`,
 /// whose body is [`NARRATIVE`] and whose version names `images`, written
-/// under the rule set `rules`, committed with its blobs as another program
-/// writes it, giving its entry in `boom log --json`.
+/// under the rule set `rules`, committed with its body and listing its
+/// images as another program writes it, giving its entry in `boom log
+/// --json`.
 fn committed_by_hand(
     place: &Place,
     kind: Kind,
@@ -287,9 +288,17 @@ fn committed_by_hand(
             attach: None,
         },
     };
-    let mut blobs = vec![Blob::of(NARRATIVE.as_bytes())];
-    blobs.extend(images.iter().map(|bytes| Blob::of(bytes)));
-    place.commit_by_hand(&[Event::of(&entry.signed_part(), None, &blobs)]);
+    let files: Vec<boom::entry::File> = images
+        .iter()
+        .map(|bytes| boom::entry::File::of(bytes))
+        .collect();
+    place.files().keep(images.iter().copied()).unwrap();
+    place.commit_by_hand(&[Event::of(
+        &entry.signed_part(),
+        None,
+        &[Blob::of(NARRATIVE.as_bytes())],
+    )
+    .listing(&files)]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["rules"], rules, "{logged}");
     logged
