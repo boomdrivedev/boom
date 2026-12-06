@@ -91,9 +91,10 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, and boom's store schema, by the settings biome.json holds,
-  # the ones site:format, claude-code:format and their lint tasks check by,
-  # so the two never differ. Biome is the package devenv.nix puts in the
+  # JSON, boom's store schema, and the crate's page script and browser
+  # test, by the settings biome.json holds, the ones site:format,
+  # claude-code:format, boom:format and their lint tasks check by, so the
+  # two never differ. Biome is the package devenv.nix puts in the
   # shell.
   settings.formatter.biome = {
     command = "${pkgs.biome}/bin/biome";
@@ -103,8 +104,9 @@ in
       "--no-errors-on-unmatched"
     ];
     # treefmt's * crosses directories: each names every such file under
-    # site/, its dependencies and outputs excluded above, under plugins/
-    # and in the marketplace's folder.
+    # site/, its dependencies and outputs excluded above, under plugins/,
+    # in the marketplace's folder and under crates/boom/, Mermaid's script
+    # excluded above.
     includes = [
       "biome.json"
       "plugins/*.json"
@@ -115,6 +117,8 @@ in
       "site/*.css"
       "site/*.json"
       "schema/*.json"
+      "crates/boom/*.js"
+      "crates/boom/*.cjs"
     ];
   };
 
