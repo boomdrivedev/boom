@@ -25,6 +25,7 @@ pub mod entry;
 pub mod events;
 pub mod hook;
 pub mod host;
+pub mod image;
 pub mod import;
 pub mod judge;
 pub mod ledger;

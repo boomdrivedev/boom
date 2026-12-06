@@ -6,7 +6,7 @@ scenario. Each task names the moon task that proves it, run as written.
 
 ## 1. The type of an image
 
-- [ ] 1.1 Add `crates/boom/src/image.rs`, declared in `lib.rs`: `kind(bytes)` gives PNG, JPEG, WebP or SVG from the bytes alone, each with its content type, or none, as the design's table gives them, and `LARGEST` is 1 048 576 bytes. An SVG is UTF-8 whose first element is `svg`, after a byte order mark, white space, an XML declaration, comments and a `DOCTYPE`. One table of cases in `image.rs`, `image::tests::each_kind_of_bytes`, gives one case for each type, an SVG after each thing that can come before its root, a GIF, empty bytes, text with no `svg` root and `<svgx`. `devenv shell -- moon run boom:test -- image::tests::` passes
+- [x] 1.1 Add `crates/boom/src/image.rs`, declared in `lib.rs`: `kind(bytes)` gives PNG, JPEG, WebP or SVG from the bytes alone, each with its content type, or none, as the design's table gives them, and `LARGEST` is 1 048 576 bytes. An SVG is UTF-8 whose first element is `svg`, after a byte order mark, white space, an XML declaration, comments and a `DOCTYPE`. One table of cases in `image.rs`, `image::tests::each_kind_of_bytes`, gives one case for each type, an SVG after each thing that can come before its root, a GIF, empty bytes, text with no `svg` root and `<svgx`. `devenv shell -- moon run boom:test -- image::tests::` passes
 
 ## 2. A version names its images
 
