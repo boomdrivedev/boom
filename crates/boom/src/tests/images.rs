@@ -320,3 +320,76 @@ fn another_image() {
     assert_ne!(v1["version"], v2["version"]);
     assert_eq!(v2["images"], json!([sha(&flow)]));
 }
+
+/// narratives, "An image of another type", "An image larger than 1 MiB",
+/// "A file that is not there", "A path that leaves the folder of the
+/// body", "An image of another host" and "A kept image that the store
+/// does not hold": one case for each kind of refusal, each answer's words
+/// as its case holds them, and the log as it was.
+#[test]
+fn each_wrong_image_is_refused() {
+    let place = Place::new();
+    place.made();
+    let folder = folder(
+        &place,
+        &[
+            ("flow.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"),
+            ("shot.png", &png(1_048_577, 0)),
+        ],
+    );
+    // A file outside the folder of the body, which `../parts.svg` names.
+    std::fs::write(place.dir.path().join("parts.svg"), svg("the parts")).unwrap();
+    let outside = path_arg(&place.dir.path().join("parts.svg"));
+    let unheld = format!("blob:sha256-{}", sha(b"no image the store holds"));
+    let cases: Vec<(&str, String, String)> = vec![
+        (
+            "a GIF",
+            "flow.gif".to_owned(),
+            "the image flow.gif is not SVG, PNG, JPEG or WebP: an image is SVG, PNG, JPEG or WebP, by its bytes".to_owned(),
+        ),
+        (
+            "a PNG of 1 048 577 bytes",
+            "shot.png".to_owned(),
+            "the image shot.png is 1 048 577 bytes: an image is 1 MiB or less".to_owned(),
+        ),
+        (
+            "a file that is not there",
+            "parts.svg".to_owned(),
+            "the image parts.svg is not there: the folder of the body holds no such file".to_owned(),
+        ),
+        (
+            "a path that leaves the folder of the body",
+            "../parts.svg".to_owned(),
+            "the image ../parts.svg leaves the folder of the body: an image is a file beside the body, in its folder or a folder under it".to_owned(),
+        ),
+        (
+            "an absolute path",
+            outside.clone(),
+            format!("the image {outside} is an absolute path: an image is a file beside the body"),
+        ),
+        (
+            "an address of another host",
+            "https://example.com/parts.svg".to_owned(),
+            "the image https://example.com/parts.svg is an address of another host: an image is a file beside the body".to_owned(),
+        ),
+        (
+            "a kept image that the store does not hold",
+            unheld.clone(),
+            format!("the image {unheld} is no blob that the store holds"),
+        ),
+    ];
+    let body = folder.join("narrative.md");
+    let body_arg = path_arg(&body);
+    for (case, address, words) in cases {
+        std::fs::write(&body, format!("# The parts\n\n![The parts]({address})\n")).unwrap();
+        let before = place.log();
+        let outcome = place.run(&propose_args(&body_arg, &[]));
+        assert_eq!(outcome.code, 2, "{case}: {outcome:?}");
+        assert_eq!(
+            outcome.stderr,
+            format!("boom: refused: {words}\n"),
+            "{case}"
+        );
+        assert_eq!(place.log(), before, "{case}: appended");
+    }
+}
