@@ -287,6 +287,7 @@ pub fn waiting_page(
         side: (!batches.is_empty()).then(|| side(batches)),
         query: "",
         waiting: batches.len(),
+        script: false,
     };
     Ok(shell(&page, &main))
 }

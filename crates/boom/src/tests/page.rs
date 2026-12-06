@@ -391,7 +391,8 @@ fn a_script_in_a_body() {
         html.contains("&lt;script&gt;alert(2)&lt;/script&gt;"),
         "{html}"
     );
-    assert!(!html.to_lowercase().contains("<script"), "{html}");
+    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
 }
 
 #[test]
@@ -418,7 +419,11 @@ fn a_diagram_in_a_body() {
         paragraph(&html, 2).contains("<pre class=\"mermaid\">flowchart LR\n  a --&gt; b\n</pre>"),
         "{html}"
     );
-    assert_eq!(html.matches("<script").count(), 1, "{html}");
+    assert_eq!(
+        html.matches("<script src=\"/t/mermaid-").count(),
+        1,
+        "{html}"
+    );
     assert!(
         html.contains(&format!(
             "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\"></script>"
@@ -442,7 +447,7 @@ fn a_body_with_no_diagram() {
     assert!(html.contains("language-rust"), "{html}");
     assert!(!html.contains("<pre class=\"mermaid\">"), "{html}");
     assert!(!html.contains("mermaid-"), "{html}");
-    assert!(!html.to_lowercase().contains("<script"), "{html}");
+    assert!(!html.contains("Mermaid"), "{html}");
 }
 
 /// narrative-page, "The page runs nothing from a body or another host".
@@ -461,13 +466,58 @@ fn a_script_in_a_diagram() {
         html.contains("a[\"&lt;script&gt;alert(1)&lt;/script&gt;\"] --&gt; b"),
         "{html}"
     );
-    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert_eq!(html.to_lowercase().matches("<script").count(), 2, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
     assert!(
         html.contains(&format!(
             "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\">"
         )),
         "{html}"
     );
+}
+
+/// The tag of boom's page script on a page whose base is `/t`.
+const PAGE_SCRIPT: &str = "<script src=\"/t/page.js\"></script>";
+
+/// narrative-page, "A narrative's page loads the page script", "A
+/// narrative's page with no figure".
+#[test]
+fn a_narratives_page_with_no_figure() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, "Before.\n\n```rust\nfn main() {}\n```\n", &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
+}
+
+/// narrative-page, "A narrative's page loads the page script", "A
+/// narrative's page with a diagram".
+#[test]
+fn a_narratives_page_with_a_diagram() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, DIAGRAM, &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert_eq!(html.to_lowercase().matches("<script").count(), 2, "{html}");
+    let ours = html.find(PAGE_SCRIPT).expect("boom's page script");
+    let mermaid = html
+        .find(&format!(
+            "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\"></script>"
+        ))
+        .expect("Mermaid's script");
+    assert!(ours < mermaid, "{html}");
+}
+
+/// narrative-page, "A narrative's page loads the page script", "The book
+/// page and the page of a search".
+#[test]
+fn the_book_page_and_the_page_of_a_search() {
+    let place = Place::new();
+    book_store(&place);
+    for html in [book_html(&place, None), search_html(&place, "bolt")] {
+        assert!(!html.contains("page.js"), "{html}");
+    }
 }
 
 // The server, in the test's process: each request goes to the server's

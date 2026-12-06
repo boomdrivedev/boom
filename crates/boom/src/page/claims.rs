@@ -346,6 +346,7 @@ pub fn view_page(
         side: Some(levels_side(of, &levels, &path, &query, &filters)),
         query: "",
         waiting: super::waiting_count(conn)?,
+        script: false,
     };
     Ok(Ok(shell(&page, &main)))
 }
@@ -927,6 +928,7 @@ pub fn claim_page(
         side: Some(levels_side(Of::Claims, &levels, &path, "", &filters)),
         query: "",
         waiting: super::waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }

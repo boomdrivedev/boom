@@ -450,25 +450,42 @@ struct Shell<'a> {
     query: &'a str,
     /// The number of batches that wait on a person.
     waiting: usize,
+    /// Whether the page loads boom's page script: a narrative's page
+    /// alone does (narrative-page, "A narrative's page loads the page
+    /// script").
+    script: bool,
 }
 
 /// The whole document around `main`: the bar with each view, the search
 /// form and the log's entry; the control that folds the sidebar and the
-/// sidebar, where the view gives one; `<main>`; and Mermaid's script and
-/// license where `main` draws a diagram (narrative-page, "One shell for
-/// each view").
+/// sidebar, where the view gives one; `<main>`; Mermaid's license where
+/// `main` draws a diagram; boom's page script where the page loads it;
+/// and Mermaid's script where `main` draws a diagram (narrative-page, "One
+/// shell for each view").
 fn shell(page: &Shell<'_>, main: &str) -> String {
     let base = page.base;
-    let mermaid = if main.contains(DIAGRAM) {
-        format!(
-            "<footer class=\"hint\">Diagrams drawn by Mermaid {MERMAID_VERSION}, under its <a href=\"{base}/{}\">license</a>.</footer>\n\
-             <script src=\"{base}/{}\"></script>\n",
-            license_path(),
+    let diagram = main.contains(DIAGRAM);
+    let mut scripts = String::new();
+    if diagram {
+        let _ = writeln!(
+            scripts,
+            "<footer class=\"hint\">Diagrams drawn by Mermaid {MERMAID_VERSION}, under its <a href=\"{base}/{}\">license</a>.</footer>",
+            license_path()
+        );
+    }
+    if page.script {
+        let _ = writeln!(
+            scripts,
+            "<script src=\"{base}/{PAGE_SCRIPT_PATH}\"></script>"
+        );
+    }
+    if diagram {
+        let _ = writeln!(
+            scripts,
+            "<script src=\"{base}/{}\"></script>",
             script_path()
-        )
-    } else {
-        String::new()
-    };
+        );
+    }
     let views: String = VIEWS
         .iter()
         .map(|view| {
@@ -506,7 +523,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
          <input type=\"search\" name=\"q\" value=\"{query}\" placeholder=\"Search the book and the claims\" aria-label=\"Search the book and the claims\">\
          <button type=\"submit\">Search</button></form>\
          <span class=\"entry\">entry {entry}</span></header>\n\
-         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{mermaid}</body>\n</html>\n",
+         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
         title = escape(page.title),
         query = escape(page.query),
         entry = page.entry,
@@ -889,6 +906,7 @@ pub fn narrative_page(
         side: Some(book_side(&book, base, BOOK.path, Some(name))),
         query: "",
         waiting: waiting_count(conn)?,
+        script: true,
     };
     Ok(shell(&page, &main))
 }
@@ -1232,6 +1250,7 @@ pub fn book_page(
         side: Some(book_side(&book, base, &home, None)),
         query: "",
         waiting: waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }
@@ -1272,6 +1291,7 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         side: Some(book_side(&book, base, BOOK.path, None)),
         query,
         waiting: waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }
