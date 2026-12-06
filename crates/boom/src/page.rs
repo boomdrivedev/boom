@@ -40,6 +40,11 @@ mod waiting;
 pub const POLICY: &str =
     "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'";
 
+/// The policy of an image's response: an SVG opened alone in the browser
+/// runs no script and loads nothing (narrative-page, "boom serves an
+/// image under the token").
+pub const IMAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
 /// The referrer policy of each response and of each page: a request to
 /// another host gets no URL of the page, so no token leaves it, and the
 /// page's own form keeps its origin, which a `POST` of a note must name.
@@ -1505,6 +1510,9 @@ pub struct Reply {
     pub body: Cow<'static, [u8]>,
     /// Where a 303 sends the browser.
     pub location: Option<String>,
+    /// Its `Content-Security-Policy`: [`POLICY`], or an image's
+    /// [`IMAGE_POLICY`].
+    pub policy: &'static str,
 }
 
 impl Reply {
@@ -1513,7 +1521,7 @@ impl Reply {
     pub fn headers(&self) -> Vec<(&'static str, String)> {
         let mut fields = vec![
             ("Content-Type", self.content_type.to_owned()),
-            ("Content-Security-Policy", POLICY.to_owned()),
+            ("Content-Security-Policy", self.policy.to_owned()),
             ("Cache-Control", "no-store".to_owned()),
             ("Referrer-Policy", REFERRER_POLICY.to_owned()),
             ("X-Content-Type-Options", "nosniff".to_owned()),
@@ -1530,6 +1538,7 @@ impl Reply {
             content_type: "text/html; charset=utf-8",
             body: Cow::Owned(html.into_bytes()),
             location: None,
+            policy: POLICY,
         }
     }
 
@@ -1550,6 +1559,19 @@ impl Reply {
             content_type,
             body: Cow::Borrowed(bytes),
             location: None,
+            policy: POLICY,
+        }
+    }
+
+    /// An image's bytes, with the type that they give and the policy of
+    /// an image.
+    fn image(kind: crate::image::Kind, bytes: Vec<u8>) -> Reply {
+        Reply {
+            status: 200,
+            content_type: kind.content_type(),
+            body: Cow::Owned(bytes),
+            location: None,
+            policy: IMAGE_POLICY,
         }
     }
 }
@@ -1715,6 +1737,7 @@ impl Server {
             ("GET" | "HEAD", None) if rest.is_empty() => {
                 self.read(|conn, context| book_page(conn, None, context))
             }
+            ("GET" | "HEAD", None) if rest.starts_with(IMAGES) => self.image(&rest[IMAGES.len()..]),
             ("GET" | "HEAD", None) if rest == "waiting" => {
                 let fields = form(query_of(url));
                 self.read(|conn, context| waiting::waiting_page(conn, &fields, context))
@@ -1775,6 +1798,43 @@ impl Server {
                 self.note(target, body, keys)
             }
             _ => Reply::words(404, "Not found."),
+        }
+    }
+
+    /// The image whose SHA-256 is `hex`, where a version of a narrative
+    /// names it in its images and its bytes are an image of 1 MiB or less:
+    /// 404 otherwise (narrative-page, "boom serves an image under the
+    /// token").
+    fn image(&self, hex: &str) -> Reply {
+        let address = format!("{}{hex}", crate::image::BLOB);
+        let Some(hex) = crate::image::blob_of(&address) else {
+            return Reply::words(404, "Not found.");
+        };
+        let found = Store::open(&self.path).and_then(|mut store| {
+            store.read(|conn| {
+                let named = conn
+                    .row(
+                        "SELECT 1 FROM versions v, json_each(v.proposal, '$.images') i \
+                         WHERE i.value = ? AND json_extract(v.proposal, '$.kind') = 'narrative' \
+                         LIMIT 1",
+                        &crate::binds![hex],
+                    )?
+                    .is_some();
+                if !named || !store::held_blob(conn, hex)? {
+                    return Ok(None);
+                }
+                store::blob(conn, hex).map(Some)
+            })
+        });
+        match found {
+            Ok(Some(bytes)) if bytes.len() <= crate::image::LARGEST => {
+                match crate::image::kind(&bytes) {
+                    Some(kind) => Reply::image(kind, bytes),
+                    None => Reply::words(404, "Not found."),
+                }
+            }
+            Ok(_) | Err(Failure::Refused(_)) => Reply::words(404, "Not found."),
+            Err(Failure::NotRun(why)) => Reply::words(500, &why),
         }
     }
 
@@ -1866,6 +1926,10 @@ impl Server {
         }
     }
 }
+
+/// The path of an image under the token, before the SHA-256 of its
+/// bytes: `images/sha256-<hex>`.
+const IMAGES: &str = "images/sha256-";
 
 /// How long `boom page` serves with no request.
 struct Idle {

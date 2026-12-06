@@ -2786,3 +2786,112 @@ fn an_image_of_another_host_in_an_included_claim() {
     assert!(!html.contains("example.com"), "{html}");
     assert!(!html.contains("<img"), "{html}");
 }
+
+/// The bytes of a PNG of 2 000 bytes, made in code.
+fn png_bytes() -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    bytes.resize(2_000, 7);
+    bytes
+}
+
+/// narrative-page, "A PNG served".
+#[test]
+fn a_png_served() {
+    let place = Place::new();
+    let png = png_bytes();
+    with_images(&place, "![The flow](flow.png)\n", &[("flow.png", &png)]);
+    let page = served(&place, &[NAME]);
+    let path = format!("/{}/images/sha256-{}", page.token, boom::sha256_hex(&png));
+    let response = page.get(&path);
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.header("Content-Type"), Some("image/png"));
+    assert_eq!(response.bytes, png);
+    let head = page.send("HEAD", &path, &[("Host", &page.host())], "");
+    assert_eq!(head.status, 200);
+}
+
+/// narrative-page, "An SVG with a script".
+#[test]
+fn an_svg_with_a_script() {
+    let place = Place::new();
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#;
+    with_images(
+        &place,
+        "![The parts](parts.svg)\n",
+        &[("parts.svg", svg.as_bytes())],
+    );
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!(
+        "/{}/images/sha256-{}",
+        page.token,
+        boom::sha256_hex(svg.as_bytes())
+    ));
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.header("Content-Type"), Some("image/svg+xml"));
+    assert_eq!(response.bytes, svg.as_bytes());
+    assert_eq!(
+        response.header("Content-Security-Policy"),
+        Some("default-src 'none'; style-src 'unsafe-inline'; sandbox")
+    );
+    assert_eq!(
+        boom::page::IMAGE_POLICY,
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    );
+}
+
+/// narrative-page, "A blob that is no image": the fingerprint of a
+/// narrative's body.
+#[test]
+fn a_blob_that_is_no_image() {
+    let place = Place::new();
+    let v1 = with_images(
+        &place,
+        "# The parts\n\n![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let body = place.show(&format!("{NAME}@{v1}"))["body_fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/images/sha256-{body}", page.token));
+    assert_eq!(response.status, 404);
+    assert!(!response.body.contains("The parts"), "{}", response.body);
+}
+
+/// narrative-page, "An image with no token".
+#[test]
+fn an_image_with_no_token() {
+    let place = Place::new();
+    with_images(
+        &place,
+        "![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let page = served(&place, &[NAME]);
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    for path in [
+        format!("/images/sha256-{hex}"),
+        format!("/{}/images/sha256-{hex}", "0".repeat(32)),
+    ] {
+        let response = page.get(&path);
+        assert_eq!(response.status, 404, "{path}");
+        assert_ne!(response.bytes, PARTS_SVG.as_bytes(), "{path}");
+    }
+}
+
+/// narratives, "A PNG with the name of an SVG".
+#[test]
+fn a_png_with_the_name_of_an_svg() {
+    let place = Place::new();
+    let png = png_bytes();
+    with_images(&place, "![The parts](parts.svg)\n", &[("parts.svg", &png)]);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!(
+        "/{}/images/sha256-{}",
+        page.token,
+        boom::sha256_hex(&png)
+    ));
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.header("Content-Type"), Some("image/png"));
+}
