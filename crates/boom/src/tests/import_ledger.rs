@@ -371,7 +371,7 @@ fn a_ledger_of_several_batches_moved() {
     }
 }
 
-/// ledger-move, "Each blob that an entry names SHALL be carried by the
+/// ledger-move, "Each body that an entry names SHALL be carried by the
 /// event of the first entry that names it": two proposals of one body.
 #[test]
 fn a_blob_that_two_entries_name() {
@@ -419,6 +419,64 @@ fn a_blob_that_two_entries_name() {
         .query_row("SELECT count(*) FROM blobs", [], |row| row.get(0))
         .unwrap();
     assert_eq!(blobs, 1);
+}
+
+/// ledger-move, "A large file moved beside the store": a proposal whose
+/// origin names a file of 700 000 bytes moves, its event lists the file
+/// and carries no blob of it, and boom writes the file back.
+#[test]
+fn a_large_file_moved_beside_the_store() {
+    let place = Place::new();
+    let (ledger, _, _) = three(&place);
+    let shot: Vec<u8> = (0..700_000u32).map(|at| (at % 251) as u8).collect();
+    let fingerprint = boom::sha256_hex(&shot);
+    let mut claim = Proposal::new(
+        Kind::Invariant,
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        Vec::new(),
+        None,
+        None,
+        None,
+    );
+    claim.origin = vec![boom::claim::Origin::File {
+        name: "shot.png".to_owned(),
+        fingerprint: fingerprint.clone(),
+    }];
+    claim.version = claim.fingerprint(None);
+    ledger.append(
+        &place,
+        &old(
+            agent(),
+            Act::Proposed {
+                claim: Box::new(claim),
+                imported: None,
+                attach: None,
+            },
+        ),
+        None,
+        &[&shot],
+    );
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let args: String = place
+        .eventlog()
+        .query_row(
+            "SELECT argsJson FROM eventlog ORDER BY seqNumGlobal DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let args: serde_json::Value = serde_json::from_str(&args).unwrap();
+    assert_eq!(args["blobs"], serde_json::json!([]));
+    assert_eq!(
+        args["files"],
+        serde_json::json!([{"fingerprint": fingerprint, "size": 700_000}])
+    );
+    assert!(place.log().iter().all(|entry| entry["counted"] == true));
+    let written = place.run(&["show", "--artifact", &fingerprint]);
+    assert_eq!(written.code, 0, "{written:?}");
+    assert_eq!(written.bytes.as_deref(), Some(shot.as_slice()));
 }
 
 /// ledger-move, "Each moved entry counts as it did": an entry that would

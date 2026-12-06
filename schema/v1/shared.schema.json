@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "What version 1's events share: an entry's signed part as boom wrote it, its signature, and the blobs that it names first.",
+  "$comment": "What version 1's events share: an entry's signed part as boom wrote it, its signature, the bodies that it names first, and the files that it names first.",
   "$defs": {
     "signed": {
       "description": "The entry's signed part, one JSON object as one string, exactly as boom wrote it: a signature covers these bytes. It holds no number of the log and no hash of another event.",
@@ -12,14 +12,14 @@
       "type": ["string", "null"]
     },
     "blobs": {
-      "description": "Each blob that the entry names and that no event before it carries, each once.",
+      "description": "The body of each version that the entry names and that no event before it carries, each once. An event of an older boom, with no files, carries each blob that its entry names first here, a body or a file.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/blob"
       }
     },
     "blob": {
-      "description": "A blob: a body or a file that an entry names by its fingerprint.",
+      "description": "A blob that an event carries: a body, or a file that an older boom's event carried, named by its fingerprint.",
       "type": "object",
       "additionalProperties": false,
       "required": ["fingerprint", "bytes"],
@@ -33,6 +33,31 @@
           "description": "The blob's bytes in base64.",
           "type": "string",
           "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        }
+      }
+    },
+    "files": {
+      "description": "Each file that the entry names and that no event before it names, each once: a file of an origin, a narrative's image or a file of a change record. Its bytes are not in the event: they lie beside the store, by their fingerprint.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "file": {
+      "description": "A file that an entry names, by its fingerprint, and its size.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "size"],
+      "properties": {
+        "fingerprint": {
+          "description": "The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "description": "The file's size in bytes.",
+          "type": "integer",
+          "minimum": 0
         }
       }
     }

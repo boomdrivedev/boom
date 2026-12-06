@@ -212,6 +212,43 @@ fn each_file_is_kept_by_its_fingerprint() {
     assert_eq!(outcome.stdout, "- [ ] 1.1 Build it\n");
 }
 
+/// change-records, "Each file listed by the event": the event of the
+/// record carries no blob, and lists each file by its SHA-256 and size.
+#[test]
+fn each_file_listed_by_the_event() {
+    let place = Place::new();
+    let given = recordable(&place);
+    recorded(&place, &given, &[]);
+    let args: String = place
+        .eventlog()
+        .query_row(
+            "SELECT argsJson FROM eventlog ORDER BY seqNumGlobal DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let args: serde_json::Value = serde_json::from_str(&args).unwrap();
+    assert_eq!(args["blobs"], serde_json::json!([]));
+    let root = place.dir.path().join("openspec/changes/contexts-own-paths");
+    let mut expected: Vec<serde_json::Value> = [
+        "design.md",
+        "proposal.md",
+        "specs/change-records/spec.md",
+        "tasks.md",
+    ]
+    .iter()
+    .map(|path| {
+        let bytes = std::fs::read(root.join(path)).unwrap();
+        serde_json::json!({"fingerprint": boom::sha256_hex(&bytes), "size": bytes.len()})
+    })
+    .collect();
+    let mut listed = args["files"].as_array().unwrap().clone();
+    let key = |file: &serde_json::Value| file["fingerprint"].as_str().unwrap().to_owned();
+    expected.sort_by_key(key);
+    listed.sort_by_key(key);
+    assert_eq!(listed, expected);
+}
+
 #[test]
 fn an_empty_folder_is_refused() {
     let place = Place::new();

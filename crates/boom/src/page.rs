@@ -8,9 +8,10 @@
 //! computed from the views at the log's last entry, and no file holds
 //! the page (`views-computed-from-the-ledger`). The page holds its own
 //! style and loads nothing from another host. A note is a plain HTML
-//! form. Its one script is Mermaid's, which boom holds in its binary and
-//! serves under the token, loaded only by a page that draws a diagram;
-//! each response refuses each other script with its policy.
+//! form. Its scripts are boom's page script, loaded by a narrative's page
+//! alone, and Mermaid's, loaded only by a page that draws a diagram; boom
+//! holds both in its binary and serves them under the token, and each
+//! response refuses each other script with its policy.
 
 use crate::db::Db;
 use std::borrow::Cow;
@@ -34,11 +35,18 @@ use crate::Failure;
 mod claims;
 mod waiting;
 
-/// The policy of each response: nothing from another host, no script
-/// but the page's own origin's, which serves Mermaid's alone, the style
-/// the page holds, and forms sent to the page alone.
-pub const POLICY: &str =
-    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'";
+/// The policy of each response but an image's: nothing from another
+/// host, no script but the page's own origin's, which serves boom's page
+/// script and Mermaid's alone, the style the page holds, the images of
+/// the page's own origin, which serves a narrative's images alone, and
+/// forms sent to the page alone (narrative-page, "The page runs nothing
+/// from a body or another host").
+pub const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'";
+
+/// The policy of an image's response: an SVG opened alone in the browser
+/// runs no script and loads nothing (narrative-page, "boom serves an
+/// image under the token").
+pub const IMAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 /// The referrer policy of each response and of each page: a request to
 /// another host gets no URL of the page, so no token leaves it, and the
@@ -61,9 +69,26 @@ pub const MERMAID_SCRIPT: &[u8] = include_bytes!("../assets/mermaid/mermaid.min.
 /// Mermaid's license, `LICENSE` of its package, byte for byte.
 pub const MERMAID_LICENSE: &[u8] = include_bytes!("../assets/mermaid/LICENSE");
 
+/// boom's page script, `crates/boom/assets/page/page.js`: the viewer of
+/// a narrative's figures and mdBook's keys (narrative-page, "boom serves
+/// its page script from itself").
+pub const PAGE_SCRIPT: &[u8] = include_bytes!("../assets/page/page.js");
+
+/// The path of boom's page script under the token.
+const PAGE_SCRIPT_PATH: &str = "page.js";
+
 /// The mark of a diagram in the page's HTML. Only [`html_of`] writes it:
 /// a body's raw HTML is text, so a page that holds it draws a diagram.
 const DIAGRAM: &str = "<pre class=\"mermaid\">";
+
+/// The mark of an image in the page's HTML: a body's raw HTML is text,
+/// so only boom writes it.
+const IMAGE: &str = "<img";
+
+/// The control that shows a narrative's first figure, hidden until boom's
+/// page script shows it, so a reader with no script sees no control that
+/// does nothing (narrative-page, "The Figures control").
+const FIGURES: &str = "<button type=\"button\" class=\"figures\" hidden>Figures</button>\n";
 
 /// The path of Mermaid's script under the token.
 fn script_path() -> String {
@@ -296,45 +321,78 @@ fn is_diagram(kind: &CodeBlockKind<'_>) -> bool {
     matches!(kind, CodeBlockKind::Fenced(info) if info.split_whitespace().next() == Some("mermaid"))
 }
 
-/// The HTML of Markdown events: each raw HTML as text, each image as its
-/// words, and each `mermaid` code block as [`DIAGRAM`] with its source as
-/// text, so a body loads nothing and runs nothing.
-fn html_of(events: &[Event<'static>]) -> String {
-    let mut image = 0usize;
+/// The HTML of Markdown events: each raw HTML as text, each image of
+/// `images` as `<img>` from `base`, each other image as its words, and
+/// each `mermaid` code block as [`DIAGRAM`] with its source as text, so a
+/// body loads nothing but its own images and runs nothing
+/// (narrative-page, "The page shows a narrative's image"). An image of
+/// `images` is one whose address is `blob:sha256-<hex>`, with `<hex>` in
+/// `images`.
+fn html_of(events: &[Event<'static>], images: &[String], base: &str) -> String {
+    let mut safe: Vec<Event<'static>> = Vec::with_capacity(events.len());
     let mut diagram = false;
-    let safe = events.iter().cloned().filter_map(|event| match event {
-        Event::Start(Tag::CodeBlock(kind)) if is_diagram(&kind) => {
-            diagram = true;
-            Some(Event::Html(CowStr::Borrowed(DIAGRAM)))
+    // The words of an image that boom gives as `<img>`, while they are
+    // read, with the depth of the images inside them.
+    let mut shown: Option<(String, String, usize)> = None;
+    for event in events.iter().cloned() {
+        if let Some((hex, words, depth)) = shown.as_mut() {
+            match &event {
+                Event::Start(Tag::Image { .. }) => *depth += 1,
+                Event::End(TagEnd::Image) if *depth > 0 => *depth -= 1,
+                Event::End(TagEnd::Image) => {
+                    let img = format!(
+                        "<img src=\"{base}/images/sha256-{hex}\" alt=\"{}\">",
+                        escape(words.trim())
+                    );
+                    safe.push(Event::Html(img.into()));
+                    shown = None;
+                }
+                Event::Text(text) | Event::Code(text) => words.push_str(text),
+                Event::SoftBreak | Event::HardBreak => words.push(' '),
+                _ => {}
+            }
+            continue;
         }
-        Event::End(TagEnd::CodeBlock) if diagram => {
-            diagram = false;
-            Some(Event::Html(CowStr::Borrowed("</pre>\n")))
-        }
-        Event::Html(raw) | Event::InlineHtml(raw) => Some(Event::Text(raw)),
-        Event::Start(Tag::Image { .. }) => {
-            image += 1;
-            Some(Event::Text(CowStr::Borrowed("[image: ")))
-        }
-        Event::End(TagEnd::Image) => {
-            image = image.saturating_sub(1);
-            Some(Event::Text(CowStr::Borrowed("]")))
-        }
-        Event::Start(Tag::HtmlBlock) | Event::End(TagEnd::HtmlBlock) => None,
-        event => Some(event),
-    });
+        let kept = match event {
+            Event::Start(Tag::CodeBlock(kind)) if is_diagram(&kind) => {
+                diagram = true;
+                Some(Event::Html(CowStr::Borrowed(DIAGRAM)))
+            }
+            Event::End(TagEnd::CodeBlock) if diagram => {
+                diagram = false;
+                Some(Event::Html(CowStr::Borrowed("</pre>\n")))
+            }
+            Event::Html(raw) | Event::InlineHtml(raw) => Some(Event::Text(raw)),
+            Event::Start(Tag::Image { dest_url, .. }) => {
+                match crate::image::blob_of(&dest_url)
+                    .filter(|hex| images.iter().any(|kept| kept == hex))
+                {
+                    Some(hex) => {
+                        shown = Some((hex.to_owned(), String::new(), 0));
+                        None
+                    }
+                    None => Some(Event::Text(CowStr::Borrowed("[image: "))),
+                }
+            }
+            Event::End(TagEnd::Image) => Some(Event::Text(CowStr::Borrowed("]"))),
+            Event::Start(Tag::HtmlBlock) | Event::End(TagEnd::HtmlBlock) => None,
+            event => Some(event),
+        };
+        safe.extend(kept);
+    }
     let mut html = String::new();
-    pulldown_cmark::html::push_html(&mut html, safe);
+    pulldown_cmark::html::push_html(&mut html, safe.into_iter());
     html
 }
 
-/// The HTML of a Markdown text, with [`html_of`]'s care.
+/// The HTML of a Markdown text, with [`html_of`]'s care: a claim's body,
+/// which names no image, so each of its images is its words.
 fn markdown(text: &str) -> String {
     let events: Vec<Event<'static>> =
         pulldown_cmark::Parser::new_ext(text, pulldown_cmark::Options::ENABLE_TABLES)
             .map(Event::into_static)
             .collect();
-    html_of(&events)
+    html_of(&events, &[], "")
 }
 
 /// A time in Unix seconds as `YYYY-MM-DD HH:MM`, in UTC.
@@ -440,25 +498,42 @@ struct Shell<'a> {
     query: &'a str,
     /// The number of batches that wait on a person.
     waiting: usize,
+    /// Whether the page loads boom's page script: a narrative's page
+    /// alone does (narrative-page, "A narrative's page loads the page
+    /// script").
+    script: bool,
 }
 
 /// The whole document around `main`: the bar with each view, the search
 /// form and the log's entry; the control that folds the sidebar and the
-/// sidebar, where the view gives one; `<main>`; and Mermaid's script and
-/// license where `main` draws a diagram (narrative-page, "One shell for
-/// each view").
+/// sidebar, where the view gives one; `<main>`; Mermaid's license where
+/// `main` draws a diagram; boom's page script where the page loads it;
+/// and Mermaid's script where `main` draws a diagram (narrative-page, "One
+/// shell for each view").
 fn shell(page: &Shell<'_>, main: &str) -> String {
     let base = page.base;
-    let mermaid = if main.contains(DIAGRAM) {
-        format!(
-            "<footer class=\"hint\">Diagrams drawn by Mermaid {MERMAID_VERSION}, under its <a href=\"{base}/{}\">license</a>.</footer>\n\
-             <script src=\"{base}/{}\"></script>\n",
-            license_path(),
+    let diagram = main.contains(DIAGRAM);
+    let mut scripts = String::new();
+    if diagram {
+        let _ = writeln!(
+            scripts,
+            "<footer class=\"hint\">Diagrams drawn by Mermaid {MERMAID_VERSION}, under its <a href=\"{base}/{}\">license</a>.</footer>",
+            license_path()
+        );
+    }
+    if page.script {
+        let _ = writeln!(
+            scripts,
+            "<script src=\"{base}/{PAGE_SCRIPT_PATH}\"></script>"
+        );
+    }
+    if diagram {
+        let _ = writeln!(
+            scripts,
+            "<script src=\"{base}/{}\"></script>",
             script_path()
-        )
-    } else {
-        String::new()
-    };
+        );
+    }
     let views: String = VIEWS
         .iter()
         .map(|view| {
@@ -496,7 +571,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
          <input type=\"search\" name=\"q\" value=\"{query}\" placeholder=\"Search the book and the claims\" aria-label=\"Search the book and the claims\">\
          <button type=\"submit\">Search</button></form>\
          <span class=\"entry\">entry {entry}</span></header>\n\
-         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{mermaid}</body>\n</html>\n",
+         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
         title = escape(page.title),
         query = escape(page.query),
         entry = page.entry,
@@ -615,6 +690,24 @@ details.history>summary h2{display:inline-block}
 pre.mermaid{background:#fff;color:#1d1d1f;border-color:#dcdce2}
 pre.mermaid[data-processed]{font:inherit;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
+button.figures{position:sticky;top:.6rem;z-index:1;display:block;margin:0 0 .6rem auto;padding:.3rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+button.figures[hidden]{display:none}
+.figure{cursor:zoom-in}
+dialog.viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--paper);color:var(--ink);overflow:hidden}
+dialog.viewer[open]{display:flex;flex-direction:column}
+dialog.viewer::backdrop{background:var(--paper)}
+.viewer .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:3.2rem 1rem 1rem}
+.viewer .copy{display:block;margin:0;padding:0;border:0;border-radius:4px;max-width:100%;max-height:100%}
+.viewer img.copy{object-fit:contain}
+.viewer pre.copy{background:#fff;color:#1d1d1f;overflow:hidden}
+.viewer pre.copy:not([data-processed]){padding:1rem;overflow:auto}
+.viewer pre.copy svg{display:block}
+.viewer button{min-width:2.6rem;padding:.45rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 15px/1 system-ui,sans-serif;cursor:pointer}
+.viewer .close{position:absolute;top:.6rem;right:.6rem}
+dialog.viewer{touch-action:pinch-zoom}
+.viewer .controls{display:flex;justify-content:center;align-items:center;gap:1rem;padding:.6rem 1rem 1rem;font:600 14px/1.4 system-ui,sans-serif;color:var(--soft)}
+.viewer .place{min-width:5.5rem;text-align:center;font-variant-numeric:tabular-nums}
+.viewer button[aria-disabled=true]{opacity:.4;cursor:default}
 footer.hint{max-width:46rem;margin:0 auto;padding:0 1rem 2rem}
 .bar .views .waits{display:inline-block;margin-left:.3rem;padding:0 .35rem;border-radius:9px;background:var(--note-edge);color:#fff;font-size:11px}
 .how,.total{margin:.4rem 0 1rem;padding:.6rem .8rem;border-radius:6px;border:1px solid var(--line);background:var(--card);font:14px/1.5 system-ui,sans-serif}
@@ -709,6 +802,9 @@ pub fn narrative_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    // The Figures control goes here, once the page is written and holds
+    // a figure.
+    let control_at = main.len();
     main.push_str("<p class=\"versions\">versions: ");
     let links: Vec<String> = claim
         .versions
@@ -767,7 +863,7 @@ pub fn narrative_page(
         let _ = write!(
             main,
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
-            html_of(&paragraph.events)
+            html_of(&paragraph.events, &shown.proposal.images, base)
         );
         if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
             let _ = write!(
@@ -871,6 +967,9 @@ pub fn narrative_page(
     }
     let (_, book) = book_of(conn, None)?;
     main.push_str(&neighbors(&book, name, base));
+    if main.contains(DIAGRAM) || main.contains(IMAGE) {
+        main.insert_str(control_at, FIGURES);
+    }
     let page = Shell {
         title: &shown.proposal.statement,
         entry,
@@ -879,6 +978,7 @@ pub fn narrative_page(
         side: Some(book_side(&book, base, BOOK.path, Some(name))),
         query: "",
         waiting: waiting_count(conn)?,
+        script: true,
     };
     Ok(shell(&page, &main))
 }
@@ -1222,6 +1322,7 @@ pub fn book_page(
         side: Some(book_side(&book, base, &home, None)),
         query: "",
         waiting: waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }
@@ -1262,6 +1363,7 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         side: Some(book_side(&book, base, BOOK.path, None)),
         query,
         waiting: waiting_count(conn)?,
+        script: false,
     };
     Ok(shell(&page, &main))
 }
@@ -1472,6 +1574,9 @@ pub struct Reply {
     pub body: Cow<'static, [u8]>,
     /// Where a 303 sends the browser.
     pub location: Option<String>,
+    /// Its `Content-Security-Policy`: [`POLICY`], or an image's
+    /// [`IMAGE_POLICY`].
+    pub policy: &'static str,
 }
 
 impl Reply {
@@ -1480,7 +1585,7 @@ impl Reply {
     pub fn headers(&self) -> Vec<(&'static str, String)> {
         let mut fields = vec![
             ("Content-Type", self.content_type.to_owned()),
-            ("Content-Security-Policy", POLICY.to_owned()),
+            ("Content-Security-Policy", self.policy.to_owned()),
             ("Cache-Control", "no-store".to_owned()),
             ("Referrer-Policy", REFERRER_POLICY.to_owned()),
             ("X-Content-Type-Options", "nosniff".to_owned()),
@@ -1497,6 +1602,7 @@ impl Reply {
             content_type: "text/html; charset=utf-8",
             body: Cow::Owned(html.into_bytes()),
             location: None,
+            policy: POLICY,
         }
     }
 
@@ -1517,6 +1623,19 @@ impl Reply {
             content_type,
             body: Cow::Borrowed(bytes),
             location: None,
+            policy: POLICY,
+        }
+    }
+
+    /// An image's bytes, with the type that they give and the policy of
+    /// an image.
+    fn image(kind: crate::image::Kind, bytes: Vec<u8>) -> Reply {
+        Reply {
+            status: 200,
+            content_type: kind.content_type(),
+            body: Cow::Owned(bytes),
+            location: None,
+            policy: IMAGE_POLICY,
         }
     }
 }
@@ -1673,6 +1792,9 @@ impl Server {
         }
         let rest = rest.trim_start_matches('/');
         match (method, rest.strip_prefix("n/")) {
+            ("GET" | "HEAD", None) if rest == PAGE_SCRIPT_PATH => {
+                Reply::held("text/javascript; charset=utf-8", PAGE_SCRIPT)
+            }
             ("GET" | "HEAD", None) if rest == script_path() => {
                 Reply::held("text/javascript; charset=utf-8", MERMAID_SCRIPT)
             }
@@ -1682,6 +1804,7 @@ impl Server {
             ("GET" | "HEAD", None) if rest.is_empty() => {
                 self.read(|conn, context| book_page(conn, None, context))
             }
+            ("GET" | "HEAD", None) if rest.starts_with(IMAGES) => self.image(&rest[IMAGES.len()..]),
             ("GET" | "HEAD", None) if rest == "waiting" => {
                 let fields = form(query_of(url));
                 self.read(|conn, context| waiting::waiting_page(conn, &fields, context))
@@ -1742,6 +1865,46 @@ impl Server {
                 self.note(target, body, keys)
             }
             _ => Reply::words(404, "Not found."),
+        }
+    }
+
+    /// The image whose SHA-256 is `hex`, where a version of a narrative
+    /// names it in its images and its bytes are an image of 1 MiB or less:
+    /// 404 otherwise (narrative-page, "boom serves an image under the
+    /// token").
+    fn image(&self, hex: &str) -> Reply {
+        let address = format!("{}{hex}", crate::image::BLOB);
+        let Some(hex) = crate::image::blob_of(&address) else {
+            return Reply::words(404, "Not found.");
+        };
+        let found = Store::open(&self.path).and_then(|mut store| {
+            let named = store.read(|conn| {
+                Ok(conn
+                    .row(
+                        "SELECT 1 FROM versions v, json_each(v.proposal, '$.images') i \
+                         WHERE i.value = ? AND json_extract(v.proposal, '$.kind') = 'narrative' \
+                         LIMIT 1",
+                        &crate::binds![hex],
+                    )?
+                    .is_some())
+            })?;
+            // The image that this machine keeps, beside the store or in an
+            // older boom's event (narrative-page, "boom serves an image
+            // under the token").
+            if !named || !store.keeps_file(hex)? {
+                return Ok(None);
+            }
+            store.file(hex).map(Some)
+        });
+        match found {
+            Ok(Some(bytes)) if bytes.len() <= crate::image::LARGEST => {
+                match crate::image::kind(&bytes) {
+                    Some(kind) => Reply::image(kind, bytes),
+                    None => Reply::words(404, "Not found."),
+                }
+            }
+            Ok(_) | Err(Failure::Refused(_)) => Reply::words(404, "Not found."),
+            Err(Failure::NotRun(why)) => Reply::words(500, &why),
         }
     }
 
@@ -1833,6 +1996,10 @@ impl Server {
         }
     }
 }
+
+/// The path of an image under the token, before the SHA-256 of its
+/// bytes: `images/sha256-<hex>`.
+const IMAGES: &str = "images/sha256-";
 
 /// How long `boom page` serves with no request.
 struct Idle {

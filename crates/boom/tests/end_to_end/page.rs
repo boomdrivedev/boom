@@ -1,5 +1,6 @@
 //! `boom page` through the binary: its line, the page at the URL that
-//! the line gives, and the script whose length the response gives
+//! the line gives, and the script whose length the response gives; and
+//! the page script in a browser, which the pinned Playwright drives
 //! (narrative-page). The other tests of the page run in the crate, each
 //! request sent to the server's answer, in src/tests/page.rs.
 
@@ -21,34 +22,7 @@ fn the_page_served() {
     let _slot = super::slot();
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_boom"))
-        .args(["page", NAME, "--no-open", "--port", &port.to_string()])
-        .args(["--store", &place.store_arg()])
-        .current_dir(place.dir.path())
-        .env_remove("BOOM_REPOSITORY")
-        .env("XDG_CONFIG_HOME", place.dir.path().join("config"))
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    // The child ends when the test ends, passed or failed.
-    struct Ends(Child);
-    impl Drop for Ends {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-    let stdout = child.stdout.take().unwrap();
-    let _ends = Ends(child);
-    let mut line = String::new();
-    BufReader::new(stdout).read_line(&mut line).unwrap();
+    let (_ends, port, line) = served(&place, &[NAME]);
     let prefix = format!("Boom: page of {NAME}@{v1} at http://127.0.0.1:{port}/");
     assert!(line.starts_with(&prefix), "{line:?}");
     let path = &line.trim_end()[prefix.len() - 1..];
@@ -74,6 +48,12 @@ fn the_page_served() {
         head.contains(&format!("Content-Security-Policy: {POLICY}")),
         "{head}"
     );
+    assert!(
+        head.contains(
+            "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'"
+        ),
+        "{head}"
+    );
     assert!(String::from_utf8_lossy(&body).contains(&format!("{NAME}@{v1}")));
     let (head, body) = get(&format!("/{token}/mermaid-11.17.2.min.js"));
     let script = mermaid_file("mermaid.min.js");
@@ -84,6 +64,135 @@ fn the_page_served() {
     assert!(!head.to_lowercase().contains("chunked"), "{head}");
     assert!(body == script);
 }
+
+/// The child `boom page`, which ends when the test ends, passed or
+/// failed.
+struct Ends(Child);
+
+impl Drop for Ends {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// `boom page <args> --no-open` on a free port of `127.0.0.1`, on the
+/// place's store: the child, its port and the line that it printed.
+fn served(place: &Place, args: &[&str]) -> (Ends, u16, String) {
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_boom"))
+        .arg("page")
+        .args(args)
+        .args(["--no-open", "--port", &port.to_string()])
+        .args(["--store", &place.store_arg()])
+        .current_dir(place.dir.path())
+        .env_remove("BOOM_REPOSITORY")
+        .env("XDG_CONFIG_HOME", place.dir.path().join("config"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let ends = Ends(child);
+    let mut line = String::new();
+    BufReader::new(stdout).read_line(&mut line).unwrap();
+    (ends, port, line)
+}
+
+/// The scenarios of narrative-page that a browser proves: `boom page`
+/// through the binary, on the book that [`figures_book`] makes, and
+/// `crates/boom/tests/browser/figures.spec.cjs`, each scenario a test
+/// named by it, run by the Playwright of devenv.nix in its Chromium. It
+/// fails with Playwright's output where Playwright fails or is missing,
+/// and it never skips.
+#[test]
+fn the_figures_in_a_browser() {
+    let _slot = super::slot();
+    let place = Place::new();
+    figures_book(&place);
+    let (_ends, port, line) = served(&place, &[]);
+    let prefix = format!(" at http://127.0.0.1:{port}/");
+    let at = line.find(&prefix).unwrap_or_else(|| panic!("{line:?}"));
+    let path = &line.trim_end()[at + prefix.len()..];
+    let token = path.split('/').next().unwrap();
+    assert_eq!(token.len(), 32, "{line:?}");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let ran = Command::new("playwright")
+        .args([
+            "test",
+            "--config",
+            "crates/boom/tests/browser/playwright.config.cjs",
+        ])
+        .current_dir(&root)
+        .env("BOOM_PAGE_BASE", format!("http://127.0.0.1:{port}/{token}"))
+        .env("BOOM_PAGE_RESULTS", place.dir.path().join("playwright"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap_or_else(|error| {
+            panic!("Playwright did not run: {error}; the devenv shell gives it, `devenv shell -- cargo test -p boom`")
+        });
+    assert!(
+        ran.status.success(),
+        "Playwright failed, {}:\n{}\n{}",
+        ran.status,
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+}
+
+/// The paragraph `n` of [`figures_book`]'s narrative, long enough that a
+/// few of them fill a window.
+fn long_paragraph(n: usize) -> String {
+    format!("Paragraph {n}. ")
+        + &"A reader reads this paragraph to come to the next picture of the page. ".repeat(10)
+}
+
+/// The book of the browser test: `the-drives-log` binds the whole system,
+/// and `boom-end-to-end` and `change-records` bind `boom`, so the book
+/// gives the three in that order with no outline. `boom-end-to-end` holds
+/// three diagrams, `one --> two`, `three --> four` and
+/// `five --> six --> seven`, each between paragraphs long enough to
+/// scroll.
+fn figures_book(place: &Place) {
+    place.made_by("chuck");
+    place.narrative(LOG, "The drive's log", "One log.\n", &["--system"]);
+    let diagrams = [
+        "flowchart LR\n  one --> two",
+        "flowchart TD\n  three --> four",
+        "flowchart LR\n  five --> six --> seven",
+    ];
+    let mut body = String::new();
+    let mut n = 0;
+    for diagram in diagrams {
+        for _ in 0..4 {
+            n += 1;
+            body.push_str(&long_paragraph(n));
+            body.push_str("\n\n");
+        }
+        body.push_str(&format!("```mermaid\n{diagram}\n```\n\n"));
+    }
+    for _ in 0..4 {
+        n += 1;
+        body.push_str(&long_paragraph(n));
+        body.push_str("\n\n");
+    }
+    place.narrative(NAME, TITLE, &body, &["--repository", "boom"]);
+    place.narrative(
+        RECORDS,
+        "Boom's change record",
+        "A record.\n",
+        &["--repository", "boom"],
+    );
+}
+
+const LOG: &str = "the-drives-log";
+
+const RECORDS: &str = "change-records";
 
 const NAME: &str = "boom-end-to-end";
 

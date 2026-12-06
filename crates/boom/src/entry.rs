@@ -8,7 +8,7 @@
 //! wherever the entry is ordered
 //! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -1189,6 +1189,23 @@ fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
     })
 }
 
+/// The most bytes that a body holds: 256 KiB (record-store, "Long text
+/// stored once by its fingerprint";
+/// booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
+pub const LARGEST_BODY: usize = 262_144;
+
+/// Holds the body `bytes` to [`LARGEST_BODY`]: refused, naming its size
+/// and the limit, where it is larger.
+pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() > LARGEST_BODY {
+        return Err(format!(
+            "the body is {} bytes: a body is 256 KiB or less",
+            crate::grouped(bytes.len())
+        ));
+    }
+    Ok(())
+}
+
 /// Holds the arguments `args` of the event `name` to its file of boom's
 /// store schema, as JSON Schema gives it: refused, saying where and by
 /// which keyword, where the event is none of the schema's or does not
@@ -1217,9 +1234,30 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
     ))
 }
 
+/// A file that an event lists: its fingerprint, the SHA-256 of its
+/// bytes, and its size. Its bytes lie beside the store (ledger-events,
+/// "An event lists the files that its entry names first").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct File {
+    /// Its fingerprint.
+    pub fingerprint: String,
+    /// Its size in bytes.
+    pub size: u64,
+}
+
+impl File {
+    /// The file of `bytes`, named by their SHA-256.
+    pub fn of(bytes: &[u8]) -> File {
+        File {
+            fingerprint: crate::sha256_hex(bytes),
+            size: bytes.len() as u64,
+        }
+    }
+}
+
 /// An entry's event: its name, `v1.<Name>` for its act, the entry's
-/// signed part exactly as boom wrote it, its signature, and the blobs
-/// it carries (ledger-events;
+/// signed part exactly as boom wrote it, its signature, the bodies it
+/// carries and the files it lists (ledger-events;
 /// booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
 /// names no place in the log (ledger-events, "An event names no place in
 /// the log").
@@ -1231,8 +1269,13 @@ pub struct Event {
     pub signed: String,
     /// Its armored signature, where it has one.
     pub signature: Option<String>,
-    /// The blobs it carries, each once.
+    /// The blobs it carries, each once: the bodies that its entry names
+    /// first, or, in an older boom's event, each blob that it names first.
     pub blobs: Vec<Blob>,
+    /// The files it lists, each once, or none in an event that an older
+    /// boom wrote, which carries its files in `blobs` (ledger-events, "An
+    /// event of an older boom carries each blob").
+    pub files: Option<Vec<File>>,
 }
 
 /// The arguments of each event, as weir writes them from the schema.
@@ -1241,6 +1284,8 @@ struct Args<'a> {
     signed: &'a str,
     signature: Option<&'a str>,
     blobs: Vec<BlobArg>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    files: Option<&'a [File]>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1251,8 +1296,9 @@ struct BlobArg {
 
 impl Event {
     /// The event of the entry whose signed part is `signed`, with its
-    /// signature and `blobs`, the blobs it names that no event before it
-    /// carries, each once.
+    /// signature and `blobs`, the bodies it names that no event before it
+    /// carries, each once, listing no file: [`Event::listing`] gives its
+    /// files.
     pub fn of(signed: &str, signature: Option<&str>, blobs: &[Blob]) -> Event {
         let act = serde_json::from_str::<serde_json::Value>(signed)
             .ok()
@@ -1272,11 +1318,28 @@ impl Event {
             signed: signed.to_owned(),
             signature: signature.map(str::to_owned),
             blobs: carried,
+            files: Some(Vec::new()),
         }
     }
 
-    /// The event's arguments: `signed`, `signature` and `blobs`, each
-    /// blob's bytes in base64.
+    /// The event, listing `files`, the files its entry names that no
+    /// event before it names, each once.
+    pub fn listing(mut self, files: &[File]) -> Event {
+        let mut listed: Vec<File> = Vec::new();
+        for file in files {
+            if !listed
+                .iter()
+                .any(|kept| kept.fingerprint == file.fingerprint)
+            {
+                listed.push(file.clone());
+            }
+        }
+        self.files = Some(listed);
+        self
+    }
+
+    /// The event's arguments: `signed`, `signature`, `blobs`, each
+    /// blob's bytes in base64, and `files` where it lists them.
     pub fn args(&self) -> serde_json::Value {
         use base64::Engine as _;
         serde_json::to_value(Args {
@@ -1290,6 +1353,7 @@ impl Event {
                     bytes: base64::engine::general_purpose::STANDARD.encode(&blob.bytes),
                 })
                 .collect(),
+            files: self.files.as_deref(),
         })
         .expect("an event's arguments are JSON")
     }
@@ -1373,11 +1437,18 @@ impl Event {
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
+        let files: Option<Vec<File>> = match args.get("files") {
+            None => None,
+            Some(files) => Some(serde_json::from_value(files.clone()).map_err(|error| {
+                format!("its event {name} does not hold to its schema: {error}")
+            })?),
+        };
         Ok(Event {
             name: name.to_owned(),
             signed,
             signature,
             blobs,
+            files,
         })
     }
 
@@ -1392,9 +1463,13 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is the one of the entry's act, and each blob it carries
-    /// hashes to its fingerprint (ledger-events, "One event for each
-    /// act" and "An event carries each blob that its entry names first").
+    /// name is the one of the entry's act, each blob it carries hashes to
+    /// its fingerprint, and, where it lists its files, each blob is a
+    /// body of its version of [`LARGEST_BODY`] bytes or less and each
+    /// file it lists is one its entry names, listed once (ledger-events,
+    /// "One event for each act", "An event that carries more than its
+    /// bodies counts for nothing" and "An event whose files differ from
+    /// its entry's counts for nothing").
     pub fn check(&self, entry: &Entry) -> Result<(), String> {
         let named = event_name(entry.act.name());
         if self.name != named {
@@ -1412,30 +1487,94 @@ impl Event {
                 ));
             }
         }
+        let Some(files) = &self.files else {
+            return Ok(());
+        };
+        // An event that lists its files carries the bodies of its
+        // versions alone (ledger-events, "An event that carries more than
+        // its bodies counts for nothing").
+        let bodies = entry.bodies_named();
+        for blob in &self.blobs {
+            if !bodies.contains(&blob.fingerprint) {
+                return Err(format!(
+                    "its event carries the blob {}, which is not the body of its version",
+                    blob.fingerprint
+                ));
+            }
+            if blob.bytes.len() > LARGEST_BODY {
+                return Err(format!(
+                    "its body {} is {} bytes: a body is {} bytes or less",
+                    blob.fingerprint,
+                    crate::grouped(blob.bytes.len()),
+                    crate::grouped(LARGEST_BODY)
+                ));
+            }
+        }
+        let named = entry.files_named();
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        for file in files {
+            if !seen.insert(&file.fingerprint) {
+                return Err(format!(
+                    "its event lists the file {} twice",
+                    file.fingerprint
+                ));
+            }
+            if !named.contains(&file.fingerprint) {
+                return Err(format!(
+                    "its event lists the file {}, which its entry does not name",
+                    file.fingerprint
+                ));
+            }
+        }
         Ok(())
     }
 }
 
 impl Entry {
     /// The fingerprints of the blobs the entry names, each once, in
-    /// order: a proposal's body and the files of its origin, and the
-    /// files of a change record's version.
+    /// order: its bodies and then its files.
     pub fn blobs_named(&self) -> Vec<String> {
+        let mut named = self.bodies_named();
+        for file in self.files_named() {
+            if !named.contains(&file) {
+                named.push(file);
+            }
+        }
+        named
+    }
+
+    /// The fingerprint of the body that the entry names, a proposal's,
+    /// where it names one.
+    pub fn bodies_named(&self) -> Vec<String> {
+        match &self.act {
+            Act::Proposed { claim, .. } => claim.body.iter().cloned().collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The fingerprints of the files the entry names, each once, in
+    /// order: the files of a proposal's origin and the images of a
+    /// narrative, and the files of a change record's version. A file
+    /// that is the entry's body too is its body alone.
+    pub fn files_named(&self) -> Vec<String> {
+        let bodies = self.bodies_named();
         let mut named: Vec<String> = Vec::new();
         let mut name = |fingerprint: &str| {
-            if !named.iter().any(|kept| kept == fingerprint) {
+            if !bodies.iter().any(|body| body == fingerprint)
+                && !named.iter().any(|kept| kept == fingerprint)
+            {
                 named.push(fingerprint.to_owned());
             }
         };
         match &self.act {
             Act::Proposed { claim, .. } => {
-                if let Some(body) = &claim.body {
-                    name(body);
-                }
                 for origin in &claim.origin {
                     if let crate::claim::Origin::File { fingerprint, .. } = origin {
                         name(fingerprint);
                     }
+                }
+                for image in &claim.images {
+                    name(image);
                 }
             }
             Act::Recorded { change, .. } => {

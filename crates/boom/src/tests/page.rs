@@ -391,7 +391,8 @@ fn a_script_in_a_body() {
         html.contains("&lt;script&gt;alert(2)&lt;/script&gt;"),
         "{html}"
     );
-    assert!(!html.to_lowercase().contains("<script"), "{html}");
+    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
 }
 
 #[test]
@@ -418,7 +419,11 @@ fn a_diagram_in_a_body() {
         paragraph(&html, 2).contains("<pre class=\"mermaid\">flowchart LR\n  a --&gt; b\n</pre>"),
         "{html}"
     );
-    assert_eq!(html.matches("<script").count(), 1, "{html}");
+    assert_eq!(
+        html.matches("<script src=\"/t/mermaid-").count(),
+        1,
+        "{html}"
+    );
     assert!(
         html.contains(&format!(
             "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\"></script>"
@@ -442,7 +447,7 @@ fn a_body_with_no_diagram() {
     assert!(html.contains("language-rust"), "{html}");
     assert!(!html.contains("<pre class=\"mermaid\">"), "{html}");
     assert!(!html.contains("mermaid-"), "{html}");
-    assert!(!html.to_lowercase().contains("<script"), "{html}");
+    assert!(!html.contains("Mermaid"), "{html}");
 }
 
 /// narrative-page, "The page runs nothing from a body or another host".
@@ -461,13 +466,84 @@ fn a_script_in_a_diagram() {
         html.contains("a[\"&lt;script&gt;alert(1)&lt;/script&gt;\"] --&gt; b"),
         "{html}"
     );
-    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert_eq!(html.to_lowercase().matches("<script").count(), 2, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
     assert!(
         html.contains(&format!(
             "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\">"
         )),
         "{html}"
     );
+}
+
+/// The tag of boom's page script on a page whose base is `/t`.
+const PAGE_SCRIPT: &str = "<script src=\"/t/page.js\"></script>";
+
+/// narrative-page, "A narrative's page loads the page script", "A
+/// narrative's page with no figure".
+#[test]
+fn a_narratives_page_with_no_figure() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, "Before.\n\n```rust\nfn main() {}\n```\n", &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+    assert!(html.contains(PAGE_SCRIPT), "{html}");
+}
+
+/// narrative-page, "A narrative's page loads the page script", "A
+/// narrative's page with a diagram".
+#[test]
+fn a_narratives_page_with_a_diagram() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, DIAGRAM, &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert_eq!(html.to_lowercase().matches("<script").count(), 2, "{html}");
+    let ours = html.find(PAGE_SCRIPT).expect("boom's page script");
+    let mermaid = html
+        .find(&format!(
+            "<script src=\"/t/mermaid-{MERMAID_VERSION}.min.js\"></script>"
+        ))
+        .expect("Mermaid's script");
+    assert!(ours < mermaid, "{html}");
+}
+
+/// narrative-page, "The Figures control", "The control in the page".
+#[test]
+fn the_control_in_the_page() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, DIAGRAM, &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    let control = "<button type=\"button\" class=\"figures\" hidden>Figures</button>";
+    assert_eq!(html.matches(">Figures</button>").count(), 1, "{html}");
+    let meta = html.find("<p class=\"meta\">").expect("the meta line");
+    let at = html.find(control).expect("the control");
+    let versions = html.find("<p class=\"versions\">").expect("the versions");
+    assert!(meta < at && at < versions, "{html}");
+}
+
+/// narrative-page, "The Figures control", "No figure and no control".
+#[test]
+fn no_figure_and_no_control() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative(NAME, TITLE, "Before.\n\n```rust\nfn main() {}\n```\n", &[]);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(!html.contains(">Figures</button>"), "{html}");
+    assert!(!html.contains("class=\"figures\""), "{html}");
+}
+
+/// narrative-page, "A narrative's page loads the page script", "The book
+/// page and the page of a search".
+#[test]
+fn the_book_page_and_the_page_of_a_search() {
+    let place = Place::new();
+    book_store(&place);
+    for html in [book_html(&place, None), search_html(&place, "bolt")] {
+        assert!(!html.contains("page.js"), "{html}");
+    }
 }
 
 // The server, in the test's process: each request goes to the server's
@@ -626,6 +702,46 @@ fn the_license_served() {
         response.headers
     );
     assert_eq!(response.bytes, mermaid_file("LICENSE"));
+}
+
+/// narrative-page, "boom serves its page script from itself", "The page
+/// script served".
+#[test]
+fn the_page_script_served() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/page.js", page.token));
+    assert_eq!(response.status, 200);
+    assert_eq!(
+        response.header("Content-Type"),
+        Some("text/javascript; charset=utf-8"),
+        "{:?}",
+        response.headers
+    );
+    let file =
+        std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/page/page.js"))
+            .unwrap();
+    assert!(response.bytes == file);
+    assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
+}
+
+/// narrative-page, "boom serves its page script from itself", "The page
+/// script with no token".
+#[test]
+fn the_page_script_with_no_token() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let page = served(&place, &[NAME]);
+    for path in [
+        "/page.js".to_owned(),
+        format!("/{}/page.js", "0".repeat(32)),
+        format!("/{}x/page.js", page.token),
+    ] {
+        let response = page.get(&path);
+        assert_eq!(response.status, 404, "{path}");
+        assert!(response.bytes.len() < 1024, "{path}");
+    }
 }
 
 #[test]
@@ -2672,4 +2788,293 @@ fn a_key_of_the_settings_that_the_store_does_not_register_is_given() {
         html.contains(&format!("boom accept {NAME}@{story} --key &lt;key&gt;")),
         "{html}"
     );
+}
+
+/// The bytes of an SVG of the parts, which the tests of images name.
+const PARTS_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg"><text>The parts</text></svg>"#;
+
+/// The narrative `boom-end-to-end` of a store whose one person is chuck,
+/// with the body `body` beside the image files `files`, giving its
+/// version.
+fn with_images(place: &Place, body: &str, files: &[(&str, &[u8])]) -> String {
+    place.made_by("chuck");
+    for (name, bytes) in files {
+        std::fs::write(place.dir.path().join(name), bytes).unwrap();
+    }
+    version(&place.narrative(NAME, TITLE, body, &[]))
+}
+
+/// narrative-page, "An image on the page".
+#[test]
+fn an_image_on_the_page() {
+    let place = Place::new();
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let v1 = with_images(
+        &place,
+        "# The parts\n\n![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let html = html(&place, NAME, Some(&v1), Some("chuck"));
+    assert!(
+        paragraph(&html, 2).contains(&format!(
+            "<img src=\"/t/images/sha256-{hex}\" alt=\"The parts\">"
+        )),
+        "{html}"
+    );
+    assert!(!html.contains("[image: "), "{html}");
+}
+
+/// narrative-page, "An image that the version does not name": another
+/// program commits a version whose body names a kept image, and whose
+/// images are empty.
+#[test]
+fn an_image_that_the_version_does_not_name() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let body = format!("# The parts\n\n![The parts](blob:sha256-{hex})\n");
+    let proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Narrative,
+        NAME,
+        TITLE,
+        Vec::new(),
+        Some(boom::sha256_hex(body.as_bytes())),
+        None,
+        None,
+    );
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.files().keep([PARTS_SVG.as_bytes()]).unwrap();
+    place.commit_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(body.as_bytes())],
+    )]);
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(paragraph(&html, 2).contains("[image: The parts]"), "{html}");
+    assert!(!html.contains("<img"), "{html}");
+}
+
+/// narrative-page, "An image that the machine does not keep": another
+/// copy's version names an image, which its event lists, and this
+/// machine keeps no file of it.
+#[test]
+fn an_image_that_the_machine_does_not_keep() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let body = format!("# The parts\n\n![The parts](blob:sha256-{hex})\n");
+    let mut proposal = boom::claim::Proposal::new(
+        boom::claim::Kind::Narrative,
+        NAME,
+        TITLE,
+        Vec::new(),
+        Some(boom::sha256_hex(body.as_bytes())),
+        None,
+        None,
+    );
+    proposal.images = vec![hex.clone()];
+    proposal.version = proposal.fingerprint(None);
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "another-copy".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    place.synced_by_hand(&[boom::entry::Event::of(
+        &entry.signed_part(),
+        None,
+        &[boom::entry::Blob::of(body.as_bytes())],
+    )
+    .listing(&[boom::entry::File::of(PARTS_SVG.as_bytes())])]);
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+    assert_eq!(place.files().bytes(&hex).unwrap(), None);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/images/sha256-{hex}", page.token));
+    assert_eq!(response.status, 404);
+}
+
+/// narrative-page, "An image of another host in an included claim".
+#[test]
+fn an_image_of_another_host_in_an_included_claim() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let decision = place.file(
+        "decision.md",
+        &format!(
+            "{}\n![The parts](https://example.com/parts.svg)\n",
+            support::DECISION
+        ),
+    );
+    place.json(&[
+        "propose",
+        "decision",
+        "parts-are-drawn",
+        "The parts are drawn.",
+        "--body",
+        &decision,
+        "--provenance",
+        "run-1",
+    ]);
+    place.narrative(
+        NAME,
+        TITLE,
+        "# The parts\n\nThe parts are drawn: `parts-are-drawn` says how.\n",
+        &["--includes", "parts-are-drawn"],
+    );
+    let html = html(&place, NAME, None, Some("chuck"));
+    assert!(paragraph(&html, 2).contains("[image: The parts]"), "{html}");
+    assert!(!html.contains("example.com"), "{html}");
+    assert!(!html.contains("<img"), "{html}");
+}
+
+/// The bytes of a PNG of 2 000 bytes, made in code.
+fn png_bytes() -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    bytes.resize(2_000, 7);
+    bytes
+}
+
+/// narrative-page, "A PNG served".
+#[test]
+fn a_png_served() {
+    let place = Place::new();
+    let png = png_bytes();
+    with_images(&place, "![The flow](flow.png)\n", &[("flow.png", &png)]);
+    let page = served(&place, &[NAME]);
+    let path = format!("/{}/images/sha256-{}", page.token, boom::sha256_hex(&png));
+    let response = page.get(&path);
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.header("Content-Type"), Some("image/png"));
+    assert_eq!(response.bytes, png);
+    let head = page.send("HEAD", &path, &[("Host", &page.host())], "");
+    assert_eq!(head.status, 200);
+}
+
+/// narrative-page, "An SVG with a script".
+#[test]
+fn an_svg_with_a_script() {
+    let place = Place::new();
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#;
+    with_images(
+        &place,
+        "![The parts](parts.svg)\n",
+        &[("parts.svg", svg.as_bytes())],
+    );
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!(
+        "/{}/images/sha256-{}",
+        page.token,
+        boom::sha256_hex(svg.as_bytes())
+    ));
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.header("Content-Type"), Some("image/svg+xml"));
+    assert_eq!(response.bytes, svg.as_bytes());
+    assert_eq!(
+        response.header("Content-Security-Policy"),
+        Some("default-src 'none'; style-src 'unsafe-inline'; sandbox")
+    );
+    assert_eq!(
+        boom::page::IMAGE_POLICY,
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    );
+}
+
+/// narrative-page, "A blob that is no image": the fingerprint of a
+/// narrative's body.
+#[test]
+fn a_blob_that_is_no_image() {
+    let place = Place::new();
+    let v1 = with_images(
+        &place,
+        "# The parts\n\n![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let body = place.show(&format!("{NAME}@{v1}"))["body_fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!("/{}/images/sha256-{body}", page.token));
+    assert_eq!(response.status, 404);
+    assert!(!response.body.contains("The parts"), "{}", response.body);
+}
+
+/// narrative-page, "An image with no token".
+#[test]
+fn an_image_with_no_token() {
+    let place = Place::new();
+    with_images(
+        &place,
+        "![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let page = served(&place, &[NAME]);
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    for path in [
+        format!("/images/sha256-{hex}"),
+        format!("/{}/images/sha256-{hex}", "0".repeat(32)),
+    ] {
+        let response = page.get(&path);
+        assert_eq!(response.status, 404, "{path}");
+        assert_ne!(response.bytes, PARTS_SVG.as_bytes(), "{path}");
+    }
+}
+
+/// narratives, "A PNG with the name of an SVG".
+#[test]
+fn a_png_with_the_name_of_an_svg() {
+    let place = Place::new();
+    let png = png_bytes();
+    with_images(&place, "![The parts](parts.svg)\n", &[("parts.svg", &png)]);
+    let page = served(&place, &[NAME]);
+    let response = page.get(&format!(
+        "/{}/images/sha256-{}",
+        page.token,
+        boom::sha256_hex(&png)
+    ));
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.header("Content-Type"), Some("image/png"));
+}
+
+/// narrative-page, "The image of a page loads": the page's policy allows
+/// an image of its own origin.
+#[test]
+fn the_image_of_a_page_loads() {
+    let place = Place::new();
+    with_images(
+        &place,
+        "![The parts](parts.svg)\n",
+        &[("parts.svg", PARTS_SVG.as_bytes())],
+    );
+    let page = served(&place, &[NAME]);
+    let response = page.page(NAME);
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert!(response.body.contains("<img src=\""), "{}", response.body);
+    assert_eq!(
+        response.header("Content-Security-Policy"),
+        Some(
+            "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'"
+        )
+    );
+    assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
 }

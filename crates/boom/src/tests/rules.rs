@@ -7,7 +7,7 @@ use super::support;
 use std::path::Path;
 
 use boom::claim::{Kind, Proposal};
-use boom::entry::{Act, Actor, Attach, Entry, Named};
+use boom::entry::{Act, Actor, Attach, Blob, Entry, Event, Named};
 use boom::judge::RULES;
 use support::{Place, NARRATIVE};
 
@@ -247,4 +247,98 @@ fn an_entry_of_a_rule_set_this_boom_does_not_hold_is_refused() {
     assert_eq!(entry["counted"], false, "{entry}");
     let reason = entry["reason"].as_str().unwrap();
     assert!(reason.contains("a newer boom judges it"), "{reason}");
+}
+
+/// The bytes of a small PNG, made in code.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0";
+
+/// An agent's proposal of a first version of `name`, of the kind `kind`,
+/// whose body is [`NARRATIVE`] and whose version names `images`, written
+/// under the rule set `rules`, committed with its body and listing its
+/// images as another program writes it, giving its entry in `boom log
+/// --json`.
+fn committed_by_hand(
+    place: &Place,
+    kind: Kind,
+    name: &str,
+    images: &[&[u8]],
+    rules: u32,
+) -> serde_json::Value {
+    let mut proposal = Proposal::new(
+        kind,
+        name,
+        "Boom, end to end",
+        Vec::new(),
+        Some(boom::sha256_hex(NARRATIVE.as_bytes())),
+        None,
+        None,
+    );
+    proposal.images = images.iter().map(|bytes| boom::sha256_hex(bytes)).collect();
+    proposal.version = proposal.fingerprint(None);
+    let entry = Entry {
+        at: 1_763_424_600,
+        rules,
+        read: None,
+        actor: Actor::Agent {
+            provenance: "another-program".to_owned(),
+        },
+        act: Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    };
+    let files: Vec<boom::entry::File> = images
+        .iter()
+        .map(|bytes| boom::entry::File::of(bytes))
+        .collect();
+    place.files().keep(images.iter().copied()).unwrap();
+    place.commit_by_hand(&[Event::of(
+        &entry.signed_part(),
+        None,
+        &[Blob::of(NARRATIVE.as_bytes())],
+    )
+    .listing(&files)]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["rules"], rules, "{logged}");
+    logged
+}
+
+/// record-log, "A decision that names images": only a narrative names
+/// images under rule set 3.
+#[test]
+fn a_decision_that_names_images() {
+    let place = Place::new();
+    place.made();
+    let entry = committed_by_hand(&place, Kind::Decision, "parts-are-drawn", &[PNG], 3);
+    assert_eq!(entry["counted"], false, "{entry}");
+    let reason = entry["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("only a narrative names images: parts-are-drawn is a decision"),
+        "{reason}"
+    );
+}
+
+/// record-log, "A narrative that names images under rule set 2": no
+/// version named images before rule set 3.
+#[test]
+fn a_narrative_that_names_images_under_rule_set_2() {
+    let place = Place::new();
+    place.made();
+    let entry = committed_by_hand(&place, Kind::Narrative, "boom-end-to-end", &[PNG], 2);
+    assert_eq!(entry["counted"], false, "{entry}");
+    let reason = entry["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("a version names images from rule set 3"),
+        "{reason}"
+    );
+}
+
+/// record-log, "A narrative of rule set 2 with no images".
+#[test]
+fn a_narrative_of_rule_set_2_with_no_images() {
+    let place = Place::new();
+    place.made();
+    let entry = committed_by_hand(&place, Kind::Narrative, "boom-end-to-end", &[], 2);
+    assert_eq!(entry["counted"], true, "{entry}");
 }

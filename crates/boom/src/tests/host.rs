@@ -769,3 +769,52 @@ fn a_store_that_moves_under_each_commit() {
     assert_eq!(commits, 32);
     assert_eq!(place.rows(), before);
 }
+
+/// ledger-events, "An event whose file the machine does not keep,
+/// through boom host": `boom host` refuses an event that lists a file
+/// that `files.sqlite` does not keep, naming it, and commits nothing.
+#[test]
+fn an_event_whose_file_the_machine_does_not_keep_through_boom_host() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let (name, short) = proposal("a-claim-holds");
+    let entry = boom::entry::Entry::parse(short["signed"].as_str().unwrap()).unwrap();
+    let boom::entry::Act::Proposed { mut claim, .. } = entry.act.clone() else {
+        panic!("{entry:?}");
+    };
+    let file = boom::entry::File::of(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    claim.origin = vec![boom::claim::Origin::File {
+        name: "mockup.svg".to_owned(),
+        fingerprint: file.fingerprint.clone(),
+    }];
+    let entry = boom::entry::Entry {
+        act: boom::entry::Act::Proposed {
+            claim,
+            imported: None,
+            attach: None,
+        },
+        ..entry
+    };
+    let event = boom::entry::Event::of(&entry.signed_part(), None, &[])
+        .listing(std::slice::from_ref(&file));
+    let mut client = host::Client::connect(&place.store).unwrap();
+    let refused = client
+        .commit_raw(
+            "local",
+            1,
+            vec![serde_json::json!({"name": name, "args": event.args()})],
+        )
+        .unwrap_err();
+    assert_eq!(
+        refused,
+        boom::Failure::Refused(format!(
+            "an event lists the file {}, which this machine does not keep beside the store",
+            file.fingerprint
+        ))
+    );
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}

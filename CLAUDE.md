@@ -102,10 +102,20 @@ and boom's flake gives boom and its plugin from that tag at one version
 `a-release-tags-a-release-commit-off-main`).
 A narrative is a claim of the kind `narrative`: a title and a body of
 Markdown, kept by its fingerprint, that includes claims with
-`--includes`, each at the version it meant. A person accepts it with
+`--includes`, each at the version it meant. `boom propose` reads each
+image beside a narrative's body, SVG, PNG, JPEG or WebP of 1 MiB or
+less, named by its fingerprint in the body, `blob:sha256-<hex>`, and in
+the version's `images`. Rule set 3 lets only a narrative name images.
+No event carries a file: an event carries the body of each version
+that it names first, of 256 KiB or less, and lists each file that it
+names first, an image, a file of an origin or of a change record, by
+its fingerprint and size, and boom keeps the file in `files.sqlite` in
+the store's folder before it commits the event. A person accepts a narrative with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
-each request, where a person reads it and writes a note on a paragraph.
+each request, where a person reads it and writes a note on a paragraph,
+and shows each image of the version that the machine keeps, which it
+serves under its token.
 `boom note` writes the same note: an act of the person's, signed by
 their key, `--key` or the key of Boom's settings, as the page signs it
 with the key of Boom's settings. A note stays open until a later
