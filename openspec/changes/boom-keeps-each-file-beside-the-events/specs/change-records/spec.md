@@ -11,8 +11,8 @@ Boom SHALL read each file under `openspec/changes/<name>` of the working folder,
 
 #### Scenario: Each file listed by the event
 
-- **WHEN** an agent records a change whose folder holds `proposal.md` and `tasks.md`
-- **THEN** the event of the record carries no blob, and its `files` lists the SHA-256 and size of each of the two files
+- **WHEN** an agent records a change whose folder holds `proposal.md`, `design.md`, `tasks.md` and `specs/change-records/spec.md`
+- **THEN** the event of the record carries no blob, and its `files` lists the SHA-256 and size of each of the four files
 
 #### Scenario: An empty folder
 

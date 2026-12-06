@@ -45,9 +45,8 @@ This design keeps these claims:
   draft: an image is a file named by its fingerprint, which the
   person's signature covers.
 - `a-narratives-version-names-its-images`: the version names its
-  images in `images`. Its point "the store carries each image in the
-  event of the entry that names it first" is now that the event lists
-  it; a new version of that decision says so.
+  images in `images`, and the event of the entry that names an image
+  first lists it in `files`, at its newest draft.
 - `an-entry-is-judged-by-the-rules-it-was-written-under` and
   `events-are-appended-never-changed`: each event that an older boom
   wrote still counts as it did.
@@ -98,24 +97,27 @@ files.
 
 ### 2. The materializer checks what an event carries and lists
 
-For an event with `files`, the materializer counts the entry for
-nothing, before it writes anything of it, where:
+For an event with `files`, `Event::check` counts the entry for nothing,
+before the materializer writes anything of it, where a blob is not the
+body of the entry's version or is more than 262 144 bytes (256 KiB),
+or where `files` lists a fingerprint twice or lists a file that the
+entry does not name.
 
-- a blob is not the body of the entry's version, or is more than
-  262 144 bytes (256 KiB);
-- `files` lists a fingerprint twice, lists a file that the entry does
-  not name, lists one that an event before it names, or leaves out a
-  file that the entry names first.
-
-It writes each listed file into the table `files`, its fingerprint and
-size, and each body into `blobs`. After the judge, it counts for
-nothing an entry whose body neither its event nor one before it
-carries, as before. An event with no `files` is an older boom's: the
-materializer judges it as before, each blob that its entry names in its
-event or one before it.
+The materializer then compares `files` with the files that the entry
+names and that no event before it names. Where they are the same, it
+writes each listed file into the table `files`, its fingerprint and
+size, whether or not the judge counts the entry, as it writes each
+carried blob into `blobs`. After the judge, it counts for nothing an
+entry whose `files` differs, and then an entry whose body neither its
+event nor one before it carries, so the judge's reason comes first, as
+before. An event with no `files` is an older boom's: the materializer
+judges it as before, each blob that its entry names in its event or one
+before it.
 
 "Before it" for a file is the table `files` or the table `blobs`, since
-an older boom's event carried files in `blobs`.
+an older boom's event carried files in `blobs`. This design proposes the
+form of an event as what decides its rule as
+`an-event-with-no-files-is-an-older-booms-and-carries-each-blob`.
 
 Not taken: `files` required in the schema, which would count for
 nothing every event that an older boom wrote; a check of a file's size
@@ -136,7 +138,8 @@ lacks from its own writes.
 
 A file read back is checked against its fingerprint. `Store::file`
 reads the database, then the table `blobs` for a file that an older
-boom's event carried.
+boom's event carried. This design proposes the database as
+`a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder`.
 
 Not taken: a table of LiveStore's state, which LiveStore builds again
 from the events, so a row that no event writes is lost; a file for each

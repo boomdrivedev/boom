@@ -2,7 +2,7 @@
 
 ### Requirement: boom import ledger moves each entry in order
 
-`boom import ledger <file>` SHALL commit each entry of the ledger file to the drive's boom store, in the file's order, as the event of its act, with its signed part and its signature as the file stores them. Each entry's number in the store SHALL be its number in the file. Each body that an entry names SHALL be carried by the event of the first entry that names it. Each other blob that an entry names SHALL be kept beside the store and listed in the `files` of the event of the first entry that names it.
+`boom import ledger <file>` SHALL commit each entry of the ledger file to the drive's boom store, in the file's order, as the event of its act, with its signed part and its signature as the file stores them. Each entry's number in the store SHALL be its number in the file. Each body that an entry names SHALL be carried by the event of the first entry that names it.
 
 #### Scenario: A ledger moved
 
@@ -13,6 +13,12 @@
 
 - **WHEN** that ledger is moved, and `boom log --json` gives the accept
 - **THEN** its signature verifies over its signed part with the key that the store registered to its person
+
+## ADDED Requirements
+
+### Requirement: A moved ledger's files lie beside the store
+
+Each blob of the ledger file that an entry names and that is not a body SHALL be kept beside the store, and listed in the `files` of the event of the first entry that names it. No event SHALL carry it.
 
 #### Scenario: A large file moved beside the store
 

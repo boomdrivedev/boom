@@ -21,5 +21,5 @@ boom SHALL store the body of a version as a blob named by the SHA-256 of its byt
 
 #### Scenario: A body larger than 256 KiB
 
-- **WHEN** an agent proposes a decision whose body file is 262 145 bytes of text
+- **WHEN** an agent proposes an invariant whose body file is 262 145 bytes of text
 - **THEN** boom exits 2, says that the body is 262 145 bytes and that a body is 256 KiB or less, and boom appends nothing
