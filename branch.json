@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-spec-rules-check-the-archive",
+  "log": "sluice/log@1",
+  "base": "44488b019516001279abbd79ee8145e3d6d1a4a3",
+  "verified": true,
+  "covered_by": {
+    "at": "44488b019516001279abbd79ee8145e3d6d1a4a3",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 12
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "44488b019516001279abbd79ee8145e3d6d1a4a3",
+  "kept": "2026-12-06T02:45:41Z"
+}

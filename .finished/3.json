@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 3,
+  "branch": "bolt/booms-spec-rules-check-the-archive",
+  "head": "126673065d4de107b5808a34a92dbfbf98853654",
+  "from": {
+    "agent": "chore/openspec-rules-check-specs-as-they-would-archive",
+    "worktree": "chore/openspec-rules-check-specs-as-they-would-archive",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--openspec-rules-check-specs-as-they-would-archive",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-06T02:44:37Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "467807ad7fe8a9b10acb0a019d6aada9b7c376d1",
+    "on": "21dfb22d20f43c62928a88f347d966e6ca8f2e0d",
+    "submissions": [
+      3
+    ]
+  },
+  "result": "passed",
+  "landed_as": "44488b019516001279abbd79ee8145e3d6d1a4a3",
+  "drive": "local",
+  "under_test_ms": 27000
+}
