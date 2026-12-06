@@ -665,6 +665,10 @@ dialog.viewer::backdrop{background:var(--paper)}
 .viewer pre.copy svg{display:block}
 .viewer button{min-width:2.6rem;padding:.45rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:600 15px/1 system-ui,sans-serif;cursor:pointer}
 .viewer .close{position:absolute;top:.6rem;right:.6rem}
+dialog.viewer{touch-action:pinch-zoom}
+.viewer .controls{display:flex;justify-content:center;align-items:center;gap:1rem;padding:.6rem 1rem 1rem;font:600 14px/1.4 system-ui,sans-serif;color:var(--soft)}
+.viewer .place{min-width:5.5rem;text-align:center;font-variant-numeric:tabular-nums}
+.viewer button[aria-disabled=true]{opacity:.4;cursor:default}
 footer.hint{max-width:46rem;margin:0 auto;padding:0 1rem 2rem}
 .bar .views .waits{display:inline-block;margin-left:.3rem;padding:0 .35rem;border-radius:9px;background:var(--note-edge);color:#fff;font-size:11px}
 .how,.total{margin:.4rem 0 1rem;padding:.6rem .8rem;border-radius:6px;border:1px solid var(--line);background:var(--card);font:14px/1.5 system-ui,sans-serif}

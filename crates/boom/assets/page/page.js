@@ -23,10 +23,15 @@
   };
   figures();
 
-  // The viewer: one `<dialog>`, made the first time a figure is shown,
-  // and the element that had the focus before it opened.
+  // The viewer: one `<dialog>`, made the first time a figure is shown;
+  // the element that had the focus before it opened; and the place of the
+  // figure that it shows.
   let viewer = null;
   let focused = null;
+  let shown = -1;
+
+  // The least horizontal move of a swipe, in CSS pixels.
+  const SWIPE = 50;
 
   const button = (name, words, mark) => {
     const made = document.createElement("button");
@@ -44,8 +49,45 @@
     const stage = document.createElement("div");
     stage.className = "stage";
     const close = button("close", "Close", "×");
-    dialog.append(stage, close);
+    const controls = document.createElement("div");
+    controls.className = "controls";
+    const previous = button("previous", "Previous figure", "←");
+    const place = document.createElement("span");
+    place.className = "place";
+    place.setAttribute("aria-live", "polite");
+    const next = button("next", "Next figure", "→");
+    controls.append(previous, place, next);
+    dialog.append(stage, controls, close);
     close.addEventListener("click", () => dialog.close());
+    previous.addEventListener("click", () => step(-1));
+    next.addEventListener("click", () => step(1));
+    // A horizontal swipe longer than its vertical move steps: to the left
+    // shows the figure after, to the right the figure before. A shorter
+    // move is a tap, which the click handles.
+    let touch = null;
+    dialog.addEventListener(
+      "touchstart",
+      (event) => {
+        const [first] = event.touches;
+        touch = event.touches.length === 1 ? { x: first.clientX, y: first.clientY } : null;
+      },
+      { passive: true },
+    );
+    dialog.addEventListener("touchend", (event) => {
+      const [end] = event.changedTouches;
+      if (!touch || !end) {
+        return;
+      }
+      const across = end.clientX - touch.x;
+      const down = end.clientY - touch.y;
+      touch = null;
+      if (Math.abs(across) >= SWIPE && Math.abs(across) > Math.abs(down)) {
+        step(across < 0 ? 1 : -1);
+      }
+    });
+    dialog.addEventListener("touchcancel", () => {
+      touch = null;
+    });
     // A click on the stage outside the copy closes the viewer.
     dialog.addEventListener("click", (event) => {
       if (event.target === stage || event.target === dialog) {
@@ -55,13 +97,14 @@
     // Each close removes the copy, and leaves the page where it was.
     dialog.addEventListener("close", () => {
       stage.replaceChildren();
+      shown = -1;
       if (focused instanceof HTMLElement && focused.isConnected) {
         focused.focus({ preventScroll: true });
       }
       focused = null;
     });
     document.body.append(dialog);
-    viewer = { dialog, stage };
+    viewer = { dialog, stage, place, previous, next };
     return viewer;
   };
 
@@ -116,20 +159,61 @@
     return copy;
   };
 
-  // Shows the figure at `index` in the viewer.
+  // Shows the figure at `index` in the viewer, and its place. An index
+  // past either end changes nothing.
   const show = (index) => {
     const all = figures();
     if (index < 0 || index >= all.length) {
       return;
     }
-    const { dialog, stage } = viewer ?? make();
+    const { dialog, stage, place, previous, next } = viewer ?? make();
+    shown = index;
     stage.replaceChildren(copyOf(all[index]));
+    place.textContent = `${index + 1} of ${all.length}`;
+    previous.setAttribute("aria-disabled", String(index === 0));
+    next.setAttribute("aria-disabled", String(index === all.length - 1));
     if (!dialog.open) {
       focused = document.activeElement;
       dialog.showModal();
     }
     fit();
   };
+
+  // Shows the figure `by` places after the one shown, or before it.
+  const step = (by) => {
+    if (viewer?.dialog.open) {
+      show(shown + by);
+    }
+  };
+
+  // Whether the reader writes in `target`: a field, or an element that
+  // they edit.
+  const editing = (target) =>
+    target instanceof Element &&
+    (target.closest("input, textarea, select") !== null ||
+      (target instanceof HTMLElement && target.isContentEditable));
+
+  // No key acts in a field, with Alt, Control or Meta held, while an input
+  // method composes, or when another handler took it.
+  document.addEventListener("keydown", (event) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      editing(event.target)
+    ) {
+      return;
+    }
+    if (viewer?.dialog.open) {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (by) {
+        event.preventDefault();
+        step(by);
+      }
+    }
+  });
 
   document.addEventListener("click", (event) => {
     const figure = event.target instanceof Element && event.target.closest(".figure");

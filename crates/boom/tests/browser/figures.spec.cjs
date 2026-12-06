@@ -119,3 +119,86 @@ test("The close button", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(copy).toHaveCount(0);
 });
+
+// The place that the viewer gives.
+const placeOf = (page) => page.locator("dialog.viewer .place");
+
+test("The arrow keys in the viewer", async ({ page }) => {
+  const diagrams = await drawn(page);
+  await diagrams.nth(0).click();
+  await shows(page, 1);
+  await expect(placeOf(page)).toHaveText("1 of 3");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await shows(page, 2);
+  await expect(placeOf(page)).toHaveText("2 of 3");
+});
+
+// A swipe on the touch screen from `from` to `to`, each `[x, y]` in CSS
+// pixels of the window, as the browser takes a finger's moves.
+const swipe = async (page, from, to) => {
+  const touchscreen = await page.context().newCDPSession(page);
+  const steps = 5;
+  await touchscreen.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: from[0], y: from[1] }],
+  });
+  for (let n = 1; n <= steps; n += 1) {
+    await touchscreen.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        {
+          x: from[0] + ((to[0] - from[0]) * n) / steps,
+          y: from[1] + ((to[1] - from[1]) * n) / steps,
+        },
+      ],
+    });
+  }
+  await touchscreen.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touchscreen.detach();
+};
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("A swipe", async ({ page }) => {
+    const diagrams = await drawn(page);
+    await diagrams.nth(0).tap();
+    await shows(page, 1);
+    const window = page.viewportSize();
+    const middle = window.height / 2;
+    await swipe(page, [window.width * 0.7, middle], [window.width * 0.3, middle + 10]);
+    await shows(page, 2);
+    await expect(placeOf(page)).toHaveText("2 of 3");
+    await swipe(page, [window.width * 0.3, middle], [window.width * 0.7, middle]);
+    await shows(page, 1);
+    await expect(placeOf(page)).toHaveText("1 of 3");
+    await expect(viewerOf(page).dialog).toBeVisible();
+  });
+});
+
+test("The viewer's buttons", async ({ page }) => {
+  const diagrams = await drawn(page);
+  await diagrams.nth(1).click();
+  await shows(page, 2);
+  const { dialog } = viewerOf(page);
+  await dialog.getByRole("button", { name: "Next figure" }).click();
+  await shows(page, 3);
+  await dialog.getByRole("button", { name: "Previous figure" }).click();
+  await dialog.getByRole("button", { name: "Previous figure" }).click();
+  await shows(page, 1);
+  await expect(placeOf(page)).toHaveText("1 of 3");
+});
+
+test("A step past the last figure", async ({ page }) => {
+  const diagrams = await drawn(page);
+  await expect(page.locator('nav.book a[rel="next"]')).toHaveCount(1);
+  await diagrams.nth(2).click();
+  await shows(page, 3);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(300);
+  await shows(page, 3);
+  await expect(placeOf(page)).toHaveText("3 of 3");
+  expect(page.url()).toBe(narrative("boom-end-to-end"));
+});
