@@ -16,14 +16,14 @@ use super::cloud::{self, Cloud};
 
 /// The waits of a test's sends: a bound of two seconds, a second between
 /// sends, and a hold of two seconds.
-const BRIEF: Waits = Waits {
+pub(super) const BRIEF: Waits = Waits {
     bound: Duration::from_secs(2),
     between: Duration::from_secs(1),
     hold: Duration::from_secs(2),
 };
 
 /// A runtime of several threads on tokio's real clock.
-fn runtime() -> tokio::runtime::Runtime {
+pub(super) fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -32,13 +32,13 @@ fn runtime() -> tokio::runtime::Runtime {
 }
 
 /// The bytes of a file of its own for `n`.
-fn file(n: usize) -> Vec<u8> {
+pub(super) fn file(n: usize) -> Vec<u8> {
     format!("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>file {n}</text></svg>").into_bytes()
 }
 
 /// The event of an agent's proposal of `name` whose origin is each of
 /// `files`, listing them.
-fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
+pub(super) fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
     let listed: Vec<boom::entry::File> = files
         .iter()
         .map(|bytes| boom::entry::File::of(bytes))
@@ -79,14 +79,14 @@ fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
 
 /// A host's folder of boom's stores and of its accounts, attached to
 /// `cloud` for the drive `d-1`.
-struct Machine {
+pub(super) struct Machine {
     dir: tempfile::TempDir,
-    tasks: TaskTracker,
-    stop: CancellationToken,
+    pub(super) tasks: TaskTracker,
+    pub(super) stop: CancellationToken,
 }
 
 impl Machine {
-    fn attached_to(cloud: &Cloud) -> Machine {
+    pub(super) fn attached_to(cloud: &Cloud) -> Machine {
         let dir = tempfile::tempdir().unwrap();
         cloud.attach(&dir.path().join("accounts"), "acc-1", &["d-1"]);
         Machine {
@@ -97,12 +97,12 @@ impl Machine {
     }
 
     /// The folder of boom's stores.
-    fn folder(&self) -> PathBuf {
+    pub(super) fn folder(&self) -> PathBuf {
         self.dir.path().join("boom")
     }
 
     /// A `boom host` of the machine, with `waits`.
-    fn host(&self, waits: Waits) -> Host {
+    pub(super) fn host(&self, waits: Waits) -> Host {
         let mut host = Host::new(
             &self.folder(),
             Some(cloud::accounts(&self.dir.path().join("accounts"))),
@@ -114,14 +114,14 @@ impl Machine {
     }
 
     /// Keeps `files` beside the store of `drive`.
-    fn keep(&self, drive: &str, files: &[Vec<u8>]) {
+    pub(super) fn keep(&self, drive: &str, files: &[Vec<u8>]) {
         boom::files::Files::at(&boom::store::Location::new(&self.folder(), drive).store())
             .keep(files.iter().map(Vec::as_slice))
             .unwrap();
     }
 
     /// Stops what the machine's hosts started, and waits for it.
-    async fn end(&self) {
+    pub(super) async fn end(&self) {
         self.stop.cancel();
         self.tasks.close();
         self.tasks.wait().await;
@@ -499,7 +499,7 @@ mod a_failed_send {
 
 /// Whether `what` holds within `within`, looking again each 50
 /// milliseconds on the runtime's clock.
-async fn soon(within: Duration, what: impl Fn() -> bool) -> bool {
+pub(super) async fn soon(within: Duration, what: impl Fn() -> bool) -> bool {
     let until = tokio::time::Instant::now() + within;
     while tokio::time::Instant::now() < until {
         if what() {
@@ -512,7 +512,7 @@ async fn soon(within: Duration, what: impl Fn() -> bool) -> bool {
 
 /// `host` served on a socket of `machine`'s folder until the stop that
 /// it gives is cancelled.
-fn served(
+pub(super) fn served(
     machine: &Machine,
     host: Host,
 ) -> (

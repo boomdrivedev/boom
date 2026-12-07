@@ -187,10 +187,13 @@ impl Cloud {
         self.shared().gets_answered = false;
     }
 
-    /// R2 holds `bytes` under `fingerprint`, which an ask for downloads
-    /// answers as held and a get of it answers, whatever their SHA-256.
+    /// R2 holds `bytes` under `fingerprint`, which an ask for uploads or
+    /// for downloads answers as held and a get of it answers, whatever
+    /// their SHA-256.
     pub fn object(&self, fingerprint: &str, bytes: &[u8]) {
-        self.shared()
+        let mut shared = self.shared();
+        shared.held.insert(fingerprint.to_owned());
+        shared
             .objects
             .insert(fingerprint.to_owned(), bytes.to_vec());
     }

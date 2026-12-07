@@ -21,6 +21,7 @@ mod edges;
 mod events;
 mod examples;
 mod fetch;
+mod fetches;
 mod hooks;
 mod hooks_store;
 mod host;
