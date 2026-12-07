@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 6,
+  "branch": "bolt/booms-judge-runs-on-the-machine-and-in-the-page",
+  "head": "133f6228108186b63121c08110082b5c9949e072",
+  "from": {
+    "agent": "boomdrive-planner",
+    "worktree": "change/booms-judge-builds-as-webassembly",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-builds-as-webassembly",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T05:06:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "54eaf7dc10b0316bd129f6e35c4db2eff2af2b7c",
+    "on": "a2a81f489c642582a4b0ae0acdeb8202d7d8d077",
+    "submissions": [
+      6
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7bf7989c6ac8350cd041481bec6b6933cba92908",
+  "trace": "00-10122d45c7644b5988f3de78f73f420c-5140dbe3424e674f-01",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 72000
+}
