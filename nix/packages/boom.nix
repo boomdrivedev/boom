@@ -34,6 +34,16 @@ platform.buildRustPackage {
   # `buildtime_bindgen`, so bindgen runs at each build, and in the sandbox
   # on Linux it finds no libclang without the hook.
   nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ platform.bindgenHook ];
+  # SQLite and AWS-LC built from their crates' own sources, as a cargo build
+  # in the devenv shell and in CI builds them: libsqlite3-sys its bundled
+  # SQLite, which rusqlite's `bundled` feature asks for, and aws-lc-sys its
+  # own AWS-LC. nixpkgs' cargoSetupHook sets both variables to 1 before
+  # configure, to take a system SQLite and AWS-LC that this package does
+  # not give, so they are set to 0 after it.
+  postConfigure = ''
+    export LIBSQLITE3_SYS_USE_PKG_CONFIG=0
+    export AWS_LC_SYS_USE_SYSTEM=0
+  '';
   cargoBuildFlags = [
     "-p"
     "boom"
