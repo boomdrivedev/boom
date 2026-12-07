@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "chore/booms-webassembly-judge-is-built-for-size", "known_at": "2026-12-07T16:17:37Z"}
+{"format": "weir-known/1", "reader": "change/booms-judge-gives-the-batches-each-accept-or-reject-closed", "known_at": "2026-12-07T16:21:52Z"}
+{"format": "weir-delivery/1", "key": "19:landed", "readers": ["change/booms-judge-gives-the-batches-each-accept-or-reject-closed"], "message": "[sluice] #19 landed on bolt/booms-judge-gives-the-rail-what-it-shows as 7e368ba.", "recorded_at": "2026-12-07T16:31:26Z", "expires_at": "2026-12-14T16:31:26Z"}
+{"format": "weir-handover/1", "key": "19:landed", "reader": "change/booms-judge-gives-the-batches-each-accept-or-reject-closed", "by": "inbox", "at": "2026-12-07T16:31:38Z"}
+{"format": "weir-confirmation/1", "key": "19:landed", "reader": "change/booms-judge-gives-the-batches-each-accept-or-reject-closed", "at": "2026-12-07T16:31:47Z"}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 19,
+  "branch": "bolt/booms-judge-gives-the-rail-what-it-shows",
+  "head": "a3ecc52a9b1c49a915ea368d0c79926ad13005a5",
+  "from": {
+    "agent": "change/booms-judge-gives-the-batches-each-accept-or-reject-closed",
+    "worktree": "change/booms-judge-gives-the-batches-each-accept-or-reject-closed",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-gives-the-batches-each-accept-or-reject-closed",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T16:29:35Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "002d95f6e69fe17bd197f24ffca1b974220dc952",
+    "on": "0f3bcfd482a0f88fcd0d72448d5702a5ac1bb403",
+    "submissions": [
+      19
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7e368ba8b58b1474dae59fb2d30238fcab38e2ed",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 77000
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 9,
+  "branch": "bolt/booms-judge-gives-the-rail-what-it-shows",
+  "head": "0de1aa0fe0a942ab89c76f6b8b93199ad1b3b64e",
+  "from": {
+    "agent": "chore/booms-webassembly-judge-is-built-for-size",
+    "worktree": "chore/booms-webassembly-judge-is-built-for-size",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--booms-webassembly-judge-is-built-for-size",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T16:15:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "f2682a2caa3b27db556bc1e0ed37679bf6b81cd3",
+    "on": "f96bef0e69245fc9ea96fc33f67a0f94744a8406",
+    "submissions": [
+      9
+    ]
+  },
+  "result": "passed",
+  "landed_as": "0f3bcfd482a0f88fcd0d72448d5702a5ac1bb403",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 97000
+}
