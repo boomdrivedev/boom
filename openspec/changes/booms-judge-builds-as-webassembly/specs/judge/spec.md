@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Boom's judge as one crate, which judges each entry of a drive's boom store and makes the store's tables, with no SQLite, runtime or network, built for the machine and as WebAssembly from the same source so that every place that reads the tables makes them with one judge.
+Boom's judge as one crate, which judges each entry of a drive's boom store, makes the store's tables and computes the batches that wait on a person, with no SQLite, runtime or network, built for the machine and as WebAssembly from the same source so that every place that reads the tables makes them with one judge.
 
 ## ADDED Requirements
 
 ### Requirement: The judge is one crate with no SQLite, runtime or network
 
-Boom's judge, its reading of entries, its signature check, the store's tables and the materializer that gives the statements of each event SHALL be one crate, `boom-judge`. For the machine and for `wasm32-unknown-unknown`, no dependency of the crate SHALL be a SQLite binding, an async runtime or a network client.
+Boom's judge, its reading of entries, its signature check, the store's tables, the materializer that gives the statements of each event and the batches that wait on a person SHALL be one crate, `boom-judge`. For the machine and for `wasm32-unknown-unknown`, no dependency of the crate SHALL be a SQLite binding, an async runtime or a network client.
 
 #### Scenario: The crate's dependencies
 
@@ -17,7 +17,7 @@ Boom's judge, its reading of entries, its signature check, the store's tables an
 
 ### Requirement: The crate builds for the machine and as WebAssembly from one source
 
-`boom-judge` SHALL build for the machine and for `wasm32-unknown-unknown` from the same source, with the Rust that the tree pins. The WebAssembly build SHALL be a module for a JavaScript host. It SHALL export the store's tables, the materializer and the read of a table's rows, each running the code that the native build runs, and each reading the tables through a function that the host gives.
+`boom-judge` SHALL build for the machine and for `wasm32-unknown-unknown` from the same source, with the Rust that the tree pins. The WebAssembly build SHALL be a module for a JavaScript host. It SHALL export the store's tables, the materializer, the read of a table's rows and the batches that wait on a person, each running the code that the native build runs, and each reading the tables through a function that the host gives.
 
 #### Scenario: Both builds type-check
 
@@ -27,7 +27,7 @@ Boom's judge, its reading of entries, its signature check, the store's tables an
 #### Scenario: The module's exports
 
 - **WHEN** `judge:test` builds the WebAssembly module and a JavaScript host loads it
-- **THEN** the module gives each table of the store with its columns, its primary key and the statements that create it, and it exports the materializer and the read of a table's rows
+- **THEN** the module gives each table of the store with its columns, its primary key and the statements that create it, and it exports the materializer, the read of a table's rows and the batches that wait
 
 ### Requirement: The module reads and gives JSON text
 
@@ -42,6 +42,25 @@ The WebAssembly module SHALL take an event as JSON text of the event as the log 
 
 - **WHEN** the WebAssembly test gives the module's materializer each case of its table of text that is no event, one case for each kind of refusal: text that is not JSON, and an event that lacks each of its fields
 - **THEN** each call throws, and its message is the case's snapshot, which says why the text is no event
+
+### Requirement: The judge computes the batches that wait on a person
+
+`boom-judge` SHALL compute each batch that waits on a person from the store's tables alone: a narrative with each proposed version that it includes, a revision with its cause, and each other proposed version alone, a ruling. It SHALL judge each batch as the accept of the person that its caller names, and give the batches the oldest first. The WebAssembly module SHALL give them as a JSON array, each batch in the form of an example's `waiting`.
+
+#### Scenario: An example's batches by the native judge
+
+- **WHEN** boom's test brings each example's events into a new store and reads the batches that wait, judged as the accept of the example's `accepter`
+- **THEN** the batches are the example's `waiting`, in its order
+
+#### Scenario: An example's batches by the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays each example into SQLite in memory and asks the module for the batches that wait, judged as the accept of the example's `accepter`
+- **THEN** the module gives the example's `waiting`, in its order
+
+#### Scenario: A batch that the WebAssembly judge does not make
+
+- **WHEN** the WebAssembly test compares a replay with an example whose first batch that waits gives `counts` that the judge does not give
+- **THEN** the comparison fails, naming the example, `waiting` and the batch
 
 ### Requirement: Each build makes the example ledgers' tables
 
@@ -61,6 +80,20 @@ Each example of `examples/` SHALL give the example's rows of each table in both 
 
 - **WHEN** the WebAssembly test compares a replay with an example whose table `claims` gives a row with a `standing` that the judge does not make
 - **THEN** the comparison fails, naming the example, the table `claims` and the row
+
+### Requirement: The flake gives the WebAssembly module as a package
+
+boom's flake SHALL give, for each system that it gives, the package `boom-judge-wasm`: the WebAssembly module of `boom-judge` and its bindings for a JavaScript host, built from the flake's own tree at the `boom` package's version. Its build SHALL run the script that `judge:test` builds the module with, and its wasm-bindgen CLI SHALL be the version that `Cargo.lock` locks for the crate wasm-bindgen.
+
+#### Scenario: Every system's module evaluates
+
+- **WHEN** `nix:typecheck` evaluates the flake with no store
+- **THEN** the package `boom-judge-wasm` of each system that the flake gives evaluates to a derivation
+
+#### Scenario: The module at boom's version, by the crate's script
+
+- **WHEN** `nix:test` evaluates the flake's `boom-judge-wasm` for each system
+- **THEN** its version is that system's `boom` package's, its build runs the script that `judge:test` builds the module with, and its wasm-bindgen CLI is the version that `Cargo.lock` locks for the crate wasm-bindgen
 
 ### Requirement: The toolchain pins the WebAssembly target and its bindings
 
