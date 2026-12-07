@@ -1300,3 +1300,99 @@ fn refused(place: &Place) -> &'static str {
     );
     "ada"
 }
+
+/// What none of `examples` holds, each in words: an event of the store
+/// schema, an entry of a rule set from 0 to the newest, an entry that
+/// counts for nothing, a row of a table of the store, a batch of a shape,
+/// and a batch whose accept Boom refuses (ledger-examples, "The examples
+/// hold each event, rule set, table and shape of batch"). The replay
+/// alone would not find a table that no example fills.
+pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let mut events = BTreeSet::new();
+    let mut rule_sets = BTreeSet::new();
+    let mut tables = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let mut uncounted = false;
+    let mut refused = false;
+    for (_, example) in examples {
+        for event in example["events"].as_array().into_iter().flatten() {
+            events.insert(event["name"].as_str().unwrap_or_default().to_owned());
+            let signed: Value =
+                serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
+                    .unwrap_or_default();
+            rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+        }
+        for (table, rows) in example["tables"].as_object().into_iter().flatten() {
+            if rows.as_array().is_some_and(|rows| !rows.is_empty()) {
+                tables.insert(table.clone());
+            }
+        }
+        for judgment in example["tables"]["judgments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            uncounted |= judgment["counted"] == 0;
+        }
+        for batch in example["waiting"].as_array().into_iter().flatten() {
+            shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
+            refused |= !batch["refused"].is_null();
+        }
+    }
+    let mut missing = Vec::new();
+    for event in boom::entry::EVENT_NAMES {
+        if !events.contains(event) {
+            missing.push(format!("the event {event}"));
+        }
+    }
+    for rules in 0..=u64::from(boom::judge::RULES) {
+        if !rule_sets.contains(&rules) {
+            missing.push(format!("an entry of rule set {rules}"));
+        }
+    }
+    if !uncounted {
+        missing.push("an entry that counts for nothing".to_owned());
+    }
+    for table in boom::ledger::table_names() {
+        if !tables.contains(table) {
+            missing.push(format!("a row of the table {table}"));
+        }
+    }
+    use boom::batch::Shape;
+    for shape in [Shape::Narrative, Shape::Revision, Shape::Ruling] {
+        if !shapes.contains(shape.as_str()) {
+            missing.push(format!("a batch of the shape {}", shape.as_str()));
+        }
+    }
+    if !refused {
+        missing.push("a batch whose accept Boom refuses".to_owned());
+    }
+    missing
+}
+
+/// ledger-examples, "What the examples hold": together, the examples hold
+/// each of the ten events, an entry of each rule set from 0 to 3, an entry
+/// that counts for nothing, a row of each table and a batch of each
+/// shape, with a refused batch.
+#[test]
+fn what_the_examples_hold() {
+    let missing = not_held(&examples());
+    assert!(
+        missing.is_empty(),
+        "no example holds {}",
+        missing.join(", ")
+    );
+}
+
+/// ledger-examples, "A table that no example fills": with the rows of the
+/// table `notes` taken out of every example, the check of what the
+/// examples hold names the table `notes`.
+#[test]
+fn a_table_that_no_example_fills() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        example["tables"]["notes"] = Value::Array(Vec::new());
+    }
+    assert_eq!(not_held(&examples), ["a row of the table notes"]);
+}
