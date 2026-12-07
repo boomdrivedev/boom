@@ -18,13 +18,17 @@ ledger's events, the rows of each table after them and the batches that
 wait on a person, which boom's tests replay.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
-`crates/judge`, with no SQLite, runtime or network. It builds for the
-machine and as a WebAssembly module for a JavaScript host from the same
-source; the module gives the tables, the statements of each event and a
-table's rows as JSON text, and reads the tables through a function that
-its host gives. boom's tests replay the example ledgers through both
-builds: boom's own suite the machine's, and `judge:test` the module, in
-bun's SQLite in memory.
+`crates/judge`, with no SQLite, runtime or network, which also computes
+the batches that wait on a person from the store's tables. It builds for
+the machine and as a WebAssembly module for a JavaScript host from the
+same source; the module gives the tables, the statements of each event,
+a table's rows and the batches that wait as JSON text, and reads the
+tables through a function that its host gives. boom's tests replay the
+example ledgers through both builds and hold each to the example's rows
+and its `waiting`: boom's own suite the machine's, and `judge:test` the
+module, in bun's SQLite in memory. boom's flake gives the module as the
+package `boom-judge-wasm`, built by `crates/judge/build-wasm.sh`, the
+script that the module's test builds it with.
 An agent proposes, a person accepts or rejects with a security key, and
 every answer is computed from the log: the views are the store's tables,
 which LiveStore's materializers make with boom's judge, the design book,
