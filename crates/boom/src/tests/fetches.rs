@@ -575,4 +575,181 @@ mod apart {
         client.end(&place.store);
         serving.join().unwrap().unwrap();
     }
+
+    /// Where a fetch of the drive `d-1` waits on an ask for downloads that
+    /// the cloud never answers, a commit through boom host answers.
+    #[test]
+    fn a_commit_while_the_ask_for_downloads_waits() {
+        let cloud = Cloud::start();
+        cloud.downloads(crate::tests::cloud::Downloads::Silent);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(BRIEF);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            assert!(
+                soon(Duration::from_secs(10), || !cloud
+                    .download_asks()
+                    .is_empty())
+                .await,
+                "the fetch asks for downloads"
+            );
+            let began = tokio::time::Instant::now();
+            let committed =
+                committed_through_the_socket(&machine, "d-1", 1, "another-claim", &[]).await;
+            assert_eq!(committed, Committed::Committed(2));
+            let took = began.elapsed();
+            assert!(took < Duration::from_secs(5), "the commit took {took:?}");
+            assert_eq!(cloud.download_asks().len(), 1, "the fetch still waits");
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+}
+
+/// A refused token holds the fetches of its drive, whether the cloud
+/// refused it at a send or at a fetch.
+mod refused_token {
+    use boom::host::Waits;
+
+    use super::*;
+    use crate::tests::cloud::{Downloads, Tokens};
+
+    /// The waits of these tests: a hold of four seconds, which a fifth of
+    /// a second between fetches does not shorten.
+    const HOLDING: Waits = Waits {
+        bound: Duration::from_secs(2),
+        between: Duration::from_millis(200),
+        hold: Duration::from_secs(4),
+    };
+
+    /// `host` with the store of the drive `d-1` open, once the store's own
+    /// sync has asked the cloud for its one token.
+    async fn opened(host: &mut Host, cloud: &Cloud) {
+        host.store("d-1").await.unwrap();
+        assert!(
+            soon(Duration::from_secs(10), || cloud.token_asks() >= 1).await,
+            "the store's sync asks for a token"
+        );
+    }
+
+    /// Asserts that no ask for downloads comes until `refused` and the
+    /// hold, give or take half a second, and that one comes after it.
+    async fn held_until_the_hold_has_passed(cloud: &Cloud, refused: tokio::time::Instant) {
+        tokio::time::sleep_until(refused + HOLDING.hold - Duration::from_millis(500)).await;
+        assert!(cloud.download_asks().is_empty(), "an ask in the hold");
+        assert!(
+            soon(Duration::from_secs(5), || !cloud.download_asks().is_empty()).await,
+            "no ask after the hold"
+        );
+        assert!(refused.elapsed() >= HOLDING.hold);
+    }
+
+    /// Where the cloud refuses the ask for a sync token at a fetch, boom
+    /// host makes no ask for downloads of the drive until the hold has
+    /// passed, and asks again after it.
+    #[test]
+    fn a_refused_token_at_a_fetch_holds_the_fetches() {
+        let cloud = Cloud::start();
+        cloud.tokens(Tokens::Refused);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        cloud.object(&boom::sha256_hex(&listed), &listed);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(HOLDING);
+            opened(&mut host, &cloud).await;
+            let before = cloud.token_asks();
+            // The first look of boom host starts the fetch at once.
+            let refused = tokio::time::Instant::now();
+            let (serving, stop) = served(&machine, host);
+            assert!(
+                soon(Duration::from_secs(2), || cloud.token_asks() > before).await,
+                "the fetch asks for a token"
+            );
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            cloud.tokens(Tokens::Given);
+            held_until_the_hold_has_passed(&cloud, refused).await;
+            assert!(soon(Duration::from_secs(5), || kept(&machine, "d-1", &listed)).await);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// Where the cloud refuses the ask for a sync token at a send, boom
+    /// host makes no ask for downloads of the drive until the hold has
+    /// passed, and asks again after it.
+    #[test]
+    fn a_refused_token_at_a_send_holds_the_fetches() {
+        let cloud = Cloud::start();
+        cloud.tokens(Tokens::Refused);
+        let machine = Machine::attached_to(&cloud);
+        let (lacking, sent) = (file(1), file(2));
+        cloud.object(&boom::sha256_hex(&lacking), &lacking);
+        machine.keep("d-1", std::slice::from_ref(&sent));
+        runtime().block_on(async {
+            pulled(
+                &machine,
+                "d-1",
+                0,
+                "a-claim",
+                std::slice::from_ref(&lacking),
+            )
+            .await;
+            let mut host = machine.host(HOLDING);
+            opened(&mut host, &cloud).await;
+            let before = cloud.token_asks();
+            let refused = tokio::time::Instant::now();
+            let committed = host
+                .commit(
+                    "d-1",
+                    1,
+                    vec![listing("another-claim", std::slice::from_ref(&sent))],
+                )
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(2));
+            assert_eq!(cloud.token_asks(), before + 1, "the send asked once");
+            cloud.tokens(Tokens::Given);
+            let (serving, stop) = served(&machine, host);
+            held_until_the_hold_has_passed(&cloud, refused).await;
+            assert!(soon(Duration::from_secs(5), || kept(&machine, "d-1", &lacking)).await);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// A token that the ask for downloads finds refused is dropped, so the
+    /// next fetch asks on a new one.
+    #[test]
+    fn a_token_that_the_ask_for_downloads_refuses_is_dropped() {
+        let cloud = Cloud::start();
+        cloud.downloads(Downloads::Refused);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        cloud.object(&boom::sha256_hex(&listed), &listed);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(HOLDING);
+            opened(&mut host, &cloud).await;
+            let (serving, stop) = served(&machine, host);
+            assert!(
+                soon(Duration::from_secs(5), || !cloud.download_asks().is_empty()).await,
+                "the fetch asks for downloads"
+            );
+            cloud.downloads(Downloads::Answered);
+            assert!(soon(Duration::from_secs(5), || kept(&machine, "d-1", &listed)).await);
+            let tokens = cloud.download_tokens();
+            assert_eq!(tokens.len(), 2, "{tokens:?}");
+            assert_ne!(tokens[0], tokens[1], "the second ask has a new token");
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
 }

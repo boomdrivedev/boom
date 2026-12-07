@@ -24,7 +24,8 @@ use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
 /// How the stand-in answers an ask for a sync token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tokens {
-    /// It gives a token of the store asked, which ends in 2099.
+    /// It gives a token of the store asked, its own for each ask, which
+    /// ends in 2099.
     Given,
     /// It refuses the host's key.
     Refused,
@@ -99,6 +100,7 @@ struct Shared {
     token_asks: usize,
     upload_asks: Vec<Vec<String>>,
     download_asks: Vec<Vec<String>>,
+    download_tokens: Vec<String>,
     puts: Vec<Put>,
     gets: Vec<String>,
     look: Option<Look>,
@@ -134,6 +136,7 @@ impl Cloud {
             token_asks: 0,
             upload_asks: Vec::new(),
             download_asks: Vec::new(),
+            download_tokens: Vec::new(),
             puts: Vec::new(),
             gets: Vec::new(),
             look: None,
@@ -222,6 +225,12 @@ impl Cloud {
     /// Each ask for downloads, its files' fingerprints in the order asked.
     pub fn download_asks(&self) -> Vec<Vec<String>> {
         self.shared().download_asks.clone()
+    }
+
+    /// The sync token that each ask for downloads carried, in the order
+    /// asked.
+    pub fn download_tokens(&self) -> Vec<String> {
+        self.shared().download_tokens.clone()
     }
 
     /// Each put, in the order it came.
@@ -387,7 +396,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                     stream,
                     200,
                     Some(json!({
-                        "token": "bds1.stand-in",
+                        "token": format!("bds1.stand-in-{}", shared.token_asks),
                         "store": asked["store"],
                         "expires_at": "2099-12-31T00:00:00Z",
                     })),
@@ -438,6 +447,13 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                     .map(|file| file["fingerprint"].as_str().unwrap_or_default().to_owned())
                     .collect(),
             );
+            let token = request
+                .headers
+                .iter()
+                .find(|(name, _)| name == "authorization")
+                .map(|(_, value)| value.trim_start_matches("Bearer ").to_owned())
+                .unwrap_or_default();
+            shared.download_tokens.push(token);
             match shared.downloads {
                 Downloads::Answered => {
                     let files: Vec<Value> = files
