@@ -26,7 +26,11 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive a `host.toml` names; a command asks it
 first on `host.sock`, else opens the store alone, and only a write to a
-drive that a `host.toml` names starts it. `boom import ledger <file>`
+drive that a `host.toml` names starts it. On a machine attached to the
+cloud, boom host sends each file that a new entry names to the cloud
+before it commits the entry's event, and sends the files of each event
+that waits to push; a machine with no cloud keeps its files as before.
+`boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
 store, each entry at its number, and leaves the file as it was.
 It imports a repository's MADR records and rules page once, proposing each in its

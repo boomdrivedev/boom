@@ -24,4 +24,4 @@ it, run as written.
 
 ## 5. The pages
 
-- [ ] 5.1 `README.md`, in "boom host, boom's resident" and "Files lie beside the store", and `CLAUDE.md`, in its paragraph on `boom host`, say in Plain that on a machine attached to the cloud, boom host sends each file that a new entry names to the cloud before it commits the entry's event, and sends the files of each event that waits to push; and that a machine with no cloud keeps its files as before. The words hold no old word of an accepted term: `devenv shell -- moon run root:terms`
+- [x] 5.1 `README.md`, in "boom host, boom's resident" and "Files lie beside the store", and `CLAUDE.md`, in its paragraph on `boom host`, say in Plain that on a machine attached to the cloud, boom host sends each file that a new entry names to the cloud before it commits the entry's event, and sends the files of each event that waits to push; and that a machine with no cloud keeps its files as before. The words hold no old word of an accepted term: `devenv shell -- moon run root:terms`
