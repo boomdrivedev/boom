@@ -16,6 +16,19 @@ event's entry in a definition named for its event, `proposed_entry` for
 `v1.Proposed`, and `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them and the batches that
 wait on a person, which boom's tests replay.
+Boom's judge, its reading of entries, its signature check, the store's
+tables and the materializer are the crate `boom-judge` in
+`crates/judge`, with no SQLite, runtime or network, which also computes
+the batches that wait on a person from the store's tables. It builds for
+the machine and as a WebAssembly module for a JavaScript host from the
+same source; the module gives the tables, the statements of each event,
+a table's rows and the batches that wait as JSON text, and reads the
+tables through a function that its host gives. boom's tests replay the
+example ledgers through both builds and hold each to the example's rows
+and its `waiting`: boom's own suite the machine's, and `judge:test` the
+module, in bun's SQLite in memory. boom's flake gives the module as the
+package `boom-judge-wasm`, built by `crates/judge/build-wasm.sh`, the
+script that the module's test builds it with.
 An agent proposes, a person accepts or rejects with a security key, and
 every answer is computed from the log: the views are the store's tables,
 which LiveStore's materializers make with boom's judge, the design book,
@@ -205,8 +218,8 @@ The layer `check-fast` is for agents and people to run by hand:
 
 | tag | what | who requires it |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings), type check and tests; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | no gate |
+| `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check; the judge's rustfmt, clippy and cargo check for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
+| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | no gate |
 
 Run checks through sluice, so the agents on this host take turns under
 its bound. Run the tasks of each project that you changed, the tests
@@ -214,7 +227,8 @@ among them, since no gate runs a test:
 `sluice exec main -- moon run <project>:<task>`. Then submit. The queue
 runs the gate one time for each submission. Do not run
 `sluice exec main` without a command before you submit. The projects are those `.moon/workspace.yml` lists:
-`boom` (`crates/boom`), `claude-code` (`plugins/claude-code`), `nix`
+`boom` (`crates/boom`), `judge` (`crates/judge`, which `boom`
+depends on), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
 `README.md`) and `root`. A quick, narrow call, `cargo check` or one
 unit test, is fine to run directly. A project's `test` always runs its

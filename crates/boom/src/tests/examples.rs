@@ -97,12 +97,10 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
             (table.name.clone(), rows)
         })
         .collect();
-    let waiting = boom::batch::waiting(db, Some(accepter))
-        .unwrap()
-        .batches
-        .iter()
-        .map(boom::batch::Batch::json)
-        .collect();
+    // Through the host's interface, as the WebAssembly module reads them,
+    // so both builds hold one function to the examples.
+    let waiting = serde_json::from_str(&boom_judge::host::waiting(accepter, db).unwrap())
+        .expect("the batches that wait are a JSON array");
     Made { tables, waiting }
 }
 
@@ -170,7 +168,7 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
     }
     let made = store
         .sqlite_db_wrapper()
-        .with_conn(|conn| made_of(conn, &accepter));
+        .with_conn(|conn| made_of(&boom::db::Sqlite(conn), &accepter));
     store.shutdown(None).await;
     made
 }
