@@ -1,0 +1,412 @@
+{
+  "description": "A plan's approval that links another tool's entry, a version of a change record that links the approval with its files, and another tool's entry that links both.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJA4t1d+xlpCSJ\nr/WCExyXD2QuoHvPTo2HhZyObz01MYI6zLZO6+bdQrUv8p1Zq9VCxrEflwW+EHL9SFI/Vo\nOAkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEIGuFzb1WRwwP\nzNqeqG7w3410+/n6BytQm9R5Q7ZHnmf2/Vyzju5OjqD4kNFdmoc1QwcgPVBTrel9GSIfUQ\njwcBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"0901bf46f71a39aaa2b4570c358bc484a512d9ed3881086920091c27ee4a0699\"},\"signers_last_act\":\"3b6ff0accdcca8f66fb7389d5ac9f52cdecbd61c1c1a48c176d6c5ad2ddbdb46\",\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Appended",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sounding.elaboration-ended\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"sounding run-7\"}},\"links\":[],\"content\":{}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Approved",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK5Vvk1aTCR1ZI\na4iDWKVyFYFkkAhBsloMxhl20k4nIC51k12dJkghML9QUpuCBzawsW7b532lh9SXmL2jTh\n1gYBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"approved\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e59cdfa3dc5daf30a50e7ab6a933ad0fda43d5246510787b5dedd5fc12351984\"},\"signers_last_act\":\"4595c18197f9cff231e56893f628b5ef3650540f1f406e8ddbecb8f9dcde96bf\",\"plan\":\"ba1fe21e34a89bf958dcf10f8cec79d2d085f012f75e487e7db7a0f39a76a9e6\",\"links\":[\"57b7f342fd0463a824cb6d1a560240bd81feb5a0816ec89197f4f35971afeb03\",\"a02e3c35ac00c834539b80b0ff6de5c44f009c434546e37355299f68ab5c24da\"],\"outputs\":[],\"covers\":[\"status-read-from-events@febbd1c3e80e\"]}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v1.Recorded",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [
+          {
+            "fingerprint": "b028e987aa0d80106622230c3a1753d576991d9a780f1a48608e5806d17fb384",
+            "size": 20
+          },
+          {
+            "fingerprint": "fbc58dad96c218b7ce67391412c77ce8fafabf88f445ad0a480a86961363f147",
+            "size": 34
+          },
+          {
+            "fingerprint": "2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27",
+            "size": 22
+          },
+          {
+            "fingerprint": "adca78cba83e80f977ec64cc67819c50317df2f016520a3b7c9e6b6c847870a1",
+            "size": 19
+          }
+        ],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"recorded\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"change\":{\"repository\":\"boom\",\"name\":\"contexts-own-paths\",\"version\":\"85f6b14b52b0\",\"base\":null,\"approval\":\"8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d\",\"unit\":\"contexts\",\"bolt\":\"b-12\",\"covers\":[\"status-read-from-events@febbd1c3e80e\"],\"files\":[{\"path\":\"design.md\",\"sha256\":\"b028e987aa0d80106622230c3a1753d576991d9a780f1a48608e5806d17fb384\"},{\"path\":\"proposal.md\",\"sha256\":\"fbc58dad96c218b7ce67391412c77ce8fafabf88f445ad0a480a86961363f147\"},{\"path\":\"specs/change-records/spec.md\",\"sha256\":\"2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27\"},{\"path\":\"tasks.md\",\"sha256\":\"adca78cba83e80f977ec64cc67819c50317df2f016520a3b7c9e6b6c847870a1\"}]},\"origin\":\"git:boom@9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d:openspec/changes/contexts-own-paths\"}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v1.Appended",
+      "client": "6cec661a17ec68a4e5a5cd863c387db4",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"sluice host deneb\"}},\"links\":[\"8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d\",\"07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a\"],\"content\":{\"bolt\":\"b-12\",\"revision\":\"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d\"}}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "claims": [
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "kind": "invariant",
+        "standing": "febbd1c3e80e"
+      }
+    ],
+    "versions": [
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "version": "febbd1c3e80e",
+        "base": null,
+        "statement": "A record never holds its status.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      }
+    ],
+    "edges": [],
+    "paths": [],
+    "bindings": [],
+    "notes": [],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "3b6ff0accdcca8f66fb7389d5ac9f52cdecbd61c1c1a48c176d6c5ad2ddbdb46",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJA4t1d+xlpCSJ\nr/WCExyXD2QuoHvPTo2HhZyObz01MYI6zLZO6+bdQrUv8p1Zq9VCxrEflwW+EHL9SFI/Vo\nOAkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "57b7f342fd0463a824cb6d1a560240bd81feb5a0816ec89197f4f35971afeb03",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "4595c18197f9cff231e56893f628b5ef3650540f1f406e8ddbecb8f9dcde96bf",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"0901bf46f71a39aaa2b4570c358bc484a512d9ed3881086920091c27ee4a0699\"},\"signers_last_act\":\"3b6ff0accdcca8f66fb7389d5ac9f52cdecbd61c1c1a48c176d6c5ad2ddbdb46\",\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEIGuFzb1WRwwP\nzNqeqG7w3410+/n6BytQm9R5Q7ZHnmf2/Vyzju5OjqD4kNFdmoc1QwcgPVBTrel9GSIfUQ\njwcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "a02e3c35ac00c834539b80b0ff6de5c44f009c434546e37355299f68ab5c24da",
+        "act": "sounding.elaboration-ended",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sounding.elaboration-ended\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"sounding run-7\"}},\"links\":[],\"content\":{}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d",
+        "act": "approved",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"approved\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e59cdfa3dc5daf30a50e7ab6a933ad0fda43d5246510787b5dedd5fc12351984\"},\"signers_last_act\":\"4595c18197f9cff231e56893f628b5ef3650540f1f406e8ddbecb8f9dcde96bf\",\"plan\":\"ba1fe21e34a89bf958dcf10f8cec79d2d085f012f75e487e7db7a0f39a76a9e6\",\"links\":[\"57b7f342fd0463a824cb6d1a560240bd81feb5a0816ec89197f4f35971afeb03\",\"a02e3c35ac00c834539b80b0ff6de5c44f009c434546e37355299f68ab5c24da\"],\"outputs\":[],\"covers\":[\"status-read-from-events@febbd1c3e80e\"]}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK5Vvk1aTCR1ZI\na4iDWKVyFYFkkAhBsloMxhl20k4nIC51k12dJkghML9QUpuCBzawsW7b532lh9SXmL2jTh\n1gYBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a",
+        "act": "recorded",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"recorded\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"change\":{\"repository\":\"boom\",\"name\":\"contexts-own-paths\",\"version\":\"85f6b14b52b0\",\"base\":null,\"approval\":\"8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d\",\"unit\":\"contexts\",\"bolt\":\"b-12\",\"covers\":[\"status-read-from-events@febbd1c3e80e\"],\"files\":[{\"path\":\"design.md\",\"sha256\":\"b028e987aa0d80106622230c3a1753d576991d9a780f1a48608e5806d17fb384\"},{\"path\":\"proposal.md\",\"sha256\":\"fbc58dad96c218b7ce67391412c77ce8fafabf88f445ad0a480a86961363f147\"},{\"path\":\"specs/change-records/spec.md\",\"sha256\":\"2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27\"},{\"path\":\"tasks.md\",\"sha256\":\"adca78cba83e80f977ec64cc67819c50317df2f016520a3b7c9e6b6c847870a1\"}]},\"origin\":\"git:boom@9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d:openspec/changes/contexts-own-paths\"}",
+        "signature": null
+      },
+      {
+        "seq": 7,
+        "act_hash": "bc5dc034c834b6ea7ca7ce9c8bd759d3050bdd274a1d9f7b2345877e78e8dfa7",
+        "act": "sluice.landed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"sluice host deneb\"}},\"links\":[\"8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d\",\"07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a\"],\"content\":{\"bolt\":\"b-12\",\"revision\":\"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d\"}}",
+        "signature": null
+      }
+    ],
+    "links": [
+      {
+        "seq": 5,
+        "position": 0,
+        "target": "57b7f342fd0463a824cb6d1a560240bd81feb5a0816ec89197f4f35971afeb03"
+      },
+      {
+        "seq": 5,
+        "position": 1,
+        "target": "a02e3c35ac00c834539b80b0ff6de5c44f009c434546e37355299f68ab5c24da"
+      },
+      {
+        "seq": 6,
+        "position": 0,
+        "target": "8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d"
+      },
+      {
+        "seq": 7,
+        "position": 0,
+        "target": "8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d"
+      },
+      {
+        "seq": 7,
+        "position": 1,
+        "target": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a"
+      }
+    ],
+    "approvals": [
+      {
+        "act_hash": "8900f0902274f75cf62401d9e26e3cd6d97dcd4604e77506aa7e9cf3632c2b3d",
+        "seq": 5,
+        "plan": "ba1fe21e34a89bf958dcf10f8cec79d2d085f012f75e487e7db7a0f39a76a9e6",
+        "covers": "[\"status-read-from-events@febbd1c3e80e\"]"
+      }
+    ],
+    "changes": [
+      {
+        "act_hash": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a",
+        "seq": 6,
+        "repository": "boom",
+        "name": "contexts-own-paths",
+        "version": "85f6b14b52b0",
+        "base": null
+      }
+    ],
+    "change_files": [
+      {
+        "act_hash": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a",
+        "path": "design.md",
+        "sha256": "b028e987aa0d80106622230c3a1753d576991d9a780f1a48608e5806d17fb384"
+      },
+      {
+        "act_hash": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a",
+        "path": "proposal.md",
+        "sha256": "fbc58dad96c218b7ce67391412c77ce8fafabf88f445ad0a480a86961363f147"
+      },
+      {
+        "act_hash": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a",
+        "path": "specs/change-records/spec.md",
+        "sha256": "2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27"
+      },
+      {
+        "act_hash": "07b89c5bd9fbea172f862c4704b974ff98f7d1f9b9054e2f210eab7dfe992e1a",
+        "path": "tasks.md",
+        "sha256": "adca78cba83e80f977ec64cc67819c50317df2f016520a3b7c9e6b6c847870a1"
+      }
+    ],
+    "blobs": [],
+    "files": [
+      {
+        "fingerprint": "2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27",
+        "size": 22
+      },
+      {
+        "fingerprint": "adca78cba83e80f977ec64cc67819c50317df2f016520a3b7c9e6b6c847870a1",
+        "size": 19
+      },
+      {
+        "fingerprint": "b028e987aa0d80106622230c3a1753d576991d9a780f1a48608e5806d17fb384",
+        "size": 20
+      },
+      {
+        "fingerprint": "fbc58dad96c218b7ce67391412c77ce8fafabf88f445ad0a480a86961363f147",
+        "size": 34
+      }
+    ],
+    "book": [],
+    "search": [
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "version": "febbd1c3e80e",
+        "legacy": null,
+        "statement": "A record never holds its status.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "c7fd99b63a7baf3def671fb0e2a24a1d11703badd07ec698bb05b8f4b3cb5866",
+        "head": "c7fd99b63a7baf3def671fb0e2a24a1d11703badd07ec698bb05b8f4b3cb5866"
+      },
+      {
+        "number": 2,
+        "leaf": "de6bbf704a6cc80dc5a808eabd8829413ae8581683089665c24ed4b1731ca90e",
+        "head": "0901bf46f71a39aaa2b4570c358bc484a512d9ed3881086920091c27ee4a0699"
+      },
+      {
+        "number": 3,
+        "leaf": "79e0e377357a76fbe745dc70e41350c505b9a26c8eee684697ac123c2110909b",
+        "head": "39b1af0f39c91aa2aef6903df16709f25815d9645aeae39fc3e6600118a38f30"
+      },
+      {
+        "number": 4,
+        "leaf": "b89c3698aa58678669ca422ad3f345b73009203c91b891132af8f975d4db56e3",
+        "head": "e59cdfa3dc5daf30a50e7ab6a933ad0fda43d5246510787b5dedd5fc12351984"
+      },
+      {
+        "number": 5,
+        "leaf": "974c2057a1a4b9b978f344d1a079dd92168a1c29c3399b7ee3fc098abb418ae4",
+        "head": "cc09aa52326b1bba11ddba8ad6e5c84347824f740536f96791b053c31e16a516"
+      },
+      {
+        "number": 6,
+        "leaf": "e93b37f247e0cee8b34ca24a82346d04fd67302a8d708993b124d42c6b05568c",
+        "head": "3a3be906c4afee1b5ed2852a5ef5eef3c29c586cac51f5cac5fe9a2d8e5e6c42"
+      },
+      {
+        "number": 7,
+        "leaf": "97de426d51b207731eb44290ce6fcf8fd872ffdef99e0bf62fc8af6e443a8104",
+        "head": "69a96fb9e7e9bb1cff26e81c6617e90fd58f515da17bb876da58fbf75a9a9b58"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 0,
+        "hash": "97de426d51b207731eb44290ce6fcf8fd872ffdef99e0bf62fc8af6e443a8104"
+      },
+      {
+        "level": 1,
+        "hash": "a1da9d43d1a264cf7cfe5aa2c92be4526ae75bf76eba54d36d310a12cac211e3"
+      },
+      {
+        "level": 2,
+        "hash": "e59cdfa3dc5daf30a50e7ab6a933ad0fda43d5246510787b5dedd5fc12351984"
+      }
+    ]
+  },
+  "waiting": []
+}

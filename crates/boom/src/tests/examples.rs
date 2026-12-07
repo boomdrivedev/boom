@@ -354,6 +354,16 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "claims",
         description: "Persons and a repository registered; claims of each kind proposed, with their edges, a context that a version binds, a draft amended, a supersession and a revision; versions accepted one and several at a time, rejected together and withdrawn.",
         run: claims,
+    },
+    Scenario {
+        name: "narratives",
+        description: "A narrative that includes claims and names an image, a note on a paragraph and the version that answers it, the outline of the design book, and a narrative that includes a rejected version, whose batch Boom refuses.",
+        run: narratives,
+    },
+    Scenario {
+        name: "lineage",
+        description: "A plan's approval that links another tool's entry, a version of a change record that links the approval with its files, and another tool's entry that links both.",
+        run: lineage,
     }]
 }
 
@@ -791,4 +801,258 @@ fn a_row_that_boom_does_not_make() {
     assert!(found.contains("the table claims"), "{found}");
     assert!(found.contains(&format!("row {}", at + 1)), "{found}");
     assert!(found.contains(&changed), "{found}");
+}
+
+/// The example `narratives`: an agent proposes two invariants and the
+/// narrative `boom-end-to-end`, which includes them and names an image;
+/// ada notes a paragraph, and a new version answers the note; the outline
+/// of the design book holds the narrative; ada rejects an invariant that
+/// the narrative `pricing` includes. The narrative's batch waits, and the
+/// batch of `pricing`, which Boom refuses.
+fn narratives(place: &Place) -> &'static str {
+    let ada = place.made();
+    let status = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "status-read-from-events",
+            "A record never holds its status.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "persons-sign-their-acts",
+            "A person signs each act with a security key.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let folder = place.dir.path().join("narrative");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("parts.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><text>agent, person, store</text></svg>"#,
+    )
+    .unwrap();
+    let first = folder.join("boom-end-to-end.md");
+    std::fs::write(
+        &first,
+        "# Boom, end to end\n\nAn agent proposes and a person accepts.\n\n![The parts](parts.svg)\n\nA record never holds its status.\n",
+    )
+    .unwrap();
+    let first = super::support::path_arg(&first);
+    let v1 = version(&ran(
+        place,
+        &[
+            "propose",
+            "narrative",
+            "boom-end-to-end",
+            "Boom, end to end",
+            "--body",
+            &first,
+            "--includes",
+            "status-read-from-events",
+            "--includes",
+            "persons-sign-their-acts",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let note = place.noted(
+        &format!("boom-end-to-end@{v1}"),
+        2,
+        "Say who accepts, and with what.",
+    )["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let second = folder.join("boom-end-to-end-2.md");
+    std::fs::write(
+        &second,
+        "# Boom, end to end\n\nAn agent proposes, and a person accepts with a security key.\n\n![The parts](parts.svg)\n\nA record never holds its status.\n",
+    )
+    .unwrap();
+    let second = super::support::path_arg(&second);
+    let answer = format!("{note}=The paragraph names the person and the key.");
+    ran(
+        place,
+        &[
+            "propose",
+            "narrative",
+            "boom-end-to-end",
+            "Boom, end to end",
+            "--body",
+            &second,
+            "--amends",
+            &v1,
+            "--answers",
+            &answer,
+            "--includes",
+            "status-read-from-events",
+            "--includes",
+            "persons-sign-their-acts",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "outline",
+            "the-design-book",
+            "The design book",
+            "--view",
+            "book",
+            "--narrative",
+            "boom-end-to-end",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let prices = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "prices-are-final",
+            "A price never changes once it is shown.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("prices-are-final@{prices}"),
+            "--reason",
+            "Prices change with the currency.",
+            "--key",
+            &ada,
+        ],
+    );
+    place.narrative(
+        "pricing",
+        "How prices are shown",
+        "# Pricing\n\nA price is shown in its currency.\n",
+        &["--includes", &format!("prices-are-final@{prices}")],
+    );
+    assert!(!status.is_empty());
+    "ada"
+}
+
+/// The example `lineage`: ada accepts an invariant; another tool appends
+/// the end of an elaboration; ada approves a plan that links it and covers
+/// the invariant; an agent records a version of a change record that
+/// links the approval, with its files; and another tool appends its
+/// landing, linking the approval and the change record.
+fn lineage(place: &Place) -> &'static str {
+    let ada = place.made();
+    let status = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "status-read-from-events",
+            "A record never holds its status.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("status-read-from-events", &status, &ada);
+    let ended = ran(
+        place,
+        &[
+            "append",
+            "sounding.elaboration-ended",
+            "--provenance",
+            "sounding run-7",
+        ],
+    )["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let plan = place.file("plan.md", "# The plan\n\nOne unit: contexts.\n");
+    ran(
+        place,
+        &[
+            "approve",
+            &plan,
+            "--link",
+            &ended,
+            "--covers",
+            "status-read-from-events",
+            "--key",
+            &ada,
+        ],
+    );
+    let approval = place.log().last().unwrap()["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let root = place.dir.path().join("openspec/changes/contexts-own-paths");
+    std::fs::create_dir_all(root.join("specs/change-records")).unwrap();
+    std::fs::write(
+        root.join("proposal.md"),
+        "## Why\n\nA context owns its paths.\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("design.md"), "Contexts own paths.\n").unwrap();
+    std::fs::write(root.join("tasks.md"), "- [x] 1.1 Build it\n").unwrap();
+    std::fs::write(
+        root.join("specs/change-records/spec.md"),
+        "## ADDED Requirements\n",
+    )
+    .unwrap();
+    ran(
+        place,
+        &[
+            "record",
+            "change",
+            "boom:contexts-own-paths",
+            "--approval",
+            &approval,
+            "--unit",
+            "contexts",
+            "--bolt",
+            "b-12",
+            "--covers",
+            "status-read-from-events",
+            "--origin",
+            "git:boom@9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d:openspec/changes/contexts-own-paths",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let recorded = place.log().last().unwrap()["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let content = place.file(
+        "landed.json",
+        r#"{"bolt":"b-12","revision":"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d"}"#,
+    );
+    ran(
+        place,
+        &[
+            "append",
+            "sluice.landed",
+            "--link",
+            &approval,
+            "--link",
+            &recorded,
+            "--content",
+            &content,
+            "--provenance",
+            "sluice host deneb",
+        ],
+    );
+    "ada"
 }
