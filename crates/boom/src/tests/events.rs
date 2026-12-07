@@ -839,6 +839,102 @@ fn an_event_that_breaks_a_pattern_counts_for_nothing() {
     );
 }
 
+/// The maximum of each whole number of boom's store schema, 2^53 − 1, the
+/// largest integer that JavaScript holds exactly
+/// (the-spoken-store-schemas-give-each-integer-its-maximum-in-place).
+const LARGEST_WHOLE_NUMBER: u64 = 9_007_199_254_740_991;
+
+/// The place of each whole number in `value`, at `at`, and the maximum
+/// that it gives, where it gives one.
+fn whole_numbers(value: &Value, at: &str, found: &mut Vec<(String, Option<Value>)>) {
+    match value {
+        Value::Object(object) => {
+            let whole = match object.get("type") {
+                Some(Value::String(kind)) => kind == "integer",
+                Some(Value::Array(kinds)) => kinds.iter().any(|kind| kind == "integer"),
+                _ => false,
+            };
+            if whole {
+                found.push((at.to_owned(), object.get("maximum").cloned()));
+            }
+            for (key, inner) in object {
+                whole_numbers(inner, &format!("{at}/{key}"), found);
+            }
+        }
+        Value::Array(items) => {
+            for (index, inner) in items.iter().enumerate() {
+                whole_numbers(inner, &format!("{at}/{index}"), found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Each whole number of each file of `schema/v1/` gives the maximum
+/// 9007199254740991.
+#[test]
+fn each_whole_number_gives_its_maximum() {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(schema().join("v1")).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        if let Some(event) = name.strip_suffix(".schema.json") {
+            whole_numbers(&file(event), &format!("v1/{name}#"), &mut found);
+        }
+    }
+    assert!(!found.is_empty(), "schema/v1/ gives no whole number");
+    let wrong: Vec<String> = found
+        .iter()
+        .filter(|(_, maximum)| {
+            maximum.as_ref().and_then(Value::as_u64) != Some(LARGEST_WHOLE_NUMBER)
+        })
+        .map(|(at, maximum)| match maximum {
+            Some(maximum) => format!("{at} gives the maximum {maximum}"),
+            None => format!("{at} gives no maximum"),
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// An event that lists a file whose size is past the maximum of a whole
+/// number, committed by another program, counts for nothing where boom
+/// reads it, naming the place and the keyword `maximum`.
+#[test]
+fn a_whole_number_past_its_maximum_counts_for_nothing() {
+    let place = super::support::Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let withdrawal = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Withdrawn {
+            versions: vec![boom::entry::Named {
+                name: "money-has-currency".to_owned(),
+                version: version.clone(),
+            }],
+            reason: "a duplicate".to_owned(),
+        },
+    };
+    let mut args = boom::entry::Event::of(&withdrawal.signed_part(), None, &[]).args();
+    args["files"] = serde_json::json!([{
+        "fingerprint": boom::sha256_hex(MOCKUP),
+        "size": LARGEST_WHOLE_NUMBER + 1,
+    }]);
+    place
+        .opened()
+        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
+        .unwrap();
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "withdrawn");
+    assert_eq!(logged["counted"], false);
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains("/files/0/size fails `maximum`"), "{reason}");
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
 /// A generator of values from a seed, SplitMix64, so a property test
 /// writes the same entries at each run.
 struct Seeded(u64);

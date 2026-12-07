@@ -35,7 +35,9 @@ claims that hold.
   event's entry in a definition named for its event: `proposed_entry`
   for `v1.Proposed`. The cloud and the page read an entry with the
   schema alone. The signed part stays one string, since a signature
-  covers its bytes.
+  covers its bytes. Each whole number gives the maximum
+  9007199254740991, the largest integer that JavaScript holds exactly,
+  so the cloud and the page read each number as boom does.
 - **Example ledgers beside the schema.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
