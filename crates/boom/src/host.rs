@@ -3,7 +3,10 @@
 //! the one process of a host that leads boom's store for each drive that
 //! a command asks of it, each opened through `weir-resident`, and synced
 //! with the drive's object while a `host.toml` of the host names the
-//! drive.
+//! drive. For such a drive it sends each file that a commit's events
+//! list to the cloud before it commits them, and the files of each event
+//! that waits to push, until the cloud holds them
+//! (boom-host-sends-an-entrys-files-before-it-commits-and-again-while-its-event-waits).
 //!
 //! It listens on `host.sock` in the folder of boom's stores, and speaks
 //! JSON lines: a `hello` with boom's version first, then `read`, SQL that
@@ -15,15 +18,29 @@
 //! of its stores holds an event that waits to sync, on `end`, and when it
 //! is stopped, and it shuts each store before it exits.
 //!
+//! A send asks the cloud, on a sync token of the drive's store, for an
+//! upload of each file that boom host has not sent since it started,
+//! [`FILES_PER_ASK`] at a time, puts each file that the cloud does not
+//! hold with the bytes that `files.sqlite` keeps, and stops at the first
+//! failure. A commit's sends run within [`SEND_BOUND`], and a commit
+//! within [`SEND_AGAIN_AFTER`] of a failed send of its drive sends
+//! nothing, so a machine that cannot reach the cloud pays for one failed
+//! connection a minute. Where the cloud refuses the ask for the sync
+//! token, boom host asks the cloud nothing for that drive's sends for
+//! [`REFUSAL_HELD_FOR`]. A commit goes on where its files cannot be sent:
+//! the object then refuses the event's push, the event waits on this
+//! copy, and a later send lets it through
+//! (a-refused-push-waits-on-its-copy-and-is-shown).
+//!
 //! boom writes the socket, its start and its end here, until
 //! `weir-resident` gives a resident's socket, as flume and sluice will
 //! take it (one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -31,11 +48,16 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{read_attachment, HostKey, KeyError, KeyName, KeyStore, Words};
+use weir_attach::{
+    file_uploads, read_attachment, CallError, CallLabels, FileUpload, HostKey, KeyError, KeyName,
+    KeyStore, StoreFile, SyncToken, FILES_PER_ASK,
+};
+use weir_bounded::Halt;
 use weir_resident::store::{OpenStore, Opening};
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
 
 use crate::db::{Db, Row, SqlValue};
+use crate::files::Files;
 use crate::store::STORE;
 use crate::Failure;
 
@@ -59,6 +81,40 @@ const WAIT: Duration = Duration::from_secs(30);
 /// How often a command looks again at a `boom host` it waits for.
 const LOOK_AGAIN: Duration = Duration::from_millis(25);
 
+/// How long the sends of one commit may run before the commit goes on.
+pub const SEND_BOUND: Duration = Duration::from_secs(15);
+
+/// How long after a failed send of a drive boom host sends nothing for it.
+pub const SEND_AGAIN_AFTER: Duration = Duration::from_secs(60);
+
+/// How long boom host asks the cloud nothing for a drive's sends after the
+/// cloud refuses the ask for the sync token of the drive's store, whatever
+/// weir's revision does for the store's own sync.
+pub const REFUSAL_HELD_FOR: Duration = Duration::from_secs(60 * 60);
+
+/// The waits of boom host's sends, which [`Host::new`] sets to
+/// [`SEND_BOUND`], [`SEND_AGAIN_AFTER`] and [`REFUSAL_HELD_FOR`], and a
+/// test sets shorter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Waits {
+    /// How long the sends of one commit may run.
+    pub bound: Duration,
+    /// How long after a failed send of a drive its sends wait.
+    pub between: Duration,
+    /// How long a refused token holds the sends of its drive.
+    pub hold: Duration,
+}
+
+impl Default for Waits {
+    fn default() -> Waits {
+        Waits {
+            bound: SEND_BOUND,
+            between: SEND_AGAIN_AFTER,
+            hold: REFUSAL_HELD_FOR,
+        }
+    }
+}
+
 /// The version of boom that a `hello` names.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -74,10 +130,11 @@ const HOST_CALLS_WORD: &str = "boomdrive";
 /// cloud.
 const HOST_CALLS_SCHEME: &str = "BoomdriveHost";
 
-/// The words of the calls that the host signs to the cloud, by which a
+/// The labels of the calls that the host signs to the cloud, by which a
 /// store's sync asks the cloud for its tokens.
-pub fn host_calls() -> Words {
-    Words::new(HOST_CALLS_WORD, HOST_CALLS_SCHEME).expect("host calls version 1's words are words")
+pub fn host_calls() -> CallLabels {
+    CallLabels::new(HOST_CALLS_WORD, HOST_CALLS_SCHEME)
+        .expect("host calls version 1's labels are labels")
 }
 
 /// The host's credential store, reached at each ask for a token and at no
@@ -97,15 +154,15 @@ impl KeyStore for HostCredentials {
 /// Where the host's attachments lie, as sluice finds them: flume's
 /// accounts folder, each account's `host.toml` in a folder of its own
 /// (a-hosts-attachment-lies-in-flumes-configuration-folder), with the
-/// store of the host's key and the calls' words.
+/// store of the host's key and the calls' labels.
 #[derive(Clone)]
 pub struct Accounts {
     /// The accounts folder.
     pub folder: PathBuf,
     /// What keeps the host's key.
     pub keys: Arc<dyn KeyStore + Send + Sync>,
-    /// The words of the host's calls.
-    pub words: Words,
+    /// The labels of the host's calls.
+    pub labels: CallLabels,
 }
 
 impl Accounts {
@@ -115,7 +172,7 @@ impl Accounts {
         Accounts {
             folder: folder.to_path_buf(),
             keys: Arc::new(HostCredentials),
-            words: host_calls(),
+            labels: host_calls(),
         }
     }
 
@@ -144,7 +201,7 @@ impl Accounts {
     /// What attaches `drive`'s store, where a `host.toml` names it.
     fn attached(&self, drive: &str) -> Option<Attached> {
         let host_toml = self.naming(drive)?;
-        let tokens = AttachedTokens::new(&host_toml, self.keys.clone(), self.words.clone());
+        let tokens = AttachedTokens::new(&host_toml, self.keys.clone(), self.labels.clone());
         Some(Attached {
             host_toml,
             tokens: Arc::new(tokens),
@@ -172,11 +229,14 @@ pub enum Committed {
     Moved(u64),
 }
 
-/// boom's stores that `boom host` leads, by drive.
+/// boom's stores that `boom host` leads, by drive, and the sends of each
+/// drive whose store syncs with the cloud.
 pub struct Host {
     folder: PathBuf,
     accounts: Option<Accounts>,
     stores: HashMap<String, OpenStore>,
+    senders: HashMap<String, Arc<Sender>>,
+    waits: Waits,
     tasks: TaskTracker,
     stop: CancellationToken,
 }
@@ -194,9 +254,21 @@ impl Host {
             folder: folder.to_path_buf(),
             accounts,
             stores: HashMap::new(),
+            senders: HashMap::new(),
+            waits: Waits::default(),
             tasks: tasks.clone(),
             stop: stop.clone(),
         }
+    }
+
+    /// The waits of the host's sends.
+    pub fn waits(&self) -> Waits {
+        self.waits
+    }
+
+    /// Sets the waits of the host's sends to `waits`.
+    pub fn set_waits(&mut self, waits: Waits) {
+        self.waits = waits;
     }
 
     /// The store of `drive`, opened at its first ask and held while the
@@ -205,13 +277,21 @@ impl Host {
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
             let mut opening = Opening::new(&self.folder, STORE, drive, crate::ledger::schema());
-            opening.attached = self
+            let attached = self
                 .accounts
                 .as_ref()
                 .and_then(|accounts| accounts.attached(drive));
+            opening.attached = attached.clone();
             let open = weir_resident::store::open(opening, &self.tasks, self.stop.child_token())
                 .await
                 .map_err(|error| Failure::not_run(error.to_string()))?;
+            if let (Backend::Cloud { .. }, Some(attached)) = (open.backend(), attached) {
+                let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
+                self.senders.insert(
+                    drive.to_owned(),
+                    Arc::new(Sender::new(open.id(), attached, files)),
+                );
+            }
             self.stores.insert(drive.to_owned(), open);
         }
         Ok(&self.stores[drive])
@@ -270,7 +350,10 @@ impl Host {
     /// store where its last event is still `base`: the store moved
     /// otherwise, and nothing is committed. Refused, and nothing
     /// committed, where an event does not hold to its schema or lists a
-    /// file that this machine does not keep beside the store.
+    /// file that this machine does not keep beside the store. For a store
+    /// that syncs with the cloud, it first sends each file that the events
+    /// list and the host has not sent, so the store pushes each event
+    /// after its files.
     pub async fn commit(
         &mut self,
         drive: &str,
@@ -285,14 +368,8 @@ impl Host {
         if last != base {
             return Ok(Committed::Moved(last));
         }
-        let files =
-            crate::files::Files::at(&crate::store::Location::new(&self.folder, drive).store());
-        let listed: Vec<String> = events
-            .iter()
-            .filter_map(|(_, args)| args.get("files")?.as_array().cloned())
-            .flatten()
-            .filter_map(|file| file.get("fingerprint")?.as_str().map(str::to_owned))
-            .collect();
+        let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
+        let listed = listed_files(events.iter().map(|(_, args)| args));
         if let Some(fingerprint) = files.first_unkept(listed.iter().map(String::as_str))? {
             return Err(Failure::refused(format!(
                 "an event lists the file {fingerprint}, which this machine does not keep beside the store"
@@ -306,6 +383,22 @@ impl Host {
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))
             })
             .collect::<Result<Vec<_>, Failure>>()?;
+        if let Some(sender) = self.senders.get(drive).cloned() {
+            let unsent = sender.unsent(&listed);
+            if !unsent.is_empty() && sender.may_send(&self.waits) {
+                let bound = self.waits.bound;
+                let sent = tokio::time::timeout(bound, sender.send(&unsent, &Halt::default()))
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(weir_bounded::stopped(
+                            "the sends of a commit",
+                            "the cloud",
+                            bound,
+                        ))
+                    });
+                sender.ended(&sent);
+            }
+        }
         self.store(drive)
             .await?
             .commit(inputs)
@@ -315,6 +408,38 @@ impl Host {
         Ok(Committed::Committed(
             crate::store::head_entry(db.state_conn())?.0,
         ))
+    }
+
+    /// Starts a send of the files of the events that wait to push, for
+    /// each drive whose store syncs with the cloud, where an event lists a
+    /// file that the cloud has neither answered as held nor taken, the
+    /// drive's last failed send is at least the wait between sends old,
+    /// and no such send of the drive runs. Each runs on the host's tasks
+    /// under its stop, with no bound, and records how it ended.
+    pub fn send_waiting(&self) {
+        for (drive, sender) in &self.senders {
+            let Some(leader) = self.stores.get(drive).and_then(OpenStore::leader) else {
+                continue;
+            };
+            let listed = {
+                let state = leader.sync_state();
+                let state = state.borrow();
+                listed_files(state.pending.iter().map(|event| &event.args))
+            };
+            let unsent = sender.unsent(&listed);
+            if unsent.is_empty() || !sender.may_send(&self.waits) || !sender.begin() {
+                continue;
+            }
+            let (sender, stop) = (sender.clone(), self.stop.clone());
+            self.tasks.spawn(async move {
+                let halt = Halt::default();
+                let sent = tokio::select! {
+                    () = stop.cancelled() => None,
+                    sent = sender.send(&unsent, &halt) => Some(sent),
+                };
+                sender.finished(sent.as_ref());
+            });
+        }
     }
 
     /// Whether a store of the host holds an event that waits to sync with
@@ -333,6 +458,180 @@ impl Host {
         for (_, open) in self.stores.drain() {
             let _ = open.shut().await;
         }
+    }
+}
+
+/// What boom host holds for the sends of one drive whose store syncs with
+/// the cloud: the store's id, what attaches the host, the files beside the
+/// store, and what the sends keep while boom host runs.
+struct Sender {
+    store_id: String,
+    attached: Attached,
+    files: Files,
+    kept: Mutex<Kept>,
+}
+
+/// What the sends of one drive keep in memory while boom host runs.
+#[derive(Default)]
+struct Kept {
+    /// The sync token that the sends hold, which weir gives back until it
+    /// is due.
+    token: Option<SyncToken>,
+    /// Each file that the cloud answered as held or took from a put.
+    sent: HashSet<String>,
+    /// When the drive's last send failed, where it failed.
+    failed: Option<tokio::time::Instant>,
+    /// When the cloud last refused the ask for the sync token of the
+    /// drive's store.
+    refused: Option<tokio::time::Instant>,
+    /// Whether a send of the events that wait to push runs.
+    running: bool,
+}
+
+impl Sender {
+    fn new(store_id: &str, attached: Attached, files: Files) -> Sender {
+        Sender {
+            store_id: store_id.to_owned(),
+            attached,
+            files,
+            kept: Mutex::new(Kept::default()),
+        }
+    }
+
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the drive's sends may ask the cloud now: not within
+    /// `waits.between` of the last failed send, nor within `waits.hold` of
+    /// the cloud's refusal of the ask for a token.
+    fn may_send(&self, waits: &Waits) -> bool {
+        let kept = self.kept();
+        !kept
+            .failed
+            .is_some_and(|failed| failed.elapsed() < waits.between)
+            && !kept
+                .refused
+                .is_some_and(|refused| refused.elapsed() < waits.hold)
+    }
+
+    /// Records how a send of the drive ended: the time of a failure, and
+    /// none after a send that sent each of its files.
+    fn ended(&self, sent: &Result<(), String>) {
+        self.kept().failed = sent.as_ref().err().map(|_| tokio::time::Instant::now());
+    }
+
+    /// Marks a send of the events that wait to push as running: false
+    /// where one runs already.
+    fn begin(&self) -> bool {
+        let mut kept = self.kept();
+        !std::mem::replace(&mut kept.running, true)
+    }
+
+    /// Marks the send of the events that wait to push as ended, and
+    /// records how, where it was not stopped.
+    fn finished(&self, sent: Option<&Result<(), String>>) {
+        self.kept().running = false;
+        if let Some(sent) = sent {
+            self.ended(sent);
+        }
+    }
+
+    /// The files of `listed`, by their fingerprints, that the cloud has
+    /// neither answered as held nor taken, each once.
+    fn unsent(&self, listed: &[String]) -> Vec<String> {
+        let kept = self.kept();
+        let mut unsent: Vec<String> = Vec::new();
+        for fingerprint in listed {
+            if !kept.sent.contains(fingerprint) && !unsent.contains(fingerprint) {
+                unsent.push(fingerprint.clone());
+            }
+        }
+        unsent
+    }
+
+    /// Sends the files `fingerprints`: asks the cloud for their uploads,
+    /// [`FILES_PER_ASK`] at a time, and puts each that it does not hold.
+    /// Each file held or put is kept as sent as it comes, and the send
+    /// stops at the first failure, giving its words.
+    async fn send(&self, fingerprints: &[String], halt: &Halt) -> Result<(), String> {
+        let mut files = Vec::with_capacity(fingerprints.len());
+        for fingerprint in fingerprints {
+            let size = self
+                .files
+                .size(fingerprint)
+                .map_err(|failure| words(&failure))?
+                .ok_or_else(|| format!("the file {fingerprint} is not kept beside the store"))?;
+            files.push(StoreFile::new(fingerprint, size));
+        }
+        let token = self.token(halt).await?;
+        for ask in files.chunks(FILES_PER_ASK) {
+            let uploads = file_uploads(&self.attached.host_toml, &token, ask, halt)
+                .await
+                .map_err(|error| {
+                    // A token that the cloud refuses is dropped, so the
+                    // next send asks for a new one.
+                    if refused(&error) {
+                        self.kept().token = None;
+                    }
+                    error.to_string()
+                })?;
+            for upload in uploads.into_files() {
+                let fingerprint = upload.file().fingerprint().to_owned();
+                if let FileUpload::Upload(upload) = upload {
+                    let bytes = self
+                        .files
+                        .bytes(&fingerprint)
+                        .map_err(|failure| words(&failure))?
+                        .ok_or_else(|| {
+                            format!("the file {fingerprint} is not kept beside the store")
+                        })?;
+                    crate::send::put(&upload, bytes, halt).await?;
+                }
+                self.kept().sent.insert(fingerprint);
+            }
+        }
+        Ok(())
+    }
+
+    /// A sync token of the drive's store, the one the sends hold where it
+    /// is not due. Where the cloud refuses the ask, the refusal's time is
+    /// kept, which holds the drive's sends.
+    async fn token(&self, halt: &Halt) -> Result<SyncToken, String> {
+        let held = self.kept().token.clone();
+        let token = self
+            .attached
+            .tokens
+            .token(&self.store_id, held, halt)
+            .await
+            .map_err(|error| {
+                if refused(&error) {
+                    self.kept().refused = Some(tokio::time::Instant::now());
+                }
+                error.to_string()
+            })?;
+        self.kept().token = Some(token.clone());
+        Ok(token)
+    }
+}
+
+/// Whether the cloud refused the call that `error` ended.
+fn refused(error: &CallError) -> bool {
+    matches!(error.failure(), Some(weir_attach::Failure::Refused { .. }))
+}
+
+/// The fingerprints of the files that the events of `args` list.
+fn listed_files<'a>(args: impl Iterator<Item = &'a Value>) -> Vec<String> {
+    args.filter_map(|args| args.get("files")?.as_array())
+        .flatten()
+        .filter_map(|file| file.get("fingerprint")?.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The words of `failure`.
+fn words(failure: &Failure) -> String {
+    match failure {
+        Failure::Refused(why) | Failure::NotRun(why) => why.clone(),
     }
 }
 
@@ -388,7 +687,9 @@ type Asked = Arc<std::sync::Mutex<tokio::time::Instant>>;
 
 /// Serves `host` on `listener` until `stop` is cancelled, an `end` comes,
 /// or no ask has come for `idle` and none of its stores holds an event
-/// that waits to sync; then shuts each store.
+/// that waits to sync; then shuts each store. At each look it starts the
+/// sends of the files of the events that wait to push
+/// ([`Host::send_waiting`]).
 pub async fn serve(
     host: Host,
     listener: UnixListener,
@@ -422,6 +723,11 @@ pub async fn serve_while(
                 }
             }
             _ = look.tick() => {
+                // A commit holds the host while it sends: this look then
+                // starts no send.
+                if let Ok(host) = host.try_lock() {
+                    host.send_waiting();
+                }
                 let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
                 if since >= idle && !waits(&*host.lock().await) {
                     break;
@@ -539,6 +845,15 @@ async fn answer(host: &tokio::sync::Mutex<Host>, line: &str) -> (Value, bool) {
 /// it ends, attached through `accounts`. Not run where another `boom host`
 /// runs for the folder.
 pub fn run(folder: &Path, accounts: Option<Accounts>) -> Result<(), Failure> {
+    run_with_waits(folder, accounts, Waits::default())
+}
+
+/// `boom host` as [`run`] runs it, its sends waiting `waits`.
+pub fn run_with_waits(
+    folder: &Path,
+    accounts: Option<Accounts>,
+    waits: Waits,
+) -> Result<(), Failure> {
     let lock = lock(folder)?;
     let runtime = weir_resident::tasks::runtime(64)
         .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
@@ -551,7 +866,8 @@ pub fn run(folder: &Path, accounts: Option<Accounts>) -> Result<(), Failure> {
             stopping.cancel();
         });
         let listener = bind(folder)?;
-        let host = Host::new(folder, accounts, &tasks, &stop);
+        let mut host = Host::new(folder, accounts, &tasks, &stop);
+        host.set_waits(waits);
         let served = serve(host, listener, IDLE, stop.clone()).await;
         stop.cancel();
         tasks.close();
