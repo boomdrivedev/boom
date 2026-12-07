@@ -30,7 +30,7 @@ tasks:
   # (.moon/workspace.yml).
   test:
     script: 'cargo test -p boom'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
+    inputs: ['/crates/boom/**/*', '/schema/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No layer, never cached and never run in CI: it runs the tests named

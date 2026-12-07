@@ -1,0 +1,678 @@
+//! The example ledgers that boom publishes in `examples/` for each reader
+//! of its store (ledger-examples): each one a ledger's events in the order
+//! of its log, the rows of each table after them, and the batches that
+//! wait on a person. Each example's events are brought into a new store as
+//! the sync brings another copy's events, and the rows and batches that
+//! boom makes of them are compared with the example's
+//! (boom-publishes-example-ledgers-that-its-tests-replay).
+//!
+//! The writer, [`write_examples`], runs only by hand, where a person or an
+//! agent changes the examples:
+//! `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored`.
+//! It writes an example that has no file from its scenario, and for one
+//! whose file stands, it keeps the events and writes the rows and the
+//! batches again from the replay: events are appended and never changed
+//! (events-are-appended-never-changed).
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use livestore::{create_store, make_shutdown_deferred, InMemoryAdapter, StoreOptions};
+use livestore_sync::testing::{
+    ClientIdentity, EventFactory, MockSyncBackend, MockSyncBackendOptions, Sequence,
+};
+use livestore_sync::{OnSyncError, SyncOptions};
+use serde::ser::{Serialize, SerializeMap, Serializer};
+use serde_json::Value;
+
+use super::support::Place;
+
+/// The folder of the examples, `examples/` at the root of the repository,
+/// beside `schema/`.
+pub fn folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
+}
+
+/// Each example of `examples/`, by its name, read as JSON, in the order of
+/// their names.
+pub fn examples() -> Vec<(String, Value)> {
+    let mut found: Vec<(String, Value)> = std::fs::read_dir(folder())
+        .unwrap_or_else(|error| panic!("examples/ cannot be read: {error}"))
+        .map(|entry| {
+            let path = entry.unwrap().path();
+            let name = path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .trim_end_matches(".json")
+                .to_owned();
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} cannot be read: {error}", path.display()));
+            let value = serde_json::from_str(&text)
+                .unwrap_or_else(|error| panic!("{} is no JSON: {error}", path.display()));
+            (name, value)
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found
+}
+
+/// What boom makes of an example's events: the rows of each table, by the
+/// table's name, each row an object of its columns, and the batches that
+/// wait on a person, each judged as the accept of the example's
+/// `accepter`, in the JSON of `boom accept --waiting --json` with no
+/// command.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Made {
+    /// Each table's rows, in the order of its primary key.
+    pub tables: Vec<(String, Vec<Vec<(String, Value)>>)>,
+    /// The batches that wait, the oldest first.
+    pub waiting: Vec<Value>,
+}
+
+/// Each table's rows that `db` holds, as objects of their columns, and the
+/// batches that wait, judged as `accepter`'s accept.
+fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
+    let tables = boom::ledger::TABLES
+        .iter()
+        .map(|table| {
+            let columns: Vec<String> = table
+                .columns
+                .iter()
+                .map(|column| column.name.clone())
+                .collect();
+            let rows = boom::ledger::rows_of(db, &table.name)
+                .unwrap()
+                .into_iter()
+                .map(|row| {
+                    let Value::Array(values) = row else {
+                        panic!("a row of {} is no list", table.name)
+                    };
+                    columns.iter().cloned().zip(values).collect()
+                })
+                .collect();
+            (table.name.clone(), rows)
+        })
+        .collect();
+    let waiting = boom::batch::waiting(db, Some(accepter))
+        .unwrap()
+        .batches
+        .iter()
+        .map(boom::batch::Batch::json)
+        .collect();
+    Made { tables, waiting }
+}
+
+/// Brings `events`, each as a log holds it, into a new store as the sync
+/// brings another copy's events, each at its number with its parent, its
+/// client and its session, and gives what boom makes of them, the batches
+/// judged as `accepter`'s accept.
+pub fn replayed(events: &[Value], accepter: &str) -> Made {
+    let events: Vec<boom::ledger::Logged> = events
+        .iter()
+        .map(|event| {
+            serde_json::from_value(event.clone())
+                .unwrap_or_else(|error| panic!("an event is not as a log holds it: {error}"))
+        })
+        .collect();
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(synced(events, accepter.to_owned()))
+}
+
+async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
+    let backend = MockSyncBackend::new(MockSyncBackendOptions::default());
+    let adapter = InMemoryAdapter {
+        client_id: "examples-replay".to_owned(),
+        sync: Some(SyncOptions {
+            backend: Some(backend.constructor()),
+            on_sync_error: OnSyncError::Shutdown,
+            ..SyncOptions::default()
+        }),
+        ..InMemoryAdapter::default()
+    };
+    let mut options = StoreOptions::new(boom::ledger::schema(), adapter.build(), "boom_examples");
+    options.shutdown_deferred = Some(make_shutdown_deferred());
+    let store = create_store(options).await.unwrap();
+    let object: Vec<_> = events
+        .iter()
+        .map(|event| {
+            let parent = if event.parent == 0 {
+                Sequence::Root
+            } else {
+                Sequence::At(i64::try_from(event.parent).unwrap())
+            };
+            EventFactory::starting_at(
+                ClientIdentity::with_session(&event.client, &event.session),
+                i64::try_from(event.number).unwrap(),
+                parent,
+            )
+            .next(&event.name, event.args.clone())
+        })
+        .collect();
+    backend.advance(object).await;
+    backend.connect();
+    let count = |sql: &str| store.query_raw(sql, &[]).unwrap().len();
+    let mut waited = Duration::ZERO;
+    while count("SELECT number FROM tree") < events.len() {
+        assert!(
+            waited < Duration::from_secs(30),
+            "the store did not take the example's {} events",
+            events.len()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        waited += Duration::from_millis(10);
+    }
+    let made = store
+        .sqlite_db_wrapper()
+        .with_conn(|conn| made_of(conn, &accepter));
+    store.shutdown(None).await;
+    made
+}
+
+/// The first place where the example `name` differs from what boom makes
+/// of its events, naming the example, the table or `waiting`, and the
+/// first row that differs; none where they are the same, as JSON values.
+pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
+    let given = example["tables"].as_object().cloned().unwrap_or_default();
+    for (table, rows) in &made.tables {
+        let rows: Vec<Value> = rows
+            .iter()
+            .map(|row| Value::Object(row.iter().cloned().collect()))
+            .collect();
+        let Some(Value::Array(written)) = given.get(table) else {
+            return Some(format!(
+                "the example {name} does not name the table {table}"
+            ));
+        };
+        if let Some(found) = first_difference(written, &rows) {
+            return Some(format!("the example {name}, the table {table}: {found}"));
+        }
+    }
+    for table in given.keys() {
+        if !made.tables.iter().any(|(known, _)| known == table) {
+            return Some(format!(
+                "the example {name} names the table {table}, which boom's store does not hold"
+            ));
+        }
+    }
+    let written = example["waiting"].as_array().cloned().unwrap_or_default();
+    first_difference(&written, &made.waiting)
+        .map(|found| format!("the example {name}, waiting: {found}"))
+}
+
+/// The first row at which `written` and `made` differ, in words.
+fn first_difference(written: &[Value], made: &[Value]) -> Option<String> {
+    for at in 0..written.len().max(made.len()) {
+        match (written.get(at), made.get(at)) {
+            (Some(written), Some(made)) if written == made => {}
+            (Some(written), Some(made)) => {
+                return Some(format!(
+                    "row {} is {written} in the example, and boom makes {made}",
+                    at + 1
+                ))
+            }
+            (Some(written), None) => {
+                return Some(format!(
+                    "row {} is {written} in the example, and boom makes no such row",
+                    at + 1
+                ))
+            }
+            (None, Some(made)) => {
+                return Some(format!(
+                    "boom makes row {}, {made}, which the example does not give",
+                    at + 1
+                ))
+            }
+            (None, None) => {}
+        }
+    }
+    None
+}
+
+/// ledger-examples, "An example replayed": the rows of each of the store's
+/// tables, after each example's events are brought into a new store as the
+/// sync brings them, are the example's rows of that table.
+#[test]
+fn an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let only_tables = Made {
+            tables: made.tables,
+            waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
+        };
+        differences.extend(difference(name, example, &only_tables));
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// ledger-examples, "The batches of an example replayed": the batches that
+/// wait on a person after each example's events, each judged as the accept
+/// of the example's `accepter`, are the example's `waiting`, in its order.
+#[test]
+fn the_batches_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let written = example["waiting"].as_array().cloned().unwrap_or_default();
+        differences.extend(
+            first_difference(&written, &made.waiting)
+                .map(|found| format!("the example {name}, waiting: {found}")),
+        );
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// An example as its file holds it: its description, its accepter, its
+/// events, its tables, each row's columns in the table's order, and its
+/// batches.
+struct File<'a> {
+    description: &'a str,
+    accepter: &'a str,
+    events: &'a [Value],
+    made: &'a Made,
+}
+
+/// A row, its columns in the table's order.
+struct Row<'a>(&'a [(String, Value)]);
+
+impl Serialize for Row<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (column, value) in self.0 {
+            map.serialize_entry(column, value)?;
+        }
+        map.end()
+    }
+}
+
+/// The tables, each by its name in the store's order.
+struct Tables<'a>(&'a [(String, Vec<Vec<(String, Value)>>)]);
+
+impl Serialize for Tables<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (table, rows) in self.0 {
+            let rows: Vec<Row<'_>> = rows.iter().map(|row| Row(row)).collect();
+            map.serialize_entry(table, &rows)?;
+        }
+        map.end()
+    }
+}
+
+/// An event as a log holds it, its fields in the order of
+/// [`boom::ledger::Logged`].
+struct Logged<'a>(&'a Value);
+
+impl Serialize for Logged<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let fields = ["number", "parent", "name", "client", "session", "args"];
+        let mut map = serializer.serialize_map(Some(fields.len()))?;
+        for field in fields {
+            map.serialize_entry(field, &self.0[field])?;
+        }
+        map.end()
+    }
+}
+
+impl Serialize for File<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
+        let mut map = serializer.serialize_map(Some(5))?;
+        map.serialize_entry("description", self.description)?;
+        map.serialize_entry("accepter", self.accepter)?;
+        map.serialize_entry("events", &events)?;
+        map.serialize_entry("tables", &Tables(&self.made.tables))?;
+        map.serialize_entry("waiting", &self.made.waiting)?;
+        map.end()
+    }
+}
+
+/// An example's scenario: its name, its description, and what it does in
+/// a new place, giving the person whose accept its batches are judged as.
+pub struct Scenario {
+    /// The example's name, kebab case.
+    pub name: &'static str,
+    /// The example in one sentence.
+    pub description: &'static str,
+    /// Runs the scenario in `place`, giving the accepter's name.
+    pub run: fn(&Place) -> &'static str,
+}
+
+/// Each example's scenario.
+pub fn scenarios() -> Vec<Scenario> {
+    vec![Scenario {
+        name: "claims",
+        description: "Persons and a repository registered; claims of each kind proposed, with their edges, a context that a version binds, a draft amended, a supersession and a revision; versions accepted one and several at a time, rejected together and withdrawn.",
+        run: claims,
+    }]
+}
+
+/// Writes each example of [`scenarios`]: one with no file from its
+/// scenario, in a new place, and one whose file stands with its events as
+/// written and its tables and batches made again from the replay.
+#[test]
+#[ignore = "writes examples/: run it by hand where the examples change"]
+fn write_examples() {
+    std::fs::create_dir_all(folder()).unwrap();
+    for scenario in scenarios() {
+        let path = folder().join(format!("{}.json", scenario.name));
+        let (description, accepter, events) = if path.exists() {
+            let example: Value =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            (
+                example["description"].as_str().unwrap().to_owned(),
+                example["accepter"].as_str().unwrap().to_owned(),
+                example["events"].as_array().unwrap().clone(),
+            )
+        } else {
+            let place = Place::new();
+            let accepter = (scenario.run)(&place);
+            let logged = place.opened().events().unwrap();
+            let events: Vec<Value> = logged
+                .iter()
+                .map(|event| serde_json::to_value(event).unwrap())
+                .collect();
+            // The place's own tables are what the replay makes.
+            let own = place.opened().read(|db| Ok(made_of(db, accepter))).unwrap();
+            let made = replayed(&events, accepter);
+            assert_eq!(
+                own, made,
+                "the place's tables are not what the replay of {} makes",
+                scenario.name
+            );
+            (scenario.description.to_owned(), accepter.to_owned(), events)
+        };
+        let made = replayed(&events, &accepter);
+        let file = File {
+            description: &description,
+            accepter: &accepter,
+            events: &events,
+            made: &made,
+        };
+        let mut text = serde_json::to_string_pretty(&file).unwrap();
+        text.push('\n');
+        std::fs::write(&path, text).unwrap();
+    }
+}
+
+/// A body of Markdown for an example's version.
+fn body(place: &Place, name: &str, text: &str) -> String {
+    place.file(name, text)
+}
+
+/// The version that a `boom propose --json` gives.
+fn version(answer: &Value) -> String {
+    answer["version"].as_str().unwrap().to_owned()
+}
+
+/// Runs `args` with `--json`, asserting that it answers.
+fn ran(place: &Place, args: &[&str]) -> Value {
+    place.json(args)
+}
+
+/// The example `claims`: ada makes the store, registers bo and the
+/// repository `shop`; an agent proposes claims of each kind with their
+/// edges, a context that a version binds, a draft and its amendment, a
+/// supersession and a revision; ada accepts one version and then several,
+/// bo rejects two, and the agent withdraws one. A ruling and a revision
+/// wait.
+fn claims(place: &Place) -> &'static str {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    place.repo_added(&ada, "shop", "https://github.com/example/shop");
+    let cents_body = body(
+        place,
+        "amounts-in-cents.md",
+        "# Amounts in cents\n\nAn amount is an integer number of cents, never a float.\n",
+    );
+    let cents = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "amounts-in-cents",
+            "Every amount is kept in cents.",
+            "--body",
+            &cents_body,
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let fits = version(&ran(
+        place,
+        &[
+            "propose",
+            "assumption",
+            "cents-fit-in-64-bits",
+            "No amount exceeds 2^63 cents.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let decision_body = body(
+        place,
+        "money-is-an-integer.md",
+        "## Context\n\nFloats round.\n\n## Decision\n\nMoney is an integer of cents.\n",
+    );
+    let origin = body(
+        place,
+        "money-notes.md",
+        "Notes from the session on money.\n",
+    );
+    let decision = version(&ran(
+        place,
+        &[
+            "propose",
+            "decision",
+            "money-is-an-integer",
+            "Money is an integer number of cents.",
+            "--body",
+            &decision_body,
+            "--source",
+            "amounts-in-cents",
+            "--changes",
+            "cents-fit-in-64-bits",
+            "--origin",
+            &origin,
+            "--origin",
+            "git:shop@9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d:docs/money.md",
+            "--origin",
+            "elaboration:shop/money",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let term = version(&ran(
+        place,
+        &[
+            "propose",
+            "term",
+            "amount",
+            "An amount is a number of cents and its currency.",
+            "--replaces",
+            "sum",
+            "--replaces",
+            "total",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let billing = version(&ran(
+        place,
+        &[
+            "propose",
+            "context",
+            "billing",
+            "Billing issues the invoices.",
+            "--path",
+            "shop:src/billing/**",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let immutable = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "invoices-never-change",
+            "An invoice never changes once it is issued.",
+            "--context",
+            "billing",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let draft = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "refunds-name-their-payment",
+            "A refund names its payment.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let refunds = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "refunds-name-their-payment",
+            "Each refund names the payment that it returns.",
+            "--amends",
+            &draft,
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let tax = version(&ran(
+        place,
+        &[
+            "propose",
+            "assumption",
+            "prices-include-tax",
+            "Every price includes its tax.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let discounts = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "discounts-are-percentages",
+            "A discount is a percentage of its price.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    // ada accepts one version, and then several in one act.
+    place.accepted("amounts-in-cents", &cents, &ada);
+    ran(
+        place,
+        &[
+            "accept",
+            &format!("cents-fit-in-64-bits@{fits}"),
+            &format!("money-is-an-integer@{decision}"),
+            &format!("amount@{term}"),
+            &format!("billing@{billing}"),
+            &format!("refunds-name-their-payment@{refunds}"),
+            "--key",
+            &ada,
+        ],
+    );
+    // bo rejects two versions in one act, and the agent withdraws one.
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("invoices-never-change@{immutable}"),
+            &format!("prices-include-tax@{tax}"),
+            "--reason",
+            "Billing decides these.",
+            "--key",
+            &bo,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "withdraw",
+            &format!("discounts-are-percentages@{discounts}"),
+            "--reason",
+            "A duplicate of a rule of billing.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    // A supersession and a revision wait on a person.
+    ran(
+        place,
+        &[
+            "supersede",
+            "cents-fit-in-64-bits",
+            "amounts-fit-in-128-bits",
+            "No amount exceeds 2^127 cents.",
+            "--reason",
+            "Amounts in some currencies grow larger.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "money-names-its-currency",
+            "Every amount names its currency.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "amounts-in-cents",
+            "Every amount is kept in cents of its currency.",
+            "--amends",
+            &cents,
+            "--cause",
+            "money-names-its-currency",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    "ada"
+}
