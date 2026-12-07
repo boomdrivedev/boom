@@ -1,7 +1,6 @@
-//! Two runs of the binary that write one store at one time: each one
-//! lands, one after the other, each with the store alone (record-store,
-//! "Two writes begun at once both land"). The other tests of the store
-//! run in the crate, in src/tests/store.rs.
+//! Two runs of the binary that write one store at one time both land, one
+//! after the other, each with the store alone. The other tests of the
+//! store run in the crate, in src/tests/store.rs.
 
 use super::support;
 
@@ -57,9 +56,9 @@ fn two_proposals_at_once_both_land() {
     }
 }
 
-/// boom-host, "A write to a drive of the cloud": boom starts `boom host`
-/// as its own process, the program it runs as, which answers on the
-/// folder's socket until it is asked to end.
+/// A write to a drive of the cloud: boom starts `boom host` as its own
+/// process, the program it runs as, which answers on the folder's socket
+/// until it is asked to end.
 #[test]
 fn boom_host_started_as_its_own_process() {
     let _slot = super::slot();

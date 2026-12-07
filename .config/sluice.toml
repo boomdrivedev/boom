@@ -6,8 +6,7 @@
 # boomdrive kit. The user, 2026-12-03, through afterthought-design and
 # boomdrive-design: "We still want Crew, Flume, and Sluice running but we
 # do not want the slow tests running anywhere." The layer's tag,
-# check-fast, stays on its tasks for agents and people to run by hand
-# (.moon/workspace.yml).
+# check-fast, stays on its tasks for agents and people to run by hand.
 # Every merge into a bolt is gated on main's checks too; crew makes
 # each bolt on GitHub with `sluice branch create`, and it lands into
 # main by sluice.

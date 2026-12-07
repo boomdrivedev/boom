@@ -1,6 +1,5 @@
 //! The design book, search and what waits on a person, each a table of
-//! the store (record-store, "The design book, search and what waits are
-//! tables"), each held to what a replay of the whole log computes.
+//! the store, each held to what a replay of the whole log computes.
 
 use super::support;
 

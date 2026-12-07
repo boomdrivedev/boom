@@ -1,8 +1,8 @@
 //! `boom page` through the binary: its line, the page at the URL that
 //! the line gives, and the script whose length the response gives; and
-//! the page script in a browser, which the pinned Playwright drives
-//! (narrative-page). The other tests of the page run in the crate, each
-//! request sent to the server's answer, in src/tests/page.rs.
+//! the page script in a browser, which the pinned Playwright drives. The
+//! other tests of the page run in the crate, each request sent to the
+//! server's answer, in src/tests/page.rs.
 
 use super::support;
 
@@ -104,10 +104,11 @@ fn served(place: &Place, args: &[&str]) -> (Ends, u16, String) {
     (ends, port, line)
 }
 
-/// The scenarios of narrative-page that a browser proves: `boom page`
-/// through the binary, on the book that [`figures_book`] makes, and
-/// `crates/boom/tests/browser/figures.spec.cjs`, each scenario a test
-/// named by it, run by the Playwright of devenv.nix in its Chromium. It
+/// What boom's page script does in a browser, the viewer of the figures
+/// and the keys of the page: `boom page` through the binary, on the book
+/// that [`figures_book`] makes, and
+/// `crates/boom/tests/browser/figures.spec.cjs`, each case a test of its
+/// own, run by the Playwright of devenv.nix in its Chromium. It
 /// fails with Playwright's output where Playwright fails or is missing,
 /// and it never skips.
 #[test]

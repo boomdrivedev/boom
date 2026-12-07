@@ -1,5 +1,5 @@
-//! boom's store schema and its events (ledger-events): the Rust that weir
-//! writes from `schema/`, and each event's examples read through it.
+//! boom's store schema and its events: the Rust that weir writes from
+//! `schema/`, and each event's examples read through it.
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ fn events() -> PathBuf {
 
 /// The Rust in the tree is what `weir schema gen schema --rust
 /// crates/boom/src/events` writes, at the revision of weir that boom's
-/// workspace names (ledger-events, "The Rust held to the schema").
+/// workspace names.
 #[test]
 fn the_generated_rust_is_what_weir_writes() {
     let events = events();
@@ -96,8 +96,7 @@ fn reads_and_writes_back<T: Event>(event: &str) -> Vec<Value> {
 
 /// Each event of version 1 is one of an act, each of its examples reads
 /// through its Rust and writes back as it was, and each names the
-/// permission `boomdrive.host.report` (ledger-events, "The schema read by
-/// weir").
+/// permission `boomdrive.host.report`.
 #[test]
 fn each_example_reads_and_writes_back() {
     let mut files: Vec<String> = std::fs::read_dir(schema().join("v1"))
@@ -164,11 +163,10 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
         .collect()
 }
 
-/// ledger-events, "The schema read by weir": weir's reader takes the
-/// schema with no finding, one event for each act, each with the
-/// permission `boomdrive.host.report`; and ledger-events, "The definition
-/// of a proposal's entry": `shared.schema.json` defines `proposed_entry`,
-/// and the description of `v1/Proposed.schema.json` names it.
+/// weir's reader takes the schema with no finding, one event for each
+/// act, each with the permission `boomdrive.host.report`;
+/// `shared.schema.json` defines `proposed_entry`, and the description of
+/// `v1/Proposed.schema.json` names it.
 #[test]
 fn the_schema_read_by_weir() {
     let shared = file("shared");
@@ -221,9 +219,8 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// ledger-events, "A definition for each event": each of the ten events'
-/// files names in its description the definition named for its event, and
-/// `shared.schema.json` defines each of the ten.
+/// Each of the ten events' files names in its description the definition
+/// named for its event, and `shared.schema.json` defines each of the ten.
 #[test]
 fn a_definition_for_each_event() {
     let shared = file("shared");
@@ -248,7 +245,7 @@ fn a_definition_for_each_event() {
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
-/// ledger-events, "A proposal's event".
+/// A proposal commits one event, `v1.Proposed`, whose entry counts.
 #[test]
 fn a_proposals_event() {
     let place = super::support::Place::new();
@@ -263,7 +260,8 @@ fn a_proposals_event() {
     assert_eq!(entry["counted"], true);
 }
 
-/// ledger-events, "An event that names another act".
+/// An event whose name is not its act's, a proposal under
+/// `v1.Accepted`, counts for nothing.
 #[test]
 fn an_event_that_names_another_act() {
     let place = super::support::Place::new();
@@ -279,7 +277,8 @@ fn an_event_that_names_another_act() {
     assert!(reason.contains("is not its act's"), "{reason}");
 }
 
-/// ledger-events, "The signed part read back byte for byte".
+/// The signed part reads back from the event byte for byte, and its
+/// signature verifies over it.
 #[test]
 fn the_signed_part_read_back_byte_for_byte() {
     let place = super::support::Place::new();
@@ -300,7 +299,9 @@ fn the_signed_part_read_back_byte_for_byte() {
     .unwrap();
 }
 
-/// ledger-events, "No place in the log".
+/// No event holds its place in the log: its signed part names no
+/// number, no entry before it and no leaf of the tree
+/// (a-link-is-the-hash-of-the-signed-part-it-names).
 #[test]
 fn no_place_in_the_log() {
     let place = super::support::Place::new();
@@ -338,9 +339,10 @@ fn no_place_in_the_log() {
     let (_, _, proposal) = &events[1];
     assert!(named(proposal).is_empty(), "{proposal}");
     // The person's accept names another event only by its `read_up_to`
-    // and its `signers_last_act` (a-signed-act-links-only-what-is-fixed-
-    // when-it-is-signed): the registration's act hash, never the act hash
-    // of the proposal before it.
+    // and its `signers_last_act`
+    // (a-signed-act-links-only-what-is-fixed-when-it-is-signed): the
+    // registration's act hash, never the act hash of the proposal before
+    // it.
     let (number, _, accept) = &events[2];
     assert_eq!(log[2]["act"], "accepted");
     let signed: Value = serde_json::from_str(accept["signed"].as_str().unwrap()).unwrap();
@@ -353,7 +355,8 @@ fn no_place_in_the_log() {
         .contains(log[1]["act_hash"].as_str().unwrap()));
 }
 
-/// ledger-events, "One body, two versions".
+/// One body, two versions: the event of the first version carries the
+/// body, and the event of the second carries nothing.
 #[test]
 fn one_body_two_versions_one_blob_carried() {
     let place = super::support::Place::new();
@@ -381,7 +384,8 @@ fn one_body_two_versions_one_blob_carried() {
     );
 }
 
-/// ledger-events, "A blob that does not hash".
+/// A blob whose bytes do not hash to its fingerprint: the entry counts
+/// for nothing, and its reason names the fingerprint.
 #[test]
 fn a_blob_that_does_not_hash() {
     let place = super::support::Place::new();
@@ -430,9 +434,8 @@ fn a_blob_that_does_not_hash() {
     );
 }
 
-/// ledger-events, "An event that carries more than its bodies counts for
-/// nothing": an entry that names a body that neither its event nor an
-/// event before it carries counts for nothing.
+/// An entry that names a body that neither its event nor an event
+/// before it carries counts for nothing.
 #[test]
 fn a_blob_that_no_event_carries() {
     let place = super::support::Place::new();
@@ -519,7 +522,8 @@ fn refused_with(place: &super::support::Place) -> String {
     logged["reason"].as_str().unwrap().to_owned()
 }
 
-/// ledger-events, "A file listed and not carried".
+/// A proposal's event carries its body and lists the file of its
+/// origin, by its fingerprint and size, without carrying it.
 #[test]
 fn a_file_listed_and_not_carried() {
     let place = super::support::Place::new();
@@ -560,7 +564,8 @@ fn a_file_listed_and_not_carried() {
     );
 }
 
-/// ledger-events, "A file kept beside the store".
+/// The file of an origin is kept in `files.sqlite` beside the store, and
+/// `boom show --artifact` writes it back.
 #[test]
 fn a_file_kept_beside_the_store() {
     let place = super::support::Place::new();
@@ -592,7 +597,8 @@ fn a_file_kept_beside_the_store() {
     assert_eq!(outcome.stdout.as_bytes(), MOCKUP);
 }
 
-/// ledger-events, "A file that the event leaves out".
+/// An entry that names a file that its event does not list, and no
+/// event before it names, counts for nothing.
 #[test]
 fn a_file_that_the_event_leaves_out() {
     let place = super::support::Place::new();
@@ -609,7 +615,8 @@ fn a_file_that_the_event_leaves_out() {
     );
 }
 
-/// ledger-events, "A file that the entry does not name".
+/// An event that lists a file that its entry does not name counts for
+/// nothing.
 #[test]
 fn a_file_that_the_entry_does_not_name() {
     let place = super::support::Place::new();
@@ -629,7 +636,8 @@ fn a_file_that_the_entry_does_not_name() {
     );
 }
 
-/// ledger-events, "A file carried as a blob".
+/// An event that carries a file as a blob, where only the body of its
+/// version may go, counts for nothing.
 #[test]
 fn a_file_carried_as_a_blob() {
     let place = super::support::Place::new();
@@ -652,7 +660,7 @@ fn a_file_carried_as_a_blob() {
     );
 }
 
-/// ledger-events, "A body larger than 256 KiB in an event".
+/// An event that carries a body larger than 256 KiB counts for nothing.
 #[test]
 fn a_body_larger_than_256_kib_in_an_event() {
     let place = super::support::Place::new();
@@ -682,7 +690,9 @@ fn older(event: boom::entry::Event) -> boom::entry::Event {
     }
 }
 
-/// ledger-events, "An older boom's event with a file".
+/// An older boom's event, which lists no files and carries the file of
+/// its origin as a blob, counts, and `boom show --artifact` writes the
+/// file from its blob.
 #[test]
 fn an_older_booms_event_with_a_file() {
     let place = super::support::Place::new();
@@ -705,7 +715,8 @@ fn an_older_booms_event_with_a_file() {
     assert_eq!(outcome.stdout.as_bytes(), MOCKUP);
 }
 
-/// ledger-events, "An older boom's event that leaves out a blob".
+/// An older boom's event that leaves out the blob of a file its entry
+/// names counts for nothing.
 #[test]
 fn an_older_booms_event_that_leaves_out_a_blob() {
     let place = super::support::Place::new();
@@ -727,7 +738,8 @@ fn an_older_booms_event_that_leaves_out_a_blob() {
     );
 }
 
-/// ledger-events, "An argument the schema does not hold".
+/// An event with an argument that its schema does not hold, committed
+/// by another program, counts for nothing.
 #[test]
 fn an_argument_the_schema_does_not_hold() {
     let place = super::support::Place::new();
@@ -777,9 +789,8 @@ pub(super) fn breaking_its_schema() -> boom::entry::Event {
     }
 }
 
-/// ledger-events, "Each event is checked against its schema": an event
-/// that does not hold to its schema is refused at a commit, saying where
-/// and by which keyword, and the store does not change.
+/// An event that does not hold to its schema is refused at a commit,
+/// saying where and by which keyword, and the store does not change.
 #[test]
 fn an_event_that_breaks_its_schema_is_refused_at_a_commit() {
     let place = super::support::Place::new();

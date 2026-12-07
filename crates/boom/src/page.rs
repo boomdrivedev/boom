@@ -1,7 +1,6 @@
 //! `boom page`: the page where a person reads a narrative with the claims
 //! that it includes, and writes a note on a paragraph, and the page of the
-//! design book, which links to the page of each narrative
-//! (narrative-page; views).
+//! design book, which links to the page of each narrative.
 //!
 //! Boom serves the page on `127.0.0.1`, each path under a token of 128
 //! random bits that only the line boom prints holds. Each response is
@@ -39,13 +38,12 @@ mod waiting;
 /// host, no script but the page's own origin's, which serves boom's page
 /// script and Mermaid's alone, the style the page holds, the images of
 /// the page's own origin, which serves a narrative's images alone, and
-/// forms sent to the page alone (narrative-page, "The page runs nothing
-/// from a body or another host").
+/// forms sent to the page alone: the page runs nothing from a body or
+/// another host.
 pub const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'";
 
 /// The policy of an image's response: an SVG opened alone in the browser
-/// runs no script and loads nothing (narrative-page, "boom serves an
-/// image under the token").
+/// runs no script and loads nothing.
 pub const IMAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 /// The referrer policy of each response and of each page: a request to
@@ -56,8 +54,8 @@ pub const IMAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; s
 pub const REFERRER_POLICY: &str = "same-origin";
 
 /// The version of Mermaid that boom holds: the package `mermaid` at this
-/// version gives `crates/boom/assets/mermaid/` (narrative-page, "boom
-/// serves Mermaid's script from itself").
+/// version gives `crates/boom/assets/mermaid/`, which boom serves from
+/// its binary.
 pub const MERMAID_VERSION: &str = "11.17.2";
 
 /// The SHA-256 of [`MERMAID_SCRIPT`], which a test holds it to.
@@ -70,8 +68,8 @@ pub const MERMAID_SCRIPT: &[u8] = include_bytes!("../assets/mermaid/mermaid.min.
 pub const MERMAID_LICENSE: &[u8] = include_bytes!("../assets/mermaid/LICENSE");
 
 /// boom's page script, `crates/boom/assets/page/page.js`: the viewer of
-/// a narrative's figures and mdBook's keys (narrative-page, "boom serves
-/// its page script from itself").
+/// a narrative's figures and mdBook's keys, which boom serves from its
+/// binary.
 pub const PAGE_SCRIPT: &[u8] = include_bytes!("../assets/page/page.js");
 
 /// The path of boom's page script under the token.
@@ -87,7 +85,7 @@ const IMAGE: &str = "<img";
 
 /// The control that shows a narrative's first figure, hidden until boom's
 /// page script shows it, so a reader with no script sees no control that
-/// does nothing (narrative-page, "The Figures control").
+/// does nothing.
 const FIGURES: &str = "<button type=\"button\" class=\"figures\" hidden>Figures</button>\n";
 
 /// The path of Mermaid's script under the token.
@@ -155,7 +153,7 @@ fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
 
 /// Writes a person's note on paragraph `paragraph` of `name@version`, the
 /// entry that `boom note` and the page append, signed by `signer`, the
-/// person's key, with the person present (narrative-notes).
+/// person's key, with the person present.
 #[allow(clippy::too_many_arguments)]
 pub fn write_note(
     store: &mut Store,
@@ -324,8 +322,7 @@ fn is_diagram(kind: &CodeBlockKind<'_>) -> bool {
 /// The HTML of Markdown events: each raw HTML as text, each image of
 /// `images` as `<img>` from `base`, each other image as its words, and
 /// each `mermaid` code block as [`DIAGRAM`] with its source as text, so a
-/// body loads nothing but its own images and runs nothing
-/// (narrative-page, "The page shows a narrative's image"). An image of
+/// body loads nothing but its own images and runs nothing. An image of
 /// `images` is one whose address is `blob:sha256-<hex>`, with `<hex>` in
 /// `images`.
 fn html_of(events: &[Event<'static>], images: &[String], base: &str) -> String {
@@ -439,21 +436,20 @@ pub const BOOK: View = View {
     path: "/",
 };
 
-/// The rules: each accepted invariant and assumption, by level
-/// (claims-view).
+/// The rules: each accepted invariant and assumption, by level.
 pub const RULES: View = View {
     words: "The rules",
     path: "/rules",
 };
 
-/// The decisions: each accepted decision, by level, in the order accepted
-/// (claims-view).
+/// The decisions: each accepted decision, by level, in the order
+/// accepted.
 pub const DECISIONS: View = View {
     words: "The decisions",
     path: "/decisions",
 };
 
-/// The terms: each accepted term, by repository (claims-view).
+/// The terms: each accepted term, by repository.
 pub const TERMS: View = View {
     words: "The terms",
     path: "/terms",
@@ -466,15 +462,14 @@ pub const CLAIMS: View = View {
 };
 
 /// What waits on the person: `<base>/waiting`, each batch with its one
-/// command (narrative-page, "The view \"Waiting on you\"").
+/// command.
 pub const WAITING: View = View {
     words: "Waiting on you",
     path: "/waiting",
 };
 
-/// Each view that boom serves, in the bar's order (narrative-page, "One
-/// shell for each view"; claims-view, "The views in the bar"). A later
-/// view adds itself here and its routes.
+/// Each view that boom serves, in the bar's order, each in the same
+/// shell. A later view adds itself here and its routes.
 pub const VIEWS: &[View] = &[WAITING, BOOK, RULES, DECISIONS, TERMS, CLAIMS];
 
 /// The number of batches that wait on a person, which the bar gives.
@@ -499,8 +494,7 @@ struct Shell<'a> {
     /// The number of batches that wait on a person.
     waiting: usize,
     /// Whether the page loads boom's page script: a narrative's page
-    /// alone does (narrative-page, "A narrative's page loads the page
-    /// script").
+    /// alone does (boom-pages-own-script-runs-on-a-narratives-page-alone).
     script: bool,
 }
 
@@ -508,8 +502,8 @@ struct Shell<'a> {
 /// form and the log's entry; the control that folds the sidebar and the
 /// sidebar, where the view gives one; `<main>`; Mermaid's license where
 /// `main` draws a diagram; boom's page script where the page loads it;
-/// and Mermaid's script where `main` draws a diagram (narrative-page, "One
-/// shell for each view").
+/// and Mermaid's script where `main` draws a diagram. Each view has this
+/// one shell.
 fn shell(page: &Shell<'_>, main: &str) -> String {
     let base = page.base;
     let diagram = main.contains(DIAGRAM);
@@ -742,8 +736,7 @@ fn binds(version: &Version) -> String {
 }
 
 /// The page of the version `version` of the narrative `name`, or of its
-/// newest where none is given, from the views on `conn`
-/// (narrative-page, "What the page gives").
+/// newest where none is given, from the views on `conn`.
 pub fn narrative_page(
     conn: &dyn Db,
     name: &str,
@@ -929,8 +922,7 @@ pub fn narrative_page(
     if shown.status == judge::Status::Proposed {
         // What its accept takes: the narrative and each proposed version
         // it includes, or the closed versions that refuse it
-        // (narrative-page, "A narrative's page lists what its accept
-        // takes").
+        // (the-accept-of-a-narrative-accepts-the-claims-it-includes).
         let takes = crate::batch::of_narrative(&state, name, shown);
         // The judge's own check, as the accept of the person would be
         // judged: the page gives only a command that the accept takes.
@@ -985,8 +977,7 @@ pub fn narrative_page(
 
 /// The links of a narrative that the design book gives: to the book, and
 /// to the narratives before it and after it in the book's order; nothing
-/// for a narrative that the book does not give (narrative-page, "A
-/// narrative's place in the book").
+/// for a narrative that the book does not give.
 fn neighbors(book: &Book, name: &str, base: &str) -> String {
     let order = book.order();
     let Some(at) = order.iter().position(|entry| entry.narrative == name) else {
@@ -1038,8 +1029,7 @@ fn book_of(conn: &dyn Db, outline: Option<&str>) -> Result<(State, Book), Failur
 /// a chapter for each repository and a section for each of its
 /// contexts. Each narrative is a link to its page with its title, in the
 /// book's order; `current` has `aria-current="page"`, and each narrative
-/// that the outline does not hold is marked (narrative-page, "The book's
-/// contents in the sidebar", "The sidebar marks the page's narrative").
+/// that the outline does not hold is marked.
 fn book_side(book: &Book, base: &str, home: &str, current: Option<&str>) -> String {
     let entries = |html: &mut String, entries: &[crate::view::Entry], class: &str| {
         if entries.is_empty() {
@@ -1132,8 +1122,7 @@ fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<String, Failure
 /// The box of an included claim: its kind, `<name>@<version>` as a link
 /// to its page in the claims view at the version meant, its status, its
 /// statement and its body, marked out of date where another version of
-/// it is accepted (narrative-page, "An included claim links to the
-/// claims view").
+/// it is accepted.
 fn claim_box(
     conn: &dyn Db,
     base: &str,
@@ -1257,7 +1246,7 @@ fn entries_html(entries: &[crate::view::Entry], base: &str) -> String {
 /// The page of the design book, computed from the outline `outline`, or
 /// from the outline of the view `book` where none is named: the outline's
 /// head, each part, chapter and section as a heading, and each narrative
-/// as a link to its page (narrative-page, "The design book on the page").
+/// as a link to its page.
 pub fn book_page(
     conn: &dyn Db,
     outline: Option<&str>,
@@ -1331,8 +1320,7 @@ pub fn book_page(
 /// paragraphs, at the version that the book gives, hold each word, each
 /// linked to its first paragraph that holds them all; then each other
 /// claim that `boom search --all` gives, each linked to its page in the
-/// claims view (narrative-page, "A search from the page", "A narrative
-/// found links to its paragraph").
+/// claims view.
 pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<String, Failure> {
     let (state, book) = book_of(conn, None)?;
     let (entry, _) = store::head_entry(conn)?;
@@ -1870,8 +1858,7 @@ impl Server {
 
     /// The image whose SHA-256 is `hex`, where a version of a narrative
     /// names it in its images and its bytes are an image of 1 MiB or less:
-    /// 404 otherwise (narrative-page, "boom serves an image under the
-    /// token").
+    /// 404 otherwise.
     fn image(&self, hex: &str) -> Reply {
         let address = format!("{}{hex}", crate::image::BLOB);
         let Some(hex) = crate::image::blob_of(&address) else {
@@ -1889,8 +1876,7 @@ impl Server {
                     .is_some())
             })?;
             // The image that this machine keeps, beside the store or in an
-            // older boom's event (narrative-page, "boom serves an image
-            // under the token").
+            // older boom's event.
             if !named || !store.keeps_file(hex)? {
                 return Ok(None);
             }
@@ -1939,8 +1925,7 @@ impl Server {
                 "boom knows no person of this page: start it with --person <name>",
             );
         };
-        // The key of Boom's settings signs the note, the person present
-        // (narrative-page, "A note written on the page").
+        // The key of Boom's settings signs the note, the person present.
         let key = match settings::key(&self.env) {
             Ok(Some(key)) => key,
             Ok(None) => return Reply::words(403, NO_KEY),
@@ -2027,7 +2012,7 @@ impl Idle {
 
 /// `boom page`: checks what it serves, binds `127.0.0.1`, prints its
 /// line, opens the URL unless asked not to, and serves until `idle`
-/// passes with no request (narrative-page).
+/// passes with no request.
 pub fn serve(path: &crate::store::Location, options: &Options, env: &Env) -> Result<(), Failure> {
     let page = Page::checked(path, options, env)?;
     let server = tiny_http::Server::http(("127.0.0.1", options.port)).map_err(|error| {
@@ -2147,7 +2132,8 @@ mod tests {
         assert_eq!(time_words(1_763_424_000), "2025-11-18 00:00 UTC");
     }
 
-    /// narrative-page, "The pinned script".
+    /// The Mermaid that boom holds is the version it names, byte for byte,
+    /// with its license.
     #[test]
     fn the_pinned_script() {
         use sha2::Digest as _;
@@ -2163,8 +2149,8 @@ mod tests {
         assert!(String::from_utf8_lossy(MERMAID_LICENSE).starts_with("The MIT License"));
     }
 
-    /// narrative-page, "boom page stops when no request comes": a
-    /// limit of one minute, on instants that the test sets.
+    /// boom page stops once no request comes for its limit: a limit of
+    /// one minute, on instants that the test sets.
     #[test]
     fn idle() {
         let start = Instant::now();

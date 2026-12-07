@@ -1,12 +1,10 @@
 //! The view "Waiting on you" of `boom page`: each batch that waits on a
 //! person, with its shape, its title, why it exists, its counts, what to
-//! read and its one command (narrative-page, "The view \"Waiting on
-//! you\""). Each command is the one the person runs: with no `--key`
-//! where Boom's settings hold their key. The person picks batches with
-//! a form that sends `GET` to the view, and the view gives the one
-//! command for those it picks (narrative-page, "The view \"Waiting on
-//! you\" gives the person's own command"). It is computed from the views
-//! at the log's last entry, for each request
+//! read and its one command. Each command is the one the person runs:
+//! with no `--key` where Boom's settings hold their key. The person
+//! picks batches with a form that sends `GET` to the view, and the view
+//! gives the one command for those it picks. It is computed from the
+//! views at the log's last entry, for each request
 //! (`views-computed-from-the-ledger`).
 
 use crate::db::Db;

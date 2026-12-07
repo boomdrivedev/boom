@@ -1,7 +1,7 @@
 //! A view: the outline of a view, a claim that a person accepts and that
 //! holds narratives in order, and the design book, whose parts come from
 //! the level that each narrative binds and whose order comes from the
-//! outline (views).
+//! outline.
 
 use super::support;
 
@@ -74,10 +74,10 @@ fn keys(list: &Value, key: &str) -> Vec<String> {
         .collect()
 }
 
-/// The store of "Three levels": `the-drives-log` binds the whole system,
-/// `boom-end-to-end` binds `boom`, `the-merge-queue` binds the context
-/// `sluice-host-process` of `sluice`, and the outline holds the three.
-/// It gives ada's key.
+/// A store with a narrative at each of the three levels:
+/// `the-drives-log` binds the whole system, `boom-end-to-end` binds
+/// `boom`, `the-merge-queue` binds the context `sluice-host-process` of
+/// `sluice`, and the outline holds the three. It gives ada's key.
 fn store_of_three_levels(place: &Place) -> String {
     let ada = place.made();
     narrative(place, LOG, &["--system"]);

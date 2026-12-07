@@ -1,7 +1,7 @@
-//! Contexts (context-claims): a context is a claim that owns path globs,
-//! each glob in one repository, `<repository>:<pattern>`. A claim binds
-//! a context, and `boom query --path` gives the claims for a file from
-//! the globs of the accepted contexts.
+//! Contexts: a context is a claim that owns path globs, each glob in one
+//! repository, `<repository>:<pattern>`. A claim binds a context, and
+//! `boom query --path` gives the claims for a file from the globs of the
+//! accepted contexts.
 //!
 //! A pattern has the form that the `paths:` line of a Claude Code rules
 //! file reads. `globset` compiles it with `literal_separator`, so `*`
@@ -121,7 +121,7 @@ pub fn falls_in(conn: &dyn Db, repository: &str, path: &str) -> Result<Vec<Strin
 /// The contexts that the file `path` of `repository` falls in, as
 /// [`falls_in`] gives them, from the accepted contexts that `state`
 /// holds: for a reader that replays the log in memory and does not write
-/// the views (session-context).
+/// the views, such as `boom hook pre-tool-use`.
 pub fn falls_in_state(state: &State, repository: &str, path: &str) -> Result<Vec<String>, Failure> {
     let mut globs = Vec::new();
     for claim in state

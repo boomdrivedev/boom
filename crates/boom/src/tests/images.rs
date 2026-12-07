@@ -1,8 +1,7 @@
 //! A narrative's images: read beside its body, kept beside the store
 //! by their fingerprints, listed by the event of the entry that names
-//! them first and named in its version (narratives; claim-versions;
-//! ledger-events). Each test makes its images in code, in its scratch
-//! folder.
+//! them first and named in its version. Each test makes its images in
+//! code, in its scratch folder.
 
 use super::support;
 
@@ -105,9 +104,9 @@ fn listed(place: &Place, seq: u64) -> Value {
     args_of(place, seq)["files"].clone()
 }
 
-/// claim-versions, "A version from before images": a narrative's version
-/// as a boom before images wrote it, with no `images`, keeps its JSON and
-/// its fingerprint once this boom builds its views again.
+/// A narrative's version as a boom before images wrote it, with no
+/// `images`, keeps its JSON and its fingerprint once this boom builds its
+/// views again.
 #[test]
 fn a_version_from_before_images() {
     let place = Place::new();
@@ -141,7 +140,8 @@ fn a_version_from_before_images() {
     assert_eq!(place.json(&["verify"])["rebuilt"], json!([]));
 }
 
-/// narratives, "An image beside the body".
+/// An image beside the body is kept, and the kept body names it by its
+/// fingerprint; the file of the body stays as it was.
 #[test]
 fn an_image_beside_the_body() {
     let place = Place::new();
@@ -160,7 +160,8 @@ fn an_image_beside_the_body() {
     );
 }
 
-/// narratives, "An image in a folder under the body's".
+/// An image in a folder under the body's is read and named by its
+/// fingerprint too.
 #[test]
 fn an_image_in_a_folder_under_the_bodys() {
     let place = Place::new();
@@ -174,7 +175,8 @@ fn an_image_in_a_folder_under_the_bodys() {
     );
 }
 
-/// narratives, "One image named two times".
+/// One image named two times: the kept body names its fingerprint at
+/// both, and the version lists it once.
 #[test]
 fn one_image_named_two_times() {
     let place = Place::new();
@@ -195,7 +197,8 @@ fn one_image_named_two_times() {
     assert_eq!(answer["images"], json!([sha(&parts)]));
 }
 
-/// narratives, "A kept image named again".
+/// A body that names a kept image by its fingerprint, with no file
+/// beside it, names that image in its version.
 #[test]
 fn a_kept_image_named_again() {
     let place = Place::new();
@@ -221,7 +224,8 @@ fn a_kept_image_named_again() {
     );
 }
 
-/// narratives, "The images of a version".
+/// `boom show` gives the images of a version in the order that its body
+/// names them, an inline image and one by reference alike.
 #[test]
 fn the_images_of_a_version() {
     let place = Place::new();
@@ -242,7 +246,8 @@ fn the_images_of_a_version() {
     assert_eq!(shown["images"], json!([sha(&parts), sha(&flow)]));
 }
 
-/// narratives, "Each image listed by its event".
+/// The event of the proposal carries the body alone, and lists each
+/// image by its fingerprint and size; the machine keeps the image.
 #[test]
 fn each_image_listed_by_its_event() {
     let place = Place::new();
@@ -260,7 +265,8 @@ fn each_image_listed_by_its_event() {
     assert_eq!(place.files().bytes(&sha(&parts)).unwrap(), Some(parts));
 }
 
-/// narratives, "An image that two versions name".
+/// An image that two versions name is listed by the event of the first
+/// alone, and the second version names it still.
 #[test]
 fn an_image_that_two_versions_name() {
     let place = Place::new();
@@ -282,7 +288,8 @@ fn an_image_that_two_versions_name() {
     assert_eq!(v2["images"], json!([sha(&parts)]));
 }
 
-/// narratives, "A decision's body with an image".
+/// A decision's body with an image is kept as written: only a
+/// narrative's version names images.
 #[test]
 fn a_decisions_body_with_an_image() {
     let place = Place::new();
@@ -314,7 +321,8 @@ fn a_decisions_body_with_an_image() {
     );
 }
 
-/// claim-versions, "Another image".
+/// A version whose body names another image is a new version, which
+/// names the other image.
 #[test]
 fn another_image() {
     let place = Place::new();
@@ -334,11 +342,11 @@ fn another_image() {
     assert_eq!(v2["images"], json!([sha(&flow)]));
 }
 
-/// narratives, "An image of another type", "An image larger than 1 MiB",
-/// "A file that is not there", "A path that leaves the folder of the
-/// body", "An image of another host" and "A kept image that the store
-/// does not hold": one case for each kind of refusal, each answer's words
-/// as its case holds them, and the log as it was.
+/// A wrong image is refused: one of another type, one larger than 1 MiB,
+/// a file that is not there, a path that leaves the folder of the body,
+/// an image of another host and a kept image that the store does not
+/// hold. One case for each kind of refusal, each answer's words as its
+/// case holds them, and the log as it was.
 #[test]
 fn each_wrong_image_is_refused() {
     let place = Place::new();
@@ -487,9 +495,9 @@ fn body_of(seed: u64) -> (String, Vec<(String, Vec<u8>)>) {
     (text, files)
 }
 
-/// narratives, "A narrative's image is read beside its body": for each
-/// body made from a seed, the kept body with each `blob:sha256-<hex>`
-/// put back as its path is the file, byte for byte.
+/// A narrative's image is read beside its body: for each body made from
+/// a seed, the kept body with each `blob:sha256-<hex>` put back as its
+/// path is the file, byte for byte.
 #[test]
 fn the_kept_body_is_the_file_with_each_image_named() {
     let place = Place::new();
@@ -531,8 +539,8 @@ fn the_kept_body_is_the_file_with_each_image_named() {
     }
 }
 
-/// narratives, "Three images of 1 MiB": the event of the proposal carries
-/// no image, and stays small.
+/// Three images of 1 MiB: the event of the proposal carries no image,
+/// and stays small.
 #[test]
 fn three_images_of_1_mib() {
     let place = Place::new();

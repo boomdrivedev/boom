@@ -1,7 +1,6 @@
 //! A person accepts a batch with one touch of the key: a narrative with
 //! the proposed versions it includes, a revision with its cause, and each
-//! batch that waits, listed by `boom accept --waiting` (persons-acts;
-//! narrative-page, "The batches that wait on a person").
+//! batch that waits, listed by `boom accept --waiting`.
 
 use super::support;
 

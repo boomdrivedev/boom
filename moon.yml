@@ -43,7 +43,7 @@ tasks:
   # else: the term tool's check of its own words, which
   # no-task-reads-markdown allows. It reads the store, outside the tree, so
   # it never replays, as toolchain does, and names the entry of the store's
-  # log that it read (check-terms.sh; term-check).
+  # log that it read (check-terms.sh).
   terms:
     command: 'sh check-terms.sh --repository boom'
     inputs:

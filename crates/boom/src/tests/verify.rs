@@ -1,7 +1,6 @@
 //! boom verify: the tree checked, the whole log replayed, and each table
-//! built again where it differs from the replay, each one named
-//! (record-store, "boom verify checks the log and rebuilds the views";
-//! command-line, "Verify answered as JSON").
+//! built again where it differs from the replay, each one named, and its
+//! answer given as JSON too.
 
 use super::support;
 
@@ -98,9 +97,10 @@ fn an_older_entry_changed_is_found_and_nothing_written() {
     assert_eq!(place.rows(), rows);
 }
 
-/// record-log, "An entry changed and the tables lost": the tables are
-/// built again from the changed log, tree and all, and the head that a
-/// later signed act names finds the change.
+/// An entry changed and the tables lost: the tables are built again from
+/// the changed log, tree and all, and the head that a later signed act
+/// names finds the change
+/// (boom-verify-checks-the-head-that-each-signed-act-names).
 #[test]
 fn an_entry_changed_and_the_tables_lost_is_found() {
     let place = Place::new();

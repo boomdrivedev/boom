@@ -1,9 +1,8 @@
 //! The author of a proposed version withdraws it, with a reason and no
-//! signature; a person rejects several versions with one touch of the
-//! key; and `boom search --proposed` lists the versions that wait
-//! (claim-versions, "The author withdraws a proposed version" and "A
-//! withdrawn version is closed"; persons-acts, "Several versions rejected
-//! together"; claim-search, "The versions that wait").
+//! signature, and the withdrawn version is closed
+//! (the-author-of-a-proposal-withdraws-it); a person rejects several
+//! versions with one touch of the key; and `boom search --proposed` lists
+//! the versions that wait.
 
 use super::support;
 

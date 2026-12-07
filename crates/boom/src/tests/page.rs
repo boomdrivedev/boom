@@ -1,6 +1,6 @@
 //! `boom page`: the page of a narrative, with the claims it includes and
 //! the notes on its paragraphs, served on 127.0.0.1 under a token and
-//! computed from the log for each request (narrative-page).
+//! computed from the log for each request.
 
 use super::support;
 
@@ -233,10 +233,10 @@ const BOOK: &str = "boomdrive-design-book";
 const LOG: &str = "the-drives-log";
 const RECORDS: &str = "change-records";
 
-/// The store of "The book on the page": `the-drives-log` binds the whole
-/// system, `boom-end-to-end` binds `boom` with two open notes, and
-/// `change-records` binds `boom`; the outline holds the three in that
-/// order.
+/// The store of the tests of the book on the page: `the-drives-log`
+/// binds the whole system, `boom-end-to-end` binds `boom` with two open
+/// notes, and `change-records` binds `boom`; the outline holds the three
+/// in that order.
 fn book_store(place: &Place) {
     let v1 = one_narrative(place, &[]);
     place.noted(&format!("{NAME}@{v1}"), 1, "One.");
@@ -251,8 +251,8 @@ fn book_store(place: &Place) {
     book_outline(place, &[LOG, NAME, RECORDS]);
 }
 
-/// record-store, "The design book, search and what waits are tables":
-/// the page of the book reads the table `book`.
+/// The design book is a table of the store: the page of the book reads
+/// the table `book`.
 #[test]
 fn the_book_on_the_page_reads_its_table() {
     let place = Place::new();
@@ -408,7 +408,8 @@ fn nothing_from_another_host() {
 /// A body with a diagram, `a --> b`, between two paragraphs of text.
 const DIAGRAM: &str = "Before.\n\n```mermaid\nflowchart LR\n  a --> b\n```\n\nAfter.\n";
 
-/// narrative-page, "The page draws a diagram".
+/// The page draws a diagram in a body with Mermaid's script, which boom
+/// serves with its licence.
 #[test]
 fn a_diagram_in_a_body() {
     let place = Place::new();
@@ -437,7 +438,7 @@ fn a_diagram_in_a_body() {
     assert_eq!(MERMAID_VERSION, "11.17.2");
 }
 
-/// narrative-page, "The page draws a diagram".
+/// A page whose body holds no diagram loads no Mermaid.
 #[test]
 fn a_body_with_no_diagram() {
     let place = Place::new();
@@ -450,7 +451,8 @@ fn a_body_with_no_diagram() {
     assert!(!html.contains("Mermaid"), "{html}");
 }
 
-/// narrative-page, "The page runs nothing from a body or another host".
+/// The page runs nothing from a body or another host: a script in a
+/// diagram is text, and the page loads only boom's two scripts.
 #[test]
 fn a_script_in_a_diagram() {
     let place = Place::new();
@@ -479,8 +481,8 @@ fn a_script_in_a_diagram() {
 /// The tag of boom's page script on a page whose base is `/t`.
 const PAGE_SCRIPT: &str = "<script src=\"/t/page.js\"></script>";
 
-/// narrative-page, "A narrative's page loads the page script", "A
-/// narrative's page with no figure".
+/// A narrative's page with no figure loads boom's page script and no
+/// other.
 #[test]
 fn a_narratives_page_with_no_figure() {
     let place = Place::new();
@@ -491,8 +493,8 @@ fn a_narratives_page_with_no_figure() {
     assert!(html.contains(PAGE_SCRIPT), "{html}");
 }
 
-/// narrative-page, "A narrative's page loads the page script", "A
-/// narrative's page with a diagram".
+/// A narrative's page with a diagram loads boom's page script before
+/// Mermaid's.
 #[test]
 fn a_narratives_page_with_a_diagram() {
     let place = Place::new();
@@ -509,7 +511,8 @@ fn a_narratives_page_with_a_diagram() {
     assert!(ours < mermaid, "{html}");
 }
 
-/// narrative-page, "The Figures control", "The control in the page".
+/// The Figures control stands once in the page, between the meta line
+/// and the versions.
 #[test]
 fn the_control_in_the_page() {
     let place = Place::new();
@@ -524,7 +527,7 @@ fn the_control_in_the_page() {
     assert!(meta < at && at < versions, "{html}");
 }
 
-/// narrative-page, "The Figures control", "No figure and no control".
+/// A page with no figure has no Figures control.
 #[test]
 fn no_figure_and_no_control() {
     let place = Place::new();
@@ -535,8 +538,8 @@ fn no_figure_and_no_control() {
     assert!(!html.contains("class=\"figures\""), "{html}");
 }
 
-/// narrative-page, "A narrative's page loads the page script", "The book
-/// page and the page of a search".
+/// The book page and the page of a search load no page script: only a
+/// narrative's page does.
 #[test]
 fn the_book_page_and_the_page_of_a_search() {
     let place = Place::new();
@@ -668,7 +671,7 @@ fn mermaid_file(name: &str) -> Vec<u8> {
     .unwrap()
 }
 
-/// narrative-page, "boom serves Mermaid's script from itself".
+/// boom serves Mermaid's script from itself, under the page's token.
 #[test]
 fn the_script_served() {
     let place = Place::new();
@@ -686,7 +689,7 @@ fn the_script_served() {
     assert!(response.bytes == mermaid_file("mermaid.min.js"));
 }
 
-/// narrative-page, "boom serves Mermaid's script from itself".
+/// boom serves Mermaid's licence from itself, beside its script.
 #[test]
 fn the_license_served() {
     let place = Place::new();
@@ -704,8 +707,8 @@ fn the_license_served() {
     assert_eq!(response.bytes, mermaid_file("LICENSE"));
 }
 
-/// narrative-page, "boom serves its page script from itself", "The page
-/// script served".
+/// boom serves its page script from itself, under the page's token and
+/// its policy.
 #[test]
 fn the_page_script_served() {
     let place = Place::new();
@@ -726,8 +729,7 @@ fn the_page_script_served() {
     assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
 }
 
-/// narrative-page, "boom serves its page script from itself", "The page
-/// script with no token".
+/// boom's page script with no token, or another one, is a short 404.
 #[test]
 fn the_page_script_with_no_token() {
     let place = Place::new();
@@ -880,7 +882,8 @@ fn a_note_sent() {
     assert!(paragraph(&page.page(&target).body, 3).contains(DRIVE));
 }
 
-/// narrative-page, "No key in the settings".
+/// Where Boom's settings name no key, the page has no form for a note
+/// and says that the settings name the key that signs one.
 #[test]
 fn no_key_in_the_settings() {
     let place = Place::new();
@@ -941,7 +944,8 @@ fn origin_of_the_form(policy: &str, own: &str) -> String {
     }
 }
 
-/// narrative-page, "A note sent from the page's form".
+/// A note sent from the page's form is signed and committed, and the
+/// answer sends the browser back to its paragraph.
 #[test]
 fn a_note_sent_from_the_pages_form() {
     let place = Place::new();
@@ -975,7 +979,8 @@ fn a_note_sent_from_the_pages_form() {
     assert!(paragraph(&page.get(path).body, 3).contains(DRIVE));
 }
 
-/// narrative-page, "A form of another site with no referrer".
+/// A form of another site, or of none, is refused, and the log does not
+/// change.
 #[test]
 fn a_form_of_another_site_with_no_referrer() {
     let place = Place::new();
@@ -1078,8 +1083,8 @@ fn a_view_that_is_not_an_outline() {
     assert!(outcome.stdout.is_empty(), "{outcome:?}");
 }
 
-// The shell, the book's sidebar and the search (narrative-page, "One
-// shell for each view" to "The shell runs no script").
+// The shell, the book's sidebar and the search: one shell for each view,
+// which runs no script.
 
 /// The part of `html` from `start` to the next `end`.
 fn between(html: &str, start: &str, end: &str) -> String {
@@ -1452,7 +1457,7 @@ fn the_book_page() {
     runs_no_script(&page.get(&format!("/{}/", page.token)));
 }
 
-// The views of the claims (claims-view).
+// The views of the claims.
 
 /// Proposes a claim of `kind` named `name` with `extra`, a decision with
 /// a body, giving its version.
@@ -2418,8 +2423,8 @@ fn a_filters_value_given_back() {
     assert!(!html.contains("<b>"), "{html}");
 }
 
-// The view "Waiting on you" (narrative-page, "The view \"Waiting on
-// you\"", and "A narrative's page lists what its accept takes").
+// The view "Waiting on you", and what a narrative's page lists that its
+// accept takes.
 
 const MONEY: &str = "money-has-currency";
 const CAUSE: &str = "names-no-plan";
@@ -2454,8 +2459,8 @@ fn three_waiting(place: &Place) -> (String, String, String, String) {
     (story, cause, amounts, chuck)
 }
 
-/// record-store, "The design book, search and what waits are tables":
-/// the page's "Waiting on you" reads the table `waiting`.
+/// What waits is a table of the store: the page's "Waiting on you" reads
+/// the table `waiting`.
 #[test]
 fn the_view_of_what_waits_reads_its_table() {
     let place = Place::new();
@@ -2804,7 +2809,8 @@ fn with_images(place: &Place, body: &str, files: &[(&str, &[u8])]) -> String {
     version(&place.narrative(NAME, TITLE, body, &[]))
 }
 
-/// narrative-page, "An image on the page".
+/// An image of a narrative shows on its page, served under the page's
+/// token by its fingerprint.
 #[test]
 fn an_image_on_the_page() {
     let place = Place::new();
@@ -2824,9 +2830,9 @@ fn an_image_on_the_page() {
     assert!(!html.contains("[image: "), "{html}");
 }
 
-/// narrative-page, "An image that the version does not name": another
-/// program commits a version whose body names a kept image, and whose
-/// images are empty.
+/// An image that the version does not name is shown as
+/// `[image: <its words>]`: another program commits a version whose body
+/// names a kept image, and whose images are empty.
 #[test]
 fn an_image_that_the_version_does_not_name() {
     let place = Place::new();
@@ -2867,9 +2873,9 @@ fn an_image_that_the_version_does_not_name() {
     assert!(!html.contains("<img"), "{html}");
 }
 
-/// narrative-page, "An image that the machine does not keep": another
-/// copy's version names an image, which its event lists, and this
-/// machine keeps no file of it.
+/// An image that the machine does not keep is a 404: another copy's
+/// version names an image, which its event lists, and this machine keeps
+/// no file of it.
 #[test]
 fn an_image_that_the_machine_does_not_keep() {
     let place = Place::new();
@@ -2913,7 +2919,8 @@ fn an_image_that_the_machine_does_not_keep() {
     assert_eq!(response.status, 404);
 }
 
-/// narrative-page, "An image of another host in an included claim".
+/// An image of another host in an included claim is shown as
+/// `[image: <its words>]`, and the page loads nothing of that host.
 #[test]
 fn an_image_of_another_host_in_an_included_claim() {
     let place = Place::new();
@@ -2954,7 +2961,7 @@ fn png_bytes() -> Vec<u8> {
     bytes
 }
 
-/// narrative-page, "A PNG served".
+/// boom serves a PNG of a narrative as `image/png`, to a GET and a HEAD.
 #[test]
 fn a_png_served() {
     let place = Place::new();
@@ -2970,7 +2977,8 @@ fn a_png_served() {
     assert_eq!(head.status, 200);
 }
 
-/// narrative-page, "An SVG with a script".
+/// boom serves an SVG with a script as it is, under a policy that runs
+/// no script in it.
 #[test]
 fn an_svg_with_a_script() {
     let place = Place::new();
@@ -2999,7 +3007,7 @@ fn an_svg_with_a_script() {
     );
 }
 
-/// narrative-page, "A blob that is no image": the fingerprint of a
+/// A blob that is no image is a 404: here the fingerprint of a
 /// narrative's body.
 #[test]
 fn a_blob_that_is_no_image() {
@@ -3019,7 +3027,7 @@ fn a_blob_that_is_no_image() {
     assert!(!response.body.contains("The parts"), "{}", response.body);
 }
 
-/// narrative-page, "An image with no token".
+/// An image asked for with no token, or another one, is a 404.
 #[test]
 fn an_image_with_no_token() {
     let place = Place::new();
@@ -3040,7 +3048,7 @@ fn an_image_with_no_token() {
     }
 }
 
-/// narratives, "A PNG with the name of an SVG".
+/// A PNG with the name of an SVG is served by its bytes, as a PNG.
 #[test]
 fn a_png_with_the_name_of_an_svg() {
     let place = Place::new();
@@ -3056,8 +3064,8 @@ fn a_png_with_the_name_of_an_svg() {
     assert_eq!(response.header("Content-Type"), Some("image/png"));
 }
 
-/// narrative-page, "The image of a page loads": the page's policy allows
-/// an image of its own origin.
+/// The image of a page loads: the page's policy allows an image of its
+/// own origin.
 #[test]
 fn the_image_of_a_page_loads() {
     let place = Place::new();

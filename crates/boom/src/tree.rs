@@ -1,14 +1,12 @@
 //! The hash tree that proves a store's log: the tree of Certificate
 //! Transparency, RFC 9162, over the store's events in their order
-//! (record-log, "The log is proved by a hash tree";
-//! each-stores-log-is-proved-by-a-hash-tree).
+//! (each-stores-log-is-proved-by-a-hash-tree).
 //!
 //! A leaf is the SHA-256 of the byte 0 and the leaf's data: the JSON
 //! object, in the canonical form of RFC 8785, of `args`, the SHA-256 of
 //! the event's arguments in that form, `client`, `name`, `number`,
-//! `parent` and `session` (record-log, "A leaf is the hash of its event's
-//! place, name, writer and arguments";
-//! a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
+//! `parent` and `session`
+//! (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
 //! The client id and the session id are the event's writer as LiveStore
 //! records it, so each copy of a store, in Rust or in TypeScript,
 //! computes the same leaf from the same event.
