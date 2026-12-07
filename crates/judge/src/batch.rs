@@ -8,12 +8,15 @@
 //! gives it: a view gives only a command that the accept takes. The
 //! command that accepts a batch names the machine's key, so boom writes
 //! it (`booms-judge-crate-computes-the-batches-that-wait-on-a-person`).
+//! The batches that each accept or reject closed are grouped the same
+//! way from the versions that the act decided, and kept nowhere either
+//! (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::claim::Kind;
 use crate::db::Db;
-use crate::entry::{self, Actor};
+use crate::entry::{self, Act, Actor, Entry};
 use crate::judge::{self, State, Status, Version};
 use crate::tables::{self, Scope};
 use crate::Failure;
@@ -503,6 +506,132 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
             }
         })
         .collect()
+}
+
+/// A batch that a person's counted accept or reject closed: the shape in
+/// which it waited, its head, and the act that closed it, its number, its
+/// person, its time and the reason of a reject
+/// (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
+/// It keeps its words after each later entry, and the judge judges
+/// nothing of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Closed {
+    /// The shape in which it waited.
+    pub shape: Shape,
+    /// What it is named for: the narrative, the cause or the one claim.
+    pub head: Named,
+    /// The statement of its head: its title.
+    pub title: String,
+    /// The act that closed it: `accepted` or `rejected`.
+    pub act: String,
+    /// The number of the act's entry.
+    pub number: u64,
+    /// The person whose key signed the act.
+    pub person: Option<String>,
+    /// When the act was made, in Unix seconds, as its signed part holds it.
+    pub at: u64,
+    /// Why a reject rejected it; none for an accept.
+    pub reason: Option<String>,
+}
+
+impl Closed {
+    /// The batch in the one JSON form of a closed batch, the form of an
+    /// example's `closed`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "shape": self.shape.as_str(),
+            "claim": self.head.name,
+            "version": self.head.version,
+            "kind": self.head.kind.as_str(),
+            "title": self.title,
+            "act": self.act,
+            "number": self.number,
+            "person": self.person,
+            "at": self.at,
+            "reason": self.reason,
+        })
+    }
+}
+
+/// Each batch that a person's counted accept or reject closed, computed
+/// from the views on `conn`, by the act's number, the oldest first, and
+/// the batches of one act in the order of the batches that wait. The
+/// versions that one act decided are grouped as the versions that wait
+/// are, so a batch closes in the shape in which it waited. An author's
+/// withdrawal, a newer draft and an entry that counts for nothing close
+/// none. Only the claims that the acts decided, and the claims that
+/// their versions include or name as their cause, are read.
+pub fn closed(conn: &dyn Db) -> Result<Vec<Closed>, Failure> {
+    let acts = tables::deciding_acts(conn)?;
+    let names = tables::decided_names(conn)?;
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let numbers: BTreeSet<u64> = acts.iter().map(|act| act.seq).collect();
+    let decided = |version: &Version| version.decided_in.filter(|number| numbers.contains(number));
+    let first = tables::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
+    let mut more = names.clone();
+    for version in first
+        .claims
+        .values()
+        .flat_map(|claim| &claim.versions)
+        .filter(|version| decided(version).is_some())
+    {
+        more.extend(
+            version
+                .proposal
+                .includes
+                .iter()
+                .chain(&version.proposal.cause)
+                .filter_map(|edge| edge.split_once('@'))
+                .map(|(name, _)| name.to_owned()),
+        );
+    }
+    let state = if more == names {
+        first
+    } else {
+        tables::load_state_for(conn, &Scope::names(more))?
+    };
+    let mut by_act: BTreeMap<u64, Vec<(&str, &Version)>> = BTreeMap::new();
+    for claim in state.claims.values() {
+        for version in &claim.versions {
+            if let Some(number) = decided(version) {
+                by_act
+                    .entry(number)
+                    .or_default()
+                    .push((claim.name.as_str(), version));
+            }
+        }
+    }
+    let mut all = Vec::new();
+    for act in &acts {
+        let Some(set) = by_act.get(&act.seq) else {
+            continue;
+        };
+        let entry = Entry::parse(&act.signed).map_err(|why| {
+            Failure::not_run(format!(
+                "a view could not be read: the act of entry {}: {why}",
+                act.seq
+            ))
+        })?;
+        let reason = match entry.act {
+            Act::Rejected { reason, .. } => Some(reason),
+            _ => None,
+        };
+        for group in grouped(&state, set) {
+            all.push(Closed {
+                shape: group.shape,
+                head: Named::of(group.name, group.head),
+                title: group.head.proposal.statement.clone(),
+                act: act.act.clone(),
+                number: act.seq,
+                person: act.signer.clone(),
+                at: entry.at,
+                reason: reason.clone(),
+            });
+        }
+    }
+    Ok(all)
 }
 
 /// A batch of a set of versions, before the judge judges it or an act
