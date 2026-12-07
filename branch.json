@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-judge-gives-a-narratives-page-to-the-cloud",
+  "log": "sluice/log@1",
+  "base": "c2f616b06c14a89b1b94e32ed43a32b19af7ee97",
+  "verified": true,
+  "covered_by": {
+    "at": "c2f616b06c14a89b1b94e32ed43a32b19af7ee97",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 8
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "c2f616b06c14a89b1b94e32ed43a32b19af7ee97",
+  "kept": "2026-12-07T19:44:16Z"
+}

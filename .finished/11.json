@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 11,
+  "branch": "bolt/booms-judge-gives-a-narratives-page-to-the-cloud",
+  "head": "5433ee5097bdf7f26706b031eb4d9afbbbbf5bba",
+  "from": {
+    "agent": "change/booms-judge-gives-a-narratives-page",
+    "worktree": "change/booms-judge-gives-a-narratives-page",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-gives-a-narratives-page",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T19:41:30Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ea3d30309369237f632338541985f38c8a117e27",
+    "on": "32d66d9720df441db6ba7d5cc15c9c4261f9ff8a",
+    "submissions": [
+      11
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c2f616b06c14a89b1b94e32ed43a32b19af7ee97",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 89000
+}
