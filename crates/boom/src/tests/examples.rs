@@ -676,3 +676,119 @@ fn claims(place: &Place) -> &'static str {
     );
     "ada"
 }
+
+/// Whether `name` is kebab case.
+fn kebab(name: &str) -> bool {
+    boom::claim::check_name(name).is_ok()
+}
+
+/// ledger-examples, "The examples' folder": `examples/` holds one example
+/// at least, each entry a file `<name>.json` whose name is kebab case,
+/// each holding `description`, `accepter`, `events`, `tables` and
+/// `waiting`.
+#[test]
+fn the_examples_folder() {
+    let mut names = Vec::new();
+    let mut wrong = Vec::new();
+    for entry in std::fs::read_dir(folder()).unwrap() {
+        let entry = entry.unwrap();
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        let Some(name) = file_name.strip_suffix(".json") else {
+            wrong.push(format!("{file_name} is no <name>.json"));
+            continue;
+        };
+        if !entry.file_type().unwrap().is_file() {
+            wrong.push(format!("{file_name} is no file"));
+        }
+        if !kebab(name) {
+            wrong.push(format!("{file_name}: {name} is not kebab case"));
+        }
+        names.push(name.to_owned());
+    }
+    assert!(!names.is_empty(), "examples/ holds no example");
+    for (name, example) in examples() {
+        let Some(object) = example.as_object() else {
+            wrong.push(format!("{name}.json holds no object"));
+            continue;
+        };
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        if keys != ["accepter", "description", "events", "tables", "waiting"] {
+            wrong.push(format!("{name}.json holds {keys:?}"));
+        }
+        let typed = example["description"].is_string()
+            && example["accepter"].is_string()
+            && example["events"].is_array()
+            && example["tables"].is_object()
+            && example["waiting"].is_array();
+        if !typed {
+            wrong.push(format!("{name}.json holds a field of another type"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// ledger-examples, "The events of each example": each example's numbers
+/// run from 1 with no gap, each `parent` is the number before it, each
+/// event holds to its schema, and each signed part to its entry's
+/// definition.
+#[test]
+fn the_events_of_each_example() {
+    let mut wrong = Vec::new();
+    for (name, example) in examples() {
+        for (at, event) in example["events"].as_array().unwrap().iter().enumerate() {
+            let number = at as u64 + 1;
+            let event_name = event["name"].as_str().unwrap_or_default();
+            if event["number"].as_u64() != Some(number) {
+                wrong.push(format!(
+                    "{name}: event {number} is numbered {}",
+                    event["number"]
+                ));
+            }
+            if event["parent"].as_u64() != Some(number - 1) {
+                wrong.push(format!(
+                    "{name}: event {number} names the parent {}",
+                    event["parent"]
+                ));
+            }
+            if let Err(why) = boom::entry::held_to_schema(event_name, &event["args"]) {
+                wrong.push(format!("{name}: event {number}: {why}"));
+            }
+            let signed = event["args"]["signed"].as_str().unwrap_or_default();
+            if let Err(why) = boom::entry::held_to_definition(event_name, signed) {
+                wrong.push(format!("{name}: event {number}: {why}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// ledger-examples, "A row that boom does not make": a copy of `claims`
+/// whose row of the table `claims` names another `standing` differs from
+/// what boom makes of its events, and the difference names the example,
+/// the table and the row.
+#[test]
+fn a_row_that_boom_does_not_make() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "claims")
+        .expect("examples/ holds claims");
+    let made = replayed(
+        example["events"].as_array().unwrap(),
+        example["accepter"].as_str().unwrap(),
+    );
+    assert_eq!(difference("claims", &example, &made), None);
+    let mut copy = example.clone();
+    let rows = copy["tables"]["claims"].as_array_mut().unwrap();
+    let at = rows
+        .iter()
+        .position(|row| row["standing"].is_string())
+        .expect("a claim of claims stands");
+    rows[at]["standing"] = Value::String("000000000000".to_owned());
+    let changed = rows[at].to_string();
+    let found = difference("claims", &copy, &made).expect("the copy differs");
+    assert!(found.contains("the example claims"), "{found}");
+    assert!(found.contains("the table claims"), "{found}");
+    assert!(found.contains(&format!("row {}", at + 1)), "{found}");
+    assert!(found.contains(&changed), "{found}");
+}
