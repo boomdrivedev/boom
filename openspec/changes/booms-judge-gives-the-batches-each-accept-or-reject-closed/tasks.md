@@ -26,4 +26,4 @@ written. No command's answer and no table changes.
 
 ## 4. The pages
 
-- [ ] 4.1 `README.md` and `CLAUDE.md` say, in Plain, that `boom-judge` also computes from the store's tables each batch that a person's accept or reject closed, the oldest first, with its act, its number, its person, its time and the reason of a reject; that the WebAssembly module gives them as JSON text beside the batches that wait; and that each example gives `closed`, to which boom's tests hold both builds. `devenv shell -- moon run root:terms` passes
+- [x] 4.1 `README.md` and `CLAUDE.md` say, in Plain, that `boom-judge` also computes from the store's tables each batch that a person's accept or reject closed, the oldest first, with its act, its number, its person, its time and the reason of a reject; that the WebAssembly module gives them as JSON text beside the batches that wait; and that each example gives `closed`, to which boom's tests hold both builds. `devenv shell -- moon run root:terms` passes
