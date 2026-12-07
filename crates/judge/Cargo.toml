@@ -26,3 +26,17 @@ serde_json.workspace = true
 serde_json_canonicalizer.workspace = true
 sha2.workspace = true
 ssh-key.workspace = true
+
+# The WebAssembly module's bindings for a JavaScript host, and the
+# JavaScript backends of the randomness that ssh-key's p256 (getrandom
+# 0.2) and jsonschema (getrandom 0.3) take, which the judge never draws on
+# but which build for wasm32-unknown-unknown only with a backend. The
+# wasm-bindgen CLI that devenv.nix pins is this release, which
+# root:toolchain holds it to.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.127"
+js-sys = "0.3.104"
+getrandom_02 = { package = "getrandom", version = "0.2.17", features = ["js"] }
+getrandom_03 = { package = "getrandom", version = "0.3.4", features = [
+  "wasm_js",
+] }

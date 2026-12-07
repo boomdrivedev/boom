@@ -11,13 +11,15 @@ tasks:
     inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # The machine's build, then the WebAssembly module's.
   lint:
-    command: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings'
+    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings'
     inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # The machine's build, then the WebAssembly module's.
   typecheck:
-    command: 'cargo check -p boom-judge --all-targets --all-features'
+    script: 'cargo check -p boom-judge --all-targets --all-features && cargo check -p boom-judge --target wasm32-unknown-unknown'
     inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
