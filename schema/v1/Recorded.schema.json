@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A change record's version recorded",
-  "description": "An agent recorded a version of a change record, linking its approval. The event lists the change's files that the entry names first.",
+  "description": "An agent recorded a version of a change record, linking its approval. The event lists the change's files that the entry names first. Its `signed` holds the entry that `shared.schema.json#/$defs/recorded_entry` describes.",
   "x-permission": "boomdrive.host.report",
   "type": "object",
   "additionalProperties": false,

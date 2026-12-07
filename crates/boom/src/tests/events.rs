@@ -166,9 +166,24 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
 
 /// ledger-events, "The schema read by weir": weir's reader takes the
 /// schema with no finding, one event for each act, each with the
-/// permission `boomdrive.host.report`.
+/// permission `boomdrive.host.report`; and ledger-events, "The definition
+/// of a proposal's entry": `shared.schema.json` defines `proposed_entry`,
+/// and the description of `v1/Proposed.schema.json` names it.
 #[test]
 fn the_schema_read_by_weir() {
+    let shared = file("shared");
+    assert!(
+        shared["$defs"]["proposed_entry"].is_object(),
+        "shared.schema.json defines no proposed_entry"
+    );
+    let described = file("Proposed")["description"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        described.contains("shared.schema.json#/$defs/proposed_entry"),
+        "the description of v1/Proposed.schema.json names no proposed_entry: {described}"
+    );
     let tree = weir_schema::read_schema(&schema()).unwrap();
     let read = weir_schema::check_schema(&tree, Form::Store)
         .unwrap_or_else(|refusals| panic!("weir refuses boom's schema: {refusals:?}"));

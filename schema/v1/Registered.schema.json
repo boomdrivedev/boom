@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A person registered",
-  "description": "An owner registered a person and their key, or a store's first entry registered its first owner, signed by the key it registers.",
+  "description": "An owner registered a person and their key, or a store's first entry registered its first owner, signed by the key it registers. Its `signed` holds the entry that `shared.schema.json#/$defs/registered_entry` describes.",
   "x-permission": "boomdrive.host.report",
   "type": "object",
   "additionalProperties": false,
