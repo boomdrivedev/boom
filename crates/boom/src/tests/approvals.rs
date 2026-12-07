@@ -1,4 +1,4 @@
-//! A person's signed approval of a plan (plan-approvals).
+//! A person's signed approval of a plan.
 
 use super::support;
 

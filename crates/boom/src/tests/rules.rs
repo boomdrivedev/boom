@@ -1,6 +1,7 @@
 //! An entry is judged by the rules it was written under: each entry names
 //! its rule set, and a rule that came into force with a later rule set
-//! does not hold for it (record-log).
+//! does not hold for it
+//! (an-entry-is-judged-by-the-rules-it-was-written-under).
 
 use super::support;
 
@@ -118,8 +119,9 @@ fn a_proposal_and_its_accept_written_before_a_narrative_bound_one_level_count() 
     );
 }
 
-/// record-log, "A proposal written under the rule": of rule set 1, which
-/// brought the rule, and of each rule set after it.
+/// A narrative's proposal that binds two levels counts for nothing where
+/// it was written under rule set 1, which brought the rule that a
+/// narrative binds one level, or under any rule set after it.
 #[test]
 fn a_proposal_written_under_the_rule_that_a_narrative_binds_one_level_is_refused() {
     for rules in [1, RULES] {
@@ -177,8 +179,10 @@ fn a_reject_of_a_draft_signed_before_a_newer_draft_superseded_it_counts() {
     assert_eq!(place.status("money-has-currency", &first), "rejected");
 }
 
-/// record-log, "A superseded draft accepted or rejected under the rule":
-/// of rule set 1, which brought the rule, and of each rule set after it.
+/// An accept or a reject of a draft that a newer draft superseded counts
+/// for nothing where it was written under rule set 1, which brought that
+/// rule, or under any rule set after it
+/// (a-new-draft-replaces-the-one-before).
 #[test]
 fn an_accept_and_a_reject_of_a_superseded_draft_under_the_rule_are_refused() {
     for rules in [1, RULES] {
@@ -304,8 +308,8 @@ fn committed_by_hand(
     logged
 }
 
-/// record-log, "A decision that names images": only a narrative names
-/// images under rule set 3.
+/// A decision that names images counts for nothing: only a narrative
+/// names images under rule set 3.
 #[test]
 fn a_decision_that_names_images() {
     let place = Place::new();
@@ -319,7 +323,7 @@ fn a_decision_that_names_images() {
     );
 }
 
-/// record-log, "A narrative that names images under rule set 2": no
+/// A narrative that names images under rule set 2 counts for nothing: no
 /// version named images before rule set 3.
 #[test]
 fn a_narrative_that_names_images_under_rule_set_2() {
@@ -334,7 +338,7 @@ fn a_narrative_that_names_images_under_rule_set_2() {
     );
 }
 
-/// record-log, "A narrative of rule set 2 with no images".
+/// A narrative of rule set 2 that names no images counts.
 #[test]
 fn a_narrative_of_rule_set_2_with_no_images() {
     let place = Place::new();

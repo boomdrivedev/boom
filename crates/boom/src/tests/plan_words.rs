@@ -1,6 +1,5 @@
 //! The plan words in a proposal's statement and body: a warning that
-//! names each one, and never a refusal (claim-versions, "The plan words"
-//! and "A proposal warns of plan words").
+//! names each one, and never a refusal.
 
 use super::support;
 

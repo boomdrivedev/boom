@@ -1,8 +1,7 @@
 //! The store's tables kept in step with the log: a command answers from
 //! the tables and reads no event of the log, so it does not grow with the
 //! log; and the tables always hold what a full replay of the log builds
-//! (record-store, "A command answers from the views"; repository-rules,
-//! "The views and a full replay agree").
+//! (views-computed-from-the-ledger).
 
 use super::support;
 

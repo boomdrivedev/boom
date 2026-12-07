@@ -1,12 +1,9 @@
 //! `boom supersede` proposes a version that supersedes the accepted
 //! version of another claim, by a new claim or by an accepted claim of
 //! the same kind, and a person's accept takes that claim out of force
-//! (claim-versions, "boom supersede proposes a version that supersedes
-//! an accepted claim", "A supersession by a new claim", "A supersession
-//! by an accepted claim of the same kind", "A version names the accepted
-//! version that it supersedes", "The accept of a supersession takes the
-//! claim it names out of force" and "The person reads what a
-//! supersession takes out of force").
+//! (boom-supersede-retires-an-accepted-claim). The version names the
+//! accepted version that it supersedes, and the person reads what the
+//! accept takes out of force.
 
 use super::support;
 

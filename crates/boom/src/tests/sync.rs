@@ -1,6 +1,6 @@
-//! record-log, "boom numbers the entries in order": where the store syncs
-//! with the drive's object, the object orders the entries, and the
-//! store's tables, its tree among them, follow the object's order.
+//! boom numbers the entries in order: where the store syncs with the
+//! drive's object, the object orders the entries, and the store's tables,
+//! its tree among them, follow the object's order.
 
 use std::time::Duration;
 
@@ -31,7 +31,8 @@ fn events_of(place: &Place) -> Vec<(String, Value)> {
         .collect()
 }
 
-/// The leaf of an event at its place, as record-log gives it.
+/// The leaf of an event at its place
+/// (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
 fn leaf(number: i64, parent: i64, name: &str, writer: (&str, &str), args: &Value) -> String {
     boom::tree::leaf(&boom::tree::Placed {
         number: u64::try_from(number).unwrap(),

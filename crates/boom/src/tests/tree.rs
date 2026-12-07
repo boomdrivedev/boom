@@ -1,8 +1,9 @@
-//! The tree that proves the store's log (record-log, "The log is proved
-//! by a hash tree" and "A leaf is the hash of its event's place, name,
-//! writer and arguments"): each leaf computed here from the event with
-//! SHA-256 and RFC 8785 alone, and each head held to the tree of RFC
-//! 9162 built here by its definition.
+//! The hash tree that proves the store's log, whose leaf is the hash of
+//! its event's place, name, writer and arguments
+//! (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments):
+//! each leaf computed here from the event with SHA-256 and RFC 8785
+//! alone, and each head held to the tree of RFC 9162 built here by its
+//! definition.
 
 use super::support;
 
@@ -40,10 +41,10 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// The leaf of an event, by record-log's words alone: the SHA-256 of the
-/// byte 0 and the JSON object, in the form of RFC 8785, of `args`, the
-/// SHA-256 of the arguments in that form, `client`, `name`, `number`,
-/// `parent` and `session`.
+/// The leaf of an event, built from the leaf's definition alone: the
+/// SHA-256 of the byte 0 and the JSON object, in the form of RFC 8785, of
+/// `args`, the SHA-256 of the arguments in that form, `client`, `name`,
+/// `number`, `parent` and `session`.
 fn leaf(number: i64, parent: i64, name: &str, args: &Value, writer: (&str, &str)) -> String {
     let args = hex(&Sha256::digest(
         serde_json_canonicalizer::to_vec(args).unwrap(),
@@ -91,7 +92,8 @@ fn mth(leaves: &[String]) -> String {
     }
 }
 
-/// record-log, "A leaf computed" and "An argument changed".
+/// Each leaf is the one computed from its event, and a changed argument
+/// changes the leaf.
 #[test]
 fn a_leaf_computed_from_its_event() {
     let place = Place::new();
@@ -114,9 +116,9 @@ fn a_leaf_computed_from_its_event() {
     }
 }
 
-/// record-log, "The tree head given": the heads of logs of 1 to 64
-/// events, each held to the tree built here by RFC 9162's definition, as
-/// one property of every length.
+/// The tree head that boom gives: the heads of logs of 1 to 64 events,
+/// each held to the tree built here by RFC 9162's definition, as one
+/// property of every length.
 #[test]
 fn each_head_is_the_tree_of_rfc_9162() {
     let place = Place::new();

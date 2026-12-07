@@ -1,7 +1,6 @@
 //! Contexts: a claim that owns path globs, each glob in one repository; a
 //! claim that binds a context; and the claims for a file, from the globs
-//! of the accepted contexts (context-claims; claim-attachments;
-//! repository-rules).
+//! of the accepted contexts.
 
 use super::support;
 
@@ -54,10 +53,11 @@ fn names(answer: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The first store of the spec: ada's store with `sluice-overview`
-/// accepted with one glob, `the-overview-names-each-branch` accepted
-/// bound to it alone, an invariant of `sluice` and one of the whole
-/// system, each accepted. It gives ada's key and the context's version.
+/// The store that the tests of a path start from: ada's store with
+/// `sluice-overview` accepted with one glob,
+/// `the-overview-names-each-branch` accepted bound to it alone, an
+/// invariant of `sluice` and one of the whole system, each accepted. It
+/// gives ada's key and the context's version.
 fn first_store(place: &Place) -> (String, String) {
     let ada = place.made();
     let overview = version(&context(place, OVERVIEW, &[OVERVIEW_GLOB], &[]));

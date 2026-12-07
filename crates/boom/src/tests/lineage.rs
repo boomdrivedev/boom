@@ -1,6 +1,5 @@
 //! The walk of the links, back to what an entry took in and forward to
-//! what took it in (lineage, "boom lineage walks the links" and "The
-//! target of a walk").
+//! what took it in, and the entry that a walk starts from.
 
 use super::support;
 

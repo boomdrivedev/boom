@@ -1,6 +1,7 @@
 //! The act hash of each entry, the links between entries, and an entry
-//! of a type that another tool owns (record-log, "Each entry has an act
-//! hash" and "A link names an entry that the log holds"; lineage).
+//! of a type that another tool owns: a link names an entry that the log
+//! holds before it (a-link-is-the-hash-of-the-signed-part-it-names;
+//! boom-refuses-a-link-to-an-entry-its-log-does-not-hold).
 
 use super::support;
 
