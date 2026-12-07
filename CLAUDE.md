@@ -15,22 +15,27 @@ The store's schema, `schema/v1/`, describes the signed part of each
 event's entry in a definition named for its event, `proposed_entry` for
 `v1.Proposed`, and `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
-wait on a person and `closed`, the batches that each accept or reject
-of its events closed, which boom's tests replay.
+wait on a person, `closed`, the batches that each accept or reject
+of its events closed, and `pages`, the page of each version of a
+narrative that its tables hold, which boom's tests replay.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
 from the store's tables the batches that wait on a person, and each
 batch that a person's accept or reject closed, the oldest first, with
 its act, the act's number, the person, the act's time and the reason of
-a reject. It builds for the machine and as a WebAssembly module for a
-JavaScript host from the same source; the module gives the tables, the
-statements of each event, a table's rows, the batches that wait and the
-closed batches beside them as JSON text, and reads the tables through a
-function that its host gives. boom's tests replay the example ledgers
-through both builds and hold each to the example's rows, its `waiting`
-and its `closed`: boom's own suite the machine's, and `judge:test` the
-module, in bun's SQLite in memory. boom's flake gives the module as the
+a reject. It gives a narrative's version as its page: each paragraph
+with its number, its kind, its fingerprint and its HTML, and after each
+paragraph the included claims that it names first, each with its
+version, its kind, its statement and its status. It builds for the
+machine and as a WebAssembly module for a JavaScript host from the same
+source; the module gives the tables, the statements of each event, a
+table's rows, the batches that wait, and the closed batches and a
+narrative's page beside them as JSON text, and reads the tables through
+a function that its host gives. boom's tests replay the example ledgers
+through both builds and hold each to the example's rows, its
+`waiting`, its `closed` and its `pages`: boom's own suite the
+machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
 `wasm`, stripped of its debug data, then wasm-opt.
@@ -144,7 +149,8 @@ the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
 each request, where a person reads it and writes a note on a paragraph,
 and shows each image of the version that the machine keeps, which it
-serves under its token.
+serves under its token. It draws the paragraphs and the place of each
+included claim from the judge's page.
 `boom note` writes the same note: an act of the person's, signed by
 their key, `--key` or the key of Boom's settings, as the page signs it
 with the key of Boom's settings. A note stays open until a later

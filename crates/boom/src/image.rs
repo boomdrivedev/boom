@@ -105,20 +105,9 @@ fn doctype_end(after: &str) -> Option<usize> {
     None
 }
 
-/// The scheme of the address of an image that the store keeps, before
-/// the SHA-256 of its bytes: `blob:sha256-<hex>`.
-pub const BLOB: &str = "blob:sha256-";
-
-/// The fingerprint that `address` names where it is `blob:sha256-<hex>`,
-/// with `<hex>` 64 lowercase hexadecimal characters.
-pub fn blob_of(address: &str) -> Option<&str> {
-    let hex = address.strip_prefix(BLOB)?;
-    let fingerprint = hex.len() == 64
-        && hex
-            .chars()
-            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c));
-    fingerprint.then_some(hex)
-}
+/// The address of an image that the store keeps, `blob:sha256-<hex>`,
+/// which the judge reads in a body.
+pub use boom_judge::narrative::{blob_of, BLOB};
 
 /// One image of a body: the address that it names, as CommonMark reads
 /// it, and the bytes of the body that write that address, in the image
