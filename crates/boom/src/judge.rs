@@ -4,20 +4,19 @@
 //!
 //! One judge, asked before a write signs, again inside the write's
 //! transaction, and for every entry whenever the views are rebuilt, so
-//! an entry no write would have made counts for nothing
-//! (`validated-on-read`). Its rules, in order: the entry's form; for a
-//! person's entry, a signature that verifies by the key registered to
-//! that person before it, with presence (for the store's first entry,
-//! the key it registers); for an agent's, an act that is `proposed` or
-//! `withdrawn`, and a provenance; then the act's own rules. A person's
-//! withdrawal alone carries the person's name and no signature, and a
-//! note of rule set 0 or 1; from rule set 2 a note is signed
-//! (narrative-notes; claim-versions).
+//! an entry no write would have made counts for nothing. Its rules, in
+//! order: the entry's form; for a person's entry, a signature that
+//! verifies by the key registered to that person before it, with
+//! presence (for the store's first entry, the key it registers); for an
+//! agent's, an act that is `proposed` or `withdrawn`, and a provenance;
+//! then the act's own rules. A person's withdrawal alone carries the
+//! person's name and no signature, and a note of rule set 0 or 1; from
+//! rule set 2 a note is signed.
 //!
 //! An entry is judged by the rules it was written under, never by a rule
 //! that came into force after it: each entry names its rule set, and a
-//! rule that came in with a later set does not hold for it (record-log,
-//! "An entry is judged by the rules it was written under").
+//! rule that came in with a later set does not hold for it
+//! (an-entry-is-judged-by-the-rules-it-was-written-under).
 
 use std::collections::BTreeMap;
 
@@ -30,29 +29,28 @@ use crate::{repository, sign};
 /// The rule set this boom writes each new entry under, and the newest
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
-/// their rule set (record-log, "An entry is judged by the rules it was
-/// written under").
+/// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
 pub const RULES: u32 = 3;
 
-/// The rule set from which a narrative binds one level (narratives, "A
-/// narrative binds one level").
+/// The rule set from which a narrative binds one level: the whole
+/// system, one repository or one context.
 const ONE_LEVEL: u32 = 1;
 
 /// The rule set from which a signed act names how far its signer had
-/// read and its signer's last signed act (persons-acts, "A signed act
-/// names how far its signer had read" and "A signed act names its
-/// signer's last signed act"), and a note is signed (narrative-notes).
+/// read and its signer's last signed act
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed), and a note
+/// is signed.
 pub const READS: u32 = 2;
 
 /// The rule set from which a narrative's version names images, and only
-/// a narrative's (record-log, "Rule set 3 names images on a narrative
-/// alone"). No version named images under an earlier rule set.
+/// a narrative's (a-narratives-version-names-its-images). No version
+/// named images under an earlier rule set.
 pub const IMAGES: u32 = 3;
 
 /// The rule set from which a draft that a newer draft superseded is not
-/// accepted, rejected or amended again (claim-versions, "A new draft
-/// supersedes the draft it amends"). Under an earlier rule set, no draft
-/// supersedes another, so that draft still waits.
+/// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
+/// Under an earlier rule set, no draft supersedes another, so that draft
+/// still waits.
 const ONE_DRAFT_LINE: u32 = 1;
 
 /// A person the store registers.
@@ -69,7 +67,7 @@ pub struct Person {
 }
 
 /// A repository a store registers, with its settings, as the newest
-/// counted `repository` entry for it gives them (repository-settings).
+/// counted `repository` entry for it gives them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Repository {
     /// Its name, kebab case.
@@ -84,7 +82,7 @@ pub struct Repository {
     pub set_in: u64,
 }
 
-/// A version's status, read from the log (claim-versions).
+/// A version's status, read from the log (status-read-from-events).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     /// Waiting on a person.
@@ -92,9 +90,10 @@ pub enum Status {
     /// Accepted, and no later version of its claim is: it is in force.
     Accepted,
     /// Accepted, and a later version of its claim is, or a version of
-    /// another claim that supersedes it is (claim-versions, "The accept of
-    /// a supersession takes the claim it names out of force"); or, for a
-    /// record that came in as history, superseded as its file says.
+    /// another claim that supersedes it is, since the accept of a version
+    /// that supersedes takes the claim it names out of force
+    /// (boom-supersede-retires-an-accepted-claim); or, for a record that
+    /// came in as history, superseded as its file says.
     Superseded,
     /// Rejected by a person; or, for a record that came in as history,
     /// rejected as its file says.
@@ -103,7 +102,7 @@ pub enum Status {
     /// history, deprecated as its file says, has it; no act makes it yet.
     Deprecated,
     /// Withdrawn by its author, with a reason and no signature
-    /// (claim-versions, "The author withdraws a proposed version").
+    /// (the-author-of-a-proposal-withdraws-it).
     Withdrawn,
 }
 
@@ -143,7 +142,7 @@ pub struct Version {
     /// The repositories its proposal binds.
     pub repositories: Vec<String>,
     /// The contexts its proposal binds, each `<name>@<version>` of the
-    /// version that the binding meant (context-claims). With no
+    /// version that the binding meant. With no
     /// repository and no context, a version binds the whole system.
     pub contexts: Vec<String>,
     /// Who proposed it.
@@ -172,7 +171,7 @@ pub struct Claim {
     /// Its kind.
     pub kind: Kind,
     /// The repository of a term, where one word can have a term in each
-    /// repository; none for the other kinds (term-claims).
+    /// repository; none for the other kinds.
     pub repository: Option<String>,
     /// The version that stands, where one does.
     pub standing: Option<String>,
@@ -239,8 +238,7 @@ impl Claim {
 
     /// The newer draft that superseded the draft `version`: the version
     /// that amends it, where no person accepted or rejected it
-    /// (claim-versions, "A new draft supersedes the draft it amends").
-    /// None for any other version.
+    /// (a-new-draft-replaces-the-one-before). None for any other version.
     pub fn newer_draft(&self, version: &str) -> Option<&Version> {
         let found = self.version(version)?;
         if found.status != Status::Superseded || found.decided_in.is_some() {
@@ -252,8 +250,8 @@ impl Claim {
     }
 
     /// The base that an accept of `version` checks: the nearest version
-    /// in its line of bases that a person accepted to stand, or none
-    /// (claim-versions, "An accept stands only on its base").
+    /// in its line of bases that a person accepted to stand, or none. An
+    /// accept stands only on that base.
     pub fn accepted_base<'a>(&'a self, version: &'a Version) -> Option<&'a str> {
         let mut base = version.proposal.base.as_deref();
         while let Some(at) = base {
@@ -273,8 +271,7 @@ impl Claim {
     }
 }
 
-/// A person's note on one paragraph of a version of a narrative
-/// (narrative-notes).
+/// A person's note on one paragraph of a version of a narrative.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     /// Its name: [`crate::narrative::note_name`] of what it names.
@@ -297,8 +294,8 @@ pub struct Note {
     pub noted_in: u64,
 }
 
-/// A counted entry, as a link finds it by its act hash (record-log, "A
-/// link names an entry that the log holds").
+/// A counted entry, as a link finds it by its act hash: a link names
+/// only an entry that the log holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Acted {
     /// Its number.
@@ -307,7 +304,7 @@ pub struct Acted {
     pub act: String,
 }
 
-/// A counted approval of a plan (plan-approvals).
+/// A counted approval of a plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Approval {
     /// The entry that holds it.
@@ -319,7 +316,7 @@ pub struct Approval {
 }
 
 /// A change record: its versions in the order recorded, and the version
-/// a landing links, where one does (change-records).
+/// a landing links, where one does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChangeRecord {
     /// Its repository.
@@ -353,8 +350,8 @@ impl ChangeRecord {
 }
 
 /// The type of the entry by which sluice records a landing, which links
-/// the versions of the change records it lands (change-records, "The
-/// status of a change record").
+/// the versions of the change records it lands, which then read as
+/// landed.
 pub const LANDED: &str = "sluice.landed";
 
 /// The key of a claim among a state's claims: its name, and the
@@ -391,14 +388,14 @@ pub struct State {
     pub first_owner: Option<String>,
     /// The repositories the store registers, by name.
     pub repositories: BTreeMap<String, Repository>,
-    /// The notes on the narratives, by name (narrative-notes).
+    /// The notes on the narratives, by name.
     pub notes: BTreeMap<String, Note>,
     /// The fingerprints of the paragraphs of each body of a narrative, by
     /// the fingerprint of the body: what the store read from its blobs,
-    /// for the judge to check a note against (narratives).
+    /// for the judge to check a note against.
     pub paragraphs: BTreeMap<String, Vec<String>>,
     /// The counted entries, by their act hash: the first counted entry
-    /// of each act hash (record-log, "Each entry has an act hash").
+    /// of each act hash.
     pub acts: BTreeMap<String, Acted>,
     /// The counted approvals of plans, by their act hash.
     pub approvals: BTreeMap<String, Approval>,
@@ -449,8 +446,7 @@ impl State {
     }
 
     /// The elaboration that the version `note` is on came from, which
-    /// that version's origin names; None where it names none
-    /// (narrative-notes).
+    /// that version's origin names; None where it names none.
     pub fn elaboration_of(&self, note: &Note) -> Option<&crate::claim::Origin> {
         self.named(&note.narrative)
             .into_iter()
@@ -497,9 +493,9 @@ impl State {
     }
 
     /// Whether a standing term of `repository` with the word of `claim`,
-    /// a term of the whole system, stands over it there (term-claims,
-    /// "The term of a repository stands over the term of the whole
-    /// system"). For no repository, nothing stands over it.
+    /// a term of the whole system, stands over it there: a repository's
+    /// own term of a word stands over the whole system's. For no
+    /// repository, nothing stands over it.
     fn stands_over(&self, claim: &Claim, repository: Option<&str>) -> bool {
         let Some(repository) = repository else {
             return false;
@@ -518,9 +514,8 @@ impl State {
     /// each term of the whole system that a term of the repository stands
     /// over; for `None`, every one. In the order invariants, decisions,
     /// assumptions, terms, contexts, narratives and outlines, each kind by
-    /// name and a term then by its repository (claim-search;
-    /// an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log;
-    /// term-claims; context-claims; narratives; views).
+    /// name and a term then by its repository
+    /// (an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log).
     pub fn standing_for(
         &self,
         repository: Option<&str>,
@@ -636,8 +631,9 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     check_form(&entry.act)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
-        // a signature (lineage, "Boom judges another tool's entry by its
-        // form, its actor and its links").
+        // a signature; another tool's entry is judged by its form, its
+        // actor and its links alone
+        // (boom-takes-an-entry-of-another-tools-type-and-judges-only-its-form-and-links).
         if !matches!(proof, Proof::Unsigned) {
             return Err(format!(
                 "the key signs no entry of another tool: {act} carries a signature"
@@ -671,8 +667,9 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
 /// What a signed act of rule set 2 links holds: its `read_up_to` names an
 /// event before it and the tree's head there, and its `signers_last_act`
 /// the act hash of the newest entry before it that the same person signed,
-/// or null where they signed none (persons-acts). An act of an earlier
-/// rule set names neither.
+/// or null where they signed none
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). An act of
+/// an earlier rule set names neither.
 fn check_read(state: &State, entry: &Entry, person: &str) -> Result<(), String> {
     if entry.rules < READS {
         return Ok(());
@@ -703,8 +700,8 @@ fn check_read(state: &State, entry: &Entry, person: &str) -> Result<(), String> 
     Ok(())
 }
 
-/// Each link names a counted entry before it, by its act hash (record-log,
-/// "A link names an entry that the log holds").
+/// Each link names a counted entry before it, by its act hash
+/// (boom-refuses-a-link-to-an-entry-its-log-does-not-hold).
 fn check_links(state: &State, links: &[String]) -> Result<(), String> {
     for link in links {
         if !state.acts.contains_key(link) {
@@ -739,7 +736,7 @@ pub fn check_link_form(links: &[String]) -> Result<(), String> {
 }
 
 /// The form of another tool's type: two kebab names joined by a dot, and
-/// a tool other than boom (lineage, "Another tool appends its entry").
+/// a tool other than boom.
 pub fn check_other_type(act: &str) -> Result<(), String> {
     let Some((tool, kind)) = act.split_once('.') else {
         return Err(format!(
@@ -921,9 +918,8 @@ fn check_versions(act: &str, versions: &[crate::entry::Named], reason: &str) -> 
 /// An attachment's form: a repository or a context at least; each
 /// repository kebab case, in ascending order and none twice; each
 /// context `<name>@<version>`, in the order of their names and each
-/// name once (claim-attachments;
-/// an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds;
-/// context-claims).
+/// name once
+/// (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds).
 fn check_attach(attach: Option<&Attach>) -> Result<(), String> {
     let Some(attach) = attach else {
         return Ok(());
@@ -985,8 +981,7 @@ pub fn contexts(attach: Option<&Attach>) -> &[String] {
 }
 
 /// Whether two bindings are the same: the same repositories, and the
-/// same contexts by name, whatever version of each they meant
-/// (context-claims, "The same binding by name").
+/// same contexts by name, whatever version of each they meant.
 pub fn same_binding(repositories: &[String], contexts: &[String], attach: Option<&Attach>) -> bool {
     repositories == self::repositories(attach)
         && crate::context::names(contexts) == crate::context::names(self::contexts(attach))
@@ -1017,9 +1012,8 @@ fn check_person(
     };
     if let Some(act) = unsigned {
         // A withdrawal binds nothing: it is the person's name and no
-        // signature, as a note of rule set 0 or 1 is (narrative-notes,
-        // "Only a withdrawal counts with no signature"). So is another
-        // tool's entry of a person (lineage).
+        // signature, as a note of rule set 0 or 1 is. So is another
+        // tool's entry of a person.
         if !state.persons.contains_key(name) {
             return Err(format!("no person {name} is registered"));
         }
@@ -1068,8 +1062,7 @@ fn check_person(
 /// The person whose key signed `entry`, where its actor is a person and
 /// `signature` verifies over `signed` by the key the store registered to
 /// them before it, or, for the store's first entry, by the key it
-/// registers: whether or not the entry counts (persons-acts, "A signed
-/// act names its signer's last signed act").
+/// registers: whether or not the entry counts.
 pub fn signed_by(
     state: &State,
     entry: &Entry,
@@ -1252,8 +1245,9 @@ fn check_accepts(
 /// `accepter`, under the rules this boom writes, before the key signs it:
 /// its form and its act, the person's signature aside. A view asks it of
 /// a batch before it gives the batch's command, so that it gives only a
-/// command that the accept takes (persons-acts, "boom accept
-/// --waiting"). Answers why the judge refuses it.
+/// command that the accept takes
+/// (boom-gives-only-an-accept-command-that-the-judge-takes). Answers why
+/// the judge refuses it.
 pub fn check_accepted(
     state: &State,
     accepter: &str,
@@ -1268,8 +1262,8 @@ pub fn check_accepted(
 
 /// The supersessions of one accept: no version it names supersedes a
 /// claim of which it names a version too, and no two versions it names
-/// supersede one claim (claim-versions, "The accept of a supersession
-/// takes the claim it names out of force"). Each version is judged
+/// supersede one claim, since the accept of a version that supersedes
+/// takes the claim it names out of force. Each version is judged
 /// against the state before the entry, so an accept of both would take
 /// out of force a version that the person did not name.
 fn check_supersessions_of(state: &State, versions: &[crate::entry::Named]) -> Result<(), String> {
@@ -1344,7 +1338,7 @@ struct Meant<'a> {
 
 /// A note: on a version of a narrative whose body the store holds, on a
 /// paragraph it has, with that paragraph's fingerprint; the same note
-/// again, a repeat (narrative-notes, "A note names what it meant").
+/// again, a repeat.
 fn check_note(
     state: &State,
     meant: &Meant<'_>,
@@ -1486,8 +1480,7 @@ fn check_proposal(
             crate::context::binds_words(&version.repositories, &version.contexts)
         ));
     }
-    // Each context it binds is a version of a context of the store
-    // (context-claims, "A claim binds a context").
+    // Each context it binds is a version of a context of the store.
     for stored in contexts(attach) {
         let (target, version) = claim::edge(stored)?;
         let (context, _) =
@@ -1500,8 +1493,7 @@ fn check_proposal(
             ));
         }
     }
-    // One name space, except that a word has a term in each repository
-    // (term-claims).
+    // One name space, except that a word has a term in each repository.
     if let Some(other) = state
         .named(name)
         .into_iter()
@@ -1519,8 +1511,8 @@ fn check_proposal(
     match (&proposal.base, claim) {
         (Some(base), Some(claim)) if claim.version(base).is_some() => {
             // A draft has one line: a draft that a newer draft
-            // superseded is not amended again (claim-versions, "A new
-            // draft supersedes the draft it amends").
+            // superseded is not amended again
+            // (a-new-draft-replaces-the-one-before).
             if let Some(newer) = claim.newer_draft(base).filter(|_| rules >= ONE_DRAFT_LINE) {
                 let newer = &newer.proposal.version;
                 return Err(format!(
@@ -1554,7 +1546,7 @@ fn check_proposal(
         }
         (None, _) => {}
     }
-    // Each edge to a claim names a version the store holds (claim-edges).
+    // Each edge to a claim names a version the store holds.
     let cause: Vec<String> = proposal.cause.iter().cloned().collect();
     for (flag, edges) in [
         ("source", &proposal.source),
@@ -1588,8 +1580,8 @@ fn check_proposal(
     Ok(Verdict::Counts)
 }
 
-/// Only a narrative's version names images, from rule set 3 (record-log,
-/// "Rule set 3 names images on a narrative alone").
+/// Only a narrative's version names images, from rule set 3
+/// (a-narratives-version-names-its-images).
 fn check_images(proposal: &Proposal, rules: u32) -> Result<(), String> {
     if proposal.images.is_empty() {
         return Ok(());
@@ -1613,9 +1605,8 @@ fn check_images(proposal: &Proposal, rules: u32) -> Result<(), String> {
 
 /// The version that a version supersedes, `stored`: a version of an
 /// invariant, a decision or an assumption that the store holds, and the
-/// accepted version of its claim (claim-versions, "A version names the
-/// accepted version that it supersedes"). No entry before this rule
-/// holds the field it reads, so it holds under rule set 1.
+/// accepted version of its claim. No entry before this rule holds the
+/// field it reads, so it holds under rule set 1.
 fn check_superseded(state: &State, stored: &str) -> Result<(), String> {
     let (target, version) = claim::edge(stored)?;
     let (found, _) =
@@ -1640,7 +1631,7 @@ fn check_superseded(state: &State, stored: &str) -> Result<(), String> {
 }
 
 /// A narrative binds one level: the whole system, one repository or one
-/// context (narratives, "A narrative binds one level").
+/// context.
 fn check_level(proposal: &Proposal, attach: Option<&Attach>) -> Result<(), String> {
     let bound = repositories(attach).len() + contexts(attach).len();
     if bound > 1 {
@@ -1657,7 +1648,7 @@ fn check_level(proposal: &Proposal, attach: Option<&Attach>) -> Result<(), Strin
 /// An outline: it binds the whole system, each narrative it holds is a
 /// narrative of the store, and a first version of a book's outline waits
 /// until no other outline of the view `book` has a version that is not
-/// rejected (views).
+/// rejected, so a store has one book.
 fn check_outline(
     state: &State,
     proposal: &Proposal,
@@ -1702,8 +1693,8 @@ fn check_outline(
 
 /// The answers of a new version of a narrative: one to each open note of
 /// the narrative, and none to a note that does not exist, is of another
-/// narrative or is not open (narrative-notes, "A note is open until a
-/// version answers it").
+/// narrative or is not open. A note stays open until a version answers
+/// it.
 fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
     let name = &proposal.name;
     for answer in &proposal.answers {
@@ -1875,8 +1866,7 @@ fn check_accept(
     // whatever stands
     // (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
     // Any other is accepted on the nearest version in its line of bases
-    // that a person accepted, past the drafts before it (claim-versions,
-    // "An accept stands only on its base").
+    // that a person accepted, past the drafts before it.
     let base = claim.accepted_base(found);
     if found.proposal.history.is_none() && base != claim.standing.as_deref() {
         let builds_on = base.map_or("no version".to_owned(), |base| format!("{name}@{base}"));
@@ -1888,8 +1878,8 @@ fn check_accept(
         });
     }
     // A version that supersedes is accepted while the version it names
-    // is still the accepted version of its claim (claim-versions, "The
-    // accept of a supersession takes the claim it names out of force").
+    // is still the accepted version of its claim, and its accept takes
+    // that claim out of force (boom-supersede-retires-an-accepted-claim).
     if let Some(supersession) = &found.proposal.supersedes {
         let (target, meant) = claim::edge(&supersession.claim)?;
         let (superseded, _) = find(state, target, meant)
@@ -1958,8 +1948,7 @@ fn withdrawn_words(name: &str, version: &str, found: &Version) -> String {
 /// A withdrawal of `name@version` by `actor`: a proposed version, which
 /// its author withdraws, an agent a version that an agent proposed and a
 /// person a version that this person proposed; a version withdrawn
-/// already, a repeat (claim-versions, "The author withdraws a proposed
-/// version").
+/// already, a repeat (the-author-of-a-proposal-withdraws-it).
 fn check_withdraw(
     state: &State,
     name: &str,
@@ -2011,7 +2000,7 @@ fn check_change_path(path: &str) -> Result<(), String> {
     }
 }
 
-/// The form of a version of a change record (change-records).
+/// The form of a version of a change record.
 fn check_change_form(change: &crate::entry::Change) -> Result<(), String> {
     repository::check_name(&change.repository)?;
     claim::check_name(&change.name)?;
@@ -2067,8 +2056,10 @@ fn check_change_form(change: &crate::entry::Change) -> Result<(), String> {
 }
 
 /// A version of a change record: it links a counted approval, covers
-/// only what that approval covers, and amends the newest version of a
-/// change that has not landed; the same version repeats (change-records).
+/// only what that approval covers
+/// (a-change-record-covers-only-what-its-approval-covers), and amends the
+/// newest version of a change that has not landed; the same version
+/// repeats.
 fn check_recorded(state: &State, change: &crate::entry::Change) -> Result<Verdict, String> {
     let short = change.approval.get(..12).unwrap_or(&change.approval);
     let Some(approval) = state
@@ -2126,7 +2117,7 @@ fn check_recorded(state: &State, change: &crate::entry::Change) -> Result<Verdic
 
 /// An approval of a plan: it covers a claim or links an entry, each
 /// version it covers is accepted and its proposal linked, and no counted
-/// approval approves its plan (plan-approvals).
+/// approval approves its plan.
 fn check_approval(
     state: &State,
     plan: &str,
@@ -2285,8 +2276,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             });
             // A new draft supersedes the draft it amends: this entry is
             // the event, and the old draft's entry stays as it is
-            // (claim-versions, "A new draft supersedes the draft it
-            // amends").
+            // (a-new-draft-replaces-the-one-before).
             if let Some(base) = &claim.base {
                 if let Some(draft) = entry_claim
                     .version_mut(base)
@@ -2473,8 +2463,7 @@ fn apply_accept(state: &mut State, seq: u64, actor: Option<String>, name: &str, 
     claim.standing = Some(version.to_owned());
     // The version it supersedes leaves force, where it is still the
     // accepted version of its claim; its own entry stays as it is
-    // (claim-versions, "The accept of a supersession takes the claim it
-    // names out of force").
+    // (boom-supersede-retires-an-accepted-claim).
     if let Some((target, meant)) = supersedes
         .as_ref()
         .and_then(|supersession| supersession.claim.split_once('@'))

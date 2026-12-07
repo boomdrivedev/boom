@@ -1,5 +1,5 @@
 //! `boom hook`: the answers to the events of Claude Code, which give an
-//! agent its claims in layers (session-context).
+//! agent its claims in layers.
 //!
 //! At session start, the agent gets the rules in full, the other claims
 //! by name, and a menu. Before the first edit of a file in a context, the
@@ -95,11 +95,11 @@ fn by_name(claims: &[Given<'_>], contexts: bool) -> String {
     text
 }
 
-/// The session layer of `repository` (session-context, "Session start
-/// gives the rules in full and the other claims by name"): the first
-/// line, each rule on one line with its statement, then the decisions,
-/// the assumptions and the contexts by name. It gives no scenario and no
-/// body, and no line for a kind with no claim.
+/// The session layer of `repository`
+/// (session-start-gives-rules-in-full-decisions-as-titles-and-a-menu): the
+/// first line, each rule on one line with its statement, then the
+/// decisions, the assumptions and the contexts by name. It gives no
+/// scenario and no body, and no line for a kind with no claim.
 pub fn session_layer(repository: &str, entry: u64, claims: &[Given<'_>]) -> String {
     let mut text = format!(
         "Boom: {} for {repository}, at entry {entry}\n",
@@ -149,10 +149,11 @@ pub fn edit_counts(claims: &[Given<'_>]) -> String {
     repository::words(&parts)
 }
 
-/// The edit layer of `context` (session-context, "The rules of a context
-/// come before the first edit in it"): the context with its globs, each
-/// rule with its body as `boom show` gives it, then the decisions and the
-/// assumptions by name. `body` gives the text of the body of a version.
+/// The edit layer of `context`, which comes before the first edit in it
+/// (the-first-edit-in-a-context-gives-its-rules): the context with its
+/// globs, each rule with its body as `boom show` gives it, then the
+/// decisions and the assumptions by name. `body` gives the text of the
+/// body of a version.
 /// Boom reads no heading in a body, so a body in another form comes
 /// whole.
 pub fn edit_layer(
@@ -356,7 +357,7 @@ fn check_launcher(env: &Env) -> Result<(), Failure> {
     Ok(())
 }
 
-/// `boom hook session-start` (session-context): the answer to a
+/// `boom hook session-start`: the answer to a
 /// `SessionStart` event, or none. It deletes the record of the session
 /// where `source` is `clear` or `compact`, and each record that no hook
 /// changed in 30 days. It gives the session layer and the menu of the
@@ -396,8 +397,7 @@ pub fn session_start(
             return Ok(None);
         }
         // A narrative and an outline are read by a person and never given
-        // as a rule: session start gives no line for one (narratives;
-        // views).
+        // as a rule: session start gives no line for one.
         let claims: Vec<Given<'_>> = read
             .state
             .standing_for(Some(&repository), &[])
@@ -450,7 +450,7 @@ struct Gives {
     layer: String,
 }
 
-/// `boom hook pre-tool-use` (session-context): the answer to a
+/// `boom hook pre-tool-use`: the answer to a
 /// `PreToolUse` event of `Write`, `Edit` or `MultiEdit`, or none. It
 /// checks the text that the tool writes for old words, as
 /// `boom terms check --hook` does. Then it finds the contexts of the

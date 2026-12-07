@@ -1,11 +1,12 @@
 //! Boom's own settings on a machine, in
 //! `$XDG_CONFIG_HOME/boom/config.toml`, under `$HOME/.config` where
-//! `XDG_CONFIG_HOME` is unset (persons-acts, "A person's key in Boom's
-//! settings"). Its one table, `key`, names the person's security key,
-//! `path`, and the program that gives the key's passphrase, `askpass`,
-//! which `ssh-keygen` runs as `SSH_ASKPASS`. Each path is absolute, or
-//! starts with `~/`, read as the home; boom reads no `$VAR` in it. No
-//! command writes the file, and the log holds none of it.
+//! `XDG_CONFIG_HOME` is unset
+//! (boom-keeps-the-persons-key-in-its-own-settings). Its one table,
+//! `key`, names the person's security key, `path`, and the program that
+//! gives the key's passphrase, `askpass`, which `ssh-keygen` runs as
+//! `SSH_ASKPASS`. Each path is absolute, or starts with `~/`, read as the
+//! home; boom reads no `$VAR` in it. No command writes the file, and the
+//! log holds none of it.
 //!
 //! ```toml
 //! key = { path = "~/.ssh/id_ecdsa_sk", askpass = "~/.local/bin/boom-askpass" }

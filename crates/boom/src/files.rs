@@ -1,8 +1,8 @@
 //! The files of a drive's Boom store on this machine: each file that an
 //! entry names, a file of an origin, a narrative's image or a file of a
 //! change record, kept by its fingerprint beside the store and never in
-//! an event (ledger-events, "A machine keeps each file beside the
-//! store"; booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
+//! an event
+//! (booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
 //!
 //! Boom keeps them in a SQLite database of its own in the store's folder,
 //! [`FILES`], since LiveStore builds the store's tables again from the
@@ -164,8 +164,7 @@ impl Files {
     }
 
     /// Refuses `events` where one lists a file that this machine does not
-    /// keep, naming it (ledger-events, "A machine keeps each file beside
-    /// the store").
+    /// keep, naming it.
     pub fn hold_each(&self, events: &[crate::entry::Event]) -> Result<(), Failure> {
         let listed = events
             .iter()

@@ -1,5 +1,5 @@
-//! A search of the claims that stand by their words (claim-search;
-//! an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log):
+//! A search of the claims that stand by their words
+//! (an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log):
 //! the words an agent gives, each searched as written, never as a query
 //! language, in an FTS5 table filled in memory for one answer and
 //! dropped with it, so no index is kept
@@ -182,7 +182,7 @@ pub struct Standing {
 /// The claims that stand for `repository` and its `contexts`, or every
 /// claim that stands where none is named, whose words hold every one of
 /// `words`, best first: `boom search`'s answer, read from the views on
-/// `conn` (claim-search).
+/// `conn`.
 pub fn standing(
     conn: &dyn Db,
     repository: Option<&str>,
@@ -191,8 +191,7 @@ pub fn standing(
 ) -> Result<Vec<Standing>, Failure> {
     let accepted = crate::store::accepted_for(conn, repository, contexts)?;
     // The words of each claim in scope, as the store's table `search`
-    // keeps them (record-store, "The design book, search and what waits
-    // are tables").
+    // keeps them.
     let mut kept = crate::store::search_words(conn)?;
     let words_of = accepted
         .iter()
@@ -248,8 +247,7 @@ pub fn standing(
 
 /// The versions that wait on a person for `repository` and its
 /// `contexts`, or every one where none is named: with `words`, those
-/// whose words hold each, best first; with none, each, the oldest first
-/// (claim-search, "The versions that wait").
+/// whose words hold each, best first; with none, each, the oldest first.
 pub fn proposed(
     conn: &dyn Db,
     repository: Option<&str>,

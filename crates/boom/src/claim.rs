@@ -1,11 +1,10 @@
 //! Claims: their kinds, their names, their statements and scenarios, a
 //! version as the fingerprint of its content, the history a version
-//! that comes in from an import may carry (claim-versions), and the
-//! edges a version stores: its sources, the claims a decision changes,
-//! and its origins (claim-edges), the globs of a context
-//! (context-claims), the claims a narrative includes and the notes its
-//! version answers (narratives; narrative-notes), and the view of an
-//! outline and the narratives it holds (views).
+//! that comes in from an import may carry, and the edges a version
+//! stores: its sources, the claims a decision changes, and its origins,
+//! the globs of a context, the claims a narrative includes and the
+//! notes its version answers, and the view of an outline and the
+//! narratives it holds.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,18 +19,17 @@ pub enum Kind {
     /// Something taken as true and not checked.
     Assumption,
     /// A word and its meaning in one repository or the whole system, with
-    /// the old words it replaces (term-claims).
+    /// the old words it replaces.
     Term,
-    /// A part of the system that owns path globs, each in one repository
-    /// (context-claims).
+    /// A part of the system that owns path globs, each in one repository.
     Context,
     /// An explanation in its author's words, with a title and a body of
     /// Markdown text, that includes claims by name; a person judges it,
-    /// and no one checks it (narratives).
+    /// and no one checks it.
     Narrative,
     /// The order of a view's narratives: a title, the view it computes and
     /// the narratives it holds, in order; a person judges it, and no one
-    /// checks it (views).
+    /// checks it.
     Outline,
 }
 
@@ -51,8 +49,8 @@ impl Kind {
 }
 
 /// What a record's file said of it where it no longer holds: a record
-/// that comes in as history (record-import;
-/// an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
+/// that comes in as history
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum HistoryStatus {
@@ -110,15 +108,15 @@ pub struct Proposal {
     pub body: Option<String>,
     /// For a narrative, the fingerprint of each image of its body, in the
     /// order of the body, each one time; written only where there is one
-    /// (narratives, "A narrative's version names its images").
+    /// (a-narratives-version-names-its-images).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<String>,
     /// The old words a term replaces, each one time, in lowercase and
-    /// in order; written only where there is one (term-claims).
+    /// in order; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replaces: Vec<String>,
     /// The globs a context owns, each `<repository>:<pattern>`, each one
-    /// time and sorted; written only where there is one (context-claims).
+    /// time and sorted; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paths: Vec<String>,
     /// Its history, where it comes in as history; written only where
@@ -126,50 +124,46 @@ pub struct Proposal {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history: Option<History>,
     /// The claims it rests on, each `<name>@<version>`, in the order
-    /// given; written only where there is one (claim-edges).
+    /// given; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub source: Vec<String>,
     /// For a decision, the claims it changes, each `<name>@<version>`, in
-    /// the order given; written only where there is one (claim-edges).
+    /// the order given; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<String>,
     /// The files and the commits it came from, in the order given;
-    /// written only where there is one (claim-edges).
+    /// written only where there is one (a-claim-links-to-its-origin).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub origin: Vec<Origin>,
     /// For a narrative, the claims it includes, each `<name>@<version>`,
-    /// in the order given; written only where there is one (narratives).
+    /// in the order given; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub includes: Vec<String>,
     /// For a narrative, the notes this version answers, each with its
-    /// answer, in the order given; written only where there is one
-    /// (narrative-notes).
+    /// answer, in the order given; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Answer>,
     /// For an outline, the view it computes; written only where there is
-    /// one (views).
+    /// one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<String>,
     /// For an outline, the narratives it holds, each `<name>@<version>`,
-    /// in the order given; written only where there is one (views).
+    /// in the order given; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub narratives: Vec<String>,
     /// The version of another claim that forced this one, `<name>@<version>`,
-    /// which a revision names; written only where there is one
-    /// (claim-edges, "A version names its cause").
+    /// which a revision names; written only where there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
     /// The accepted version of another claim that this version
     /// supersedes, with its reason; written only where there is one
-    /// (claim-versions, "A version names the accepted version that it
-    /// supersedes").
+    /// (boom-supersede-retires-an-accepted-claim).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersedes: Option<Supersession>,
 }
 
 /// The accepted version of another claim that a version supersedes, and
-/// why (claim-versions, "A version names the accepted version that it
-/// supersedes").
+/// why.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Supersession {
@@ -180,9 +174,8 @@ pub struct Supersession {
     pub reason: Option<String>,
 }
 
-/// The kinds of claim that supersede a claim and are superseded
-/// (claim-versions, "A version names the accepted version that it
-/// supersedes").
+/// The kinds of claim that supersede a claim and are superseded: an
+/// invariant, a decision and an assumption.
 pub fn supersedes_kind(kind: Kind) -> bool {
     matches!(kind, Kind::Invariant | Kind::Decision | Kind::Assumption)
 }
@@ -205,11 +198,10 @@ pub fn check_reason(reason: &str) -> Result<(), String> {
     }
 }
 
-/// The one view that boom computes: the design book (views).
+/// The one view that boom computes: the design book.
 pub const BOOK: &str = "book";
 
-/// A note that a version of a narrative answers, and its answer
-/// (narrative-notes).
+/// A note that a version of a narrative answers, and its answer.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
@@ -259,7 +251,7 @@ impl Answer {
 
 /// Where a version came from: a file boom keeps by the fingerprint of
 /// its bytes, a file in a commit of a repository, or the elaboration
-/// that made it (claim-edges, "The origin of a claim").
+/// that made it (a-claim-links-to-its-origin).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum Origin {
@@ -512,7 +504,7 @@ struct Content<'a> {
 
 impl Proposal {
     /// The elaboration that this version came from, which its origin
-    /// names, if any (claim-edges).
+    /// names, if any.
     pub fn elaboration(&self) -> Option<&Origin> {
         self.origin
             .iter()
@@ -557,8 +549,7 @@ impl Proposal {
 
     /// A version of a term: its word, its meaning, its body, its base,
     /// the one repository it binds, or none for the whole system, and the
-    /// old words it replaces, kept as [`replaces`] keeps them
-    /// (term-claims).
+    /// old words it replaces, kept as [`replaces`] keeps them.
     pub fn term(
         name: &str,
         statement: &str,
@@ -575,7 +566,7 @@ impl Proposal {
 
     /// A version of a context: its name, its statement, its body, its
     /// base and the globs it owns, kept as [`crate::context::globs`] keeps
-    /// them (context-claims).
+    /// them.
     pub fn context(
         name: &str,
         statement: &str,
@@ -596,8 +587,7 @@ impl Proposal {
     /// `repository` and none for a term of the whole system, the old words of a term, the globs of a context, its
     /// edges `source`, `changes`, `origin` and `includes`, the answers
     /// and the images of a narrative, the view and the narratives of an outline, its
-    /// cause, and the claim it supersedes with its reason (claim-versions;
-    /// claim-edges; context-claims; narratives; views).
+    /// cause, and the claim it supersedes with its reason.
     pub fn fingerprint(&self, repository: Option<&str>) -> String {
         let content = serde_json::to_string(&Content {
             kind: self.kind,
@@ -634,13 +624,12 @@ impl Proposal {
     /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
     /// A term binds one repository of `repositories`, the ones its entry
     /// binds, or the whole system where they are none, and only a term
-    /// replaces words (term-claims). A context owns one glob at least, each
-    /// one time and sorted, and binds the repositories of its globs; only a
-    /// context owns globs (context-claims). A narrative has no scenarios
-    /// and no history, and only a narrative includes claims and answers
-    /// notes (narratives). Only an invariant, a decision or an assumption
-    /// with no history supersedes another claim, with a reason of one line
-    /// where it gives one (claim-versions).
+    /// replaces words. A context owns one glob at least, each one time and
+    /// sorted, and binds the repositories of its globs; only a context
+    /// owns globs. A narrative has no scenarios and no history, and only a
+    /// narrative includes claims and answers notes. Only an invariant, a
+    /// decision or an assumption with no history supersedes another claim,
+    /// with a reason of one line where it gives one.
     pub fn check(&self, repositories: &[String]) -> Result<(), String> {
         check_name(&self.name)?;
         check_statement(&self.statement)?;
@@ -737,7 +726,7 @@ impl Proposal {
 
     /// The form of its edges: each edge to a claim `<name>@<version>` of
     /// another claim, each one time; `changes` only on a decision; each
-    /// origin in its form, each one time (claim-edges).
+    /// origin in its form, each one time.
     fn check_edges(&self) -> Result<(), String> {
         if !self.changes.is_empty() && self.kind != Kind::Decision {
             return Err(format!(
@@ -794,8 +783,7 @@ impl Proposal {
     }
 
     /// What only a narrative has: the claims it includes, and the notes it
-    /// answers, each note one time and each answer in its form
-    /// (narratives; narrative-notes).
+    /// answers, each note one time and each answer in its form.
     fn check_narrative(&self) -> Result<(), String> {
         if self.kind != Kind::Narrative {
             if !self.includes.is_empty() {
@@ -833,9 +821,9 @@ impl Proposal {
 }
 
 /// The form of a version's images: each the 64 lowercase hexadecimal
-/// characters of the SHA-256 of an image's bytes, and each one time
-/// (narratives, "A narrative's version names its images"). Which kind of
-/// version names images is the judge's, by its rule set (record-log).
+/// characters of the SHA-256 of an image's bytes, and each one time.
+/// Which kind of version names images is the judge's, by its rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under).
 fn check_images(images: &[String]) -> Result<(), String> {
     for (at, image) in images.iter().enumerate() {
         let fingerprint = image.len() == 64
@@ -859,7 +847,7 @@ fn check_images(images: &[String]) -> Result<(), String> {
 impl Proposal {
     /// What only an outline has: the view it computes, `book`, and the
     /// narratives it holds, one at least, each `<name>@<version>` of
-    /// another claim and each narrative one time (views).
+    /// another claim and each narrative one time.
     fn check_outline(&self) -> Result<(), String> {
         if self.kind != Kind::Outline {
             if !self.narratives.is_empty() {
@@ -921,8 +909,7 @@ impl Proposal {
 
     /// The claim it supersedes: an edge `<name>@<version>` of another
     /// claim, from an invariant, a decision or an assumption with no
-    /// history, with a reason of one line where it gives one
-    /// (claim-versions).
+    /// history, with a reason of one line where it gives one.
     fn check_supersedes(&self) -> Result<(), String> {
         let Some(supersession) = &self.supersedes else {
             return Ok(());
