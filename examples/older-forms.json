@@ -675,5 +675,43 @@
       "accepted": [],
       "closed": []
     }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "money-has-currency",
+      "version": "570a6c36abad",
+      "kind": "invariant",
+      "title": "Every amount names its currency.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424200,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "amounts-are-floats",
+      "version": "deba6828e47c",
+      "kind": "invariant",
+      "title": "Amounts are kept as floats.",
+      "act": "rejected",
+      "number": 5,
+      "person": "ada",
+      "at": 1763424200,
+      "reason": "Floats round."
+    },
+    {
+      "shape": "ruling",
+      "claim": "refunds-name-their-payment",
+      "version": "c089d5301ed8",
+      "kind": "invariant",
+      "title": "A refund names its payment.",
+      "act": "accepted",
+      "number": 7,
+      "person": "ada",
+      "at": 1763424200,
+      "reason": null
+    }
   ]
 }

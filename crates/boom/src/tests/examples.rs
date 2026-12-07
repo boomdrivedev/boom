@@ -1,7 +1,8 @@
 //! The example ledgers that boom publishes in `examples/` for each reader
 //! of its store: each one a ledger's events in the order
-//! of its log, the rows of each table after them, and the batches that
-//! wait on a person. Each example's events are brought into a new store as
+//! of its log, the rows of each table after them, the batches that
+//! wait on a person and the batches that each accept or reject closed.
+//! Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows and batches that
 //! boom makes of them are compared with the example's
 //! (boom-publishes-example-ledgers-that-its-tests-replay).
@@ -10,8 +11,8 @@
 //! agent changes the examples:
 //! `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored`.
 //! It writes an example that has no file from its scenario, and for one
-//! whose file stands, it keeps the events and writes the rows and the
-//! batches again from the replay: events are appended and never changed
+//! whose file stands, it keeps the events and writes the rows and both
+//! lists of batches again from the replay: events are appended and never changed
 //! (events-are-appended-never-changed).
 
 use std::path::{Path, PathBuf};
@@ -61,20 +62,23 @@ pub fn examples() -> Vec<(String, Value)> {
 pub type Rows = Vec<Vec<(String, Value)>>;
 
 /// What boom makes of an example's events: the rows of each table, by the
-/// table's name, each row an object of its columns, and the batches that
+/// table's name, each row an object of its columns; the batches that
 /// wait on a person, each judged as the accept of the example's
 /// `accepter`, in the JSON of `boom accept --waiting --json` with no
-/// command.
+/// command; and the batches that each accept or reject closed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
     pub tables: Vec<(String, Rows)>,
     /// The batches that wait, the oldest first.
     pub waiting: Vec<Value>,
+    /// The batches that each accept or reject closed, the oldest first.
+    pub closed: Vec<Value>,
 }
 
-/// Each table's rows that `db` holds, as objects of their columns, and the
-/// batches that wait, judged as `accepter`'s accept.
+/// Each table's rows that `db` holds, as objects of their columns, the
+/// batches that wait, judged as `accepter`'s accept, and the batches that
+/// each accept or reject closed.
 fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
     let tables = boom::ledger::TABLES
         .iter()
@@ -101,7 +105,13 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
     // so both builds hold one function to the examples.
     let waiting = serde_json::from_str(&boom_judge::host::waiting(accepter, db).unwrap())
         .expect("the batches that wait are a JSON array");
-    Made { tables, waiting }
+    let closed = serde_json::from_str(&boom_judge::host::closed(db).unwrap())
+        .expect("the closed batches are a JSON array");
+    Made {
+        tables,
+        waiting,
+        closed,
+    }
 }
 
 /// Brings `events`, each as a log holds it, into a new store as the sync
@@ -174,8 +184,9 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
 }
 
 /// The first place where the example `name` differs from what boom makes
-/// of its events, naming the example, the table or `waiting`, and the
-/// first row that differs; none where they are the same, as JSON values.
+/// of its events, naming the example, the table, `waiting` or `closed`,
+/// and the first row or batch that differs; none where they are the same,
+/// as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -200,8 +211,12 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
         }
     }
     let written = example["waiting"].as_array().cloned().unwrap_or_default();
-    first_difference(&written, &made.waiting)
-        .map(|found| format!("the example {name}, waiting: {found}"))
+    if let Some(found) = first_difference(&written, &made.waiting) {
+        return Some(format!("the example {name}, waiting: {found}"));
+    }
+    let written = example["closed"].as_array().cloned().unwrap_or_default();
+    first_difference(&written, &made.closed)
+        .map(|found| format!("the example {name}, closed: {found}"))
 }
 
 /// The first row at which `written` and `made` differ, in words.
@@ -246,6 +261,7 @@ fn an_example_replayed() {
         let only_tables = Made {
             tables: made.tables,
             waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
+            closed: example["closed"].as_array().cloned().unwrap_or_default(),
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -272,8 +288,8 @@ fn the_batches_of_an_example_replayed() {
 }
 
 /// An example as its file holds it: its description, its accepter, its
-/// events, its tables, each row's columns in the table's order, and its
-/// batches.
+/// events, its tables, each row's columns in the table's order, its
+/// batches that wait and its closed batches.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -326,12 +342,13 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(5))?;
+        let mut map = serializer.serialize_map(Some(6))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
         map.serialize_entry("tables", &Tables(&self.made.tables))?;
         map.serialize_entry("waiting", &self.made.waiting)?;
+        map.serialize_entry("closed", &self.made.closed)?;
         map.end()
     }
 }
@@ -373,6 +390,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "refused",
         description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, and another tool's entry that links an entry that the log does not hold.",
         run: refused,
+    },
+    Scenario {
+        name: "accepts-and-rejects",
+        description: "Persons registered; a narrative accepted with the two versions that it includes, a cause accepted with the two new versions that name it, two rulings rejected in one entry, a ruling accepted alone, and a withdrawal and a newer draft, which close no batch.",
+        run: accepts_and_rejects,
     }]
 }
 
@@ -692,6 +714,134 @@ fn claims(place: &Place) -> &'static str {
             "--provenance",
             "run-2",
         ],
+    );
+    "ada"
+}
+
+/// The example `accepts-and-rejects`: ada makes the store and registers
+/// bo; ada accepts a narrative with the two proposed versions that it
+/// includes, then a cause with the new version of each of the two that
+/// names it; bo rejects two rulings in one entry with a reason; ada
+/// accepts one ruling alone; the agent withdraws a version, and a newer
+/// draft supersedes a draft, which waits.
+fn accepts_and_rejects(place: &Place) -> &'static str {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    // A narrative accepted with the two versions that it includes.
+    let status = place.proposed(
+        "status-read-from-events",
+        "A record never holds its status.",
+    );
+    let cents = place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    let story_body = body(
+        place,
+        "money-end-to-end.md",
+        "# Money, end to end
+
+A record never holds its status, and every amount is kept in cents.
+",
+    );
+    let story = version(&ran(
+        place,
+        &[
+            "propose",
+            "narrative",
+            "money-end-to-end",
+            "Money, end to end",
+            "--body",
+            &story_body,
+            "--includes",
+            "status-read-from-events",
+            "--includes",
+            "amounts-in-cents",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("money-end-to-end", &story, &ada);
+    // A cause accepted with the two new versions that name it.
+    let cause = place.proposed(
+        "money-names-its-currency",
+        "Every amount names its currency.",
+    );
+    for (name, statement, base) in [
+        (
+            "status-read-from-events",
+            "No record holds its status, and each reads it from its events.",
+            &status,
+        ),
+        (
+            "amounts-in-cents",
+            "Every amount is kept in cents of its currency.",
+            &cents,
+        ),
+    ] {
+        ran(
+            place,
+            &[
+                "propose",
+                "invariant",
+                name,
+                statement,
+                "--amends",
+                base,
+                "--cause",
+                "money-names-its-currency",
+                "--provenance",
+                "run-2",
+            ],
+        );
+    }
+    ran(
+        place,
+        &[
+            "accept",
+            "--cause",
+            &format!("money-names-its-currency@{cause}"),
+            "--key",
+            &ada,
+        ],
+    );
+    // Two rulings rejected in one entry, with a reason.
+    let tax = place.proposed("prices-include-tax", "Every price includes its tax.");
+    let discounts = place.proposed(
+        "discounts-are-percentages",
+        "A discount is a percentage of its price.",
+    );
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("prices-include-tax@{tax}"),
+            &format!("discounts-are-percentages@{discounts}"),
+            "--reason",
+            "Billing decides these.",
+            "--key",
+            &bo,
+        ],
+    );
+    // A ruling accepted alone.
+    let refunds = place.proposed("refunds-name-their-payment", "A refund names its payment.");
+    place.accepted("refunds-name-their-payment", &refunds, &ada);
+    // A withdrawal, and a newer draft that supersedes a draft: neither
+    // closes a batch.
+    let duplicate = place.proposed("invoices-are-numbered", "Each invoice has a number.");
+    ran(
+        place,
+        &[
+            "withdraw",
+            &format!("invoices-are-numbered@{duplicate}"),
+            "--reason",
+            "A duplicate of a rule of billing.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let draft = place.proposed("invoices-never-change", "An invoice never changes.");
+    place.amended(
+        "invoices-never-change",
+        "An invoice never changes once it is issued.",
+        &draft,
     );
     "ada"
 }
