@@ -5,8 +5,10 @@
 # plugins/claude-code; its WebAssembly judge at that same version, built by
 # the script that judge:test builds it with, with the wasm-bindgen CLI at
 # the version Cargo.lock locks
-# (booms-flake-gives-booms-webassembly-judge-as-a-package); and packages for
-# the three systems alone.
+# (booms-flake-gives-booms-webassembly-judge-as-a-package) and the wasm-opt
+# of the binaryen release devenv.nix asserts
+# (booms-webassembly-judge-is-built-for-size); and packages for the three
+# systems alone.
 t:
 let
   inherit (t) lib outputs systems;
@@ -16,6 +18,17 @@ let
     (lib.findFirst (locked: locked.name == "wasm-bindgen") {
       version = "none";
     } (builtins.fromTOML (builtins.readFile ../../Cargo.lock)).package).version;
+  # The binaryen release devenv.nix asserts of the flake's nixpkgs, which
+  # the shell's wasm-opt is.
+  binaryen =
+    let
+      asserted = lib.findFirst (match: match != null) [ "none" ] (
+        map (builtins.match " *assert flakePkgs\\.binaryen\\.version == \"(.*)\";") (
+          lib.splitString "\n" (builtins.readFile ../../devenv.nix)
+        )
+      );
+    in
+    builtins.head asserted;
 
   # Each system the flake gives, with its packages.
   given = lib.filter (system: outputs.packages ? ${system}) systems;
@@ -77,6 +90,16 @@ in
     in
     t.expect (cli == wasmBindgen)
       "packages.${system}.boom-judge-wasm builds with wasm-bindgen ${cli}, not Cargo.lock's ${wasmBindgen}"
+  ) given;
+
+  "The WebAssembly judge's wasm-opt is the shell's" = lib.concatMap (
+    system:
+    let
+      wasmOpt = (package system "boom-judge-wasm").wasmOpt.version or "none";
+    in
+    t.expect (
+      wasmOpt == binaryen
+    ) "packages.${system}.boom-judge-wasm builds with binaryen ${wasmOpt}, not devenv.nix's ${binaryen}"
   ) given;
 
   "Three systems" = t.expect (

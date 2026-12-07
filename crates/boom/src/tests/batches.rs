@@ -1,6 +1,7 @@
 //! A person accepts a batch with one touch of the key: a narrative with
 //! the proposed versions it includes, a revision with its cause, and each
-//! batch that waits, listed by `boom accept --waiting`.
+//! batch that waits, listed by `boom accept --waiting`; and each batch
+//! that a person's accept or reject closed, as the judge gives it.
 
 use super::support;
 
@@ -791,4 +792,197 @@ fn one_accept_takes_two_causes_with_their_revisions() {
         last_accepted(&place),
         [cause, money, second, format!("{OTHER}@{revision}")]
     );
+}
+
+// The batches that each accept or reject closed.
+
+/// The batches that each accept or reject of the place's store closed, as
+/// the judge gives them through its host, the oldest first.
+fn closed(place: &Place) -> Vec<Value> {
+    let text = place
+        .opened()
+        .read(|conn| boom_judge::host::closed(conn))
+        .unwrap();
+    serde_json::from_str::<Value>(&text)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+/// Each closed batch as its shape, its head and the number of its act.
+fn closed_shapes(place: &Place) -> Vec<(String, String, u64)> {
+    closed(place)
+        .iter()
+        .map(|batch| {
+            (
+                batch["shape"].as_str().unwrap().to_owned(),
+                format!(
+                    "{}@{}",
+                    batch["claim"].as_str().unwrap(),
+                    batch["version"].as_str().unwrap()
+                ),
+                batch["number"].as_u64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// The number of the log's last entry.
+fn last_number(place: &Place) -> u64 {
+    place.log().pop().unwrap()["number"].as_u64().unwrap()
+}
+
+#[test]
+fn a_narrative_accepted_with_its_claims() {
+    let place = Place::new();
+    let ada = place.made();
+    place.proposed(STATUS, "A record never holds its status.");
+    place.proposed(AMOUNTS, "Amounts are kept in cents.");
+    let story = format!("{NAME}@{}", narrative(&place, NAME, &[STATUS, AMOUNTS]));
+    place.json(&["accept", &story, "--key", &ada]);
+    assert_eq!(last_accepted(&place).len(), 3, "the accept takes three");
+    assert_eq!(
+        closed_shapes(&place),
+        [("narrative".to_owned(), story, last_number(&place))]
+    );
+}
+
+#[test]
+fn a_revision_accepted_with_its_cause() {
+    let place = Place::new();
+    let (ada, cause, _, _) = a_revision(&place);
+    let rulings = last_number(&place) - 3;
+    let before = closed_shapes(&place);
+    assert_eq!(
+        before
+            .iter()
+            .map(|(shape, _, number)| (shape.as_str(), *number))
+            .collect::<Vec<_>>(),
+        [("ruling", rulings), ("ruling", rulings)],
+        "the accept of the two first versions closes two rulings"
+    );
+    let cause = format!("{CAUSE}@{cause}");
+    place.json(&["accept", "--cause", &cause, "--key", &ada]);
+    assert_eq!(last_accepted(&place).len(), 3, "the accept takes three");
+    let after = closed_shapes(&place);
+    assert_eq!(after[..2], before[..]);
+    assert_eq!(
+        after[2..],
+        [("revision".to_owned(), cause, last_number(&place))]
+    );
+}
+
+#[test]
+fn two_rulings_rejected_in_one_entry() {
+    let place = Place::new();
+    let ada = place.made();
+    let status = format!(
+        "{STATUS}@{}",
+        place.proposed(STATUS, "A record never holds its status.")
+    );
+    let amounts = format!(
+        "{AMOUNTS}@{}",
+        place.proposed(AMOUNTS, "Amounts are kept in cents.")
+    );
+    // Named in the other order: the batches come in the order proposed.
+    place.json(&[
+        "reject",
+        &amounts,
+        &status,
+        "--reason",
+        "Too narrow.",
+        "--key",
+        &ada,
+    ]);
+    let number = last_number(&place);
+    assert_eq!(
+        closed_shapes(&place),
+        [
+            ("ruling".to_owned(), status, number),
+            ("ruling".to_owned(), amounts, number),
+        ]
+    );
+}
+
+#[test]
+fn acts_that_close_no_batch() {
+    let place = Place::new();
+    place.made();
+    // An author's withdrawal.
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.json(&[
+        "withdraw",
+        &format!("{MONEY}@{money}"),
+        "--reason",
+        "A duplicate.",
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(place.status(MONEY, &money), "withdrawn");
+    // A newer draft that supersedes a draft.
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    let newer = place.amended(STATUS, "No record holds its status.", &status);
+    assert_eq!(place.status(STATUS, &status), "superseded");
+    // An accept by bo, whose key the store does not register, appended by
+    // hand as the example `refused` appends it.
+    let bo = place.key("bo", 2);
+    place.append_by_hand(
+        &support::accept_entry("bo", STATUS, &newer),
+        Some(std::path::Path::new(&bo)),
+    );
+    assert_eq!(
+        place.status(STATUS, &newer),
+        "proposed",
+        "bo's accept counts for nothing"
+    );
+    assert_eq!(closed(&place), Vec::<Value>::new());
+}
+
+#[test]
+fn a_rejected_ruling_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let amounts = place.proposed(AMOUNTS, "Amounts are kept in cents.");
+    place.json(&[
+        "reject",
+        &format!("{AMOUNTS}@{amounts}"),
+        "--reason",
+        "Too narrow.",
+        "--key",
+        &ada,
+    ]);
+    let signed = place.last_signed();
+    assert_eq!(
+        closed(&place),
+        [serde_json::json!({
+            "shape": "ruling",
+            "claim": AMOUNTS,
+            "version": amounts,
+            "kind": "invariant",
+            "title": "Amounts are kept in cents.",
+            "act": "rejected",
+            "number": last_number(&place),
+            "person": "ada",
+            "at": signed["at"],
+            "reason": "Too narrow.",
+        })]
+    );
+}
+
+#[test]
+fn an_accepted_ruling_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let amounts = place.proposed(AMOUNTS, "Amounts are kept in cents.");
+    place.accepted(AMOUNTS, &amounts, &ada);
+    let signed = place.last_signed();
+    let batch = &closed(&place)[0];
+    assert_eq!(batch["act"], "accepted");
+    assert_eq!(batch["number"], last_number(&place));
+    assert_eq!(batch["person"], "ada");
+    assert_eq!(batch["at"], signed["at"]);
+    assert_eq!(batch["reason"], Value::Null);
+    assert_eq!(batch["shape"], "ruling");
+    assert_eq!(batch["claim"], AMOUNTS);
 }

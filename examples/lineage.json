@@ -408,5 +408,19 @@
       }
     ]
   },
-  "waiting": []
+  "waiting": [],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "status-read-from-events",
+      "version": "febbd1c3e80e",
+      "kind": "invariant",
+      "title": "A record never holds its status.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    }
+  ]
 }

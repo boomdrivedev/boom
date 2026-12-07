@@ -19,9 +19,10 @@
 # plugin in each login's sessions, and writes no file (nix/modules/boom.nix).
 # boom-judge-wasm is boom's judge as a WebAssembly module and its bindings for
 # a JavaScript host, for each system, from the same tree at the same version,
-# built by the script its test builds it with, crates/judge/build-wasm.sh, for
-# the cloud's shell to build at the revision of its pin of boom
-# (booms-flake-gives-booms-webassembly-judge-as-a-package).
+# built for size by the script its test builds it with,
+# crates/judge/build-wasm.sh, for the cloud's shell to build at the revision
+# of its pin of boom (booms-flake-gives-booms-webassembly-judge-as-a-package;
+# booms-webassembly-judge-is-built-for-size).
 {
   description = "boom: a ledger of what a project has claimed about itself";
 
