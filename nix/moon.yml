@@ -17,8 +17,8 @@ tasks:
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # Every system's boom and boom-claude-plugin evaluates to a derivation,
-  # and each module in a system of its platform, against no store
+  # Every system's boom, boom-claude-plugin and boom-judge-wasm evaluates to a
+  # derivation, and each module in a system of its platform, against no store
   # (nix/check.sh).
   typecheck:
     command: 'sh nix/check.sh typecheck'

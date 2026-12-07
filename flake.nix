@@ -17,6 +17,11 @@
 # NixOS module, darwinModules.boom and nixosModules.boom, installs both on a
 # host whose configuration turns Boom on, boom in the system profile and its
 # plugin in each login's sessions, and writes no file (nix/modules/boom.nix).
+# boom-judge-wasm is boom's judge as a WebAssembly module and its bindings for
+# a JavaScript host, for each system, from the same tree at the same version,
+# built by the script its test builds it with, crates/judge/build-wasm.sh, for
+# the cloud's shell to build at the revision of its pin of boom
+# (booms-flake-gives-booms-webassembly-judge-as-a-package).
 {
   description = "boom: a ledger of what a project has claimed about itself";
 
@@ -77,6 +82,14 @@
           boom-claude-plugin = pkgs.callPackage ./nix/packages/claude-plugin.nix {
             inherit boom;
             src = ./plugins/claude-code;
+          };
+          boom-judge-wasm = pkgs.callPackage ./nix/packages/boom-judge-wasm.nix {
+            inherit version;
+            rust = pkgs.rust-bin.stable.${rustVersion}.minimal.override {
+              targets = [ "wasm32-unknown-unknown" ];
+            };
+            src = self;
+            lockFile = ./Cargo.lock;
           };
         }
       );
