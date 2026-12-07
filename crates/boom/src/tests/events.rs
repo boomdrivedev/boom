@@ -1161,9 +1161,8 @@ fn without_nulls(value: &mut Value) {
     }
 }
 
-/// ledger-events, "Every entry that boom writes": entries of each act,
-/// written by boom's own writer from a seed, each field that may be left
-/// out both written and left out, each form of actor, origin and accept,
+/// Entries of each act, written by boom's own writer from a seed, each
+/// field that may be left out both written and left out, each form of actor, origin and accept,
 /// and each signed part holds to the definition of its event's entry.
 #[test]
 fn every_entry_that_boom_writes() {
@@ -1264,8 +1263,7 @@ fn every_entry_that_boom_writes() {
     assert_eq!(entries, 2000);
 }
 
-/// ledger-events, "An accept of rule set 0": the signed part of an accept
-/// as a boom wrote it before entries named their rule set, with no
+/// The signed part of an accept as a boom wrote it before entries named their rule set, with no
 /// `rules` and its version named by `name` and `version`, holds to
 /// `accepted_entry`.
 #[test]
@@ -1283,8 +1281,8 @@ fn an_accept_of_rule_set_0() {
     );
 }
 
-/// ledger-events, "Each event's example": the `signed` of each example of
-/// each event's file holds to the definition of its event's entry.
+/// The `signed` of each example of each event's file holds to the
+/// definition of its event's entry.
 #[test]
 fn each_events_example() {
     let mut held = 0;
@@ -1331,8 +1329,7 @@ fn committed_by_another_program(place: &super::support::Place, name: &str, signe
     place.log().pop().unwrap()
 }
 
-/// ledger-events, "A field that the entry does not name": a `v1.Withdrawn`
-/// event whose signed part holds a field `colour`, committed by another
+/// A `v1.Withdrawn` event whose signed part holds a field `colour`, committed by another
 /// program, counts for nothing, and its signed part fails
 /// `withdrawn_entry` at its root by `additionalProperties`.
 #[test]
@@ -1354,8 +1351,7 @@ fn a_field_that_the_entry_does_not_name() {
     );
 }
 
-/// ledger-events, "Each refusal of a signed part's form": one case for each
-/// kind of signed part that boom refuses for its form, each committed by
+/// One case for each kind of signed part that boom refuses for its form, each committed by
 /// another program; boom counts each entry for nothing, and each signed
 /// part fails its entry's definition at the places and by the keywords
 /// that the row gives. A withdrawal of the same versions in its own form,

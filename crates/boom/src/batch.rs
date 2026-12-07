@@ -276,9 +276,7 @@ impl Batch {
 
     /// The batch in the one JSON form that `boom accept --waiting --json`
     /// gives, less its `command`, which names a machine's key: the command
-    /// adds it, and an example ledger gives the batch without it
-    /// (ledger-examples, "An example's batches are the batches that wait
-    /// after its events").
+    /// adds it, and an example ledger gives the batch without it.
     pub fn json(&self) -> serde_json::Value {
         let named = |list: &[Named]| {
             list.iter()

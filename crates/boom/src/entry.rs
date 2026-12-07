@@ -1234,8 +1234,7 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
 
 /// The definition in `shared.schema.json` of the signed part of the
 /// event `name`'s entry, named for the event: `proposed_entry` for
-/// `v1.Proposed` (ledger-events, "The schema describes each entry's
-/// signed part").
+/// `v1.Proposed`.
 pub fn definition_of(name: &str) -> Option<&'static str> {
     Some(match name {
         "v1.Registered" => "registered_entry",

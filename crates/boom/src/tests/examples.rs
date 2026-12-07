@@ -1,5 +1,5 @@
 //! The example ledgers that boom publishes in `examples/` for each reader
-//! of its store (ledger-examples): each one a ledger's events in the order
+//! of its store: each one a ledger's events in the order
 //! of its log, the rows of each table after them, and the batches that
 //! wait on a person. Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows and batches that
@@ -57,6 +57,9 @@ pub fn examples() -> Vec<(String, Value)> {
     found
 }
 
+/// A table's rows, each row its columns by name, in the table's order.
+pub type Rows = Vec<Vec<(String, Value)>>;
+
 /// What boom makes of an example's events: the rows of each table, by the
 /// table's name, each row an object of its columns, and the batches that
 /// wait on a person, each judged as the accept of the example's
@@ -65,7 +68,7 @@ pub fn examples() -> Vec<(String, Value)> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
-    pub tables: Vec<(String, Vec<Vec<(String, Value)>>)>,
+    pub tables: Vec<(String, Rows)>,
     /// The batches that wait, the oldest first.
     pub waiting: Vec<Value>,
 }
@@ -232,9 +235,8 @@ fn first_difference(written: &[Value], made: &[Value]) -> Option<String> {
     None
 }
 
-/// ledger-examples, "An example replayed": the rows of each of the store's
-/// tables, after each example's events are brought into a new store as the
-/// sync brings them, are the example's rows of that table.
+/// The rows of each of the store's tables, after each example's events are
+/// brought into a new store as the sync brings them, are the example's rows of that table.
 #[test]
 fn an_example_replayed() {
     let examples = examples();
@@ -252,8 +254,7 @@ fn an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
-/// ledger-examples, "The batches of an example replayed": the batches that
-/// wait on a person after each example's events, each judged as the accept
+/// The batches that wait on a person after each example's events, each judged as the accept
 /// of the example's `accepter`, are the example's `waiting`, in its order.
 #[test]
 fn the_batches_of_an_example_replayed() {
@@ -296,7 +297,7 @@ impl Serialize for Row<'_> {
 }
 
 /// The tables, each by its name in the store's order.
-struct Tables<'a>(&'a [(String, Vec<Vec<(String, Value)>>)]);
+struct Tables<'a>(&'a [(String, Rows)]);
 
 impl Serialize for Tables<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -702,8 +703,7 @@ fn kebab(name: &str) -> bool {
     boom::claim::check_name(name).is_ok()
 }
 
-/// ledger-examples, "The examples' folder": `examples/` holds one example
-/// at least, each entry a file `<name>.json` whose name is kebab case,
+/// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
 /// each holding `description`, `accepter`, `events`, `tables` and
 /// `waiting`.
 #[test]
@@ -748,8 +748,7 @@ fn the_examples_folder() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// ledger-examples, "The events of each example": each example's numbers
-/// run from 1 with no gap, each `parent` is the number before it, each
+/// Each example's numbers run from 1 with no gap, each `parent` is the number before it, each
 /// event holds to its schema, and each signed part to its entry's
 /// definition.
 #[test]
@@ -783,8 +782,7 @@ fn the_events_of_each_example() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// ledger-examples, "A row that boom does not make": a copy of `claims`
-/// whose row of the table `claims` names another `standing` differs from
+/// A copy of `claims` whose row of the table `claims` names another `standing` differs from
 /// what boom makes of its events, and the difference names the example,
 /// the table and the row.
 #[test]
@@ -1304,9 +1302,8 @@ fn refused(place: &Place) -> &'static str {
 /// What none of `examples` holds, each in words: an event of the store
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
-/// and a batch whose accept Boom refuses (ledger-examples, "The examples
-/// hold each event, rule set, table and shape of batch"). The replay
-/// alone would not find a table that no example fills.
+/// and a batch whose accept Boom refuses. The replay alone would not find
+/// a table that no example fills.
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let mut events = BTreeSet::new();
@@ -1371,8 +1368,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// ledger-examples, "What the examples hold": together, the examples hold
-/// each of the ten events, an entry of each rule set from 0 to 3, an entry
+/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
 /// that counts for nothing, a row of each table and a batch of each
 /// shape, with a refused batch.
 #[test]
@@ -1385,8 +1381,7 @@ fn what_the_examples_hold() {
     );
 }
 
-/// ledger-examples, "A table that no example fills": with the rows of the
-/// table `notes` taken out of every example, the check of what the
+/// With the rows of the table `notes` taken out of every example, the check of what the
 /// examples hold names the table `notes`.
 #[test]
 fn a_table_that_no_example_fills() {
