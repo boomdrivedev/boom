@@ -25,4 +25,4 @@ the check that proves it, run as written.
 
 ## 3. The pages
 
-- [ ] 3.1 `README.md` and `CLAUDE.md` say, in Plain, that boom's store schema describes the signed part of each event's entry in a definition named for its event, `proposed_entry` for `v1.Proposed`, and that `examples/` holds the example ledgers, each a ledger's events, the rows of each table after them and the batches that wait, which boom's tests replay. `devenv shell -- moon run root:terms` passes
+- [x] 3.1 `README.md` and `CLAUDE.md` say, in Plain, that boom's store schema describes the signed part of each event's entry in a definition named for its event, `proposed_entry` for `v1.Proposed`, and that `examples/` holds the example ledgers, each a ledger's events, the rows of each table after them and the batches that wait, which boom's tests replay. `devenv shell -- moon run root:terms` passes
