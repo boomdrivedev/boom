@@ -6,15 +6,19 @@ language: 'rust'
 layer: 'library'
 
 tasks:
+  # The Rust by rustfmt, then the WebAssembly module's test by Biome, with
+  # the settings /biome.json holds, which treefmt formats it by too
+  # (each-tracked-file-has-a-formatter).
   format:
-    command: 'cargo fmt --check -p boom-judge'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The machine's build, then the WebAssembly module's.
+  # The machine's build, then the WebAssembly module's, then the module's
+  # test by Biome.
   lint:
-    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The machine's build, then the WebAssembly module's.
@@ -23,11 +27,12 @@ tasks:
     inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # A script, so it takes no argument after `--` and always runs the whole
-  # suite.
+  # The crate's tests, then the WebAssembly module built in release and
+  # held to the example ledgers in bun (test-wasm.sh). A script, so it
+  # takes no argument after `--` and always runs the whole suite.
   test:
-    script: 'cargo test -p boom-judge'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo test -p boom-judge && sh crates/judge/test-wasm.sh'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No layer, never cached and never run in CI: it runs the tests named
