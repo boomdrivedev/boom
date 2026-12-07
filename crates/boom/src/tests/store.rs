@@ -41,6 +41,29 @@ fn the_default_store_falls_back_to_local_share() {
     }
 }
 
+/// A command that holds the store alone refuses, with weir's words, an
+/// event that holds to its schema and that the cloud would refuse, and
+/// commits nothing.
+#[test]
+fn an_event_that_the_cloud_would_refuse_is_refused_alone() {
+    let place = Place::new();
+    place.made();
+    let rows = place.rows();
+    let refused = place
+        .opened()
+        .commit_events(&[super::events::past_the_cap()])
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, its one message of the sync would be"),
+        "{why}"
+    );
+    assert!(why.contains("past the cap of 900000 bytes"), "{why}");
+    assert_eq!(place.rows(), rows);
+}
+
 #[test]
 fn a_store_named_outright_is_used_and_nothing_else_made() {
     let place = Place::new();
