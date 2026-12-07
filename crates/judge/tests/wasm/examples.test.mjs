@@ -1,10 +1,12 @@
 // boom's judge as WebAssembly, held to the example ledgers in bun: each
 // example's events given to the module's materializer, each event's
 // statements run on bun's SQLite in memory before the next event, and the
-// module's read of each table compared with the example's rows
+// module's read of each table and of the batches that wait compared with
+// the example's rows and its `waiting`
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay). boom's own test
-// holds the machine's build to the same rows (tests::examples).
+// holds the machine's build to the same rows and batches
+// (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
 // BOOM_JUDGE_WASM.
 
@@ -54,38 +56,52 @@ function run(db, statements) {
   }
 }
 
-/** Each table's rows that the module makes of `events`, by the table's name. */
-function replay(events) {
+/**
+ * What the module makes of `events`: each table's rows, by the table's
+ * name, and the batches that wait, judged as the accept of `accepter`.
+ */
+function replay(events, accepter) {
   const db = store();
   const read = reader(db);
   for (const event of events) {
     run(db, judge.materialize(JSON.stringify(event), read));
   }
-  const made = Object.fromEntries(
-    tables.map((table) => [table.name, JSON.parse(judge.rows(table.name, read))]),
-  );
+  const made = {
+    tables: Object.fromEntries(
+      tables.map((table) => [table.name, JSON.parse(judge.rows(table.name, read))]),
+    ),
+    waiting: JSON.parse(judge.waiting(accepter, read)),
+  };
   db.close();
   return made;
 }
 
 /**
- * Where the rows that the module made differ from the example's, the
- * example, the table and the first row that differs; else null.
+ * Where what the module made differs from the example, the example and
+ * the first difference: of each table's rows, naming the table and the
+ * row, then of the batches that wait, naming `waiting` and the batch;
+ * else null.
  */
 function difference(name, example, made) {
   for (const [table, rows] of Object.entries(example.tables)) {
-    const got = made[table] ?? [];
+    const got = made.tables[table] ?? [];
     for (let at = 0; at < Math.max(rows.length, got.length); at++) {
       if (!Bun.deepEquals(rows[at], got[at])) {
         return `${name}: the table ${table} differs at its row ${at}: the example gives ${JSON.stringify(rows[at] ?? null)}, the judge makes ${JSON.stringify(got[at] ?? null)}`;
       }
     }
   }
+  const batches = example.waiting;
+  for (let at = 0; at < Math.max(batches.length, made.waiting.length); at++) {
+    if (!Bun.deepEquals(batches[at], made.waiting[at])) {
+      return `${name}: waiting differs at its batch ${at}: the example gives ${JSON.stringify(batches[at] ?? null)}, the judge makes ${JSON.stringify(made.waiting[at] ?? null)}`;
+    }
+  }
   return null;
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer and the read of rows", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows and the batches that wait", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -100,6 +116,7 @@ describe("the WebAssembly judge", () => {
     }
     expect(typeof judge.materialize).toBe("function");
     expect(typeof judge.rows).toBe("function");
+    expect(typeof judge.waiting).toBe("function");
   });
 
   test("gives the statements of an example's first event, which bun's SQLite runs", () => {
@@ -118,8 +135,10 @@ describe("the WebAssembly judge", () => {
   });
 
   for (const example of examples) {
-    test(`makes the rows of each table of the example ${example.name}`, () => {
-      expect(difference(example.name, example, replay(example.events))).toBeNull();
+    test(`makes the rows of each table and the batches that wait of the example ${example.name}`, () => {
+      expect(
+        difference(example.name, example, replay(example.events, example.accepter)),
+      ).toBeNull();
     });
   }
 
@@ -128,9 +147,19 @@ describe("the WebAssembly judge", () => {
     const altered = structuredClone(example);
     const row = altered.tables.claims.find((claim) => claim.standing !== null);
     row.standing = "000000000000";
-    const found = difference(example.name, altered, replay(example.events));
+    const found = difference(example.name, altered, replay(example.events, example.accepter));
     expect(found).toStartWith("claims: the table claims differs at its row ");
     expect(found).toContain(JSON.stringify(row));
+  });
+
+  test("names the example, waiting and the batch where a batch is not the judge's", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const altered = structuredClone(example);
+    const batch = altered.waiting[0];
+    batch.counts = "2 assumptions";
+    const found = difference(example.name, altered, replay(example.events, example.accepter));
+    expect(found).toStartWith("claims: waiting differs at its batch 0: ");
+    expect(found).toContain(JSON.stringify(batch));
   });
 
   test("refuses text that is no event, saying why", () => {
