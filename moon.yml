@@ -68,7 +68,8 @@ tasks:
     options: {runFromWorkspaceRoot: true, cache: false}
   # rustc, cargo, clippy and rustfmt are the build .prototools pins, with
   # the target wasm32-unknown-unknown, the wasm-bindgen CLI the release
-  # Cargo.lock locks, and OpenSpec and Vale, which the pages' writers run,
+  # Cargo.lock locks, wasm-opt the binaryen release devenv.nix takes from
+  # the flake and asserts, and OpenSpec and Vale, which the pages' writers run,
   # and the plugin's
   # Claude Code and jq, the releases devenv.nix pins, on whichever host
   # runs the gate (tools-at-their-pinned-versions). It reads the tools it

@@ -1,4 +1,6 @@
-// boom's judge as WebAssembly, held to the example ledgers in bun: each
+// boom's judge as WebAssembly, built for size with no custom section
+// (booms-webassembly-judge-is-built-for-size), held to the example ledgers
+// in bun: each
 // example's events given to the module's materializer, each event's
 // statements run on bun's SQLite in memory before the next event, and the
 // module's read of each table and of the batches that wait compared with
@@ -20,7 +22,8 @@ if (!folder) {
   throw new Error("BOOM_JUDGE_WASM names no module: run crates/judge/test-wasm.sh");
 }
 const judge = await import(join(folder, "boom_judge.js"));
-judge.initSync({ module: readFileSync(join(folder, "boom_judge_bg.wasm")) });
+const bytes = readFileSync(join(folder, "boom_judge_bg.wasm"));
+judge.initSync({ module: bytes });
 
 const tables = JSON.parse(judge.tables());
 
@@ -32,6 +35,38 @@ const examples = readdirSync(examplesFolder)
     name: file.replace(/\.json$/, ""),
     ...JSON.parse(readFileSync(join(examplesFolder, file), "utf8")),
   }));
+
+/**
+ * The name of each custom section of the module `bytes`, in order: each
+ * section is its id, a byte, and its size, an unsigned LEB128, and a
+ * custom section, of id 0, begins with its name.
+ */
+function customSections(bytes) {
+  let at = 8;
+  const number = () => {
+    let value = 0;
+    let shift = 0;
+    let byte;
+    do {
+      byte = bytes[at++];
+      value += (byte & 0x7f) * 2 ** shift;
+      shift += 7;
+    } while (byte & 0x80);
+    return value;
+  };
+  const names = [];
+  while (at < bytes.length) {
+    const id = bytes[at++];
+    const size = number();
+    const end = at + size;
+    if (id === 0) {
+      const length = number();
+      names.push(new TextDecoder().decode(bytes.subarray(at, at + length)));
+    }
+    at = end;
+  }
+  return names;
+}
 
 /** A database in memory holding the module's tables, empty. */
 function store() {
@@ -117,6 +152,17 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.materialize).toBe("function");
     expect(typeof judge.rows).toBe("function");
     expect(typeof judge.waiting).toBe("function");
+  });
+
+  test("holds no custom section: no debug data, no names, no producers and no target features", () => {
+    expect(customSections(bytes)).toEqual([]);
+  });
+
+  test("finds the custom section of a module that holds one", () => {
+    const header = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+    const types = [0x01, 0x01, 0x00];
+    const name = [0x00, 0x05, 0x04, ...new TextEncoder().encode("name")];
+    expect(customSections(Uint8Array.from([...header, ...types, ...name]))).toEqual(["name"]);
   });
 
   test("gives the statements of an example's first event, which bun's SQLite runs", () => {

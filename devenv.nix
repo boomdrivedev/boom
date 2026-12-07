@@ -207,6 +207,19 @@ let
     assert pkgs.statix.version == "0.5.8-unstable-2026-07-17";
     pkgs.statix;
 
+  # wasm-opt, which builds boom's judge as a WebAssembly module for size
+  # (crates/judge/build-wasm.sh; booms-webassembly-judge-is-built-for-size):
+  # binaryen of the flake's nixpkgs, as flake.lock locks it, the build the
+  # flake's boom-judge-wasm runs, so judge:test and the flake's package run
+  # one wasm-opt. nixpkgs names no binaryen by its release, and this
+  # shell's nixpkgs gives another. Asserted to be this release, which
+  # root:toolchain and nix:test read (tools-at-their-pinned-versions).
+  flakePkgs =
+    (import ./nix/inputs.nix { }).inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  binaryen =
+    assert flakePkgs.binaryen.version == "133";
+    flakePkgs.binaryen;
+
   # Allium's checker, run by models:typecheck over the design models
   # (models/). From its own release: nixpkgs holds none. Bump the version
   # and the four hashes from the release's assets' digests.
@@ -271,6 +284,8 @@ in
     # that crates/judge/Cargo.toml pins with `=0.2.127`, which
     # root:toolchain holds to the version Cargo.lock locks.
     pkgs.wasm-bindgen-cli_0_2_127
+    # wasm-opt, which builds that module for size, the flake's binaryen.
+    binaryen
   ];
 
   # The flake's checks (nix/check.sh): the pinned nix by its path, and the
