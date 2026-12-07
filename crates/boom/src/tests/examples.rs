@@ -380,6 +380,26 @@ fn the_closed_batches_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
+/// The judge's page of each version of a narrative, after each example's
+/// events, with the image address [`ADDRESS`], is the example's `pages`,
+/// in its order.
+#[test]
+fn the_pages_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let written = example["pages"].as_array().cloned().unwrap_or_default();
+        differences.extend(
+            first_differing(&written, &made.pages, "page")
+                .map(|found| format!("the example {name}, pages: {found}")),
+        );
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
 /// batches that wait, its closed batches and its pages.
@@ -951,8 +971,8 @@ fn kebab(name: &str) -> bool {
 }
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
-/// each holding `description`, `accepter`, `events`, `tables`, `waiting`
-/// and `closed`.
+/// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
+/// `closed` and `pages`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -986,6 +1006,7 @@ fn the_examples_folder() {
                 "closed",
                 "description",
                 "events",
+                "pages",
                 "tables",
                 "waiting",
             ]
@@ -997,7 +1018,8 @@ fn the_examples_folder() {
             && example["events"].is_array()
             && example["tables"].is_object()
             && example["waiting"].is_array()
-            && example["closed"].is_array();
+            && example["closed"].is_array()
+            && example["pages"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
         }
@@ -1647,9 +1669,11 @@ fn pages(place: &Place) -> &'static str {
 /// What none of `examples` holds, each in words: an event of the store
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
-/// a batch whose accept Boom refuses, a closed batch of a shape, and a
-/// batch that an accept closed and one that a reject closed. The replay
-/// alone would not find a table that no example fills.
+/// a batch whose accept Boom refuses, a closed batch of a shape, a
+/// batch that an accept closed and one that a reject closed, and on a
+/// page a paragraph of each kind, a diagram, an image, a claim after its
+/// paragraph and a claim that no paragraph names. The replay alone would
+/// not find a table that no example fills.
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let mut events = BTreeSet::new();
@@ -1660,6 +1684,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut refused = false;
     let mut closed_shapes = BTreeSet::new();
     let mut closing_acts = BTreeSet::new();
+    let mut kinds = BTreeSet::new();
+    let mut diagram = false;
+    let mut image = false;
+    let mut placed = false;
+    let mut unnamed = false;
     for (_, example) in examples {
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
@@ -1687,6 +1716,20 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         for batch in example["closed"].as_array().into_iter().flatten() {
             closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
             closing_acts.insert(batch["act"].as_str().unwrap_or_default().to_owned());
+        }
+        for page in example["pages"].as_array().into_iter().flatten() {
+            for paragraph in page["paragraphs"].as_array().into_iter().flatten() {
+                kinds.insert(paragraph["kind"].as_str().unwrap_or_default().to_owned());
+                let html = paragraph["html"].as_str().unwrap_or_default();
+                diagram |= html.contains(boom_judge::html::DIAGRAM);
+                image |= html.contains("<img ");
+                placed |= paragraph["claims"]
+                    .as_array()
+                    .is_some_and(|claims| !claims.is_empty());
+            }
+            unnamed |= page["unnamed"]
+                .as_array()
+                .is_some_and(|claims| !claims.is_empty());
         }
     }
     let mut missing = Vec::new();
@@ -1727,13 +1770,33 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a batch that {words} closed"));
         }
     }
+    for kind in [
+        "heading", "text", "image", "code", "quote", "table", "html", "item",
+    ] {
+        if !kinds.contains(kind) {
+            missing.push(format!("a paragraph of the kind {kind}"));
+        }
+    }
+    for (held, words) in [
+        (diagram, "a diagram"),
+        (image, "an image"),
+        (placed, "a claim after its paragraph"),
+        (unnamed, "a claim that no paragraph names"),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
+        }
+    }
     missing
 }
 
 /// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
 /// that counts for nothing, a row of each table, a batch of each
-/// shape, with a refused batch, and a closed batch of each shape, with a
-/// batch that an accept closed and a batch that a reject closed.
+/// shape, with a refused batch, a closed batch of each shape, with a
+/// batch that an accept closed and a batch that a reject closed, and
+/// pages with a paragraph of each of the eight kinds, a diagram, an
+/// image, a claim after its paragraph and a claim that no paragraph
+/// names.
 #[test]
 fn what_the_examples_hold() {
     let missing = not_held(&examples());
@@ -1770,4 +1833,20 @@ fn a_shape_that_no_example_closes() {
         not_held(&examples),
         ["a closed batch of the shape revision"]
     );
+}
+
+/// With each paragraph of the kind `table` taken out of every example's
+/// pages, the check of what the examples hold names a paragraph of the
+/// kind `table`.
+#[test]
+fn a_kind_of_paragraph_that_no_page_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for page in example["pages"].as_array_mut().into_iter().flatten() {
+            if let Some(paragraphs) = page["paragraphs"].as_array_mut() {
+                paragraphs.retain(|paragraph| paragraph["kind"] != "table");
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a paragraph of the kind table"]);
 }
