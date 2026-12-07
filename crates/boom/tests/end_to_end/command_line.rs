@@ -1,7 +1,6 @@
 //! The binary's main path: with no terminal, it acts, writes its answer
-//! on standard output and exits with its code (command-line). The other
-//! tests of the command line run in the crate, in
-//! src/tests/command_line.rs.
+//! on standard output and exits with its code. The other tests of the
+//! command line run in the crate, in src/tests/command_line.rs.
 
 use super::support;
 

@@ -11,6 +11,11 @@ through `weir-resident`. The drive is `--drive <id>`, else
 `BOOM_DRIVE`, else `local`. Each entry is an event that holds its
 signed part as written, its signature and the blobs it names first, and
 a hash tree of Certificate Transparency over the events proves the log.
+The store's schema, `schema/v1/`, describes the signed part of each
+event's entry in a definition named for its event, `proposed_entry` for
+`v1.Proposed`, and `examples/` holds the example ledgers, each a
+ledger's events, the rows of each table after them and the batches that
+wait on a person, which boom's tests replay.
 An agent proposes, a person accepts or rejects with a security key, and
 every answer is computed from the log: the views are the store's tables,
 which LiveStore's materializers make with boom's judge, the design book,

@@ -3,7 +3,7 @@
   "$comment": "What version 1's events share: an entry's signed part as boom wrote it, its signature, the bodies that it names first, and the files that it names first.",
   "$defs": {
     "signed": {
-      "description": "The entry's signed part, one JSON object as one string, exactly as boom wrote it: a signature covers these bytes. It holds no number of the log and no hash of another event.",
+      "description": "The entry's signed part, one JSON object as one string, exactly as boom wrote it: a signature covers these bytes. It holds no number of the log and no hash of another event. The definition named for each event, in snake case with `_entry`, describes what its signed part holds: `proposed_entry` for `v1.Proposed`, `repository_set_entry` for `v1.RepositorySet`.",
       "type": "string",
       "minLength": 1
     },
@@ -60,6 +60,996 @@
           "minimum": 0
         }
       }
+    },
+    "actor": {
+      "description": "Who made an entry: a person, by their name, whose act is signed, or an agent, by its provenance. It names one of `person` and `agent`, and never both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "person": {
+          "description": "The person, by the name the store registers, kebab case.",
+          "type": "string"
+        },
+        "agent": {
+          "description": "An agent, by the session or run that it names.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provenance"],
+          "properties": {
+            "provenance": {
+              "description": "The session or run.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "read_up_to": {
+      "description": "How far a signer had read the log: the number of the newest event that the store had fixed, and the tree's head there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "head"],
+      "properties": {
+        "number": {
+          "description": "The event's number, 0 for a log of no event.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "head": {
+          "description": "The tree's head at that event.",
+          "type": "string"
+        }
+      }
+    },
+    "named": {
+      "description": "A version, by its claim's name and its version.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "description": "The claim's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version.",
+          "type": "string"
+        }
+      }
+    },
+    "supersession": {
+      "description": "The accepted version of another claim that a version supersedes, and why.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim"],
+      "properties": {
+        "claim": {
+          "description": "The version it supersedes, `<name>@<version>`.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why, one line; written only where given.",
+          "type": "string"
+        }
+      }
+    },
+    "answer": {
+      "description": "A note that a version of a narrative answers, and its answer.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["note", "words"],
+      "properties": {
+        "note": {
+          "description": "The note's name, 12 hexadecimal characters.",
+          "type": "string"
+        },
+        "words": {
+          "description": "The answer, one line.",
+          "type": "string"
+        }
+      }
+    },
+    "history": {
+      "description": "What an imported record's file said of it where it no longer holds, and the claim that succeeded it. A version with a history is accepted as history and never stands.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "description": "Superseded, deprecated or rejected.",
+          "type": "string",
+          "enum": ["superseded", "deprecated", "rejected"]
+        },
+        "by": {
+          "description": "The successor's name, or null.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "origin": {
+      "description": "Where a version came from: a file that boom keeps by its fingerprint, a file in a commit of a repository, or the elaboration that made it. It names one of `file`, `git` and `elaboration`, and no other.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "file": {
+          "description": "A file that boom keeps by the fingerprint of its bytes.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "fingerprint"],
+          "properties": {
+            "name": {
+              "description": "The file's name, with no folder.",
+              "type": "string"
+            },
+            "fingerprint": {
+              "description": "The SHA-256 of its bytes, 64 hexadecimal characters.",
+              "type": "string"
+            }
+          }
+        },
+        "git": {
+          "description": "A file in a commit, `git:<repository>@<commit>:<path>`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "commit", "path"],
+          "properties": {
+            "repository": {
+              "description": "The repository, as boom names repositories.",
+              "type": "string"
+            },
+            "commit": {
+              "description": "The commit's full name, 40 hexadecimal characters.",
+              "type": "string"
+            },
+            "path": {
+              "description": "The file's path in the commit, relative.",
+              "type": "string"
+            }
+          }
+        },
+        "elaboration": {
+          "description": "The elaboration that the version came from, `elaboration:<repository>/<name>`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "name"],
+          "properties": {
+            "repository": {
+              "description": "The repository, as boom names repositories.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The elaboration's name in its repository.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "claim": {
+      "description": "A version of a claim, as a proposal holds it. Each list is written only where it names one, and each field that may be left out only where present.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "version", "statement"],
+      "properties": {
+        "name": {
+          "description": "The claim's name, kebab case.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The claim's kind, fixed with its name at its first proposal.",
+          "type": "string",
+          "enum": ["invariant", "decision", "assumption", "term", "context", "narrative", "outline"]
+        },
+        "version": {
+          "description": "The version: the fingerprint of the rest.",
+          "type": "string"
+        },
+        "base": {
+          "description": "The version it amends, or null or absent for a first version.",
+          "type": ["string", "null"]
+        },
+        "statement": {
+          "description": "The claim in one line; a narrative's or an outline's title.",
+          "type": "string"
+        },
+        "scenarios": {
+          "description": "Its scenarios: a version in the old form has one at least, and a version in the new form has none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "body": {
+          "description": "The fingerprint of its body, which an event carries in `blobs`, or null or absent where it has none.",
+          "type": ["string", "null"]
+        },
+        "images": {
+          "description": "For a narrative, the fingerprint of each image of its body, in the order of the body, each one time.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "replaces": {
+          "description": "For a term, the old words that it replaces, each one time, in lowercase.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "description": "For a context, the globs that it owns, each `<repository>:<pattern>`, sorted.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "history": {
+          "description": "Its history, where it comes in as history.",
+          "$ref": "#/$defs/history"
+        },
+        "source": {
+          "description": "The claims it rests on, each `<name>@<version>`, in the order given.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changes": {
+          "description": "For a decision, the claims it changes, each `<name>@<version>`, in the order given.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "origin": {
+          "description": "The files, the commits and the elaborations it came from, in the order given.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/origin"
+          }
+        },
+        "includes": {
+          "description": "For a narrative, the claims it includes, each `<name>@<version>`, in the order given.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "answers": {
+          "description": "For a narrative, the notes that this version answers, each with its answer, in the order given.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/answer"
+          }
+        },
+        "view": {
+          "description": "For an outline, the view that it computes.",
+          "type": "string"
+        },
+        "narratives": {
+          "description": "For an outline, the narratives it holds, each `<name>@<version>`, in order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cause": {
+          "description": "The version of another claim that forced this one, `<name>@<version>`, which a revision names.",
+          "type": "string"
+        },
+        "supersedes": {
+          "description": "The accepted version of another claim that this version supersedes, with its reason.",
+          "$ref": "#/$defs/supersession"
+        }
+      }
+    },
+    "imported": {
+      "description": "Where an imported version came from: the repository, the file and what the file said of it. It is no part of the version's fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "from", "form", "deciders", "drafted"],
+      "properties": {
+        "repository": {
+          "description": "The repository that the import names.",
+          "type": "string"
+        },
+        "from": {
+          "description": "The file's name, `0003-amounts-in-cents.md` or `core.md`.",
+          "type": "string"
+        },
+        "form": {
+          "description": "The file's form: a MADR decision record, or a rules page.",
+          "type": "string",
+          "enum": ["madr", "rules"]
+        },
+        "legacy": {
+          "description": "The record's number, `0003`, or the rule's id, `core.1`; null or absent for an unnumbered record.",
+          "type": ["string", "null"]
+        },
+        "status": {
+          "description": "The file's status as written, or null or absent.",
+          "type": ["string", "null"]
+        },
+        "date": {
+          "description": "The file's date, or null or absent.",
+          "type": ["string", "null"]
+        },
+        "deciders": {
+          "description": "The file's decision-makers.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "section": {
+          "description": "A rule's `###` heading, or null or absent.",
+          "type": ["string", "null"]
+        },
+        "drafted": {
+          "description": "Whether an agent drafted its scenarios at import: true only of an old entry.",
+          "type": "boolean"
+        }
+      }
+    },
+    "attach": {
+      "description": "What a proposed version binds: its repositories and its contexts, each written only where it names one. A proposal with no attach binds the whole system.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "repositories": {
+          "description": "The repositories, each kebab case, sorted and each once.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contexts": {
+          "description": "The contexts, each `<name>@<version>` of the version of the context that the binding meant, sorted by name and each name once.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "change_file": {
+      "description": "A file of a change's folder, by its path in the folder and the SHA-256 of its bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "description": "Its path in the change's folder, with `/` between its parts.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of its bytes, 64 hexadecimal characters.",
+          "type": "string"
+        }
+      }
+    },
+    "change": {
+      "description": "A version of a change record: the change, its base, the approval of its plan, its unit and its bolt, the claims it covers and its files.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "name", "version", "approval", "unit", "bolt", "covers", "files"],
+      "properties": {
+        "repository": {
+          "description": "The repository of the change, kebab case.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The change's name, kebab case.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version: the first 12 hexadecimal characters of the fingerprint of the rest.",
+          "type": "string"
+        },
+        "base": {
+          "description": "The version it amends; null or absent for a first version.",
+          "type": ["string", "null"]
+        },
+        "approval": {
+          "description": "The act hash of the `approved` entry of its plan.",
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit's name in the approved plan.",
+          "type": "string"
+        },
+        "bolt": {
+          "description": "The bolt's name in the approved plan.",
+          "type": "string"
+        },
+        "covers": {
+          "description": "The claims it covers, each `<name>@<version>`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "description": "The files of the change's folder, sorted by path.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change_file"
+          }
+        }
+      }
+    },
+    "registered_entry": {
+      "description": "The signed part of a `v1.Registered` event: a person registered with their key, an owner or not.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "person", "key", "owner"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "registered"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "person": {
+          "description": "The person's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "key": {
+          "description": "Their public key, an OpenSSH public key line.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Whether they are an owner.",
+          "type": "boolean"
+        }
+      }
+    },
+    "proposed_entry": {
+      "description": "The signed part of a `v1.Proposed` event: a version of a claim proposed, where it came in from and what it binds.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "claim"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "proposed"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "claim": {
+          "description": "The version proposed.",
+          "$ref": "#/$defs/claim"
+        },
+        "imported": {
+          "description": "Where it came in from, for a version that an import proposes.",
+          "$ref": "#/$defs/imported"
+        },
+        "attach": {
+          "description": "What it binds; absent where it binds the whole system.",
+          "$ref": "#/$defs/attach"
+        }
+      }
+    },
+    "accepted_entry": {
+      "description": "The signed part of a `v1.Accepted` event: a person's accept of one or more versions. An accept of one version names it by `name` and `version`, and of several by `versions`, never both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "accepted"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The claim's name, where the accept names one version, with `version`.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version, where the accept names one version, with `name`.",
+          "type": "string"
+        },
+        "versions": {
+          "description": "The versions, where the accept names two or more, in the order the person named them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/named"
+          }
+        }
+      }
+    },
+    "repository_set_entry": {
+      "description": "The signed part of a `v1.RepositorySet` event: a repository's settings, set by an owner.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "name", "remote", "session"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "repository"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The repository's name, kebab case.",
+          "type": "string"
+        },
+        "remote": {
+          "description": "Its remote in one form, its host and its path.",
+          "type": "string"
+        },
+        "session": {
+          "description": "Whether a session in it gets its claims when it starts.",
+          "type": "boolean"
+        }
+      }
+    },
+    "rejected_entry": {
+      "description": "The signed part of a `v1.Rejected` event: a person's reject of one or more versions, with one reason. A reject of one version names it by `name` and `version`, and of several by `versions`, never both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "reason"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "rejected"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The claim's name, where the reject names one version, with `version`.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version, where the reject names one version, with `name`.",
+          "type": "string"
+        },
+        "versions": {
+          "description": "The versions, where the reject names two or more, in the order the person named them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/named"
+          }
+        },
+        "reason": {
+          "description": "Why.",
+          "type": "string"
+        }
+      }
+    },
+    "withdrawn_entry": {
+      "description": "The signed part of a `v1.Withdrawn` event: proposed versions withdrawn by their author, with one reason.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "versions", "reason"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "withdrawn"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "versions": {
+          "description": "The versions, in the order the author named them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/named"
+          }
+        },
+        "reason": {
+          "description": "Why.",
+          "type": "string"
+        }
+      }
+    },
+    "noted_entry": {
+      "description": "The signed part of a `v1.Noted` event: a person's note on one paragraph of a version of a narrative.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "actor",
+        "name",
+        "version",
+        "paragraph",
+        "fingerprint",
+        "words"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "noted"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The narrative's name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version.",
+          "type": "string"
+        },
+        "paragraph": {
+          "description": "The paragraph's number, from 1.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "fingerprint": {
+          "description": "The paragraph's fingerprint.",
+          "type": "string"
+        },
+        "words": {
+          "description": "The note's words.",
+          "type": "string"
+        }
+      }
+    },
+    "approved_entry": {
+      "description": "The signed part of a `v1.Approved` event: a person's approval of a plan by the SHA-256 of its document, the entries it links, its outputs and the claims it covers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "plan", "links", "outputs", "covers"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "approved"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "plan": {
+          "description": "The SHA-256 of the plan document's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "links": {
+          "description": "The act hashes of the entries it links, each once: the entry that proposed each version it covers, then each entry the plan took in.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "outputs": {
+          "description": "Each output, `git:<repository>@<commit>:<path>`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "covers": {
+          "description": "Each claim it covers, `<name>@<version>`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "recorded_entry": {
+      "description": "The signed part of a `v1.Recorded` event: an agent's record of a version of a change record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "change"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "recorded"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "change": {
+          "description": "The version of the change record.",
+          "$ref": "#/$defs/change"
+        },
+        "origin": {
+          "description": "The commit that the change's folder came from, `git:<repository>@<commit>:<path>`.",
+          "type": "string"
+        }
+      }
+    },
+    "appended_entry": {
+      "description": "The signed part of a `v1.Appended` event: an entry of a type that another tool owns, which boom judges by its form, its actor and its links.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "actor", "links", "content"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "Its type, `<tool>.<type>`: two kebab names joined by a dot, the tool's first, and a tool other than boom.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it; absent for rule set 0, written before entries named their rule set.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a signed act of rule set 2 or later, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a signed act of rule set 2 or later, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "links": {
+          "description": "The act hashes of the entries it links, each once, in the order given.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "content": {
+          "description": "One JSON object, as written, which boom never reads: a map of any values.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/content_value"
+          }
+        }
+      }
+    },
+    "content_value": {
+      "description": "A value in the content of another tool's entry: any JSON value."
     }
   }
 }

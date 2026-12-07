@@ -1,6 +1,5 @@
 //! A narrative's body: its paragraphs, each with its number, kind and
-//! fingerprint, and the name of a note on one of them (narratives;
-//! narrative-notes).
+//! fingerprint, and the name of a note on one of them.
 //!
 //! Boom reads a body as CommonMark with tables. A paragraph is one block
 //! at the top of the body, a heading, a paragraph of text, a code block,
@@ -152,8 +151,7 @@ fn push(open: &mut Option<(&'static str, usize, Vec<Event<'static>>)>, event: Ev
 }
 
 /// Whether the events of a paragraph of text are one image and white
-/// space alone (narratives, "An image alone is a paragraph of the kind
-/// image").
+/// space alone: such a paragraph is of the kind image.
 fn one_image(events: &[Event<'_>]) -> bool {
     let mut images = 0;
     let mut depth = 0usize;

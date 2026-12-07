@@ -30,6 +30,18 @@ claims that hold.
   first, of 256 KiB or less, and the list of the files that it names
   first, each by its fingerprint and size. boom never changes or removes
   an event.
+- **A schema that each reader reads.** The store's schema, in
+  `schema/v1/`, gives each event, and describes the signed part of each
+  event's entry in a definition named for its event: `proposed_entry`
+  for `v1.Proposed`. The cloud and the page read an entry with the
+  schema alone. The signed part stays one string, since a signature
+  covers its bytes.
+- **Example ledgers beside the schema.** `examples/` holds the example
+  ledgers that boom publishes for each reader of its store. Each one is
+  a ledger's events in the order of its log, the rows of each table
+  after them, and the batches that wait on a person. boom's tests replay
+  each example and compare its rows and its batches, so a reader that
+  makes boom's tables holds itself to the same examples.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in its database of
@@ -567,6 +579,8 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
+| `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
+| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them and the batches that wait, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom` and `boom-claude-plugin` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |

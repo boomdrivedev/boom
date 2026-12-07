@@ -1,5 +1,5 @@
 //! Claims by name, their versions and amendments, one name space, and
-//! each version's status read from the log (claim-versions).
+//! each version's status read from the log (status-read-from-events).
 
 use super::support;
 
@@ -645,9 +645,9 @@ fn an_outline_with_its_title() {
     assert_eq!(shown["newest"]["body"], serde_json::Value::Null);
 }
 
-/// claim-versions, "An old version with scenarios": another program
-/// commits an old proposal that holds a scenario; the entry counts, and
-/// `boom show` gives the version with its scenario.
+/// An old version with scenarios: another program commits an old
+/// proposal that holds a scenario; the entry counts, and `boom show`
+/// gives the version with its scenario.
 #[test]
 fn an_old_version_with_scenarios() {
     let place = Place::new();

@@ -1,7 +1,7 @@
 //! A narrative: a claim of the kind `narrative`, with a title and a body
 //! of Markdown text, the claims it includes at the version each meant,
 //! and the paragraphs of its body; a person accepts it, and no one checks
-//! it (narratives; claim-versions).
+//! it.
 
 use super::support;
 
@@ -178,7 +178,7 @@ fn kinds_with_an_image(body: &str) -> Vec<String> {
         .collect()
 }
 
-/// narratives, "An image alone".
+/// An image alone on its lines is a paragraph of its own.
 #[test]
 fn an_image_alone() {
     assert_eq!(
@@ -187,7 +187,7 @@ fn an_image_alone() {
     );
 }
 
-/// narratives, "An image in a sentence".
+/// An image in a sentence stays in the paragraph of its sentence.
 #[test]
 fn an_image_in_a_sentence() {
     assert_eq!(
@@ -196,7 +196,7 @@ fn an_image_in_a_sentence() {
     );
 }
 
-/// narratives, "A diagram in a body is its source".
+/// A diagram in a body is a paragraph of code, kept as its source.
 #[test]
 fn a_diagram_is_a_paragraph() {
     let place = Place::new();

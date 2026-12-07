@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A stop whose reason has more than 10,000 characters, given by the plugin's
-# PreToolUse hook to the pinned Claude Code (session-context;
-# the-first-edit-in-a-context-gives-its-rules). Claude Code caps the text of
+# PreToolUse hook to the pinned Claude Code
+# (the-first-edit-in-a-context-gives-its-rules). Claude Code caps the text of
 # a hook at 10,000 characters for additionalContext, systemMessage and plain
 # standard output. Its docs do not say whether it caps
 # permissionDecisionReason. This test shows what the agent gets.

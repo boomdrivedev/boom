@@ -1,13 +1,13 @@
 //! The store: a drive's ledger, kept as the drive's LiveStore store
-//! `boom_<drive>`, opened through `weir-resident` (record-store, "A
-//! store for each drive on the machine";
-//! booms-ledger-is-the-drives-boom-store;
+//! `boom_<drive>`, opened through `weir-resident`
+//! (booms-ledger-is-the-drives-boom-store;
 //! a-tool-opens-its-store-for-a-drive-through-weir-resident).
 //!
 //! Each entry is an event of the store, which holds its signed part as
 //! written, its signature and the blobs that it names first
-//! (ledger-events). The views, persons, claims, versions, each entry's
-//! judgment and the rest, are the store's tables, which LiveStore's
+//! (booms-event-holds-the-signed-part-as-written-and-its-new-blobs). The
+//! views, persons, claims, versions, each entry's judgment and the rest,
+//! are the store's tables, which LiveStore's
 //! materializers make from the events by boom's judge
 //! ([`materialize_entry`]), in the transaction that stores each event.
 //! A command answers from the tables, read through [`Db`], and reads no
@@ -437,8 +437,7 @@ enum Access {
 /// The store at `location`: the one this thread holds alone already, else
 /// the one that `boom host` leads where it answers, else the store
 /// opened alone. For a write to a drive that a `host.toml` names, where no
-/// `boom host` answers, it starts one (boom-host, "Only a write to a
-/// drive that host.toml names starts boom host").
+/// `boom host` answers, it starts one. Nothing else starts `boom host`.
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     let folder = location.store();
     let kept = HELD.with(|held| held.borrow().get(&folder).and_then(std::rc::Weak::upgrade));
@@ -520,8 +519,7 @@ pub struct Store {
 }
 
 /// How many times a command commits through `boom host` at a base that
-/// moved before it gives up (boom-host, "A commit through boom host holds
-/// at the base it read").
+/// moved before it gives up. Each try commits only at the base it read.
 const TRIES: usize = 32;
 
 impl Store {
@@ -603,9 +601,8 @@ impl Store {
     }
 
     /// The backend of the store where this process holds it alone: none,
-    /// for a command opens a store alone with no backend (boom-host, "A
-    /// command opens the store alone where no boom host answers"); and
-    /// nothing where `boom host` holds it.
+    /// for a command opens a store alone with no backend where no
+    /// `boom host` answers; and nothing where `boom host` holds it.
     pub fn backend(&self) -> Option<weir_resident::sync::Backend> {
         match &self.access {
             Access::Alone(alone) => Some(alone.store().backend().clone()),
@@ -676,9 +673,7 @@ impl Store {
     /// The bytes of the file `fingerprint`: from the files that this
     /// machine keeps beside the store, else from the table `blobs`, where
     /// an older boom's event carried it, each checked against it. Refused
-    /// where the machine keeps no such file (ledger-events, "A machine
-    /// keeps each file beside the store" and "An event of an older boom
-    /// carries each blob").
+    /// where the machine keeps no such file.
     pub fn file(&mut self, fingerprint: &str) -> Result<Vec<u8>, Failure> {
         if let Some(bytes) = self.files().bytes(fingerprint)? {
             return Ok(bytes);
@@ -845,8 +840,7 @@ impl Store {
         drop(db);
         if !events.is_empty() {
             // Each file lies beside the store before the event that lists
-            // it (ledger-events, "A machine keeps each file beside the
-            // store").
+            // it.
             files.keep(kept.values().copied())?;
             match &self.access {
                 Access::Alone(alone) => {
@@ -983,9 +977,8 @@ impl Store {
 
     /// Checks the log against the store's tree, replays the whole log in
     /// memory and compares each table with the replay, building the
-    /// tables again where one differs, and naming each that did
-    /// (record-store, "boom verify checks the log and rebuilds the
-    /// views"). Where the tree does not hold, not run, naming the first
+    /// tables again where one differs, and naming each that did. Where
+    /// the tree does not hold, not run, naming the first
     /// entry whose leaf differs, and nothing written.
     pub fn verify(&mut self) -> Result<Verified, Failure> {
         let alone = self.alone()?;
@@ -1024,8 +1017,8 @@ impl Store {
 
 /// Checks each event's leaf against the one the store's tree keeps at its
 /// number: not run, naming the first entry where they differ, or where
-/// the log and the tree do not hold the same numbers (record-log, "A
-/// changed or removed entry is found").
+/// the log and the tree do not hold the same numbers, so a changed or
+/// removed entry is found.
 fn check_tree(
     location: &Location,
     events: &[Logged],
@@ -1074,8 +1067,7 @@ fn check_tree(
 /// lost, so a changed event and lost tables leave the two in step; a
 /// signed act still holds the head its signer read, and where the log
 /// does not give it, the log is not the one the signer read: not run,
-/// naming the act and the entry it read up to (record-log, "A changed or
-/// removed entry is found").
+/// naming the act and the entry it read up to.
 fn check_signed_heads(location: &Location, replayed: &dyn Db) -> Result<(), Failure> {
     let heads: BTreeMap<u64, String> = replayed
         .rows("SELECT number, head FROM tree", &[])?
@@ -1113,8 +1105,8 @@ fn check_signed_heads(location: &Location, replayed: &dyn Db) -> Result<(), Fail
 }
 
 /// What a reader that writes nothing reads from a store: the log's last
-/// entry, the repositories it registers, and the claims that it asks for
-/// (term-check; session-context).
+/// entry, the repositories it registers, and the claims that it asks
+/// for, as `boom terms check` and the session's hooks read them.
 #[derive(Debug, Clone)]
 pub struct ReadOnly {
     /// The log's last entry, `(number, tree head)`; `(0, the head of no
@@ -1143,8 +1135,7 @@ pub fn read_terms(location: &Location) -> Result<ReadOnly, Failure> {
 }
 
 /// Reads the store at `location` and commits nothing, and answers with
-/// `answer` on its reads, which can also read the blobs (term-check;
-/// session-context).
+/// `answer` on its reads, which can also read the blobs.
 pub fn read_only<T>(
     location: &Location,
     wanted: Wanted,
@@ -1176,24 +1167,22 @@ pub struct Scope {
     pub names: BTreeSet<String>,
     /// Whether every claim with an imported version is needed too.
     pub imported: bool,
-    /// The notes named, by their names, which an answer names
-    /// (narrative-notes).
+    /// The notes named, by their names, which an answer names.
     pub notes: BTreeSet<String>,
     /// Whether every outline is needed too, which the judge reads for the
-    /// one design book of a store (views).
+    /// one design book of a store.
     pub outlines: bool,
     /// The act hashes the entries link, and the act hash of each entry
     /// of another tool, which the judge finds among the counted entries
-    /// (record-log, "A link names an entry that the log holds").
+    /// (boom-refuses-a-link-to-an-entry-its-log-does-not-hold).
     pub acts: BTreeSet<String>,
-    /// The change records named, each by its repository and its name
-    /// (change-records).
+    /// The change records named, each by its repository and its name.
     pub changes: BTreeSet<(String, String)>,
     /// The entries that the signed acts name in their `read_up_to`, by
-    /// number, whose heads the judge reads (persons-acts).
+    /// number, whose heads the judge reads.
     pub reads: BTreeSet<u64>,
     /// The persons whose acts are judged, whose last signed acts the
-    /// judge reads (persons-acts).
+    /// judge reads.
     pub signers: BTreeSet<String>,
 }
 
@@ -1251,8 +1240,7 @@ impl Scope {
                     scope.imported |= imported.is_some();
                     scope.outlines |= claim.kind == Kind::Outline;
                     // The claims its edges and its contexts name, for the
-                    // judge to find the versions they meant (claim-edges;
-                    // context-claims).
+                    // judge to find the versions they meant.
                     scope
                         .notes
                         .extend(claim.answers.iter().map(|answer| answer.note.clone()));
@@ -1314,8 +1302,7 @@ pub struct Append<'a> {
 }
 
 /// Refuses `blobs` where the body that `entry` names is among them and
-/// larger than a body holds, naming its size and the limit (record-store,
-/// "Long text stored once by its fingerprint").
+/// larger than a body holds, naming its size and the limit.
 pub fn bodies_fit(entry: &Entry, blobs: &[&[u8]]) -> Result<(), Failure> {
     let bodies = entry.bodies_named();
     for bytes in blobs {
@@ -1367,15 +1354,14 @@ fn listed_file(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
 }
 
 /// Whether an event before names the file `fingerprint`: lists it, or,
-/// as an older boom's event, carries it (ledger-events, "An event lists
-/// the files that its entry names first").
+/// as an older boom's event, carries it.
 pub(crate) fn named_file(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
     Ok(listed_file(db, fingerprint)? || held_blob(db, fingerprint)?)
 }
 
 /// Why the files that `listed` gives differ from the files that `entry`
-/// names and that no event before names, where they do (ledger-events,
-/// "An event whose files differ from its entry's counts for nothing").
+/// names and that no event before names, where they do. An event whose
+/// files differ from its entry's counts for nothing.
 fn files_differ(db: &dyn Db, entry: &Entry, listed: &[File]) -> Result<Option<String>, Failure> {
     let named = entry.files_named();
     for file in listed {
@@ -1407,7 +1393,7 @@ fn files_differ(db: &dyn Db, entry: &Entry, listed: &[File]) -> Result<Option<St
 /// touches. An event that does not hold to its schema, whose name is not
 /// its act's, whose blob does not hash or is no body of its version,
 /// whose files differ from its entry's, or whose entry names a body that
-/// no event carries, counts for nothing (ledger-events).
+/// no event carries, counts for nothing.
 pub(crate) fn materialize_entry(
     event: &Logged,
     db: &dyn Db,
@@ -1447,8 +1433,7 @@ pub(crate) fn materialize_entry(
     }
     // The files that the event lists, where they are those that its
     // entry names first, as the blobs it carries, whether or not the
-    // judge counts it (ledger-events, "An event lists the files that its
-    // entry names first").
+    // judge counts it.
     let differ = match &read.files {
         Some(listed) => files_differ(db, &entry, listed)?,
         None => None,
@@ -1482,8 +1467,8 @@ pub(crate) fn materialize_entry(
     }
     if judgment.counted {
         // An event that lists its files carries its bodies; an older
-        // boom's event carries each blob (ledger-events, "An event of an
-        // older boom carries each blob").
+        // boom's event carries each blob
+        // (an-event-with-no-files-is-an-older-booms-and-carries-each-blob).
         let named = match &read.files {
             Some(_) => entry.bodies_named(),
             None => entry.blobs_named(),
@@ -1529,7 +1514,7 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
         Act::Accepted { versions } => {
             for named in versions {
                 write_claim(writes, holding(state, &named.name, &named.version));
-                // The claim that the accept took out of force (claim-versions).
+                // The claim that the accept took out of force.
                 if let Some(superseded) = judge::superseded_by(state, &named.name, &named.version) {
                     write_claim(writes, superseded);
                 }
@@ -1562,8 +1547,8 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
 /// Writes the act of the entry numbered `seq`, whose signed part as
 /// stored is `signed`: its act hash, whether it counts, the person whose
 /// key signed it, its signed part and its signature; and, where it
-/// counts, each of its links, its approval and its change record
-/// (lineage, "The views of the links").
+/// counts, each of its links, its approval and its change record, which
+/// the views of the links read.
 fn write_act(
     writes: &mut Writes,
     seq: u64,
@@ -1654,7 +1639,7 @@ fn load_acts(
 
 /// Reads into `state` the change record `(repository, name)`, with each of
 /// its versions and the version a counted landing links first; nothing
-/// where the store holds none (change-records).
+/// where the store holds none.
 fn load_change(
     db: &dyn Db,
     state: &mut State,
@@ -1742,7 +1727,7 @@ fn change_names(
     .collect()
 }
 
-/// Reads every counted approval of a plan into `state` (plan-approvals).
+/// Reads every counted approval of a plan into `state`.
 fn load_approvals(db: &dyn Db, state: &mut State) -> Result<(), Failure> {
     for row in db.rows("SELECT act_hash, seq, plan, covers FROM approvals", &[])? {
         let hash: String = row.get(0)?;
@@ -1889,7 +1874,7 @@ fn write_repository(writes: &mut Writes, repository: &judge::Repository) {
     );
 }
 
-/// The repositories the tables hold, by name (repository-settings).
+/// The repositories the tables hold, by name.
 pub fn repositories(db: &dyn Db) -> Result<Vec<judge::Repository>, Failure> {
     db.rows(
         "SELECT name, remote, session, set_by, set_in FROM repositories ORDER BY name",
@@ -1973,8 +1958,8 @@ fn write_claim(writes: &mut Writes, claim: &Claim) {
     }
 }
 
-/// The words of `claim` in `search` where it stands, which a search reads
-/// (record-store, "The design book, search and what waits are tables").
+/// The words of `claim` in the table `search` where it stands, which a
+/// search reads.
 fn write_search(writes: &mut Writes, claim: &Claim, term: &str) {
     writes.exec(
         "DELETE FROM search WHERE name = ? AND term = ?",
@@ -2161,7 +2146,7 @@ fn book_state(db: &dyn Db, state: &State) -> Result<State, Failure> {
 
 /// A row for each glob of a context version, with its repository and its
 /// pattern, and a row for each context a version binds, with the version
-/// of the context that the binding meant (context-claims).
+/// of the context that the binding meant.
 fn write_scope(writes: &mut Writes, name: &str, term: &str, version: &Version) {
     for (position, glob) in version.proposal.paths.iter().enumerate() {
         let (repository, pattern) = glob.split_once(':').unwrap_or(("", glob));
@@ -2242,8 +2227,7 @@ pub struct Bound {
 }
 
 /// Each claim whose accepted version binds the context `context`, in the
-/// order of their names (context-claims, "boom show gives a context and a
-/// binding").
+/// order of their names, for `boom show` of a context.
 pub fn bound_to(db: &dyn Db, context: &str) -> Result<Vec<Bound>, Failure> {
     db.rows(
         "SELECT b.name, b.version, b.context_version FROM bindings b \
@@ -2264,8 +2248,8 @@ pub fn bound_to(db: &dyn Db, context: &str) -> Result<Vec<Bound>, Failure> {
 
 /// A row for each edge of a version, in its order: each `source` and
 /// `changes` with the claim and the version it meant, each `origin` with
-/// its form and, for a file, its fingerprint (claim-edges), and the
-/// version it supersedes (claim-versions). Its base is the `base` of its
+/// its form and, for a file, its fingerprint, and the version it
+/// supersedes. Its base is the `base` of its
 /// row in `versions`.
 fn write_edges(writes: &mut Writes, name: &str, term: &str, proposal: &Proposal) {
     let cause: Vec<String> = proposal.cause.iter().cloned().collect();
@@ -2326,8 +2310,7 @@ fn write_edges(writes: &mut Writes, name: &str, term: &str, proposal: &Proposal)
 }
 
 /// A version whose `source` or `changes` names a claim, as the tables
-/// hold it (claim-edges, "boom show gives the claims that rest on a
-/// claim").
+/// hold it, for `boom show` to give the claims that rest on a claim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resting {
     /// The edge: `source` or `changes`.
@@ -2399,8 +2382,7 @@ pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, F
     {
         return Ok(Some(name));
     }
-    // A file of a change's folder, by the last part of its path
-    // (change-records).
+    // A file of a change's folder, by the last part of its path.
     let path: Option<String> = db
         .row(
             "SELECT path FROM change_files WHERE sha256 = ? ORDER BY act_hash, path LIMIT 1",
@@ -2412,8 +2394,7 @@ pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, F
 }
 
 /// The name of each claim with a proposed version, as the tables hold it:
-/// the claims that the batches that wait on a person start from
-/// (narrative-page, "The batches that wait on a person").
+/// the claims that the batches that wait on a person start from.
 pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
     db.rows("SELECT DISTINCT name FROM waiting", &[])?
         .into_iter()
@@ -2422,8 +2403,8 @@ pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
 }
 
 /// A version whose edge `supersedes` names a version of a claim, as the
-/// tables hold it (claim-versions, "The person reads what a supersession
-/// takes out of force").
+/// tables hold it, so the person reads what a supersession takes out of
+/// force.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Superseding {
     /// The claim whose version holds the edge.
@@ -2538,7 +2519,7 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     for name in &scope.names {
         load_claims(db, &mut state, "WHERE name = ?", &binds![name])?;
         // The claims its versions supersede, which an accept takes out of
-        // force (claim-versions).
+        // force.
         for superseded in superseded_names(db, name)? {
             load_claims(db, &mut state, "WHERE name = ?", &binds![superseded])?;
         }
@@ -2554,8 +2535,8 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     if scope.outlines {
         load_claims(db, &mut state, "WHERE kind = 'outline'", &[])?;
     }
-    // The notes on each narrative named, and each note an answer names
-    // (narrative-notes). Only a narrative has notes.
+    // The notes on each narrative named, and each note an answer names.
+    // Only a narrative has notes.
     let narratives: Vec<String> = scope
         .names
         .iter()
@@ -2601,8 +2582,7 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
 }
 
 /// The act hash of `person`'s last signed act in the log, counted or
-/// not, where they signed one (persons-acts, "A signed act names its
-/// signer's last signed act").
+/// not, where they signed one, which their next signed act names.
 pub fn last_signed(db: &dyn Db, person: &str) -> Result<Option<String>, Failure> {
     db.row(
         "SELECT act_hash FROM acts WHERE signer = ? ORDER BY seq DESC LIMIT 1",
@@ -2641,7 +2621,7 @@ pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {
 }
 
 /// What the views of a store read: each narrative, each context and each
-/// outline with their versions, and every note; no other claim (views).
+/// outline with their versions, and every note; no other claim.
 pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
     load_claims(
@@ -2680,7 +2660,7 @@ pub fn accepted_for(
 /// Each version that waits on a person, with its claim: for
 /// `Some(repository)`, those that bind that repository, a context named
 /// in `contexts`, or the whole system; for `None`, every one. The oldest
-/// first (claim-search, "The versions that wait").
+/// first.
 pub fn proposed_for(
     db: &dyn Db,
     repository: Option<&str>,
@@ -2935,33 +2915,29 @@ pub struct VersionView {
     pub body: Option<String>,
     /// The old words a term's version replaces.
     pub replaces: Vec<String>,
-    /// The claims it rests on, each `<name>@<version>` (claim-edges).
+    /// The claims it rests on, each `<name>@<version>`.
     pub source: Vec<String>,
     /// The claims a decision changes, each `<name>@<version>`.
     pub changes: Vec<String>,
     /// The files and commits it came from.
     pub origin: Vec<Origin>,
-    /// The claims a narrative includes, each `<name>@<version>`
-    /// (narratives).
+    /// The claims a narrative includes, each `<name>@<version>`.
     pub includes: Vec<String>,
-    /// The notes a version of a narrative answers, with its answers
-    /// (narrative-notes).
+    /// The notes a version of a narrative answers, with its answers.
     pub answers: Vec<crate::claim::Answer>,
     /// The images a version of a narrative names, each the SHA-256 of its
-    /// bytes, in the order of its body (narratives).
+    /// bytes, in the order of its body.
     pub images: Vec<String>,
-    /// The globs of a context version (context-claims).
+    /// The globs of a context version.
     pub paths: Vec<String>,
-    /// The view of an outline (views).
+    /// The view of an outline.
     pub view: Option<String>,
-    /// The narratives an outline holds, each `<name>@<version>`, in order
-    /// (views).
+    /// The narratives an outline holds, each `<name>@<version>`, in order.
     pub narratives: Vec<String>,
-    /// The version of another claim that forced it, `<name>@<version>`
-    /// (claim-edges, "A version names its cause").
+    /// The version of another claim that forced it, `<name>@<version>`.
     pub cause: Option<String>,
     /// The accepted version of another claim that it supersedes, with its
-    /// reason (claim-versions).
+    /// reason.
     pub supersedes: Option<crate::claim::Supersession>,
     /// The repositories its proposal binds.
     pub repositories: Vec<String>,

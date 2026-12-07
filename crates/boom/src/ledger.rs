@@ -1,6 +1,5 @@
 //! The LiveStore schema of a drive's boom store: its tables, and the
-//! materializer of each event (record-store, "The views are the store's
-//! tables"; booms-ledger-is-the-drives-boom-store).
+//! materializer of each event (booms-ledger-is-the-drives-boom-store).
 //!
 //! Each table is one of boom's views, made by LiveStore's materializers
 //! from the store's events. Each materializer is one function of boom's
@@ -9,14 +8,12 @@
 //! rules of its rule set, and gives the statements that change the
 //! tables, so an entry that fails boom's checks counts for nothing, its
 //! judgment kept with why. A materializer adds each event's leaf to the
-//! tree, whatever its entry holds (record-log, "The log is proved by a
-//! hash tree").
+//! tree, whatever its entry holds, so the tree proves the whole log.
 //!
 //! A materializer takes its event's arguments as they are, whatever they
 //! hold, and holds them to the schema itself: an event that does not hold
 //! to its schema counts for nothing, where LiveStore would refuse to
-//! materialize it, and the store would stop (ledger-events, "Each event
-//! is checked against its schema").
+//! materialize it, and the store would stop.
 
 use std::sync::{Arc, LazyLock};
 
@@ -155,14 +152,13 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("fingerprint").primary_key())
             .column(text("bytes")),
         // Each file that an event lists, by its fingerprint, and its size:
-        // its bytes lie beside the store (ledger-events, "An event lists
-        // the files that its entry names first").
+        // its bytes lie beside the store.
         Table::new("files")
             .column(text("fingerprint").primary_key())
             .column(int("size")),
         // The design book: each narrative in its order, with its part,
         // its chapter, its section and its mark, after the row of its
-        // outline (views).
+        // outline.
         Table::new("book")
             .column(int("position").primary_key())
             .column(text("part"))
@@ -176,7 +172,7 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(int("held"))
             .column(text("body").nullable()),
         // The words of each claim that stands, which a search puts in its
-        // table in memory (claim-search).
+        // table in memory.
         Table::new("search")
             .column(text("name").primary_key())
             .column(text("term").primary_key())
@@ -187,8 +183,7 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("scenarios"))
             .column(text("body").nullable()),
         // Each version that waits on a person, its author and the entry
-        // that proposed it (narrative-page, "The batches that wait on a
-        // person").
+        // that proposed it.
         Table::new("waiting")
             .column(text("name").primary_key())
             .column(text("term"))
@@ -407,8 +402,8 @@ pub fn in_memory() -> Result<rusqlite::Connection, Failure> {
 }
 
 /// The tables that `events`, in order, make, replayed in memory by the
-/// same materializers the store runs (record-store, "boom verify checks
-/// the log and rebuilds the views").
+/// same materializers the store runs, for `boom verify` to compare with
+/// the store's tables.
 pub fn replay(events: &[Logged]) -> Result<rusqlite::Connection, Failure> {
     let conn = in_memory()?;
     for event in events {

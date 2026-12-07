@@ -1,6 +1,6 @@
 //! The log: entries committed and never edited, numbered in order, proved
 //! by the store's hash tree, and each judged as the store's tables are
-//! made (record-log).
+//! made (events-are-appended-never-changed).
 
 use super::support;
 

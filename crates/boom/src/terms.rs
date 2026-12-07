@@ -1,5 +1,5 @@
 //! `boom terms check`: the old words of the accepted terms in a file, or
-//! in the text that an agent writes (term-check).
+//! in the text that an agent writes.
 //!
 //! The check reads the accepted terms of the repository of each file
 //! from the store and writes nothing. It reads a file for the old words
@@ -69,7 +69,7 @@ pub struct Found {
 
 /// The accepted terms that stand for `repository` in `state`, by name:
 /// its own, and those of the whole system that no term of its own stands
-/// over (term-claims).
+/// over (a-term-binds-one-repository).
 pub fn accepted(state: &State, repository: &str) -> Vec<Term> {
     state
         .standing_for(Some(repository), &[])
@@ -88,8 +88,7 @@ pub fn accepted(state: &State, repository: &str) -> Vec<Term> {
 /// The words that name a plan, not the system: a part or a point of
 /// the work in time, a work item, a form that later work replaces, a
 /// case named by the plan's hope, or a status of work. `boom propose`
-/// warns of each one in a statement or a body, and never refuses it
-/// (claim-versions, "The plan words").
+/// warns of each one in a statement or a body, and never refuses it.
 pub const PLAN_WORDS: [&str; 22] = [
     "wave",
     "phase",
@@ -255,7 +254,7 @@ pub type Written = (PathBuf, Vec<(String, String)>);
 
 /// The text that one Claude Code `PreToolUse` event writes: the file it
 /// writes to, and each text with its name, or none for a tool that
-/// writes no file's text (term-check, "A check run by a writer's hook").
+/// writes no file's text. A writer's hook runs the check on it.
 pub fn written(event: &Value) -> Result<Option<Written>, Failure> {
     let tool = event.get("tool_name").and_then(Value::as_str).unwrap_or("");
     let input = event.get("tool_input").cloned().unwrap_or(Value::Null);

@@ -1,6 +1,6 @@
 //! A person's note on a paragraph of a version of a narrative: an entry
 //! of the person's, signed by their key, open until a later version of
-//! the narrative answers it (narrative-notes).
+//! the narrative answers it.
 
 use super::support;
 
@@ -72,8 +72,8 @@ fn a_note_written() {
     assert_eq!(signed["words"], DRIVE);
 }
 
-/// narrative-notes, "A note signed with --key": the key of `--key`
-/// signs, and Boom's settings name none.
+/// A note signed with `--key`: the key of `--key` signs, and Boom's
+/// settings name none.
 #[test]
 fn a_note_signed_with_key() {
     let place = Place::new();
@@ -257,7 +257,7 @@ fn a_note_from_an_agent() {
     assert_eq!(place.show(NAME)["notes"], json!([]));
 }
 
-// Only a withdrawal counts with no signature (narrative-notes)
+// Only a withdrawal counts with no signature
 
 #[test]
 fn an_unsigned_accept_counts_for_nothing() {

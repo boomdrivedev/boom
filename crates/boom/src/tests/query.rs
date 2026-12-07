@@ -1,6 +1,6 @@
 //! What an agent working in a repository gets from boom: every claim
 //! that stands for it, as the person accepted it, replayed from the log
-//! and written nowhere in the repository (repository-rules).
+//! and written nowhere in the repository.
 
 use super::support;
 

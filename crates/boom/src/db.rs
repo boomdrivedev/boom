@@ -1,5 +1,5 @@
-//! How boom reads the tables of a drive's store, and writes them
-//! (record-store, "The views are the store's tables").
+//! How boom reads the tables of a drive's store, which are its views,
+//! and writes them.
 //!
 //! Every read goes through [`Db`]: SQL that reads, with its binds, and
 //! the rows it gives, each its values in the order of the statement's

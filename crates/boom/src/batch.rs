@@ -2,7 +2,7 @@
 //! nowhere: a narrative with each proposed version that it includes, a
 //! revision with its cause, and each other proposed version alone, a
 //! ruling. Each batch is one command that a person's key signs one time
-//! (narrative-page, "The batches that wait on a person";
+//! (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`;
 //! `views-computed-from-the-ledger`). The judge's own check of an accept
 //! judges each batch, and one command of several batches, before a view
 //! gives it: a view gives only a command that the accept takes.
@@ -274,6 +274,38 @@ impl Batch {
         self.refusal.is_some()
     }
 
+    /// The batch in the one JSON form that `boom accept --waiting --json`
+    /// gives, less its `command`, which names a machine's key: the command
+    /// adds it, and an example ledger gives the batch without it.
+    pub fn json(&self) -> serde_json::Value {
+        let named = |list: &[Named]| {
+            list.iter()
+                .map(|named| {
+                    serde_json::json!({
+                        "claim": named.name,
+                        "version": named.version,
+                        "kind": named.kind.as_str(),
+                        "status": named.status.as_str(),
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        serde_json::json!({
+            "shape": self.shape.as_str(),
+            "claim": self.head.name,
+            "version": self.head.version,
+            "kind": self.head.kind.as_str(),
+            "title": self.title,
+            "counts": self.counts(),
+            "proposer": self.proposer,
+            "repositories": self.repositories,
+            "refused": self.refusal,
+            "versions": named(&self.takes.versions),
+            "accepted": named(&self.takes.accepted),
+            "closed": named(&self.takes.closed),
+        })
+    }
+
     /// The command that accepts it, where Boom does not refuse it, naming
     /// the key as `signing` says.
     pub fn command(&self, signing: &Signing) -> Option<String> {
@@ -372,8 +404,7 @@ impl Waiting {
     /// taken before it, as the judge judges the one entry that the accept
     /// signs. A batch whose versions the judge refuses with those before
     /// it is left out with the judge's words, such as a second version of
-    /// a claim that a batch before it takes (persons-acts, "One accept
-    /// takes several batches").
+    /// a claim that a batch before it takes.
     pub fn together<'a>(&self, picked: impl IntoIterator<Item = &'a Batch>) -> Together<'a> {
         let mut together = Together::default();
         for batch in picked {
@@ -521,8 +552,7 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
 /// refuse, in one entry that the key signs one time: the head of each
 /// narrative and ruling, then `--cause` with the head of each revision,
 /// each in the order given, and the key as `signing` says; none where
-/// Boom refuses each of them (persons-acts, "One accept takes several
-/// batches").
+/// Boom refuses each of them.
 pub fn accept_command<'a>(
     batches: impl IntoIterator<Item = &'a Batch>,
     signing: &Signing,

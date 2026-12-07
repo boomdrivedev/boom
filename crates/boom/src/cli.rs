@@ -1,5 +1,5 @@
 //! The command line: its arguments, its answers as words or as one JSON
-//! object, and its exit codes (command-line).
+//! object, and its exit codes.
 //!
 //! An answer is printed as words on standard output, or, with `--json`,
 //! as one JSON object naming its format on standard output with every
@@ -33,7 +33,7 @@ pub struct Env {
     /// `XDG_CONFIG_HOME`, where it is set: Boom's settings are under it.
     pub xdg_config_home: Option<PathBuf>,
     /// `XDG_STATE_HOME`, where it is set: the records of the sessions are
-    /// under it (session-context).
+    /// under it.
     pub xdg_state_home: Option<PathBuf>,
     /// `HOME`, where it is set.
     pub home: Option<PathBuf>,
@@ -107,7 +107,7 @@ pub struct Outcome {
     pub stderr: String,
     /// Standard output as bytes, in place of `stdout`: an artifact whose
     /// bytes are not text, which `boom show --artifact` writes as they
-    /// are (claim-edges).
+    /// are.
     pub bytes: Option<Vec<u8>>,
 }
 
@@ -742,8 +742,8 @@ struct ImportOptions {
 }
 
 /// The command line's own definition, clap's reading of its commands
-/// and arguments, which `boom mcp`'s tools are read from (agent-tools;
-/// boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
+/// and arguments, which `boom mcp`'s tools are read from
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 pub(crate) fn definition() -> clap::Command {
     Cli::command()
 }
@@ -917,8 +917,8 @@ where
     }
 }
 
-/// `boom mcp` (agent-tools;
-/// boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
+/// `boom mcp`
+/// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
 /// refused with `--json`, else serving the process's standard input and
 /// output until its input ends.
 fn mcp(json: bool, store: Option<&Path>, env: &Env) -> Outcome {
@@ -944,8 +944,8 @@ fn mcp(json: bool, store: Option<&Path>, env: &Env) -> Outcome {
     }
 }
 
-/// `boom hook <event>` (session-context): refused with `--json`, else the
-/// answer to the event on standard input as one JSON object, or nothing.
+/// `boom hook <event>`: refused with `--json`, else the answer to the
+/// event on standard input as one JSON object, or nothing.
 fn hook(
     json: bool,
     what: &HookCommand,
@@ -984,10 +984,9 @@ fn hook(
     }
 }
 
-/// `boom show --artifact <fingerprint>` (claim-edges, "boom show writes
-/// an artifact"): the bytes of the artifact as they are; with `--json`,
-/// one object with its name and its bytes, as `text` where they are
-/// UTF-8 and as `base64` where they are not.
+/// `boom show --artifact <fingerprint>`: the bytes of the artifact as
+/// they are; with `--json`, one object with its name and its bytes, as
+/// `text` where they are UTF-8 and as `base64` where they are not.
 fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> Outcome {
     let read = path.and_then(|path| {
         let mut store = Store::open(&path)?;
@@ -1456,8 +1455,7 @@ fn write(
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
     }
-    // A body larger than a body holds is refused before a key signs
-    // (record-store, "Long text stored once by its fingerprint").
+    // A body larger than a body holds is refused before a key signs.
     store::bodies_fit(&entry, blobs)?;
     let signature = match signer {
         Some(signer) => Some(signer.sign(signed.as_bytes())?),
@@ -1467,8 +1465,8 @@ fn write(
         // The store moved past the base the command read, and the person
         // signed another act meanwhile: the act names their last signed
         // act now, and their key signs it again. Where only the base moved,
-        // the act holds as signed (persons-acts, "A signed act names its
-        // signer's last signed act").
+        // the act holds as signed
+        // (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
         (Err(Failure::Refused(why)), Some(signer)) if why.contains("signers_last_act") => {
             read_now(store, &mut state, &mut entry)?;
             let signed = entry.signed_part();
@@ -1481,9 +1479,8 @@ fn write(
 
 /// Names in `entry`, a person's act that a key is about to sign, how far
 /// the person had read the log and their last signed act, and gives
-/// `state` the head and the act that the judge holds them to (persons-acts,
-/// "A signed act names how far its signer had read" and "A signed act
-/// names its signer's last signed act").
+/// `state` the head and the act that the judge holds them to
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
 fn read_now(store: &mut Store, state: &mut State, entry: &mut Entry) -> Result<(), Failure> {
     let Actor::Person(person) = &entry.actor else {
         return Ok(());
@@ -1498,7 +1495,8 @@ fn read_now(store: &mut Store, state: &mut State, entry: &mut Entry) -> Result<(
 }
 
 /// `boom import ledger <file>`: moves an old ledger file whole into the
-/// drive's store (ledger-move).
+/// drive's store
+/// (boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
 fn import_ledger(path: &Location, file: &Path) -> Result<Answer, Failure> {
     let moved = crate::ledger_file::import(file, path)?;
     let (number, hash) = &moved.head;
@@ -1530,8 +1528,8 @@ fn import_ledger(path: &Location, file: &Path) -> Result<Answer, Failure> {
 
 /// The person the store registers `signer`'s key to.
 /// The key a person's act signs with: the one `--key` names, else the
-/// key of Boom's settings, else none (persons-acts, "A person's key in
-/// Boom's settings").
+/// key of Boom's settings, else none
+/// (boom-keeps-the-persons-key-in-its-own-settings).
 fn person_key(given: Option<&Path>, env: &Env) -> Result<Option<Key>, Failure> {
     match given {
         Some(path) => Ok(Some(given_key(path, env))),
@@ -1762,8 +1760,8 @@ impl Proposed {
 
 /// The edge to a claim that `--<flag> <given>` names, as an entry stores
 /// it, `<name>@<version>`: for a name, its claim's accepted version, or
-/// its newest where none is accepted (claim-edges, "An edge to a claim
-/// names the version that it meant").
+/// its newest where none is accepted
+/// (a-link-remembers-the-version-it-meant).
 fn resolve_edge(state: &State, flag: &str, given: &str) -> Result<String, Failure> {
     let (name, version) = match given.split_once('@') {
         Some((name, version)) => (name, Some(version)),
@@ -1816,8 +1814,7 @@ fn resolve_edges(state: &State, flag: &str, given: &[String]) -> Result<Vec<Stri
 }
 
 /// The origins `--origin` names, each one time, in the order given,
-/// with the bytes of each file boom keeps (claim-edges, "The origin of a
-/// claim").
+/// with the bytes of each file boom keeps (a-claim-links-to-its-origin).
 fn origins(given: &[String]) -> Result<(Vec<Origin>, Vec<Vec<u8>>), Failure> {
     let mut kept = Vec::new();
     let mut files = Vec::new();
@@ -1853,8 +1850,7 @@ fn origins(given: &[String]) -> Result<(Vec<Origin>, Vec<Vec<u8>>), Failure> {
 
 /// The binding that `--context <given>` names, as an entry stores it,
 /// `<name>@<version>`: for a name, the accepted version of the context, or
-/// its newest where none is accepted (context-claims, "A claim binds a
-/// context").
+/// its newest where none is accepted.
 fn resolve_context(state: &State, given: &str) -> Result<String, Failure> {
     let (name, version) = match given.split_once('@') {
         Some((name, version)) => (name, Some(version)),
@@ -1916,12 +1912,12 @@ fn resolve_contexts(state: &State, given: &[String]) -> Result<Vec<String>, Fail
     Ok(resolved)
 }
 
-/// What a proposal binds (claim-attachments): for a context, the
-/// repositories of its globs; else the repositories and the contexts it
-/// names; else, with `--system`, the whole system; else, for an
-/// amendment, the repositories of its base and the contexts of its base
-/// by name, each at its accepted version now, else its newest; else the
-/// repository `declared`; else the whole system.
+/// What a proposal binds: for a context, the repositories of its globs;
+/// else the repositories and the contexts it names; else, with
+/// `--system`, the whole system; else, for an amendment, the repositories
+/// of its base and the contexts of its base by name, each at its accepted
+/// version now, else its newest; else the repository `declared`; else the
+/// whole system.
 fn attachment(
     proposed: &Proposed,
     declared: Option<&str>,
@@ -1936,7 +1932,7 @@ fn attachment(
     if proposed.kind == Kind::Context {
         return Ok(made(context::repositories(&proposed.paths), Vec::new()));
     }
-    // An outline binds the whole system, wherever it is proposed (views).
+    // An outline binds the whole system, wherever it is proposed.
     if proposed.kind == Kind::Outline {
         return Ok(None);
     }
@@ -2015,7 +2011,8 @@ fn propose(
         None => None,
     };
     // A narrative's images are read beside its body, and the body that
-    // boom keeps names each by its blob (narratives).
+    // boom keeps names each by its blob
+    // (a-narratives-images-are-blobs-signed-with-its-body).
     let kept = match (&proposed.body, &body) {
         (Some(file), Some(bytes)) if proposed.kind == Kind::Narrative => {
             let text = std::str::from_utf8(bytes).expect("the body is UTF-8");
@@ -2070,7 +2067,7 @@ fn propose(
     };
     // A term binds the whole system only where --system says so: in a
     // folder of no repository, a first term that names no binding is
-    // refused (term-claims).
+    // refused.
     if proposed.kind == Kind::Term
         && !proposed.names_its_binding()
         && proposed.amends.is_none()
@@ -2144,9 +2141,9 @@ fn propose(
     let (origin, files) = origins(&proposed.origin)?;
     let signer = key.map(|key| keys.signer(key)).transpose()?;
     // The claims the edges and the contexts name are read with the
-    // claim, for the judge to find the versions they mean (claim-edges;
-    // context-claims). An amendment that names nothing binds the contexts
-    // of its base, which are read first.
+    // claim, for the judge to find the versions they mean. An amendment
+    // that names nothing binds the contexts of its base, which are read
+    // first.
     let mut scope = Scope::names(
         std::iter::once(proposed.name.as_str())
             .chain(
@@ -2163,7 +2160,7 @@ fn propose(
             )
             .map(str::to_owned),
     );
-    // The judge reads each outline for the one book of a store (views).
+    // The judge reads each outline for the one book of a store.
     scope.outlines = proposed.kind == Kind::Outline;
     scope
         .notes
@@ -2184,7 +2181,7 @@ fn propose(
         .map(crate::sha256_hex)
         .or_else(|| proposed.kept_body.clone());
     // The version is made with what it binds: a term's version is the
-    // fingerprint of its repository too (term-claims).
+    // fingerprint of its repository too.
     let version_without_edges = |attach: Option<&Attach>| {
         if proposed.kind == Kind::Context {
             return Proposal::context(
@@ -2222,8 +2219,7 @@ fn propose(
         proposal.version = proposal.fingerprint(None);
         proposal
     };
-    // The edges are part of its content, so a person signs them
-    // (claim-edges, "The edges are part of the content").
+    // The edges are part of its content, so a person signs them.
     let version_of = |attach: Option<&Attach>, edges: [Vec<String>; 4], cause: Option<String>| {
         let mut proposal = version_without_edges(attach);
         let [source, changes, includes, narratives] = edges;
@@ -2264,8 +2260,7 @@ fn propose(
         let source = resolve_edges(state, "source", &proposed.source)?;
         let changes = resolve_edges(state, "changes", &proposed.changes)?;
         let includes = resolve_edges(state, "includes", &proposed.includes)?;
-        // An outline's narratives keep the order given, each one time
-        // (views).
+        // An outline's narratives keep the order given, each one time.
         let narratives = proposed
             .narratives
             .iter()
@@ -2303,8 +2298,8 @@ fn propose(
         .expect("a proposal written is in the state");
     let status = version.status.as_str();
     // What waits on a person is said: the command a person runs to accept
-    // the version, while it is proposed (agent-tools;
-    // boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
+    // the version, while it is proposed
+    // (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
     let accept = (status == "proposed").then(|| {
         format!(
             "boom accept {}@{} --key <key>",
@@ -2385,7 +2380,7 @@ fn propose(
     })
 }
 
-/// A narrative's body as boom keeps it, and its images (narratives).
+/// A narrative's body as boom keeps it, and its images.
 struct KeptImages {
     /// The body, each address of an image that named a file written as
     /// `blob:sha256-<hex>`, and no other byte changed.
@@ -2407,10 +2402,7 @@ struct ImageRead {
 /// a relative path in the folder of the body or a folder under it, read
 /// from the disk, or `blob:sha256-<hex>`, read from the store. Each is
 /// SVG, PNG, JPEG or WebP by its bytes, and of 1 MiB or less. Refused,
-/// naming the address, where one is not (narratives, "A narrative's
-/// image is read beside its body", "An image is SVG, PNG, JPEG or WebP
-/// of 1 MiB or less" and "A narrative's image is a path beside its body
-/// or a kept image").
+/// naming the address, where one is not.
 fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImages, Failure> {
     let named = crate::image::named(text).map_err(Failure::Refused)?;
     let folder = std::fs::canonicalize(file)
@@ -2562,16 +2554,15 @@ struct Superseding {
     provenance: Option<String>,
 }
 
-/// `boom supersede` (claim-versions, "boom supersede proposes a version
-/// that supersedes an accepted claim"): it reads `<name>` and `<new-name>`
-/// and proposes, through [`propose`], one version that names the accepted
-/// version of `<name>`. For an accepted claim of the same kind, that
-/// version amends its accepted version and copies its statement, its
-/// body and its sources, each unless given, and binds what it binds; for
-/// any other name, it is a first version of a new claim, which binds what
-/// the accepted version of `<name>` binds. The judge checks the version
-/// again in the write's transaction, so a claim that changed after the
-/// read is refused there.
+/// `boom supersede` (boom-supersede-retires-an-accepted-claim): it reads
+/// `<name>` and `<new-name>` and proposes, through [`propose`], one
+/// version that names the accepted version of `<name>`. For an accepted
+/// claim of the same kind, that version amends its accepted version and
+/// copies its statement, its body and its sources, each unless given, and
+/// binds what it binds; for any other name, it is a first version of a
+/// new claim, which binds what the accepted version of `<name>` binds.
+/// The judge checks the version again in the write's transaction, so a
+/// claim that changed after the read is refused there.
 fn supersede(
     path: &Location,
     given: Superseding,
@@ -2719,7 +2710,7 @@ fn supersede(
 
 /// Each plan word in a proposal's statement and body, as the JSON of
 /// `plan_words` gives it: the word, `statement` or `body`, and the line
-/// of the body (claim-versions, "A proposal warns of plan words").
+/// of the body.
 fn plan_words_of(statement: &str, body: Option<&[u8]>) -> Result<Vec<Value>, Failure> {
     let mut words: Vec<Value> = crate::terms::plan_words(statement)?
         .into_iter()
@@ -2755,7 +2746,7 @@ fn plan_word_warnings(json: &Value) -> String {
 }
 
 /// `boom note`: a person's note on one paragraph of a version of a
-/// narrative, signed by the person's key (narrative-notes).
+/// narrative, signed by the person's key.
 fn note(
     path: &Location,
     target: &str,
@@ -2880,10 +2871,9 @@ fn accept(
 /// The versions that an accept of `targets` and of `causes` takes, in
 /// the order of its entry, each one time: each target, after a proposed
 /// narrative each proposed version it includes, and each cause with each
-/// version that names it (persons-acts, "The accept of a narrative takes
-/// the claims that it includes", "The accept of a cause takes its
-/// revision" and "One accept takes several batches"). A closed include
-/// or cause refuses it.
+/// version that names it
+/// (the-accept-of-a-narrative-accepts-the-claims-it-includes). A closed
+/// include or cause refuses it.
 fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
@@ -3046,8 +3036,8 @@ fn accept_versions(
             let held = state.holding(&named.name, &named.version);
             let kind = held.map_or("claim", |claim| claim.kind.as_str());
             told.push_str(&format!("  {kind} {}@{}", named.name, named.version));
-            // What the accept takes out of force (claim-versions, "The
-            // person reads what a supersession takes out of force").
+            // What the accept takes out of force, which the person reads
+            // before the key signs.
             if let Some(supersession) = held
                 .and_then(|claim| claim.version(&named.version))
                 .and_then(|version| version.proposal.supersedes.as_ref())
@@ -3153,33 +3143,9 @@ fn accepted_answer(
 /// A batch as `boom accept --waiting` gives it: with its command, or
 /// why Boom refuses it.
 fn batch_json(batch: &batch::Batch, signing: &settings::Signing) -> Value {
-    let named = |list: &[batch::Named]| {
-        list.iter()
-            .map(|named| {
-                json!({
-                    "claim": named.name,
-                    "version": named.version,
-                    "kind": named.kind.as_str(),
-                    "status": named.status.as_str(),
-                })
-            })
-            .collect::<Vec<_>>()
-    };
-    json!({
-        "shape": batch.shape.as_str(),
-        "claim": batch.head.name,
-        "version": batch.head.version,
-        "kind": batch.head.kind.as_str(),
-        "title": batch.title,
-        "counts": batch.counts(),
-        "proposer": batch.proposer,
-        "repositories": batch.repositories,
-        "command": batch.command(signing),
-        "refused": batch.refusal,
-        "versions": named(&batch.takes.versions),
-        "accepted": named(&batch.takes.accepted),
-        "closed": named(&batch.takes.closed),
-    })
+    let mut json = batch.json();
+    json["command"] = json!(batch.command(signing));
+    json
 }
 
 /// Each batch that one accept leaves out, as `boom accept --waiting`
@@ -3218,9 +3184,9 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
 
 /// `boom accept --waiting`: each batch that waits on a person, each
 /// judged as the accept of the person would be, and with `key`, each
-/// batch that one accept takes, accepted in one entry (persons-acts,
-/// "boom accept --waiting"). A batch that Boom refuses gets no command,
-/// and the command for every batch leaves it out.
+/// batch that one accept takes, accepted in one entry. A batch that Boom
+/// refuses gets no command, and the command for every batch leaves it
+/// out (boom-gives-only-an-accept-command-that-the-judge-takes).
 fn accept_waiting(
     path: &Location,
     key: Option<&Key>,
@@ -3323,8 +3289,7 @@ fn naming(name: &str, version: &str, why: String) -> String {
 }
 
 /// `boom reject`: one or more versions rejected by a person, with one
-/// reason, in one entry that the key signs one time (persons-acts,
-/// "Several versions rejected together").
+/// reason, in one entry that the key signs one time.
 fn reject(
     path: &Location,
     targets: &[String],
@@ -3366,8 +3331,8 @@ fn reject(
 }
 
 /// `boom withdraw`: one or more proposed versions withdrawn by their
-/// author, with one reason and no signature (claim-versions, "The author
-/// withdraws a proposed version").
+/// author, with one reason and no signature
+/// (the-author-of-a-proposal-withdraws-it).
 fn withdraw(
     path: &Location,
     targets: &[String],
@@ -3581,7 +3546,7 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
         }
         let Some(version) = version else {
             // A word with a term in several repositories: each term, in
-            // the order of their repositories (term-claims).
+            // the order of their repositories.
             if let [claim] = claims.as_slice() {
                 let (object, words) = claim_shown(conn, claim)?;
                 let mut json = serde_json::Map::new();
@@ -3698,8 +3663,7 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
             words.push_str(&format!("scenario: {scenario}\n"));
         }
         if !view.replaces.is_empty() {
-            // The old words are given to the person who accepts the term
-            // (term-claims, "The old words stay in the log").
+            // The old words are given to the person who accepts the term.
             words.push_str(&format!("replaces: {}\n", view.replaces.join(", ")));
         }
         words.push_str(&format!(
@@ -3748,11 +3712,10 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
 }
 
 /// The edges of a version as `boom show <name>@<version>` gives them, in
-/// their order (claim-edges, "boom show gives the edges of a version"):
-/// for an edge to a claim, the version it meant and its statement,
-/// marked out of date where another version of that claim is accepted
-/// now; for a change, `Before:` and `Now:`; for an origin, its file and
-/// fingerprint, or its repository, commit and path.
+/// their order: for an edge to a claim, the version it meant and its
+/// statement, marked out of date where another version of that claim is
+/// accepted now; for a change, `Before:` and `Now:`; for an origin, its
+/// file and fingerprint, or its repository, commit and path.
 fn edges_shown(
     conn: &dyn Db,
     view: &store::VersionView,
@@ -3762,17 +3725,15 @@ fn edges_shown(
     let mut words = String::new();
     let mut kinds = vec![("source", &view.source), ("changes", &view.changes)];
     if kind == Kind::Narrative.as_str() {
-        // The claims a narrative includes, each at the version it meant
-        // (narratives, "boom show gives a narrative").
+        // The claims a narrative includes, each at the version it meant.
         kinds.push(("includes", &view.includes));
     }
     if kind == Kind::Outline.as_str() {
         // The narratives an outline holds, in its order, each at the
-        // version it meant (views, "boom show gives an outline").
+        // version it meant.
         kinds.push(("narratives", &view.narratives));
     }
-    // The version of the claim that forced it (claim-edges, "A version
-    // names its cause").
+    // The version of the claim that forced it.
     let cause: Vec<String> = view.cause.iter().cloned().collect();
     if !cause.is_empty() {
         kinds.push(("cause", &cause));
@@ -3823,8 +3784,7 @@ fn edges_shown(
         Value::Array(view.origin.iter().map(origin_json).collect()),
     );
     // The accepted version of another claim that it supersedes, with its
-    // reason (claim-versions, "The person reads what a supersession takes
-    // out of force").
+    // reason.
     let supersedes = match &view.supersedes {
         Some(supersession) => {
             let stored = &supersession.claim;
@@ -3854,7 +3814,7 @@ fn edges_shown(
 
 /// The versions that supersede a version of `claim`, as `boom show
 /// <name>` gives them under `superseded by:`, each with its status and
-/// the version of `claim` that its edge meant (claim-versions).
+/// the version of `claim` that its edge meant.
 fn superseding_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String), Failure> {
     let found = store::superseding(conn, &claim.name)?;
     let mut words = String::new();
@@ -3886,9 +3846,8 @@ fn superseding_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, 
 }
 
 /// The contexts a version binds, as `boom show <name>@<version>` gives
-/// them (context-claims, "boom show gives a context and a binding"): each
-/// with the version that the binding meant, marked out of date where
-/// another version of that context is accepted now.
+/// them: each with the version that the binding meant, marked out of date
+/// where another version of that context is accepted now.
 fn bindings_shown(conn: &dyn Db, view: &store::VersionView) -> Result<(Value, String), Failure> {
     let mut shown = Vec::with_capacity(view.contexts.len());
     let mut words = String::new();
@@ -3954,8 +3913,7 @@ fn bound_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String
 
 /// The other versions of a claim as a tree by base, each amendment under
 /// the version it amends and the versions of one base newest first, one
-/// line pair each, indented by its depth (claim-versions, "A claim shown
-/// by its name").
+/// line pair each, indented by its depth.
 fn tree_words(others: &[&store::VersionView]) -> String {
     fn under(others: &[&store::VersionView], base: Option<&str>, depth: usize, words: &mut String) {
         let roots = |view: &&&store::VersionView| match base {
@@ -3981,10 +3939,9 @@ fn tree_words(others: &[&store::VersionView]) -> String {
     words
 }
 
-/// The claims that rest on `claim`, as `boom show <name>` gives them
-/// (claim-edges, "boom show gives the claims that rest on a claim"): each
-/// version that counts for its claim and names a version of `claim` as a
-/// source, then each that changes one.
+/// The claims that rest on `claim`, as `boom show <name>` gives them:
+/// each version that counts for its claim and names a version of `claim`
+/// as a source, then each that changes one.
 fn resting_shown(
     conn: &dyn Db,
     claim: &store::ClaimView,
@@ -4035,14 +3992,12 @@ fn resting_shown(
 
 /// A claim as `boom show <name>` gives it: its kind, its accepted
 /// version, the newest version in full, then the others as a tree by
-/// base, then the claims that rest on it (claim-versions, "A claim shown
-/// by its name"; claim-edges).
+/// base, then the claims that rest on it.
 fn claim_shown(
     conn: &dyn Db,
     claim: &store::ClaimView,
 ) -> Result<(serde_json::Map<String, Value>, String), Failure> {
-    // The newest version in full, then the others by base, newest first
-    // (claim-versions, "A claim shown by its name").
+    // The newest version in full, then the others by base, newest first.
     let newest = claim
         .versions
         .last()
@@ -4105,8 +4060,7 @@ fn claim_shown(
         None
     };
     // An outline's view as Boom computes it from the log, and the
-    // narratives of the book that it does not hold (views, "boom show
-    // gives an outline").
+    // narratives of the book that it does not hold.
     let book = if claim.kind == Kind::Outline.as_str() {
         let kept = store::book(conn)?;
         let book = if kept
@@ -4182,7 +4136,7 @@ fn answers_shown(view: &store::VersionView) -> (Value, String) {
 /// The notes on the narrative `name`, or on its version `version` alone,
 /// in the order written: each with its paragraph, its person, its words
 /// and its elaboration, and `open` or the version that answers it with
-/// its answer (narrative-notes).
+/// its answer.
 fn notes_shown(state: &State, name: &str, version: Option<&str>) -> (Value, String) {
     let mut shown = Vec::new();
     let mut words = String::new();
@@ -4200,7 +4154,7 @@ fn notes_shown(state: &State, name: &str, version: Option<&str>) -> (Value, Stri
 /// One note as `boom show` and `boom query --elaboration` give it: its
 /// narrative, its version, its paragraph, its person, its words and its
 /// elaboration, and `open` or the version that answers it with its
-/// answer (narrative-notes).
+/// answer.
 fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     let name = &note.narrative;
     let answer = state.answer_of(note);
@@ -4240,7 +4194,7 @@ fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
 }
 
 /// A note's elaboration as JSON: its `repository`, its `name` and its
-/// `reference` (narrative-notes).
+/// `reference`.
 fn elaboration_json(origin: &Origin) -> Value {
     match origin {
         Origin::Elaboration { repository, name } => json!({
@@ -4282,9 +4236,8 @@ fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>,
 }
 
 /// The claim's name and the version that the entry numbered `number`
-/// names (record-log, "Each line of the log names its version"): refused
-/// where the log has no such entry, where the entry names no version, or
-/// where it names several, which it lists.
+/// names: refused where the log has no such entry, where the entry names
+/// no version, or where it names several, which it lists.
 fn entry_target(conn: &dyn Db, number: &str) -> Result<(String, String), Failure> {
     let seq: u64 = number
         .parse()
@@ -4343,7 +4296,7 @@ fn change_target(target: &str) -> Result<(String, String), Failure> {
 
 /// Each file under `folder`, by its path in it with `/` between its
 /// parts, with its bytes, sorted by path: refused for an empty folder, a
-/// symbolic link, and a file of more than 1 MiB (change-records).
+/// symbolic link, and a file of more than 1 MiB.
 fn change_files(folder: &Path) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     fn walk(root: &Path, dir: &Path, found: &mut Vec<(String, Vec<u8>)>) -> Result<(), Failure> {
         let unreadable = |error: std::io::Error| {
@@ -4397,8 +4350,9 @@ fn change_files(folder: &Path) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     Ok(found)
 }
 
-/// `boom record change`: an agent's version of a change record
-/// (change-records).
+/// `boom record change`: an agent's version of a change record, which
+/// no person accepts
+/// (a-change-record-is-a-record-of-its-own-that-no-person-accepts).
 fn record_change(
     path: &Location,
     target: &str,
@@ -4538,8 +4492,7 @@ fn record_change(
 }
 
 /// `boom show <repository>:<name>[@<version>]`: a change record, its
-/// status and its versions (change-records, "boom show gives a change
-/// record").
+/// status and its versions.
 fn show_change(conn: &dyn Db, target: &str) -> Result<Answer, Failure> {
     let (record, only) = match target.split_once('@') {
         Some((record, version)) => (record, Some(version)),
@@ -4661,7 +4614,8 @@ struct Approval<'a> {
     covers: &'a [String],
 }
 
-/// `boom approve`: a person's signed approval of a plan (plan-approvals).
+/// `boom approve`: a person's signed approval of a plan
+/// (a-plans-approval-links-the-claims-it-covers).
 fn approve(
     path: &Location,
     plan: &Path,
@@ -4797,8 +4751,8 @@ fn claim_once(items: impl IntoIterator<Item = String>) -> Vec<String> {
     crate::claim::once(&all)
 }
 
-/// `boom append`: an entry of another tool's type (lineage, "Another
-/// tool appends its entry").
+/// `boom append`: an entry of another tool's type
+/// (boom-takes-an-entry-of-another-tools-type-and-judges-only-its-form-and-links).
 fn append(
     path: &Location,
     act: &str,
@@ -5040,9 +4994,9 @@ fn standing_json(
     object
 }
 
-/// The repository of the session (repository-rules): the one `named`
-/// names, else the one `BOOM_REPOSITORY` names, else the registered one
-/// whose remote matches a remote of the working folder's repository.
+/// The repository of the session: the one `named` names, else the one
+/// `BOOM_REPOSITORY` names, else the registered one whose remote matches
+/// a remote of the working folder's repository.
 fn session_repository(
     path: &Location,
     named: Option<&str>,
@@ -5061,8 +5015,7 @@ fn session_repository(
     )
 }
 
-/// `boom repo add`: an owner registers a repository and its remote
-/// (repository-settings).
+/// `boom repo add`: an owner registers a repository and its remote.
 fn repo_add(
     path: &Location,
     name: &str,
@@ -5204,15 +5157,15 @@ fn repo_show(path: &Location, name: Option<&str>) -> Result<Answer, Failure> {
 }
 
 /// The claims that stand for the repository `named`, or else the one
-/// the working folder declares (repository-rules;
-/// an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds):
+/// the working folder declares
+/// (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds):
 /// taken from the views, once they are at the log's last entry, and
 /// appending nothing. With `if_declared`, where none is named or
 /// declared, nothing: no store opened, no words, and `boom-query/1`
 /// with no repository
 /// (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
 /// With `paths`, the claims for those files of one repository, and the
-/// contexts each falls in (context-claims, "The claims for a path").
+/// contexts each falls in.
 fn query(
     path: Result<Location, Failure>,
     named: Option<&str>,
@@ -5353,8 +5306,8 @@ fn query(
 
 /// The open notes on the versions that came from the elaboration
 /// `given`, `<repository>/<name>`, in the order written, each with its
-/// narrative and its elaboration (narrative-notes): read from the views
-/// once they are at the log's last entry, appending nothing.
+/// narrative and its elaboration: read from the views once they are at
+/// the log's last entry, appending nothing.
 fn elaboration_notes(
     path: Result<Location, Failure>,
     given: &str,
@@ -5415,8 +5368,8 @@ fn elaboration_notes(
 
 /// The claims that stand whose words hold every word of `given`, for
 /// the repository `named`, or else the one the working folder declares,
-/// or with `all` every claim (claim-search;
-/// an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log):
+/// or with `all` every claim
+/// (an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log):
 /// taken from the views, once they are at the log's last entry,
 /// searched in memory, keeping no index and appending nothing.
 fn search(
@@ -5457,8 +5410,7 @@ fn search(
                 })?,
             )
         };
-        // A search of a repository finds the claims of its contexts too
-        // (context-claims).
+        // A search of a repository finds the claims of its contexts too.
         let contexts = match repository.as_deref() {
             Some(repository) => store::contexts_in(conn, repository)?,
             None => Vec::new(),
@@ -5785,9 +5737,9 @@ struct Checked {
     texts: Vec<(Option<String>, String)>,
 }
 
-/// `boom terms check` (term-check): each old word of the accepted terms
-/// of the repository of each file, from the store, which it reads and
-/// never writes. An old word found is a refusal, exit 2, with each one in
+/// `boom terms check`: each old word of the accepted terms of the
+/// repository of each file, from the store, which it reads and never
+/// writes. An old word found is a refusal, exit 2, with each one in
 /// `refused.found`. With `--hook`, the text of one `PreToolUse` event,
 /// and no word where none is found.
 fn terms_check(

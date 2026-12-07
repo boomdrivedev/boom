@@ -1,7 +1,6 @@
 //! The program that signs, in the place of ssh-keygen: it gets the
-//! passphrase program of the settings as ssh-keygen does (persons-acts).
-//! The other tests of signatures run in the crate, in
-//! src/tests/signatures.rs.
+//! passphrase program of the settings as ssh-keygen does. The other tests
+//! of signatures run in the crate, in src/tests/signatures.rs.
 
 use super::support;
 

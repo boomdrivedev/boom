@@ -1,0 +1,679 @@
+{
+  "description": "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, and an older boom's event that carries a file in its blobs.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJA4t1d+xlpCSJ\nr/WCExyXD2QuoHvPTo2HhZyObz01MYI6zLZO6+bdQrUv8p1Zq9VCxrEflwW+EHL9SFI/Vo\nOAkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"570a6c36abad\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"scenarios\":[\"Given an amount, it names its currency.\"],\"body\":null}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQA3o3rmbjd1rZl\nvaBmQUf+WpCvcd7919PxkVgoTkpW9030zK6rEdR4ySDeDaTHccYJEwVRT9iG7qwkjj4QPg\njggBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"actor\":{\"person\":\"ada\"},\"name\":\"money-has-currency\",\"version\":\"570a6c36abad\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Proposed",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":1,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"amounts-are-floats\",\"kind\":\"invariant\",\"version\":\"deba6828e47c\",\"base\":null,\"statement\":\"Amounts are kept as floats.\",\"scenarios\":[\"Given an amount, it is a float.\"],\"body\":null}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Rejected",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMLmU4kM2ruJKp\nlKpHMkafrmDIDsVJPQcyeBUtMYW5R7ufgHOSFbKPXhrPmRsHqLo5/ngdm1xlTFBP+FLjUb\nJwABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":1,\"actor\":{\"person\":\"ada\"},\"name\":\"amounts-are-floats\",\"version\":\"deba6828e47c\",\"reason\":\"Floats round.\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v1.Proposed",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v1.Accepted",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQHWI3QMNYNhdEq\n1J+gnSZ62rZm/QHetSj+WtZ35AQf/cRCuXouMiuy/nm+cnZLndJ9kgzA/YmT0v8ZlA5GU5\nLQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"d820c7906fbcefca23bfc1b4b83a2ac5f3dc8836a94a6bfb1574b9c441106a28\"},\"signers_last_act\":\"c2f944f06d707c026409d041e106599bd1f19903107f078bdc03ee14f6de5d53\",\"name\":\"refunds-name-their-payment\",\"version\":\"c089d5301ed8\"}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v1.Proposed",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "QW1vdW50cyBhcmUga2VwdCBhcyBmbG9hdHMuCg==",
+            "fingerprint": "32df09ea7048abd834a9e9afde0925c671c4c3792c998a7d9b822d7fd10595f7"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"amounts-as-floats\",\"kind\":\"decision\",\"version\":\"09aa0874fc8e\",\"base\":null,\"statement\":\"Amounts are floats\",\"body\":\"32df09ea7048abd834a9e9afde0925c671c4c3792c998a7d9b822d7fd10595f7\",\"history\":{\"status\":\"superseded\",\"by\":\"amounts-in-cents\"}},\"imported\":{\"repository\":\"shop\",\"from\":\"0002-amounts-as-floats.md\",\"form\":\"madr\",\"legacy\":\"0002\",\"status\":\"superseded by [ADR-0003](0003-amounts-in-cents.md)\",\"date\":\"2026-01-03\",\"deciders\":[\"ada\"],\"section\":null,\"drafted\":false},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v1.Proposed",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "IyMgQ29udGV4dAoKRmxvYXRzIHJvdW5kLgoKIyMgRGVjaXNpb24KCkV2ZXJ5IGFtb3VudCBpcyBhbiBpbnRlZ2VyIG9mIGNlbnRzLgo=",
+            "fingerprint": "7dac34ce503b40b08c507eca24ee8160c945ff57f53b2b99426564c5df4153b8"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"amounts-in-cents\",\"kind\":\"decision\",\"version\":\"109212316d9c\",\"base\":null,\"statement\":\"Amounts are kept in cents\",\"body\":\"7dac34ce503b40b08c507eca24ee8160c945ff57f53b2b99426564c5df4153b8\"},\"imported\":{\"repository\":\"shop\",\"from\":\"0003-amounts-in-cents.md\",\"form\":\"madr\",\"legacy\":\"0003\",\"status\":\"accepted\",\"date\":\"2026-01-04\",\"deciders\":[\"ada\"],\"section\":null,\"drafted\":false},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v1.Proposed",
+      "client": "b60d13eb99c505e7267d015a456170ed",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPnRoZSBwYXJ0czwvc3ZnPgo=",
+            "fingerprint": "65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674"
+          }
+        ],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"parts-are-drawn\",\"kind\":\"invariant\",\"version\":\"ed4a6973a0f2\",\"base\":null,\"statement\":\"Each part is drawn.\",\"body\":null,\"origin\":[{\"file\":{\"name\":\"parts.svg\",\"fingerprint\":\"65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674\"}}]}}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "claims": [
+      {
+        "name": "amounts-are-floats",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "amounts-as-floats",
+        "term": "",
+        "kind": "decision",
+        "standing": null
+      },
+      {
+        "name": "amounts-in-cents",
+        "term": "",
+        "kind": "decision",
+        "standing": null
+      },
+      {
+        "name": "money-has-currency",
+        "term": "",
+        "kind": "invariant",
+        "standing": "570a6c36abad"
+      },
+      {
+        "name": "parts-are-drawn",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "refunds-name-their-payment",
+        "term": "",
+        "kind": "invariant",
+        "standing": "c089d5301ed8"
+      }
+    ],
+    "versions": [
+      {
+        "name": "amounts-are-floats",
+        "term": "",
+        "version": "deba6828e47c",
+        "base": null,
+        "statement": "Amounts are kept as floats.",
+        "scenarios": "[\"Given an amount, it is a float.\"]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "rejected",
+        "decided_by": "ada",
+        "decided_in": 5,
+        "reason": "Floats round.",
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"amounts-are-floats\",\"kind\":\"invariant\",\"version\":\"deba6828e47c\",\"base\":null,\"statement\":\"Amounts are kept as floats.\",\"scenarios\":[\"Given an amount, it is a float.\"],\"body\":null}"
+      },
+      {
+        "name": "amounts-as-floats",
+        "term": "",
+        "version": "09aa0874fc8e",
+        "base": null,
+        "statement": "Amounts are floats",
+        "scenarios": "[]",
+        "body": "32df09ea7048abd834a9e9afde0925c671c4c3792c998a7d9b822d7fd10595f7",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": "{\"repository\":\"shop\",\"from\":\"0002-amounts-as-floats.md\",\"form\":\"madr\",\"legacy\":\"0002\",\"status\":\"superseded by [ADR-0003](0003-amounts-in-cents.md)\",\"date\":\"2026-01-03\",\"deciders\":[\"ada\"],\"section\":null,\"drafted\":false}",
+        "proposal": "{\"name\":\"amounts-as-floats\",\"kind\":\"decision\",\"version\":\"09aa0874fc8e\",\"base\":null,\"statement\":\"Amounts are floats\",\"body\":\"32df09ea7048abd834a9e9afde0925c671c4c3792c998a7d9b822d7fd10595f7\",\"history\":{\"status\":\"superseded\",\"by\":\"amounts-in-cents\"}}"
+      },
+      {
+        "name": "amounts-in-cents",
+        "term": "",
+        "version": "109212316d9c",
+        "base": null,
+        "statement": "Amounts are kept in cents",
+        "scenarios": "[]",
+        "body": "7dac34ce503b40b08c507eca24ee8160c945ff57f53b2b99426564c5df4153b8",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 9,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": "{\"repository\":\"shop\",\"from\":\"0003-amounts-in-cents.md\",\"form\":\"madr\",\"legacy\":\"0003\",\"status\":\"accepted\",\"date\":\"2026-01-04\",\"deciders\":[\"ada\"],\"section\":null,\"drafted\":false}",
+        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"decision\",\"version\":\"109212316d9c\",\"base\":null,\"statement\":\"Amounts are kept in cents\",\"body\":\"7dac34ce503b40b08c507eca24ee8160c945ff57f53b2b99426564c5df4153b8\"}"
+      },
+      {
+        "name": "money-has-currency",
+        "term": "",
+        "version": "570a6c36abad",
+        "base": null,
+        "statement": "Every amount names its currency.",
+        "scenarios": "[\"Given an amount, it names its currency.\"]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"570a6c36abad\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"scenarios\":[\"Given an amount, it names its currency.\"],\"body\":null}"
+      },
+      {
+        "name": "parts-are-drawn",
+        "term": "",
+        "version": "ed4a6973a0f2",
+        "base": null,
+        "statement": "Each part is drawn.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 10,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"parts-are-drawn\",\"kind\":\"invariant\",\"version\":\"ed4a6973a0f2\",\"base\":null,\"statement\":\"Each part is drawn.\",\"body\":null,\"origin\":[{\"file\":{\"name\":\"parts.svg\",\"fingerprint\":\"65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674\"}}]}"
+      },
+      {
+        "name": "refunds-name-their-payment",
+        "term": "",
+        "version": "c089d5301ed8",
+        "base": null,
+        "statement": "A refund names its payment.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 6,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 7,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 1,
+        "reason": null
+      }
+    ],
+    "edges": [
+      {
+        "name": "parts-are-drawn",
+        "term": "",
+        "version": "ed4a6973a0f2",
+        "edge": "origin",
+        "position": 0,
+        "target_name": null,
+        "target_version": null,
+        "artifact": "65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674",
+        "origin": "{\"file\":{\"name\":\"parts.svg\",\"fingerprint\":\"65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674\"}}"
+      }
+    ],
+    "paths": [],
+    "bindings": [],
+    "notes": [],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "3b6ff0accdcca8f66fb7389d5ac9f52cdecbd61c1c1a48c176d6c5ad2ddbdb46",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJA4t1d+xlpCSJ\nr/WCExyXD2QuoHvPTo2HhZyObz01MYI6zLZO6+bdQrUv8p1Zq9VCxrEflwW+EHL9SFI/Vo\nOAkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "5575fbb7437ee8999be255c2ac55bdc941a691a961e37e93d44df689e40efbdc",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"570a6c36abad\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"scenarios\":[\"Given an amount, it names its currency.\"],\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "2dd26b3f95ba45668be0b15e92b7238d9db0b92f0c3e1748f41855e372d5d0ed",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"actor\":{\"person\":\"ada\"},\"name\":\"money-has-currency\",\"version\":\"570a6c36abad\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQA3o3rmbjd1rZl\nvaBmQUf+WpCvcd7919PxkVgoTkpW9030zK6rEdR4ySDeDaTHccYJEwVRT9iG7qwkjj4QPg\njggBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "18062a5f0bf3c50b5f085b1a8124fbe537d564e7ce57ea94e22575b46495fa23",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":1,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"amounts-are-floats\",\"kind\":\"invariant\",\"version\":\"deba6828e47c\",\"base\":null,\"statement\":\"Amounts are kept as floats.\",\"scenarios\":[\"Given an amount, it is a float.\"],\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "c2f944f06d707c026409d041e106599bd1f19903107f078bdc03ee14f6de5d53",
+        "act": "rejected",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":1,\"actor\":{\"person\":\"ada\"},\"name\":\"amounts-are-floats\",\"version\":\"deba6828e47c\",\"reason\":\"Floats round.\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMLmU4kM2ruJKp\nlKpHMkafrmDIDsVJPQcyeBUtMYW5R7ufgHOSFbKPXhrPmRsHqLo5/ngdm1xlTFBP+FLjUb\nJwABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "8a8dcfaa4c1cc76723b7c0b1949fad7f85268c5854a7d2589dc348ac44943258",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 7,
+        "act_hash": "4a67b4c3c1afd17ff1a134626fb8a5b2838dbeab2f63b159d604d16243c3bb8e",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"d820c7906fbcefca23bfc1b4b83a2ac5f3dc8836a94a6bfb1574b9c441106a28\"},\"signers_last_act\":\"c2f944f06d707c026409d041e106599bd1f19903107f078bdc03ee14f6de5d53\",\"name\":\"refunds-name-their-payment\",\"version\":\"c089d5301ed8\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQHWI3QMNYNhdEq\n1J+gnSZ62rZm/QHetSj+WtZ35AQf/cRCuXouMiuy/nm+cnZLndJ9kgzA/YmT0v8ZlA5GU5\nLQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 8,
+        "act_hash": "e1b5081991689c14ef3078e153e70e221dc5985c798183406daf81ef08599c89",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"amounts-as-floats\",\"kind\":\"decision\",\"version\":\"09aa0874fc8e\",\"base\":null,\"statement\":\"Amounts are floats\",\"body\":\"32df09ea7048abd834a9e9afde0925c671c4c3792c998a7d9b822d7fd10595f7\",\"history\":{\"status\":\"superseded\",\"by\":\"amounts-in-cents\"}},\"imported\":{\"repository\":\"shop\",\"from\":\"0002-amounts-as-floats.md\",\"form\":\"madr\",\"legacy\":\"0002\",\"status\":\"superseded by [ADR-0003](0003-amounts-in-cents.md)\",\"date\":\"2026-01-03\",\"deciders\":[\"ada\"],\"section\":null,\"drafted\":false},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "f5e1164a57c2b8cdd97c80f2081d0f813653d1f4f075b1cb499148c6a352e6cd",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"amounts-in-cents\",\"kind\":\"decision\",\"version\":\"109212316d9c\",\"base\":null,\"statement\":\"Amounts are kept in cents\",\"body\":\"7dac34ce503b40b08c507eca24ee8160c945ff57f53b2b99426564c5df4153b8\"},\"imported\":{\"repository\":\"shop\",\"from\":\"0003-amounts-in-cents.md\",\"form\":\"madr\",\"legacy\":\"0003\",\"status\":\"accepted\",\"date\":\"2026-01-04\",\"deciders\":[\"ada\"],\"section\":null,\"drafted\":false},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 10,
+        "act_hash": "fedf3541ad975914a9f5d42374ad1ea7f8d98caa381e4d525c9d701d1ddc3a1b",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":2,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"parts-are-drawn\",\"kind\":\"invariant\",\"version\":\"ed4a6973a0f2\",\"base\":null,\"statement\":\"Each part is drawn.\",\"body\":null,\"origin\":[{\"file\":{\"name\":\"parts.svg\",\"fingerprint\":\"65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674\"}}]}}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [
+      {
+        "fingerprint": "32df09ea7048abd834a9e9afde0925c671c4c3792c998a7d9b822d7fd10595f7",
+        "bytes": "QW1vdW50cyBhcmUga2VwdCBhcyBmbG9hdHMuCg=="
+      },
+      {
+        "fingerprint": "65030cd8246ec326acbf493fca3a19a7d087a51eb7ddbbe2c50d6c73e8aa7674",
+        "bytes": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPnRoZSBwYXJ0czwvc3ZnPgo="
+      },
+      {
+        "fingerprint": "7dac34ce503b40b08c507eca24ee8160c945ff57f53b2b99426564c5df4153b8",
+        "bytes": "IyMgQ29udGV4dAoKRmxvYXRzIHJvdW5kLgoKIyMgRGVjaXNpb24KCkV2ZXJ5IGFtb3VudCBpcyBhbiBpbnRlZ2VyIG9mIGNlbnRzLgo="
+      }
+    ],
+    "files": [],
+    "book": [],
+    "search": [
+      {
+        "name": "money-has-currency",
+        "term": "",
+        "version": "570a6c36abad",
+        "legacy": null,
+        "statement": "Every amount names its currency.",
+        "section": null,
+        "scenarios": "[\"Given an amount, it names its currency.\"]",
+        "body": null
+      },
+      {
+        "name": "refunds-name-their-payment",
+        "term": "",
+        "version": "c089d5301ed8",
+        "legacy": null,
+        "statement": "A refund names its payment.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [
+      {
+        "name": "amounts-as-floats",
+        "term": "",
+        "version": "09aa0874fc8e",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8
+      },
+      {
+        "name": "amounts-in-cents",
+        "term": "",
+        "version": "109212316d9c",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 9
+      },
+      {
+        "name": "parts-are-drawn",
+        "term": "",
+        "version": "ed4a6973a0f2",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 10
+      }
+    ],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "8563ae940aee7d6c08d6e4be9eb25812b63f14c4b56002ada4b7578a166df9c6",
+        "head": "8563ae940aee7d6c08d6e4be9eb25812b63f14c4b56002ada4b7578a166df9c6"
+      },
+      {
+        "number": 2,
+        "leaf": "c2a550a69b14b2a6e3c0db8a9ef8eaf1738de0ab6c4100c82b6ee35d16588ecc",
+        "head": "9fc6b4bc196bcf4bbcf530eb469d48cf5c56e8d304c03b106cb6b4137a0db8db"
+      },
+      {
+        "number": 3,
+        "leaf": "75814c8484025f2359ff280be90915a0c8bf318ba0a1648ee604a8994e52a9b2",
+        "head": "7cd290b7e9191ee9cab4cd141845a7021d3663deb234c5730aa7e325cb093566"
+      },
+      {
+        "number": 4,
+        "leaf": "df781e29b5fd6153941f68c845a7873f9edcc1c76230ad519d4dc8e712d7e9c3",
+        "head": "b31a0cfd38a02b9523e95ccf3783a4d51a4edba65e1b251a04fc87cc85955aea"
+      },
+      {
+        "number": 5,
+        "leaf": "6512efb42ca8aeb32b99b0096fbcda2294855b97043096df8c7921ce35d02ed3",
+        "head": "2b993301b7dd99828e81638b1fc58be2afd88b3463c2cce2b24826f5e80bd752"
+      },
+      {
+        "number": 6,
+        "leaf": "433fff088bbffa325abe53a0cdc756f8a7dad18df380a9cf0ee2000913a70f67",
+        "head": "d820c7906fbcefca23bfc1b4b83a2ac5f3dc8836a94a6bfb1574b9c441106a28"
+      },
+      {
+        "number": 7,
+        "leaf": "879b8f9a3465419f3a5888f89d1471b9d205bf50e6bd81f99980c09a54d35cab",
+        "head": "4b577598d77d5b7fef3624c9d9d0a269a27bc1ebf7fe3736d6a0f7b89d8e478c"
+      },
+      {
+        "number": 8,
+        "leaf": "fd17132651c9475bfbbc15b4070f8a0068ff90eb1432c95146f33e2c9fd88205",
+        "head": "db047db586191668c41e42b86db17f1dda7163853d4c2fb75f8d4e1e5f5577b9"
+      },
+      {
+        "number": 9,
+        "leaf": "d613544d761dc6373ec6b6e724f520498f777b8d334e3ec09138a76c66efc040",
+        "head": "932432be39380d5035a67a52ffdd044a720f6d70aa5b50fcc1e8f9eff9e758cd"
+      },
+      {
+        "number": 10,
+        "leaf": "4863a54f3cdfe0a1eca03abe50ed7c5b5a684cc17eeb09faa81f269cf54c79e7",
+        "head": "4c3eee8877b416c96f8f83c639e07e4e04bebfcb35a7f1564677014ad77a1015"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 1,
+        "hash": "ac9d58bd2ad3dfb40602a522e7d8d286b2f5316bc8dca2d0797fad9f77803210"
+      },
+      {
+        "level": 3,
+        "hash": "db047db586191668c41e42b86db17f1dda7163853d4c2fb75f8d4e1e5f5577b9"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "amounts-as-floats",
+      "version": "09aa0874fc8e",
+      "kind": "decision",
+      "title": "Amounts are floats",
+      "counts": "1 decision",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": ["shop"],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "amounts-as-floats",
+          "version": "09aa0874fc8e",
+          "kind": "decision",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": []
+    },
+    {
+      "shape": "ruling",
+      "claim": "amounts-in-cents",
+      "version": "109212316d9c",
+      "kind": "decision",
+      "title": "Amounts are kept in cents",
+      "counts": "1 decision",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": ["shop"],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "amounts-in-cents",
+          "version": "109212316d9c",
+          "kind": "decision",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": []
+    },
+    {
+      "shape": "ruling",
+      "claim": "parts-are-drawn",
+      "version": "ed4a6973a0f2",
+      "kind": "invariant",
+      "title": "Each part is drawn.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "parts-are-drawn",
+          "version": "ed4a6973a0f2",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": []
+    }
+  ]
+}

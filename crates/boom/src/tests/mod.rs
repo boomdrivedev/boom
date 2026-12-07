@@ -16,6 +16,7 @@ mod command_line;
 mod contexts;
 mod edges;
 mod events;
+mod examples;
 mod hooks;
 mod hooks_store;
 mod host;

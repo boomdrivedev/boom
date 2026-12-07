@@ -1,0 +1,1393 @@
+//! The example ledgers that boom publishes in `examples/` for each reader
+//! of its store: each one a ledger's events in the order
+//! of its log, the rows of each table after them, and the batches that
+//! wait on a person. Each example's events are brought into a new store as
+//! the sync brings another copy's events, and the rows and batches that
+//! boom makes of them are compared with the example's
+//! (boom-publishes-example-ledgers-that-its-tests-replay).
+//!
+//! The writer, [`write_examples`], runs only by hand, where a person or an
+//! agent changes the examples:
+//! `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored`.
+//! It writes an example that has no file from its scenario, and for one
+//! whose file stands, it keeps the events and writes the rows and the
+//! batches again from the replay: events are appended and never changed
+//! (events-are-appended-never-changed).
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use livestore::{create_store, make_shutdown_deferred, InMemoryAdapter, StoreOptions};
+use livestore_sync::testing::{
+    ClientIdentity, EventFactory, MockSyncBackend, MockSyncBackendOptions, Sequence,
+};
+use livestore_sync::{OnSyncError, SyncOptions};
+use serde::ser::{Serialize, SerializeMap, Serializer};
+use serde_json::Value;
+
+use super::support::Place;
+
+/// The folder of the examples, `examples/` at the root of the repository,
+/// beside `schema/`.
+pub fn folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
+}
+
+/// Each example of `examples/`, by its name, read as JSON, in the order of
+/// their names.
+pub fn examples() -> Vec<(String, Value)> {
+    let mut found: Vec<(String, Value)> = std::fs::read_dir(folder())
+        .unwrap_or_else(|error| panic!("examples/ cannot be read: {error}"))
+        .map(|entry| {
+            let path = entry.unwrap().path();
+            let name = path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .trim_end_matches(".json")
+                .to_owned();
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} cannot be read: {error}", path.display()));
+            let value = serde_json::from_str(&text)
+                .unwrap_or_else(|error| panic!("{} is no JSON: {error}", path.display()));
+            (name, value)
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found
+}
+
+/// A table's rows, each row its columns by name, in the table's order.
+pub type Rows = Vec<Vec<(String, Value)>>;
+
+/// What boom makes of an example's events: the rows of each table, by the
+/// table's name, each row an object of its columns, and the batches that
+/// wait on a person, each judged as the accept of the example's
+/// `accepter`, in the JSON of `boom accept --waiting --json` with no
+/// command.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Made {
+    /// Each table's rows, in the order of its primary key.
+    pub tables: Vec<(String, Rows)>,
+    /// The batches that wait, the oldest first.
+    pub waiting: Vec<Value>,
+}
+
+/// Each table's rows that `db` holds, as objects of their columns, and the
+/// batches that wait, judged as `accepter`'s accept.
+fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
+    let tables = boom::ledger::TABLES
+        .iter()
+        .map(|table| {
+            let columns: Vec<String> = table
+                .columns
+                .iter()
+                .map(|column| column.name.clone())
+                .collect();
+            let rows = boom::ledger::rows_of(db, &table.name)
+                .unwrap()
+                .into_iter()
+                .map(|row| {
+                    let Value::Array(values) = row else {
+                        panic!("a row of {} is no list", table.name)
+                    };
+                    columns.iter().cloned().zip(values).collect()
+                })
+                .collect();
+            (table.name.clone(), rows)
+        })
+        .collect();
+    let waiting = boom::batch::waiting(db, Some(accepter))
+        .unwrap()
+        .batches
+        .iter()
+        .map(boom::batch::Batch::json)
+        .collect();
+    Made { tables, waiting }
+}
+
+/// Brings `events`, each as a log holds it, into a new store as the sync
+/// brings another copy's events, each at its number with its parent, its
+/// client and its session, and gives what boom makes of them, the batches
+/// judged as `accepter`'s accept.
+pub fn replayed(events: &[Value], accepter: &str) -> Made {
+    let events: Vec<boom::ledger::Logged> = events
+        .iter()
+        .map(|event| {
+            serde_json::from_value(event.clone())
+                .unwrap_or_else(|error| panic!("an event is not as a log holds it: {error}"))
+        })
+        .collect();
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(synced(events, accepter.to_owned()))
+}
+
+async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
+    let backend = MockSyncBackend::new(MockSyncBackendOptions::default());
+    let adapter = InMemoryAdapter {
+        client_id: "examples-replay".to_owned(),
+        sync: Some(SyncOptions {
+            backend: Some(backend.constructor()),
+            on_sync_error: OnSyncError::Shutdown,
+            ..SyncOptions::default()
+        }),
+        ..InMemoryAdapter::default()
+    };
+    let mut options = StoreOptions::new(boom::ledger::schema(), adapter.build(), "boom_examples");
+    options.shutdown_deferred = Some(make_shutdown_deferred());
+    let store = create_store(options).await.unwrap();
+    let object: Vec<_> = events
+        .iter()
+        .map(|event| {
+            let parent = if event.parent == 0 {
+                Sequence::Root
+            } else {
+                Sequence::At(i64::try_from(event.parent).unwrap())
+            };
+            EventFactory::starting_at(
+                ClientIdentity::with_session(&event.client, &event.session),
+                i64::try_from(event.number).unwrap(),
+                parent,
+            )
+            .next(&event.name, event.args.clone())
+        })
+        .collect();
+    backend.advance(object).await;
+    backend.connect();
+    let count = |sql: &str| store.query_raw(sql, &[]).unwrap().len();
+    let mut waited = Duration::ZERO;
+    while count("SELECT number FROM tree") < events.len() {
+        assert!(
+            waited < Duration::from_secs(30),
+            "the store did not take the example's {} events",
+            events.len()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        waited += Duration::from_millis(10);
+    }
+    let made = store
+        .sqlite_db_wrapper()
+        .with_conn(|conn| made_of(conn, &accepter));
+    store.shutdown(None).await;
+    made
+}
+
+/// The first place where the example `name` differs from what boom makes
+/// of its events, naming the example, the table or `waiting`, and the
+/// first row that differs; none where they are the same, as JSON values.
+pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
+    let given = example["tables"].as_object().cloned().unwrap_or_default();
+    for (table, rows) in &made.tables {
+        let rows: Vec<Value> = rows
+            .iter()
+            .map(|row| Value::Object(row.iter().cloned().collect()))
+            .collect();
+        let Some(Value::Array(written)) = given.get(table) else {
+            return Some(format!(
+                "the example {name} does not name the table {table}"
+            ));
+        };
+        if let Some(found) = first_difference(written, &rows) {
+            return Some(format!("the example {name}, the table {table}: {found}"));
+        }
+    }
+    for table in given.keys() {
+        if !made.tables.iter().any(|(known, _)| known == table) {
+            return Some(format!(
+                "the example {name} names the table {table}, which boom's store does not hold"
+            ));
+        }
+    }
+    let written = example["waiting"].as_array().cloned().unwrap_or_default();
+    first_difference(&written, &made.waiting)
+        .map(|found| format!("the example {name}, waiting: {found}"))
+}
+
+/// The first row at which `written` and `made` differ, in words.
+fn first_difference(written: &[Value], made: &[Value]) -> Option<String> {
+    for at in 0..written.len().max(made.len()) {
+        match (written.get(at), made.get(at)) {
+            (Some(written), Some(made)) if written == made => {}
+            (Some(written), Some(made)) => {
+                return Some(format!(
+                    "row {} is {written} in the example, and boom makes {made}",
+                    at + 1
+                ))
+            }
+            (Some(written), None) => {
+                return Some(format!(
+                    "row {} is {written} in the example, and boom makes no such row",
+                    at + 1
+                ))
+            }
+            (None, Some(made)) => {
+                return Some(format!(
+                    "boom makes row {}, {made}, which the example does not give",
+                    at + 1
+                ))
+            }
+            (None, None) => {}
+        }
+    }
+    None
+}
+
+/// The rows of each of the store's tables, after each example's events are
+/// brought into a new store as the sync brings them, are the example's rows of that table.
+#[test]
+fn an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let only_tables = Made {
+            tables: made.tables,
+            waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
+        };
+        differences.extend(difference(name, example, &only_tables));
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// The batches that wait on a person after each example's events, each judged as the accept
+/// of the example's `accepter`, are the example's `waiting`, in its order.
+#[test]
+fn the_batches_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let written = example["waiting"].as_array().cloned().unwrap_or_default();
+        differences.extend(
+            first_difference(&written, &made.waiting)
+                .map(|found| format!("the example {name}, waiting: {found}")),
+        );
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// An example as its file holds it: its description, its accepter, its
+/// events, its tables, each row's columns in the table's order, and its
+/// batches.
+struct File<'a> {
+    description: &'a str,
+    accepter: &'a str,
+    events: &'a [Value],
+    made: &'a Made,
+}
+
+/// A row, its columns in the table's order.
+struct Row<'a>(&'a [(String, Value)]);
+
+impl Serialize for Row<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (column, value) in self.0 {
+            map.serialize_entry(column, value)?;
+        }
+        map.end()
+    }
+}
+
+/// The tables, each by its name in the store's order.
+struct Tables<'a>(&'a [(String, Rows)]);
+
+impl Serialize for Tables<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (table, rows) in self.0 {
+            let rows: Vec<Row<'_>> = rows.iter().map(|row| Row(row)).collect();
+            map.serialize_entry(table, &rows)?;
+        }
+        map.end()
+    }
+}
+
+/// An event as a log holds it, its fields in the order of
+/// [`boom::ledger::Logged`].
+struct Logged<'a>(&'a Value);
+
+impl Serialize for Logged<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let fields = ["number", "parent", "name", "client", "session", "args"];
+        let mut map = serializer.serialize_map(Some(fields.len()))?;
+        for field in fields {
+            map.serialize_entry(field, &self.0[field])?;
+        }
+        map.end()
+    }
+}
+
+impl Serialize for File<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
+        let mut map = serializer.serialize_map(Some(5))?;
+        map.serialize_entry("description", self.description)?;
+        map.serialize_entry("accepter", self.accepter)?;
+        map.serialize_entry("events", &events)?;
+        map.serialize_entry("tables", &Tables(&self.made.tables))?;
+        map.serialize_entry("waiting", &self.made.waiting)?;
+        map.end()
+    }
+}
+
+/// An example's scenario: its name, its description, and what it does in
+/// a new place, giving the person whose accept its batches are judged as.
+pub struct Scenario {
+    /// The example's name, kebab case.
+    pub name: &'static str,
+    /// The example in one sentence.
+    pub description: &'static str,
+    /// Runs the scenario in `place`, giving the accepter's name.
+    pub run: fn(&Place) -> &'static str,
+}
+
+/// Each example's scenario.
+pub fn scenarios() -> Vec<Scenario> {
+    vec![Scenario {
+        name: "claims",
+        description: "Persons and a repository registered; claims of each kind proposed, with their edges, a context that a version binds, a draft amended, a supersession and a revision; versions accepted one and several at a time, rejected together and withdrawn.",
+        run: claims,
+    },
+    Scenario {
+        name: "narratives",
+        description: "A narrative that includes claims and names an image, a note on a paragraph and the version that answers it, the outline of the design book, and a narrative that includes a rejected version, whose batch Boom refuses.",
+        run: narratives,
+    },
+    Scenario {
+        name: "lineage",
+        description: "A plan's approval that links another tool's entry, a version of a change record that links the approval with its files, and another tool's entry that links both.",
+        run: lineage,
+    },
+    Scenario {
+        name: "older-forms",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, and an older boom's event that carries a file in its blobs.",
+        run: older_forms,
+    },
+    Scenario {
+        name: "refused",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, and another tool's entry that links an entry that the log does not hold.",
+        run: refused,
+    }]
+}
+
+/// Writes each example of [`scenarios`]: one with no file from its
+/// scenario, in a new place, and one whose file stands with its events as
+/// written and its tables and batches made again from the replay.
+#[test]
+#[ignore = "writes examples/: run it by hand where the examples change"]
+fn write_examples() {
+    std::fs::create_dir_all(folder()).unwrap();
+    for scenario in scenarios() {
+        let path = folder().join(format!("{}.json", scenario.name));
+        let (description, accepter, events) = if path.exists() {
+            let example: Value =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            (
+                example["description"].as_str().unwrap().to_owned(),
+                example["accepter"].as_str().unwrap().to_owned(),
+                example["events"].as_array().unwrap().clone(),
+            )
+        } else {
+            let place = Place::new();
+            let accepter = (scenario.run)(&place);
+            let logged = place.opened().events().unwrap();
+            let events: Vec<Value> = logged
+                .iter()
+                .map(|event| serde_json::to_value(event).unwrap())
+                .collect();
+            // The place's own tables are what the replay makes.
+            let own = place.opened().read(|db| Ok(made_of(db, accepter))).unwrap();
+            let made = replayed(&events, accepter);
+            assert_eq!(
+                own, made,
+                "the place's tables are not what the replay of {} makes",
+                scenario.name
+            );
+            (scenario.description.to_owned(), accepter.to_owned(), events)
+        };
+        let made = replayed(&events, &accepter);
+        let file = File {
+            description: &description,
+            accepter: &accepter,
+            events: &events,
+            made: &made,
+        };
+        let mut text = serde_json::to_string_pretty(&file).unwrap();
+        text.push('\n');
+        std::fs::write(&path, text).unwrap();
+    }
+}
+
+/// A body of Markdown for an example's version.
+fn body(place: &Place, name: &str, text: &str) -> String {
+    place.file(name, text)
+}
+
+/// The version that a `boom propose --json` gives.
+fn version(answer: &Value) -> String {
+    answer["version"].as_str().unwrap().to_owned()
+}
+
+/// Runs `args` with `--json`, asserting that it answers.
+fn ran(place: &Place, args: &[&str]) -> Value {
+    place.json(args)
+}
+
+/// The example `claims`: ada makes the store, registers bo and the
+/// repository `shop`; an agent proposes claims of each kind with their
+/// edges, a context that a version binds, a draft and its amendment, a
+/// supersession and a revision; ada accepts one version and then several,
+/// bo rejects two, and the agent withdraws one. A ruling and a revision
+/// wait.
+fn claims(place: &Place) -> &'static str {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    place.repo_added(&ada, "shop", "https://github.com/example/shop");
+    let cents_body = body(
+        place,
+        "amounts-in-cents.md",
+        "# Amounts in cents\n\nAn amount is an integer number of cents, never a float.\n",
+    );
+    let cents = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "amounts-in-cents",
+            "Every amount is kept in cents.",
+            "--body",
+            &cents_body,
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let fits = version(&ran(
+        place,
+        &[
+            "propose",
+            "assumption",
+            "cents-fit-in-64-bits",
+            "No amount exceeds 2^63 cents.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let decision_body = body(
+        place,
+        "money-is-an-integer.md",
+        "## Context\n\nFloats round.\n\n## Decision\n\nMoney is an integer of cents.\n",
+    );
+    let origin = body(
+        place,
+        "money-notes.md",
+        "Notes from the session on money.\n",
+    );
+    let decision = version(&ran(
+        place,
+        &[
+            "propose",
+            "decision",
+            "money-is-an-integer",
+            "Money is an integer number of cents.",
+            "--body",
+            &decision_body,
+            "--source",
+            "amounts-in-cents",
+            "--changes",
+            "cents-fit-in-64-bits",
+            "--origin",
+            &origin,
+            "--origin",
+            "git:shop@9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d:docs/money.md",
+            "--origin",
+            "elaboration:shop/money",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let term = version(&ran(
+        place,
+        &[
+            "propose",
+            "term",
+            "amount",
+            "An amount is a number of cents and its currency.",
+            "--replaces",
+            "sum",
+            "--replaces",
+            "total",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let billing = version(&ran(
+        place,
+        &[
+            "propose",
+            "context",
+            "billing",
+            "Billing issues the invoices.",
+            "--path",
+            "shop:src/billing/**",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let immutable = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "invoices-never-change",
+            "An invoice never changes once it is issued.",
+            "--context",
+            "billing",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let draft = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "refunds-name-their-payment",
+            "A refund names its payment.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let refunds = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "refunds-name-their-payment",
+            "Each refund names the payment that it returns.",
+            "--amends",
+            &draft,
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let tax = version(&ran(
+        place,
+        &[
+            "propose",
+            "assumption",
+            "prices-include-tax",
+            "Every price includes its tax.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let discounts = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "discounts-are-percentages",
+            "A discount is a percentage of its price.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    // ada accepts one version, and then several in one act.
+    place.accepted("amounts-in-cents", &cents, &ada);
+    ran(
+        place,
+        &[
+            "accept",
+            &format!("cents-fit-in-64-bits@{fits}"),
+            &format!("money-is-an-integer@{decision}"),
+            &format!("amount@{term}"),
+            &format!("billing@{billing}"),
+            &format!("refunds-name-their-payment@{refunds}"),
+            "--key",
+            &ada,
+        ],
+    );
+    // bo rejects two versions in one act, and the agent withdraws one.
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("invoices-never-change@{immutable}"),
+            &format!("prices-include-tax@{tax}"),
+            "--reason",
+            "Billing decides these.",
+            "--key",
+            &bo,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "withdraw",
+            &format!("discounts-are-percentages@{discounts}"),
+            "--reason",
+            "A duplicate of a rule of billing.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    // A supersession and a revision wait on a person.
+    ran(
+        place,
+        &[
+            "supersede",
+            "cents-fit-in-64-bits",
+            "amounts-fit-in-128-bits",
+            "No amount exceeds 2^127 cents.",
+            "--reason",
+            "Amounts in some currencies grow larger.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "money-names-its-currency",
+            "Every amount names its currency.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "amounts-in-cents",
+            "Every amount is kept in cents of its currency.",
+            "--amends",
+            &cents,
+            "--cause",
+            "money-names-its-currency",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    "ada"
+}
+
+/// Whether `name` is kebab case.
+fn kebab(name: &str) -> bool {
+    boom::claim::check_name(name).is_ok()
+}
+
+/// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
+/// each holding `description`, `accepter`, `events`, `tables` and
+/// `waiting`.
+#[test]
+fn the_examples_folder() {
+    let mut names = Vec::new();
+    let mut wrong = Vec::new();
+    for entry in std::fs::read_dir(folder()).unwrap() {
+        let entry = entry.unwrap();
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        let Some(name) = file_name.strip_suffix(".json") else {
+            wrong.push(format!("{file_name} is no <name>.json"));
+            continue;
+        };
+        if !entry.file_type().unwrap().is_file() {
+            wrong.push(format!("{file_name} is no file"));
+        }
+        if !kebab(name) {
+            wrong.push(format!("{file_name}: {name} is not kebab case"));
+        }
+        names.push(name.to_owned());
+    }
+    assert!(!names.is_empty(), "examples/ holds no example");
+    for (name, example) in examples() {
+        let Some(object) = example.as_object() else {
+            wrong.push(format!("{name}.json holds no object"));
+            continue;
+        };
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        if keys != ["accepter", "description", "events", "tables", "waiting"] {
+            wrong.push(format!("{name}.json holds {keys:?}"));
+        }
+        let typed = example["description"].is_string()
+            && example["accepter"].is_string()
+            && example["events"].is_array()
+            && example["tables"].is_object()
+            && example["waiting"].is_array();
+        if !typed {
+            wrong.push(format!("{name}.json holds a field of another type"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Each example's numbers run from 1 with no gap, each `parent` is the number before it, each
+/// event holds to its schema, and each signed part to its entry's
+/// definition.
+#[test]
+fn the_events_of_each_example() {
+    let mut wrong = Vec::new();
+    for (name, example) in examples() {
+        for (at, event) in example["events"].as_array().unwrap().iter().enumerate() {
+            let number = at as u64 + 1;
+            let event_name = event["name"].as_str().unwrap_or_default();
+            if event["number"].as_u64() != Some(number) {
+                wrong.push(format!(
+                    "{name}: event {number} is numbered {}",
+                    event["number"]
+                ));
+            }
+            if event["parent"].as_u64() != Some(number - 1) {
+                wrong.push(format!(
+                    "{name}: event {number} names the parent {}",
+                    event["parent"]
+                ));
+            }
+            if let Err(why) = boom::entry::held_to_schema(event_name, &event["args"]) {
+                wrong.push(format!("{name}: event {number}: {why}"));
+            }
+            let signed = event["args"]["signed"].as_str().unwrap_or_default();
+            if let Err(why) = boom::entry::held_to_definition(event_name, signed) {
+                wrong.push(format!("{name}: event {number}: {why}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A copy of `claims` whose row of the table `claims` names another `standing` differs from
+/// what boom makes of its events, and the difference names the example,
+/// the table and the row.
+#[test]
+fn a_row_that_boom_does_not_make() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "claims")
+        .expect("examples/ holds claims");
+    let made = replayed(
+        example["events"].as_array().unwrap(),
+        example["accepter"].as_str().unwrap(),
+    );
+    assert_eq!(difference("claims", &example, &made), None);
+    let mut copy = example.clone();
+    let rows = copy["tables"]["claims"].as_array_mut().unwrap();
+    let at = rows
+        .iter()
+        .position(|row| row["standing"].is_string())
+        .expect("a claim of claims stands");
+    rows[at]["standing"] = Value::String("000000000000".to_owned());
+    let changed = rows[at].to_string();
+    let found = difference("claims", &copy, &made).expect("the copy differs");
+    assert!(found.contains("the example claims"), "{found}");
+    assert!(found.contains("the table claims"), "{found}");
+    assert!(found.contains(&format!("row {}", at + 1)), "{found}");
+    assert!(found.contains(&changed), "{found}");
+}
+
+/// The example `narratives`: an agent proposes two invariants and the
+/// narrative `boom-end-to-end`, which includes them and names an image;
+/// ada notes a paragraph, and a new version answers the note; the outline
+/// of the design book holds the narrative; ada rejects an invariant that
+/// the narrative `pricing` includes. The narrative's batch waits, and the
+/// batch of `pricing`, which Boom refuses.
+fn narratives(place: &Place) -> &'static str {
+    let ada = place.made();
+    let status = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "status-read-from-events",
+            "A record never holds its status.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "persons-sign-their-acts",
+            "A person signs each act with a security key.",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let folder = place.dir.path().join("narrative");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("parts.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><text>agent, person, store</text></svg>"#,
+    )
+    .unwrap();
+    let first = folder.join("boom-end-to-end.md");
+    std::fs::write(
+        &first,
+        "# Boom, end to end\n\nAn agent proposes and a person accepts.\n\n![The parts](parts.svg)\n\nA record never holds its status.\n",
+    )
+    .unwrap();
+    let first = super::support::path_arg(&first);
+    let v1 = version(&ran(
+        place,
+        &[
+            "propose",
+            "narrative",
+            "boom-end-to-end",
+            "Boom, end to end",
+            "--body",
+            &first,
+            "--includes",
+            "status-read-from-events",
+            "--includes",
+            "persons-sign-their-acts",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let note = place.noted(
+        &format!("boom-end-to-end@{v1}"),
+        2,
+        "Say who accepts, and with what.",
+    )["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let second = folder.join("boom-end-to-end-2.md");
+    std::fs::write(
+        &second,
+        "# Boom, end to end\n\nAn agent proposes, and a person accepts with a security key.\n\n![The parts](parts.svg)\n\nA record never holds its status.\n",
+    )
+    .unwrap();
+    let second = super::support::path_arg(&second);
+    let answer = format!("{note}=The paragraph names the person and the key.");
+    ran(
+        place,
+        &[
+            "propose",
+            "narrative",
+            "boom-end-to-end",
+            "Boom, end to end",
+            "--body",
+            &second,
+            "--amends",
+            &v1,
+            "--answers",
+            &answer,
+            "--includes",
+            "status-read-from-events",
+            "--includes",
+            "persons-sign-their-acts",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "outline",
+            "the-design-book",
+            "The design book",
+            "--view",
+            "book",
+            "--narrative",
+            "boom-end-to-end",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let prices = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "prices-are-final",
+            "A price never changes once it is shown.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("prices-are-final@{prices}"),
+            "--reason",
+            "Prices change with the currency.",
+            "--key",
+            &ada,
+        ],
+    );
+    place.narrative(
+        "pricing",
+        "How prices are shown",
+        "# Pricing\n\nA price is shown in its currency.\n",
+        &["--includes", &format!("prices-are-final@{prices}")],
+    );
+    assert!(!status.is_empty());
+    "ada"
+}
+
+/// The example `lineage`: ada accepts an invariant; another tool appends
+/// the end of an elaboration; ada approves a plan that links it and covers
+/// the invariant; an agent records a version of a change record that
+/// links the approval, with its files; and another tool appends its
+/// landing, linking the approval and the change record.
+fn lineage(place: &Place) -> &'static str {
+    let ada = place.made();
+    let status = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "status-read-from-events",
+            "A record never holds its status.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("status-read-from-events", &status, &ada);
+    let ended = ran(
+        place,
+        &[
+            "append",
+            "sounding.elaboration-ended",
+            "--provenance",
+            "sounding run-7",
+        ],
+    )["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let plan = place.file("plan.md", "# The plan\n\nOne unit: contexts.\n");
+    ran(
+        place,
+        &[
+            "approve",
+            &plan,
+            "--link",
+            &ended,
+            "--covers",
+            "status-read-from-events",
+            "--key",
+            &ada,
+        ],
+    );
+    let approval = place.log().last().unwrap()["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let root = place.dir.path().join("openspec/changes/contexts-own-paths");
+    std::fs::create_dir_all(root.join("specs/change-records")).unwrap();
+    std::fs::write(
+        root.join("proposal.md"),
+        "## Why\n\nA context owns its paths.\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("design.md"), "Contexts own paths.\n").unwrap();
+    std::fs::write(root.join("tasks.md"), "- [x] 1.1 Build it\n").unwrap();
+    std::fs::write(
+        root.join("specs/change-records/spec.md"),
+        "## ADDED Requirements\n",
+    )
+    .unwrap();
+    ran(
+        place,
+        &[
+            "record",
+            "change",
+            "boom:contexts-own-paths",
+            "--approval",
+            &approval,
+            "--unit",
+            "contexts",
+            "--bolt",
+            "b-12",
+            "--covers",
+            "status-read-from-events",
+            "--origin",
+            "git:boom@9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d:openspec/changes/contexts-own-paths",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    let recorded = place.log().last().unwrap()["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let content = place.file(
+        "landed.json",
+        r#"{"bolt":"b-12","revision":"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d"}"#,
+    );
+    ran(
+        place,
+        &[
+            "append",
+            "sluice.landed",
+            "--link",
+            &approval,
+            "--link",
+            &recorded,
+            "--content",
+            &content,
+            "--provenance",
+            "sluice host deneb",
+        ],
+    );
+    "ada"
+}
+
+/// An agent's proposal of a first version of the invariant `name` in the
+/// old form, with `scenarios`, written under the rule set `rules`.
+fn old_proposal(name: &str, statement: &str, scenarios: &[&str], rules: u32) -> boom::entry::Entry {
+    boom::entry::Entry {
+        at: 1_763_424_100,
+        rules,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                statement,
+                scenarios
+                    .iter()
+                    .map(|scenario| (*scenario).to_owned())
+                    .collect(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    }
+}
+
+/// The version of a proposal's entry.
+fn proposed_version(entry: &boom::entry::Entry) -> String {
+    let boom::entry::Act::Proposed { claim, .. } = &entry.act else {
+        panic!("{entry:?} is no proposal")
+    };
+    claim.version.clone()
+}
+
+/// `person`'s act `act`, written under the rule set `rules`.
+fn persons(person: &str, act: boom::entry::Act, rules: u32) -> boom::entry::Entry {
+    boom::entry::Entry {
+        at: 1_763_424_200,
+        rules,
+        read: None,
+        actor: boom::entry::Actor::Person(person.to_owned()),
+        act,
+    }
+}
+
+/// The example `older-forms`: entries made by hand as older booms wrote
+/// them, each one that counts.
+fn older_forms(place: &Place) -> &'static str {
+    use boom::entry::{Act, Blob, Event, Named};
+    let ada = place.made();
+    let key = Path::new(&ada);
+    // A version in the old form, with scenarios, and ada's accept of rule
+    // set 0, which names no rule set and names its version by `name` and
+    // `version`.
+    let money = old_proposal(
+        "money-has-currency",
+        "Every amount names its currency.",
+        &["Given an amount, it names its currency."],
+        0,
+    );
+    place.append_by_hand(&money, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("money-has-currency", &proposed_version(&money)),
+            0,
+        ),
+        Some(key),
+    );
+    // A reject of rule set 1.
+    let floats = old_proposal(
+        "amounts-are-floats",
+        "Amounts are kept as floats.",
+        &["Given an amount, it is a float."],
+        1,
+    );
+    place.append_by_hand(&floats, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Rejected {
+                versions: vec![Named {
+                    name: "amounts-are-floats".to_owned(),
+                    version: proposed_version(&floats),
+                }],
+                reason: "Floats round.".to_owned(),
+            },
+            1,
+        ),
+        Some(key),
+    );
+    // A signed act of rule set 2, which names how far ada had read and her
+    // last signed act.
+    let refunds = old_proposal(
+        "refunds-name-their-payment",
+        "A refund names its payment.",
+        &[],
+        2,
+    );
+    place.append_by_hand(&refunds, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("refunds-name-their-payment", &proposed_version(&refunds)),
+            2,
+        ),
+        Some(key),
+    );
+    // Imported versions, one with its history.
+    let folder = place.folder(
+        "adr",
+        &[
+            (
+                "0002-amounts-as-floats.md",
+                "---\nstatus: superseded by [ADR-0003](0003-amounts-in-cents.md)\ndate: 2026-01-03\ndecision-makers:\n- ada\n---\n\n# Amounts are floats\n\nAmounts are kept as floats.\n",
+            ),
+            (
+                "0003-amounts-in-cents.md",
+                "---\nstatus: accepted\ndate: 2026-01-04\ndecision-makers: ada\n---\n\n# Amounts are kept in cents\n\n## Context\n\nFloats round.\n\n## Decision\n\nEvery amount is an integer of cents.\n",
+            ),
+        ],
+    );
+    let drafts = place.file(
+        "drafts.json",
+        &serde_json::json!({
+            "format": "boom-import-drafts/2",
+            "records": {"0003-amounts-in-cents.md": {}},
+        })
+        .to_string(),
+    );
+    ran(
+        place,
+        &[
+            "import",
+            "adr",
+            &folder,
+            "--repository",
+            "shop",
+            "--drafts",
+            &drafts,
+            "--provenance",
+            "run-1",
+        ],
+    );
+    // An older boom's event, with no files, that carries the file that its
+    // entry names in its blobs.
+    let mockup: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\">the parts</svg>\n";
+    let mut parts = old_proposal("parts-are-drawn", "Each part is drawn.", &[], 2);
+    if let Act::Proposed { claim, .. } = &mut parts.act {
+        claim.origin = vec![boom::claim::Origin::File {
+            name: "parts.svg".to_owned(),
+            fingerprint: boom::sha256_hex(mockup),
+        }];
+        claim.version = claim.fingerprint(None);
+    }
+    let event = Event {
+        files: None,
+        ..Event::of(&parts.signed_part(), None, &[Blob::of(mockup)])
+    };
+    place.commit_by_hand(&[event]);
+    "ada"
+}
+
+/// The example `refused`: entries in the form of their events that boom
+/// counts for nothing.
+fn refused(place: &Place) -> &'static str {
+    use boom::entry::{Act, Actor, Entry, Event};
+    let ada = place.made();
+    let bo = place.key("bo", 2);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    // An accept by bo, whose key the store does not register.
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("money-has-currency", &money),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&bo)),
+    );
+    // ada's accept, whose signature is over other bytes and does not
+    // verify.
+    let mut accept = persons(
+        "ada",
+        Act::accepted("money-has-currency", &money),
+        boom::judge::RULES,
+    );
+    accept.read = Some(place.opened().reading("ada").unwrap());
+    let signed = accept.signed_part();
+    let signature = place
+        .keys
+        .sign_with(Path::new(&ada), "boom", b"another entry's signed part");
+    place.commit_by_hand(&[Event::of(&signed, Some(&signature), &[])]);
+    // ada's accept of a version that the log does not hold.
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("money-has-currency", "000000000000"),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&ada)),
+    );
+    // A proposal written under a rule set newer than this boom's.
+    place.append_by_hand(
+        &old_proposal(
+            "refunds-name-their-payment",
+            "A refund names its payment.",
+            &[],
+            boom::judge::RULES + 1,
+        ),
+        None,
+    );
+    // Another tool's entry that links an entry that the log does not hold.
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_300,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "sluice host deneb".to_owned(),
+            },
+            act: Act::Other {
+                act: "sluice.landed".to_owned(),
+                links: vec!["0".repeat(64)],
+                content: r#"{"bolt":"b-12"}"#.to_owned(),
+            },
+        },
+        None,
+    );
+    "ada"
+}
+
+/// What none of `examples` holds, each in words: an event of the store
+/// schema, an entry of a rule set from 0 to the newest, an entry that
+/// counts for nothing, a row of a table of the store, a batch of a shape,
+/// and a batch whose accept Boom refuses. The replay alone would not find
+/// a table that no example fills.
+pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let mut events = BTreeSet::new();
+    let mut rule_sets = BTreeSet::new();
+    let mut tables = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let mut uncounted = false;
+    let mut refused = false;
+    for (_, example) in examples {
+        for event in example["events"].as_array().into_iter().flatten() {
+            events.insert(event["name"].as_str().unwrap_or_default().to_owned());
+            let signed: Value =
+                serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
+                    .unwrap_or_default();
+            rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+        }
+        for (table, rows) in example["tables"].as_object().into_iter().flatten() {
+            if rows.as_array().is_some_and(|rows| !rows.is_empty()) {
+                tables.insert(table.clone());
+            }
+        }
+        for judgment in example["tables"]["judgments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            uncounted |= judgment["counted"] == 0;
+        }
+        for batch in example["waiting"].as_array().into_iter().flatten() {
+            shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
+            refused |= !batch["refused"].is_null();
+        }
+    }
+    let mut missing = Vec::new();
+    for event in boom::entry::EVENT_NAMES {
+        if !events.contains(event) {
+            missing.push(format!("the event {event}"));
+        }
+    }
+    for rules in 0..=u64::from(boom::judge::RULES) {
+        if !rule_sets.contains(&rules) {
+            missing.push(format!("an entry of rule set {rules}"));
+        }
+    }
+    if !uncounted {
+        missing.push("an entry that counts for nothing".to_owned());
+    }
+    for table in boom::ledger::table_names() {
+        if !tables.contains(table) {
+            missing.push(format!("a row of the table {table}"));
+        }
+    }
+    use boom::batch::Shape;
+    for shape in [Shape::Narrative, Shape::Revision, Shape::Ruling] {
+        if !shapes.contains(shape.as_str()) {
+            missing.push(format!("a batch of the shape {}", shape.as_str()));
+        }
+    }
+    if !refused {
+        missing.push("a batch whose accept Boom refuses".to_owned());
+    }
+    missing
+}
+
+/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
+/// that counts for nothing, a row of each table and a batch of each
+/// shape, with a refused batch.
+#[test]
+fn what_the_examples_hold() {
+    let missing = not_held(&examples());
+    assert!(
+        missing.is_empty(),
+        "no example holds {}",
+        missing.join(", ")
+    );
+}
+
+/// With the rows of the table `notes` taken out of every example, the check of what the
+/// examples hold names the table `notes`.
+#[test]
+fn a_table_that_no_example_fills() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        example["tables"]["notes"] = Value::Array(Vec::new());
+    }
+    assert_eq!(not_held(&examples), ["a row of the table notes"]);
+}
