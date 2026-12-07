@@ -207,6 +207,47 @@ fn the_schema_read_by_weir() {
     }
 }
 
+/// The definition of the entry of the event `v1.<Name>`: its name in snake
+/// case with `_entry`, `repository_set_entry` for `v1.RepositorySet`.
+fn definition_of(event: &str) -> String {
+    let name = event.strip_prefix("v1.").unwrap_or(event);
+    let mut snake = String::new();
+    for (at, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() && at > 0 {
+            snake.push('_');
+        }
+        snake.push(c.to_ascii_lowercase());
+    }
+    format!("{snake}_entry")
+}
+
+/// ledger-events, "A definition for each event": each of the ten events'
+/// files names in its description the definition named for its event, and
+/// `shared.schema.json` defines each of the ten.
+#[test]
+fn a_definition_for_each_event() {
+    let shared = file("shared");
+    let mut missing = Vec::new();
+    for event in boom::entry::EVENT_NAMES {
+        let definition = definition_of(event);
+        if !shared["$defs"][&definition].is_object() {
+            missing.push(format!("shared.schema.json defines no {definition}"));
+        }
+        let name = event.strip_prefix("v1.").unwrap();
+        let described = file(name)["description"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        if !described.contains(&format!("shared.schema.json#/$defs/{definition}")) {
+            missing.push(format!(
+                "the description of v1/{name}.schema.json names no {definition}"
+            ));
+        }
+    }
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 10);
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
 /// ledger-events, "A proposal's event".
 #[test]
 fn a_proposals_event() {
