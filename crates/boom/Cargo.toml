@@ -37,10 +37,10 @@ jsonschema = { version = "=0.60.2", default-features = false }
 # The drive's boom store, opened through weir's one way for a tool to open
 # its store, and synced while a host.toml names its drive
 # (a-tool-opens-its-store-for-a-drive-through-weir-resident).
-weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
 # A host's attachment: the host.toml that names a drive, and the key that
 # signs its store's sync tokens, as boom host finds them.
-weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
 # LiveStore's Rust client, at the source and revision that weir's
 # workspace names at the revision above, so a build holds one copy of
 # each crate
@@ -72,7 +72,7 @@ ed25519-dalek = "3.0.0"
 tempfile = "3.27.0"
 # The resident's test kit: the store's tests open it on tokio's paused
 # clock (weir-residents-kit-makes-a-unit-test-the-easy-test).
-weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345", features = [
+weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304", features = [
   "kit",
 ] }
 # LiveStore's sync object in memory, which orders a synced store's events
@@ -82,4 +82,4 @@ livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", re
 ] }
 # The check that the events' committed Rust is what weir writes from
 # `schema/`.
-weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }

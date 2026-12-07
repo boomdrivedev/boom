@@ -60,7 +60,7 @@ fn accounts(folder: &Path) -> Accounts {
     Accounts {
         folder: folder.to_path_buf(),
         keys: Arc::new(MemoryKeys::default()),
-        words: host::host_calls(),
+        labels: host::host_calls(),
     }
 }
 

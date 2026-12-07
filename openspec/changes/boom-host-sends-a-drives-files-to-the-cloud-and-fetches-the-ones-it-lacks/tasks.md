@@ -6,7 +6,7 @@ it, run as written.
 
 ## 1. boom takes weir at the revision that holds file_uploads
 
-- [ ] 1.1 `crates/boom/Cargo.toml` names `weir-resident` (with its `kit` feature in the dev-dependencies), `weir-attach` and `weir-schema` at weir's revision `dda81e6b16b7e02bfd4b2694e5a41795c1d8d304`, which holds `file_uploads`, and at no later revision. LiveStore's crates stay at `fc59ceea48433714d97ba23bd27273d40aac11a2`, the revision that weir names there, and `Cargo.lock` holds one copy of each crate. `host.rs` and `tests/host.rs` name `CallLabels` where they named `Words`. The tests of boom host pass as before: `devenv shell -- moon run boom:test-files -- tests::host::`
+- [x] 1.1 `crates/boom/Cargo.toml` names `weir-resident` (with its `kit` feature in the dev-dependencies), `weir-attach` and `weir-schema` at weir's revision `dda81e6b16b7e02bfd4b2694e5a41795c1d8d304`, which holds `file_uploads`, and at no later revision. LiveStore's crates stay at `fc59ceea48433714d97ba23bd27273d40aac11a2`, the revision that weir names there, and `Cargo.lock` holds one copy of each crate. `host.rs` and `tests/host.rs` name `CallLabels` where they named `Words`. The tests of boom host pass as before: `devenv shell -- moon run boom:test-files -- tests::host::`
 
 ## 2. The put of a file
 

@@ -31,7 +31,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{read_attachment, HostKey, KeyError, KeyName, KeyStore, Words};
+use weir_attach::{read_attachment, CallLabels, HostKey, KeyError, KeyName, KeyStore};
 use weir_resident::store::{OpenStore, Opening};
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
 
@@ -74,10 +74,11 @@ const HOST_CALLS_WORD: &str = "boomdrive";
 /// cloud.
 const HOST_CALLS_SCHEME: &str = "BoomdriveHost";
 
-/// The words of the calls that the host signs to the cloud, by which a
+/// The labels of the calls that the host signs to the cloud, by which a
 /// store's sync asks the cloud for its tokens.
-pub fn host_calls() -> Words {
-    Words::new(HOST_CALLS_WORD, HOST_CALLS_SCHEME).expect("host calls version 1's words are words")
+pub fn host_calls() -> CallLabels {
+    CallLabels::new(HOST_CALLS_WORD, HOST_CALLS_SCHEME)
+        .expect("host calls version 1's labels are labels")
 }
 
 /// The host's credential store, reached at each ask for a token and at no
@@ -97,15 +98,15 @@ impl KeyStore for HostCredentials {
 /// Where the host's attachments lie, as sluice finds them: flume's
 /// accounts folder, each account's `host.toml` in a folder of its own
 /// (a-hosts-attachment-lies-in-flumes-configuration-folder), with the
-/// store of the host's key and the calls' words.
+/// store of the host's key and the calls' labels.
 #[derive(Clone)]
 pub struct Accounts {
     /// The accounts folder.
     pub folder: PathBuf,
     /// What keeps the host's key.
     pub keys: Arc<dyn KeyStore + Send + Sync>,
-    /// The words of the host's calls.
-    pub words: Words,
+    /// The labels of the host's calls.
+    pub labels: CallLabels,
 }
 
 impl Accounts {
@@ -115,7 +116,7 @@ impl Accounts {
         Accounts {
             folder: folder.to_path_buf(),
             keys: Arc::new(HostCredentials),
-            words: host_calls(),
+            labels: host_calls(),
         }
     }
 
@@ -144,7 +145,7 @@ impl Accounts {
     /// What attaches `drive`'s store, where a `host.toml` names it.
     fn attached(&self, drive: &str) -> Option<Attached> {
         let host_toml = self.naming(drive)?;
-        let tokens = AttachedTokens::new(&host_toml, self.keys.clone(), self.words.clone());
+        let tokens = AttachedTokens::new(&host_toml, self.keys.clone(), self.labels.clone());
         Some(Attached {
             host_toml,
             tokens: Arc::new(tokens),
