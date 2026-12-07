@@ -1,7 +1,7 @@
 //! The views that boom computes from the log: the design book, whose
 //! parts come from the level that each narrative binds and whose order
-//! comes from the outline of the view `book` (views). Nothing stores a
-//! view: each is computed from the views of the store for each read
+//! comes from the outline of the view `book`. Nothing stores a view:
+//! each is computed from the views of the store for each read
 //! (`views-computed-from-the-ledger`).
 
 use std::collections::BTreeMap;
@@ -75,7 +75,8 @@ pub struct System {
     pub sections: Vec<Section>,
 }
 
-/// The design book of a store (views, "The parts of the design book").
+/// The design book of a store, its parts from the level that each
+/// narrative binds (the-design-book-follows-the-three-binding-levels).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Book {
     /// The outline it is computed from; none where the store has none.
@@ -160,7 +161,7 @@ fn group_key(first: Option<usize>, name: &str) -> (bool, usize, String) {
 /// The design book of `state`, computed from the outline `outline`, or
 /// from the outline of the view `book` where none is named. `state`
 /// holds the narratives, the contexts and the outlines of the store, and
-/// every note (views).
+/// every note.
 pub fn book(state: &State, outline: Option<&str>) -> Book {
     let outline = match outline {
         Some(name) => state
@@ -332,8 +333,7 @@ fn in_order<T>(mut groups: Vec<(Option<usize>, T)>, name: impl Fn(&T) -> &String
 
 /// A row of the design book as the store's table `book` keeps it: the
 /// outline's row first, then each narrative in the book's order, with its
-/// part, its chapter and its section (record-store, "The design book,
-/// search and what waits are tables").
+/// part, its chapter and its section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placed {
     /// `outline` for the outline's row, `system` for Part I, and
@@ -551,8 +551,8 @@ impl Book {
     }
 }
 
-// The claims' views (claims-view): the levels of the book, each with the
-// claims of some kinds that bind it.
+// The claims' views: the levels of the book, each with the claims of
+// some kinds that bind it.
 
 /// A level of the claims' views: the whole system, a repository, or a
 /// context under a repository of its globs.
@@ -745,8 +745,7 @@ pub struct Naming<'a> {
 
 /// Each accepted or proposed version of `state` that names the claim
 /// `name` with `--source` or `--changes`, with the version meant, in the
-/// order of the claims' names, then their versions (claims-view, "The
-/// claims that name a claim").
+/// order of the claims' names, then their versions.
 pub fn naming<'a>(state: &'a State, name: &str) -> Vec<Naming<'a>> {
     let mut found = Vec::new();
     for claim in state.claims.values() {

@@ -1,7 +1,6 @@
 # shellcheck shell=sh
-# boom's plugin on each login's CLAUDE_CODE_PLUGIN_DIRS (design 4 of the
-# change booms-flake-gives-a-host-module): boom.nix puts these lines in
-# `environment.extraInit` after the line that names the folder,
+# boom's plugin on each login's CLAUDE_CODE_PLUGIN_DIRS: boom.nix puts
+# these lines in `environment.extraInit` after the line that names the folder,
 # `boom_plugin`, so every login shell runs them, the one flume reads each
 # agent's environment from among them. Where the folder is on the host and
 # not already there, they put it ahead of the folders already there, once,

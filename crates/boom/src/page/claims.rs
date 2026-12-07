@@ -1,8 +1,8 @@
 //! The views of the claims on `boom page`, beside the design book: the
 //! rules, the decisions, the terms and every claim, by level, with the
 //! proposed versions apart from the accepted ones, filters and a search
-//! with no script, and the page of each claim (claims-view). Each is
-//! computed from the views at the log's last entry, for each request
+//! with no script, and the page of each claim. Each is computed from
+//! the views at the log's last entry, for each request
 //! (`views-computed-from-the-ledger`).
 
 use crate::db::Db;
@@ -799,7 +799,7 @@ fn levels_html(
 }
 
 /// The page of the claim `name` at `version`, or at its accepted
-/// version, else its newest (claims-view, "A claim's page").
+/// version, else its newest.
 pub fn claim_page(
     conn: &dyn Db,
     name: &str,

@@ -2,8 +2,8 @@
 # The plugin's SessionStart hook, run as Claude Code runs it: its command,
 # read from hooks/hooks.json, by `sh -c` in a session's folder, with the
 # event of Claude Code on its standard input. Its standard output is the
-# JSON that Claude Code reads (claude-code-plugin; session-context). A
-# `boom` of the script's own proves that the hook calls boom by its
+# JSON that Claude Code reads. A `boom` of the script's own proves that
+# the hook calls boom by its
 # command line from PATH, in the session's folder, with the event, and
 # hands on its output as it is. The boom the tree builds proves that the
 # hook says nothing and makes no store where boom finds no repository of

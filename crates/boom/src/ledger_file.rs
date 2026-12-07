@@ -1,7 +1,7 @@
 //! `boom import ledger <file>`: the move of a ledger that boom kept in
 //! one SQLite file, chained entry to entry, whole into the boom store of
-//! one drive (ledger-move;
-//! boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
+//! one drive
+//! (boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
 //!
 //! The move opens the file only to read it, checks its chain, and judges
 //! its entries in memory as the store will judge them, refusing where one
@@ -132,8 +132,7 @@ fn read(conn: &Connection, path: &Path) -> Result<(Vec<Kept>, Blobs), Failure> {
 
 /// Checks each entry's `prev` against the hash of the one before it, and
 /// its `hash` against its words: not run, naming the first entry where
-/// either fails (ledger-move, "A ledger file whose chain does not hold is
-/// refused").
+/// either fails, so a file whose chain does not hold moves nothing.
 fn check_chain(path: &Path, entries: &[Kept]) -> Result<(), Failure> {
     let mut prev = entry::GENESIS;
     for (at, kept) in entries.iter().enumerate() {
@@ -164,8 +163,7 @@ fn check_chain(path: &Path, entries: &[Kept]) -> Result<(), Failure> {
 /// names and that no entry before it names, and listing the files of the
 /// file that it names and that no entry before it names; the
 /// fingerprints of the files that some event lists; and how many blobs
-/// no entry names (ledger-move, "boom import ledger moves each entry in
-/// order").
+/// no entry names. Each entry keeps its place in the file's order.
 fn events_of(
     entries: &[Kept],
     blobs: &BTreeMap<String, Vec<u8>>,
@@ -315,8 +313,7 @@ pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
         }
     }
     // Each file that an event lists lies beside the store before the
-    // first batch (ledger-events, "A machine keeps each file beside the
-    // store").
+    // first batch.
     store.files().keep(
         listed
             .iter()

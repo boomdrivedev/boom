@@ -1,7 +1,6 @@
-//! The store's LiveStore schema (record-store, "The views are the
-//! store's tables"): its tables made by its materializers, each the
-//! judge's, opened in weir-resident's kit and held to what the judge
-//! replays from the same entries.
+//! The store's LiveStore schema, whose tables are the views: its tables
+//! made by its materializers, each the judge's, opened in weir-resident's
+//! kit and held to what the judge replays from the same entries.
 
 use std::sync::PoisonError;
 

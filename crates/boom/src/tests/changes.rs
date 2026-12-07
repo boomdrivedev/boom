@@ -1,5 +1,5 @@
 //! Each version of a change record, which an agent records and no person
-//! accepts (change-records).
+//! accepts (a-change-record-is-a-record-of-its-own-that-no-person-accepts).
 
 use super::support;
 
@@ -212,8 +212,8 @@ fn each_file_is_kept_by_its_fingerprint() {
     assert_eq!(outcome.stdout, "- [ ] 1.1 Build it\n");
 }
 
-/// change-records, "Each file listed by the event": the event of the
-/// record carries no blob, and lists each file by its SHA-256 and size.
+/// The event of a change record lists each of its files by its SHA-256
+/// and size, and carries no blob.
 #[test]
 fn each_file_listed_by_the_event() {
     let place = Place::new();

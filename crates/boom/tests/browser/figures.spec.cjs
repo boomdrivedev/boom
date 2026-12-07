@@ -1,8 +1,9 @@
-// The scenarios of narrative-page that a browser proves, each a test named
-// by its scenario, against the `boom page` that BOOM_PAGE_BASE names: the
-// book gives `the-drives-log`, `boom-end-to-end` and `change-records` in
-// that order, and `boom-end-to-end` holds three diagrams between
-// paragraphs long enough to scroll (`page::the_figures_in_a_browser`).
+// What boom's page script does in a browser, the viewer of the figures and
+// the keys of the page, each a test of its own, against the `boom page`
+// that BOOM_PAGE_BASE names: the book gives `the-drives-log`,
+// `boom-end-to-end` and `change-records` in that order, and
+// `boom-end-to-end` holds three diagrams between paragraphs long enough to
+// scroll (`page::the_figures_in_a_browser`).
 const { test, expect } = require("@playwright/test");
 
 const base = process.env.BOOM_PAGE_BASE;

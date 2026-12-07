@@ -1,5 +1,4 @@
-//! The drive's store, its tables, its writers and its blobs
-//! (record-store).
+//! The drive's store, its tables, its writers and its blobs.
 
 use super::support;
 
@@ -21,9 +20,8 @@ fn the_default_store_is_under_xdg_data_home() {
     assert!(!place.store.exists());
 }
 
-/// record-store, "A store for each drive on the machine": where
-/// `XDG_DATA_HOME` is unset or empty, the store is under
-/// `~/.local/share/`.
+/// The machine keeps a store for each drive: where `XDG_DATA_HOME` is
+/// unset or empty, the store is under `~/.local/share/`.
 #[test]
 fn the_default_store_falls_back_to_local_share() {
     for unset in [None, Some(std::path::PathBuf::new())] {
@@ -138,7 +136,8 @@ fn fingerprint(text: &str) -> String {
     boom::sha256_hex(text.as_bytes())
 }
 
-/// record-store, "A body larger than 256 KiB".
+/// A proposal whose body is larger than 256 KiB is refused, and the log
+/// does not change.
 #[test]
 fn a_body_larger_than_256_kib() {
     let place = Place::new();
@@ -163,10 +162,9 @@ fn a_body_larger_than_256_kib() {
     assert_eq!(place.log(), before);
 }
 
-/// ledger-events, "An event whose file the machine does not keep,
-/// alone": a command that holds the store alone refuses to commit an
-/// event that lists a file that `files.sqlite` does not keep, and the
-/// store does not change.
+/// A command that holds the store alone refuses to commit an event that
+/// lists a file that `files.sqlite` does not keep, and the store does not
+/// change.
 #[test]
 fn an_event_whose_file_the_machine_does_not_keep_alone() {
     let place = Place::new();

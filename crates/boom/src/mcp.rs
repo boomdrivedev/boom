@@ -1,12 +1,11 @@
-//! `boom mcp` (agent-tools;
-//! boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
+//! `boom mcp`
+//! (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign):
 //! boom served over the Model Context Protocol on standard input and
 //! output, one JSON-RPC message a line, to an agent's program.
 //!
-//! The design is `flume mcp`'s, which flume owns and boom cites
-//! (flume's `crates/flume/src/commands/mcp.rs`): a loop over
-//! `serde_json`, each answer one line, flushed before the next line is
-//! read, with no protocol crate (tools-at-their-pinned-versions).
+//! It is built as `flume mcp` is, which flume owns and boom follows: a
+//! loop over `serde_json`, each answer one line, flushed before the next
+//! line is read, with no protocol crate (tools-at-their-pinned-versions).
 //!
 //! Its tools are the commands an agent may run, each read from the
 //! command line's own definition
@@ -121,8 +120,8 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
     ),
 ];
 
-/// The arguments of a served command no tool takes, with why (design
-/// 3, 5).
+/// The arguments of a served command no tool takes, with why: no key
+/// reaches the server, so no call signs.
 pub(crate) const LEFT_OUT: &[(&str, &str)] = &[(
     "key",
     "a person signs with their key in their own terminal, and boom mcp signs nothing",
@@ -294,9 +293,9 @@ impl Keys for NoKeys {
     }
 }
 
-/// The command line's words for a call to `tool` with `given` (design
-/// 4): its command's words; each option as `--<long>=<value>`, a flag
-/// taken again and again once for each item, a true switch as `--<long>`
+/// The command line's words for a call to `tool` with `given`: its
+/// command's words; each option as `--<long>=<value>`, a flag taken again
+/// and again once for each item, a true switch as `--<long>`
 /// and a false one left out; `--json`; `--store=<path>` where `boom mcp`
 /// was given one; `--`; and the positional values in their order. The
 /// `=` and the `--` keep a value beginning with a hyphen from being read

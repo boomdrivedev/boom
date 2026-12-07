@@ -1,7 +1,7 @@
 //! What an agent finds by searching the words of the claims that stand,
 //! in the repository it works in or every repository: only what stands,
 //! as the person accepted it, replayed from the log for each answer
-//! with no index kept, and ranked (claim-search).
+//! with no index kept, and ranked.
 //!
 //! Each claim a test proposes takes a scenario and a body written so
 //! that only the fields its scenario names hold the words it searches:
@@ -548,8 +548,8 @@ fn an_altered_body_stops_the_search() {
     assert_eq!(log_rows(&place), before);
 }
 
-/// claim-search, "A statement edited in the views": `boom verify` builds
-/// the table again, and the search gives the words the person accepted.
+/// A statement edited in the views by hand: `boom verify` builds the
+/// table again, and the search gives the words the person accepted.
 #[test]
 fn a_statement_edited_in_the_views() {
     let place = Place::new();

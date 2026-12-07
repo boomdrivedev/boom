@@ -42,8 +42,9 @@ pub fn signing_key(signature: &str) -> Option<PublicKey> {
 
 /// Verifies `signature`, an armored SSH signature, over `signed` by
 /// `public_key`: one of the two security key types, in the namespace
-/// `boom`, hashed with SHA-512, and its user-presence flag set (design
-/// 7). Answers why where it does not.
+/// `boom`, hashed with SHA-512, and its user-presence flag set
+/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+/// Answers why where it does not.
 pub fn verify(public_key: &PublicKey, signed: &[u8], signature: &str) -> Result<(), String> {
     check_key_type(public_key)?;
     let signature = SshSig::from_pem(signature.trim_end().as_bytes())
@@ -92,8 +93,8 @@ pub trait Signer {
     fn sign(&self, message: &[u8]) -> Result<String, Failure>;
 
     /// Tells the person `words` before the key asks for a touch: what the
-    /// entry that it signs takes (persons-acts, "An accept lists what it
-    /// takes"). The person's terminal gets them on standard error.
+    /// entry that it signs takes. The person's terminal gets them on
+    /// standard error.
     fn tell(&self, words: &str) {
         use std::io::Write as _;
         let mut stderr = std::io::stderr();
