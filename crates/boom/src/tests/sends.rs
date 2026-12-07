@@ -186,7 +186,11 @@ mod at_a_commit {
     fn leaders_last() -> Value {
         let leader = LEADER.lock().unwrap().clone().unwrap();
         let db = leader.db().lock().unwrap();
-        json!(boom::store::head_entry(db.state_conn()).unwrap().0)
+        json!(
+            boom::store::head_entry(&boom::db::Sqlite(db.state_conn()))
+                .unwrap()
+                .0
+        )
     }
 
     /// `boom propose --drive d-1` of a narrative with an image that the

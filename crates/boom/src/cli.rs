@@ -3144,7 +3144,7 @@ fn accepted_answer(
 /// why Boom refuses it.
 fn batch_json(batch: &batch::Batch, signing: &settings::Signing) -> Value {
     let mut json = batch.json();
-    json["command"] = json!(batch.command(signing));
+    json["command"] = json!(batch::command(batch, signing));
     json
 }
 
@@ -3174,7 +3174,7 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
         batch.title,
         batch.counts()
     );
-    match (batch.command(signing), &batch.refusal) {
+    match (batch::command(batch, signing), &batch.refusal) {
         (Some(command), _) => words.push_str(&format!("  {command}\n")),
         (None, Some(why)) => words.push_str(&format!("  refused: {why}\n")),
         (None, None) => {}

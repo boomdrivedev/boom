@@ -69,6 +69,7 @@ in
   packages = [
     "boom"
     "boom-claude-plugin"
+    "boom-judge-wasm"
   ];
 
   # A failure where `holds` is false, as a list of what fails.

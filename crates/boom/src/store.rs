@@ -9,7 +9,8 @@
 //! views, persons, claims, versions, each entry's judgment and the rest,
 //! are the store's tables, which LiveStore's
 //! materializers make from the events by boom's judge
-//! ([`materialize_entry`]), in the transaction that stores each event.
+//! ([`boom_judge::tables::materialize_entry`]), in the transaction that
+//! stores each event.
 //! A command answers from the tables, read through [`Db`], and reads no
 //! event of the log.
 //!
@@ -29,12 +30,21 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_resident::store::{OpenError, OpenStore, Opening};
 
+pub use boom_judge::context::accepted_globs;
+// The judge's reads and writes of the store's tables, at their paths in
+// boom.
+pub use boom_judge::tables::{
+    blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob,
+    last_signed, load_change, load_claims, load_state, load_state_for, named_file, proposed_names,
+    read_body_of, repositories, rows_read, versions_read, view_state, Scope,
+};
+
 use crate::binds;
-use crate::claim::{Kind, Origin, Proposal};
-use crate::db::{Db, Row as DbRow, Writes};
-use crate::entry::{self, Act, Actor, Blob, Entry, Event, File};
+use crate::claim::{Origin, Proposal};
+use crate::db::{Db, Row as DbRow};
+use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
-use crate::judge::{self, Claim, Judgment, Person, Proof, State, Status, Verdict, Version};
+use crate::judge::{self, Claim, Proof, State, Status, Verdict, Version};
 use crate::ledger::{self, Logged};
 use crate::Failure;
 
@@ -55,30 +65,6 @@ const LOOK_EVERY: Duration = Duration::from_millis(25);
 /// The ledger file that boom kept before a drive's store, which
 /// `boom import ledger` moves.
 pub const OLD_LEDGER: &str = "boom.sqlite";
-
-thread_local! {
-    static ENTRIES_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    static VERSIONS_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    static ROWS_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// The number of rows this thread has read from a store's tables, of
-/// every table, for a test to count what one command reads.
-pub fn rows_read() -> u64 {
-    ROWS_READ.with(std::cell::Cell::get)
-}
-
-/// The number of versions this thread has read from a store's tables,
-/// for a test to count what one command loads.
-pub fn versions_read() -> u64 {
-    VERSIONS_READ.with(std::cell::Cell::get)
-}
-
-/// The number of the log's events this thread has read from a store, for
-/// a test to count what one command reads.
-pub fn entries_read() -> u64 {
-    ENTRIES_READ.with(std::cell::Cell::get)
-}
 
 /// How many times a command found each store held by another process
 /// and waited, by the store's folder.
@@ -101,10 +87,6 @@ pub fn waits_on(location: &Location) -> u64 {
         .get(&location.store())
         .copied()
         .unwrap_or(0)
-}
-
-fn count_read(entries: usize) {
-    ENTRIES_READ.with(|read| read.set(read.get() + entries as u64));
 }
 
 /// What starts `boom host` for a folder of boom's stores, given the
@@ -497,7 +479,7 @@ impl Db for Reads<'_> {
             Reads::Leading(leading) => leading.rows(sql, binds),
             Reads::Hosted(hosted) => hosted.rows(sql, binds),
         }?;
-        ROWS_READ.with(|read| read.set(read.get() + rows.len() as u64));
+        count_rows(rows.len());
         Ok(rows)
     }
 }
@@ -508,7 +490,7 @@ struct Leading(livestore_sync::Leader);
 impl Db for Leading {
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
         let db = self.0.db().lock().unwrap_or_else(PoisonError::into_inner);
-        db.state_conn().rows(sql, binds)
+        crate::db::Sqlite(db.state_conn()).rows(sql, binds)
     }
 }
 
@@ -939,10 +921,12 @@ impl Store {
         let leader = self.alone()?.leader()?;
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         let conn = db.eventlog_conn();
-        let mut statement = conn.prepare(
-            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
-             FROM eventlog WHERE seqNumClient = 0 ORDER BY seqNumGlobal, seqNumClient",
-        )?;
+        let mut statement = conn
+            .prepare(
+                "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+                 FROM eventlog WHERE seqNumClient = 0 ORDER BY seqNumGlobal, seqNumClient",
+            )
+            .map_err(crate::db::sqlite)?;
         let events = statement
             .query_map([], |row| {
                 Ok((
@@ -953,8 +937,10 @@ impl Store {
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
                 ))
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
+            })
+            .map_err(crate::db::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(crate::db::sqlite)?;
         count_read(events.len());
         events
             .into_iter()
@@ -1158,123 +1144,6 @@ pub fn read_only<T>(
     })
 }
 
-/// The part of the state a command needs: every person, the claims it
-/// names, and, for an import, every claim with a version that came in
-/// from a file. A command loads only these rows from the tables.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Scope {
-    /// The claims named.
-    pub names: BTreeSet<String>,
-    /// Whether every claim with an imported version is needed too.
-    pub imported: bool,
-    /// The notes named, by their names, which an answer names.
-    pub notes: BTreeSet<String>,
-    /// Whether every outline is needed too, which the judge reads for the
-    /// one design book of a store.
-    pub outlines: bool,
-    /// The act hashes the entries link, and the act hash of each entry
-    /// of another tool, which the judge finds among the counted entries
-    /// (boom-refuses-a-link-to-an-entry-its-log-does-not-hold).
-    pub acts: BTreeSet<String>,
-    /// The change records named, each by its repository and its name.
-    pub changes: BTreeSet<(String, String)>,
-    /// The entries that the signed acts name in their `read_up_to`, by
-    /// number, whose heads the judge reads.
-    pub reads: BTreeSet<u64>,
-    /// The persons whose acts are judged, whose last signed acts the
-    /// judge reads.
-    pub signers: BTreeSet<String>,
-}
-
-impl Scope {
-    /// The claims `names` names.
-    pub fn names<I: IntoIterator<Item = S>, S: Into<String>>(names: I) -> Scope {
-        Scope {
-            names: names.into_iter().map(Into::into).collect(),
-            ..Scope::default()
-        }
-    }
-
-    /// What judging `entries` needs.
-    pub fn of<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> Scope {
-        let mut scope = Scope::default();
-        for entry in entries {
-            scope.acts.extend(entry.act.links().iter().cloned());
-            if let Some(read) = &entry.read {
-                scope.reads.insert(read.read_up_to.number);
-            }
-            if let Actor::Person(person) = &entry.actor {
-                scope.signers.insert(person.clone());
-            }
-            match &entry.act {
-                Act::Registered { .. } => {}
-                Act::Other { .. } => {
-                    scope.acts.insert(entry::act_hash(&entry.signed_part()));
-                }
-                Act::Recorded { change, .. } => {
-                    scope
-                        .changes
-                        .insert((change.repository.clone(), change.name.clone()));
-                    scope.names.extend(
-                        change
-                            .covers
-                            .iter()
-                            .filter_map(|covered| covered.split_once('@'))
-                            .map(|(name, _)| name.to_owned()),
-                    );
-                }
-                Act::Approved { covers, .. } => {
-                    scope.names.extend(
-                        covers
-                            .iter()
-                            .filter_map(|covered| covered.split_once('@'))
-                            .map(|(name, _)| name.to_owned()),
-                    );
-                }
-                Act::Proposed {
-                    claim,
-                    imported,
-                    attach,
-                } => {
-                    scope.names.insert(claim.name.clone());
-                    scope.imported |= imported.is_some();
-                    scope.outlines |= claim.kind == Kind::Outline;
-                    // The claims its edges and its contexts name, for the
-                    // judge to find the versions they meant.
-                    scope
-                        .notes
-                        .extend(claim.answers.iter().map(|answer| answer.note.clone()));
-                    scope.names.extend(
-                        claim
-                            .source
-                            .iter()
-                            .chain(&claim.changes)
-                            .chain(&claim.includes)
-                            .chain(&claim.narratives)
-                            .chain(&claim.cause)
-                            .chain(claim.supersedes.as_ref().map(|s| &s.claim))
-                            .chain(crate::judge::contexts(attach.as_ref()))
-                            .filter_map(|edge| edge.split_once('@'))
-                            .map(|(name, _)| name.to_owned()),
-                    );
-                }
-                Act::Accepted { versions }
-                | Act::Rejected { versions, .. }
-                | Act::Withdrawn { versions, .. } => {
-                    scope
-                        .names
-                        .extend(versions.iter().map(|named| named.name.clone()));
-                }
-                Act::Noted { name, .. } => {
-                    scope.names.insert(name.clone());
-                }
-                Act::Repository { .. } => {}
-            }
-        }
-        scope
-    }
-}
-
 /// What `boom verify` found: the log's last entry, the tree's head
 /// there, and the tables it built again because their rows differed from
 /// the replay.
@@ -1313,389 +1182,6 @@ pub fn bodies_fit(entry: &Entry, blobs: &[&[u8]]) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The first of `named` that neither `carried` nor the store holds,
-/// where there is one: as a blob, or, where `files`, as a file that an
-/// event before lists.
-fn missing(
-    db: &dyn Db,
-    named: Vec<String>,
-    carried: &[Blob],
-    files: bool,
-) -> Result<Option<String>, Failure> {
-    for named in named {
-        let held = carried.iter().any(|blob| blob.fingerprint == named)
-            || held_blob(db, &named)?
-            || (files && listed_file(db, &named)?);
-        if !held {
-            return Ok(Some(named));
-        }
-    }
-    Ok(None)
-}
-
-/// Whether the store holds the blob named `fingerprint`.
-pub(crate) fn held_blob(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
-    Ok(db
-        .row(
-            "SELECT 1 FROM blobs WHERE fingerprint = ?",
-            &binds![fingerprint],
-        )?
-        .is_some())
-}
-
-/// Whether an event lists the file `fingerprint`.
-fn listed_file(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
-    Ok(db
-        .row(
-            "SELECT 1 FROM files WHERE fingerprint = ?",
-            &binds![fingerprint],
-        )?
-        .is_some())
-}
-
-/// Whether an event before names the file `fingerprint`: lists it, or,
-/// as an older boom's event, carries it.
-pub(crate) fn named_file(db: &dyn Db, fingerprint: &str) -> Result<bool, Failure> {
-    Ok(listed_file(db, fingerprint)? || held_blob(db, fingerprint)?)
-}
-
-/// Why the files that `listed` gives differ from the files that `entry`
-/// names and that no event before names, where they do. An event whose
-/// files differ from its entry's counts for nothing.
-fn files_differ(db: &dyn Db, entry: &Entry, listed: &[File]) -> Result<Option<String>, Failure> {
-    let named = entry.files_named();
-    for file in listed {
-        if !named.contains(&file.fingerprint) {
-            continue;
-        }
-        if named_file(db, &file.fingerprint)? {
-            return Ok(Some(format!(
-                "its event lists the file {}, which an event before it names",
-                file.fingerprint
-            )));
-        }
-    }
-    for fingerprint in named {
-        if !listed.iter().any(|file| file.fingerprint == fingerprint)
-            && !named_file(db, &fingerprint)?
-        {
-            return Ok(Some(format!(
-                "it names the file {fingerprint}, which its event does not list and no event before it names"
-            )));
-        }
-    }
-    Ok(None)
-}
-
-/// The statements that judge the entry of `event`, read against `db`,
-/// and write what it changes: its judgment, its act, the blobs it
-/// carries, the files it lists and, where it counts, the rows it
-/// touches. An event that does not hold to its schema, whose name is not
-/// its act's, whose blob does not hash or is no body of its version,
-/// whose files differ from its entry's, or whose entry names a body that
-/// no event carries, counts for nothing.
-pub(crate) fn materialize_entry(
-    event: &Logged,
-    db: &dyn Db,
-    writes: &mut Writes,
-) -> Result<(), Failure> {
-    let seq = event.number;
-    let refuse = |writes: &mut Writes, signed: &str, signature: Option<&str>, why: String| {
-        write_judgment(
-            writes,
-            seq,
-            &Judgment {
-                counted: false,
-                reason: Some(why),
-            },
-        );
-        write_act(writes, seq, signed, None, false, None, signature);
-    };
-    let read = match Event::read(&event.name, &event.args) {
-        Ok(read) => read,
-        Err(why) => {
-            let signed = Event::signed_of(&event.args);
-            refuse(writes, &signed, None, why);
-            return Ok(());
-        }
-    };
-    let signature = read.signature.as_deref();
-    let entry = match Entry::parse(&read.signed) {
-        Ok(entry) => entry,
-        Err(why) => {
-            refuse(writes, &read.signed, signature, why);
-            return Ok(());
-        }
-    };
-    if let Err(why) = read.check(&entry) {
-        refuse(writes, &read.signed, signature, why);
-        return Ok(());
-    }
-    // The files that the event lists, where they are those that its
-    // entry names first, as the blobs it carries, whether or not the
-    // judge counts it.
-    let differ = match &read.files {
-        Some(listed) => files_differ(db, &entry, listed)?,
-        None => None,
-    };
-    if differ.is_none() {
-        for file in read.files.iter().flatten() {
-            writes.exec(
-                "INSERT OR IGNORE INTO files (fingerprint, size) VALUES (?, ?)",
-                binds![file.fingerprint.as_str(), file.size],
-            );
-        }
-    }
-    for blob in &read.blobs {
-        use base64::Engine as _;
-        writes.exec(
-            "INSERT OR IGNORE INTO blobs (fingerprint, bytes) VALUES (?, ?)",
-            binds![
-                blob.fingerprint.as_str(),
-                base64::engine::general_purpose::STANDARD.encode(&blob.bytes)
-            ],
-        );
-    }
-    let mut state = load_state_for(db, &Scope::of([&entry]))?;
-    let signer = judge::signed_by(&state, &entry, &read.signed, signature);
-    let mut judgment = judge::step(&mut state, seq, &read.signed, signature);
-    if let (true, Some(why)) = (judgment.counted, differ) {
-        judgment = Judgment {
-            counted: false,
-            reason: Some(why),
-        };
-    }
-    if judgment.counted {
-        // An event that lists its files carries its bodies; an older
-        // boom's event carries each blob
-        // (an-event-with-no-files-is-an-older-booms-and-carries-each-blob).
-        let named = match &read.files {
-            Some(_) => entry.bodies_named(),
-            None => entry.blobs_named(),
-        };
-        if let Some(named) = missing(db, named, &read.blobs, read.files.is_none())? {
-            judgment = Judgment {
-                counted: false,
-                reason: Some(format!(
-                    "it names the blob {named}, which neither its event nor an event before it carries"
-                )),
-            };
-        }
-    }
-    if judgment.counted {
-        read_body_of(db, &mut state, &entry, &read.blobs);
-        write_touched(writes, &state, &entry)?;
-        if changes_the_book(&state, &entry) {
-            write_book(writes, &book_state(db, &state)?);
-        }
-    }
-    write_judgment(writes, seq, &judgment);
-    write_act(
-        writes,
-        seq,
-        &read.signed,
-        Some(&entry),
-        judgment.counted,
-        signer.as_deref(),
-        signature,
-    );
-    Ok(())
-}
-
-/// Writes the rows an entry that counts touched.
-fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<(), Failure> {
-    match &entry.act {
-        // Their rows are written with the entry's act (write_act).
-        Act::Other { .. } | Act::Approved { .. } | Act::Recorded { .. } => {}
-        Act::Registered { person, .. } => write_person(writes, &state.persons[person]),
-        Act::Proposed { claim, .. } => {
-            write_claim(writes, holding(state, &claim.name, &claim.version));
-        }
-        Act::Accepted { versions } => {
-            for named in versions {
-                write_claim(writes, holding(state, &named.name, &named.version));
-                // The claim that the accept took out of force.
-                if let Some(superseded) = judge::superseded_by(state, &named.name, &named.version) {
-                    write_claim(writes, superseded);
-                }
-            }
-        }
-        Act::Rejected { versions, .. } | Act::Withdrawn { versions, .. } => {
-            for named in versions {
-                write_claim(writes, holding(state, &named.name, &named.version));
-            }
-        }
-        Act::Repository { name, .. } => write_repository(writes, &state.repositories[name]),
-        Act::Noted {
-            name,
-            version,
-            paragraph,
-            words,
-            ..
-        } => {
-            let person = match &entry.actor {
-                Actor::Person(person) => person.as_str(),
-                Actor::Agent { .. } => "",
-            };
-            let note = crate::narrative::note_name(name, version, *paragraph, words, person);
-            write_note(writes, &state.notes[&note]);
-        }
-    }
-    Ok(())
-}
-
-/// Writes the act of the entry numbered `seq`, whose signed part as
-/// stored is `signed`: its act hash, whether it counts, the person whose
-/// key signed it, its signed part and its signature; and, where it
-/// counts, each of its links, its approval and its change record, which
-/// the views of the links read.
-fn write_act(
-    writes: &mut Writes,
-    seq: u64,
-    signed: &str,
-    entry: Option<&Entry>,
-    counted: bool,
-    signer: Option<&str>,
-    signature: Option<&str>,
-) {
-    let act = entry.map_or_else(
-        || {
-            serde_json::from_str::<serde_json::Value>(signed)
-                .ok()
-                .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
-                .unwrap_or_default()
-        },
-        |entry| entry.act.name().to_owned(),
-    );
-    writes.exec(
-        "INSERT OR REPLACE INTO acts (seq, act_hash, act, counted, signer, signed, signature) \
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
-        binds![
-            seq,
-            entry::act_hash(signed),
-            act,
-            counted,
-            signer,
-            signed,
-            signature
-        ],
-    );
-    if let Some(entry) = entry.filter(|_| counted) {
-        if let Act::Approved { plan, covers, .. } = &entry.act {
-            writes.exec(
-                "INSERT OR REPLACE INTO approvals (act_hash, seq, plan, covers) VALUES (?, ?, ?, ?)",
-                binds![entry::act_hash(signed), seq, plan, to_json(covers)],
-            );
-        }
-        if let Act::Recorded { change, .. } = &entry.act {
-            writes.exec(
-                "INSERT OR REPLACE INTO changes (act_hash, seq, repository, name, version, base) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
-                binds![
-                    entry::act_hash(signed),
-                    seq,
-                    &change.repository,
-                    &change.name,
-                    &change.version,
-                    &change.base
-                ],
-            );
-            for file in &change.files {
-                writes.exec(
-                    "INSERT OR REPLACE INTO change_files (act_hash, path, sha256) VALUES (?, ?, ?)",
-                    binds![entry::act_hash(signed), &file.path, &file.sha256],
-                );
-            }
-        }
-        for (position, target) in entry.act.links().iter().enumerate() {
-            writes.exec(
-                "INSERT OR REPLACE INTO links (seq, position, target) VALUES (?, ?, ?)",
-                binds![seq, position, target],
-            );
-        }
-    }
-}
-
-/// Reads into `state` the counted entries whose act hash `filter`
-/// selects, the first of each act hash.
-fn load_acts(
-    db: &dyn Db,
-    state: &mut State,
-    filter: &str,
-    params: &[crate::db::SqlValue],
-) -> Result<(), Failure> {
-    let rows = db.rows(
-        &format!("SELECT act_hash, seq, act FROM acts WHERE counted = 1 {filter} ORDER BY seq"),
-        params,
-    )?;
-    for row in rows {
-        let hash: String = row.get(0)?;
-        let seq: u64 = row.get(1)?;
-        let act: String = row.get(2)?;
-        state.acts.entry(hash).or_insert(judge::Acted { seq, act });
-    }
-    Ok(())
-}
-
-/// Reads into `state` the change record `(repository, name)`, with each of
-/// its versions and the version a counted landing links first; nothing
-/// where the store holds none.
-fn load_change(
-    db: &dyn Db,
-    state: &mut State,
-    repository: &str,
-    name: &str,
-) -> Result<(), Failure> {
-    let key = (repository.to_owned(), name.to_owned());
-    if state.changes.contains_key(&key) {
-        return Ok(());
-    }
-    let versions = db
-        .rows(
-            "SELECT act_hash, seq, version, base FROM changes WHERE repository = ? AND name = ? ORDER BY seq",
-            &binds![repository, name],
-        )?
-        .into_iter()
-        .map(|row| {
-            Ok(judge::ChangeVersion {
-                act_hash: row.get(0)?,
-                seq: row.get(1)?,
-                version: row.get(2)?,
-                base: row.get(3)?,
-            })
-        })
-        .collect::<Result<Vec<_>, Failure>>()?;
-    if versions.is_empty() {
-        return Ok(());
-    }
-    let landed: Option<String> = db
-        .row(
-            "SELECT changes.version FROM changes JOIN links ON links.target = changes.act_hash \
-             JOIN acts ON acts.seq = links.seq \
-             WHERE changes.repository = ? AND changes.name = ? AND acts.act = ? AND acts.counted = 1 \
-             ORDER BY acts.seq LIMIT 1",
-            &binds![repository, name, judge::LANDED],
-        )?
-        .map(|row| row.get(0))
-        .transpose()?;
-    for version in &versions {
-        state.recorded.insert(
-            version.act_hash.clone(),
-            (key.0.clone(), key.1.clone(), version.version.clone()),
-        );
-    }
-    state.changes.insert(
-        key,
-        judge::ChangeRecord {
-            repository: repository.to_owned(),
-            name: name.to_owned(),
-            versions,
-            landed,
-        },
-    );
-    Ok(())
-}
-
 /// The change record `(repository, name)` as the tables hold it, or none.
 pub fn change_record(
     db: &dyn Db,
@@ -1707,311 +1193,6 @@ pub fn change_record(
     Ok(state
         .changes
         .remove(&(repository.to_owned(), name.to_owned())))
-}
-
-/// The change records whose versions `filter` selects, each by its
-/// repository and its name.
-fn change_names(
-    db: &dyn Db,
-    filter: &str,
-    params: &[crate::db::SqlValue],
-) -> Result<Vec<(String, String)>, Failure> {
-    db.rows(
-        &format!(
-            "SELECT DISTINCT repository, name FROM changes {filter} ORDER BY repository, name"
-        ),
-        params,
-    )?
-    .into_iter()
-    .map(|row| Ok((row.get(0)?, row.get(1)?)))
-    .collect()
-}
-
-/// Reads every counted approval of a plan into `state`.
-fn load_approvals(db: &dyn Db, state: &mut State) -> Result<(), Failure> {
-    for row in db.rows("SELECT act_hash, seq, plan, covers FROM approvals", &[])? {
-        let hash: String = row.get(0)?;
-        let covers: String = row.get(3)?;
-        state.approvals.insert(
-            hash,
-            judge::Approval {
-                seq: row.get(1)?,
-                plan: row.get(2)?,
-                covers: from_json(&covers)?,
-            },
-        );
-    }
-    Ok(())
-}
-
-fn write_note(writes: &mut Writes, note: &judge::Note) {
-    writes.exec(
-        "INSERT OR REPLACE INTO notes (name, narrative, version, paragraph, fingerprint, words, \
-         person, at, noted_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        binds![
-            &note.name,
-            &note.narrative,
-            &note.version,
-            note.paragraph,
-            &note.fingerprint,
-            &note.words,
-            &note.person,
-            note.at,
-            note.noted_in
-        ],
-    );
-}
-
-/// Reads into `state` the notes `filter` selects.
-fn load_notes(
-    db: &dyn Db,
-    state: &mut State,
-    filter: &str,
-    params: &[crate::db::SqlValue],
-) -> Result<(), Failure> {
-    let rows = db.rows(
-        &format!(
-            "SELECT name, narrative, version, paragraph, fingerprint, words, person, at, noted_in \
-             FROM notes {filter}"
-        ),
-        params,
-    )?;
-    for row in rows {
-        let note = judge::Note {
-            name: row.get(0)?,
-            narrative: row.get(1)?,
-            version: row.get(2)?,
-            paragraph: row.get(3)?,
-            fingerprint: row.get(4)?,
-            words: row.get(5)?,
-            person: row.get(6)?,
-            at: row.get(7)?,
-            noted_in: row.get(8)?,
-        };
-        state.notes.insert(note.name.clone(), note);
-    }
-    Ok(())
-}
-
-/// The claim of `state` that holds `name@version`, an entry that counts
-/// named.
-fn holding<'a>(state: &'a State, name: &str, version: &str) -> &'a Claim {
-    state
-        .holding(name, version)
-        .expect("a counted entry's version is in the state")
-}
-
-/// Where `entry` proposes a version of a narrative, reads its body's
-/// paragraphs into `state`, for the judge to check a note on it: from
-/// `pending`, the blobs carried with it, or else the store's.
-fn read_body_of(db: &dyn Db, state: &mut State, entry: &Entry, pending: &[Blob]) {
-    if let Act::Proposed { claim, .. } = &entry.act {
-        if claim.kind == Kind::Narrative {
-            if let Some(body) = &claim.body {
-                if let Some(blob) = pending.iter().find(|blob| &blob.fingerprint == body) {
-                    if let Ok(text) = String::from_utf8(blob.bytes.clone()) {
-                        state
-                            .paragraphs
-                            .insert(body.clone(), crate::narrative::fingerprints(&text));
-                    }
-                } else {
-                    read_paragraphs(db, state, body);
-                }
-            }
-        }
-    }
-}
-
-/// Reads the paragraphs of the body `fingerprint` into `state`, where the
-/// store holds it as text; a body it does not hold has none, and a note on
-/// it is refused.
-fn read_paragraphs(db: &dyn Db, state: &mut State, fingerprint: &str) {
-    if state.paragraphs.contains_key(fingerprint) {
-        return;
-    }
-    if let Some(text) = blob(db, fingerprint)
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-    {
-        state.paragraphs.insert(
-            fingerprint.to_owned(),
-            crate::narrative::fingerprints(&text),
-        );
-    }
-}
-
-/// Reads the paragraphs of each version of each narrative of `state`.
-fn read_all_paragraphs(db: &dyn Db, state: &mut State) {
-    let bodies: Vec<String> = state
-        .claims
-        .values()
-        .filter(|claim| claim.kind == Kind::Narrative)
-        .flat_map(|claim| claim.versions.iter())
-        .filter_map(|version| version.proposal.body.clone())
-        .collect();
-    for body in bodies {
-        read_paragraphs(db, state, &body);
-    }
-}
-
-fn write_judgment(writes: &mut Writes, seq: u64, judgment: &Judgment) {
-    writes.exec(
-        "INSERT OR REPLACE INTO judgments (seq, counted, reason) VALUES (?, ?, ?)",
-        binds![seq, judgment.counted, &judgment.reason],
-    );
-}
-
-fn write_repository(writes: &mut Writes, repository: &judge::Repository) {
-    writes.exec(
-        "INSERT OR REPLACE INTO repositories (name, remote, session, set_by, set_in) VALUES (?, ?, ?, ?, ?)",
-        binds![
-            &repository.name,
-            &repository.remote,
-            repository.session,
-            &repository.set_by,
-            repository.set_in
-        ],
-    );
-}
-
-/// The repositories the tables hold, by name.
-pub fn repositories(db: &dyn Db) -> Result<Vec<judge::Repository>, Failure> {
-    db.rows(
-        "SELECT name, remote, session, set_by, set_in FROM repositories ORDER BY name",
-        &[],
-    )?
-    .into_iter()
-    .map(|row| {
-        Ok(judge::Repository {
-            name: row.get(0)?,
-            remote: row.get(1)?,
-            session: row.get(2)?,
-            set_by: row.get(3)?,
-            set_in: row.get(4)?,
-        })
-    })
-    .collect()
-}
-
-fn write_person(writes: &mut Writes, person: &Person) {
-    writes.exec(
-        "INSERT OR REPLACE INTO persons (name, key, owner, registered_in) VALUES (?, ?, ?, ?)",
-        binds![
-            &person.name,
-            crate::sign::key_line(&person.key),
-            person.owner,
-            person.registered_in
-        ],
-    );
-}
-
-fn to_json<T: serde::Serialize>(value: &T) -> String {
-    serde_json::to_string(value).expect("a view's field is JSON")
-}
-
-fn write_claim(writes: &mut Writes, claim: &Claim) {
-    let term = claim.repository.as_deref().unwrap_or_default();
-    writes.exec(
-        "DELETE FROM versions WHERE name = ? AND term = ?",
-        binds![&claim.name, term],
-    );
-    for table in ["edges", "paths", "bindings"] {
-        writes.exec(
-            &format!("DELETE FROM {table} WHERE name = ? AND term = ?"),
-            binds![&claim.name, term],
-        );
-    }
-    writes.exec(
-        "INSERT OR REPLACE INTO claims (name, term, kind, standing) VALUES (?, ?, ?, ?)",
-        binds![&claim.name, term, claim.kind.as_str(), &claim.standing],
-    );
-    write_search(writes, claim, term);
-    write_waiting(writes, claim, term);
-    for version in &claim.versions {
-        writes.exec(
-            "INSERT INTO versions (name, term, version, base, statement, scenarios, body, \
-             proposer, proposed_in, status, decided_by, decided_in, reason, repositories, \
-             contexts, imported, proposal) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            binds![
-                &claim.name,
-                term,
-                &version.proposal.version,
-                &version.proposal.base,
-                &version.proposal.statement,
-                to_json(&version.proposal.scenarios),
-                &version.proposal.body,
-                to_json(&version.proposer),
-                version.proposed_in,
-                version.status.as_str(),
-                &version.decided_by,
-                version.decided_in,
-                &version.reason,
-                to_json(&version.repositories),
-                to_json(&version.contexts),
-                version.imported.as_ref().map(to_json),
-                to_json(&version.proposal),
-            ],
-        );
-        write_edges(writes, &claim.name, term, &version.proposal);
-        write_scope(writes, &claim.name, term, version);
-    }
-}
-
-/// The words of `claim` in the table `search` where it stands, which a
-/// search reads.
-fn write_search(writes: &mut Writes, claim: &Claim, term: &str) {
-    writes.exec(
-        "DELETE FROM search WHERE name = ? AND term = ?",
-        binds![&claim.name, term],
-    );
-    let Some(version) = claim
-        .standing
-        .as_deref()
-        .and_then(|standing| claim.version(standing))
-    else {
-        return;
-    };
-    let imported = version.imported.as_ref();
-    writes.exec(
-        "INSERT INTO search (name, term, version, legacy, statement, section, scenarios, body) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        binds![
-            &claim.name,
-            term,
-            &version.proposal.version,
-            imported.and_then(|imported| imported.legacy.as_deref()),
-            &version.proposal.statement,
-            imported.and_then(|imported| imported.section.as_deref()),
-            to_json(&version.proposal.scenarios),
-            &version.proposal.body,
-        ],
-    );
-}
-
-/// The versions of `claim` that wait on a person, in `waiting`, each with
-/// its author and the entry that proposed it.
-fn write_waiting(writes: &mut Writes, claim: &Claim, term: &str) {
-    writes.exec(
-        "DELETE FROM waiting WHERE name = ? AND term = ?",
-        binds![&claim.name, term],
-    );
-    for version in claim
-        .versions
-        .iter()
-        .filter(|version| version.status == Status::Proposed)
-    {
-        writes.exec(
-            "INSERT INTO waiting (name, term, version, author, proposed_in) VALUES (?, ?, ?, ?, ?)",
-            binds![
-                &claim.name,
-                term,
-                &version.proposal.version,
-                to_json(&version.proposer),
-                version.proposed_in
-            ],
-        );
-    }
 }
 
 /// The words of each claim that stands, from `search`, by its name and
@@ -2085,94 +1266,6 @@ pub fn book(db: &dyn Db) -> Result<crate::view::Book, Failure> {
     Ok(crate::view::Book::of_rows(placed))
 }
 
-/// Writes the design book of `state` into `book`, in place of its rows.
-fn write_book(writes: &mut Writes, state: &State) {
-    writes.exec("DELETE FROM book", Vec::new());
-    for (position, row) in crate::view::book(state, None)
-        .rows()
-        .into_iter()
-        .enumerate()
-    {
-        writes.exec(
-            "INSERT INTO book (position, part, chapter, section, name, version, title, status, \
-             open_notes, held, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            binds![
-                position,
-                row.part,
-                row.chapter,
-                row.section,
-                row.name,
-                row.version,
-                row.title,
-                row.status,
-                row.open_notes,
-                row.held,
-                row.body
-            ],
-        );
-    }
-}
-
-/// Whether a counted `entry` changes the design book: it proposes,
-/// decides or withdraws a version of a narrative, a context or an
-/// outline, or writes a note.
-fn changes_the_book(state: &State, entry: &Entry) -> bool {
-    let kinds = [Kind::Narrative, Kind::Context, Kind::Outline];
-    match &entry.act {
-        Act::Noted { .. } => true,
-        act => act.targets().iter().any(|(name, version)| {
-            state
-                .holding(name, version)
-                .is_some_and(|claim| kinds.contains(&claim.kind))
-        }),
-    }
-}
-
-/// The state the design book reads after `entry`: each narrative, context
-/// and outline the tables hold, and every note, with those of `state`,
-/// which the entry changed, in place of theirs.
-fn book_state(db: &dyn Db, state: &State) -> Result<State, Failure> {
-    let mut viewed = view_state(db)?;
-    for (key, claim) in &state.claims {
-        if matches!(claim.kind, Kind::Narrative | Kind::Context | Kind::Outline) {
-            viewed.claims.insert(key.clone(), claim.clone());
-        }
-    }
-    for (name, note) in &state.notes {
-        viewed.notes.insert(name.clone(), note.clone());
-    }
-    Ok(viewed)
-}
-
-/// A row for each glob of a context version, with its repository and its
-/// pattern, and a row for each context a version binds, with the version
-/// of the context that the binding meant.
-fn write_scope(writes: &mut Writes, name: &str, term: &str, version: &Version) {
-    for (position, glob) in version.proposal.paths.iter().enumerate() {
-        let (repository, pattern) = glob.split_once(':').unwrap_or(("", glob));
-        writes.exec(
-            "INSERT INTO paths (name, term, version, position, repository, pattern) \
-             VALUES (?, ?, ?, ?, ?, ?)",
-            binds![
-                name,
-                term,
-                &version.proposal.version,
-                position,
-                repository,
-                pattern
-            ],
-        );
-    }
-    for stored in &version.contexts {
-        let (context, meant) = stored.split_once('@').unwrap_or((stored, ""));
-        writes.exec(
-            "INSERT INTO bindings (name, term, version, context, context_version) \
-             VALUES (?, ?, ?, ?, ?)",
-            binds![name, term, &version.proposal.version, context, meant],
-        );
-    }
-}
-
 /// The contexts the version `name@version` binds, each
 /// `<name>@<version>`; none where the tables hold no such version.
 pub fn contexts_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>, Failure> {
@@ -2184,24 +1277,6 @@ pub fn contexts_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>
         .map(|row| row.get(0))
         .transpose()?;
     contexts.as_deref().map_or(Ok(Vec::new()), from_json)
-}
-
-/// The globs of the accepted version of each context that name
-/// `repository`, as `(name, version, pattern)`, in the order of the
-/// contexts' names and then their globs.
-pub fn accepted_globs(
-    db: &dyn Db,
-    repository: &str,
-) -> Result<Vec<(String, String, String)>, Failure> {
-    db.rows(
-        "SELECT p.name, p.version, p.pattern FROM paths p \
-         JOIN claims c ON c.name = p.name AND c.term = p.term AND c.standing = p.version \
-         WHERE p.repository = ? ORDER BY p.name, p.position",
-        &binds![repository],
-    )?
-    .into_iter()
-    .map(|row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-    .collect()
 }
 
 /// The names of the contexts whose accepted version has a glob in
@@ -2244,69 +1319,6 @@ pub fn bound_to(db: &dyn Db, context: &str) -> Result<Vec<Bound>, Failure> {
         })
     })
     .collect()
-}
-
-/// A row for each edge of a version, in its order: each `source` and
-/// `changes` with the claim and the version it meant, each `origin` with
-/// its form and, for a file, its fingerprint, and the version it
-/// supersedes. Its base is the `base` of its
-/// row in `versions`.
-fn write_edges(writes: &mut Writes, name: &str, term: &str, proposal: &Proposal) {
-    let cause: Vec<String> = proposal.cause.iter().cloned().collect();
-    let supersedes: Vec<String> = proposal
-        .supersedes
-        .iter()
-        .map(|supersession| supersession.claim.clone())
-        .collect();
-    let insert =
-        "INSERT INTO edges (name, term, version, edge, position, target_name, target_version, \
-                  artifact, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    for (edge, edges) in [
-        ("source", &proposal.source),
-        ("changes", &proposal.changes),
-        ("includes", &proposal.includes),
-        ("narratives", &proposal.narratives),
-        ("cause", &cause),
-        ("supersedes", &supersedes),
-    ] {
-        for (position, stored) in edges.iter().enumerate() {
-            let (target_name, target_version) = stored.split_once('@').unwrap_or((stored, ""));
-            writes.exec(
-                insert,
-                binds![
-                    name,
-                    term,
-                    &proposal.version,
-                    edge,
-                    position,
-                    target_name,
-                    target_version,
-                    None::<String>,
-                    None::<String>,
-                ],
-            );
-        }
-    }
-    for (position, origin) in proposal.origin.iter().enumerate() {
-        let artifact = match origin {
-            Origin::File { fingerprint, .. } => Some(fingerprint.as_str()),
-            Origin::Git { .. } | Origin::Elaboration { .. } => None,
-        };
-        writes.exec(
-            insert,
-            binds![
-                name,
-                term,
-                &proposal.version,
-                "origin",
-                position,
-                None::<String>,
-                None::<String>,
-                artifact,
-                to_json(origin),
-            ],
-        );
-    }
 }
 
 /// A version whose `source` or `changes` names a claim, as the tables
@@ -2393,15 +1405,6 @@ pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, F
     Ok(path.map(|path| path.rsplit('/').next().unwrap_or(&path).to_owned()))
 }
 
-/// The name of each claim with a proposed version, as the tables hold it:
-/// the claims that the batches that wait on a person start from.
-pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
-    db.rows("SELECT DISTINCT name FROM waiting", &[])?
-        .into_iter()
-        .map(|row| row.get(0))
-        .collect()
-}
-
 /// A version whose edge `supersedes` names a version of a claim, as the
 /// tables hold it, so the person reads what a supersession takes out of
 /// force.
@@ -2440,19 +1443,6 @@ pub fn superseding(db: &dyn Db, name: &str) -> Result<Vec<Superseding>, Failure>
     .collect()
 }
 
-/// The name of each claim that a version of the claim `name` supersedes,
-/// as the rows `supersedes` of `edges` hold them, sorted.
-fn superseded_names(db: &dyn Db, name: &str) -> Result<Vec<String>, Failure> {
-    db.rows(
-        "SELECT DISTINCT target_name FROM edges WHERE edge = 'supersedes' AND name = ? \
-         ORDER BY target_name",
-        &binds![name],
-    )?
-    .into_iter()
-    .map(|row| row.get(0))
-    .collect()
-}
-
 /// Each version whose edge `cause` names `name@version`, as the tables
 /// hold it, each `(name, version)`.
 pub fn naming_cause(
@@ -2468,128 +1458,6 @@ pub fn naming_cause(
     .into_iter()
     .map(|row| Ok((row.get(0)?, row.get(1)?)))
     .collect()
-}
-
-/// The log's last entry, `(number, the tree's head there)`: `(0, the head
-/// of no leaves)` for an empty log.
-pub fn head_entry(db: &dyn Db) -> Result<(u64, String), Failure> {
-    Ok(db
-        .row(
-            "SELECT number, head FROM tree ORDER BY number DESC LIMIT 1",
-            &[],
-        )?
-        .map(|row| Ok::<_, Failure>((row.get(0)?, row.get(1)?)))
-        .transpose()?
-        .unwrap_or((0, crate::tree::EMPTY.to_owned())))
-}
-
-/// The tree's head at the entry numbered `seq`, where the tree holds it.
-pub fn head_at(db: &dyn Db, seq: u64) -> Result<Option<String>, Failure> {
-    if seq == 0 {
-        return Ok(Some(crate::tree::EMPTY.to_owned()));
-    }
-    db.row("SELECT head FROM tree WHERE number = ?", &binds![seq])?
-        .map(|row| row.get(0))
-        .transpose()
-}
-
-/// The state the tables hold, built from `persons`, `claims` and
-/// `versions` with no event of the log read
-/// (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds).
-/// It is the state a replay of the log builds.
-pub fn load_state(db: &dyn Db) -> Result<State, Failure> {
-    let mut state = load_persons(db)?;
-    load_claims(db, &mut state, "", &[])?;
-    load_notes(db, &mut state, "", &[])?;
-    load_acts(db, &mut state, "", &[])?;
-    load_approvals(db, &mut state)?;
-    for (repository, name) in change_names(db, "", &[])? {
-        load_change(db, &mut state, &repository, &name)?;
-    }
-    read_all_paragraphs(db, &mut state);
-    Ok(state)
-}
-
-/// The part of the state the tables hold that `scope` names: every
-/// person, the claims it names with the claims their versions supersede,
-/// and, where it asks, every claim with an imported version. No other
-/// claim's rows are read.
-pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
-    let mut state = load_persons(db)?;
-    for name in &scope.names {
-        load_claims(db, &mut state, "WHERE name = ?", &binds![name])?;
-        // The claims its versions supersede, which an accept takes out of
-        // force.
-        for superseded in superseded_names(db, name)? {
-            load_claims(db, &mut state, "WHERE name = ?", &binds![superseded])?;
-        }
-    }
-    if scope.imported {
-        load_claims(
-            db,
-            &mut state,
-            "WHERE name IN (SELECT DISTINCT name FROM versions WHERE imported IS NOT NULL)",
-            &[],
-        )?;
-    }
-    if scope.outlines {
-        load_claims(db, &mut state, "WHERE kind = 'outline'", &[])?;
-    }
-    // The notes on each narrative named, and each note an answer names.
-    // Only a narrative has notes.
-    let narratives: Vec<String> = scope
-        .names
-        .iter()
-        .filter(|name| {
-            state
-                .named(name)
-                .iter()
-                .any(|claim| claim.kind == Kind::Narrative)
-        })
-        .cloned()
-        .collect();
-    for name in &narratives {
-        load_notes(db, &mut state, "WHERE narrative = ?", &binds![name])?;
-    }
-    for note in &scope.notes {
-        load_notes(db, &mut state, "WHERE name = ?", &binds![note])?;
-    }
-    for act in &scope.acts {
-        load_acts(db, &mut state, "AND act_hash = ?", &binds![act])?;
-        // The change record of a version that an entry links, for a
-        // landing to mark it landed.
-        for (repository, name) in change_names(db, "WHERE act_hash = ?", &binds![act])? {
-            load_change(db, &mut state, &repository, &name)?;
-        }
-    }
-    for (repository, name) in &scope.changes {
-        load_change(db, &mut state, repository, name)?;
-    }
-    load_approvals(db, &mut state)?;
-    read_all_paragraphs(db, &mut state);
-    for number in &scope.reads {
-        if let Some(head) = head_at(db, *number)? {
-            state.heads.insert(*number, head);
-        }
-    }
-    for person in &scope.signers {
-        if let Some(act) = last_signed(db, person)? {
-            state.signed_last.insert(person.clone(), act);
-        }
-    }
-    state.next = head_entry(db)?.0 + 1;
-    Ok(state)
-}
-
-/// The act hash of `person`'s last signed act in the log, counted or
-/// not, where they signed one, which their next signed act names.
-pub fn last_signed(db: &dyn Db, person: &str) -> Result<Option<String>, Failure> {
-    db.row(
-        "SELECT act_hash FROM acts WHERE signer = ? ORDER BY seq DESC LIMIT 1",
-        &binds![person],
-    )?
-    .map(|row| row.get(0))
-    .transpose()
 }
 
 /// Gives `state` what `read`, the read of `person`'s act, is held to:
@@ -2618,20 +1486,6 @@ pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {
         read_up_to: entry::ReadUpTo { number, head },
         signers_last_act: last_signed(db, person)?,
     })
-}
-
-/// What the views of a store read: each narrative, each context and each
-/// outline with their versions, and every note; no other claim.
-pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
-    let mut state = State::default();
-    load_claims(
-        db,
-        &mut state,
-        "WHERE kind IN ('narrative', 'context', 'outline')",
-        &[],
-    )?;
-    load_notes(db, &mut state, "", &[])?;
-    Ok(state)
 }
 
 /// Each claim's accepted version, with the claim, for `Some(repository)`
@@ -2704,127 +1558,6 @@ pub fn entry_at(db: &dyn Db, seq: u64) -> Result<u64, Failure> {
     let entry = Entry::parse(&row.signed)
         .map_err(|why| Failure::not_run(format!("entry {seq} does not read: {why}")))?;
     Ok(entry.at)
-}
-
-fn load_persons(db: &dyn Db) -> Result<State, Failure> {
-    let mut state = State::default();
-    let rows = db.rows("SELECT name, key, owner, registered_in FROM persons", &[])?;
-    let mut first: Option<(u64, String)> = None;
-    for row in rows {
-        let name: String = row.get(0)?;
-        let key: String = row.get(1)?;
-        let owner: bool = row.get(2)?;
-        let registered_in: u64 = row.get(3)?;
-        let key = ssh_key::PublicKey::from_openssh(&key)
-            .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?;
-        if first.as_ref().is_none_or(|(seq, _)| registered_in < *seq) {
-            first = Some((registered_in, name.clone()));
-        }
-        state.persons.insert(
-            name.clone(),
-            Person {
-                name,
-                key,
-                owner,
-                registered_in,
-            },
-        );
-    }
-    state.first_owner = first.map(|(_, name)| name);
-    for repository in repositories(db)? {
-        state
-            .repositories
-            .insert(repository.name.clone(), repository);
-    }
-    Ok(state)
-}
-
-/// Reads into `state` the claims `filter` selects from `claims`, with
-/// their versions; with `WHERE standing IS NOT NULL`, each one's accepted
-/// version alone.
-fn load_claims(
-    db: &dyn Db,
-    state: &mut State,
-    filter: &str,
-    params: &[crate::db::SqlValue],
-) -> Result<(), Failure> {
-    let rows = db.rows(
-        &format!("SELECT name, term, kind, standing FROM claims {filter}"),
-        params,
-    )?;
-    let accepted_only = filter.contains("standing IS NOT NULL");
-    for row in rows {
-        let name: String = row.get(0)?;
-        let term: String = row.get(1)?;
-        let kind: String = row.get(2)?;
-        let standing: Option<String> = row.get(3)?;
-        let repository = Some(term.clone()).filter(|term| !term.is_empty());
-        let key = judge::key(&name, repository.as_deref());
-        if state.claims.contains_key(&key) {
-            continue;
-        }
-        let kind: Kind = serde_json::from_value(serde_json::Value::String(kind))
-            .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?;
-        let versions = if accepted_only {
-            read_versions(
-                db,
-                "WHERE name = ? AND term = ? AND version = ?",
-                &binds![&name, &term, standing.as_deref().unwrap_or_default()],
-            )?
-        } else {
-            read_versions(db, "WHERE name = ? AND term = ?", &binds![&name, &term])?
-        };
-        state.claims.insert(
-            key,
-            Claim {
-                name,
-                kind,
-                repository,
-                standing,
-                versions,
-            },
-        );
-    }
-    Ok(())
-}
-
-fn read_versions(
-    db: &dyn Db,
-    filter: &str,
-    params: &[crate::db::SqlValue],
-) -> Result<Vec<Version>, Failure> {
-    let rows = db.rows(
-        &format!(
-            "SELECT proposer, proposed_in, status, decided_by, decided_in, reason, \
-             repositories, contexts, imported, proposal FROM versions {filter} ORDER BY proposed_in"
-        ),
-        params,
-    )?;
-    VERSIONS_READ.with(|read| read.set(read.get() + rows.len() as u64));
-    rows.into_iter()
-        .map(|row| {
-            let proposer: String = row.get(0)?;
-            let status: String = row.get(2)?;
-            let repositories: String = row.get(6)?;
-            let contexts: String = row.get(7)?;
-            let imported: Option<String> = row.get(8)?;
-            let proposal: String = row.get(9)?;
-            Ok(Version {
-                proposal: from_json::<Proposal>(&proposal)?,
-                repositories: from_json(&repositories)?,
-                contexts: from_json(&contexts)?,
-                proposer: from_json(&proposer)?,
-                proposed_in: row.get(1)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
-                decided_by: row.get(3)?,
-                decided_in: row.get(4)?,
-                reason: row.get(5)?,
-                imported: imported.as_deref().map(from_json).transpose()?,
-            })
-        })
-        .collect()
 }
 
 /// An entry of the log as `boom log` gives it: as the tables keep it,
@@ -2959,11 +1692,6 @@ pub struct VersionView {
     pub reason: Option<String>,
 }
 
-fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, Failure> {
-    serde_json::from_str(text)
-        .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))
-}
-
 /// The claims named `name`: none, one, or for a word with a term in
 /// several repositories one for each, in the order of their
 /// repositories.
@@ -3035,27 +1763,4 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
 /// The signed part of the entry numbered `seq`, where there is one.
 pub fn signed_at(db: &dyn Db, seq: u64) -> Result<Option<String>, Failure> {
     Ok(row_at(db, seq)?.map(|row| row.signed))
-}
-
-/// The bytes of the blob named `fingerprint`, checked against it: not
-/// run where they do not hash to it, or there are none.
-pub fn blob(db: &dyn Db, fingerprint: &str) -> Result<Vec<u8>, Failure> {
-    use base64::Engine as _;
-    let kept: Option<String> = db
-        .row(
-            "SELECT bytes FROM blobs WHERE fingerprint = ?",
-            &binds![fingerprint],
-        )?
-        .map(|row| row.get(0))
-        .transpose()?;
-    let bytes = kept.map(|kept| base64::engine::general_purpose::STANDARD.decode(kept));
-    match bytes {
-        Some(Ok(bytes)) if crate::sha256_hex(&bytes) == fingerprint => Ok(bytes),
-        Some(_) => Err(Failure::not_run(format!(
-            "the blob {fingerprint} is unreadable: its bytes no longer match its fingerprint"
-        ))),
-        None => Err(Failure::not_run(format!(
-            "the blob {fingerprint} is unreadable: the store does not hold it"
-        ))),
-    }
 }

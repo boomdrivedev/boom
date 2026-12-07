@@ -1,7 +1,9 @@
 #!/bin/sh
 # Every tool the gate runs is the version the tree pins, on every host
 # (tools-at-their-pinned-versions): rustc, cargo, clippy and rustfmt the
-# build .prototools pins, which rust-toolchain.toml names too; OpenSpec
+# build .prototools pins, which rust-toolchain.toml names too, with its
+# target wasm32-unknown-unknown; the wasm-bindgen CLI, the release that
+# devenv.nix pins and Cargo.lock locks for the crate; OpenSpec
 # and Vale, which the pages' writers run and no task does
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
 # the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, and the
@@ -56,6 +58,22 @@ release() {
 }
 release openspec "$(pinned openspecVersion)" openspec --version
 release vale "$(pinned valeVersion)" vale --version
+
+# The pinned Rust builds boom's judge as a WebAssembly module, and the
+# wasm-bindgen CLI that devenv.nix pins writes its bindings: the release
+# of the crate wasm-bindgen that Cargo.lock locks, as the CLI reads only
+# a module that the same release of the crate built
+# (booms-judge-is-one-crate-that-the-page-runs-as-webassembly).
+rustup target list --installed | grep -qx wasm32-unknown-unknown ||
+  fail "the pinned Rust $pin has no target wasm32-unknown-unknown: run rustup toolchain install"
+echo "rust $pin has the target wasm32-unknown-unknown"
+bindgen=$(awk '
+  /^\[\[package\]\]$/ { name = "" }
+  /^name = / { name = $3 }
+  name == "\"wasm-bindgen\"" && /^version = / { gsub(/"/, "", $3); print $3; exit }
+' Cargo.lock)
+[ -n "$bindgen" ] || fail "Cargo.lock locks no wasm-bindgen"
+release wasm-bindgen "$bindgen" wasm-bindgen --version
 
 # The plugin's checks' tools
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):

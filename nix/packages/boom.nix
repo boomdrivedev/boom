@@ -23,27 +23,11 @@ in
 platform.buildRustPackage {
   pname = "boom";
   inherit version src;
-  # Each git package of Cargo.lock, by `<name>-<version>`, to the hash of
-  # fetchgit's tree at the revision Cargo.lock names: LiveStore's crates
-  # at livestore-contrib's fc59ceea, and weir's at d6e40942. A revision
-  # moves with its hashes, in one commit. A hash is the one
-  # `nix hash path` gives of `git archive <rev>`'s tree, which is the
-  # tree fetchgit fetches.
+  # Each git package of Cargo.lock by its hash (cargo-hashes.nix), which
+  # boom-judge-wasm builds from too.
   cargoLock = {
     inherit lockFile;
-    outputHashes = {
-      "livestore-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "livestore-core-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "livestore-macros-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "livestore-schema-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "livestore-sqlite-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "livestore-sync-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "livestore-sync-cf-0.0.0" = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
-      "weir-attach-0.0.0" = "sha256-f3CM1jeUkWBL8mdlvOcSMBZ0GoK84haD8Qb5KzVoNfE=";
-      "weir-bounded-0.0.0" = "sha256-f3CM1jeUkWBL8mdlvOcSMBZ0GoK84haD8Qb5KzVoNfE=";
-      "weir-resident-0.0.0" = "sha256-f3CM1jeUkWBL8mdlvOcSMBZ0GoK84haD8Qb5KzVoNfE=";
-      "weir-schema-0.0.0" = "sha256-f3CM1jeUkWBL8mdlvOcSMBZ0GoK84haD8Qb5KzVoNfE=";
-    };
+    outputHashes = import ./cargo-hashes.nix;
   };
   # bindgen's libclang and C headers, on Linux alone: LiveStore's crates
   # turn on rusqlite's `session` feature, which turns on libsqlite3-sys's

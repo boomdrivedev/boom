@@ -2,11 +2,20 @@
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
 # each system's boom at the tree's version, Cargo.toml's [workspace.package]
 # and nothing else; its plugin at that same version, the tree's
-# plugins/claude-code; and packages for the three systems alone.
+# plugins/claude-code; its WebAssembly judge at that same version, built by
+# the script that judge:test builds it with, with the wasm-bindgen CLI at
+# the version Cargo.lock locks
+# (booms-flake-gives-booms-webassembly-judge-as-a-package); and packages for
+# the three systems alone.
 t:
 let
   inherit (t) lib outputs systems;
   workspace = (builtins.fromTOML (builtins.readFile ../../Cargo.toml)).workspace.package;
+  # The version Cargo.lock locks for the crate wasm-bindgen.
+  wasmBindgen =
+    (lib.findFirst (locked: locked.name == "wasm-bindgen") {
+      version = "none";
+    } (builtins.fromTOML (builtins.readFile ../../Cargo.lock)).package).version;
 
   # Each system the flake gives, with its packages.
   given = lib.filter (system: outputs.packages ? ${system}) systems;
@@ -40,6 +49,34 @@ in
     in
     t.expect (src == ../../plugins/claude-code)
       "packages.${system}.boom-claude-plugin's source is ${toString src}, not the tree's plugins/claude-code"
+  ) given;
+
+  "The WebAssembly judge is at boom's version" = lib.concatMap (
+    system:
+    let
+      module = (package system "boom-judge-wasm").version or "none";
+      boom = (package system "boom").version or "none";
+    in
+    t.expect (
+      module == boom
+    ) "packages.${system}.boom-judge-wasm names ${module}, not its boom's ${boom}"
+  ) given;
+
+  "The WebAssembly judge is built by the crate's script" = lib.concatMap (
+    system:
+    let
+      buildPhase = (package system "boom-judge-wasm").buildPhase or "none";
+    in
+    t.expect (lib.hasInfix "crates/judge/build-wasm.sh" buildPhase) "packages.${system}.boom-judge-wasm's buildPhase runs ${builtins.toJSON buildPhase}, not crates/judge/build-wasm.sh"
+  ) given;
+
+  "The WebAssembly judge's wasm-bindgen is Cargo.lock's" = lib.concatMap (
+    system:
+    let
+      cli = (package system "boom-judge-wasm").wasmBindgen.version or "none";
+    in
+    t.expect (cli == wasmBindgen)
+      "packages.${system}.boom-judge-wasm builds with wasm-bindgen ${cli}, not Cargo.lock's ${wasmBindgen}"
   ) given;
 
   "Three systems" = t.expect (
