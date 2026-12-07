@@ -13,11 +13,11 @@ fn schema() -> PathBuf {
 }
 
 fn events() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/events")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../judge/src/events")
 }
 
 /// The Rust in the tree is what `weir schema gen schema --rust
-/// crates/boom/src/events` writes, at the revision of weir that boom's
+/// crates/judge/src/events` writes, at the revision of weir that boom's
 /// workspace names.
 #[test]
 fn the_generated_rust_is_what_weir_writes() {
@@ -33,7 +33,7 @@ fn the_generated_rust_is_what_weir_writes() {
     .unwrap_or_else(|failure| panic!("weir could not check the schema: {failure}"));
     assert!(
         differences.is_empty(),
-        "the Rust in the tree is not what `weir schema gen schema --rust crates/boom/src/events` writes:\n{}",
+        "the Rust in the tree is not what `weir schema gen schema --rust crates/judge/src/events` writes:\n{}",
         differences
             .iter()
             .map(Difference::to_string)

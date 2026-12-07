@@ -13,6 +13,7 @@ edition = "2021"
 # copies of one dependency. Each crate names these with
 # `workspace = true`.
 [workspace.dependencies]
+clap = { version = "4.6.8", features = ["derive"] }
 globset = { version = "0.4.21", default-features = false }
 pulldown-cmark = { version = "0.13.6", default-features = false, features = [
   "html",

@@ -84,10 +84,7 @@ fn open_to_read(path: &Path) -> Result<Connection, Failure> {
         }
     }
     uri.push_str("?immutable=1");
-    Ok(Connection::open_with_flags(
-        uri,
-        flags | OpenFlags::SQLITE_OPEN_URI,
-    )?)
+    Connection::open_with_flags(uri, flags | OpenFlags::SQLITE_OPEN_URI).map_err(crate::db::sqlite)
 }
 
 /// A file's blobs, each by its fingerprint.

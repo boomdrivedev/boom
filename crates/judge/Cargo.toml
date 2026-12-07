@@ -10,8 +10,13 @@ publish = false
 [lib]
 crate-type = ["rlib", "cdylib"]
 
+# `clap` gives a claim's kind to boom's command line as an argument.
+[features]
+clap = ["dep:clap"]
+
 [dependencies]
 base64.workspace = true
+clap = { workspace = true, optional = true }
 globset.workspace = true
 jsonschema.workspace = true
 livestore-schema.workspace = true

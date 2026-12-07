@@ -170,7 +170,7 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
     }
     let made = store
         .sqlite_db_wrapper()
-        .with_conn(|conn| made_of(conn, &accepter));
+        .with_conn(|conn| made_of(&boom::db::Sqlite(conn), &accepter));
     store.shutdown(None).await;
     made
 }

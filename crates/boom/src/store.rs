@@ -29,6 +29,8 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_resident::store::{OpenError, OpenStore, Opening};
 
+pub use boom_judge::context::accepted_globs;
+
 use crate::binds;
 use crate::claim::{Kind, Origin, Proposal};
 use crate::db::{Db, Row as DbRow, Writes};
@@ -508,7 +510,7 @@ struct Leading(livestore_sync::Leader);
 impl Db for Leading {
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
         let db = self.0.db().lock().unwrap_or_else(PoisonError::into_inner);
-        db.state_conn().rows(sql, binds)
+        crate::db::Sqlite(db.state_conn()).rows(sql, binds)
     }
 }
 
@@ -939,10 +941,12 @@ impl Store {
         let leader = self.alone()?.leader()?;
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         let conn = db.eventlog_conn();
-        let mut statement = conn.prepare(
-            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
-             FROM eventlog WHERE seqNumClient = 0 ORDER BY seqNumGlobal, seqNumClient",
-        )?;
+        let mut statement = conn
+            .prepare(
+                "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+                 FROM eventlog WHERE seqNumClient = 0 ORDER BY seqNumGlobal, seqNumClient",
+            )
+            .map_err(crate::db::sqlite)?;
         let events = statement
             .query_map([], |row| {
                 Ok((
@@ -953,8 +957,10 @@ impl Store {
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
                 ))
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
+            })
+            .map_err(crate::db::sqlite)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(crate::db::sqlite)?;
         count_read(events.len());
         events
             .into_iter()
@@ -2184,24 +2190,6 @@ pub fn contexts_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>
         .map(|row| row.get(0))
         .transpose()?;
     contexts.as_deref().map_or(Ok(Vec::new()), from_json)
-}
-
-/// The globs of the accepted version of each context that name
-/// `repository`, as `(name, version, pattern)`, in the order of the
-/// contexts' names and then their globs.
-pub fn accepted_globs(
-    db: &dyn Db,
-    repository: &str,
-) -> Result<Vec<(String, String, String)>, Failure> {
-    db.rows(
-        "SELECT p.name, p.version, p.pattern FROM paths p \
-         JOIN claims c ON c.name = p.name AND c.term = p.term AND c.standing = p.version \
-         WHERE p.repository = ? ORDER BY p.name, p.position",
-        &binds![repository],
-    )?
-    .into_iter()
-    .map(|row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-    .collect()
 }
 
 /// The names of the contexts whose accepted version has a glob in

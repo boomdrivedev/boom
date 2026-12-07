@@ -59,10 +59,10 @@ in
     "site/dist/**"
     "site/.astro/**"
     "site/shots/**"
-    # boom's events, written by `weir schema gen` from schema/ in weir's
-    # own layout, which boom:test holds to what weir writes byte for byte;
-    # rustfmt would lay them out otherwise.
-    "crates/boom/src/events/**"
+    # boom's events, in its judge, written by `weir schema gen` from
+    # schema/ in weir's own layout, which boom:test holds to what weir
+    # writes byte for byte; rustfmt would lay them out otherwise.
+    "crates/judge/src/events/**"
     # The design models, in Allium: Allium has no formatter;
     # models:typecheck runs its checker over each model.
     "*.allium"

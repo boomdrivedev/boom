@@ -391,20 +391,20 @@ pub fn schema() -> Arc<Schema> {
 }
 
 /// A connection in memory holding the store's tables, empty.
-pub fn in_memory() -> Result<rusqlite::Connection, Failure> {
-    let conn = rusqlite::Connection::open_in_memory()?;
+pub fn in_memory() -> Result<db::Sqlite, Failure> {
+    let conn = rusqlite::Connection::open_in_memory().map_err(db::sqlite)?;
     for table in TABLES.iter() {
         for statement in table.ddl() {
-            conn.execute_batch(&statement)?;
+            conn.execute_batch(&statement).map_err(db::sqlite)?;
         }
     }
-    Ok(conn)
+    Ok(db::Sqlite(conn))
 }
 
 /// The tables that `events`, in order, make, replayed in memory by the
 /// same materializers the store runs, for `boom verify` to compare with
 /// the store's tables.
-pub fn replay(events: &[Logged]) -> Result<rusqlite::Connection, Failure> {
+pub fn replay(events: &[Logged]) -> Result<db::Sqlite, Failure> {
     let conn = in_memory()?;
     for event in events {
         let writes = materialize(event, &conn)?;

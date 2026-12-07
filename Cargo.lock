@@ -245,6 +245,7 @@ name = "boom-judge"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "clap",
  "globset",
  "jsonschema 0.60.2",
  "livestore-schema",

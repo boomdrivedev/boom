@@ -10,10 +10,11 @@ name = "boom"
 path = "src/main.rs"
 
 [dependencies]
-clap = { version = "4.6.8", features = ["derive"] }
+clap.workspace = true
 # boom's judge, its reading of entries, its signature check, the store's
-# tables and the materializer, which build as WebAssembly too.
-boom-judge = { path = "../judge" }
+# tables and the materializer, which build as WebAssembly too; a claim's
+# kind is an argument of boom's command line.
+boom-judge = { path = "../judge", features = ["clap"] }
 globset.workspace = true
 pulldown-cmark.workspace = true
 # The search's table in memory, and the read of an old ledger file by
