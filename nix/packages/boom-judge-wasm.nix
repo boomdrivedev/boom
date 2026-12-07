@@ -1,0 +1,63 @@
+# boom's judge as a WebAssembly module and its bindings for a JavaScript
+# host, built by cargo from the flake's own tree with the Rust .prototools
+# pins, by the module's one recipe, crates/judge/build-wasm.sh, which the
+# module's test builds it with too, so the module that the cloud runs is
+# the one that boom's test replays
+# (booms-flake-gives-booms-webassembly-judge-as-a-package). Its version is
+# the one the flake reads from Cargo.toml's [workspace.package], boom's
+# (a-build-takes-its-version-from-its-tree).
+{
+  lib,
+  stdenv,
+  makeRustPlatform,
+  jq,
+  wasm-bindgen-cli_0_2_127,
+  rust,
+  src,
+  lockFile,
+  version,
+}:
+let
+  platform = makeRustPlatform {
+    cargo = rust;
+    rustc = rust;
+  };
+in
+stdenv.mkDerivation {
+  pname = "boom-judge-wasm";
+  inherit version src;
+  # Cargo.lock's crates, each git package by its hash (cargo-hashes.nix),
+  # vendored so that cargo builds offline.
+  cargoDeps = platform.importCargoLock {
+    inherit lockFile;
+    outputHashes = import ./cargo-hashes.nix;
+  };
+  nativeBuildInputs = [
+    rust
+    platform.cargoSetupHook
+    jq
+    # The wasm-bindgen CLI at the release that boom-judge pins the crate
+    # wasm-bindgen to, `=0.2.127`, which nix:test holds to Cargo.lock
+    # (tools-at-their-pinned-versions).
+    wasm-bindgen-cli_0_2_127
+  ];
+  buildPhase = ''
+    runHook preBuild
+    sh crates/judge/build-wasm.sh module
+    runHook postBuild
+  '';
+  installPhase = ''
+    runHook preInstall
+    cp -R module "$out"
+    runHook postInstall
+  '';
+  # The tests run in the devenv shell, through moon.
+  doCheck = false;
+  # The wasm-bindgen CLI that it builds with, whose version nix:test reads.
+  passthru.wasmBindgen = wasm-bindgen-cli_0_2_127;
+  meta = {
+    description = "boom's judge as a WebAssembly module, with its bindings for a JavaScript host";
+    homepage = "https://github.com/boomdrivedev/boom";
+    license = lib.licenses.mit;
+  };
+}

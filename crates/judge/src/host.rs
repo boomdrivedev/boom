@@ -1,0 +1,241 @@
+//! The judge for a host that speaks JSON text, as a JavaScript host
+//! does: an event as the log holds it, read from its JSON; the store's
+//! tables, the statements of an event, a table's rows and the batches
+//! that wait on a person, each given as JSON; and the reads of the tables through a function of the host's,
+//! which takes a statement's SQL and its binds as JSON and gives its rows
+//! as JSON (booms-webassembly-judge-speaks-json-text-to-a-javascript-host).
+//! It builds on every target, and the WebAssembly module exports it.
+
+use serde_json::{json, Map, Value};
+
+use crate::batch::{self, Batch};
+use crate::db::{Db, Row, SqlStatement, SqlValue};
+use crate::ledger::{self, Logged, TABLES};
+use crate::Failure;
+
+/// The fields of an event as the log holds it, in the order a refusal
+/// looks for them.
+const FIELDS: [&str; 6] = ["number", "parent", "name", "client", "session", "args"];
+
+/// The event that `text` gives, as the log holds it. Refused, saying
+/// why, where the text is not JSON, is not an object, lacks one of its
+/// fields or holds a field of the wrong form.
+pub fn event(text: &str) -> Result<Logged, String> {
+    let value: Value =
+        serde_json::from_str(text).map_err(|error| format!("the event is not JSON: {error}"))?;
+    let Value::Object(fields) = &value else {
+        return Err(format!("the event is not a JSON object: {value}"));
+    };
+    if let Some(missing) = FIELDS.iter().find(|field| !fields.contains_key(**field)) {
+        return Err(format!("the event has no {missing}"));
+    }
+    serde_json::from_value(value)
+        .map_err(|error| format!("the event is not as the log holds it: {error}"))
+}
+
+/// The reads of the tables through the host's function: it takes a
+/// statement's SQL and its binds, a JSON array, and gives the statement's
+/// rows, a JSON array of rows, each an array of its columns' values, or
+/// why it could not.
+pub struct Reads<F>(pub F);
+
+impl<F: Fn(&str, &str) -> Result<String, String>> Db for Reads<F> {
+    fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
+        let binds = serde_json::to_string(binds)
+            .map_err(|error| Failure::not_run(format!("a bind is not JSON: {error}")))?;
+        let rows = (self.0)(sql, &binds).map_err(|why| {
+            Failure::not_run(format!("the host could not read the tables: {why}"))
+        })?;
+        let rows: Vec<Vec<Value>> = serde_json::from_str(&rows).map_err(|error| {
+            Failure::not_run(format!(
+                "the host gave rows that are not a JSON array of rows: {error}"
+            ))
+        })?;
+        Ok(rows.into_iter().map(Row).collect())
+    }
+}
+
+/// The store's tables, a JSON array: each table's `name`, its `columns`,
+/// each with its `name`, its `type` and whether it is `nullable`, its
+/// `primaryKey`, the names of its key's columns, and the statements that
+/// `create` it and its indexes.
+pub fn tables() -> String {
+    Value::Array(
+        TABLES
+            .iter()
+            .map(|table| {
+                json!({
+                    "name": table.name,
+                    "columns": table
+                        .columns
+                        .iter()
+                        .map(|column| json!({
+                            "name": column.name,
+                            "type": column.ty.as_sql(),
+                            "nullable": column.nullable,
+                        }))
+                        .collect::<Vec<_>>(),
+                    "primaryKey": table
+                        .columns
+                        .iter()
+                        .filter(|column| column.primary_key)
+                        .map(|column| column.name.as_str())
+                        .collect::<Vec<_>>(),
+                    "create": table.ddl(),
+                })
+            })
+            .collect(),
+    )
+    .to_string()
+}
+
+/// `statements` as a JSON array, each its `sql` and its `bindValues`.
+pub fn statements(statements: &[SqlStatement]) -> String {
+    Value::Array(
+        statements
+            .iter()
+            .map(|statement| json!({ "sql": statement.sql, "bindValues": statement.binds }))
+            .collect(),
+    )
+    .to_string()
+}
+
+/// The statements that materialize the event that `event` gives, read
+/// against `db`, the tables before it, as JSON. Refused where the text is
+/// no event; an event whose entry boom refuses counts for nothing, and
+/// gives the statements of its judgment.
+pub fn materialize(event: &str, db: &dyn Db) -> Result<String, Failure> {
+    let event = self::event(event).map_err(Failure::Refused)?;
+    Ok(statements(&ledger::materialize(&event, db)?))
+}
+
+/// Each row of the table `table` read through `db`, in the order of
+/// [`ledger::rows_of`], as a JSON array of objects of their columns.
+pub fn rows(table: &str, db: &dyn Db) -> Result<String, Failure> {
+    let rows = ledger::rows_of(db, table)?;
+    let columns: Vec<&str> = TABLES
+        .iter()
+        .find(|known| known.name == table)
+        .map(|known| {
+            known
+                .columns
+                .iter()
+                .map(|column| column.name.as_str())
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(Value::Array(
+        rows.into_iter()
+            .map(|row| {
+                let Value::Array(values) = row else {
+                    return row;
+                };
+                Value::Object(
+                    columns
+                        .iter()
+                        .map(|column| (*column).to_owned())
+                        .zip(values)
+                        .collect::<Map<String, Value>>(),
+                )
+            })
+            .collect(),
+    )
+    .to_string())
+}
+
+/// Each batch that waits on a person, read through `db`, the oldest
+/// first, each judged as the accept of the person `accepter`, and of no
+/// person where `accepter` is empty, as a JSON array of each batch's
+/// [`Batch::json`], the form of an example's `waiting`
+/// (booms-judge-crate-computes-the-batches-that-wait-on-a-person).
+pub fn waiting(accepter: &str, db: &dyn Db) -> Result<String, Failure> {
+    let accepter = Some(accepter).filter(|accepter| !accepter.is_empty());
+    let waiting = batch::waiting(db, accepter)?;
+    Ok(Value::Array(waiting.batches.iter().map(Batch::json).collect()).to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A read through the host's function gives its rows, and a read that
+    /// fails, or gives rows that are not JSON, could not run, carrying the
+    /// host's words.
+    #[test]
+    fn the_hosts_function_reads_the_tables() {
+        let reads = Reads(|sql: &str, binds: &str| {
+            assert_eq!(sql, "SELECT ?");
+            assert_eq!(binds, r#"["ada",1,null]"#);
+            Ok(r#"[["ada",1]]"#.to_owned())
+        });
+        let rows = reads
+            .rows(
+                "SELECT ?",
+                &[
+                    SqlValue::Text("ada".to_owned()),
+                    SqlValue::Integer(1),
+                    SqlValue::Null,
+                ],
+            )
+            .unwrap();
+        assert_eq!(rows, vec![Row(vec![json!("ada"), json!(1)])]);
+        let failing = Reads(|_: &str, _: &str| Err("no such table".to_owned()));
+        assert!(matches!(
+            failing.rows("SELECT 1", &[]),
+            Err(Failure::NotRun(why)) if why.contains("no such table")
+        ));
+        let garbled = Reads(|_: &str, _: &str| Ok("rows".to_owned()));
+        assert!(matches!(
+            garbled.rows("SELECT 1", &[]),
+            Err(Failure::NotRun(_))
+        ));
+    }
+
+    /// The tables as JSON name each table of the store with its key and
+    /// the statements that create it.
+    #[test]
+    fn the_tables_as_json() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        let claims = tables
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|table| table["name"] == "claims")
+            .unwrap();
+        assert_eq!(claims["primaryKey"], json!(["name", "term"]));
+        assert_eq!(
+            claims["columns"][3],
+            json!({ "name": "standing", "type": "text", "nullable": true })
+        );
+        assert!(claims["create"][0]
+            .as_str()
+            .unwrap()
+            .starts_with("create table if not exists \"claims\""));
+        assert_eq!(tables.as_array().unwrap().len(), TABLES.len());
+    }
+
+    /// The statements as JSON, each its SQL and its binds.
+    #[test]
+    fn the_statements_as_json() {
+        let written = statements(&[SqlStatement::new(
+            "INSERT INTO judgments (seq, counted, reason) VALUES (?, ?, ?)",
+            vec![SqlValue::Integer(1), SqlValue::Integer(1), SqlValue::Null],
+        )]);
+        assert_eq!(
+            serde_json::from_str::<Value>(&written).unwrap(),
+            json!([{
+                "sql": "INSERT INTO judgments (seq, counted, reason) VALUES (?, ?, ?)",
+                "bindValues": [1, 1, null],
+            }])
+        );
+    }
+
+    /// Tables with no proposed version give no batch that waits, for a
+    /// person or for no person.
+    #[test]
+    fn no_batch_waits_where_no_version_is_proposed() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        assert_eq!(waiting("", &empty).unwrap(), "[]");
+        assert_eq!(waiting("ada", &empty).unwrap(), "[]");
+    }
+}

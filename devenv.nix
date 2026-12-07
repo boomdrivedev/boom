@@ -266,6 +266,11 @@ in
     jq
     # The flake's lint (nix/moon.yml).
     statix
+    # The bindings of boom's judge as a WebAssembly module
+    # (crates/judge/test-wasm.sh): the release of the crate wasm-bindgen
+    # that crates/judge/Cargo.toml pins with `=0.2.127`, which
+    # root:toolchain holds to the version Cargo.lock locks.
+    pkgs.wasm-bindgen-cli_0_2_127
   ];
 
   # The flake's checks (nix/check.sh): the pinned nix by its path, and the

@@ -1,5 +1,5 @@
-# nix:typecheck: everything the flake gives evaluates, each system's boom
-# and boom-claude-plugin to a derivation, and each module in a system of its
+# nix:typecheck: everything the flake gives evaluates, each system's boom,
+# boom-claude-plugin and boom-judge-wasm to a derivation, and each module in a system of its
 # platform
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
 t:

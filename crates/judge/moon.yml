@@ -1,0 +1,44 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# boom's judge, which boom takes and which builds as WebAssembly too.
+# Each check is one task, in the fast layer (one-task-per-check).
+language: 'rust'
+layer: 'library'
+
+tasks:
+  # The Rust by rustfmt, then the WebAssembly module's test by Biome, with
+  # the settings /biome.json holds, which treefmt formats it by too
+  # (each-tracked-file-has-a-formatter).
+  format:
+    script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The machine's build, then the WebAssembly module's, then the module's
+  # test by Biome, then the crate's dependencies, which take no SQLite, no
+  # runtime and no network (check-dependencies.sh).
+  lint:
+    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The machine's build, then the WebAssembly module's.
+  typecheck:
+    script: 'cargo check -p boom-judge --all-targets --all-features && cargo check -p boom-judge --target wasm32-unknown-unknown'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The crate's tests, then the WebAssembly module built in release and
+  # held to the example ledgers in bun (test-wasm.sh). A script, so it
+  # takes no argument after `--` and always runs the whole suite.
+  test:
+    script: 'cargo test -p boom-judge && sh crates/judge/test-wasm.sh'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # No layer, never cached and never run in CI: it runs the tests named
+  # after `--`, as `moon run judge:test-files -- judge::`, for a place at
+  # work, and is no check.
+  test-files:
+    command: 'cargo test -p boom-judge'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}

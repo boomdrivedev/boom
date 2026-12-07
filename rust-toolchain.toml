@@ -4,8 +4,10 @@
 # pinned toolchain lacks is not installed, or is found further along PATH
 # in rustup's default toolchain, at whatever version that host has
 # (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
-# to .prototools.
+# to .prototools. The target wasm32-unknown-unknown builds boom's judge as
+# a WebAssembly module (booms-judge-is-one-crate-that-the-page-runs-as-webassembly).
 [toolchain]
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
 profile = "minimal"

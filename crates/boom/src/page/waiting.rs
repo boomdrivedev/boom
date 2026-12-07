@@ -125,7 +125,7 @@ fn batch_html(
         escape(&batch.counts())
     );
     html.push_str(&versions_html(conn, batch, base)?);
-    match batch.command(&context.signing) {
+    match batch::command(batch, &context.signing) {
         Some(command) => {
             let _ = writeln!(
                 html,
