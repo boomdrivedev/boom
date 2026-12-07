@@ -26,4 +26,4 @@ verify stage runs the checks of the projects that the change touches.
 
 ## 4. The pages
 
-- [ ] 4.1 `README.md`, in "boom host, boom's resident" and "Files lie beside the store", and `CLAUDE.md`, in its paragraph on `boom host`, say in Plain that on a machine attached to the cloud, boom host fetches each file that its store lists and the machine lacks, and keeps it only once its bytes match its size and fingerprint. The words hold no old word of an accepted term: `devenv shell -- moon run root:terms`
+- [x] 4.1 `README.md`, in "boom host, boom's resident" and "Files lie beside the store", and `CLAUDE.md`, in its paragraph on `boom host`, say in Plain that on a machine attached to the cloud, boom host fetches each file that its store lists and the machine lacks, and keeps it only once its bytes match its size and fingerprint. The words hold no old word of an accepted term: `devenv shell -- moon run root:terms`
