@@ -20,6 +20,7 @@ pub mod entry;
 #[rustfmt::skip]
 pub mod events;
 pub mod host;
+pub mod html;
 pub mod judge;
 pub mod ledger;
 pub mod narrative;

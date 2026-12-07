@@ -1,5 +1,6 @@
 //! A narrative's body: its paragraphs, each with its number, kind and
-//! fingerprint, and the name of a note on one of them.
+//! fingerprint, the address of an image that the store keeps, and the
+//! name of a note on one of them.
 //!
 //! Boom reads a body as CommonMark with tables. A paragraph is one block
 //! at the top of the body, a heading, a paragraph of text, a code block,
@@ -64,6 +65,21 @@ impl Paragraph {
             !before.is_some_and(part) && !after.is_some_and(part)
         })
     }
+}
+
+/// The scheme of the address of an image that the store keeps, before
+/// the SHA-256 of its bytes: `blob:sha256-<hex>`.
+pub const BLOB: &str = "blob:sha256-";
+
+/// The fingerprint that `address` names where it is `blob:sha256-<hex>`,
+/// with `<hex>` 64 lowercase hexadecimal characters.
+pub fn blob_of(address: &str) -> Option<&str> {
+    let hex = address.strip_prefix(BLOB)?;
+    let fingerprint = hex.len() == 64
+        && hex
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c));
+    fingerprint.then_some(hex)
 }
 
 /// The paragraphs of `body`, numbered from 1.
