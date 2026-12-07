@@ -334,12 +334,12 @@ impl Alone {
             ));
             match opened {
                 Ok(open) => {
-                    return Ok(Way::Alone(Alone {
+                    return Ok(Way::Alone(Box::new(Alone {
                         runtime,
                         tasks,
                         stop,
                         open: Some(open),
-                    }))
+                    })))
                 }
                 Err(OpenError::Held(_)) if Instant::now() < until => {
                     if let Some(client) = crate::host::Client::connect(&location.folder) {
@@ -420,7 +420,7 @@ thread_local! {
 
 /// How a command reaches its store: alone, or through `boom host`.
 enum Way {
-    Alone(Alone),
+    Alone(Box<Alone>),
     Host(crate::host::Client),
 }
 
@@ -472,7 +472,7 @@ fn alone(location: &Location) -> Result<Access, Failure> {
     match Alone::open(location)? {
         Way::Host(client) => Ok(hosted(client, location)),
         Way::Alone(alone) => {
-            let alone = std::rc::Rc::new(alone);
+            let alone = std::rc::Rc::<Alone>::from(alone);
             HELD.with(|held| {
                 let mut held = held.borrow_mut();
                 held.retain(|_, kept| kept.strong_count() > 0);
