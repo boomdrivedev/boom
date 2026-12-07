@@ -8,41 +8,63 @@
 //! cloud on 127.0.0.1 and runs on tokio's real clock, each wait of the
 //! fetches set to a few seconds.
 
+use std::path::Path;
 use std::time::Duration;
 
 use boom::host::{self, Committed, Host};
 use serde_json::json;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 
 use super::cloud::Cloud;
 use super::sends::{file, listing, runtime, served, soon, Machine, BRIEF};
 
-/// The files that the machine keeps beside the store of `drive`.
-fn files_of(machine: &Machine, drive: &str) -> boom::files::Files {
-    boom::files::Files::at(&boom::store::Location::new(&machine.folder(), drive).store())
+/// The files kept beside the store of `drive` in the folder of boom's
+/// stores `folder`.
+fn files_at(folder: &Path, drive: &str) -> boom::files::Files {
+    boom::files::Files::at(&boom::store::Location::new(folder, drive).store())
 }
 
-/// Whether the machine keeps `bytes` beside the store of `drive`.
-fn kept(machine: &Machine, drive: &str, bytes: &[u8]) -> bool {
-    files_of(machine, drive)
+/// The files that the machine keeps beside the store of `drive`.
+fn files_of(machine: &Machine, drive: &str) -> boom::files::Files {
+    files_at(&machine.folder(), drive)
+}
+
+/// Whether `bytes` are kept beside the store of `drive` in `folder`.
+fn kept_at(folder: &Path, drive: &str, bytes: &[u8]) -> bool {
+    files_at(folder, drive)
         .bytes(&boom::sha256_hex(bytes))
         .unwrap()
         .is_some_and(|kept| kept == bytes)
 }
 
-/// Makes the store of `drive` hold, after its event `base`, an event that
-/// lists `files` and that the machine pulled from another: a `boom host`
-/// of the machine with no cloud commits it with each file kept, and each
-/// is then taken out of `files.sqlite`.
-async fn pulled(machine: &Machine, drive: &str, base: u64, name: &str, files: &[Vec<u8>]) {
-    machine.keep(drive, files);
-    let mut alone = Host::new(&machine.folder(), None, &machine.tasks, &machine.stop);
+/// Whether the machine keeps `bytes` beside the store of `drive`.
+fn kept(machine: &Machine, drive: &str, bytes: &[u8]) -> bool {
+    kept_at(&machine.folder(), drive, bytes)
+}
+
+/// Makes the store of `drive` in `folder` hold, after its event `base`, an
+/// event that lists `files` and that the machine pulled from another: a
+/// `boom host` with no cloud, on `tasks` under `stop`, commits it with
+/// each file kept, and each is then taken out of `files.sqlite`.
+async fn pulled_into(
+    folder: &Path,
+    (tasks, stop): (&TaskTracker, &CancellationToken),
+    drive: &str,
+    base: u64,
+    name: &str,
+    files: &[Vec<u8>],
+) {
+    let beside = files_at(folder, drive);
+    beside.keep(files.iter().map(Vec::as_slice)).unwrap();
+    let mut alone = Host::new(folder, None, tasks, stop);
     let committed = alone
         .commit(drive, base, vec![listing(name, files)])
         .await
         .unwrap();
     assert_eq!(committed, Committed::Committed(base + 1));
     alone.shut().await;
-    let conn = rusqlite::Connection::open(files_of(machine, drive).path()).unwrap();
+    let conn = rusqlite::Connection::open(beside.path()).unwrap();
     for bytes in files {
         conn.execute(
             "DELETE FROM files WHERE fingerprint = ?1",
@@ -50,7 +72,20 @@ async fn pulled(machine: &Machine, drive: &str, base: u64, name: &str, files: &[
         )
         .unwrap();
     }
-    assert!(files.iter().all(|bytes| !kept(machine, drive, bytes)));
+    assert!(files.iter().all(|bytes| !kept_at(folder, drive, bytes)));
+}
+
+/// [`pulled_into`] the machine's folder, on its tasks.
+async fn pulled(machine: &Machine, drive: &str, base: u64, name: &str, files: &[Vec<u8>]) {
+    pulled_into(
+        &machine.folder(),
+        (&machine.tasks, &machine.stop),
+        drive,
+        base,
+        name,
+        files,
+    )
+    .await;
 }
 
 /// Commits, through the `boom host` that answers on the machine's socket,
@@ -464,5 +499,80 @@ mod waits {
             serving.await.unwrap().unwrap();
             machine.end().await;
         });
+    }
+}
+
+/// A fetch runs apart from the commands that ask boom host.
+mod apart {
+    use std::time::Instant;
+
+    use super::super::support::Place;
+    use super::*;
+    use crate::tests::cloud;
+
+    /// Where a fetch of the drive `d-1` waits on a download's URL that
+    /// never answers, `boom query --drive d-1 --repository shop` answers
+    /// while the fetch still waits, and so does a commit through boom host.
+    #[test]
+    fn a_read_while_a_fetch_waits() {
+        let place = Place::new();
+        let cloud = Cloud::start();
+        let accounts = place
+            .env
+            .xdg_config_home
+            .clone()
+            .unwrap()
+            .join("flume/accounts");
+        cloud.attach(&accounts, "acc-1", &["d-1"]);
+        let image = file(1);
+        cloud.object(&boom::sha256_hex(&image), &image);
+        cloud.gets_unanswered();
+        runtime().block_on(async {
+            let (tasks, stop) = (TaskTracker::new(), CancellationToken::new());
+            pulled_into(
+                &place.store,
+                (&tasks, &stop),
+                "d-1",
+                0,
+                "a-claim",
+                std::slice::from_ref(&image),
+            )
+            .await;
+            stop.cancel();
+            tasks.close();
+            tasks.wait().await;
+        });
+        let (folder, attached) = (place.store.clone(), cloud::accounts(&accounts));
+        let serving =
+            std::thread::spawn(move || host::run_with_waits(&folder, Some(attached), BRIEF));
+        host::answers(&place.store).unwrap();
+        let mut client = host::Client::connect(&place.store).expect("boom host answers");
+        // The read opens the store, and the next look starts its fetch.
+        client.read("d-1", "SELECT 1", &[]).unwrap();
+        let until = Instant::now() + Duration::from_secs(10);
+        while cloud.gets().is_empty() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(cloud.gets().len(), 1, "the fetch waits on its get");
+
+        let began = Instant::now();
+        let query = place.run(&["query", "--drive", "d-1", "--repository", "shop"]);
+        let took = began.elapsed();
+        assert_eq!(query.code, 0, "{query:?}");
+        assert!(took < Duration::from_secs(5), "the query took {took:?}");
+
+        let began = Instant::now();
+        let (name, args) = listing("another-claim", &[]);
+        let committed = client
+            .commit_raw("d-1", 1, vec![json!({"name": name, "args": args})])
+            .unwrap();
+        let took = began.elapsed();
+        assert_eq!(committed, Committed::Committed(2));
+        assert!(took < Duration::from_secs(5), "the commit took {took:?}");
+
+        assert_eq!(cloud.gets().len(), 1, "the fetch still waits");
+        assert!(!kept_at(&place.store, "d-1", &image));
+        client.end(&place.store);
+        serving.join().unwrap().unwrap();
     }
 }
