@@ -344,3 +344,151 @@ mod at_a_commit {
         assert!(cloud.puts().is_empty());
     }
 }
+
+/// A commit whose sends fail goes on.
+mod a_failed_send {
+    use boom::store::Starter;
+
+    use super::super::images::svg;
+    use super::super::support::{path_arg, Place};
+    use super::*;
+    use crate::tests::cloud::Uploads;
+
+    /// An origin of this machine that refuses every connection.
+    const REFUSING: &str = "http://127.0.0.1:9";
+
+    /// Starts `boom host` on a thread of the test, with its keys in
+    /// memory and the waits of [`BRIEF`].
+    fn start_briefly(folder: &Path, accounts: Option<&Path>) -> Result<(), boom::Failure> {
+        let (at, accounts) = (folder.to_path_buf(), accounts.map(cloud::accounts));
+        std::thread::spawn(move || host::run_with_waits(&at, accounts, BRIEF));
+        host::answers(folder)
+    }
+
+    /// `boom propose --drive d-1` of a narrative with an image, where the
+    /// cloud refuses every connection, exits 0, and the store holds the
+    /// proposal, which waits to sync.
+    #[test]
+    fn a_cloud_that_refuses_every_connection() {
+        let mut place = Place::new();
+        let accounts = place
+            .env
+            .xdg_config_home
+            .clone()
+            .unwrap()
+            .join("flume/accounts");
+        cloud::attach_at(&accounts, "acc-1", REFUSING, &["d-1"]);
+        place.env.start_host = Starter(start_briefly);
+        let ada = place.key("ada", 1);
+        let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+        assert_eq!(init.code, 0, "{init:?}");
+        let folder = place.dir.path().join("narrative");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("parts.svg"), svg("the parts")).unwrap();
+        std::fs::write(
+            folder.join("narrative.md"),
+            "# The parts\n\n![The parts](parts.svg)\n",
+        )
+        .unwrap();
+        let body = path_arg(&folder.join("narrative.md"));
+        let proposed = place.run(&[
+            "propose",
+            "narrative",
+            "boom-end-to-end",
+            "Boom, end to end",
+            "--body",
+            &body,
+            "--provenance",
+            "run-1",
+            "--drive",
+            "d-1",
+        ]);
+        assert_eq!(proposed.code, 0, "{proposed:?}");
+        let mut client = host::Client::connect(&place.store).expect("boom host runs");
+        let (rows, fixed) = client
+            .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
+            .unwrap();
+        let acts: Vec<String> = rows.into_iter().map(|row| row.get(0).unwrap()).collect();
+        assert_eq!(acts, ["registered", "proposed"]);
+        assert!(fixed < 2, "the proposal waits to sync: {fixed}");
+        client.end(&place.store);
+    }
+
+    /// Where the cloud never answers the ask for uploads, the commit goes
+    /// on once the bound has passed, and answers.
+    #[test]
+    fn a_cloud_that_does_not_answer() {
+        let cloud = Cloud::start();
+        cloud.uploads(Uploads::Silent);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        machine.keep("d-1", std::slice::from_ref(&listed));
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            host.store("d-1").await.unwrap();
+            let began = std::time::Instant::now();
+            let committed = host
+                .commit(
+                    "d-1",
+                    0,
+                    vec![listing("a-claim", std::slice::from_ref(&listed))],
+                )
+                .await
+                .unwrap();
+            let took = began.elapsed();
+            assert_eq!(committed, Committed::Committed(1));
+            assert!(took >= BRIEF.bound, "it committed after {took:?}");
+            assert!(
+                took < BRIEF.bound + Duration::from_secs(5),
+                "it committed after {took:?}"
+            );
+            assert_eq!(cloud.upload_asks().len(), 1);
+            assert!(cloud.puts().is_empty());
+            host.shut().await;
+            machine.end().await;
+        });
+    }
+
+    /// A commit less than the wait between sends after a failed send
+    /// makes no call to the cloud before it commits.
+    #[test]
+    fn a_commit_soon_after_a_failed_send() {
+        let cloud = Cloud::start();
+        cloud.uploads(Uploads::Failed);
+        let machine = Machine::attached_to(&cloud);
+        let (first, second) = (file(1), file(2));
+        machine.keep("d-1", &[first.clone(), second.clone()]);
+        runtime().block_on(async {
+            let mut host = machine.host(Waits {
+                between: Duration::from_secs(60),
+                ..BRIEF
+            });
+            host.commit("d-1", 0, vec![listing("a-claim", &[first])])
+                .await
+                .unwrap();
+            assert_eq!(cloud.upload_asks().len(), 1, "the first send asked");
+            cloud.uploads(Uploads::Answered);
+            let committed = host
+                .commit("d-1", 1, vec![listing("another-claim", &[second])])
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(2));
+            // The sends hold their token, so a send would ask for uploads
+            // first.
+            assert_eq!(cloud.upload_asks().len(), 1, "the second commit asked");
+            assert!(cloud.puts().is_empty());
+            host.shut().await;
+            machine.end().await;
+        });
+    }
+
+    /// `Host::new` bounds a commit's sends at 15 seconds, and waits a
+    /// minute after a failed send.
+    #[test]
+    fn boom_host_bounds_its_sends_at_15_seconds_and_waits_a_minute() {
+        let machine = Machine::attached_to(&Cloud::start());
+        let host = Host::new(&machine.folder(), None, &machine.tasks, &machine.stop);
+        assert_eq!(host.waits().bound, Duration::from_secs(15));
+        assert_eq!(host.waits().between, Duration::from_secs(60));
+    }
+}

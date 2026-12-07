@@ -22,9 +22,13 @@
 //! upload of each file that boom host has not sent since it started,
 //! [`FILES_PER_ASK`] at a time, puts each file that the cloud does not
 //! hold with the bytes that `files.sqlite` keeps, and stops at the first
-//! failure. A commit goes on where its files cannot be sent: the object
-//! then refuses the event's push, the event waits on this copy, and a
-//! later send lets it through (a-refused-push-waits-on-its-copy-and-is-shown).
+//! failure. A commit's sends run within [`SEND_BOUND`], and a commit
+//! within [`SEND_AGAIN_AFTER`] of a failed send of its drive sends
+//! nothing, so a machine that cannot reach the cloud pays for one failed
+//! connection a minute. A commit goes on where its files cannot be sent:
+//! the object then refuses the event's push, the event waits on this
+//! copy, and a later send lets it through
+//! (a-refused-push-waits-on-its-copy-and-is-shown).
 //!
 //! boom writes the socket, its start and its end here, until
 //! `weir-resident` gives a resident's socket, as flume and sluice will
@@ -384,8 +388,18 @@ impl Host {
             .collect::<Result<Vec<_>, Failure>>()?;
         if let Some(sender) = self.senders.get(drive).cloned() {
             let unsent = sender.unsent(&listed);
-            if !unsent.is_empty() {
-                let _ = sender.send(&unsent, &Halt::default()).await;
+            if !unsent.is_empty() && sender.may_send(&self.waits) {
+                let bound = self.waits.bound;
+                let sent = tokio::time::timeout(bound, sender.send(&unsent, &Halt::default()))
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(weir_bounded::stopped(
+                            "the sends of a commit",
+                            "the cloud",
+                            bound,
+                        ))
+                    });
+                sender.ended(&sent);
             }
         }
         self.store(drive)
@@ -436,6 +450,8 @@ struct Kept {
     token: Option<SyncToken>,
     /// Each file that the cloud answered as held or took from a put.
     sent: HashSet<String>,
+    /// When the drive's last send failed, where it failed.
+    failed: Option<tokio::time::Instant>,
 }
 
 impl Sender {
@@ -450,6 +466,21 @@ impl Sender {
 
     fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the drive's sends may ask the cloud now: not within
+    /// `waits.between` of the last failed send.
+    fn may_send(&self, waits: &Waits) -> bool {
+        !self
+            .kept()
+            .failed
+            .is_some_and(|failed| failed.elapsed() < waits.between)
+    }
+
+    /// Records how a send of the drive ended: the time of a failure, and
+    /// none after a send that sent each of its files.
+    fn ended(&self, sent: &Result<(), String>) {
+        self.kept().failed = sent.as_ref().err().map(|_| tokio::time::Instant::now());
     }
 
     /// The files of `listed`, by their fingerprints, that the cloud has
@@ -727,6 +758,15 @@ async fn answer(host: &tokio::sync::Mutex<Host>, line: &str) -> (Value, bool) {
 /// it ends, attached through `accounts`. Not run where another `boom host`
 /// runs for the folder.
 pub fn run(folder: &Path, accounts: Option<Accounts>) -> Result<(), Failure> {
+    run_with_waits(folder, accounts, Waits::default())
+}
+
+/// `boom host` as [`run`] runs it, its sends waiting `waits`.
+pub fn run_with_waits(
+    folder: &Path,
+    accounts: Option<Accounts>,
+    waits: Waits,
+) -> Result<(), Failure> {
     let lock = lock(folder)?;
     let runtime = weir_resident::tasks::runtime(64)
         .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
@@ -739,7 +779,8 @@ pub fn run(folder: &Path, accounts: Option<Accounts>) -> Result<(), Failure> {
             stopping.cancel();
         });
         let listener = bind(folder)?;
-        let host = Host::new(folder, accounts, &tasks, &stop);
+        let mut host = Host::new(folder, accounts, &tasks, &stop);
+        host.set_waits(waits);
         let served = serve(host, listener, IDLE, stop.clone()).await;
         stop.cancel();
         tasks.close();
