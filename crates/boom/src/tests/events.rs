@@ -1293,3 +1293,150 @@ fn each_events_example() {
     }
     assert!(held >= 10);
 }
+
+/// The signed part of an agent's withdrawal of `versions`, as another
+/// program writes it, one JSON object.
+fn withdrawal(versions: &[(&str, &str)]) -> Value {
+    serde_json::json!({
+        "format": "boom-entry/1",
+        "act": "withdrawn",
+        "at": 1_763_424_700,
+        "rules": boom::judge::RULES,
+        "actor": { "agent": { "provenance": "run-1" } },
+        "versions": versions
+            .iter()
+            .map(|(name, version)| serde_json::json!({ "name": name, "version": version }))
+            .collect::<Vec<_>>(),
+        "reason": "A duplicate.",
+    })
+}
+
+/// Commits the event `name` whose signed part is `signed` as another
+/// program does, and gives the entry as `boom log --json` gives it.
+fn committed_by_another_program(place: &super::support::Place, name: &str, signed: &str) -> Value {
+    let mut event = boom::entry::Event::of(signed, None, &[]);
+    event.name = name.to_owned();
+    place.commit_by_hand(&[event]);
+    place.log().pop().unwrap()
+}
+
+/// ledger-events, "A field that the entry does not name": a `v1.Withdrawn`
+/// event whose signed part holds a field `colour`, committed by another
+/// program, counts for nothing, and its signed part fails
+/// `withdrawn_entry` at its root by `additionalProperties`.
+#[test]
+fn a_field_that_the_entry_does_not_name() {
+    let place = super::support::Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let mut signed = withdrawal(&[("money-has-currency", &version)]);
+    signed["colour"] = Value::String("blue".to_owned());
+    let signed = signed.to_string();
+    let logged = committed_by_another_program(&place, "v1.Withdrawn", &signed);
+    assert_eq!(logged["counted"], false, "{logged}");
+    assert_eq!(
+        boom::entry::held_to_definition("v1.Withdrawn", &signed),
+        Err(
+            "its signed part does not hold to withdrawn_entry: its root fails `additionalProperties`"
+                .to_owned()
+        )
+    );
+}
+
+/// ledger-events, "Each refusal of a signed part's form": one case for each
+/// kind of signed part that boom refuses for its form, each committed by
+/// another program; boom counts each entry for nothing, and each signed
+/// part fails its entry's definition at the places and by the keywords
+/// that the row gives. A withdrawal of the same versions in its own form,
+/// committed after them, counts.
+#[test]
+fn each_refusal_of_a_signed_parts_form() {
+    struct Case {
+        what: &'static str,
+        event: &'static str,
+        change: fn(&mut Value),
+        boom_says: &'static str,
+        definition_says: &'static str,
+    }
+    let cases = [
+        Case {
+            what: "a field that the act does not name",
+            event: "v1.Withdrawn",
+            change: |signed| signed["colour"] = Value::String("blue".to_owned()),
+            boom_says: "unknown field `colour`",
+            definition_says: "its root fails `additionalProperties`",
+        },
+        Case {
+            what: "a field that it lacks",
+            event: "v1.Withdrawn",
+            change: |signed| {
+                signed.as_object_mut().unwrap().remove("reason");
+            },
+            boom_says: "missing field `reason`",
+            definition_says: "its root fails `required`",
+        },
+        Case {
+            what: "a field of another type",
+            event: "v1.Withdrawn",
+            change: |signed| signed["at"] = Value::String("yesterday".to_owned()),
+            boom_says: "invalid type: string \"yesterday\"",
+            definition_says: "/at fails `type`",
+        },
+        Case {
+            what: "another format",
+            event: "v1.Withdrawn",
+            change: |signed| signed["format"] = Value::String("boom-entry/2".to_owned()),
+            boom_says: "its format is boom-entry/2",
+            definition_says: "/format fails `const`",
+        },
+        Case {
+            what: "an act that is not its event's",
+            event: "v1.Withdrawn",
+            change: |signed| signed["act"] = Value::String("rejected".to_owned()),
+            boom_says: "is not its act's",
+            definition_says: "/act fails `const`",
+        },
+    ];
+    let place = super::support::Place::new();
+    place.made();
+    let first = place.proposed("money-has-currency", "Every amount names its currency.");
+    let second = place.proposed("refund-within-payment", "A refund is part of its payment.");
+    let versions = [
+        ("money-has-currency", first.as_str()),
+        ("refund-within-payment", second.as_str()),
+    ];
+    let mut failures = Vec::new();
+    for case in &cases {
+        let mut signed = withdrawal(&versions);
+        (case.change)(&mut signed);
+        let signed = signed.to_string();
+        let logged = committed_by_another_program(&place, case.event, &signed);
+        let reason = logged["reason"].as_str().unwrap_or_default();
+        if logged["counted"] != false || !reason.contains(case.boom_says) {
+            failures.push(format!(
+                "{}: boom counts it {} for {reason:?}, not for {:?}",
+                case.what, logged["counted"], case.boom_says
+            ));
+        }
+        let refused = boom::entry::held_to_definition(case.event, &signed);
+        let definition = boom::entry::definition_of(case.event).unwrap();
+        let expected = Err(format!(
+            "its signed part does not hold to {definition}: {}",
+            case.definition_says
+        ));
+        if refused != expected {
+            failures.push(format!(
+                "{}: its definition says {refused:?}, not {expected:?}",
+                case.what
+            ));
+        }
+    }
+    let own = withdrawal(&versions).to_string();
+    assert_eq!(
+        boom::entry::held_to_definition("v1.Withdrawn", &own),
+        Ok(())
+    );
+    let logged = committed_by_another_program(&place, "v1.Withdrawn", &own);
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
