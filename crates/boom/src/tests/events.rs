@@ -827,3 +827,428 @@ fn an_event_that_breaks_a_pattern_counts_for_nothing() {
         "{reason}"
     );
 }
+
+/// A generator of values from a seed, SplitMix64, so a property test
+/// writes the same entries at each run.
+struct Seeded(u64);
+
+impl Seeded {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, n: u64) -> u64 {
+        self.next() % n
+    }
+
+    fn coin(&mut self) -> bool {
+        self.next() & 1 == 1
+    }
+
+    fn kebab(&mut self) -> String {
+        let words = 1 + self.below(3);
+        (0..words)
+            .map(|_| {
+                let length = 1 + self.below(6);
+                (0..length)
+                    .map(|_| {
+                        char::from(b"abcdefghijklmnopqrstuvwxyz0123456789"[self.below(36) as usize])
+                    })
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("-")
+    }
+
+    fn hex(&mut self, length: usize) -> String {
+        (0..length)
+            .map(|_| char::from(b"0123456789abcdef"[self.below(16) as usize]))
+            .collect()
+    }
+
+    fn words(&mut self) -> String {
+        let pool = [
+            "Every",
+            "amount",
+            "names",
+            "its",
+            "currency",
+            "é",
+            "\"quoted\"",
+            "a\\b",
+            "\u{1f4b0}",
+        ];
+        (0..1 + self.below(5))
+            .map(|_| pool[self.below(pool.len() as u64) as usize])
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    fn some<T>(&mut self, value: impl FnOnce(&mut Self) -> T) -> Option<T> {
+        self.coin().then(|| value(self))
+    }
+
+    fn list<T>(&mut self, mut value: impl FnMut(&mut Self) -> T) -> Vec<T> {
+        let length = self.below(3);
+        (0..length).map(|_| value(self)).collect()
+    }
+
+    fn named(&mut self) -> boom::entry::Named {
+        boom::entry::Named {
+            name: self.kebab(),
+            version: self.hex(12),
+        }
+    }
+
+    fn edge(&mut self) -> String {
+        format!("{}@{}", self.kebab(), self.hex(12))
+    }
+
+    fn actor(&mut self) -> boom::entry::Actor {
+        if self.coin() {
+            boom::entry::Actor::Person(self.kebab())
+        } else {
+            boom::entry::Actor::Agent {
+                provenance: self.words(),
+            }
+        }
+    }
+
+    fn origin(&mut self) -> boom::claim::Origin {
+        match self.below(3) {
+            0 => boom::claim::Origin::File {
+                name: format!("{}.md", self.kebab()),
+                fingerprint: self.hex(64),
+            },
+            1 => boom::claim::Origin::Git {
+                repository: self.kebab(),
+                commit: self.hex(40),
+                path: format!("docs/{}.md", self.kebab()),
+            },
+            _ => boom::claim::Origin::Elaboration {
+                repository: self.kebab(),
+                name: self.kebab(),
+            },
+        }
+    }
+
+    fn proposal(&mut self) -> boom::claim::Proposal {
+        use boom::claim::{Answer, History, HistoryStatus, Kind, Proposal, Supersession};
+        let kinds = [
+            Kind::Invariant,
+            Kind::Decision,
+            Kind::Assumption,
+            Kind::Term,
+            Kind::Context,
+            Kind::Narrative,
+            Kind::Outline,
+        ];
+        let statuses = [
+            HistoryStatus::Superseded,
+            HistoryStatus::Deprecated,
+            HistoryStatus::Rejected,
+        ];
+        Proposal {
+            name: self.kebab(),
+            kind: kinds[self.below(kinds.len() as u64) as usize],
+            version: self.hex(12),
+            base: self.some(|s| s.hex(12)),
+            statement: self.words(),
+            scenarios: self.list(Self::words),
+            body: self.some(|s| s.hex(64)),
+            images: self.list(|s| s.hex(64)),
+            replaces: self.list(Self::kebab),
+            paths: self.list(|s| format!("{}:src/**", s.kebab())),
+            history: self.some(|s| History {
+                status: statuses[s.below(3) as usize],
+                by: s.some(Self::kebab),
+            }),
+            source: self.list(Self::edge),
+            changes: self.list(Self::edge),
+            origin: self.list(Self::origin),
+            includes: self.list(Self::edge),
+            answers: self.list(|s| Answer {
+                note: s.hex(12),
+                words: s.words(),
+            }),
+            view: self.some(|_| "book".to_owned()),
+            narratives: self.list(Self::edge),
+            cause: self.some(Self::edge),
+            supersedes: self.some(|s| Supersession {
+                claim: s.edge(),
+                reason: s.some(Self::words),
+            }),
+        }
+    }
+
+    fn imported(&mut self) -> boom::entry::Imported {
+        boom::entry::Imported {
+            repository: self.kebab(),
+            from: format!("{}.md", self.kebab()),
+            form: if self.coin() {
+                boom::entry::Form::Madr
+            } else {
+                boom::entry::Form::Rules
+            },
+            legacy: self.some(|s| s.hex(4)),
+            status: self.some(Self::words),
+            date: self.some(|_| "2025-11-18".to_owned()),
+            deciders: self.list(Self::kebab),
+            section: self.some(Self::words),
+            drafted: self.coin(),
+        }
+    }
+
+    fn act(&mut self, which: u64) -> boom::entry::Act {
+        use boom::entry::{Act, Attach, Change, ChangeFile};
+        let versions = |s: &mut Self| -> Vec<boom::entry::Named> {
+            if s.coin() {
+                vec![s.named()]
+            } else {
+                (0..2 + s.below(3)).map(|_| s.named()).collect()
+            }
+        };
+        match which {
+            0 => Act::Registered {
+                person: self.kebab(),
+                key: format!("ssh-ed25519 AAAA{}", self.hex(20)),
+                owner: self.coin(),
+            },
+            1 => Act::Proposed {
+                claim: Box::new(self.proposal()),
+                imported: self.some(|s| Box::new(s.imported())),
+                attach: self.some(|s| Attach {
+                    repositories: s.list(Self::kebab),
+                    contexts: s.list(Self::edge),
+                }),
+            },
+            2 => Act::Accepted {
+                versions: versions(self),
+            },
+            3 => Act::Repository {
+                name: self.kebab(),
+                remote: format!("github.com/example/{}", self.kebab()),
+                session: self.coin(),
+            },
+            4 => Act::Rejected {
+                versions: versions(self),
+                reason: self.words(),
+            },
+            5 => Act::Withdrawn {
+                versions: (0..1 + self.below(3)).map(|_| self.named()).collect(),
+                reason: self.words(),
+            },
+            6 => Act::Noted {
+                name: self.kebab(),
+                version: self.hex(12),
+                paragraph: 1 + self.below(40),
+                fingerprint: self.hex(12),
+                words: self.words(),
+            },
+            7 => Act::Approved {
+                plan: self.hex(64),
+                links: self.list(|s| s.hex(64)),
+                outputs: self.list(|s| format!("git:{}@{}:plan.md", s.kebab(), s.hex(40))),
+                covers: self.list(Self::edge),
+            },
+            8 => Act::Recorded {
+                change: Box::new(Change {
+                    repository: self.kebab(),
+                    name: self.kebab(),
+                    version: self.hex(12),
+                    base: self.some(|s| s.hex(12)),
+                    approval: self.hex(64),
+                    unit: self.kebab(),
+                    bolt: self.kebab(),
+                    covers: self.list(Self::edge),
+                    files: self.list(|s| ChangeFile {
+                        path: format!("specs/{}/spec.md", s.kebab()),
+                        sha256: s.hex(64),
+                    }),
+                }),
+                origin: self.some(|s| format!("git:{}@{}:openspec", s.kebab(), s.hex(40))),
+            },
+            _ => {
+                let mut content = serde_json::Map::new();
+                for _ in 0..self.below(4) {
+                    let value = match self.below(5) {
+                        0 => Value::String(self.words()),
+                        1 => Value::from(self.below(1000)),
+                        2 => Value::Bool(self.coin()),
+                        3 => Value::Null,
+                        _ => serde_json::json!({ "nested": [self.words()] }),
+                    };
+                    content.insert(self.kebab(), value);
+                }
+                Act::Other {
+                    act: format!("{}.{}", self.kebab(), self.kebab()),
+                    links: self.list(|s| s.hex(64)),
+                    content: Value::Object(content).to_string(),
+                }
+            }
+        }
+    }
+
+    fn entry(&mut self, which: u64) -> boom::entry::Entry {
+        boom::entry::Entry {
+            at: self.next() >> 32,
+            rules: u32::try_from(self.below(u64::from(boom::judge::RULES) + 1)).unwrap(),
+            actor: self.actor(),
+            read: self.some(|s| boom::entry::Read {
+                read_up_to: boom::entry::ReadUpTo {
+                    number: s.below(10_000),
+                    head: s.hex(64),
+                },
+                signers_last_act: s.some(|s| s.hex(64)),
+            }),
+            act: self.act(which),
+        }
+    }
+}
+
+/// Each field of a signed part, written as `<act> <path>`, with whether
+/// it is written: each key of the object and of the objects within it,
+/// each key of a list's objects under the list's own path.
+fn fields(act: &str, path: &str, value: &Value, seen: &mut std::collections::BTreeSet<String>) {
+    match value {
+        Value::Object(object) => {
+            for (key, inner) in object {
+                let at = format!("{path}/{key}");
+                seen.insert(format!("{act} {at}"));
+                if key != "content" {
+                    fields(act, &at, inner, seen);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                fields(act, path, item, seen);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Leaves out each field of `value` that is null, at any depth, but
+/// `signers_last_act`, whose null says that a signer signed no act before.
+fn without_nulls(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.retain(|key, inner| key == "signers_last_act" || !inner.is_null());
+            for (key, inner) in object.iter_mut() {
+                if key != "content" {
+                    without_nulls(inner);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(without_nulls),
+        _ => {}
+    }
+}
+
+/// ledger-events, "Every entry that boom writes": entries of each act,
+/// written by boom's own writer from a seed, each field that may be left
+/// out both written and left out, each form of actor, origin and accept,
+/// and each signed part holds to the definition of its event's entry.
+#[test]
+fn every_entry_that_boom_writes() {
+    let mut seeded = Seeded(0x0b00_6e17);
+    let mut written: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    let mut entries = 0;
+    for which in 0..10 {
+        for _ in 0..200 {
+            let entry = seeded.entry(which);
+            let signed = entry.signed_part();
+            let name = boom::entry::event_name(entry.act.name());
+            // Boom writes a field that may be null as null, and reads it
+            // left out as it reads it null: the same signed part with each
+            // null left out, but `signers_last_act`, is read as the same
+            // entry, and holds to its definition too.
+            let mut value: Value = serde_json::from_str(&signed).unwrap();
+            without_nulls(&mut value);
+            let left_out = value.to_string();
+            assert_eq!(
+                boom::entry::Entry::parse(&left_out),
+                Ok(entry.clone()),
+                "{left_out}"
+            );
+            for signed in [signed, left_out] {
+                boom::entry::held_to_definition(name, &signed)
+                    .unwrap_or_else(|why| panic!("{why}: {signed}"));
+                all.entry(name).or_default().insert(signed.clone());
+                let value: Value = serde_json::from_str(&signed).unwrap();
+                let mut seen = std::collections::BTreeSet::new();
+                fields(name, "", &value, &mut seen);
+                for field in seen {
+                    written.entry(field).or_default().insert(signed.clone());
+                }
+            }
+            entries += 1;
+        }
+    }
+    // Each field that a definition names is written, and each that it
+    // does not require is left out of some entry that writes the object
+    // that holds it: of the entry itself, of its actor, its claim and the
+    // parts of either.
+    let shared = file("shared");
+    let mut missed = Vec::new();
+    let mut objects: Vec<(&str, String, &str)> = Vec::new();
+    for event in boom::entry::EVENT_NAMES {
+        objects.push((
+            event,
+            String::new(),
+            boom::entry::definition_of(event).unwrap(),
+        ));
+        objects.push((event, "/actor".to_owned(), "actor"));
+    }
+    for (event, path, definition) in [
+        ("v1.Proposed", "/claim", "claim"),
+        ("v1.Proposed", "/claim/history", "history"),
+        ("v1.Proposed", "/claim/supersedes", "supersession"),
+        ("v1.Proposed", "/claim/origin", "origin"),
+        ("v1.Proposed", "/claim/answers", "answer"),
+        ("v1.Proposed", "/imported", "imported"),
+        ("v1.Proposed", "/attach", "attach"),
+        ("v1.Accepted", "/versions", "named"),
+        ("v1.Recorded", "/change", "change"),
+        ("v1.Recorded", "/change/files", "change_file"),
+    ] {
+        objects.push((event, path.to_owned(), definition));
+    }
+    let empty = std::collections::BTreeSet::new();
+    for (event, path, definition) in &objects {
+        let holding = if path.is_empty() {
+            &all[*event]
+        } else {
+            written.get(&format!("{event} {path}")).unwrap_or(&empty)
+        };
+        let properties = shared["$defs"][definition]["properties"]
+            .as_object()
+            .unwrap();
+        let required: Vec<&str> = shared["$defs"][definition]["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for key in properties.keys() {
+            let with = written
+                .get(&format!("{event} {path}/{key}"))
+                .unwrap_or(&empty);
+            if with.is_empty() {
+                missed.push(format!("{event} never writes {path}/{key}"));
+            } else if !required.contains(&key.as_str()) && with == holding {
+                missed.push(format!("{event} never leaves out {path}/{key}"));
+            }
+        }
+    }
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
+    assert_eq!(entries, 2000);
+}

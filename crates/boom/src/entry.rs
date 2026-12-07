@@ -1234,6 +1234,91 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
     ))
 }
 
+/// The definition in `shared.schema.json` of the signed part of the
+/// event `name`'s entry, named for the event: `proposed_entry` for
+/// `v1.Proposed` (ledger-events, "The schema describes each entry's
+/// signed part").
+pub fn definition_of(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "v1.Registered" => "registered_entry",
+        "v1.Proposed" => "proposed_entry",
+        "v1.Accepted" => "accepted_entry",
+        "v1.RepositorySet" => "repository_set_entry",
+        "v1.Rejected" => "rejected_entry",
+        "v1.Withdrawn" => "withdrawn_entry",
+        "v1.Noted" => "noted_entry",
+        "v1.Approved" => "approved_entry",
+        "v1.Recorded" => "recorded_entry",
+        "v1.Appended" => "appended_entry",
+        _ => return None,
+    })
+}
+
+/// A validator for the entry of each event of version 1, by the event's
+/// name, built once from a reference to its definition.
+fn definition_validators() -> &'static BTreeMap<String, jsonschema::Validator> {
+    static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
+        std::sync::OnceLock::new();
+    VALIDATORS.get_or_init(|| {
+        let shared: serde_json::Value =
+            serde_json::from_str(SHARED_V1).expect("the crate's schema of version 1 reads");
+        let registry = jsonschema::Registry::new()
+            .add("json-schema:///v1/shared.schema.json", shared)
+            .and_then(|registry| registry.prepare())
+            .expect("the crate's schema of version 1 resolves");
+        EVENT_NAMES
+            .iter()
+            .map(|name| {
+                let definition =
+                    definition_of(name).expect("each event has its entry's definition");
+                let reference = serde_json::json!({
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "$ref": format!("json-schema:///v1/shared.schema.json#/$defs/{definition}"),
+                });
+                let validator = jsonschema::options()
+                    .with_registry(&registry)
+                    .with_base_uri("json-schema:///v1/entry.schema.json".to_owned())
+                    .build(&reference)
+                    .expect("the crate's schema of version 1 builds");
+                ((*name).to_owned(), validator)
+            })
+            .collect()
+    })
+}
+
+/// Holds the signed part `signed` of an event `name` to the definition of
+/// its entry in boom's store schema: refused, naming each place and the
+/// keyword that refuses it, where the event is none of the schema's, the
+/// signed part is not JSON or it does not hold to its definition. Boom's
+/// judge reads a signed part with its own structs; the tests hold those
+/// to the definitions with this.
+pub fn held_to_definition(name: &str, signed: &str) -> Result<(), String> {
+    let (Some(definition), Some(validator)) =
+        (definition_of(name), definition_validators().get(name))
+    else {
+        return Err(format!("its event {name} is none of boom's schema"));
+    };
+    let value: serde_json::Value = serde_json::from_str(signed)
+        .map_err(|error| format!("its signed part is not JSON: {error}"))?;
+    let mut places: Vec<String> = validator
+        .iter_errors(&value)
+        .map(|error| {
+            let at = error.instance_path().as_str();
+            let at = if at.is_empty() { "its root" } else { at };
+            format!("{at} fails `{}`", error.kind().keyword())
+        })
+        .collect();
+    if places.is_empty() {
+        return Ok(());
+    }
+    places.sort();
+    places.dedup();
+    Err(format!(
+        "its signed part does not hold to {definition}: {}",
+        places.join(", ")
+    ))
+}
+
 /// A file that an event lists: its fingerprint, the SHA-256 of its
 /// bytes, and its size. Its bytes lie beside the store (ledger-events,
 /// "An event lists the files that its entry names first").
