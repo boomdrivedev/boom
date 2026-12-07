@@ -1,0 +1,35 @@
+--- stderr ---
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Checking boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F9/crates/judge)
+    Checking boom v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F9/crates/boom)
+error[E0277]: the trait bound `rusqlite::Connection: boom_judge::db::Db` is not satisfied
+    --> crates/boom/src/tests/sends.rs:189:39
+     |
+ 189 |         json!(boom::store::head_entry(db.state_conn()).unwrap().0)
+     |                                       ^^^^^^^^^^^^^^^ the trait `boom_judge::db::Db` is not implemented for `rusqlite::Connection`
+     |
+help: the following other types implement trait `boom_judge::db::Db`
+    --> crates/boom/src/db.rs:65:1
+     |
+  65 | impl<C: Borrow<rusqlite::Connection>> Db for Sqlite<C> {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `db::Sqlite<C>`
+...
+ 104 | impl Db for Query<'_> {
+     | ^^^^^^^^^^^^^^^^^^^^^ `db::Query<'_>`
+     |
+    ::: crates/judge/src/host.rs:42:1
+     |
+  42 | impl<F: Fn(&str, &str) -> Result<String, String>> Db for Reads<F> {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `boom_judge::host::Reads<F>`
+     |
+    ::: crates/boom/src/host.rs:1142:1
+     |
+1142 | impl Db for Hosted {
+     | ^^^^^^^^^^^^^^^^^^ `host::Hosted`
+     = note: required for the cast from `&rusqlite::Connection` to `&dyn boom_judge::db::Db`
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `boom` (lib test) due to 1 previous error
