@@ -492,3 +492,146 @@ mod a_failed_send {
         assert_eq!(host.waits().between, Duration::from_secs(60));
     }
 }
+
+/// Whether `what` holds within `within`, looking again each 50
+/// milliseconds on the runtime's clock.
+async fn soon(within: Duration, what: impl Fn() -> bool) -> bool {
+    let until = tokio::time::Instant::now() + within;
+    while tokio::time::Instant::now() < until {
+        if what() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    what()
+}
+
+/// `host` served on a socket of `machine`'s folder until the stop that
+/// it gives is cancelled.
+fn served(
+    machine: &Machine,
+    host: Host,
+) -> (
+    tokio::task::JoinHandle<Result<(), boom::Failure>>,
+    CancellationToken,
+) {
+    let listener = host::bind(&machine.folder()).unwrap();
+    let stop = machine.stop.child_token();
+    let serving = tokio::spawn(host::serve(host, listener, host::IDLE, stop.clone()));
+    (serving, stop)
+}
+
+/// The sends of the events that wait to push.
+mod waiting_events {
+    use super::*;
+    use crate::tests::cloud::Uploads;
+
+    /// Where the ask for uploads failed at the commit and the cloud
+    /// answers from then on, boom host puts the event's file with no
+    /// command once the wait between sends has passed.
+    #[test]
+    fn a_send_that_failed_at_the_commit() {
+        let cloud = Cloud::start();
+        cloud.uploads(Uploads::Failed);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        machine.keep("d-1", std::slice::from_ref(&listed));
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            host.commit(
+                "d-1",
+                0,
+                vec![listing("a-claim", std::slice::from_ref(&listed))],
+            )
+            .await
+            .unwrap();
+            assert!(cloud.puts().is_empty());
+            cloud.uploads(Uploads::Answered);
+            let (serving, stop) = served(&machine, host);
+            assert!(
+                soon(Duration::from_secs(10), || cloud.puts().len() == 1).await,
+                "{:?}",
+                cloud.upload_asks()
+            );
+            assert_eq!(cloud.puts()[0].bytes, listed);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// Where the store holds an event that waits to push and lists a file
+    /// that the cloud does not hold, a boom host that starts and opens the
+    /// store puts the file, with no commit.
+    #[test]
+    fn an_event_that_waited_while_boom_host_was_down() {
+        let cloud = Cloud::start();
+        cloud.uploads(Uploads::Failed);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        machine.keep("d-1", std::slice::from_ref(&listed));
+        runtime().block_on(async {
+            let mut before = machine.host(BRIEF);
+            before
+                .commit(
+                    "d-1",
+                    0,
+                    vec![listing("a-claim", std::slice::from_ref(&listed))],
+                )
+                .await
+                .unwrap();
+            before.shut().await;
+            assert!(cloud.puts().is_empty());
+            cloud.uploads(Uploads::Answered);
+            let mut host = machine.host(BRIEF);
+            host.store("d-1").await.unwrap();
+            assert!(host.waits_to_sync(), "the event waits to push");
+            let (serving, stop) = served(&machine, host);
+            assert!(
+                soon(Duration::from_secs(10), || cloud.puts().len() == 1).await,
+                "{:?}",
+                cloud.upload_asks()
+            );
+            assert_eq!(cloud.puts()[0].bytes, listed);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// A file that boom host put is not asked for again while its event
+    /// still waits to push.
+    #[test]
+    fn a_file_sent_once() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        let fingerprint = boom::sha256_hex(&listed);
+        machine.keep("d-1", std::slice::from_ref(&listed));
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            host.commit(
+                "d-1",
+                0,
+                vec![listing("a-claim", std::slice::from_ref(&listed))],
+            )
+            .await
+            .unwrap();
+            assert_eq!(cloud.puts().len(), 1);
+            assert!(host.waits_to_sync(), "the event waits to push");
+            let (serving, stop) = served(&machine, host);
+            // Three times the wait between sends, at a look each second.
+            tokio::time::sleep(BRIEF.between * 3).await;
+            let asked = cloud
+                .upload_asks()
+                .iter()
+                .filter(|ask| ask.contains(&fingerprint))
+                .count();
+            assert_eq!(asked, 1, "{:?}", cloud.upload_asks());
+            assert_eq!(cloud.puts().len(), 1);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+}

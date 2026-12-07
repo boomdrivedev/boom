@@ -367,12 +367,7 @@ impl Host {
             return Ok(Committed::Moved(last));
         }
         let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
-        let listed: Vec<String> = events
-            .iter()
-            .filter_map(|(_, args)| args.get("files")?.as_array().cloned())
-            .flatten()
-            .filter_map(|file| file.get("fingerprint")?.as_str().map(str::to_owned))
-            .collect();
+        let listed = listed_files(events.iter().map(|(_, args)| args));
         if let Some(fingerprint) = files.first_unkept(listed.iter().map(String::as_str))? {
             return Err(Failure::refused(format!(
                 "an event lists the file {fingerprint}, which this machine does not keep beside the store"
@@ -411,6 +406,38 @@ impl Host {
         Ok(Committed::Committed(
             crate::store::head_entry(db.state_conn())?.0,
         ))
+    }
+
+    /// Starts a send of the files of the events that wait to push, for
+    /// each drive whose store syncs with the cloud, where an event lists a
+    /// file that the cloud has neither answered as held nor taken, the
+    /// drive's last failed send is at least the wait between sends old,
+    /// and no such send of the drive runs. Each runs on the host's tasks
+    /// under its stop, with no bound, and records how it ended.
+    pub fn send_waiting(&self) {
+        for (drive, sender) in &self.senders {
+            let Some(leader) = self.stores.get(drive).and_then(OpenStore::leader) else {
+                continue;
+            };
+            let listed = {
+                let state = leader.sync_state();
+                let state = state.borrow();
+                listed_files(state.pending.iter().map(|event| &event.args))
+            };
+            let unsent = sender.unsent(&listed);
+            if unsent.is_empty() || !sender.may_send(&self.waits) || !sender.begin() {
+                continue;
+            }
+            let (sender, stop) = (sender.clone(), self.stop.clone());
+            self.tasks.spawn(async move {
+                let halt = Halt::default();
+                let sent = tokio::select! {
+                    () = stop.cancelled() => None,
+                    sent = sender.send(&unsent, &halt) => Some(sent),
+                };
+                sender.finished(sent.as_ref());
+            });
+        }
     }
 
     /// Whether a store of the host holds an event that waits to sync with
@@ -452,6 +479,8 @@ struct Kept {
     sent: HashSet<String>,
     /// When the drive's last send failed, where it failed.
     failed: Option<tokio::time::Instant>,
+    /// Whether a send of the events that wait to push runs.
+    running: bool,
 }
 
 impl Sender {
@@ -481,6 +510,22 @@ impl Sender {
     /// none after a send that sent each of its files.
     fn ended(&self, sent: &Result<(), String>) {
         self.kept().failed = sent.as_ref().err().map(|_| tokio::time::Instant::now());
+    }
+
+    /// Marks a send of the events that wait to push as running: false
+    /// where one runs already.
+    fn begin(&self) -> bool {
+        let mut kept = self.kept();
+        !std::mem::replace(&mut kept.running, true)
+    }
+
+    /// Marks the send of the events that wait to push as ended, and
+    /// records how, where it was not stopped.
+    fn finished(&self, sent: Option<&Result<(), String>>) {
+        self.kept().running = false;
+        if let Some(sent) = sent {
+            self.ended(sent);
+        }
     }
 
     /// The files of `listed`, by their fingerprints, that the cloud has
@@ -548,6 +593,14 @@ impl Sender {
     }
 }
 
+/// The fingerprints of the files that the events of `args` list.
+fn listed_files<'a>(args: impl Iterator<Item = &'a Value>) -> Vec<String> {
+    args.filter_map(|args| args.get("files")?.as_array())
+        .flatten()
+        .filter_map(|file| file.get("fingerprint")?.as_str().map(str::to_owned))
+        .collect()
+}
+
 /// The words of `failure`.
 fn words(failure: &Failure) -> String {
     match failure {
@@ -607,7 +660,9 @@ type Asked = Arc<std::sync::Mutex<tokio::time::Instant>>;
 
 /// Serves `host` on `listener` until `stop` is cancelled, an `end` comes,
 /// or no ask has come for `idle` and none of its stores holds an event
-/// that waits to sync; then shuts each store.
+/// that waits to sync; then shuts each store. At each look it starts the
+/// sends of the files of the events that wait to push
+/// ([`Host::send_waiting`]).
 pub async fn serve(
     host: Host,
     listener: UnixListener,
@@ -641,6 +696,11 @@ pub async fn serve_while(
                 }
             }
             _ = look.tick() => {
+                // A commit holds the host while it sends: this look then
+                // starts no send.
+                if let Ok(host) = host.try_lock() {
+                    host.send_waiting();
+                }
                 let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
                 if since >= idle && !waits(&*host.lock().await) {
                     break;
