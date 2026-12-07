@@ -8,15 +8,11 @@
 //! and records each ask and each put. It is the one network that the
 //! crate's own tests touch.
 
-// The sends' tests use the rest of the stand-in.
-#![allow(dead_code)]
-
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use boom::host::{self, Accounts};
@@ -235,21 +231,6 @@ pub fn accounts(folder: &Path) -> Accounts {
         folder: folder.to_path_buf(),
         keys: keys(),
         labels: host::host_calls(),
-    }
-}
-
-/// Whether `what` holds within `within`, looking again each 20
-/// milliseconds.
-pub fn within(within: Duration, what: impl Fn() -> bool) -> bool {
-    let until = Instant::now() + within;
-    loop {
-        if what() {
-            return true;
-        }
-        if Instant::now() >= until {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(20));
     }
 }
 

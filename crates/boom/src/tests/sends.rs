@@ -635,3 +635,112 @@ mod waiting_events {
         });
     }
 }
+
+/// A refused token holds the sends of its drive.
+mod refused_token {
+    use super::*;
+    use crate::tests::cloud::{Tokens, Uploads};
+
+    /// The waits of these tests: a hold of two seconds, which a fifth of
+    /// a second between sends does not shorten.
+    const HOLDING: Waits = Waits {
+        bound: Duration::from_secs(2),
+        between: Duration::from_millis(200),
+        hold: Duration::from_secs(2),
+    };
+
+    /// `host` with the store of the drive `d-1` open, once the store's own
+    /// sync has asked the cloud for its one token.
+    async fn opened(host: &mut Host, cloud: &Cloud) {
+        host.store("d-1").await.unwrap();
+        assert!(
+            soon(Duration::from_secs(10), || cloud.token_asks() >= 1).await,
+            "the store's sync asks for a token"
+        );
+    }
+
+    /// Where the cloud refuses the ask for a sync token, boom host makes
+    /// no call for that drive's sends until the hold has passed, commits
+    /// each command's events in it, and asks again after it.
+    #[test]
+    fn a_refused_token() {
+        let cloud = Cloud::start();
+        cloud.tokens(Tokens::Refused);
+        let machine = Machine::attached_to(&cloud);
+        let files: Vec<Vec<u8>> = (1..=3).map(file).collect();
+        machine.keep("d-1", &files);
+        runtime().block_on(async {
+            let mut host = machine.host(HOLDING);
+            opened(&mut host, &cloud).await;
+            let before = cloud.token_asks();
+            let committed = host
+                .commit("d-1", 0, vec![listing("first", &files[0..1])])
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(cloud.token_asks(), before + 1, "the send asked once");
+            let refused = cloud.token_asks();
+            // Past the wait between sends, within the hold.
+            tokio::time::sleep(HOLDING.between * 2).await;
+            let committed = host
+                .commit("d-1", 1, vec![listing("second", &files[1..2])])
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(2));
+            host.send_waiting();
+            tokio::time::sleep(HOLDING.between * 2).await;
+            assert_eq!(cloud.token_asks(), refused, "a call in the hold");
+            assert!(cloud.upload_asks().is_empty());
+            // After the hold, a commit asks again.
+            tokio::time::sleep(HOLDING.hold).await;
+            cloud.tokens(Tokens::Given);
+            let committed = host
+                .commit("d-1", 2, vec![listing("third", &files[2..3])])
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(3));
+            assert_eq!(cloud.token_asks(), refused + 1);
+            assert_eq!(cloud.upload_asks(), [[boom::sha256_hex(&files[2])]]);
+            host.shut().await;
+            machine.end().await;
+        });
+    }
+
+    /// A token that the ask for uploads finds refused is dropped, so the
+    /// next send asks for a new one.
+    #[test]
+    fn a_token_that_the_ask_for_uploads_refuses_is_dropped() {
+        let cloud = Cloud::start();
+        cloud.uploads(Uploads::Refused);
+        let machine = Machine::attached_to(&cloud);
+        let files: Vec<Vec<u8>> = (1..=2).map(file).collect();
+        machine.keep("d-1", &files);
+        runtime().block_on(async {
+            let mut host = machine.host(HOLDING);
+            opened(&mut host, &cloud).await;
+            let before = cloud.token_asks();
+            host.commit("d-1", 0, vec![listing("first", &files[0..1])])
+                .await
+                .unwrap();
+            assert_eq!(cloud.token_asks(), before + 1);
+            assert_eq!(cloud.upload_asks().len(), 1);
+            cloud.uploads(Uploads::Answered);
+            tokio::time::sleep(HOLDING.between * 2).await;
+            host.commit("d-1", 1, vec![listing("second", &files[1..2])])
+                .await
+                .unwrap();
+            assert_eq!(cloud.token_asks(), before + 2, "a new token was asked");
+            assert_eq!(cloud.puts().len(), 1);
+            host.shut().await;
+            machine.end().await;
+        });
+    }
+
+    /// `Host::new` holds a refused token's drive for an hour.
+    #[test]
+    fn boom_host_holds_a_refused_token_an_hour() {
+        let machine = Machine::attached_to(&Cloud::start());
+        let host = Host::new(&machine.folder(), None, &machine.tasks, &machine.stop);
+        assert_eq!(host.waits().hold, Duration::from_secs(60 * 60));
+    }
+}

@@ -25,7 +25,9 @@
 //! failure. A commit's sends run within [`SEND_BOUND`], and a commit
 //! within [`SEND_AGAIN_AFTER`] of a failed send of its drive sends
 //! nothing, so a machine that cannot reach the cloud pays for one failed
-//! connection a minute. A commit goes on where its files cannot be sent:
+//! connection a minute. Where the cloud refuses the ask for the sync
+//! token, boom host asks the cloud nothing for that drive's sends for
+//! [`REFUSAL_HELD_FOR`]. A commit goes on where its files cannot be sent:
 //! the object then refuses the event's push, the event waits on this
 //! copy, and a later send lets it through
 //! (a-refused-push-waits-on-its-copy-and-is-shown).
@@ -479,6 +481,9 @@ struct Kept {
     sent: HashSet<String>,
     /// When the drive's last send failed, where it failed.
     failed: Option<tokio::time::Instant>,
+    /// When the cloud last refused the ask for the sync token of the
+    /// drive's store.
+    refused: Option<tokio::time::Instant>,
     /// Whether a send of the events that wait to push runs.
     running: bool,
 }
@@ -498,12 +503,16 @@ impl Sender {
     }
 
     /// Whether the drive's sends may ask the cloud now: not within
-    /// `waits.between` of the last failed send.
+    /// `waits.between` of the last failed send, nor within `waits.hold` of
+    /// the cloud's refusal of the ask for a token.
     fn may_send(&self, waits: &Waits) -> bool {
-        !self
-            .kept()
+        let kept = self.kept();
+        !kept
             .failed
             .is_some_and(|failed| failed.elapsed() < waits.between)
+            && !kept
+                .refused
+                .is_some_and(|refused| refused.elapsed() < waits.hold)
     }
 
     /// Records how a send of the drive ended: the time of a failure, and
@@ -559,7 +568,14 @@ impl Sender {
         for ask in files.chunks(FILES_PER_ASK) {
             let uploads = file_uploads(&self.attached.host_toml, &token, ask, halt)
                 .await
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| {
+                    // A token that the cloud refuses is dropped, so the
+                    // next send asks for a new one.
+                    if refused(&error) {
+                        self.kept().token = None;
+                    }
+                    error.to_string()
+                })?;
             for upload in uploads.into_files() {
                 let fingerprint = upload.file().fingerprint().to_owned();
                 if let FileUpload::Upload(upload) = upload {
@@ -579,7 +595,8 @@ impl Sender {
     }
 
     /// A sync token of the drive's store, the one the sends hold where it
-    /// is not due.
+    /// is not due. Where the cloud refuses the ask, the refusal's time is
+    /// kept, which holds the drive's sends.
     async fn token(&self, halt: &Halt) -> Result<SyncToken, String> {
         let held = self.kept().token.clone();
         let token = self
@@ -587,10 +604,20 @@ impl Sender {
             .tokens
             .token(&self.store_id, held, halt)
             .await
-            .map_err(|error: CallError| error.to_string())?;
+            .map_err(|error| {
+                if refused(&error) {
+                    self.kept().refused = Some(tokio::time::Instant::now());
+                }
+                error.to_string()
+            })?;
         self.kept().token = Some(token.clone());
         Ok(token)
     }
+}
+
+/// Whether the cloud refused the call that `error` ended.
+fn refused(error: &CallError) -> bool {
+    matches!(error.failure(), Some(weir_attach::Failure::Refused { .. }))
 }
 
 /// The fingerprints of the files that the events of `args` list.
