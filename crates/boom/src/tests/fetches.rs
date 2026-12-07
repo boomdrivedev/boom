@@ -312,3 +312,157 @@ mod bytes {
         });
     }
 }
+
+/// A fetch that leaves a file lacking holds the drive's fetches for the
+/// wait between fetches, and a fetch goes on past a file that it cannot
+/// keep and stops at the first failed ask or get.
+mod waits {
+    use boom::host::Waits;
+
+    use super::*;
+    use crate::tests::cloud::Downloads;
+
+    /// The waits of these tests: three seconds between fetches, longer
+    /// than the look of a second.
+    const WAITING: Waits = Waits {
+        between: Duration::from_secs(3),
+        ..BRIEF
+    };
+
+    /// The times at which the next `asks` asks for downloads come, from
+    /// the ask `from` on, looking each 50 milliseconds, within `within`.
+    async fn times_of_asks(
+        cloud: &Cloud,
+        from: usize,
+        asks: usize,
+        within: Duration,
+    ) -> Vec<tokio::time::Instant> {
+        let until = tokio::time::Instant::now() + within;
+        let mut times = Vec::new();
+        let mut seen = from;
+        while times.len() < asks && tokio::time::Instant::now() < until {
+            let now = cloud.download_asks().len();
+            for _ in seen..now {
+                times.push(tokio::time::Instant::now());
+            }
+            seen = now;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(times.len(), asks, "{:?}", cloud.download_asks());
+        times
+    }
+
+    /// Asserts that each ask came the wait between fetches after the one
+    /// before it, or later, give or take a look of the test.
+    fn apart(times: &[tokio::time::Instant], between: Duration) {
+        for pair in times.windows(2) {
+            let gap = pair[1] - pair[0];
+            assert!(
+                gap + Duration::from_millis(100) >= between,
+                "an ask came {gap:?} after the one before it"
+            );
+        }
+    }
+
+    /// Where the cloud answers a file that the store lists as not held,
+    /// boom host gets nothing for it, makes no ask for downloads of the
+    /// drive for the wait between fetches, and asks again after it.
+    #[test]
+    fn a_file_that_the_cloud_does_not_hold() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(WAITING);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            let times = times_of_asks(&cloud, 0, 2, Duration::from_secs(10)).await;
+            apart(&times, WAITING.between);
+            assert!(cloud.gets().is_empty(), "{:?}", cloud.gets());
+            assert!(!kept(&machine, "d-1", &listed));
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// Where each ask for downloads fails, boom host asks again the wait
+    /// between fetches after each failure, and no sooner.
+    #[test]
+    fn a_cloud_that_refuses_every_fetch() {
+        let cloud = Cloud::start();
+        cloud.downloads(Downloads::Failed);
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        cloud.object(&boom::sha256_hex(&listed), &listed);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(WAITING);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            let times = times_of_asks(&cloud, 0, 3, Duration::from_secs(15)).await;
+            apart(&times, WAITING.between);
+            assert!(cloud.gets().is_empty(), "{:?}", cloud.gets());
+            assert!(!kept(&machine, "d-1", &listed));
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// A fetch goes on past a file that the cloud does not hold and past
+    /// bytes that do not match, and keeps a file after them.
+    #[test]
+    fn a_fetch_goes_on_past_a_file_it_cannot_keep() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let (unheld, unmatched, held) = (file(1), file(2), file(3));
+        cloud.object(&boom::sha256_hex(&unmatched), &file(4));
+        cloud.object(&boom::sha256_hex(&held), &held);
+        let files = [unheld.clone(), unmatched.clone(), held.clone()];
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", &files).await;
+            let mut host = machine.host(WAITING);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            assert!(soon(Duration::from_secs(10), || kept(&machine, "d-1", &held)).await);
+            assert_eq!(
+                cloud.gets(),
+                [boom::sha256_hex(&unmatched), boom::sha256_hex(&held)]
+            );
+            assert!(!kept(&machine, "d-1", &unheld));
+            assert!(!kept(&machine, "d-1", &unmatched));
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// A fetch stops at the first failed get, and gets no file after it
+    /// until the wait between fetches has passed.
+    #[test]
+    fn a_fetch_stops_at_the_first_failed_get() {
+        let cloud = Cloud::start();
+        cloud.get_status(500);
+        let machine = Machine::attached_to(&cloud);
+        let files = [file(1), file(2)];
+        for bytes in &files {
+            cloud.object(&boom::sha256_hex(bytes), bytes);
+        }
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", &files).await;
+            let mut host = machine.host(WAITING);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            assert!(soon(Duration::from_secs(10), || !cloud.gets().is_empty()).await);
+            tokio::time::sleep(WAITING.between / 2).await;
+            assert_eq!(cloud.gets(), [boom::sha256_hex(&files[0])]);
+            assert_eq!(cloud.download_asks().len(), 1);
+            assert!(!files.iter().any(|bytes| kept(&machine, "d-1", bytes)));
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+}
