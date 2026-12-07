@@ -1278,5 +1278,103 @@
       "accepted": [],
       "closed": []
     }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "amounts-in-cents",
+      "version": "15642a128fe5",
+      "kind": "invariant",
+      "title": "Every amount is kept in cents.",
+      "act": "accepted",
+      "number": 14,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "cents-fit-in-64-bits",
+      "version": "a293264a7549",
+      "kind": "assumption",
+      "title": "No amount exceeds 2^63 cents.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "money-is-an-integer",
+      "version": "b82582a76329",
+      "kind": "decision",
+      "title": "Money is an integer number of cents.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "amount",
+      "version": "46c685c70b7c",
+      "kind": "term",
+      "title": "An amount is a number of cents and its currency.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "billing",
+      "version": "6814419a3b8b",
+      "kind": "context",
+      "title": "Billing issues the invoices.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "refunds-name-their-payment",
+      "version": "4407faf2b781",
+      "kind": "invariant",
+      "title": "Each refund names the payment that it returns.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "invoices-never-change",
+      "version": "5264c1ae3654",
+      "kind": "invariant",
+      "title": "An invoice never changes once it is issued.",
+      "act": "rejected",
+      "number": 16,
+      "person": "bo",
+      "at": 1763424000,
+      "reason": "Billing decides these."
+    },
+    {
+      "shape": "ruling",
+      "claim": "prices-include-tax",
+      "version": "1cec7c4dba98",
+      "kind": "assumption",
+      "title": "Every price includes its tax.",
+      "act": "rejected",
+      "number": 16,
+      "person": "bo",
+      "at": 1763424000,
+      "reason": "Billing decides these."
+    }
   ]
 }

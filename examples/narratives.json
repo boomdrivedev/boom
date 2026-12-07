@@ -824,5 +824,19 @@
         }
       ]
     }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "prices-are-final",
+      "version": "f6f9d030f4ae",
+      "kind": "invariant",
+      "title": "A price never changes once it is shown.",
+      "act": "rejected",
+      "number": 9,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": "Prices change with the currency."
+    }
   ]
 }

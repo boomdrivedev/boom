@@ -1,7 +1,8 @@
 //! The WebAssembly module's exports, for a JavaScript host through
 //! wasm-bindgen: the store's tables, the materializer, the read of a
-//! table's rows and the batches that wait on a person, each the code
-//! that the machine runs, in JSON text
+//! table's rows, the batches that wait on a person and the batches that
+//! each accept or reject closed, each the code that the machine runs, in
+//! JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host). Each
 //! export that reads the tables takes the host's `read`, a function of a
 //! statement's SQL and its binds as JSON text that gives its rows as JSON
@@ -43,6 +44,16 @@ pub fn rows(table: &str, read: &Function) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn waiting(accepter: &str, read: &Function) -> Result<String, JsError> {
     host::waiting(accepter, &reads(read)).map_err(thrown)
+}
+
+/// Each batch that a person's accept or reject closed, the oldest first,
+/// as JSON text in the form of an example's `closed`, read through
+/// `read`. It takes no person: a closed batch is judged as no one's
+/// accept. Throws an `Error` that says why where `read` throws or gives
+/// no rows.
+#[wasm_bindgen]
+pub fn closed(read: &Function) -> Result<String, JsError> {
+    host::closed(&reads(read)).map_err(thrown)
 }
 
 /// The tables read through the host's `read`.

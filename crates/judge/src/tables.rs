@@ -1145,6 +1145,57 @@ pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
         .collect()
 }
 
+/// A counted act that decides versions, an accept or a reject: its
+/// number, its act, the person whose key signed it and its signed part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deciding {
+    /// The number of its entry.
+    pub seq: u64,
+    /// `accepted` or `rejected`.
+    pub act: String,
+    /// The person whose key signed it.
+    pub signer: Option<String>,
+    /// Its signed part as stored.
+    pub signed: String,
+}
+
+/// The rows of `acts` that decide versions: each that counted and whose
+/// act is an accept or a reject.
+const DECIDING: &str = "counted = 1 AND act IN ('accepted', 'rejected')";
+
+/// Each counted accept and reject, as the tables hold it, in the order
+/// of their numbers: the acts that close the batches that waited.
+pub fn deciding_acts(db: &dyn Db) -> Result<Vec<Deciding>, Failure> {
+    db.rows(
+        &format!("SELECT seq, act, signer, signed FROM acts WHERE {DECIDING} ORDER BY seq"),
+        &[],
+    )?
+    .into_iter()
+    .map(|row| {
+        Ok(Deciding {
+            seq: row.get(0)?,
+            act: row.get(1)?,
+            signer: row.get(2)?,
+            signed: row.get(3)?,
+        })
+    })
+    .collect()
+}
+
+/// The name of each claim with a version that a counted accept or reject
+/// decided, as the tables hold it.
+pub fn decided_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
+    db.rows(
+        &format!(
+            "SELECT DISTINCT name FROM versions WHERE decided_in IN (SELECT seq FROM acts WHERE {DECIDING})"
+        ),
+        &[],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
+}
+
 /// What the views of a store read: each narrative, each context and each
 /// outline with their versions, and every note; no other claim.
 pub fn view_state(db: &dyn Db) -> Result<State, Failure> {

@@ -1,14 +1,16 @@
 //! The judge for a host that speaks JSON text, as a JavaScript host
 //! does: an event as the log holds it, read from its JSON; the store's
-//! tables, the statements of an event, a table's rows and the batches
-//! that wait on a person, each given as JSON; and the reads of the tables through a function of the host's,
-//! which takes a statement's SQL and its binds as JSON and gives its rows
-//! as JSON (booms-webassembly-judge-speaks-json-text-to-a-javascript-host).
+//! tables, the statements of an event, a table's rows, the batches that
+//! wait on a person and the batches that each accept or reject closed,
+//! each given as JSON; and the reads of the tables through a function of
+//! the host's, which takes a statement's SQL and its binds as JSON and
+//! gives its rows as JSON
+//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host).
 //! It builds on every target, and the WebAssembly module exports it.
 
 use serde_json::{json, Map, Value};
 
-use crate::batch::{self, Batch};
+use crate::batch::{self, Batch, Closed};
 use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
 use crate::Failure;
@@ -154,6 +156,14 @@ pub fn waiting(accepter: &str, db: &dyn Db) -> Result<String, Failure> {
     Ok(Value::Array(waiting.batches.iter().map(Batch::json).collect()).to_string())
 }
 
+/// Each batch that a person's counted accept or reject closed, read
+/// through `db`, the oldest first, as a JSON array of each batch's
+/// [`Closed::json`], the form of an example's `closed`
+/// (booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed).
+pub fn closed(db: &dyn Db) -> Result<String, Failure> {
+    Ok(Value::Array(batch::closed(db)?.iter().map(Closed::json).collect()).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,5 +247,12 @@ mod tests {
         let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
         assert_eq!(waiting("", &empty).unwrap(), "[]");
         assert_eq!(waiting("ada", &empty).unwrap(), "[]");
+    }
+
+    /// Tables with no act give no batch that an act closed.
+    #[test]
+    fn no_batch_is_closed_where_no_act_is() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        assert_eq!(closed(&empty).unwrap(), "[]");
     }
 }

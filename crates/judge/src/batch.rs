@@ -8,12 +8,15 @@
 //! gives it: a view gives only a command that the accept takes. The
 //! command that accepts a batch names the machine's key, so boom writes
 //! it (`booms-judge-crate-computes-the-batches-that-wait-on-a-person`).
+//! The batches that each accept or reject closed are grouped the same
+//! way from the versions that the act decided, and kept nowhere either
+//! (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::claim::Kind;
 use crate::db::Db;
-use crate::entry::{self, Actor};
+use crate::entry::{self, Act, Actor, Entry};
 use crate::judge::{self, State, Status, Version};
 use crate::tables::{self, Scope};
 use crate::Failure;
@@ -478,38 +481,209 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
         })
         .filter(|(_, version)| version.status == Status::Proposed)
         .collect();
-    let batch = |shape: Shape, name: &str, version: &Version, takes: Takes| {
-        let since = takes
-            .versions
+    grouped(state, &proposed)
+        .into_iter()
+        .map(|group| {
+            let (name, version) = (group.name, group.head);
+            let takes = match group.shape {
+                Shape::Narrative => of_narrative(state, name, version),
+                Shape::Revision => of_cause(state, name, version),
+                Shape::Ruling => {
+                    let mut takes = Takes::default();
+                    takes.add(Named::of(name, version));
+                    takes
+                }
+            };
+            Batch {
+                shape: group.shape,
+                head: Named::of(name, version),
+                title: version.proposal.statement.clone(),
+                proposer: version.proposer.clone(),
+                repositories: version.repositories.clone(),
+                refusal: refusal(state, accepter, &takes),
+                takes,
+                since: group.since,
+            }
+        })
+        .collect()
+}
+
+/// A batch that a person's counted accept or reject closed: the shape in
+/// which it waited, its head, and the act that closed it, its number, its
+/// person, its time and the reason of a reject
+/// (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
+/// It keeps its words after each later entry, and the judge judges
+/// nothing of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Closed {
+    /// The shape in which it waited.
+    pub shape: Shape,
+    /// What it is named for: the narrative, the cause or the one claim.
+    pub head: Named,
+    /// The statement of its head: its title.
+    pub title: String,
+    /// The act that closed it: `accepted` or `rejected`.
+    pub act: String,
+    /// The number of the act's entry.
+    pub number: u64,
+    /// The person whose key signed the act.
+    pub person: Option<String>,
+    /// When the act was made, in Unix seconds, as its signed part holds it.
+    pub at: u64,
+    /// Why a reject rejected it; none for an accept.
+    pub reason: Option<String>,
+}
+
+impl Closed {
+    /// The batch in the one JSON form of a closed batch, the form of an
+    /// example's `closed`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "shape": self.shape.as_str(),
+            "claim": self.head.name,
+            "version": self.head.version,
+            "kind": self.head.kind.as_str(),
+            "title": self.title,
+            "act": self.act,
+            "number": self.number,
+            "person": self.person,
+            "at": self.at,
+            "reason": self.reason,
+        })
+    }
+}
+
+/// Each batch that a person's counted accept or reject closed, computed
+/// from the views on `conn`, by the act's number, the oldest first, and
+/// the batches of one act in the order of the batches that wait. The
+/// versions that one act decided are grouped as the versions that wait
+/// are, so a batch closes in the shape in which it waited. An author's
+/// withdrawal, a newer draft and an entry that counts for nothing close
+/// none. Only the claims that the acts decided, and the claims that
+/// their versions include or name as their cause, are read.
+pub fn closed(conn: &dyn Db) -> Result<Vec<Closed>, Failure> {
+    let acts = tables::deciding_acts(conn)?;
+    let names = tables::decided_names(conn)?;
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let numbers: BTreeSet<u64> = acts.iter().map(|act| act.seq).collect();
+    let decided = |version: &Version| version.decided_in.filter(|number| numbers.contains(number));
+    let first = tables::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
+    let mut more = names.clone();
+    for version in first
+        .claims
+        .values()
+        .flat_map(|claim| &claim.versions)
+        .filter(|version| decided(version).is_some())
+    {
+        more.extend(
+            version
+                .proposal
+                .includes
+                .iter()
+                .chain(&version.proposal.cause)
+                .filter_map(|edge| edge.split_once('@'))
+                .map(|(name, _)| name.to_owned()),
+        );
+    }
+    let state = if more == names {
+        first
+    } else {
+        tables::load_state_for(conn, &Scope::names(more))?
+    };
+    let mut by_act: BTreeMap<u64, Vec<(&str, &Version)>> = BTreeMap::new();
+    for claim in state.claims.values() {
+        for version in &claim.versions {
+            if let Some(number) = decided(version) {
+                by_act
+                    .entry(number)
+                    .or_default()
+                    .push((claim.name.as_str(), version));
+            }
+        }
+    }
+    let mut all = Vec::new();
+    for act in &acts {
+        let Some(set) = by_act.get(&act.seq) else {
+            continue;
+        };
+        let entry = Entry::parse(&act.signed).map_err(|why| {
+            Failure::not_run(format!(
+                "a view could not be read: the act of entry {}: {why}",
+                act.seq
+            ))
+        })?;
+        let reason = match entry.act {
+            Act::Rejected { reason, .. } => Some(reason),
+            _ => None,
+        };
+        for group in grouped(&state, set) {
+            all.push(Closed {
+                shape: group.shape,
+                head: Named::of(group.name, group.head),
+                title: group.head.proposal.statement.clone(),
+                act: act.act.clone(),
+                number: act.seq,
+                person: act.signer.clone(),
+                at: entry.at,
+                reason: reason.clone(),
+            });
+        }
+    }
+    Ok(all)
+}
+
+/// A batch of a set of versions, before the judge judges it or an act
+/// closes it: its shape, its head, and the entry that proposed the oldest
+/// of its head and of the versions of the set that it holds, its order.
+struct Group<'a> {
+    shape: Shape,
+    name: &'a str,
+    head: &'a Version,
+    since: u64,
+}
+
+/// The batches of `set`, versions of `state`, the oldest first: each
+/// narrative of the set with the versions of the set that it includes,
+/// each cause that `state` holds and that a version of the set names
+/// with the versions of the set that name it, and each other version of
+/// the set alone, a ruling. The batches that wait and the batches that an
+/// act closed are both grouped here, so that a batch closes in the shape
+/// in which it waited
+/// (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`).
+fn grouped<'a>(state: &'a State, set: &[(&'a str, &'a Version)]) -> Vec<Group<'a>> {
+    let target = |name: &str, version: &Version| format!("{name}@{}", version.proposal.version);
+    let group = |shape: Shape, name: &'a str, head: &'a Version, held: &[&(&str, &Version)]| {
+        let since = held
             .iter()
-            .chain(std::iter::once(&Named::of(name, version)))
-            .filter_map(|named| found(state, &named.name, &named.version))
-            .map(|version| version.proposed_in)
+            .map(|(_, version)| version.proposed_in)
+            .chain(std::iter::once(head.proposed_in))
             .min()
-            .unwrap_or(version.proposed_in);
-        Batch {
+            .unwrap_or(head.proposed_in);
+        Group {
             shape,
-            head: Named::of(name, version),
-            title: version.proposal.statement.clone(),
-            proposer: version.proposer.clone(),
-            repositories: version.repositories.clone(),
-            refusal: refusal(state, accepter, &takes),
-            takes,
+            name,
+            head,
             since,
         }
     };
     let mut all = Vec::new();
-    for (name, version) in &proposed {
+    let mut held: BTreeSet<String> = BTreeSet::new();
+    for (name, version) in set {
         if version.proposal.kind == Kind::Narrative {
-            all.push(batch(
-                Shape::Narrative,
-                name,
-                version,
-                of_narrative(state, name, version),
-            ));
+            let included: Vec<&(&str, &Version)> = set
+                .iter()
+                .filter(|(member, found)| {
+                    version.proposal.includes.contains(&target(member, found))
+                })
+                .collect();
+            held.insert(target(name, version));
+            held.extend(included.iter().map(|(member, found)| target(member, found)));
+            all.push(group(Shape::Narrative, name, version, &included));
         }
     }
-    let causes: BTreeSet<&str> = proposed
+    let causes: BTreeSet<&str> = set
         .iter()
         .filter_map(|(_, version)| version.proposal.cause.as_deref())
         .collect();
@@ -517,28 +691,25 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
         let Some((name, meant)) = cause.split_once('@') else {
             continue;
         };
-        if let Some(version) = found(state, name, meant) {
-            all.push(batch(
-                Shape::Revision,
-                name,
-                version,
-                of_cause(state, name, version),
-            ));
+        let Some((name, version)) = state
+            .holding(name, meant)
+            .and_then(|claim| Some((claim.name.as_str(), claim.version(meant)?)))
+        else {
+            continue;
+        };
+        let naming: Vec<&(&str, &Version)> = set
+            .iter()
+            .filter(|(_, found)| found.proposal.cause.as_deref() == Some(cause))
+            .collect();
+        held.insert(cause.to_owned());
+        held.extend(naming.iter().map(|(member, found)| target(member, found)));
+        all.push(group(Shape::Revision, name, version, &naming));
+    }
+    for (name, version) in set {
+        if !held.contains(&target(name, version)) {
+            all.push(group(Shape::Ruling, name, version, &[]));
         }
     }
-    let taken: BTreeSet<(String, String)> = all
-        .iter()
-        .flat_map(|batch| batch.takes.versions.iter().chain(&batch.takes.closed))
-        .map(|named| (named.name.clone(), named.version.clone()))
-        .collect();
-    for (name, version) in &proposed {
-        let key = ((*name).to_owned(), version.proposal.version.clone());
-        if !taken.contains(&key) {
-            let mut takes = Takes::default();
-            takes.add(Named::of(name, version));
-            all.push(batch(Shape::Ruling, name, version, takes));
-        }
-    }
-    all.sort_by_key(|batch| (batch.since, batch.head.target()));
+    all.sort_by_key(|group| (group.since, target(group.name, group.head)));
     all
 }
