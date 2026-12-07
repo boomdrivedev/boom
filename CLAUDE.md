@@ -15,8 +15,9 @@ The store's schema, `schema/v1/`, describes the signed part of each
 event's entry in a definition named for its event, `proposed_entry` for
 `v1.Proposed`, and `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
-wait on a person and `closed`, the batches that each accept or reject
-of its events closed, which boom's tests replay.
+wait on a person, `closed`, the batches that each accept or reject
+of its events closed, and `pages`, the page of each version of a
+narrative that its tables hold, which boom's tests replay.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -32,9 +33,9 @@ source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, and the closed batches and a
 narrative's page beside them as JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
-through both builds and hold each to the example's rows, its `waiting`
-and its `closed`: boom's own suite the machine's, and `judge:test` the
-module, in bun's SQLite in memory. boom's flake gives the module as the
+through both builds and hold each to the example's rows, its
+`waiting`, its `closed` and its `pages`: boom's own suite the
+machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
 `wasm`, stripped of its debug data, then wasm-opt.

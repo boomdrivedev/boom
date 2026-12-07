@@ -41,14 +41,18 @@ claims that hold.
 - **Example ledgers beside the schema.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
-  after them, the batches that wait on a person, and `closed`, the
-  batches that each accept or reject of its events closed. boom's tests
-  replay each example and compare its rows and its batches, so a reader
-  that makes boom's tables holds itself to the same examples. They
-  replay each example through both builds of boom's judge, the
-  machine's and the WebAssembly module, and compare the rows of each
-  table, the batches that wait and the closed batches with the
-  example's `waiting` and `closed`.
+  after them, the batches that wait on a person, `closed`, the
+  batches that each accept or reject of its events closed, and `pages`,
+  the page of each version of a narrative that its tables hold. Each
+  image of a page keeps the address that its body names,
+  `blob:sha256-<hex>`. boom's tests replay each example and compare its
+  rows, its batches and its pages, so a reader that makes boom's tables
+  holds itself to the same examples. They replay each example through
+  both builds of boom's judge, the machine's and the WebAssembly
+  module, and compare the rows of each table, the batches that wait, the
+  closed batches and the pages with the example's `waiting`, `closed`
+  and `pages`: boom's own tests hold the machine's build, and bun holds
+  the WebAssembly module.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in its database of
@@ -630,7 +634,7 @@ tag.
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait, the batches that each accept or reject closed and a narrative's page, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
-| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait and the batches that each accept or reject closed, which boom's tests replay |
+| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed and the page of each version of a narrative, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
