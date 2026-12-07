@@ -20,6 +20,7 @@ mod contexts;
 mod edges;
 mod events;
 mod examples;
+mod fetch;
 mod hooks;
 mod hooks_store;
 mod host;

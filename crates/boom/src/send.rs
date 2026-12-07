@@ -20,8 +20,8 @@ use std::sync::Arc;
 use weir_attach::Upload;
 use weir_bounded::{Halt, TRY_FOR};
 
-/// Where a put goes, as a failure's words name it.
-const REMOTE: &str = "the cloud's object storage";
+/// Where a put goes and a get comes from, as a failure's words name it.
+pub(crate) const REMOTE: &str = "the cloud's object storage";
 
 /// Puts `bytes`, the file of `upload`, to the upload's URL with its two
 /// headers, in one try within [`TRY_FOR`], ended at once by `halt`. A
@@ -54,12 +54,13 @@ pub async fn put(upload: &Upload, bytes: Vec<u8>, halt: &Halt) -> Result<(), Str
     }
 }
 
-/// The client of one put: no redirect, no proxy, no idle connection, and
-/// rustls on ring with webpki's roots, as weir-attach's calls are made.
-fn client() -> Result<reqwest::Client, &'static str> {
+/// The client of one put or one get: no redirect, no proxy, no idle
+/// connection, and rustls on ring with webpki's roots, as weir-attach's
+/// calls are made.
+pub(crate) fn client() -> Result<reqwest::Client, &'static str> {
     // ring is the provider of weir-attach's calls and of LiveStore's
     // socket, which rustls marks old for its lack of post-quantum key
-    // exchange; boom's put takes the family's one provider.
+    // exchange; boom's put and get take the family's one provider.
     #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let roots = webpki_roots::TLS_SERVER_ROOTS
@@ -80,9 +81,9 @@ fn client() -> Result<reqwest::Client, &'static str> {
         .map_err(|_| "no HTTP client could be made for it")
 }
 
-/// Why `error` ended a put, in words of boom's own that hold no header
-/// and no URL: the kind of the I/O error under it, where one is.
-fn why(error: &reqwest::Error) -> String {
+/// Why `error` ended a put or a get, in words of boom's own that hold no
+/// header and no URL: the kind of the I/O error under it, where one is.
+pub(crate) fn why(error: &reqwest::Error) -> String {
     if error.is_builder() {
         return "its request could not be made".to_owned();
     }
