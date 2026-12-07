@@ -1252,3 +1252,44 @@ fn every_entry_that_boom_writes() {
     assert!(missed.is_empty(), "{}", missed.join("\n"));
     assert_eq!(entries, 2000);
 }
+
+/// ledger-events, "An accept of rule set 0": the signed part of an accept
+/// as a boom wrote it before entries named their rule set, with no
+/// `rules` and its version named by `name` and `version`, holds to
+/// `accepted_entry`.
+#[test]
+fn an_accept_of_rule_set_0() {
+    let signed = r#"{"format":"boom-entry/1","act":"accepted","at":1763424700,"actor":{"person":"ada"},"name":"money-has-currency","version":"5d1c3b2a9f8e"}"#;
+    let entry = boom::entry::Entry::parse(signed).unwrap();
+    assert_eq!(entry.rules, 0);
+    assert_eq!(
+        entry.act,
+        boom::entry::Act::accepted("money-has-currency", "5d1c3b2a9f8e")
+    );
+    assert_eq!(
+        boom::entry::held_to_definition("v1.Accepted", signed),
+        Ok(())
+    );
+}
+
+/// ledger-events, "Each event's example": the `signed` of each example of
+/// each event's file holds to the definition of its event's entry.
+#[test]
+fn each_events_example() {
+    let mut held = 0;
+    for event in boom::entry::EVENT_NAMES {
+        let name = event.strip_prefix("v1.").unwrap();
+        let examples = file(name)["examples"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(!examples.is_empty(), "{event} gives no example");
+        for example in examples {
+            let signed = example["signed"].as_str().unwrap();
+            boom::entry::held_to_definition(event, signed)
+                .unwrap_or_else(|why| panic!("the example of {event}: {why}"));
+            held += 1;
+        }
+    }
+    assert!(held >= 10);
+}
