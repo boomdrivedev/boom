@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The plugin's PreToolUse hook, run as Claude Code runs it: its command,
 # read from hooks/hooks.json, by `sh -c`, with Claude Code's event on its
-# standard input (claude-code-plugin; session-context). A `boom` of the
-# script's own proves that the hook calls boom by its command line from
+# standard input. A `boom` of the script's own proves that the hook calls
+# boom by its command line from
 # PATH and hands it the event. The boom the tree builds proves that the
 # hook says nothing and makes no store where boom finds no repository of
 # the file, and lets a tool that writes no file's text pass. An old word
