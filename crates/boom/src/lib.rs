@@ -14,7 +14,7 @@
 
 // The judge's modules, which build as WebAssembly too, at their paths in
 // boom.
-pub use boom_judge::{binds, claim, context, entry, events, judge, narrative, tree};
+pub use boom_judge::{binds, claim, context, entry, events, judge, narrative, tree, view};
 pub(crate) use boom_judge::{grouped, hex};
 pub use boom_judge::{sha256_hex, Failure};
 
@@ -37,7 +37,6 @@ pub mod settings;
 pub mod sign;
 pub mod store;
 pub mod terms;
-pub mod view;
 
 // The tests in the crate name it as the tests in `tests/` do.
 #[cfg(test)]

@@ -18,10 +18,13 @@ pub mod entry;
 #[rustfmt::skip]
 pub mod events;
 pub mod judge;
+pub mod ledger;
 pub mod narrative;
 pub mod repository;
 pub mod sign;
+pub mod tables;
 pub mod tree;
+pub mod view;
 
 /// Why a command did not do what it was asked: it refused, exit 2, or
 /// it could not run, exit 3. Either way nothing was written.
