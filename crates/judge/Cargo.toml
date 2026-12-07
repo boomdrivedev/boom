@@ -2,7 +2,7 @@
 name = "boom-judge"
 version.workspace = true
 edition.workspace = true
-description = "Boom's judge, its reading of entries, its signature check, the store's tables and the materializer, with no SQLite, runtime or network, for the machine and as WebAssembly."
+description = "Boom's judge, its reading of entries, its signature check, the store's tables, the materializer and a narrative's page, with no SQLite, runtime or network, for the machine and as WebAssembly."
 publish = false
 
 # An rlib for boom, and a cdylib for wasm-bindgen to make the WebAssembly

@@ -838,5 +838,136 @@
       "at": 1763424000,
       "reason": "Prices change with the currency."
     }
+  ],
+  "pages": [
+    {
+      "claim": "boom-end-to-end",
+      "version": "3333e62b40da",
+      "paragraphs": [
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "7dd93761de6e",
+          "html": "<h1>Boom, end to end</h1>\n",
+          "claims": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "17279b5d1b52",
+          "html": "<p>An agent proposes and a person accepts.</p>\n",
+          "claims": []
+        },
+        {
+          "number": 3,
+          "kind": "image",
+          "fingerprint": "21bfe44dfeaf",
+          "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n",
+          "claims": []
+        },
+        {
+          "number": 4,
+          "kind": "text",
+          "fingerprint": "46c3b6f4feb2",
+          "html": "<p>A record never holds its status.</p>\n",
+          "claims": []
+        }
+      ],
+      "unnamed": [
+        {
+          "claim": "status-read-from-events",
+          "version": "febbd1c3e80e",
+          "kind": "invariant",
+          "statement": "A record never holds its status.",
+          "status": "proposed"
+        },
+        {
+          "claim": "persons-sign-their-acts",
+          "version": "5ed0381d457c",
+          "kind": "invariant",
+          "statement": "A person signs each act with a security key.",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "claim": "boom-end-to-end",
+      "version": "a198e95ddc0c",
+      "paragraphs": [
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "7dd93761de6e",
+          "html": "<h1>Boom, end to end</h1>\n",
+          "claims": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "12ec9a7d7cd4",
+          "html": "<p>An agent proposes, and a person accepts with a security key.</p>\n",
+          "claims": []
+        },
+        {
+          "number": 3,
+          "kind": "image",
+          "fingerprint": "21bfe44dfeaf",
+          "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n",
+          "claims": []
+        },
+        {
+          "number": 4,
+          "kind": "text",
+          "fingerprint": "46c3b6f4feb2",
+          "html": "<p>A record never holds its status.</p>\n",
+          "claims": []
+        }
+      ],
+      "unnamed": [
+        {
+          "claim": "status-read-from-events",
+          "version": "febbd1c3e80e",
+          "kind": "invariant",
+          "statement": "A record never holds its status.",
+          "status": "proposed"
+        },
+        {
+          "claim": "persons-sign-their-acts",
+          "version": "5ed0381d457c",
+          "kind": "invariant",
+          "statement": "A person signs each act with a security key.",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "claim": "pricing",
+      "version": "a72542e9a0f2",
+      "paragraphs": [
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "63208b6400a7",
+          "html": "<h1>Pricing</h1>\n",
+          "claims": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "8c26dc5f0f46",
+          "html": "<p>A price is shown in its currency.</p>\n",
+          "claims": []
+        }
+      ],
+      "unnamed": [
+        {
+          "claim": "prices-are-final",
+          "version": "f6f9d030f4ae",
+          "kind": "invariant",
+          "statement": "A price never changes once it is shown.",
+          "status": "rejected"
+        }
+      ]
+    }
   ]
 }

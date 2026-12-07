@@ -384,3 +384,156 @@ fn an_amendment_keeps_one_level() {
     let answer = place.json(&narrative_args(&file, &["--amends", &v1]));
     assert_eq!(answer["repositories"], json!(["boom"]));
 }
+
+// The judge's page of a narrative
+
+/// The judge's page of `name` at `version` in the place's store, with the
+/// image address `blob:sha256-`, as JSON.
+fn judges_page(place: &Place, name: &str, version: &str) -> Value {
+    let page = place
+        .opened()
+        .read(|conn| boom_judge::host::narrative(name, version, "blob:sha256-", conn))
+        .unwrap();
+    serde_json::from_str(&page).unwrap()
+}
+
+/// The numbers of the paragraphs that `claim` follows on `page`, and
+/// whether `unnamed` gives it.
+fn placed(page: &Value, claim: &str) -> (Vec<u64>, bool) {
+    let follows = page["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|paragraph| {
+            paragraph["claims"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|included| included["claim"] == claim)
+        })
+        .map(|paragraph| paragraph["number"].as_u64().unwrap())
+        .collect();
+    let unnamed = page["unnamed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|included| included["claim"] == claim);
+    (follows, unnamed)
+}
+
+#[test]
+fn the_judges_page_gives_its_paragraphs() {
+    let place = Place::new();
+    place.made();
+    let body =
+        "# What Boom is\n\nBoom keeps claims.\n\n- An agent proposes.\n- A person accepts.\n";
+    let v = version(&place.narrative(NAME, TITLE, body, &[]));
+    let page = judges_page(&place, NAME, &v);
+    let shown = place.show(&format!("{NAME}@{v}"));
+    assert_eq!(page["claim"], NAME);
+    assert_eq!(page["version"], v.as_str());
+    let paragraphs = page["paragraphs"].as_array().unwrap();
+    let numbers: Vec<u64> = paragraphs
+        .iter()
+        .map(|p| p["number"].as_u64().unwrap())
+        .collect();
+    assert_eq!(numbers, [1, 2, 3, 4]);
+    let kinds: Vec<&str> = paragraphs
+        .iter()
+        .map(|p| p["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["heading", "text", "item", "item"]);
+    for (paragraph, shown) in paragraphs
+        .iter()
+        .zip(shown["paragraphs"].as_array().unwrap())
+    {
+        assert_eq!(paragraph["fingerprint"], shown["fingerprint"], "{page}");
+    }
+}
+
+#[test]
+fn the_judges_page_gives_a_claim_at_its_paragraph() {
+    let place = Place::new();
+    place.made();
+    place.proposed(STATUS, STATUS_WORDS);
+    let body = "# What Boom is\n\nA record never holds its status: `status-read-from-events` says how.\n\nBoom keeps claims.\n";
+    let v = version(&place.narrative(NAME, TITLE, body, &["--includes", STATUS]));
+    let page = judges_page(&place, NAME, &v);
+    assert_eq!(placed(&page, STATUS), (vec![2], false), "{page}");
+}
+
+#[test]
+fn the_judges_page_gives_a_claim_that_two_paragraphs_name_after_the_first() {
+    let place = Place::new();
+    place.made();
+    place.proposed(STATUS, STATUS_WORDS);
+    let body = "# What Boom is\n\nA record never holds its status: `status-read-from-events` says how.\n\nBoom keeps claims.\n\nSo `status-read-from-events` holds for each record.\n";
+    let v = version(&place.narrative(NAME, TITLE, body, &["--includes", STATUS]));
+    let page = judges_page(&place, NAME, &v);
+    assert_eq!(placed(&page, STATUS), (vec![2], false), "{page}");
+}
+
+#[test]
+fn the_judges_page_gives_a_claim_that_no_paragraph_names_as_unnamed() {
+    let place = Place::new();
+    place.made();
+    place.proposed("events-are-appended", "boom appends an event.");
+    let v = version(&place.narrative(
+        NAME,
+        TITLE,
+        NARRATIVE,
+        &["--includes", "events-are-appended"],
+    ));
+    let page = judges_page(&place, NAME, &v);
+    assert_eq!(
+        placed(&page, "events-are-appended"),
+        (vec![], true),
+        "{page}"
+    );
+}
+
+#[test]
+fn the_judges_page_of_a_version_that_is_no_narrative() {
+    let place = Place::new();
+    place.made();
+    let status = place.proposed(STATUS, STATUS_WORDS);
+    place.narrative(NAME, TITLE, NARRATIVE, &[]);
+    assert_eq!(judges_page(&place, STATUS, &status), Value::Null);
+    assert_eq!(judges_page(&place, NAME, &status), Value::Null);
+}
+
+#[test]
+fn the_judges_page_gives_an_included_claim_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let status = place.proposed(STATUS, STATUS_WORDS);
+    place.accepted(STATUS, &status, &ada);
+    let v = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS]));
+    let page = judges_page(&place, NAME, &v);
+    assert_eq!(
+        page["paragraphs"][2]["claims"],
+        json!([{
+            "claim": STATUS,
+            "version": status,
+            "kind": "invariant",
+            "statement": STATUS_WORDS,
+            "status": "accepted",
+        }]),
+        "{page}"
+    );
+}
+
+#[test]
+fn the_judges_page_gives_an_included_version_that_a_later_version_superseded() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = place.proposed(STATUS, STATUS_WORDS);
+    place.accepted(STATUS, &first, &ada);
+    let v = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS]));
+    let second = place.amended(STATUS, "A record never holds its own status.", &first);
+    place.accepted(STATUS, &second, &ada);
+    let page = judges_page(&place, NAME, &v);
+    let included = &page["paragraphs"][2]["claims"][0];
+    assert_eq!(included["version"], first.as_str(), "{page}");
+    assert_eq!(included["status"], "superseded", "{page}");
+}

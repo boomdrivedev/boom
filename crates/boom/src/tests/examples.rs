@@ -1,18 +1,19 @@
 //! The example ledgers that boom publishes in `examples/` for each reader
 //! of its store: each one a ledger's events in the order
 //! of its log, the rows of each table after them, the batches that
-//! wait on a person and the batches that each accept or reject closed.
+//! wait on a person, the batches that each accept or reject closed and
+//! the page of each version of a narrative.
 //! Each example's events are brought into a new store as
-//! the sync brings another copy's events, and the rows and batches that
-//! boom makes of them are compared with the example's
+//! the sync brings another copy's events, and the rows, batches and pages
+//! that boom makes of them are compared with the example's
 //! (boom-publishes-example-ledgers-that-its-tests-replay).
 //!
 //! The writer, [`write_examples`], runs only by hand, where a person or an
 //! agent changes the examples:
 //! `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored`.
 //! It writes an example that has no file from its scenario, and for one
-//! whose file stands, it keeps the events and writes the rows and both
-//! lists of batches again from the replay: events are appended and never changed
+//! whose file stands, it keeps the events and writes the rows, both
+//! lists of batches and the pages again from the replay: events are appended and never changed
 //! (events-are-appended-never-changed).
 
 use std::path::{Path, PathBuf};
@@ -65,7 +66,8 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// table's name, each row an object of its columns; the batches that
 /// wait on a person, each judged as the accept of the example's
 /// `accepter`, in the JSON of `boom accept --waiting --json` with no
-/// command; and the batches that each accept or reject closed.
+/// command; the batches that each accept or reject closed; and the page
+/// of each version of a narrative.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -74,13 +76,66 @@ pub struct Made {
     pub waiting: Vec<Value>,
     /// The batches that each accept or reject closed, the oldest first.
     pub closed: Vec<Value>,
+    /// The judge's page of each version of a narrative, by the entry that
+    /// proposed it, with the image address [`ADDRESS`].
+    pub pages: Vec<Value>,
+}
+
+/// The image address of an example's pages: each image of a page is
+/// `blob:sha256-<hex>`, as its body names it, so a page loads nothing
+/// from any host.
+pub const ADDRESS: &str = "blob:sha256-";
+
+/// The value of the column `column` of `row`.
+fn column<'a>(row: &'a [(String, Value)], column: &str) -> &'a Value {
+    row.iter()
+        .find(|(name, _)| name == column)
+        .map_or(&Value::Null, |(_, value)| value)
+}
+
+/// Each version of a narrative that `tables` hold, as its name and its
+/// version: each row of `versions` whose claim's `kind` is `narrative`,
+/// by its `proposed_in`.
+fn narrative_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
+    let rows = |table: &str| {
+        tables
+            .iter()
+            .find(|(name, _)| name == table)
+            .map(|(_, rows)| rows.as_slice())
+            .unwrap_or_default()
+    };
+    let text = |row: &[(String, Value)], name: &str| {
+        column(row, name).as_str().unwrap_or_default().to_owned()
+    };
+    let narratives: Vec<(String, String)> = rows("claims")
+        .iter()
+        .filter(|row| column(row, "kind") == "narrative")
+        .map(|row| (text(row, "name"), text(row, "term")))
+        .collect();
+    let mut found: Vec<(u64, String, String)> = rows("versions")
+        .iter()
+        .filter(|row| narratives.contains(&(text(row, "name"), text(row, "term"))))
+        .map(|row| {
+            (
+                column(row, "proposed_in").as_u64().unwrap_or_default(),
+                text(row, "name"),
+                text(row, "version"),
+            )
+        })
+        .collect();
+    found.sort();
+    found
+        .into_iter()
+        .map(|(_, name, version)| (name, version))
+        .collect()
 }
 
 /// Each table's rows that `db` holds, as objects of their columns, the
-/// batches that wait, judged as `accepter`'s accept, and the batches that
-/// each accept or reject closed.
+/// batches that wait, judged as `accepter`'s accept, the batches that
+/// each accept or reject closed, and the page of each version of a
+/// narrative.
 fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
-    let tables = boom::ledger::TABLES
+    let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
         .map(|table| {
             let columns: Vec<String> = table
@@ -107,10 +162,18 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
         .expect("the batches that wait are a JSON array");
     let closed = serde_json::from_str(&boom_judge::host::closed(db).unwrap())
         .expect("the closed batches are a JSON array");
+    let pages = narrative_versions(&tables)
+        .iter()
+        .map(|(name, version)| {
+            serde_json::from_str(&boom_judge::host::narrative(name, version, ADDRESS, db).unwrap())
+                .expect("a page is JSON")
+        })
+        .collect();
     Made {
         tables,
         waiting,
         closed,
+        pages,
     }
 }
 
@@ -184,9 +247,9 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
 }
 
 /// The first place where the example `name` differs from what boom makes
-/// of its events, naming the example, the table, `waiting` or `closed`,
-/// and the first row or batch that differs; none where they are the same,
-/// as JSON values.
+/// of its events, naming the example, the table, `waiting`, `closed` or
+/// `pages`, and the first row, batch or page that differs; none where
+/// they are the same, as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -215,30 +278,40 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
         return Some(format!("the example {name}, waiting: {found}"));
     }
     let written = example["closed"].as_array().cloned().unwrap_or_default();
-    first_difference(&written, &made.closed)
-        .map(|found| format!("the example {name}, closed: {found}"))
+    if let Some(found) = first_difference(&written, &made.closed) {
+        return Some(format!("the example {name}, closed: {found}"));
+    }
+    let written = example["pages"].as_array().cloned().unwrap_or_default();
+    first_differing(&written, &made.pages, "page")
+        .map(|found| format!("the example {name}, pages: {found}"))
 }
 
 /// The first row at which `written` and `made` differ, in words.
 fn first_difference(written: &[Value], made: &[Value]) -> Option<String> {
+    first_differing(written, made, "row")
+}
+
+/// The first `what`, a row or a page, at which `written` and `made`
+/// differ, in words.
+fn first_differing(written: &[Value], made: &[Value], what: &str) -> Option<String> {
     for at in 0..written.len().max(made.len()) {
         match (written.get(at), made.get(at)) {
             (Some(written), Some(made)) if written == made => {}
             (Some(written), Some(made)) => {
                 return Some(format!(
-                    "row {} is {written} in the example, and boom makes {made}",
+                    "{what} {} is {written} in the example, and boom makes {made}",
                     at + 1
                 ))
             }
             (Some(written), None) => {
                 return Some(format!(
-                    "row {} is {written} in the example, and boom makes no such row",
+                    "{what} {} is {written} in the example, and boom makes no such {what}",
                     at + 1
                 ))
             }
             (None, Some(made)) => {
                 return Some(format!(
-                    "boom makes row {}, {made}, which the example does not give",
+                    "boom makes {what} {}, {made}, which the example does not give",
                     at + 1
                 ))
             }
@@ -262,6 +335,7 @@ fn an_example_replayed() {
             tables: made.tables,
             waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
             closed: example["closed"].as_array().cloned().unwrap_or_default(),
+            pages: example["pages"].as_array().cloned().unwrap_or_default(),
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -306,9 +380,29 @@ fn the_closed_batches_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
+/// The judge's page of each version of a narrative, after each example's
+/// events, with the image address [`ADDRESS`], is the example's `pages`,
+/// in its order.
+#[test]
+fn the_pages_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let written = example["pages"].as_array().cloned().unwrap_or_default();
+        differences.extend(
+            first_differing(&written, &made.pages, "page")
+                .map(|found| format!("the example {name}, pages: {found}")),
+        );
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
-/// batches that wait and its closed batches.
+/// batches that wait, its closed batches and its pages.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -361,13 +455,14 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(6))?;
+        let mut map = serializer.serialize_map(Some(7))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
         map.serialize_entry("tables", &Tables(&self.made.tables))?;
         map.serialize_entry("waiting", &self.made.waiting)?;
         map.serialize_entry("closed", &self.made.closed)?;
+        map.serialize_entry("pages", &self.made.pages)?;
         map.end()
     }
 }
@@ -414,6 +509,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "accepts-and-rejects",
         description: "Persons registered; a narrative accepted with the two versions that it includes, a cause accepted with the two new versions that name it, two rulings rejected in one entry, a ruling accepted alone, and a withdrawal and a newer draft, which close no batch.",
         run: accepts_and_rejects,
+    },
+    Scenario {
+        name: "pages",
+        description: "A narrative whose body holds a paragraph of each kind, a diagram, raw HTML and an image beside it, which includes an invariant that two of its paragraphs name and one that no paragraph names.",
+        run: pages,
     }]
 }
 
@@ -871,8 +971,8 @@ fn kebab(name: &str) -> bool {
 }
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
-/// each holding `description`, `accepter`, `events`, `tables`, `waiting`
-/// and `closed`.
+/// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
+/// `closed` and `pages`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -906,6 +1006,7 @@ fn the_examples_folder() {
                 "closed",
                 "description",
                 "events",
+                "pages",
                 "tables",
                 "waiting",
             ]
@@ -917,7 +1018,8 @@ fn the_examples_folder() {
             && example["events"].is_array()
             && example["tables"].is_object()
             && example["waiting"].is_array()
-            && example["closed"].is_array();
+            && example["closed"].is_array()
+            && example["pages"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
         }
@@ -1476,12 +1578,102 @@ fn refused(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The body of the example `pages`: a heading, a paragraph that names
+/// `status-read-from-events`, an image beside the body, a fenced
+/// `mermaid` block, a block quote, a table, a `<script>` block, a list of
+/// two items and a paragraph that names `status-read-from-events` again.
+const PAGES_BODY: &str = "# Boom's pages
+
+A record never holds its status: `status-read-from-events` says how.
+
+![The parts](parts.svg)
+
+```mermaid
+flowchart LR
+  agent --> person
+```
+
+> A person accepts with a security key.
+
+| who | does |
+|---|---|
+| agent | proposes |
+| person | accepts |
+
+<script>alert(1)</script>
+
+- An agent proposes.
+- A person accepts.
+
+So `status-read-from-events` holds for each record.
+";
+
+/// The example `pages`: an agent proposes two invariants and the
+/// narrative `booms-pages`, whose body is [`PAGES_BODY`] beside its image,
+/// and which includes both invariants: the first after its paragraph, the
+/// second after the body.
+fn pages(place: &Place) -> &'static str {
+    place.made();
+    for (name, statement) in [
+        (
+            "status-read-from-events",
+            "A record never holds its status.",
+        ),
+        (
+            "persons-sign-their-acts",
+            "A person signs each act with a security key.",
+        ),
+    ] {
+        ran(
+            place,
+            &[
+                "propose",
+                "invariant",
+                name,
+                statement,
+                "--provenance",
+                "run-1",
+            ],
+        );
+    }
+    let folder = place.dir.path().join("pages");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("parts.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><text>agent, person, store</text></svg>"#,
+    )
+    .unwrap();
+    let body = folder.join("booms-pages.md");
+    std::fs::write(&body, PAGES_BODY).unwrap();
+    let body = super::support::path_arg(&body);
+    ran(
+        place,
+        &[
+            "propose",
+            "narrative",
+            "booms-pages",
+            "Boom's pages",
+            "--body",
+            &body,
+            "--includes",
+            "status-read-from-events",
+            "--includes",
+            "persons-sign-their-acts",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    "ada"
+}
+
 /// What none of `examples` holds, each in words: an event of the store
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
-/// a batch whose accept Boom refuses, a closed batch of a shape, and a
-/// batch that an accept closed and one that a reject closed. The replay
-/// alone would not find a table that no example fills.
+/// a batch whose accept Boom refuses, a closed batch of a shape, a
+/// batch that an accept closed and one that a reject closed, and on a
+/// page a paragraph of each kind, a diagram, an image, a claim after its
+/// paragraph and a claim that no paragraph names. The replay alone would
+/// not find a table that no example fills.
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let mut events = BTreeSet::new();
@@ -1492,6 +1684,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut refused = false;
     let mut closed_shapes = BTreeSet::new();
     let mut closing_acts = BTreeSet::new();
+    let mut kinds = BTreeSet::new();
+    let mut diagram = false;
+    let mut image = false;
+    let mut placed = false;
+    let mut unnamed = false;
     for (_, example) in examples {
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
@@ -1519,6 +1716,20 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         for batch in example["closed"].as_array().into_iter().flatten() {
             closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
             closing_acts.insert(batch["act"].as_str().unwrap_or_default().to_owned());
+        }
+        for page in example["pages"].as_array().into_iter().flatten() {
+            for paragraph in page["paragraphs"].as_array().into_iter().flatten() {
+                kinds.insert(paragraph["kind"].as_str().unwrap_or_default().to_owned());
+                let html = paragraph["html"].as_str().unwrap_or_default();
+                diagram |= html.contains(boom_judge::html::DIAGRAM);
+                image |= html.contains("<img ");
+                placed |= paragraph["claims"]
+                    .as_array()
+                    .is_some_and(|claims| !claims.is_empty());
+            }
+            unnamed |= page["unnamed"]
+                .as_array()
+                .is_some_and(|claims| !claims.is_empty());
         }
     }
     let mut missing = Vec::new();
@@ -1559,13 +1770,33 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a batch that {words} closed"));
         }
     }
+    for kind in [
+        "heading", "text", "image", "code", "quote", "table", "html", "item",
+    ] {
+        if !kinds.contains(kind) {
+            missing.push(format!("a paragraph of the kind {kind}"));
+        }
+    }
+    for (held, words) in [
+        (diagram, "a diagram"),
+        (image, "an image"),
+        (placed, "a claim after its paragraph"),
+        (unnamed, "a claim that no paragraph names"),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
+        }
+    }
     missing
 }
 
 /// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
 /// that counts for nothing, a row of each table, a batch of each
-/// shape, with a refused batch, and a closed batch of each shape, with a
-/// batch that an accept closed and a batch that a reject closed.
+/// shape, with a refused batch, a closed batch of each shape, with a
+/// batch that an accept closed and a batch that a reject closed, and
+/// pages with a paragraph of each of the eight kinds, a diagram, an
+/// image, a claim after its paragraph and a claim that no paragraph
+/// names.
 #[test]
 fn what_the_examples_hold() {
     let missing = not_held(&examples());
@@ -1602,4 +1833,20 @@ fn a_shape_that_no_example_closes() {
         not_held(&examples),
         ["a closed batch of the shape revision"]
     );
+}
+
+/// With each paragraph of the kind `table` taken out of every example's
+/// pages, the check of what the examples hold names a paragraph of the
+/// kind `table`.
+#[test]
+fn a_kind_of_paragraph_that_no_page_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for page in example["pages"].as_array_mut().into_iter().flatten() {
+            if let Some(paragraphs) = page["paragraphs"].as_array_mut() {
+                paragraphs.retain(|paragraph| paragraph["kind"] != "table");
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a paragraph of the kind table"]);
 }

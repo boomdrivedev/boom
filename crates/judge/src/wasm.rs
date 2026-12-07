@@ -1,8 +1,8 @@
 //! The WebAssembly module's exports, for a JavaScript host through
 //! wasm-bindgen: the store's tables, the materializer, the read of a
-//! table's rows, the batches that wait on a person and the batches that
-//! each accept or reject closed, each the code that the machine runs, in
-//! JSON text
+//! table's rows, the batches that wait on a person, the batches that each
+//! accept or reject closed and a narrative's page, each the code that the
+//! machine runs, in JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host). Each
 //! export that reads the tables takes the host's `read`, a function of a
 //! statement's SQL and its binds as JSON text that gives its rows as JSON
@@ -54,6 +54,22 @@ pub fn waiting(accepter: &str, read: &Function) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn closed(read: &Function) -> Result<String, JsError> {
     host::closed(&reads(read)).map_err(thrown)
+}
+
+/// The page of the version `version` of the narrative `claim`, as JSON
+/// text in the form of an example's page, each image that the version
+/// names at `address` and its fingerprint, read through `read`; `null`
+/// where `claim` is no narrative or has no version `version`. Throws an
+/// `Error` that says why where `read` throws or gives no rows, or where
+/// the tables lack the body or a version that the narrative includes.
+#[wasm_bindgen]
+pub fn narrative(
+    claim: &str,
+    version: &str,
+    address: &str,
+    read: &Function,
+) -> Result<String, JsError> {
+    host::narrative(claim, version, address, &reads(read)).map_err(thrown)
 }
 
 /// The tables read through the host's `read`.

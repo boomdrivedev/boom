@@ -19,7 +19,7 @@ use std::io::{Read as _, Write as _};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use pulldown_cmark::{CodeBlockKind, CowStr, Event, Tag, TagEnd};
+use boom_judge::html::{markdown, DIAGRAM};
 
 use crate::claim::Kind;
 use crate::cli::Env;
@@ -75,12 +75,8 @@ pub const PAGE_SCRIPT: &[u8] = include_bytes!("../assets/page/page.js");
 /// The path of boom's page script under the token.
 const PAGE_SCRIPT_PATH: &str = "page.js";
 
-/// The mark of a diagram in the page's HTML. Only [`html_of`] writes it:
-/// a body's raw HTML is text, so a page that holds it draws a diagram.
-const DIAGRAM: &str = "<pre class=\"mermaid\">";
-
 /// The mark of an image in the page's HTML: a body's raw HTML is text,
-/// so only boom writes it.
+/// so only the judge's writer and boom write it.
 const IMAGE: &str = "<img";
 
 /// The control that shows a narrative's first figure, hidden until boom's
@@ -298,99 +294,9 @@ pub struct Context {
     pub settings: Option<PathBuf>,
 }
 
-/// `text` with `&`, `<`, `>`, `"` and `'` written as entities.
-pub fn escape(text: &str) -> String {
-    let mut written = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => written.push_str("&amp;"),
-            '<' => written.push_str("&lt;"),
-            '>' => written.push_str("&gt;"),
-            '"' => written.push_str("&quot;"),
-            '\'' => written.push_str("&#39;"),
-            c => written.push(c),
-        }
-    }
-    written
-}
-
-/// Whether a fenced code block's info string names Mermaid's language.
-fn is_diagram(kind: &CodeBlockKind<'_>) -> bool {
-    matches!(kind, CodeBlockKind::Fenced(info) if info.split_whitespace().next() == Some("mermaid"))
-}
-
-/// The HTML of Markdown events: each raw HTML as text, each image of
-/// `images` as `<img>` from `base`, each other image as its words, and
-/// each `mermaid` code block as [`DIAGRAM`] with its source as text, so a
-/// body loads nothing but its own images and runs nothing. An image of
-/// `images` is one whose address is `blob:sha256-<hex>`, with `<hex>` in
-/// `images`.
-fn html_of(events: &[Event<'static>], images: &[String], base: &str) -> String {
-    let mut safe: Vec<Event<'static>> = Vec::with_capacity(events.len());
-    let mut diagram = false;
-    // The words of an image that boom gives as `<img>`, while they are
-    // read, with the depth of the images inside them.
-    let mut shown: Option<(String, String, usize)> = None;
-    for event in events.iter().cloned() {
-        if let Some((hex, words, depth)) = shown.as_mut() {
-            match &event {
-                Event::Start(Tag::Image { .. }) => *depth += 1,
-                Event::End(TagEnd::Image) if *depth > 0 => *depth -= 1,
-                Event::End(TagEnd::Image) => {
-                    let img = format!(
-                        "<img src=\"{base}/images/sha256-{hex}\" alt=\"{}\">",
-                        escape(words.trim())
-                    );
-                    safe.push(Event::Html(img.into()));
-                    shown = None;
-                }
-                Event::Text(text) | Event::Code(text) => words.push_str(text),
-                Event::SoftBreak | Event::HardBreak => words.push(' '),
-                _ => {}
-            }
-            continue;
-        }
-        let kept = match event {
-            Event::Start(Tag::CodeBlock(kind)) if is_diagram(&kind) => {
-                diagram = true;
-                Some(Event::Html(CowStr::Borrowed(DIAGRAM)))
-            }
-            Event::End(TagEnd::CodeBlock) if diagram => {
-                diagram = false;
-                Some(Event::Html(CowStr::Borrowed("</pre>\n")))
-            }
-            Event::Html(raw) | Event::InlineHtml(raw) => Some(Event::Text(raw)),
-            Event::Start(Tag::Image { dest_url, .. }) => {
-                match crate::image::blob_of(&dest_url)
-                    .filter(|hex| images.iter().any(|kept| kept == hex))
-                {
-                    Some(hex) => {
-                        shown = Some((hex.to_owned(), String::new(), 0));
-                        None
-                    }
-                    None => Some(Event::Text(CowStr::Borrowed("[image: "))),
-                }
-            }
-            Event::End(TagEnd::Image) => Some(Event::Text(CowStr::Borrowed("]"))),
-            Event::Start(Tag::HtmlBlock) | Event::End(TagEnd::HtmlBlock) => None,
-            event => Some(event),
-        };
-        safe.extend(kept);
-    }
-    let mut html = String::new();
-    pulldown_cmark::html::push_html(&mut html, safe.into_iter());
-    html
-}
-
-/// The HTML of a Markdown text, with [`html_of`]'s care: a claim's body,
-/// which names no image, so each of its images is its words.
-fn markdown(text: &str) -> String {
-    let events: Vec<Event<'static>> =
-        pulldown_cmark::Parser::new_ext(text, pulldown_cmark::Options::ENABLE_TABLES)
-            .map(Event::into_static)
-            .collect();
-    html_of(&events, &[], "")
-}
+/// `text` with `&`, `<`, `>`, `"` and `'` written as entities, as the
+/// judge writes a body's HTML.
+pub use boom_judge::html::escape;
 
 /// A time in Unix seconds as `YYYY-MM-DD HH:MM`, in UTC.
 pub fn time_words(at: u64) -> String {
@@ -768,9 +674,13 @@ pub fn narrative_page(
     let (entry, _) = store::head_entry(conn)?;
     let version = shown.proposal.version.clone();
     let shown = claim.version(&version).expect("the version was found");
-    let body = body_text(conn, shown.proposal.body.as_deref())?;
-    let paragraphs = narrative::paragraphs(&body);
     let base = &context.base;
+    // The paragraphs and the claims after each, as the judge gives them
+    // (booms-judge-crate-gives-a-narratives-page).
+    let page = boom_judge::page::narrative(conn, name, &version, &format!("{base}/{IMAGES}"))?
+        .ok_or_else(|| {
+            Failure::refused(format!("the narrative {name} has no version {version}"))
+        })?;
     let at = format!("{name}@{version}");
     let mut main = String::new();
 
@@ -828,22 +738,6 @@ pub fn narrative_page(
         );
     }
 
-    // Each included claim, after the first paragraph that names it.
-    let includes: Vec<(&str, &str)> = shown
-        .proposal
-        .includes
-        .iter()
-        .filter_map(|edge| edge.split_once('@'))
-        .collect();
-    let placed: Vec<Option<u64>> = includes
-        .iter()
-        .map(|(included, _)| {
-            paragraphs
-                .iter()
-                .find(|paragraph| paragraph.names(&body, included))
-                .map(|paragraph| paragraph.number)
-        })
-        .collect();
     let notes: Vec<&judge::Note> = state
         .notes_of(name)
         .into_iter()
@@ -851,12 +745,12 @@ pub fn narrative_page(
         .collect();
 
     main.push_str("<article>\n");
-    for paragraph in &paragraphs {
+    for paragraph in &page.paragraphs {
         let n = paragraph.number;
         let _ = write!(
             main,
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
-            html_of(&paragraph.events, &shown.proposal.images, base)
+            paragraph.html
         );
         if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
             let _ = write!(
@@ -870,12 +764,14 @@ pub fn narrative_page(
                 at = escape(&at),
             );
         }
-        for ((included, meant), _) in includes
-            .iter()
-            .zip(&placed)
-            .filter(|(_, place)| **place == Some(n))
-        {
-            main.push_str(&claim_box(conn, base, &state, included, meant)?);
+        for included in &paragraph.claims {
+            main.push_str(&claim_box(
+                conn,
+                base,
+                &state,
+                &included.claim,
+                &included.version,
+            )?);
         }
         for note in notes.iter().filter(|note| note.paragraph == n) {
             main.push_str(&note_box(&state, note, None));
@@ -886,16 +782,16 @@ pub fn narrative_page(
 
     // The end: the claims no paragraph names, the notes of the earlier
     // versions, and the command line of the accept.
-    let unplaced: Vec<&(&str, &str)> = includes
-        .iter()
-        .zip(&placed)
-        .filter(|(_, place)| place.is_none())
-        .map(|(include, _)| include)
-        .collect();
-    if !unplaced.is_empty() {
+    if !page.unnamed.is_empty() {
         main.push_str("<h2>Claims it includes that no paragraph names</h2>\n");
-        for (included, meant) in unplaced {
-            main.push_str(&claim_box(conn, base, &state, included, meant)?);
+        for included in &page.unnamed {
+            main.push_str(&claim_box(
+                conn,
+                base,
+                &state,
+                &included.claim,
+                &included.version,
+            )?);
         }
     }
     let earlier: Vec<&judge::Note> = state
@@ -2162,18 +2058,5 @@ mod tests {
         idle.last = at(30);
         assert_eq!(idle.left(at(60)), Some(Duration::from_secs(30)));
         assert_eq!(idle.left(at(90)), None);
-    }
-
-    #[test]
-    fn raw_html_is_text() {
-        let html = markdown(
-            "<script>alert(1)</script>\n\nA <b>bold</b> word ![x](https://example.com/a.png).\n",
-        );
-        assert!(!html.contains("<script>"), "{html}");
-        assert!(
-            html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"),
-            "{html}"
-        );
-        assert!(!html.contains("example.com"), "{html}");
     }
 }
