@@ -1,8 +1,8 @@
-# nix:test: the host-module spec, evaluated on nix-darwin and on NixOS
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version,
-# point 6; design 6 of the change booms-flake-gives-a-host-module): each
-# case in a system of each platform with Boom on, against the same system
-# with Boom off or without the module. A case reads the configuration a
+# nix:test: the cases of the host module, evaluated on nix-darwin and on
+# NixOS
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# each case in a system of each platform with Boom on, against the same
+# system with Boom off or without the module. A case reads the configuration a
 # system evaluates and builds nothing. timber's nix/tests/darwin.nix and
 # nix/tests/nixos.nix at boomdrivedev/timber d76c28e8, in one file for
 # boom's one module.

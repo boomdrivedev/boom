@@ -1,7 +1,6 @@
 #!/bin/sh
-# The shell lines' cases, "Each login's sessions load the plugin" of the
-# host-module spec (design 6 of the change booms-flake-gives-a-host-module),
-# which nix/check.sh test runs after the evaluated ones: each runs
+# The shell lines' cases, which show that each login's sessions load the
+# plugin, and which nix/check.sh test runs after the evaluated ones: each runs
 # nix/modules/plugin-dirs.sh by sh in a scratch folder of its own, with the
 # plugin's folder under it, so no case reads the host's own
 # CLAUDE_CODE_PLUGIN_DIRS or /run/current-system. It prints each failure as
