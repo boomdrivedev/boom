@@ -1,7 +1,7 @@
 #!/bin/sh
-# The terms task, root:terms (term-check, "The terms task checks the
-# files that a change touches"): boom terms check, by the boom the tree
-# builds, on each file that the change adds or modifies against the branch
+# The terms task, root:terms, which checks the files that a change
+# touches: boom terms check, by the boom the tree builds, on each file
+# that the change adds or modifies against the branch
 # that it lands on, for the accepted terms of the repository. It skips the files
 # under openspec/changes/archive/, the history of changes that landed,
 # and the files that the change deletes. It reads each file for the old
