@@ -112,12 +112,14 @@ part that opens a file, a database, a process or a socket stays in boom:
 |---|---|---|
 | `sign.rs` | `TYPES`, `NAMESPACE`, `check_key_type`, `signing_key`, `verify`, `key_line` | `Key`, `SshKeygen`, `Keys`, `Signer`, the reading of a public key file |
 | `repository.rs` | `check_name`, `words`, `remote_form` | `LAUNCHER`, `root`, `remotes`, `find` |
-| `db.rs` | `Db`, `Row`, `FromValue`, `Bind`, `Writes`, `binds!`, `SqlStatement`, `SqlValue` | `impl Db for rusqlite::Connection`, `run`, `Query` over `MaterializeContext` |
+| `db.rs` | `Db`, `Row`, `FromValue`, `Bind`, `Writes`, `binds!`, `SqlStatement`, `SqlValue` | `Sqlite`, which reads a rusqlite connection, owned or borrowed, as a `Db`, `run`, `Query` over `MaterializeContext` |
 | `ledger.rs` | `TABLES`, `table_names`, `state_hash`, `Logged`, `materialize`, `grow_tree`, `rows_of`, `names` | `schema` with its raw events, `raw`, `in_memory`, `replay` |
 | `store.rs` | `materialize_entry` and each function and type that it reaches: the loaders of `State` (`load_state_for`, `load_state` and the loaders that they call), `Scope`, the `write_*` functions, the book's state and the read counters (`rows_read`, `versions_read`, `entries_read`) | opening and holding the store, writes, `boom verify`, and the reads that only commands make |
 | `lib.rs` | `Failure`, `hex`, `grouped`, `sha256_hex` | the rest |
 
 The crate's module for the moved part of `store.rs` is `tables`.
+`store.rs`'s `accepted_globs`, a read of the tables that `context.rs`
+calls, moves with `context.rs` into the crate's module `context`.
 
 boom's `lib.rs` re-exports the moved modules at their paths
 (`pub use boom_judge::{claim, context, entry, events, judge, narrative,
@@ -126,10 +128,17 @@ crate's items beside its own. So `boom::judge::step` and
 `boom::store::load_state` keep their paths, and boom's code and its
 tests compile with few edits.
 
-`Failure` is the crate's, and boom re-exports it. The orphan rule
-forbids boom to implement `From<rusqlite::Error>` for it. So boom's
-`db.rs` gives one function that turns a rusqlite error into
-`Failure::NotRun`, and each rusqlite call of boom maps its error with it.
+`Failure` and `Db` are the crate's, and boom re-exports them. The
+orphan rule forbids boom to implement `From<rusqlite::Error>` for
+`Failure`, or `Db` for `rusqlite::Connection`. So boom's `db.rs` gives
+one function that turns a rusqlite error into `Failure::NotRun`, and each
+rusqlite call of boom maps its error with it, and `Sqlite`, a connection
+that boom holds or that LiveStore lends, read as a `Db`, which
+dereferences to the connection.
+
+A claim's kind is an argument of boom's command line, through clap's
+`ValueEnum`. The crate derives it under its feature `clap`, which boom
+turns on, so the WebAssembly build takes no clap.
 
 The dependencies that both crates take move to
 `[workspace.dependencies]` in the root `Cargo.toml`, each at the version
