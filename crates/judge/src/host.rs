@@ -1,13 +1,14 @@
 //! The judge for a host that speaks JSON text, as a JavaScript host
 //! does: an event as the log holds it, read from its JSON; the store's
-//! tables, the statements of an event and a table's rows, each given as
-//! JSON; and the reads of the tables through a function of the host's,
+//! tables, the statements of an event, a table's rows and the batches
+//! that wait on a person, each given as JSON; and the reads of the tables through a function of the host's,
 //! which takes a statement's SQL and its binds as JSON and gives its rows
 //! as JSON (booms-webassembly-judge-speaks-json-text-to-a-javascript-host).
 //! It builds on every target, and the WebAssembly module exports it.
 
 use serde_json::{json, Map, Value};
 
+use crate::batch::{self, Batch};
 use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
 use crate::Failure;
@@ -142,6 +143,17 @@ pub fn rows(table: &str, db: &dyn Db) -> Result<String, Failure> {
     .to_string())
 }
 
+/// Each batch that waits on a person, read through `db`, the oldest
+/// first, each judged as the accept of the person `accepter`, and of no
+/// person where `accepter` is empty, as a JSON array of each batch's
+/// [`Batch::json`], the form of an example's `waiting`
+/// (booms-judge-crate-computes-the-batches-that-wait-on-a-person).
+pub fn waiting(accepter: &str, db: &dyn Db) -> Result<String, Failure> {
+    let accepter = Some(accepter).filter(|accepter| !accepter.is_empty());
+    let waiting = batch::waiting(db, accepter)?;
+    Ok(Value::Array(waiting.batches.iter().map(Batch::json).collect()).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,5 +228,14 @@ mod tests {
                 "bindValues": [1, 1, null],
             }])
         );
+    }
+
+    /// Tables with no proposed version give no batch that waits, for a
+    /// person or for no person.
+    #[test]
+    fn no_batch_waits_where_no_version_is_proposed() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        assert_eq!(waiting("", &empty).unwrap(), "[]");
+        assert_eq!(waiting("ada", &empty).unwrap(), "[]");
     }
 }
