@@ -478,38 +478,83 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
         })
         .filter(|(_, version)| version.status == Status::Proposed)
         .collect();
-    let batch = |shape: Shape, name: &str, version: &Version, takes: Takes| {
-        let since = takes
-            .versions
+    grouped(state, &proposed)
+        .into_iter()
+        .map(|group| {
+            let (name, version) = (group.name, group.head);
+            let takes = match group.shape {
+                Shape::Narrative => of_narrative(state, name, version),
+                Shape::Revision => of_cause(state, name, version),
+                Shape::Ruling => {
+                    let mut takes = Takes::default();
+                    takes.add(Named::of(name, version));
+                    takes
+                }
+            };
+            Batch {
+                shape: group.shape,
+                head: Named::of(name, version),
+                title: version.proposal.statement.clone(),
+                proposer: version.proposer.clone(),
+                repositories: version.repositories.clone(),
+                refusal: refusal(state, accepter, &takes),
+                takes,
+                since: group.since,
+            }
+        })
+        .collect()
+}
+
+/// A batch of a set of versions, before the judge judges it or an act
+/// closes it: its shape, its head, and the entry that proposed the oldest
+/// of its head and of the versions of the set that it holds, its order.
+struct Group<'a> {
+    shape: Shape,
+    name: &'a str,
+    head: &'a Version,
+    since: u64,
+}
+
+/// The batches of `set`, versions of `state`, the oldest first: each
+/// narrative of the set with the versions of the set that it includes,
+/// each cause that `state` holds and that a version of the set names
+/// with the versions of the set that name it, and each other version of
+/// the set alone, a ruling. The batches that wait and the batches that an
+/// act closed are both grouped here, so that a batch closes in the shape
+/// in which it waited
+/// (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`).
+fn grouped<'a>(state: &'a State, set: &[(&'a str, &'a Version)]) -> Vec<Group<'a>> {
+    let target = |name: &str, version: &Version| format!("{name}@{}", version.proposal.version);
+    let group = |shape: Shape, name: &'a str, head: &'a Version, held: &[&(&str, &Version)]| {
+        let since = held
             .iter()
-            .chain(std::iter::once(&Named::of(name, version)))
-            .filter_map(|named| found(state, &named.name, &named.version))
-            .map(|version| version.proposed_in)
+            .map(|(_, version)| version.proposed_in)
+            .chain(std::iter::once(head.proposed_in))
             .min()
-            .unwrap_or(version.proposed_in);
-        Batch {
+            .unwrap_or(head.proposed_in);
+        Group {
             shape,
-            head: Named::of(name, version),
-            title: version.proposal.statement.clone(),
-            proposer: version.proposer.clone(),
-            repositories: version.repositories.clone(),
-            refusal: refusal(state, accepter, &takes),
-            takes,
+            name,
+            head,
             since,
         }
     };
     let mut all = Vec::new();
-    for (name, version) in &proposed {
+    let mut held: BTreeSet<String> = BTreeSet::new();
+    for (name, version) in set {
         if version.proposal.kind == Kind::Narrative {
-            all.push(batch(
-                Shape::Narrative,
-                name,
-                version,
-                of_narrative(state, name, version),
-            ));
+            let included: Vec<&(&str, &Version)> = set
+                .iter()
+                .filter(|(member, found)| {
+                    version.proposal.includes.contains(&target(member, found))
+                })
+                .collect();
+            held.insert(target(name, version));
+            held.extend(included.iter().map(|(member, found)| target(member, found)));
+            all.push(group(Shape::Narrative, name, version, &included));
         }
     }
-    let causes: BTreeSet<&str> = proposed
+    let causes: BTreeSet<&str> = set
         .iter()
         .filter_map(|(_, version)| version.proposal.cause.as_deref())
         .collect();
@@ -517,28 +562,25 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
         let Some((name, meant)) = cause.split_once('@') else {
             continue;
         };
-        if let Some(version) = found(state, name, meant) {
-            all.push(batch(
-                Shape::Revision,
-                name,
-                version,
-                of_cause(state, name, version),
-            ));
+        let Some((name, version)) = state
+            .holding(name, meant)
+            .and_then(|claim| Some((claim.name.as_str(), claim.version(meant)?)))
+        else {
+            continue;
+        };
+        let naming: Vec<&(&str, &Version)> = set
+            .iter()
+            .filter(|(_, found)| found.proposal.cause.as_deref() == Some(cause))
+            .collect();
+        held.insert(cause.to_owned());
+        held.extend(naming.iter().map(|(member, found)| target(member, found)));
+        all.push(group(Shape::Revision, name, version, &naming));
+    }
+    for (name, version) in set {
+        if !held.contains(&target(name, version)) {
+            all.push(group(Shape::Ruling, name, version, &[]));
         }
     }
-    let taken: BTreeSet<(String, String)> = all
-        .iter()
-        .flat_map(|batch| batch.takes.versions.iter().chain(&batch.takes.closed))
-        .map(|named| (named.name.clone(), named.version.clone()))
-        .collect();
-    for (name, version) in &proposed {
-        let key = ((*name).to_owned(), version.proposal.version.clone());
-        if !taken.contains(&key) {
-            let mut takes = Takes::default();
-            takes.add(Named::of(name, version));
-            all.push(batch(Shape::Ruling, name, version, takes));
-        }
-    }
-    all.sort_by_key(|batch| (batch.since, batch.head.target()));
+    all.sort_by_key(|group| (group.since, target(group.name, group.head)));
     all
 }
