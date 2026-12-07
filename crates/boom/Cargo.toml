@@ -36,10 +36,27 @@ jsonschema.workspace = true
 # The drive's boom store, opened through weir's one way for a tool to open
 # its store, and synced while a host.toml names its drive
 # (a-tool-opens-its-store-for-a-drive-through-weir-resident).
-weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
 # A host's attachment: the host.toml that names a drive, and the key that
 # signs its store's sync tokens, as boom host finds them.
-weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
+# The family's limit for a try of a call to a remote, and the halt that
+# ends one, which the put of a file to the cloud takes as weir-attach's
+# calls take them.
+weir-bounded = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
+# The put of a file's bytes to the cloud's object storage by its presigned
+# URL: reqwest, rustls on ring and webpki's roots at the releases and the
+# features that weir-attach takes, so the build holds one copy of each,
+# with no default feature: no system proxy, no platform's verifier and no
+# aws-lc-rs.
+reqwest = { version = "=0.13.5", default-features = false, features = [
+  "rustls-no-provider",
+] }
+rustls = { version = "=0.23.48", default-features = false, features = [
+  "ring",
+  "std",
+] }
+webpki-roots = "=1.0.12"
 # LiveStore's Rust client, at the source and revision that weir's
 # workspace names at the revision above, so a build holds one copy of
 # each crate
@@ -68,7 +85,7 @@ ed25519-dalek = "3.0.0"
 tempfile = "3.27.0"
 # The resident's test kit: the store's tests open it on tokio's paused
 # clock (weir-residents-kit-makes-a-unit-test-the-easy-test).
-weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345", features = [
+weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304", features = [
   "kit",
 ] }
 # LiveStore's sync object in memory, which orders a synced store's events
@@ -78,4 +95,4 @@ livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", re
 ] }
 # The check that the events' committed Rust is what weir writes from
 # `schema/`.
-weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "d6e409427050c76268624ef53e15f395e9ca3345" }
+weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
