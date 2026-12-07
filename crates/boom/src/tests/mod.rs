@@ -42,6 +42,7 @@ mod rules;
 mod scale;
 mod search;
 mod send;
+mod sends;
 mod signatures;
 mod store;
 mod supersede;

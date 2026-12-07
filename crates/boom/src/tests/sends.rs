@@ -1,0 +1,346 @@
+//! boom host sends a drive's files to the cloud: a commit's files before
+//! it commits them, a commit that goes on where they cannot be sent, the
+//! files of each event that waits to push, and a refused token's hold.
+//! Each test stands in for the cloud on 127.0.0.1 and runs on tokio's
+//! real clock, each wait of the sends set to a second or two.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use boom::host::{self, Committed, Host, Waits};
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+
+use super::cloud::{self, Cloud};
+
+/// The waits of a test's sends: a bound of two seconds, a second between
+/// sends, and a hold of two seconds.
+const BRIEF: Waits = Waits {
+    bound: Duration::from_secs(2),
+    between: Duration::from_secs(1),
+    hold: Duration::from_secs(2),
+};
+
+/// A runtime of several threads on tokio's real clock.
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+/// The bytes of a file of its own for `n`.
+fn file(n: usize) -> Vec<u8> {
+    format!("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>file {n}</text></svg>").into_bytes()
+}
+
+/// The event of an agent's proposal of `name` whose origin is each of
+/// `files`, listing them.
+fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
+    let listed: Vec<boom::entry::File> = files
+        .iter()
+        .map(|bytes| boom::entry::File::of(bytes))
+        .collect();
+    let mut claim = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        name,
+        "A claim holds.",
+        Vec::new(),
+        None,
+        None,
+        None,
+    );
+    claim.origin = listed
+        .iter()
+        .enumerate()
+        .map(|(at, file)| boom::claim::Origin::File {
+            name: format!("file-{at}.svg"),
+            fingerprint: file.fingerprint.clone(),
+        })
+        .collect();
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: None,
+        },
+    };
+    let event = boom::entry::Event::of(&entry.signed_part(), None, &[]).listing(&listed);
+    (event.name.clone(), event.args())
+}
+
+/// A host's folder of boom's stores and of its accounts, attached to
+/// `cloud` for the drive `d-1`.
+struct Machine {
+    dir: tempfile::TempDir,
+    tasks: TaskTracker,
+    stop: CancellationToken,
+}
+
+impl Machine {
+    fn attached_to(cloud: &Cloud) -> Machine {
+        let dir = tempfile::tempdir().unwrap();
+        cloud.attach(&dir.path().join("accounts"), "acc-1", &["d-1"]);
+        Machine {
+            dir,
+            tasks: TaskTracker::new(),
+            stop: CancellationToken::new(),
+        }
+    }
+
+    /// The folder of boom's stores.
+    fn folder(&self) -> PathBuf {
+        self.dir.path().join("boom")
+    }
+
+    /// A `boom host` of the machine, with `waits`.
+    fn host(&self, waits: Waits) -> Host {
+        let mut host = Host::new(
+            &self.folder(),
+            Some(cloud::accounts(&self.dir.path().join("accounts"))),
+            &self.tasks,
+            &self.stop,
+        );
+        host.set_waits(waits);
+        host
+    }
+
+    /// Keeps `files` beside the store of `drive`.
+    fn keep(&self, drive: &str, files: &[Vec<u8>]) {
+        boom::files::Files::at(&boom::store::Location::new(&self.folder(), drive).store())
+            .keep(files.iter().map(Vec::as_slice))
+            .unwrap();
+    }
+
+    /// Stops what the machine's hosts started, and waits for it.
+    async fn end(&self) {
+        self.stop.cancel();
+        self.tasks.close();
+        self.tasks.wait().await;
+    }
+}
+
+/// The store's last event through `host`.
+async fn last(host: &mut Host, drive: &str) -> u64 {
+    let (rows, _) = host
+        .read(drive, "SELECT coalesce(max(seq), 0) FROM acts", &[])
+        .await
+        .unwrap();
+    rows[0].get::<i64>(0).unwrap() as u64
+}
+
+/// Sends at a commit.
+mod at_a_commit {
+    use std::sync::Mutex;
+
+    use boom::store::Starter;
+    use serde_json::json;
+
+    use super::super::images::svg;
+    use super::super::support::{path_arg, Place};
+    use super::*;
+
+    /// The leader of the drive `d-1`'s store that the `boom host` of
+    /// [`start_holding_the_leader`] leads, so the stand-in can read the
+    /// store's last event as a put comes.
+    static LEADER: Mutex<Option<livestore_sync::Leader>> = Mutex::new(None);
+
+    /// Starts `boom host` on a thread of the test, with its keys in
+    /// memory, as `host::run` runs it, and keeps the leader of the drive
+    /// `d-1`'s store in [`LEADER`].
+    fn start_holding_the_leader(
+        folder: &Path,
+        accounts: Option<&Path>,
+    ) -> Result<(), boom::Failure> {
+        let (at, accounts) = (folder.to_path_buf(), accounts.map(cloud::accounts));
+        std::thread::spawn(move || {
+            let lock = host::lock(&at).unwrap();
+            let runtime = weir_resident::tasks::runtime(8).unwrap();
+            runtime.block_on(async {
+                let (tasks, stop) = (TaskTracker::new(), CancellationToken::new());
+                let mut host = Host::new(&at, accounts, &tasks, &stop);
+                *LEADER.lock().unwrap() = host.store("d-1").await.unwrap().leader();
+                let listener = host::bind(&at).unwrap();
+                host::serve(host, listener, host::IDLE, stop.clone())
+                    .await
+                    .unwrap();
+                stop.cancel();
+                tasks.close();
+                tasks.wait().await;
+            });
+            let _ = std::fs::remove_file(at.join(host::SOCKET));
+            drop(lock);
+        });
+        host::answers(folder)
+    }
+
+    /// The last event of the store that [`LEADER`] leads.
+    fn leaders_last() -> Value {
+        let leader = LEADER.lock().unwrap().clone().unwrap();
+        let db = leader.db().lock().unwrap();
+        json!(boom::store::head_entry(db.state_conn()).unwrap().0)
+    }
+
+    /// `boom propose --drive d-1` of a narrative with an image that the
+    /// cloud does not hold puts the image's bytes at its upload's URL,
+    /// with its size and its SHA-256 in the upload's headers, commits the
+    /// event after the put, and exits 0.
+    #[test]
+    fn a_file_that_the_cloud_does_not_hold() {
+        let mut place = Place::new();
+        let cloud = Cloud::start();
+        let accounts = place
+            .env
+            .xdg_config_home
+            .clone()
+            .unwrap()
+            .join("flume/accounts");
+        cloud.attach(&accounts, "acc-1", &["d-1"]);
+        place.env.start_host = Starter(start_holding_the_leader);
+        let ada = place.key("ada", 1);
+        let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+        assert_eq!(init.code, 0, "{init:?}");
+        cloud.look(leaders_last);
+        let image = svg("the parts");
+        let folder = place.dir.path().join("narrative");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("parts.svg"), &image).unwrap();
+        std::fs::write(
+            folder.join("narrative.md"),
+            "# The parts\n\n![The parts](parts.svg)\n",
+        )
+        .unwrap();
+        let body = path_arg(&folder.join("narrative.md"));
+        let proposed = place.run(&[
+            "propose",
+            "narrative",
+            "boom-end-to-end",
+            "Boom, end to end",
+            "--body",
+            &body,
+            "--provenance",
+            "run-1",
+            "--drive",
+            "d-1",
+        ]);
+        assert_eq!(proposed.code, 0, "{proposed:?}");
+        let fingerprint = boom::sha256_hex(&image);
+        let puts = cloud.puts();
+        assert_eq!(puts.len(), 1, "{puts:?}");
+        assert_eq!(puts[0].fingerprint, fingerprint);
+        assert_eq!(puts[0].bytes, image);
+        assert_eq!(
+            puts[0].header("content-length"),
+            Some(image.len().to_string().as_str())
+        );
+        assert_eq!(
+            puts[0].header("x-amz-checksum-sha256"),
+            Some(cloud::checksum(&fingerprint).as_str())
+        );
+        // At the put, the store's last event was the registration: the
+        // proposal was committed after it.
+        assert_eq!(puts[0].seen, Some(json!(1)));
+        assert_eq!(leaders_last(), json!(2));
+        host::Client::connect(&place.store)
+            .expect("boom host runs")
+            .end(&place.store);
+    }
+
+    /// A file that the cloud answers as held is not put, and the commit
+    /// goes on.
+    #[test]
+    fn a_file_that_the_cloud_holds() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let held = file(1);
+        cloud.hold(&boom::sha256_hex(&held));
+        machine.keep("d-1", std::slice::from_ref(&held));
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            let committed = host
+                .commit(
+                    "d-1",
+                    0,
+                    vec![listing("a-claim", std::slice::from_ref(&held))],
+                )
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(cloud.upload_asks(), [[boom::sha256_hex(&held)]]);
+            assert!(cloud.puts().is_empty(), "{:?}", cloud.puts());
+            host.shut().await;
+            machine.end().await;
+        });
+    }
+
+    /// A commit that lists 65 files asks for the uploads of 64 and then
+    /// of 1, and puts each that the cloud does not hold.
+    #[test]
+    fn more_files_than_one_ask() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let files: Vec<Vec<u8>> = (0..65).map(file).collect();
+        let held = boom::sha256_hex(&files[10]);
+        cloud.hold(&held);
+        machine.keep("d-1", &files);
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            let committed = host
+                .commit("d-1", 0, vec![listing("a-claim", &files)])
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(1));
+            let asks: Vec<usize> = cloud.upload_asks().iter().map(Vec::len).collect();
+            assert_eq!(asks, [64, 1]);
+            let put: Vec<String> = cloud
+                .puts()
+                .into_iter()
+                .map(|put| put.fingerprint)
+                .collect();
+            let unheld: Vec<String> = files
+                .iter()
+                .map(|bytes| boom::sha256_hex(bytes))
+                .filter(|fingerprint| *fingerprint != held)
+                .collect();
+            assert_eq!(put, unheld);
+            host.shut().await;
+            machine.end().await;
+        });
+    }
+
+    /// A commit to the drive `local`, on a host attached for another
+    /// drive, makes no call to the cloud.
+    #[test]
+    fn a_drive_with_no_cloud() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        machine.keep("local", std::slice::from_ref(&listed));
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            let committed = host
+                .commit(
+                    "local",
+                    0,
+                    vec![listing("a-claim", std::slice::from_ref(&listed))],
+                )
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(last(&mut host, "local").await, 1);
+            host.shut().await;
+            machine.end().await;
+        });
+        assert_eq!(cloud.token_asks(), 0);
+        assert!(cloud.upload_asks().is_empty());
+        assert!(cloud.puts().is_empty());
+    }
+}
