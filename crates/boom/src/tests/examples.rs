@@ -287,6 +287,25 @@ fn the_batches_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
+/// The batches that each accept or reject closed after each example's
+/// events are the example's `closed`, in its order.
+#[test]
+fn the_closed_batches_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let written = example["closed"].as_array().cloned().unwrap_or_default();
+        differences.extend(
+            first_difference(&written, &made.closed)
+                .map(|found| format!("the example {name}, closed: {found}")),
+        );
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
 /// batches that wait and its closed batches.
@@ -852,8 +871,8 @@ fn kebab(name: &str) -> bool {
 }
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
-/// each holding `description`, `accepter`, `events`, `tables` and
-/// `waiting`.
+/// each holding `description`, `accepter`, `events`, `tables`, `waiting`
+/// and `closed`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -881,14 +900,24 @@ fn the_examples_folder() {
         };
         let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
         keys.sort_unstable();
-        if keys != ["accepter", "description", "events", "tables", "waiting"] {
+        if keys
+            != [
+                "accepter",
+                "closed",
+                "description",
+                "events",
+                "tables",
+                "waiting",
+            ]
+        {
             wrong.push(format!("{name}.json holds {keys:?}"));
         }
         let typed = example["description"].is_string()
             && example["accepter"].is_string()
             && example["events"].is_array()
             && example["tables"].is_object()
-            && example["waiting"].is_array();
+            && example["waiting"].is_array()
+            && example["closed"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
         }
@@ -1450,8 +1479,9 @@ fn refused(place: &Place) -> &'static str {
 /// What none of `examples` holds, each in words: an event of the store
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
-/// and a batch whose accept Boom refuses. The replay alone would not find
-/// a table that no example fills.
+/// a batch whose accept Boom refuses, a closed batch of a shape, and a
+/// batch that an accept closed and one that a reject closed. The replay
+/// alone would not find a table that no example fills.
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let mut events = BTreeSet::new();
@@ -1460,6 +1490,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut shapes = BTreeSet::new();
     let mut uncounted = false;
     let mut refused = false;
+    let mut closed_shapes = BTreeSet::new();
+    let mut closing_acts = BTreeSet::new();
     for (_, example) in examples {
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
@@ -1483,6 +1515,10 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         for batch in example["waiting"].as_array().into_iter().flatten() {
             shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
             refused |= !batch["refused"].is_null();
+        }
+        for batch in example["closed"].as_array().into_iter().flatten() {
+            closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
+            closing_acts.insert(batch["act"].as_str().unwrap_or_default().to_owned());
         }
     }
     let mut missing = Vec::new();
@@ -1513,12 +1549,23 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     if !refused {
         missing.push("a batch whose accept Boom refuses".to_owned());
     }
+    for shape in [Shape::Narrative, Shape::Revision, Shape::Ruling] {
+        if !closed_shapes.contains(shape.as_str()) {
+            missing.push(format!("a closed batch of the shape {}", shape.as_str()));
+        }
+    }
+    for (act, words) in [("accepted", "an accept"), ("rejected", "a reject")] {
+        if !closing_acts.contains(act) {
+            missing.push(format!("a batch that {words} closed"));
+        }
+    }
     missing
 }
 
 /// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
-/// that counts for nothing, a row of each table and a batch of each
-/// shape, with a refused batch.
+/// that counts for nothing, a row of each table, a batch of each
+/// shape, with a refused batch, and a closed batch of each shape, with a
+/// batch that an accept closed and a batch that a reject closed.
 #[test]
 fn what_the_examples_hold() {
     let missing = not_held(&examples());
@@ -1538,4 +1585,21 @@ fn a_table_that_no_example_fills() {
         example["tables"]["notes"] = Value::Array(Vec::new());
     }
     assert_eq!(not_held(&examples), ["a row of the table notes"]);
+}
+
+/// With each closed batch of the shape `revision` taken out of every
+/// example, the check of what the examples hold names a closed batch of
+/// the shape `revision`.
+#[test]
+fn a_shape_that_no_example_closes() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(closed) = example["closed"].as_array_mut() {
+            closed.retain(|batch| batch["shape"] != "revision");
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a closed batch of the shape revision"]
+    );
 }
