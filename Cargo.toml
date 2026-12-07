@@ -1,9 +1,37 @@
-# boom's crates: the binary, for now. Each is a moon project of
-# its own (each-part-is-a-moon-project).
+# boom's crates: the binary, and its judge, which builds for the machine
+# and as WebAssembly. Each is a moon project of its own
+# (each-part-is-a-moon-project).
 [workspace]
 resolver = "2"
-members = ["crates/boom"]
+members = ["crates/boom", "crates/judge"]
 
 [workspace.package]
 version = "0.0.0"
 edition = "2021"
+
+# What both crates take, each at one version, so a build never holds two
+# copies of one dependency. Each crate names these with
+# `workspace = true`.
+[workspace.dependencies]
+globset = { version = "0.4.21", default-features = false }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = [
+  "html",
+] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["raw_value"] }
+sha2 = "0.11.1"
+ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
+# Each event held to its file of the store's schema at a commit and at a
+# read, as weir-attach holds a body to its schema: the release that
+# weir-attach takes, so the build holds one copy.
+jsonschema = { version = "=0.60.2", default-features = false }
+# LiveStore's schema, at the source and revision that weir's workspace
+# names at the revision that boom takes weir at, so a build holds one copy
+# of each crate
+# (each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision).
+livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+# A leaf's data in the JSON form of RFC 8785, which Rust and TypeScript
+# both write alike (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
+serde_json_canonicalizer = "=0.4.1"
+# A blob's bytes in its event.
+base64 = "=0.22.1"

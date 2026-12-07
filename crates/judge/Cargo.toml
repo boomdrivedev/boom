@@ -1,0 +1,23 @@
+[package]
+name = "boom-judge"
+version.workspace = true
+edition.workspace = true
+description = "Boom's judge, its reading of entries, its signature check, the store's tables and the materializer, with no SQLite, runtime or network, for the machine and as WebAssembly."
+publish = false
+
+# An rlib for boom, and a cdylib for wasm-bindgen to make the WebAssembly
+# module of.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+base64.workspace = true
+globset.workspace = true
+jsonschema.workspace = true
+livestore-schema.workspace = true
+pulldown-cmark.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_json_canonicalizer.workspace = true
+sha2.workspace = true
+ssh-key.workspace = true

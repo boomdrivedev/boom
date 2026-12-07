@@ -11,18 +11,19 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.6.8", features = ["derive"] }
-globset = { version = "0.4.21", default-features = false }
-pulldown-cmark = { version = "0.13.6", default-features = false, features = [
-  "html",
-] }
+# boom's judge, its reading of entries, its signature check, the store's
+# tables and the materializer, which build as WebAssembly too.
+boom-judge = { path = "../judge" }
+globset.workspace = true
+pulldown-cmark.workspace = true
 # The search's table in memory, and the read of an old ledger file by
 # `boom import ledger`: exactly the release that LiveStore's crates take,
 # so the build links one SQLite.
 rusqlite = { version = "=0.37.0", features = ["bundled"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["raw_value"] }
-sha2 = "0.11.1"
-ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ssh-key.workspace = true
 tiny_http = "0.12.0"
 toml = { version = "1.2.3", default-features = false, features = [
   "parse",
@@ -30,10 +31,7 @@ toml = { version = "1.2.3", default-features = false, features = [
   "std",
 ] }
 yaml-rust2 = { version = "0.13.0", default-features = false }
-# Each event held to its file of the store's schema at a commit and at a
-# read, as weir-attach holds a body to its schema: the release that
-# weir-attach takes, so the build holds one copy.
-jsonschema = { version = "=0.60.2", default-features = false }
+jsonschema.workspace = true
 # The drive's boom store, opened through weir's one way for a tool to open
 # its store, and synced while a host.toml names its drive
 # (a-tool-opens-its-store-for-a-drive-through-weir-resident).
@@ -46,7 +44,7 @@ weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "d6e40942705
 # each crate
 # (each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision).
 livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-schema.workspace = true
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The runtime that LiveStore's store runs on, for a command that opens the
 # store alone and for boom host.
@@ -61,11 +59,8 @@ tokio = { version = "=1.53.2", features = [
   "signal",
 ] }
 tokio-util = { version = "=0.7.20", features = ["rt"] }
-# A leaf's data in the JSON form of RFC 8785, which Rust and TypeScript
-# both write alike (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
-serde_json_canonicalizer = "=0.4.1"
-# A blob's bytes in its event.
-base64 = "=0.22.1"
+serde_json_canonicalizer.workspace = true
+base64.workspace = true
 
 [dev-dependencies]
 ed25519-dalek = "3.0.0"
