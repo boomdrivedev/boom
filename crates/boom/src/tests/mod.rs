@@ -1,10 +1,13 @@
 //! The tests of boom's logic, in its own process: each command runs
 //! through `cli::run` on a store in a scratch folder, signing with keys
-//! made in software, and starts no process, no git and no network
-//! (logic-is-tested-as-units-and-few-tests-run-the-binary). The tests
-//! that run the built binary, git or a shell are in `tests/`, and take
-//! the same support by its path.
+//! made in software, and starts no process and no git
+//! (logic-is-tested-as-units-and-few-tests-run-the-binary). The one
+//! network that they touch is `cloud`, a stand-in of the cloud on
+//! 127.0.0.1 that runs on threads of the test. The tests that run the
+//! built binary, git or a shell are in `tests/`, and take the same
+//! support by its path.
 
+mod cloud;
 mod support;
 
 mod approvals;
@@ -38,6 +41,7 @@ mod repositories;
 mod rules;
 mod scale;
 mod search;
+mod send;
 mod signatures;
 mod store;
 mod supersede;

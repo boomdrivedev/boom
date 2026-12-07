@@ -1,0 +1,423 @@
+//! A stand-in for the cloud on 127.0.0.1, served on threads of the test:
+//! the Worker's two calls that a send of boom host makes,
+//! `POST /host/v1/sync-token` and `POST /host/v1/file-uploads`, R2's
+//! `PUT /r2/<fingerprint>`, the URL of each upload that it gives, and the
+//! store's `/sync`, which it answers 404, so each event waits to push. It
+//! answers each body in the form of weir's schema of calls, as weir's
+//! own stand-in of the Worker does, answers each ask as the test sets it,
+//! and records each ask and each put. It is the one network that the
+//! crate's own tests touch.
+
+// The sends' tests use the rest of the stand-in.
+#![allow(dead_code)]
+
+use std::collections::BTreeSet;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use base64::Engine as _;
+use boom::host::{self, Accounts};
+use serde_json::{json, Value};
+use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+
+/// How the stand-in answers an ask for a sync token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tokens {
+    /// It gives a token of the store asked, which ends in 2099.
+    Given,
+    /// It refuses the host's key.
+    Refused,
+}
+
+/// How the stand-in answers an ask for uploads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Uploads {
+    /// It answers each file as held where R2 holds it, and with an upload
+    /// to its own `PUT /r2/<fingerprint>` otherwise.
+    Answered,
+    /// It answers 500 with no refusal.
+    Failed,
+    /// It refuses the sync token.
+    Refused,
+    /// It reads the ask and never answers it.
+    Silent,
+}
+
+/// A put that R2 took: the file's fingerprint in its URL, its bytes, its
+/// headers, and what the test saw at that moment.
+#[derive(Debug, Clone)]
+pub struct Put {
+    /// The fingerprint in the put's URL.
+    pub fingerprint: String,
+    /// The bytes it put.
+    pub bytes: Vec<u8>,
+    /// Its headers, each name in lowercase.
+    pub headers: Vec<(String, String)>,
+    /// What the test's look gave when the put came.
+    pub seen: Option<Value>,
+}
+
+impl Put {
+    /// The value of the header `name`.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// A look that the test runs as each put comes.
+type Look = Box<dyn Fn() -> Value + Send>;
+
+/// What the stand-in answers and what it records.
+struct Shared {
+    tokens: Tokens,
+    uploads: Uploads,
+    put_status: u16,
+    held: BTreeSet<String>,
+    token_asks: usize,
+    upload_asks: Vec<Vec<String>>,
+    puts: Vec<Put>,
+    look: Option<Look>,
+    unanswered: Vec<TcpStream>,
+}
+
+/// The stand-in, serving until the test ends.
+pub struct Cloud {
+    /// Its origin, `http://127.0.0.1:<port>`.
+    pub origin: String,
+    shared: Arc<Mutex<Shared>>,
+}
+
+/// The signature that each upload's URL carries, which no words of boom's
+/// may hold.
+pub const SIGNATURE: &str = "X-Amz-Signature=stand-in-signature";
+
+impl Cloud {
+    /// A stand-in that gives tokens, answers each ask for uploads, holds
+    /// no file, and takes each put.
+    pub fn start() -> Cloud {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let shared = Arc::new(Mutex::new(Shared {
+            tokens: Tokens::Given,
+            uploads: Uploads::Answered,
+            put_status: 200,
+            held: BTreeSet::new(),
+            token_asks: 0,
+            upload_asks: Vec::new(),
+            puts: Vec::new(),
+            look: None,
+            unanswered: Vec::new(),
+        }));
+        let (serving, at) = (shared.clone(), origin.clone());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else { continue };
+                let (shared, origin) = (serving.clone(), at.clone());
+                std::thread::spawn(move || serve(stream, &shared, &origin));
+            }
+        });
+        Cloud { origin, shared }
+    }
+
+    fn shared(&self) -> std::sync::MutexGuard<'_, Shared> {
+        self.shared
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Answers each ask for a token as `tokens`.
+    pub fn tokens(&self, tokens: Tokens) {
+        self.shared().tokens = tokens;
+    }
+
+    /// Answers each ask for uploads as `uploads`.
+    pub fn uploads(&self, uploads: Uploads) {
+        self.shared().uploads = uploads;
+    }
+
+    /// Answers each put with `status`.
+    pub fn put_status(&self, status: u16) {
+        self.shared().put_status = status;
+    }
+
+    /// R2 holds the file `fingerprint`.
+    pub fn hold(&self, fingerprint: &str) {
+        self.shared().held.insert(fingerprint.to_owned());
+    }
+
+    /// Runs `look` as each put comes, and keeps what it gives with the
+    /// put.
+    pub fn look(&self, look: impl Fn() -> Value + Send + 'static) {
+        self.shared().look = Some(Box::new(look));
+    }
+
+    /// How many asks for a token came.
+    pub fn token_asks(&self) -> usize {
+        self.shared().token_asks
+    }
+
+    /// Each ask for uploads, its files' fingerprints in the order asked.
+    pub fn upload_asks(&self) -> Vec<Vec<String>> {
+        self.shared().upload_asks.clone()
+    }
+
+    /// Each put, in the order it came.
+    pub fn puts(&self) -> Vec<Put> {
+        self.shared().puts.clone()
+    }
+
+    /// Writes the `host.toml` of the account `account` in `accounts`,
+    /// attaching the host to this stand-in for `drives` with the key of
+    /// [`keys`], and gives its path.
+    pub fn attach(&self, accounts: &Path, account: &str, drives: &[&str]) -> PathBuf {
+        attach_at(accounts, account, &self.origin, drives)
+    }
+}
+
+/// Writes the `host.toml` of the account `account` in `accounts`,
+/// attaching the host to the cloud at `origin` for `drives` with the key
+/// of [`keys`], and gives its path.
+pub fn attach_at(accounts: &Path, account: &str, origin: &str, drives: &[&str]) -> PathBuf {
+    let folder = accounts.join(account);
+    std::fs::create_dir_all(&folder).unwrap();
+    let attachment = weir_attach::Attachment {
+        host_id: host_key().id(),
+        account_id: account.into(),
+        cloud_origin: weir_attach::Origin::of_address(origin).unwrap(),
+        drives: drives
+            .iter()
+            .map(|id| weir_attach::Drive {
+                id: (*id).to_string(),
+                name: None,
+            })
+            .collect(),
+        tools: Default::default(),
+    };
+    let path = folder.join(host::HOST_TOML);
+    weir_attach::write_attachment(&path, &attachment).unwrap();
+    path
+}
+
+/// The host's one key in these tests, made once.
+fn host_key() -> &'static HostKey {
+    static KEY: OnceLock<HostKey> = OnceLock::new();
+    KEY.get_or_init(|| HostKey::make().unwrap())
+}
+
+/// A key store in memory that gives the host's one key for each
+/// `host.toml`, in place of the host's credential store.
+pub struct OneKey;
+
+impl KeyStore for OneKey {
+    fn keep(&self, _name: &KeyName, _key: &HostKey) -> Result<(), KeyError> {
+        Ok(())
+    }
+
+    fn read(&self, _name: &KeyName) -> Result<Option<HostKey>, KeyError> {
+        Ok(Some(host_key().clone()))
+    }
+}
+
+/// The key store of these tests.
+pub fn keys() -> Arc<OneKey> {
+    Arc::new(OneKey)
+}
+
+/// The accounts of the folder `folder`, with the key of [`keys`].
+pub fn accounts(folder: &Path) -> Accounts {
+    Accounts {
+        folder: folder.to_path_buf(),
+        keys: keys(),
+        labels: host::host_calls(),
+    }
+}
+
+/// Whether `what` holds within `within`, looking again each 20
+/// milliseconds.
+pub fn within(within: Duration, what: impl Fn() -> bool) -> bool {
+    let until = Instant::now() + within;
+    loop {
+        if what() {
+            return true;
+        }
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A request that the stand-in read.
+struct Request {
+    method: String,
+    path: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+/// Reads one request of `stream`.
+fn read(stream: &TcpStream) -> Option<Request> {
+    let mut reader = BufReader::new(stream.try_clone().ok()?);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let mut parts = line.split_whitespace();
+    let (method, path) = (parts.next()?.to_owned(), parts.next()?.to_owned());
+    let mut headers = Vec::new();
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).ok()?;
+        let header = header.trim_end();
+        if header.is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':')?;
+        headers.push((name.trim().to_ascii_lowercase(), value.trim().to_owned()));
+    }
+    let length = headers
+        .iter()
+        .find(|(name, _)| name == "content-length")
+        .and_then(|(_, value)| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).ok()?;
+    Some(Request {
+        method,
+        path,
+        headers,
+        body,
+    })
+}
+
+/// Answers `stream` with `status` and `body`, and closes it.
+fn answer(mut stream: TcpStream, status: u16, body: Option<Value>) {
+    let body = body.map(|body| body.to_string()).unwrap_or_default();
+    let text = format!(
+        "HTTP/1.1 {status} Stand-in\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(text.as_bytes());
+    let _ = stream.flush();
+}
+
+/// Serves one connection: reads its request, records it, and answers it
+/// as the test set, or holds it open with no answer.
+fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
+    let Some(request) = read(&stream) else {
+        return;
+    };
+    let path = request
+        .path
+        .split('?')
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    let mut shared = shared
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    match (request.method.as_str(), path.as_str()) {
+        ("POST", "/host/v1/sync-token") => {
+            shared.token_asks += 1;
+            let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+            match shared.tokens {
+                Tokens::Given => answer(
+                    stream,
+                    200,
+                    Some(json!({
+                        "token": "bds1.stand-in",
+                        "store": asked["store"],
+                        "expires_at": "2099-12-31T00:00:00Z",
+                    })),
+                ),
+                Tokens::Refused => answer(
+                    stream,
+                    403,
+                    Some(json!({"refused": "key", "words": "The host's key was not taken."})),
+                ),
+            }
+        }
+        ("POST", "/host/v1/file-uploads") => {
+            let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+            let files = asked["files"].as_array().cloned().unwrap_or_default();
+            shared.upload_asks.push(
+                files
+                    .iter()
+                    .map(|file| file["fingerprint"].as_str().unwrap_or_default().to_owned())
+                    .collect(),
+            );
+            match shared.uploads {
+                Uploads::Answered => {
+                    let files: Vec<Value> = files
+                        .iter()
+                        .map(|file| upload(file, &shared.held, origin))
+                        .collect();
+                    answer(
+                        stream,
+                        200,
+                        Some(json!({"store": asked["store"], "files": files})),
+                    );
+                }
+                Uploads::Failed => answer(stream, 500, None),
+                Uploads::Refused => answer(
+                    stream,
+                    401,
+                    Some(json!({"refused": "token", "words": "The sync token was not taken."})),
+                ),
+                Uploads::Silent => shared.unanswered.push(stream),
+            }
+        }
+        ("PUT", put) if put.starts_with("/r2/") => {
+            let fingerprint = put.trim_start_matches("/r2/").to_owned();
+            let seen = shared.look.as_ref().map(|look| look());
+            let status = shared.put_status;
+            if (200..300).contains(&status) && boom::sha256_hex(&request.body) == fingerprint {
+                shared.held.insert(fingerprint.clone());
+            }
+            shared.puts.push(Put {
+                fingerprint,
+                bytes: request.body,
+                headers: request.headers,
+                seen,
+            });
+            answer(stream, status, None);
+        }
+        _ => answer(stream, 404, None),
+    }
+}
+
+/// The answer for the file `file` of an ask: held where R2 holds it, and
+/// otherwise an upload to the stand-in's own `PUT /r2/<fingerprint>`,
+/// with the file's size and the base64 of its SHA-256 in its headers.
+fn upload(file: &Value, held: &BTreeSet<String>, origin: &str) -> Value {
+    let fingerprint = file["fingerprint"].as_str().unwrap_or_default();
+    let size = file["size"].as_u64().unwrap_or(0);
+    if held.contains(fingerprint) {
+        return json!({"fingerprint": fingerprint, "size": size, "held": true});
+    }
+    json!({
+        "fingerprint": fingerprint,
+        "size": size,
+        "held": false,
+        "url": format!("{origin}/r2/{fingerprint}?{SIGNATURE}"),
+        "headers": {
+            "content-length": size.to_string(),
+            "x-amz-checksum-sha256": checksum(fingerprint),
+        },
+        "expires_at": "2099-12-31T00:00:00Z",
+    })
+}
+
+/// The base64 of the SHA-256 whose hexadecimal is `fingerprint`, as R2's
+/// checksum header writes it.
+pub fn checksum(fingerprint: &str) -> String {
+    let bytes: Vec<u8> = (0..fingerprint.len())
+        .step_by(2)
+        .filter_map(|at| u8::from_str_radix(fingerprint.get(at..at + 2)?, 16).ok())
+        .collect();
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}

@@ -41,6 +41,23 @@ weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b1
 # A host's attachment: the host.toml that names a drive, and the key that
 # signs its store's sync tokens, as boom host finds them.
 weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
+# The family's limit for a try of a call to a remote, and the halt that
+# ends one, which the put of a file to the cloud takes as weir-attach's
+# calls take them.
+weir-bounded = { git = "https://github.com/boomdrivedev/weir", rev = "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304" }
+# The put of a file's bytes to the cloud's object storage by its presigned
+# URL: reqwest, rustls on ring and webpki's roots at the releases and the
+# features that weir-attach takes, so the build holds one copy of each,
+# with no default feature: no system proxy, no platform's verifier and no
+# aws-lc-rs.
+reqwest = { version = "=0.13.5", default-features = false, features = [
+  "rustls-no-provider",
+] }
+rustls = { version = "=0.23.48", default-features = false, features = [
+  "ring",
+  "std",
+] }
+webpki-roots = "=1.0.12"
 # LiveStore's Rust client, at the source and revision that weir's
 # workspace names at the revision above, so a build holds one copy of
 # each crate
