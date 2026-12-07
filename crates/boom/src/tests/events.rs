@@ -739,7 +739,8 @@ fn an_older_booms_event_that_leaves_out_a_blob() {
 }
 
 /// An event with an argument that its schema does not hold, committed
-/// by another program, counts for nothing.
+/// by an older boom, counts for nothing, and boom's own commit of it is
+/// refused.
 #[test]
 fn an_argument_the_schema_does_not_hold() {
     let place = super::support::Place::new();
@@ -762,10 +763,21 @@ fn an_argument_the_schema_does_not_hold() {
     };
     let mut args = boom::entry::Event::of(&withdrawal.signed_part(), None, &[]).args();
     args["number"] = serde_json::json!(4);
-    place
+    // boom's own commit of it is refused with weir's words.
+    let refused = place
         .opened()
-        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
-        .unwrap();
+        .commit_inputs(vec![
+            boom::ledger::raw("v1.Withdrawn", args.clone()).unwrap()
+        ])
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, `v1.Withdrawn` is not of its schema"),
+        "{why}"
+    );
+    place.committed_unchecked(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "withdrawn");
     assert_eq!(logged["counted"], false);
@@ -785,6 +797,19 @@ pub(super) fn breaking_its_schema() -> boom::entry::Event {
             fingerprint: "not-a-fingerprint".to_owned(),
             bytes: b"x".to_vec(),
         }],
+        files: Some(Vec::new()),
+    }
+}
+
+/// An event that holds to its schema and whose one message of the sync
+/// would pass the cloud's cap: a withdrawal that carries a blob of 700 000
+/// bytes.
+pub(super) fn past_the_cap() -> boom::entry::Event {
+    boom::entry::Event {
+        name: "v1.Withdrawn".to_owned(),
+        signed: r#"{"format":"boom-entry/1","act":"withdrawn"}"#.to_owned(),
+        signature: None,
+        blobs: vec![boom::entry::Blob::of(&vec![7; 700_000])],
         files: Some(Vec::new()),
     }
 }
@@ -816,7 +841,7 @@ fn an_event_that_breaks_its_schema_is_refused_at_a_commit() {
 }
 
 /// An event that holds serde's types but breaks a pattern of the schema,
-/// committed by another program, counts for nothing where boom reads it.
+/// committed by an older boom, counts for nothing where boom reads it.
 #[test]
 fn an_event_that_breaks_a_pattern_counts_for_nothing() {
     let place = super::support::Place::new();
@@ -826,10 +851,7 @@ fn an_event_that_breaks_a_pattern_counts_for_nothing() {
         r#"{"format":"boom-entry/1","act":"withdrawn","at":1,"rules":2,"actor":{"agent":{"provenance":"run-1"}},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"stray"}"#
             .to_owned(),
     );
-    place
-        .opened()
-        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
-        .unwrap();
+    place.committed_unchecked(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["counted"], false);
     let reason = logged["reason"].as_str().unwrap();
@@ -896,7 +918,7 @@ fn each_whole_number_gives_its_maximum() {
 }
 
 /// An event that lists a file whose size is past the maximum of a whole
-/// number, committed by another program, counts for nothing where boom
+/// number, committed by an older boom, counts for nothing where boom
 /// reads it, naming the place and the keyword `maximum`.
 #[test]
 fn a_whole_number_past_its_maximum_counts_for_nothing() {
@@ -923,10 +945,7 @@ fn a_whole_number_past_its_maximum_counts_for_nothing() {
         "fingerprint": boom::sha256_hex(MOCKUP),
         "size": LARGEST_WHOLE_NUMBER + 1,
     }]);
-    place
-        .opened()
-        .commit_inputs(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()])
-        .unwrap();
+    place.committed_unchecked(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "withdrawn");
     assert_eq!(logged["counted"], false);

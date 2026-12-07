@@ -18,6 +18,7 @@ pub use boom_judge::ledger::{
 use livestore_schema::{EventDef, MaterializeContext, MaterializeError, Schema, SqlStatement};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use weir_resident::check::Spoken;
 
 use crate::db::{self, Query};
 use crate::events::v1;
@@ -110,6 +111,21 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         _ => return None,
     })
 }
+
+/// boom's store as the cloud speaks it, which each opening of the store
+/// gives beside [`schema`], so that weir checks each event of a commit as
+/// the cloud would check its push. Its versions are those that the cloud's
+/// pin of boom's schema, `stores/boom/pin.json` of boomdrive-cloud, marks
+/// spoken, and not the generated `VERSIONS`, since the schema may hold a
+/// version that the cloud does not speak yet. Its check is the one that
+/// weir writes from `schema/`. No event of boom's names its maker, as the
+/// cloud's definition of boom's store names none: a person's authority is
+/// the signature in `signed`.
+pub const SPOKEN: Spoken = Spoken {
+    versions: &[1],
+    check: crate::events::check,
+    makers: &[],
+};
 
 /// The store's LiveStore schema: its tables, and the materializer of each
 /// event.

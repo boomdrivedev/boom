@@ -101,7 +101,8 @@ fn boom_host_leads_booms_stores() {
         assert_eq!(
             host.backend("d-1"),
             Some(Backend::Cloud {
-                origin: weir_attach::Origin::of_address(REFUSING).unwrap()
+                origin: weir_attach::Origin::of_address(REFUSING).unwrap(),
+                host: "hst-21fe31dfa154a261626bf854046fd227".into(),
             })
         );
         host.store("local").await.unwrap();
@@ -627,6 +628,36 @@ fn boom_host_refuses_an_event_that_breaks_its_schema() {
         panic!("{refused:?}");
     };
     assert!(why.contains("/signed fails `minLength`"), "{why}");
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}
+
+/// `boom host` refuses, with weir's words, an event that holds to its
+/// schema and that the cloud would refuse, and commits nothing.
+#[test]
+fn boom_host_refuses_an_event_that_the_cloud_would_refuse() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let mut client = host::Client::connect(&place.store).unwrap();
+    let event = super::events::past_the_cap();
+    let refused = client
+        .commit_raw(
+            "local",
+            1,
+            vec![serde_json::json!({"name": event.name, "args": event.args()})],
+        )
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, its one message of the sync would be"),
+        "{why}"
+    );
+    assert!(why.contains("past the cap of 900000 bytes"), "{why}");
     drop(client);
     drop(serving);
     assert_eq!(place.rows(), rows);

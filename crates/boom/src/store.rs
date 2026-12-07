@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_resident::store::{OpenError, OpenStore, Opening};
+use weir_resident::store::{CommitError, OpenError, OpenStore, Opening};
 
 pub use boom_judge::context::accepted_globs;
 // The judge's reads and writes of the store's tables, at their paths in
@@ -320,7 +320,13 @@ impl Alone {
         let schema = ledger::schema();
         let until = Instant::now() + location.wait.0;
         loop {
-            let opening = Opening::new(&location.folder, STORE, &location.drive, schema.clone());
+            let opening = Opening::new(
+                &location.folder,
+                STORE,
+                &location.drive,
+                schema.clone(),
+                ledger::SPOKEN,
+            );
             let opened = runtime.block_on(weir_resident::store::open(
                 opening,
                 &tasks,
@@ -376,7 +382,17 @@ impl Alone {
     fn commit_inputs(&self, inputs: Vec<livestore_schema::EventInput>) -> Result<(), Failure> {
         self.runtime
             .block_on(self.store().commit(inputs))
-            .map_err(|error| Failure::not_run(error.to_string()))
+            .map_err(commit_failure)
+    }
+}
+
+/// The failure of a commit that weir-resident refused: a refusal, with
+/// weir's words, where an event does not fit the store as the cloud speaks
+/// it, and not run otherwise.
+pub(crate) fn commit_failure(error: CommitError) -> Failure {
+    match error {
+        CommitError::Unfit { .. } => Failure::refused(error.to_string()),
+        error => Failure::not_run(error.to_string()),
     }
 }
 
@@ -906,9 +922,8 @@ impl Store {
         }
     }
 
-    /// Commits `inputs` as they are, whatever they hold, as another
-    /// program that does not hold to boom's schema commits them: for a
-    /// test.
+    /// Commits `inputs` as they are, held to nothing of boom's and only to
+    /// weir's check of the store as the cloud speaks it: for a test.
     pub fn commit_inputs(
         &mut self,
         inputs: Vec<livestore_schema::EventInput>,

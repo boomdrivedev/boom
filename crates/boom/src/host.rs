@@ -276,7 +276,13 @@ impl Host {
     /// drive, and none otherwise.
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
-            let mut opening = Opening::new(&self.folder, STORE, drive, crate::ledger::schema());
+            let mut opening = Opening::new(
+                &self.folder,
+                STORE,
+                drive,
+                crate::ledger::schema(),
+                crate::ledger::SPOKEN,
+            );
             let attached = self
                 .accounts
                 .as_ref()
@@ -403,7 +409,7 @@ impl Host {
             .await?
             .commit(inputs)
             .await
-            .map_err(|error| Failure::not_run(error.to_string()))?;
+            .map_err(crate::store::commit_failure)?;
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         Ok(Committed::Committed(
             crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0,
