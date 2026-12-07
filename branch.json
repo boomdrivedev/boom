@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-shares-a-drives-files-through-the-cloud",
+  "log": "sluice/log@1",
+  "base": "89aff5396548ad32b165ce7cb212b4fe4e9c0258",
+  "verified": true,
+  "covered_by": {
+    "at": "89aff5396548ad32b165ce7cb212b4fe4e9c0258",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 11
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "89aff5396548ad32b165ce7cb212b4fe4e9c0258",
+  "kept": "2026-12-07T16:04:55Z"
+}

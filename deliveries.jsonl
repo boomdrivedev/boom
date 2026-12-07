@@ -1,0 +1,6 @@
+{"format": "weir-delivery/1", "key": "7:landed", "readers": ["change/boom-host-sends-a-drives-files-to-the-cloud-and-fetches-the-ones-it-lacks"], "message": "[sluice] #7 landed on bolt/boom-shares-a-drives-files-through-the-cloud as fa64fb9.", "recorded_at": "2026-12-07T14:57:01Z", "expires_at": "2026-12-14T14:57:01Z"}
+{"format": "weir-handover/1", "key": "7:landed", "reader": "change/boom-host-sends-a-drives-files-to-the-cloud-and-fetches-the-ones-it-lacks", "by": "inbox", "at": "2026-12-07T14:57:23Z"}
+{"format": "weir-delivery/1", "key": "16:landed", "readers": ["fix/boom-shares-a-drives-files-through-the-cloud-1"], "message": "[sluice] #16 landed on bolt/boom-shares-a-drives-files-through-the-cloud as 89aff53.", "recorded_at": "2026-12-07T16:04:23Z", "expires_at": "2026-12-14T16:04:23Z"}
+{"format": "weir-handover/1", "key": "16:landed", "reader": "fix/boom-shares-a-drives-files-through-the-cloud-1", "by": "inbox", "at": "2026-12-07T16:04:41Z"}
+{"format": "weir-confirmation/1", "key": "16:landed", "reader": "fix/boom-shares-a-drives-files-through-the-cloud-1", "at": "2026-12-07T16:04:55Z"}
+{"format": "weir-known/1", "reader": "fix/boom-shares-a-drives-files-through-the-cloud-1", "known_at": "2026-12-07T16:04:55Z"}

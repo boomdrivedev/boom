@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 16,
+  "branch": "bolt/boom-shares-a-drives-files-through-the-cloud",
+  "head": "27a21bd68cf7fc46833c9c180ae4c9525ea43317",
+  "from": {
+    "agent": "fix/boom-shares-a-drives-files-through-the-cloud-1",
+    "worktree": "fix/boom-shares-a-drives-files-through-the-cloud-1",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/fix--boom-shares-a-drives-files-through-the-cloud-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T16:02:54Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "aa4841877ec685b31c8da944eefe32f0db491507",
+    "on": "fa64fb9734ba796a42265974cff26cba8fefa8c5",
+    "submissions": [
+      16
+    ]
+  },
+  "result": "passed",
+  "landed_as": "89aff5396548ad32b165ce7cb212b4fe4e9c0258",
+  "drive": "local",
+  "under_test_ms": 57000
+}
