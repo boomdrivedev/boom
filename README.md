@@ -190,7 +190,9 @@ claims that hold.
   boom's flake gives the module as the package `boom-judge-wasm`, built
   by `crates/judge/build-wasm.sh`, the script that the module's test
   builds it with, so the module that a page loads is the one that the
-  test replays.
+  test replays. The script builds it for size: cargo's profile `wasm`,
+  optimised for size and stripped of its debug data, then wasm-opt, so
+  the module holds no names and no other custom section.
 - **A signed act names what it read.** Each act that a person signs
   names `read_up_to`: the number of the newest event that the store had
   fixed when the person signed, and the tree's head there. It names

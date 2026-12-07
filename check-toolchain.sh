@@ -3,7 +3,8 @@
 # (tools-at-their-pinned-versions): rustc, cargo, clippy and rustfmt the
 # build .prototools pins, which rust-toolchain.toml names too, with its
 # target wasm32-unknown-unknown; the wasm-bindgen CLI, the release that
-# devenv.nix pins and Cargo.lock locks for the crate; OpenSpec
+# devenv.nix pins and Cargo.lock locks for the crate; wasm-opt, the
+# binaryen release that devenv.nix takes from the flake and asserts; OpenSpec
 # and Vale, which the pages' writers run and no task does
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
 # the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, and the
@@ -74,6 +75,13 @@ bindgen=$(awk '
 ' Cargo.lock)
 [ -n "$bindgen" ] || fail "Cargo.lock locks no wasm-bindgen"
 release wasm-bindgen "$bindgen" wasm-bindgen --version
+
+# wasm-opt, which builds the module for size: the binaryen release that
+# devenv.nix takes from the flake's nixpkgs and asserts, the one that the
+# flake's boom-judge-wasm runs (booms-webassembly-judge-is-built-for-size).
+binaryen=$(sed -n 's/^ *assert flakePkgs\.binaryen\.version == "\(.*\)";$/\1/p' devenv.nix)
+[ -n "$binaryen" ] || fail "devenv.nix asserts no version of binaryen"
+release wasm-opt "$binaryen" wasm-opt --version
 
 # The plugin's checks' tools
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
