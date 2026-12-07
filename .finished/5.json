@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 5,
+  "branch": "bolt/booms-entries-are-readable-beyond-boom",
+  "head": "4f1291427cdc886f8a5758f23e3063c9f0e66a30",
+  "from": {
+    "agent": "change/booms-store-schema-describes-each-entry-and-boom-publishes-examples",
+    "worktree": "change/booms-store-schema-describes-each-entry-and-boom-publishes-examples",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-store-schema-describes-each-entry-and-boom-publishes-examples",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T02:50:36Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "772f15852cd4fdf3eba002deda1b18311b40ea94",
+    "on": "66481b1491cc98606c8b9a7b88c453a9c48d0bf0",
+    "submissions": [
+      5
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2ff0f65ed3b6326465da4f9e5668b97c97a1e982",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 54000
+}

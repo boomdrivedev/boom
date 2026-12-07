@@ -1,0 +1,17 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-entries-are-readable-beyond-boom",
+  "log": "sluice/log@1",
+  "base": "2ff0f65ed3b6326465da4f9e5668b97c97a1e982",
+  "verified": false,
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "2ff0f65ed3b6326465da4f9e5668b97c97a1e982",
+  "kept": "2026-12-07T02:52:04Z"
+}
