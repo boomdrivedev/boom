@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 8,
+  "branch": "bolt/booms-store-gives-each-whole-number-a-limit",
+  "head": "cbe07b466df51dd844a7433d87b91e6acf51c133",
+  "from": {
+    "agent": "chore/booms-store-schema-gives-each-whole-number-a-maximum",
+    "worktree": "chore/booms-store-schema-gives-each-whole-number-a-maximum",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--booms-store-schema-gives-each-whole-number-a-maximum",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T15:05:39Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "e70033b99719b3f7e74076ebdae07a36ed3e5ca4",
+    "on": "4dca893818bae834a90501b14f0fa27993345a31",
+    "submissions": [
+      8
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5e4b29d265e8e459eff9c6c39dfdc1b31488ba9d",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 83000
+}
