@@ -26,6 +26,9 @@ serde_json.workspace = true
 serde_json_canonicalizer.workspace = true
 sha2.workspace = true
 ssh-key.workspace = true
+# The check of an event against its version, which the generated events
+# call.
+weir-instance.workspace = true
 
 # The WebAssembly module's bindings for a JavaScript host, and the
 # JavaScript backends of the randomness that ssh-key's p256 (getrandom

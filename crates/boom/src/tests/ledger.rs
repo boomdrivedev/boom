@@ -83,7 +83,7 @@ fn words(state: &boom::judge::State) -> String {
 fn each_table_is_what_the_judge_replays() {
     for events in cases() {
         let (held, rows, logged) = kit::run(Setup::default(), |kit| async move {
-            let store = kit.store(ledger::schema()).await;
+            let store = kit.store(ledger::schema(), ledger::SPOKEN).await;
             let inputs = events
                 .iter()
                 .map(|(name, args)| ledger::raw(name, args.clone()).unwrap())

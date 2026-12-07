@@ -1,14 +1,16 @@
 //! A stand-in for the cloud on 127.0.0.1, served on threads of the test:
-//! the Worker's two calls that a send of boom host makes,
-//! `POST /host/v1/sync-token` and `POST /host/v1/file-uploads`, R2's
-//! `PUT /r2/<fingerprint>`, the URL of each upload that it gives, and the
-//! store's `/sync`, which it answers 404, so each event waits to push. It
-//! answers each body in the form of weir's schema of calls, as weir's
-//! own stand-in of the Worker does, answers each ask as the test sets it,
-//! and records each ask and each put. It is the one network that the
-//! crate's own tests touch.
+//! the Worker's calls that a send and a fetch of boom host make,
+//! `POST /host/v1/sync-token`, `POST /host/v1/file-uploads` and
+//! `POST /host/v1/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
+//! of each upload that it gives, and R2's `GET /r2/<fingerprint>`, the URL
+//! of each download that it gives; and the store's `/sync`, which it
+//! answers 404, so each event waits to push. It answers each body in the
+//! form of weir's schema of calls, as weir's own stand-in of the Worker
+//! does, answers each ask as the test sets it, and records each ask for
+//! uploads or downloads, each put and each get. It is the one network
+//! that the crate's own tests touch.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -22,7 +24,8 @@ use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
 /// How the stand-in answers an ask for a sync token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tokens {
-    /// It gives a token of the store asked, which ends in 2099.
+    /// It gives a token of the store asked, its own for each ask, which
+    /// ends in 2099.
     Given,
     /// It refuses the host's key.
     Refused,
@@ -33,6 +36,21 @@ pub enum Tokens {
 pub enum Uploads {
     /// It answers each file as held where R2 holds it, and with an upload
     /// to its own `PUT /r2/<fingerprint>` otherwise.
+    Answered,
+    /// It answers 500 with no refusal.
+    Failed,
+    /// It refuses the sync token.
+    Refused,
+    /// It reads the ask and never answers it.
+    Silent,
+}
+
+/// How the stand-in answers an ask for downloads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Downloads {
+    /// It answers each file as held, with a download to its own
+    /// `GET /r2/<fingerprint>`, where the test set bytes for it, and as not
+    /// held otherwise.
     Answered,
     /// It answers 500 with no refusal.
     Failed,
@@ -73,11 +91,18 @@ type Look = Box<dyn Fn() -> Value + Send>;
 struct Shared {
     tokens: Tokens,
     uploads: Uploads,
+    downloads: Downloads,
     put_status: u16,
+    get_status: u16,
+    gets_answered: bool,
     held: BTreeSet<String>,
+    objects: BTreeMap<String, Vec<u8>>,
     token_asks: usize,
     upload_asks: Vec<Vec<String>>,
+    download_asks: Vec<Vec<String>>,
+    download_tokens: Vec<String>,
     puts: Vec<Put>,
+    gets: Vec<String>,
     look: Option<Look>,
     unanswered: Vec<TcpStream>,
 }
@@ -89,24 +114,31 @@ pub struct Cloud {
     shared: Arc<Mutex<Shared>>,
 }
 
-/// The signature that each upload's URL carries, which no words of boom's
-/// may hold.
+/// The signature that each upload's and each download's URL carries, which no
+/// words of boom's may hold.
 pub const SIGNATURE: &str = "X-Amz-Signature=stand-in-signature";
 
 impl Cloud {
-    /// A stand-in that gives tokens, answers each ask for uploads, holds
-    /// no file, and takes each put.
+    /// A stand-in that gives tokens, answers each ask for uploads and for
+    /// downloads, holds no file, takes each put and answers each get.
     pub fn start() -> Cloud {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let shared = Arc::new(Mutex::new(Shared {
             tokens: Tokens::Given,
             uploads: Uploads::Answered,
+            downloads: Downloads::Answered,
             put_status: 200,
+            get_status: 200,
+            gets_answered: true,
             held: BTreeSet::new(),
+            objects: BTreeMap::new(),
             token_asks: 0,
             upload_asks: Vec::new(),
+            download_asks: Vec::new(),
+            download_tokens: Vec::new(),
             puts: Vec::new(),
+            gets: Vec::new(),
             look: None,
             unanswered: Vec::new(),
         }));
@@ -137,9 +169,36 @@ impl Cloud {
         self.shared().uploads = uploads;
     }
 
+    /// Answers each ask for downloads as `downloads`.
+    pub fn downloads(&self, downloads: Downloads) {
+        self.shared().downloads = downloads;
+    }
+
     /// Answers each put with `status`.
     pub fn put_status(&self, status: u16) {
         self.shared().put_status = status;
+    }
+
+    /// Answers each get with `status`, and with no bytes where it is not a
+    /// 2xx.
+    pub fn get_status(&self, status: u16) {
+        self.shared().get_status = status;
+    }
+
+    /// Reads each get and never answers it.
+    pub fn gets_unanswered(&self) {
+        self.shared().gets_answered = false;
+    }
+
+    /// R2 holds `bytes` under `fingerprint`, which an ask for uploads or
+    /// for downloads answers as held and a get of it answers, whatever
+    /// their SHA-256.
+    pub fn object(&self, fingerprint: &str, bytes: &[u8]) {
+        let mut shared = self.shared();
+        shared.held.insert(fingerprint.to_owned());
+        shared
+            .objects
+            .insert(fingerprint.to_owned(), bytes.to_vec());
     }
 
     /// R2 holds the file `fingerprint`.
@@ -163,9 +222,25 @@ impl Cloud {
         self.shared().upload_asks.clone()
     }
 
+    /// Each ask for downloads, its files' fingerprints in the order asked.
+    pub fn download_asks(&self) -> Vec<Vec<String>> {
+        self.shared().download_asks.clone()
+    }
+
+    /// The sync token that each ask for downloads carried, in the order
+    /// asked.
+    pub fn download_tokens(&self) -> Vec<String> {
+        self.shared().download_tokens.clone()
+    }
+
     /// Each put, in the order it came.
     pub fn puts(&self) -> Vec<Put> {
         self.shared().puts.clone()
+    }
+
+    /// The fingerprint of each get, in the order it came.
+    pub fn gets(&self) -> Vec<String> {
+        self.shared().gets.clone()
     }
 
     /// Writes the `host.toml` of the account `account` in `accounts`,
@@ -286,6 +361,17 @@ fn answer(mut stream: TcpStream, status: u16, body: Option<Value>) {
     let _ = stream.flush();
 }
 
+/// Answers `stream` with 200 and `bytes`, and closes it.
+fn answer_bytes(mut stream: TcpStream, bytes: &[u8]) {
+    let head = format!(
+        "HTTP/1.1 200 Stand-in\r\ncontent-type: application/octet-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+        bytes.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(bytes);
+    let _ = stream.flush();
+}
+
 /// Serves one connection: reads its request, records it, and answers it
 /// as the test set, or holds it open with no answer.
 fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
@@ -310,7 +396,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                     stream,
                     200,
                     Some(json!({
-                        "token": "bds1.stand-in",
+                        "token": format!("bds1.stand-in-{}", shared.token_asks),
                         "store": asked["store"],
                         "expires_at": "2099-12-31T00:00:00Z",
                     })),
@@ -352,6 +438,59 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 Uploads::Silent => shared.unanswered.push(stream),
             }
         }
+        ("POST", "/host/v1/file-downloads") => {
+            let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+            let files = asked["files"].as_array().cloned().unwrap_or_default();
+            shared.download_asks.push(
+                files
+                    .iter()
+                    .map(|file| file["fingerprint"].as_str().unwrap_or_default().to_owned())
+                    .collect(),
+            );
+            let token = request
+                .headers
+                .iter()
+                .find(|(name, _)| name == "authorization")
+                .map(|(_, value)| value.trim_start_matches("Bearer ").to_owned())
+                .unwrap_or_default();
+            shared.download_tokens.push(token);
+            match shared.downloads {
+                Downloads::Answered => {
+                    let files: Vec<Value> = files
+                        .iter()
+                        .map(|file| download(file, &shared.objects, origin))
+                        .collect();
+                    answer(
+                        stream,
+                        200,
+                        Some(json!({"store": asked["store"], "files": files})),
+                    );
+                }
+                Downloads::Failed => answer(stream, 500, None),
+                Downloads::Refused => answer(
+                    stream,
+                    401,
+                    Some(json!({"refused": "token", "words": "The sync token was not taken."})),
+                ),
+                Downloads::Silent => shared.unanswered.push(stream),
+            }
+        }
+        ("GET", get) if get.starts_with("/r2/") => {
+            let fingerprint = get.trim_start_matches("/r2/").to_owned();
+            shared.gets.push(fingerprint.clone());
+            if !shared.gets_answered {
+                shared.unanswered.push(stream);
+                return;
+            }
+            let status = shared.get_status;
+            let bytes = shared.objects.get(&fingerprint).cloned();
+            drop(shared);
+            match bytes {
+                Some(bytes) if (200..300).contains(&status) => answer_bytes(stream, &bytes),
+                Some(_) => answer(stream, status, None),
+                None => answer(stream, 404, None),
+            }
+        }
         ("PUT", put) if put.starts_with("/r2/") => {
             let fingerprint = put.trim_start_matches("/r2/").to_owned();
             let seen = shared.look.as_ref().map(|look| look());
@@ -389,6 +528,24 @@ fn upload(file: &Value, held: &BTreeSet<String>, origin: &str) -> Value {
             "content-length": size.to_string(),
             "x-amz-checksum-sha256": checksum(fingerprint),
         },
+        "expires_at": "2099-12-31T00:00:00Z",
+    })
+}
+
+/// The answer for the file `file` of an ask for downloads: held, with a
+/// download to the stand-in's own `GET /r2/<fingerprint>`, where the test
+/// set bytes for it, and not held otherwise.
+fn download(file: &Value, objects: &BTreeMap<String, Vec<u8>>, origin: &str) -> Value {
+    let fingerprint = file["fingerprint"].as_str().unwrap_or_default();
+    let size = file["size"].as_u64().unwrap_or(0);
+    if !objects.contains_key(fingerprint) {
+        return json!({"fingerprint": fingerprint, "size": size, "held": false});
+    }
+    json!({
+        "fingerprint": fingerprint,
+        "size": size,
+        "held": true,
+        "url": format!("{origin}/r2/{fingerprint}?{SIGNATURE}"),
         "expires_at": "2099-12-31T00:00:00Z",
     })
 }

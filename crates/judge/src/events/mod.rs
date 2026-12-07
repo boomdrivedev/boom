@@ -1,2 +1,281 @@
 // Written by `weir schema gen` from version 1 of the store's schema. Do not edit it by hand.
+#![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
+/// The number of each version of the schema, in order.
+pub const VERSIONS: &[u32] = &[1];
+/// The name `v<N>.<Name>` of each event or body, by version and
+/// then by name.
+pub const NAMES: &[&str] = &[
+    "v1.Accepted",
+    "v1.Appended",
+    "v1.Approved",
+    "v1.Noted",
+    "v1.Proposed",
+    "v1.Recorded",
+    "v1.Registered",
+    "v1.Rejected",
+    "v1.RepositorySet",
+    "v1.Withdrawn",
+];
+/// The text of each version's files.
+const SCHEMA: &[::weir_instance::Version<'static>] = &[v1::SCHEMA];
+/// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
+/// check does: every limit and format of the file, with the
+/// version's own shared definitions, fetching nothing.
+pub fn check(
+    name: &str,
+    args: &::serde_json::Value,
+) -> ::std::result::Result<(), ::weir_instance::Refused> {
+    ::weir_instance::check(SCHEMA, name, args)
+}
+/// Each event of each version: `<Name>` in the lowest version that
+/// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
+#[derive(Clone, Debug)]
+pub enum Event {
+    Accepted(v1::Accepted),
+    Appended(v1::Appended),
+    Approved(v1::Approved),
+    Noted(v1::Noted),
+    Proposed(v1::Proposed),
+    Recorded(v1::Recorded),
+    Registered(v1::Registered),
+    Rejected(v1::Rejected),
+    RepositorySet(v1::RepositorySet),
+    Withdrawn(v1::Withdrawn),
+}
+impl ::std::convert::From<v1::Accepted> for Event {
+    fn from(event: v1::Accepted) -> Self {
+        Event::Accepted(event)
+    }
+}
+impl ::std::convert::From<v1::Appended> for Event {
+    fn from(event: v1::Appended) -> Self {
+        Event::Appended(event)
+    }
+}
+impl ::std::convert::From<v1::Approved> for Event {
+    fn from(event: v1::Approved) -> Self {
+        Event::Approved(event)
+    }
+}
+impl ::std::convert::From<v1::Noted> for Event {
+    fn from(event: v1::Noted) -> Self {
+        Event::Noted(event)
+    }
+}
+impl ::std::convert::From<v1::Proposed> for Event {
+    fn from(event: v1::Proposed) -> Self {
+        Event::Proposed(event)
+    }
+}
+impl ::std::convert::From<v1::Recorded> for Event {
+    fn from(event: v1::Recorded) -> Self {
+        Event::Recorded(event)
+    }
+}
+impl ::std::convert::From<v1::Registered> for Event {
+    fn from(event: v1::Registered) -> Self {
+        Event::Registered(event)
+    }
+}
+impl ::std::convert::From<v1::Rejected> for Event {
+    fn from(event: v1::Rejected) -> Self {
+        Event::Rejected(event)
+    }
+}
+impl ::std::convert::From<v1::RepositorySet> for Event {
+    fn from(event: v1::RepositorySet) -> Self {
+        Event::RepositorySet(event)
+    }
+}
+impl ::std::convert::From<v1::Withdrawn> for Event {
+    fn from(event: v1::Withdrawn) -> Self {
+        Event::Withdrawn(event)
+    }
+}
+impl Event {
+    /// The name `v<N>.<Name>` of each event, by version and then by
+    /// name.
+    pub const NAMES: &'static [&'static str] = self::NAMES;
+    /// The event's name, `v<N>.<Name>`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Event::Accepted(_) => "v1.Accepted",
+            Event::Appended(_) => "v1.Appended",
+            Event::Approved(_) => "v1.Approved",
+            Event::Noted(_) => "v1.Noted",
+            Event::Proposed(_) => "v1.Proposed",
+            Event::Recorded(_) => "v1.Recorded",
+            Event::Registered(_) => "v1.Registered",
+            Event::Rejected(_) => "v1.Rejected",
+            Event::RepositorySet(_) => "v1.RepositorySet",
+            Event::Withdrawn(_) => "v1.Withdrawn",
+        }
+    }
+    /// The number of the event's version.
+    pub fn version(&self) -> u32 {
+        match self {
+            Event::Accepted(_) => 1,
+            Event::Appended(_) => 1,
+            Event::Approved(_) => 1,
+            Event::Noted(_) => 1,
+            Event::Proposed(_) => 1,
+            Event::Recorded(_) => 1,
+            Event::Registered(_) => 1,
+            Event::Rejected(_) => 1,
+            Event::RepositorySet(_) => 1,
+            Event::Withdrawn(_) => 1,
+        }
+    }
+    /// The event's arguments, the JSON its type writes: null where
+    /// its type could not write it, which its check refuses.
+    pub fn args(&self) -> ::serde_json::Value {
+        let written = match self {
+            Event::Accepted(event) => ::serde_json::to_value(event),
+            Event::Appended(event) => ::serde_json::to_value(event),
+            Event::Approved(event) => ::serde_json::to_value(event),
+            Event::Noted(event) => ::serde_json::to_value(event),
+            Event::Proposed(event) => ::serde_json::to_value(event),
+            Event::Recorded(event) => ::serde_json::to_value(event),
+            Event::Registered(event) => ::serde_json::to_value(event),
+            Event::Rejected(event) => ::serde_json::to_value(event),
+            Event::RepositorySet(event) => ::serde_json::to_value(event),
+            Event::Withdrawn(event) => ::serde_json::to_value(event),
+        };
+        written.unwrap_or(::serde_json::Value::Null)
+    }
+    /// Holds the event's arguments to its version.
+    pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
+        self::check(self.name(), &self.args())
+    }
+    /// Reads the event of `name` from its arguments, only once they
+    /// pass its check: a name of no event is refused, and so are
+    /// arguments the check refuses, as it refuses them.
+    pub fn read(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        self::check(name, &args)?;
+        let unread = || ::weir_instance::Refused::Unread {
+            name: name.to_string(),
+        };
+        match name {
+            "v1.Accepted" => {
+                ::serde_json::from_value(args).map(Event::Accepted).map_err(|_| unread())
+            }
+            "v1.Appended" => {
+                ::serde_json::from_value(args).map(Event::Appended).map_err(|_| unread())
+            }
+            "v1.Approved" => {
+                ::serde_json::from_value(args).map(Event::Approved).map_err(|_| unread())
+            }
+            "v1.Noted" => {
+                ::serde_json::from_value(args).map(Event::Noted).map_err(|_| unread())
+            }
+            "v1.Proposed" => {
+                ::serde_json::from_value(args).map(Event::Proposed).map_err(|_| unread())
+            }
+            "v1.Recorded" => {
+                ::serde_json::from_value(args).map(Event::Recorded).map_err(|_| unread())
+            }
+            "v1.Registered" => {
+                ::serde_json::from_value(args)
+                    .map(Event::Registered)
+                    .map_err(|_| unread())
+            }
+            "v1.Rejected" => {
+                ::serde_json::from_value(args).map(Event::Rejected).map_err(|_| unread())
+            }
+            "v1.RepositorySet" => {
+                ::serde_json::from_value(args)
+                    .map(Event::RepositorySet)
+                    .map_err(|_| unread())
+            }
+            "v1.Withdrawn" => {
+                ::serde_json::from_value(args)
+                    .map(Event::Withdrawn)
+                    .map_err(|_| unread())
+            }
+            _ => {
+                Err(::weir_instance::Refused::Unknown {
+                    name: name.to_string(),
+                })
+            }
+        }
+    }
+    /// LiveStore's input of the event, only once it passes its check.
+    pub fn input(
+        &self,
+    ) -> ::std::result::Result<
+        ::livestore_schema::EventInput,
+        ::weir_instance::Refused,
+    > {
+        self.check()?;
+        Ok(
+            match self {
+                Event::Accepted(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Appended(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Approved(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Noted(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Proposed(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Recorded(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Registered(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Rejected(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::RepositorySet(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::Withdrawn(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+            },
+        )
+    }
+}
+impl ::std::cmp::PartialEq for Event {
+    fn eq(&self, other: &Self) -> bool {
+        self.name() == other.name() && self.args() == other.args()
+    }
+}
+impl ::std::cmp::Eq for Event {}
+impl ::serde::Serialize for Event {
+    fn serialize<S: ::serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> ::std::result::Result<S::Ok, S::Error> {
+        use ::serde::ser::SerializeStruct;
+        let mut form = serializer.serialize_struct("Event", 2)?;
+        form.serialize_field("name", self.name())?;
+        form.serialize_field("args", &self.args())?;
+        form.end()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for Event {
+    fn deserialize<D: ::serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> ::std::result::Result<Self, D::Error> {
+        #[derive(::serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Form {
+            name: ::std::string::String,
+            args: ::serde_json::Value,
+        }
+        let form = Form::deserialize(deserializer)?;
+        Event::read(&form.name, form.args).map_err(::serde::de::Error::custom)
+    }
+}

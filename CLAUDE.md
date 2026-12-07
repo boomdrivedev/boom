@@ -47,7 +47,9 @@ first on `host.sock`, else opens the store alone, and only a write to a
 drive that a `host.toml` names starts it. On a machine attached to the
 cloud, boom host sends each file that a new entry names to the cloud
 before it commits the entry's event, and sends the files of each event
-that waits to push; a machine with no cloud keeps its files as before.
+that waits to push. It fetches each file that its store lists and the
+machine lacks, and keeps the file only once its bytes match its size
+and fingerprint. A machine with no cloud keeps its files as before.
 `boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
 store, each entry at its number, and leaves the file as it was.

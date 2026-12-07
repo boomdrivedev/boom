@@ -26,6 +26,12 @@ ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
 # read, as weir-attach holds a body to its schema: the release that
 # weir-attach takes, so the build holds one copy.
 jsonschema = { version = "=0.60.2", default-features = false }
+# weir's one check of an event against the file of its version, which the
+# Rust that weir writes from `schema/` calls, at the revision that boom
+# takes weir at. It takes jsonschema with no default feature and
+# serde_json, and neither SQLite, a runtime nor a network client
+# (booms-judge-crate-takes-no-sqlite-runtime-or-network).
+weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "7660469906bc7b549767a5588cadc6bc7f32cb34" }
 # LiveStore's schema, at the source and revision that weir's workspace
 # names at the revision that boom takes weir at, so a build holds one copy
 # of each crate

@@ -430,12 +430,50 @@ impl Place {
             .unwrap();
     }
 
+    /// Commits `inputs` as they are, whatever they hold, as an older boom
+    /// committed them, whose weir checked no event of a commit: the store
+    /// opened by the test with a check that takes every event.
+    pub fn committed_unchecked(&self, inputs: Vec<livestore_schema::EventInput>) {
+        let location = self.location();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let tasks = tokio_util::task::TaskTracker::new();
+        let stop = tokio_util::sync::CancellationToken::new();
+        runtime.block_on(async {
+            let opening = weir_resident::store::Opening::new(
+                &location.folder,
+                boom::store::STORE,
+                &location.drive,
+                boom::ledger::schema(),
+                UNCHECKED,
+            );
+            let open = weir_resident::store::open(opening, &tasks, stop.child_token())
+                .await
+                .unwrap();
+            open.commit(inputs).await.unwrap();
+            open.shut().await.unwrap();
+        });
+        stop.cancel();
+        tasks.close();
+        runtime.block_on(tasks.wait());
+    }
+
     /// The files that this machine keeps beside the store of the drive
     /// `local`.
     pub fn files(&self) -> boom::files::Files {
         boom::files::Files::at(&self.store_folder())
     }
 }
+
+/// boom's store as an older boom's weir spoke it, which checked no event
+/// of a commit.
+const UNCHECKED: weir_resident::check::Spoken = weir_resident::check::Spoken {
+    versions: &[1],
+    check: |_, _| Ok(()),
+    makers: &[],
+};
 
 /// Copies the folder `from`, each file and folder in it, to `to`.
 pub fn copy_folder(from: &Path, to: &Path) {

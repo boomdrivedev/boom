@@ -57,8 +57,11 @@ claims that hold.
   sync. On a machine attached to the cloud, `boom host` sends each file
   that a new entry names to the cloud before it commits the entry's
   event, since the drive's store in the cloud takes an event only once
-  it holds the event's files. A machine with no cloud keeps its files as
-  before and sends none. An event that an older boom wrote carries its
+  it holds the event's files. It also fetches each file that its store
+  lists and the machine lacks, such as the image of an entry made on
+  another machine, and keeps the file only once its bytes match its size
+  and fingerprint. A machine with no cloud keeps its files as before, and
+  sends and fetches none. An event that an older boom wrote carries its
   files with it, and boom reads them from there.
 - **A hash tree proves the log.** Each event is a leaf of the hash tree
   of Certificate Transparency, in the log's order, and the store keeps
@@ -224,9 +227,13 @@ claims that hold.
   sends each file that a commit's events list before it commits them,
   for at most 15 seconds, and commits where it cannot send them. It
   sends the files of each event that waits to push, each minute until
-  the cloud holds them. Where the cloud refuses its token, it sends
-  nothing for that drive for an hour. `boom host` ends once no command
-  has asked for ten minutes and no event waits to sync.
+  the cloud holds them. It fetches each file that the store lists and
+  the machine lacks, with no command, and keeps the file only once its
+  bytes match its size and fingerprint. A fetch never holds a command,
+  and after a fetch that leaves a file lacking, it fetches nothing for
+  that drive for a minute. Where the cloud refuses its token, it sends
+  and fetches nothing for that drive for an hour. `boom host` ends once
+  no command has asked for ten minutes and no event waits to sync.
 - **An old ledger moves once.** boom kept its ledger in one SQLite file
   before, `boom/boom.sqlite`. `boom import ledger <file>` moves it whole
   into the drive's store: each entry in order, at its number, with its

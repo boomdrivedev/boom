@@ -21,6 +21,7 @@ pub use boom_judge::{sha256_hex, Failure};
 pub mod batch;
 pub mod cli;
 pub mod db;
+pub mod fetch;
 pub mod files;
 pub mod hook;
 pub mod host;

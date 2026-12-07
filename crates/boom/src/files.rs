@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use weir_attach::StoreFile;
 
 use crate::Failure;
 
@@ -148,6 +149,27 @@ impl Files {
         .optional()
         .map(|size| size.map(|size| u64::try_from(size).unwrap_or(0)))
         .map_err(|error| self.unread(&error))
+    }
+
+    /// The files of `files` that this machine does not keep, in their
+    /// order, read by one connection.
+    pub fn unkept(&self, files: Vec<StoreFile>) -> Result<Vec<StoreFile>, Failure> {
+        let Some(conn) = self.open(false)? else {
+            return Ok(files);
+        };
+        let mut kept = conn
+            .prepare("SELECT 1 FROM files WHERE fingerprint = ?1")
+            .map_err(|error| self.unread(&error))?;
+        let mut unkept = Vec::new();
+        for file in files {
+            let is_kept = kept
+                .exists([file.fingerprint()])
+                .map_err(|error| self.unread(&error))?;
+            if !is_kept {
+                unkept.push(file);
+            }
+        }
+        Ok(unkept)
     }
 
     /// The first of `fingerprints` that this machine does not keep.

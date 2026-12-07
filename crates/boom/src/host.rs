@@ -6,7 +6,10 @@
 //! drive. For such a drive it sends each file that a commit's events
 //! list to the cloud before it commits them, and the files of each event
 //! that waits to push, until the cloud holds them
-//! (boom-host-sends-an-entrys-files-before-it-commits-and-again-while-its-event-waits).
+//! (boom-host-sends-an-entrys-files-before-it-commits-and-again-while-its-event-waits),
+//! and fetches each file that the store lists and the machine lacks,
+//! keeping it once its bytes match its size and fingerprint
+//! (boom-host-fetches-each-file-that-a-drive-lacks-and-keeps-it-once-its-bytes-match).
 //!
 //! It listens on `host.sock` in the folder of boom's stores, and speaks
 //! JSON lines: a `hello` with boom's version first, then `read`, SQL that
@@ -32,6 +35,21 @@
 //! copy, and a later send lets it through
 //! (a-refused-push-waits-on-its-copy-and-is-shown).
 //!
+//! A fetch asks the cloud, on the sync token that the drive's sends hold
+//! too, for a download of each file that the store's table `files` lists
+//! and `files.sqlite` does not keep, [`FILES_PER_ASK`] at a time, gets
+//! each file that the cloud holds by its download's URL
+//! ([`crate::fetch`]), and keeps it only where its bytes are the listed
+//! size and hash to its fingerprint. It goes on past a file that the cloud
+//! does not hold and past bytes that do not match, and stops at the first
+//! failed ask or get. boom host looks for the files that a drive lacks at
+//! the first look after its store opens and at each look where the
+//! store's last event has changed. A fetch runs on boom host's tasks,
+//! apart from the commands: it holds the drive's state and never the
+//! host. After a fetch that leaves a file lacking, the drive fetches
+//! nothing for [`SEND_AGAIN_AFTER`], then looks again, and a refused token
+//! holds its fetches for [`REFUSAL_HELD_FOR`], as it holds its sends.
+//!
 //! boom writes the socket, its start and its end here, until
 //! `weir-resident` gives a resident's socket, as flume and sluice will
 //! take it (one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
@@ -49,8 +67,8 @@ use tokio::net::UnixListener;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::{
-    file_uploads, read_attachment, CallError, CallLabels, FileUpload, HostKey, KeyError, KeyName,
-    KeyStore, StoreFile, SyncToken, FILES_PER_ASK,
+    file_downloads, file_uploads, read_attachment, CallError, CallLabels, FileDownload, FileUpload,
+    HostKey, KeyError, KeyName, KeyStore, StoreFile, SyncToken, FILES_PER_ASK,
 };
 use weir_bounded::Halt;
 use weir_resident::store::{OpenStore, Opening};
@@ -84,24 +102,27 @@ const LOOK_AGAIN: Duration = Duration::from_millis(25);
 /// How long the sends of one commit may run before the commit goes on.
 pub const SEND_BOUND: Duration = Duration::from_secs(15);
 
-/// How long after a failed send of a drive boom host sends nothing for it.
+/// How long after a failed send of a drive boom host sends nothing for it,
+/// and after a fetch that left a file lacking fetches nothing for it.
 pub const SEND_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
-/// How long boom host asks the cloud nothing for a drive's sends after the
-/// cloud refuses the ask for the sync token of the drive's store, whatever
-/// weir's revision does for the store's own sync.
+/// How long boom host asks the cloud nothing for a drive's sends and
+/// fetches after the cloud refuses the ask for the sync token of the
+/// drive's store, whatever weir's revision does for the store's own sync.
 pub const REFUSAL_HELD_FOR: Duration = Duration::from_secs(60 * 60);
 
-/// The waits of boom host's sends, which [`Host::new`] sets to
-/// [`SEND_BOUND`], [`SEND_AGAIN_AFTER`] and [`REFUSAL_HELD_FOR`], and a
+/// The waits of boom host's sends and fetches, which [`Host::new`] sets
+/// to [`SEND_BOUND`], [`SEND_AGAIN_AFTER`] and [`REFUSAL_HELD_FOR`], and a
 /// test sets shorter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Waits {
     /// How long the sends of one commit may run.
     pub bound: Duration,
-    /// How long after a failed send of a drive its sends wait.
+    /// How long after a failed send of a drive its sends wait, and after a
+    /// fetch that left a file lacking its fetches.
     pub between: Duration,
-    /// How long a refused token holds the sends of its drive.
+    /// How long a refused token holds the sends and the fetches of its
+    /// drive.
     pub hold: Duration,
 }
 
@@ -229,13 +250,13 @@ pub enum Committed {
     Moved(u64),
 }
 
-/// boom's stores that `boom host` leads, by drive, and the sends of each
-/// drive whose store syncs with the cloud.
+/// boom's stores that `boom host` leads, by drive, and the sends and the
+/// fetches of each drive whose store syncs with the cloud.
 pub struct Host {
     folder: PathBuf,
     accounts: Option<Accounts>,
     stores: HashMap<String, OpenStore>,
-    senders: HashMap<String, Arc<Sender>>,
+    clouds: HashMap<String, Arc<Cloud>>,
     waits: Waits,
     tasks: TaskTracker,
     stop: CancellationToken,
@@ -254,19 +275,19 @@ impl Host {
             folder: folder.to_path_buf(),
             accounts,
             stores: HashMap::new(),
-            senders: HashMap::new(),
+            clouds: HashMap::new(),
             waits: Waits::default(),
             tasks: tasks.clone(),
             stop: stop.clone(),
         }
     }
 
-    /// The waits of the host's sends.
+    /// The waits of the host's sends and fetches.
     pub fn waits(&self) -> Waits {
         self.waits
     }
 
-    /// Sets the waits of the host's sends to `waits`.
+    /// Sets the waits of the host's sends and fetches to `waits`.
     pub fn set_waits(&mut self, waits: Waits) {
         self.waits = waits;
     }
@@ -276,7 +297,13 @@ impl Host {
     /// drive, and none otherwise.
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
-            let mut opening = Opening::new(&self.folder, STORE, drive, crate::ledger::schema());
+            let mut opening = Opening::new(
+                &self.folder,
+                STORE,
+                drive,
+                crate::ledger::schema(),
+                crate::ledger::SPOKEN,
+            );
             let attached = self
                 .accounts
                 .as_ref()
@@ -287,9 +314,9 @@ impl Host {
                 .map_err(|error| Failure::not_run(error.to_string()))?;
             if let (Backend::Cloud { .. }, Some(attached)) = (open.backend(), attached) {
                 let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
-                self.senders.insert(
+                self.clouds.insert(
                     drive.to_owned(),
-                    Arc::new(Sender::new(open.id(), attached, files)),
+                    Arc::new(Cloud::new(open.id(), attached, files)),
                 );
             }
             self.stores.insert(drive.to_owned(), open);
@@ -383,11 +410,11 @@ impl Host {
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))
             })
             .collect::<Result<Vec<_>, Failure>>()?;
-        if let Some(sender) = self.senders.get(drive).cloned() {
-            let unsent = sender.unsent(&listed);
-            if !unsent.is_empty() && sender.may_send(&self.waits) {
+        if let Some(cloud) = self.clouds.get(drive).cloned() {
+            let unsent = cloud.unsent(&listed);
+            if !unsent.is_empty() && cloud.may_send(&self.waits) {
                 let bound = self.waits.bound;
-                let sent = tokio::time::timeout(bound, sender.send(&unsent, &Halt::default()))
+                let sent = tokio::time::timeout(bound, cloud.send(&unsent, &Halt::default()))
                     .await
                     .unwrap_or_else(|_| {
                         Err(weir_bounded::stopped(
@@ -396,14 +423,14 @@ impl Host {
                             bound,
                         ))
                     });
-                sender.ended(&sent);
+                cloud.ended(&sent);
             }
         }
         self.store(drive)
             .await?
             .commit(inputs)
             .await
-            .map_err(|error| Failure::not_run(error.to_string()))?;
+            .map_err(crate::store::commit_failure)?;
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         Ok(Committed::Committed(
             crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0,
@@ -417,7 +444,7 @@ impl Host {
     /// and no such send of the drive runs. Each runs on the host's tasks
     /// under its stop, with no bound, and records how it ended.
     pub fn send_waiting(&self) {
-        for (drive, sender) in &self.senders {
+        for (drive, cloud) in &self.clouds {
             let Some(leader) = self.stores.get(drive).and_then(OpenStore::leader) else {
                 continue;
             };
@@ -426,18 +453,69 @@ impl Host {
                 let state = state.borrow();
                 listed_files(state.pending.iter().map(|event| &event.args))
             };
-            let unsent = sender.unsent(&listed);
-            if unsent.is_empty() || !sender.may_send(&self.waits) || !sender.begin() {
+            let unsent = cloud.unsent(&listed);
+            if unsent.is_empty() || !cloud.may_send(&self.waits) || !cloud.begin() {
                 continue;
             }
-            let (sender, stop) = (sender.clone(), self.stop.clone());
+            let (cloud, stop) = (cloud.clone(), self.stop.clone());
             self.tasks.spawn(async move {
                 let halt = Halt::default();
                 let sent = tokio::select! {
                     () = stop.cancelled() => None,
-                    sent = sender.send(&unsent, &halt) => Some(sent),
+                    sent = cloud.send(&unsent, &halt) => Some(sent),
                 };
-                sender.finished(sent.as_ref());
+                cloud.finished(sent.as_ref());
+            });
+        }
+    }
+
+    /// Starts a fetch of the files that each drive whose store syncs with
+    /// the cloud lacks: where no fetch of the drive runs, neither the wait
+    /// after a fetch that left a file lacking nor the hold of a refused
+    /// token holds the drive, and the store's table `files` lists a file
+    /// that `files.sqlite` does not keep. It reads the table at the first
+    /// look after the store opens, at each look where the store's last
+    /// event has changed, and at the first look after the wait, and reads
+    /// nothing at another look. Each fetch runs on the host's tasks under
+    /// its stop, holding the drive's state and never the host, so a command
+    /// is answered while it waits, and records how it ended.
+    pub fn fetch_lacking(&self) {
+        for (drive, cloud) in &self.clouds {
+            let Some(leader) = self.stores.get(drive).and_then(OpenStore::leader) else {
+                continue;
+            };
+            if !cloud.may_fetch(&self.waits) {
+                continue;
+            }
+            let listed = {
+                let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
+                let tables = crate::db::Sqlite(db.state_conn());
+                let Ok((last, _)) = crate::store::head_entry(&tables) else {
+                    continue;
+                };
+                if cloud.looked() == Some(last) {
+                    continue;
+                }
+                let Ok(listed) = listed_in(&tables) else {
+                    continue;
+                };
+                cloud.look(last);
+                listed
+            };
+            let Ok(lacking) = cloud.files.unkept(listed) else {
+                continue;
+            };
+            if lacking.is_empty() || !cloud.begin_fetch() {
+                continue;
+            }
+            let (cloud, stop) = (cloud.clone(), self.stop.clone());
+            self.tasks.spawn(async move {
+                let halt = Halt::default();
+                let fetched = tokio::select! {
+                    () = stop.cancelled() => None,
+                    fetched = cloud.fetch(&lacking, &halt) => Some(fetched),
+                };
+                cloud.fetched(fetched.as_ref());
             });
         }
     }
@@ -461,36 +539,45 @@ impl Host {
     }
 }
 
-/// What boom host holds for the sends of one drive whose store syncs with
-/// the cloud: the store's id, what attaches the host, the files beside the
-/// store, and what the sends keep while boom host runs.
-struct Sender {
+/// What boom host holds for one drive whose store syncs with the cloud:
+/// the store's id, what attaches the host, the files beside the store, and
+/// what the drive's sends and fetches keep while boom host runs.
+struct Cloud {
     store_id: String,
     attached: Attached,
     files: Files,
     kept: Mutex<Kept>,
 }
 
-/// What the sends of one drive keep in memory while boom host runs.
+/// What the sends and the fetches of one drive keep in memory while boom
+/// host runs.
 #[derive(Default)]
 struct Kept {
-    /// The sync token that the sends hold, which weir gives back until it
-    /// is due.
+    /// The sync token that the sends and the fetches hold, which weir
+    /// gives back until it is due.
     token: Option<SyncToken>,
     /// Each file that the cloud answered as held or took from a put.
     sent: HashSet<String>,
     /// When the drive's last send failed, where it failed.
     failed: Option<tokio::time::Instant>,
     /// When the cloud last refused the ask for the sync token of the
-    /// drive's store.
+    /// drive's store, at a send or at a fetch.
     refused: Option<tokio::time::Instant>,
     /// Whether a send of the events that wait to push runs.
     running: bool,
+    /// Whether a fetch of the files that the drive lacks runs.
+    fetching: bool,
+    /// When the drive's last fetch that left a file lacking ended.
+    lacked: Option<tokio::time::Instant>,
+    /// The store's last event at the last look for the files that the
+    /// drive lacks. A fetch that leaves a file lacking forgets it, so the
+    /// look after the wait reads the table again.
+    looked: Option<u64>,
 }
 
-impl Sender {
-    fn new(store_id: &str, attached: Attached, files: Files) -> Sender {
-        Sender {
+impl Cloud {
+    fn new(store_id: &str, attached: Attached, files: Files) -> Cloud {
+        Cloud {
             store_id: store_id.to_owned(),
             attached,
             files,
@@ -504,7 +591,7 @@ impl Sender {
 
     /// Whether the drive's sends may ask the cloud now: not within
     /// `waits.between` of the last failed send, nor within `waits.hold` of
-    /// the cloud's refusal of the ask for a token.
+    /// the cloud's refusal of the ask for a token, at a send or at a fetch.
     fn may_send(&self, waits: &Waits) -> bool {
         let kept = self.kept();
         !kept
@@ -534,6 +621,57 @@ impl Sender {
         self.kept().running = false;
         if let Some(sent) = sent {
             self.ended(sent);
+        }
+    }
+
+    /// Whether the drive's fetches may ask the cloud now: no fetch of the
+    /// drive runs, and it is not within `waits.between` of the end of a
+    /// fetch that left a file lacking, nor within `waits.hold` of the
+    /// cloud's refusal of the ask for a token, at a send or at a fetch.
+    fn may_fetch(&self, waits: &Waits) -> bool {
+        let kept = self.kept();
+        !kept.fetching
+            && !kept
+                .lacked
+                .is_some_and(|lacked| lacked.elapsed() < waits.between)
+            && !kept
+                .refused
+                .is_some_and(|refused| refused.elapsed() < waits.hold)
+    }
+
+    /// The store's last event at the last look for the files that the
+    /// drive lacks, where one is kept.
+    fn looked(&self) -> Option<u64> {
+        self.kept().looked
+    }
+
+    /// Keeps `last` as the store's last event at this look for the files
+    /// that the drive lacks.
+    fn look(&self, last: u64) {
+        self.kept().looked = Some(last);
+    }
+
+    /// Marks a fetch of the files that the drive lacks as running: false
+    /// where one runs already.
+    fn begin_fetch(&self) -> bool {
+        let mut kept = self.kept();
+        !std::mem::replace(&mut kept.fetching, true)
+    }
+
+    /// Marks the fetch as ended, and records how: where it left a file
+    /// lacking, or failed, the time, and the look is forgotten so the look
+    /// after the wait reads the table again; where it kept each file, no
+    /// time. A fetch that was stopped forgets the look alone.
+    fn fetched(&self, fetched: Option<&Result<bool, String>>) {
+        let mut kept = self.kept();
+        kept.fetching = false;
+        match fetched {
+            Some(Ok(true)) => kept.lacked = None,
+            Some(Ok(false) | Err(_)) => {
+                kept.lacked = Some(tokio::time::Instant::now());
+                kept.looked = None;
+            }
+            None => kept.looked = None,
         }
     }
 
@@ -568,14 +706,7 @@ impl Sender {
         for ask in files.chunks(FILES_PER_ASK) {
             let uploads = file_uploads(&self.attached.host_toml, &token, ask, halt)
                 .await
-                .map_err(|error| {
-                    // A token that the cloud refuses is dropped, so the
-                    // next send asks for a new one.
-                    if refused(&error) {
-                        self.kept().token = None;
-                    }
-                    error.to_string()
-                })?;
+                .map_err(|error| self.ask_failed(&error))?;
             for upload in uploads.into_files() {
                 let fingerprint = upload.file().fingerprint().to_owned();
                 if let FileUpload::Upload(upload) = upload {
@@ -594,9 +725,52 @@ impl Sender {
         Ok(())
     }
 
-    /// A sync token of the drive's store, the one the sends hold where it
-    /// is not due. Where the cloud refuses the ask, the refusal's time is
-    /// kept, which holds the drive's sends.
+    /// Fetches `files`, each a file that the drive lacks: asks the cloud
+    /// for their downloads, [`FILES_PER_ASK`] at a time, gets each that it
+    /// holds, and keeps each whose bytes are its size and hash to its
+    /// fingerprint, dropping other bytes. It goes on past a file that the
+    /// cloud does not hold and past bytes that do not match, and stops at
+    /// the first failed ask or get, giving its words. It gives whether it
+    /// kept each file.
+    async fn fetch(&self, files: &[StoreFile], halt: &Halt) -> Result<bool, String> {
+        let token = self.token(halt).await?;
+        let mut kept_each = true;
+        for ask in files.chunks(FILES_PER_ASK) {
+            let downloads = file_downloads(&self.attached.host_toml, &token, ask, halt)
+                .await
+                .map_err(|error| self.ask_failed(&error))?;
+            for download in downloads.into_files() {
+                let FileDownload::Download(download) = download else {
+                    kept_each = false;
+                    continue;
+                };
+                let bytes = crate::fetch::get(&download, halt).await?;
+                if matches(download.file(), &bytes) {
+                    self.files
+                        .keep([bytes.as_slice()])
+                        .map_err(|failure| words(&failure))?;
+                } else {
+                    kept_each = false;
+                }
+            }
+        }
+        Ok(kept_each)
+    }
+
+    /// The words of an ask for uploads or downloads that `error` ended. A
+    /// token that the cloud refuses is dropped, so the next send or fetch
+    /// asks for a new one.
+    fn ask_failed(&self, error: &CallError) -> String {
+        if refused(error) {
+            self.kept().token = None;
+        }
+        error.to_string()
+    }
+
+    /// A sync token of the drive's store, the one the sends and the
+    /// fetches hold where it is not due. Where the cloud refuses the ask,
+    /// the refusal's time is kept, which holds the drive's sends and
+    /// fetches.
     async fn token(&self, halt: &Halt) -> Result<SyncToken, String> {
         let held = self.kept().token.clone();
         let token = self
@@ -618,6 +792,23 @@ impl Sender {
 /// Whether the cloud refused the call that `error` ended.
 fn refused(error: &CallError) -> bool {
     matches!(error.failure(), Some(weir_attach::Failure::Refused { .. }))
+}
+
+/// Whether `bytes` are the file `file`: its size, and a SHA-256 that is
+/// its fingerprint.
+fn matches(file: &StoreFile, bytes: &[u8]) -> bool {
+    u64::try_from(bytes.len()).is_ok_and(|size| size == file.size())
+        && crate::sha256_hex(bytes) == file.fingerprint()
+}
+
+/// Each file that the store's table `files` lists, by its fingerprint and
+/// its size.
+fn listed_in(tables: &dyn Db) -> Result<Vec<StoreFile>, Failure> {
+    tables
+        .rows("SELECT fingerprint, size FROM files", &[])?
+        .iter()
+        .map(|row| Ok(StoreFile::new(&row.get::<String>(0)?, row.get::<u64>(1)?)))
+        .collect()
 }
 
 /// The fingerprints of the files that the events of `args` list.
@@ -689,7 +880,8 @@ type Asked = Arc<std::sync::Mutex<tokio::time::Instant>>;
 /// or no ask has come for `idle` and none of its stores holds an event
 /// that waits to sync; then shuts each store. At each look it starts the
 /// sends of the files of the events that wait to push
-/// ([`Host::send_waiting`]).
+/// ([`Host::send_waiting`]) and the fetches of the files that each drive
+/// lacks ([`Host::fetch_lacking`]).
 pub async fn serve(
     host: Host,
     listener: UnixListener,
@@ -723,10 +915,12 @@ pub async fn serve_while(
                 }
             }
             _ = look.tick() => {
-                // A commit holds the host while it sends: this look then
-                // starts no send.
+                // A command holds the host while it reads or commits, and a
+                // commit while it sends: this look then starts no send and
+                // no fetch.
                 if let Ok(host) = host.try_lock() {
                     host.send_waiting();
+                    host.fetch_lacking();
                 }
                 let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
                 if since >= idle && !waits(&*host.lock().await) {
