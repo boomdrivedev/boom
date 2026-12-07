@@ -64,7 +64,7 @@ While an event of a store that syncs waits to push and lists a file that the clo
 
 ### Requirement: A refused token holds the sends of its drive for an hour
 
-Where the cloud refuses the ask for a sync token for the sends of a drive, `boom host` SHALL ask the cloud nothing for that drive's sends for an hour, as the store's sync asks for no token for an hour after a refusal. Each commit in that hour SHALL go on with no send.
+Where the cloud refuses the ask for a sync token for the sends of a drive, `boom host` SHALL ask the cloud nothing for that drive's sends for an hour. Each commit in that hour SHALL go on with no send.
 
 #### Scenario: A refused token
 

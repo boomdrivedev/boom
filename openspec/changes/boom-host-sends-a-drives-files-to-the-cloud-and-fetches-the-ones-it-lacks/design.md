@@ -20,16 +20,19 @@ See proposal.md, "Why". The code at the bolt's head:
   its `files`.
 - `files.rs` keeps each file by its fingerprint and reads it back
   checked against it.
-- boom pins weir at `d6e4094`. weir's main holds `file_uploads`, which
-  asks `POST /host/v1/file-uploads` on a store's sync token for at most
-  `FILES_PER_ASK`, 64, files, and answers each file as held or with an
-  `Upload`: its URL, its two headers, `content-length` and
+- boom pins weir at `d6e4094`. weir's `dda81e6` holds `file_uploads`,
+  which asks `POST /host/v1/file-uploads` on a store's sync token for at
+  most `FILES_PER_ASK`, 64, files, and answers each file as held or with
+  an `Upload`: its URL, its two headers, `content-length` and
   `x-amz-checksum-sha256`, and its end, the token's end. weir sends no
   file's bytes and makes no request to an upload's URL; its caller puts
-  the file. weir's main also names the calls' words `CallLabels`, where
-  boom's pin names them `Words`, and its sync keeps the cloud's refusal
-  of a token for `REFUSAL_KEPT_FOR`, an hour. It names LiveStore's
-  crates at `fc59cee`, as boom does.
+  the file. At `dda81e6`, weir names the calls' words `CallLabels`,
+  where boom's pin names them `Words`; a store's sync whose token the
+  cloud refuses asks for no token until the store is opened again; and
+  weir names LiveStore's crates at `fc59cee`, as boom does.
+- From `50be9c3` on, weir refuses a schema's whole number that has no
+  maximum, and boom's schema `v1` holds 23 such numbers. So boom takes
+  weir at `dda81e6`, and no later revision.
 - The cloud's `BoomStore` takes a pushed event only once R2 holds each
   file that it lists, at its size and with its SHA-256, and refuses the
   batch whole otherwise. The upload's URL signs the size and the
@@ -63,7 +66,7 @@ This design keeps these claims:
   `weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy`:
   boom reaches the Worker only through weir-attach.
 - `each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision`:
-  LiveStore's crates stay at the revision that weir's main names.
+  LiveStore's crates stay at the revision that weir names at `dda81e6`.
 - `no-record-of-weirs-holds-a-secret` (weir's), held here by boom too:
   no answer, failure or line of boom's holds an upload's URL or a sync
   token.
@@ -181,11 +184,21 @@ boom host keeps, for each drive, the `Attached` that it gave the
 store's opening, and asks its `tokens` for a sync token of the store
 `boom_<drive>`, passing the token it holds, which weir gives back until
 five minutes before its end. Where the cloud refuses the ask (a
-`CallError::Call` whose failure is `Failure::Refused`), boom host records the refusal's time and asks
-the cloud nothing for that drive's sends until
-`weir_resident::sync::REFUSAL_KEPT_FOR` has passed, as the store's
-sync does. A token that `file_uploads` finds refused is dropped, so the
-next send asks for a new one.
+`CallError::Call` whose failure is `Failure::Refused`), boom host
+records the refusal's time and asks the cloud nothing for that drive's
+sends for one hour. A token that `file_uploads` finds refused is
+dropped, so the next send asks for a new one.
+
+At `dda81e6`, a store's sync whose token the cloud refuses asks for no
+token until the store is opened again. weir's revisions from `af98636`
+on keep the refusal for an hour, `REFUSAL_KEPT_FOR`. boom's sends hold
+a refusal for one hour, a constant of `host.rs`, whatever weir's
+revision.
+
+- Not taken: stop the drive's sends until `boom host` ends, as the sync
+  at `dda81e6` does. A host that the cloud admits again would send no
+  file until the next run of `boom host`, and an event that waits to
+  sync keeps that run from ending.
 
 ### 5. boom puts a file's bytes with reqwest, at weir's release
 
@@ -218,7 +231,7 @@ host key that `HostKey::make` makes, under the `KeyName` of the
 
 The three waits, the bound of a commit's sends, the minute between
 sends and the hour of a refused token, are fields of `Host`, which
-`Host::new` sets to 15 seconds, a minute and `REFUSAL_KEPT_FOR`, and
+`Host::new` sets to 15 seconds, a minute and an hour, and
 which a test sets to a second or two. The tests run on tokio's real
 clock: a paused clock runs ahead while the runtime waits on the
 stand-in's socket, so each try's limit would pass at once. "A file

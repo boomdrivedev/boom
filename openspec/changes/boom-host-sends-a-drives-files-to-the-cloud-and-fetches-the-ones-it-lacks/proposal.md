@@ -40,14 +40,16 @@ their files.
   object refused meanwhile goes through once R2 holds the files.
 - **A refused token waits an hour.** Where the cloud refuses the ask
   for a sync token, boom host asks for no token for that drive's
-  sends for an hour, as the store's sync does.
+  sends for an hour.
 - **No change without the cloud.** A machine with no `host.toml` that
   names the drive, and the drive `local`, send nothing and make no
   call, and keep their files as now.
-- **weir at its main.** boom takes `weir-resident`, `weir-attach` and
-  `weir-schema` at weir's revision that holds `file_uploads`, and
-  names `CallLabels` where it named `Words`. LiveStore's crates stay
-  at the revision that weir names.
+- **weir at `dda81e6`.** boom takes `weir-resident`, `weir-attach` and
+  `weir-schema` at `dda81e6`, the revision of weir that holds
+  `file_uploads`, and names `CallLabels` where it named `Words`.
+  LiveStore's crates stay at the revision that weir names there. weir's
+  revisions from `50be9c3` on refuse a schema's whole number that has
+  no maximum, which boom's schema `v1` holds.
 
 ## Capabilities
 
@@ -65,7 +67,7 @@ None.
 ## Impact
 
 - `crates/boom/Cargo.toml` and `Cargo.lock`: `weir-resident`,
-  `weir-attach` and `weir-schema` at weir's main; `weir-bounded` for a
+  `weir-attach` and `weir-schema` at weir's `dda81e6`; `weir-bounded` for a
   call's halt; `reqwest`, `rustls` and `webpki-roots` at the releases
   that weir-attach takes, so the build holds one copy of each.
 - `crates/boom/src/host.rs`: `CallLabels` in place of `Words`; the
