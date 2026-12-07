@@ -130,9 +130,7 @@ pub fn narrative(
     let shown = state
         .holding(claim, version)
         .and_then(|found| found.version(version))
-        .ok_or_else(|| {
-            Failure::not_run(format!("the tables no longer hold {claim}@{version}"))
-        })?;
+        .ok_or_else(|| Failure::not_run(format!("the tables no longer hold {claim}@{version}")))?;
     let body = match shown.proposal.body.as_deref() {
         Some(fingerprint) => String::from_utf8(tables::blob(db, fingerprint)?)
             .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))?,
@@ -166,7 +164,10 @@ pub fn narrative(
             statement: included.proposal.statement.clone(),
             status: included.status,
         };
-        match found.iter().position(|paragraph| paragraph.names(&body, name)) {
+        match found
+            .iter()
+            .position(|paragraph| paragraph.names(&body, name))
+        {
             Some(at) => paragraphs[at].claims.push(included),
             None => unnamed.push(included),
         }

@@ -1,8 +1,8 @@
 //! The judge for a host that speaks JSON text, as a JavaScript host
 //! does: an event as the log holds it, read from its JSON; the store's
 //! tables, the statements of an event, a table's rows, the batches that
-//! wait on a person and the batches that each accept or reject closed,
-//! each given as JSON; and the reads of the tables through a function of
+//! wait on a person, the batches that each accept or reject closed and a
+//! narrative's page, each given as JSON; and the reads of the tables through a function of
 //! the host's, which takes a statement's SQL and its binds as JSON and
 //! gives its rows as JSON
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host).
@@ -13,6 +13,7 @@ use serde_json::{json, Map, Value};
 use crate::batch::{self, Batch, Closed};
 use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
+use crate::page::{self, Page};
 use crate::Failure;
 
 /// The fields of an event as the log holds it, in the order a refusal
@@ -164,6 +165,23 @@ pub fn closed(db: &dyn Db) -> Result<String, Failure> {
     Ok(Value::Array(batch::closed(db)?.iter().map(Closed::json).collect()).to_string())
 }
 
+/// The page of the version `version` of the narrative `claim`, read
+/// through `db`, each image that the version names at `address` and its
+/// fingerprint, as the JSON text of [`Page::json`]; `null` where `claim`
+/// is no narrative or has no version `version`
+/// (booms-judge-crate-gives-a-narratives-page).
+pub fn narrative(
+    claim: &str,
+    version: &str,
+    address: &str,
+    db: &dyn Db,
+) -> Result<String, Failure> {
+    Ok(page::narrative(db, claim, version, address)?
+        .as_ref()
+        .map_or(Value::Null, Page::json)
+        .to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +272,15 @@ mod tests {
     fn no_batch_is_closed_where_no_act_is() {
         let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
         assert_eq!(closed(&empty).unwrap(), "[]");
+    }
+
+    /// Tables with no claim give no page.
+    #[test]
+    fn no_page_where_no_claim_is() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        assert_eq!(
+            narrative("boom-end-to-end", "aaaaaaaaaaaa", "blob:sha256-", &empty).unwrap(),
+            "null"
+        );
     }
 }
