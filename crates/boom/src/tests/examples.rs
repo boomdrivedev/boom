@@ -364,6 +364,16 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "lineage",
         description: "A plan's approval that links another tool's entry, a version of a change record that links the approval with its files, and another tool's entry that links both.",
         run: lineage,
+    },
+    Scenario {
+        name: "older-forms",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, and an older boom's event that carries a file in its blobs.",
+        run: older_forms,
+    },
+    Scenario {
+        name: "refused",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, and another tool's entry that links an entry that the log does not hold.",
+        run: refused,
     }]
 }
 
@@ -1053,6 +1063,240 @@ fn lineage(place: &Place) -> &'static str {
             "--provenance",
             "sluice host deneb",
         ],
+    );
+    "ada"
+}
+
+/// An agent's proposal of a first version of the invariant `name` in the
+/// old form, with `scenarios`, written under the rule set `rules`.
+fn old_proposal(name: &str, statement: &str, scenarios: &[&str], rules: u32) -> boom::entry::Entry {
+    boom::entry::Entry {
+        at: 1_763_424_100,
+        rules,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                statement,
+                scenarios
+                    .iter()
+                    .map(|scenario| (*scenario).to_owned())
+                    .collect(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    }
+}
+
+/// The version of a proposal's entry.
+fn proposed_version(entry: &boom::entry::Entry) -> String {
+    let boom::entry::Act::Proposed { claim, .. } = &entry.act else {
+        panic!("{entry:?} is no proposal")
+    };
+    claim.version.clone()
+}
+
+/// `person`'s act `act`, written under the rule set `rules`.
+fn persons(person: &str, act: boom::entry::Act, rules: u32) -> boom::entry::Entry {
+    boom::entry::Entry {
+        at: 1_763_424_200,
+        rules,
+        read: None,
+        actor: boom::entry::Actor::Person(person.to_owned()),
+        act,
+    }
+}
+
+/// The example `older-forms`: entries made by hand as older booms wrote
+/// them, each one that counts.
+fn older_forms(place: &Place) -> &'static str {
+    use boom::entry::{Act, Blob, Event, Named};
+    let ada = place.made();
+    let key = Path::new(&ada);
+    // A version in the old form, with scenarios, and ada's accept of rule
+    // set 0, which names no rule set and names its version by `name` and
+    // `version`.
+    let money = old_proposal(
+        "money-has-currency",
+        "Every amount names its currency.",
+        &["Given an amount, it names its currency."],
+        0,
+    );
+    place.append_by_hand(&money, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("money-has-currency", &proposed_version(&money)),
+            0,
+        ),
+        Some(key),
+    );
+    // A reject of rule set 1.
+    let floats = old_proposal(
+        "amounts-are-floats",
+        "Amounts are kept as floats.",
+        &["Given an amount, it is a float."],
+        1,
+    );
+    place.append_by_hand(&floats, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Rejected {
+                versions: vec![Named {
+                    name: "amounts-are-floats".to_owned(),
+                    version: proposed_version(&floats),
+                }],
+                reason: "Floats round.".to_owned(),
+            },
+            1,
+        ),
+        Some(key),
+    );
+    // A signed act of rule set 2, which names how far ada had read and her
+    // last signed act.
+    let refunds = old_proposal(
+        "refunds-name-their-payment",
+        "A refund names its payment.",
+        &[],
+        2,
+    );
+    place.append_by_hand(&refunds, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("refunds-name-their-payment", &proposed_version(&refunds)),
+            2,
+        ),
+        Some(key),
+    );
+    // Imported versions, one with its history.
+    let folder = place.folder(
+        "adr",
+        &[
+            (
+                "0002-amounts-as-floats.md",
+                "---\nstatus: superseded by [ADR-0003](0003-amounts-in-cents.md)\ndate: 2026-01-03\ndecision-makers:\n- ada\n---\n\n# Amounts are floats\n\nAmounts are kept as floats.\n",
+            ),
+            (
+                "0003-amounts-in-cents.md",
+                "---\nstatus: accepted\ndate: 2026-01-04\ndecision-makers: ada\n---\n\n# Amounts are kept in cents\n\n## Context\n\nFloats round.\n\n## Decision\n\nEvery amount is an integer of cents.\n",
+            ),
+        ],
+    );
+    let drafts = place.file(
+        "drafts.json",
+        &serde_json::json!({
+            "format": "boom-import-drafts/2",
+            "records": {"0003-amounts-in-cents.md": {}},
+        })
+        .to_string(),
+    );
+    ran(
+        place,
+        &[
+            "import",
+            "adr",
+            &folder,
+            "--repository",
+            "shop",
+            "--drafts",
+            &drafts,
+            "--provenance",
+            "run-1",
+        ],
+    );
+    // An older boom's event, with no files, that carries the file that its
+    // entry names in its blobs.
+    let mockup: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\">the parts</svg>\n";
+    let mut parts = old_proposal("parts-are-drawn", "Each part is drawn.", &[], 2);
+    if let Act::Proposed { claim, .. } = &mut parts.act {
+        claim.origin = vec![boom::claim::Origin::File {
+            name: "parts.svg".to_owned(),
+            fingerprint: boom::sha256_hex(mockup),
+        }];
+        claim.version = claim.fingerprint(None);
+    }
+    let event = Event {
+        files: None,
+        ..Event::of(&parts.signed_part(), None, &[Blob::of(mockup)])
+    };
+    place.commit_by_hand(&[event]);
+    "ada"
+}
+
+/// The example `refused`: entries in the form of their events that boom
+/// counts for nothing.
+fn refused(place: &Place) -> &'static str {
+    use boom::entry::{Act, Actor, Entry, Event};
+    let ada = place.made();
+    let bo = place.key("bo", 2);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    // An accept by bo, whose key the store does not register.
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("money-has-currency", &money),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&bo)),
+    );
+    // ada's accept, whose signature is over other bytes and does not
+    // verify.
+    let mut accept = persons(
+        "ada",
+        Act::accepted("money-has-currency", &money),
+        boom::judge::RULES,
+    );
+    accept.read = Some(place.opened().reading("ada").unwrap());
+    let signed = accept.signed_part();
+    let signature = place
+        .keys
+        .sign_with(Path::new(&ada), "boom", b"another entry's signed part");
+    place.commit_by_hand(&[Event::of(&signed, Some(&signature), &[])]);
+    // ada's accept of a version that the log does not hold.
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("money-has-currency", "000000000000"),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&ada)),
+    );
+    // A proposal written under a rule set newer than this boom's.
+    place.append_by_hand(
+        &old_proposal(
+            "refunds-name-their-payment",
+            "A refund names its payment.",
+            &[],
+            boom::judge::RULES + 1,
+        ),
+        None,
+    );
+    // Another tool's entry that links an entry that the log does not hold.
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_300,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "sluice host deneb".to_owned(),
+            },
+            act: Act::Other {
+                act: "sluice.landed".to_owned(),
+                links: vec!["0".repeat(64)],
+                content: r#"{"bolt":"b-12"}"#.to_owned(),
+            },
+        },
+        None,
     );
     "ada"
 }
