@@ -2830,6 +2830,79 @@ fn an_image_on_the_page() {
     assert!(!html.contains("[image: "), "{html}");
 }
 
+/// Each paragraph of the page holds the HTML that the judge's page gives
+/// it at the page's image address, each included claim follows the
+/// paragraph after which the judge's page gives it, and the claim that
+/// no paragraph names follows the body.
+#[test]
+fn the_paragraphs_of_the_judges_page() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    place.accepted(STATUS, &status, &chuck);
+    let appended = place.proposed("events-are-appended", "boom appends an event.");
+    std::fs::write(place.dir.path().join("parts.svg"), PARTS_SVG).unwrap();
+    let body = "# What Boom is\n\nA record never holds its status: `status-read-from-events` says how.\n\n![The parts](parts.svg)\n\n```mermaid\nflowchart LR\n  a --> b\n```\n";
+    let v1 = version(&place.narrative(
+        NAME,
+        TITLE,
+        body,
+        &["--includes", STATUS, "--includes", "events-are-appended"],
+    ));
+    let judges: Value = serde_json::from_str(
+        &Store::open(&place.location())
+            .unwrap()
+            .read(|conn| boom_judge::host::narrative(NAME, &v1, "/t/images/sha256-", conn))
+            .unwrap(),
+    )
+    .unwrap();
+    let html = html(&place, NAME, Some(&v1), Some("chuck"));
+    let paragraphs = judges["paragraphs"].as_array().unwrap();
+    let kinds: Vec<&str> = paragraphs
+        .iter()
+        .map(|p| p["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["heading", "text", "image", "code"], "{judges}");
+    let included = [(STATUS, &status), ("events-are-appended", &appended)];
+    for judged in paragraphs {
+        let n = judged["number"].as_u64().unwrap();
+        let section = paragraph(&html, n);
+        assert!(
+            section.contains(&format!(
+                "<div class=\"text\">{}</div>",
+                judged["html"].as_str().unwrap()
+            )),
+            "paragraph {n}: {section}"
+        );
+        for (claim, meant) in included {
+            let after = judged["claims"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|given| given["claim"] == claim);
+            assert_eq!(
+                section.contains(&format!("<code>{claim}@{meant}</code>")),
+                after,
+                "{claim} after paragraph {n}: {section}"
+            );
+        }
+    }
+    assert_eq!(paragraphs[1]["claims"][0]["claim"], STATUS, "{judges}");
+    assert_eq!(
+        judges["unnamed"][0]["claim"], "events-are-appended",
+        "{judges}"
+    );
+    let end = after_body(&html);
+    assert!(
+        end.contains("<h2>Claims it includes that no paragraph names</h2>"),
+        "{end}"
+    );
+    assert!(
+        end.contains(&format!("<code>events-are-appended@{appended}</code>")),
+        "{end}"
+    );
+}
+
 /// An image that the version does not name is shown as
 /// `[image: <its words>]`: another program commits a version whose body
 /// names a kept image, and whose images are empty.

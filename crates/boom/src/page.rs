@@ -19,7 +19,7 @@ use std::io::{Read as _, Write as _};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use boom_judge::html::{self, markdown, DIAGRAM};
+use boom_judge::html::{markdown, DIAGRAM};
 
 use crate::claim::Kind;
 use crate::cli::Env;
@@ -674,9 +674,13 @@ pub fn narrative_page(
     let (entry, _) = store::head_entry(conn)?;
     let version = shown.proposal.version.clone();
     let shown = claim.version(&version).expect("the version was found");
-    let body = body_text(conn, shown.proposal.body.as_deref())?;
-    let paragraphs = narrative::paragraphs(&body);
     let base = &context.base;
+    // The paragraphs and the claims after each, as the judge gives them
+    // (booms-judge-crate-gives-a-narratives-page).
+    let page = boom_judge::page::narrative(conn, name, &version, &format!("{base}/{IMAGES}"))?
+        .ok_or_else(|| {
+            Failure::refused(format!("the narrative {name} has no version {version}"))
+        })?;
     let at = format!("{name}@{version}");
     let mut main = String::new();
 
@@ -734,22 +738,6 @@ pub fn narrative_page(
         );
     }
 
-    // Each included claim, after the first paragraph that names it.
-    let includes: Vec<(&str, &str)> = shown
-        .proposal
-        .includes
-        .iter()
-        .filter_map(|edge| edge.split_once('@'))
-        .collect();
-    let placed: Vec<Option<u64>> = includes
-        .iter()
-        .map(|(included, _)| {
-            paragraphs
-                .iter()
-                .find(|paragraph| paragraph.names(&body, included))
-                .map(|paragraph| paragraph.number)
-        })
-        .collect();
     let notes: Vec<&judge::Note> = state
         .notes_of(name)
         .into_iter()
@@ -757,16 +745,12 @@ pub fn narrative_page(
         .collect();
 
     main.push_str("<article>\n");
-    for paragraph in &paragraphs {
+    for paragraph in &page.paragraphs {
         let n = paragraph.number;
         let _ = write!(
             main,
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
-            html::paragraph(
-                &paragraph.events,
-                &shown.proposal.images,
-                &format!("{base}/{IMAGES}")
-            )
+            paragraph.html
         );
         if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
             let _ = write!(
@@ -780,12 +764,14 @@ pub fn narrative_page(
                 at = escape(&at),
             );
         }
-        for ((included, meant), _) in includes
-            .iter()
-            .zip(&placed)
-            .filter(|(_, place)| **place == Some(n))
-        {
-            main.push_str(&claim_box(conn, base, &state, included, meant)?);
+        for included in &paragraph.claims {
+            main.push_str(&claim_box(
+                conn,
+                base,
+                &state,
+                &included.claim,
+                &included.version,
+            )?);
         }
         for note in notes.iter().filter(|note| note.paragraph == n) {
             main.push_str(&note_box(&state, note, None));
@@ -796,16 +782,16 @@ pub fn narrative_page(
 
     // The end: the claims no paragraph names, the notes of the earlier
     // versions, and the command line of the accept.
-    let unplaced: Vec<&(&str, &str)> = includes
-        .iter()
-        .zip(&placed)
-        .filter(|(_, place)| place.is_none())
-        .map(|(include, _)| include)
-        .collect();
-    if !unplaced.is_empty() {
+    if !page.unnamed.is_empty() {
         main.push_str("<h2>Claims it includes that no paragraph names</h2>\n");
-        for (included, meant) in unplaced {
-            main.push_str(&claim_box(conn, base, &state, included, meant)?);
+        for included in &page.unnamed {
+            main.push_str(&claim_box(
+                conn,
+                base,
+                &state,
+                &included.claim,
+                &included.version,
+            )?);
         }
     }
     let earlier: Vec<&judge::Note> = state
