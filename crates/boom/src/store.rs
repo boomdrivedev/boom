@@ -35,8 +35,8 @@ pub use boom_judge::context::accepted_globs;
 // boom.
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob,
-    last_signed, load_change, load_claims, load_state, load_state_for, named_file, read_body_of,
-    repositories, rows_read, versions_read, view_state, Scope,
+    last_signed, load_change, load_claims, load_state, load_state_for, named_file, proposed_names,
+    read_body_of, repositories, rows_read, versions_read, view_state, Scope,
 };
 
 use crate::binds;
@@ -1403,15 +1403,6 @@ pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, F
         .map(|row| row.get(0))
         .transpose()?;
     Ok(path.map(|path| path.rsplit('/').next().unwrap_or(&path).to_owned()))
-}
-
-/// The name of each claim with a proposed version, as the tables hold it:
-/// the claims that the batches that wait on a person start from.
-pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
-    db.rows("SELECT DISTINCT name FROM waiting", &[])?
-        .into_iter()
-        .map(|row| row.get(0))
-        .collect()
 }
 
 /// A version whose edge `supersedes` names a version of a claim, as the

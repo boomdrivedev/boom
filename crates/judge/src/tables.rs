@@ -1136,6 +1136,15 @@ pub fn last_signed(db: &dyn Db, person: &str) -> Result<Option<String>, Failure>
     .transpose()
 }
 
+/// The name of each claim with a proposed version, as the tables hold it:
+/// the claims that the batches that wait on a person start from.
+pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
+    db.rows("SELECT DISTINCT name FROM waiting", &[])?
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect()
+}
+
 /// What the views of a store read: each narrative, each context and each
 /// outline with their versions, and every note; no other claim.
 pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
