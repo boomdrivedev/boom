@@ -41,7 +41,9 @@ claims that hold.
   a ledger's events in the order of its log, the rows of each table
   after them, and the batches that wait on a person. boom's tests replay
   each example and compare its rows and its batches, so a reader that
-  makes boom's tables holds itself to the same examples.
+  makes boom's tables holds itself to the same examples. They replay
+  each example through both builds of boom's judge, the machine's and
+  the WebAssembly module, and compare the rows of each table.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in its database of
@@ -171,6 +173,16 @@ claims that hold.
   `boom verify` checks each leaf against the store's tree, replays the
   whole log, and builds the tables again, naming each table that
   differed.
+- **One judge, on the machine and in a page.** boom's judge, its reading
+  of entries, its signature check, the store's tables and the
+  materializer are one crate, `boom-judge`, in `crates/judge`. The crate
+  takes no SQLite, no runtime and no network. It builds for the machine,
+  where boom runs it, and as a WebAssembly module for a JavaScript host,
+  from the same source. The module gives the store's tables, the
+  statements that change them for each event and the rows of a table, as
+  JSON text, and reads the tables through a function that its host
+  gives, so a page or a cloud object makes boom's tables with boom's own
+  judge.
 - **A signed act names what it read.** Each act that a person signs
   names `read_up_to`: the number of the newest event that the store had
   fixed when the person signed, and the tree's head there. It names
@@ -579,6 +591,7 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables and the materializer, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host |
 | `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them and the batches that wait, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
