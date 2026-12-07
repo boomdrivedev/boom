@@ -246,3 +246,69 @@ mod lacking {
         assert!(cloud.gets().is_empty());
     }
 }
+
+/// boom host keeps a fetched file only once its bytes are the listed size
+/// and hash to its fingerprint.
+mod bytes {
+    use super::*;
+
+    /// Where a download's URL answers bytes of the file's size whose
+    /// SHA-256 is not its fingerprint, `files.sqlite` keeps nothing under
+    /// the fingerprint, and nothing under the bytes' own SHA-256.
+    #[test]
+    fn bytes_that_do_not_hash_to_the_fingerprint() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let (listed, other) = (file(1), file(2));
+        assert_eq!(listed.len(), other.len());
+        let fingerprint = boom::sha256_hex(&listed);
+        cloud.object(&fingerprint, &other);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(BRIEF);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            // A second ask comes once the first fetch has ended with the
+            // file lacking.
+            assert!(
+                soon(Duration::from_secs(10), || cloud.download_asks().len() >= 2).await,
+                "{:?}",
+                cloud.download_asks()
+            );
+            assert!(!cloud.gets().is_empty());
+            let files = files_of(&machine, "d-1");
+            assert_eq!(files.bytes(&fingerprint).unwrap(), None);
+            assert_eq!(files.bytes(&boom::sha256_hex(&other)).unwrap(), None);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+
+    /// Where a download's URL answers 10 MiB for a file whose listed size
+    /// is 5 bytes, `files.sqlite` keeps nothing under the fingerprint.
+    #[test]
+    fn more_bytes_than_the_files_size() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let listed = b"hello".to_vec();
+        let fingerprint = boom::sha256_hex(&listed);
+        cloud.object(&fingerprint, &vec![b'x'; 10 << 20]);
+        runtime().block_on(async {
+            pulled(&machine, "d-1", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(BRIEF);
+            host.store("d-1").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            assert!(
+                soon(Duration::from_secs(10), || cloud.download_asks().len() >= 2).await,
+                "{:?}",
+                cloud.download_asks()
+            );
+            assert!(!cloud.gets().is_empty());
+            assert_eq!(files_of(&machine, "d-1").bytes(&fingerprint).unwrap(), None);
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+    }
+}
