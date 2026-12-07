@@ -1163,5 +1163,43 @@
       "at": 1763424000,
       "reason": null
     }
+  ],
+  "pages": [
+    {
+      "claim": "money-end-to-end",
+      "version": "a3d564312cc5",
+      "paragraphs": [
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "ccab0a8f91fd",
+          "html": "<h1>Money, end to end</h1>\n",
+          "claims": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "4875698a9f8f",
+          "html": "<p>A record never holds its status, and every amount is kept in cents.</p>\n",
+          "claims": []
+        }
+      ],
+      "unnamed": [
+        {
+          "claim": "status-read-from-events",
+          "version": "febbd1c3e80e",
+          "kind": "invariant",
+          "statement": "A record never holds its status.",
+          "status": "superseded"
+        },
+        {
+          "claim": "amounts-in-cents",
+          "version": "7a7370188186",
+          "kind": "invariant",
+          "statement": "Every amount is kept in cents.",
+          "status": "superseded"
+        }
+      ]
+    }
   ]
 }

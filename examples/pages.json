@@ -1,0 +1,463 @@
+{
+  "description": "A narrative whose body holds a paragraph of each kind, a diagram, raw HTML and an image beside it, which includes an invariant that two of its paragraphs name and one that no paragraph names.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "2f1a74193c9ca53ab852b269d4d089ad",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJA4t1d+xlpCSJ\nr/WCExyXD2QuoHvPTo2HhZyObz01MYI6zLZO6+bdQrUv8p1Zq9VCxrEflwW+EHL9SFI/Vo\nOAkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "2f1a74193c9ca53ab852b269d4d089ad",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Proposed",
+      "client": "2f1a74193c9ca53ab852b269d4d089ad",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Proposed",
+      "client": "2f1a74193c9ca53ab852b269d4d089ad",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "IyBCb29tJ3MgcGFnZXMKCkEgcmVjb3JkIG5ldmVyIGhvbGRzIGl0cyBzdGF0dXM6IGBzdGF0dXMtcmVhZC1mcm9tLWV2ZW50c2Agc2F5cyBob3cuCgohW1RoZSBwYXJ0c10oYmxvYjpzaGEyNTYtMGE4MDA3MmVmN2U5Zjc2OTRkZjdiYmRiOTkzOTQyMDE4MDEwMTNiOTVlOTk1ZjNhOGI5NjFkZWQ3NjI5NDhjNikKCmBgYG1lcm1haWQKZmxvd2NoYXJ0IExSCiAgYWdlbnQgLS0+IHBlcnNvbgpgYGAKCj4gQSBwZXJzb24gYWNjZXB0cyB3aXRoIGEgc2VjdXJpdHkga2V5LgoKfCB3aG8gfCBkb2VzIHwKfC0tLXwtLS18CnwgYWdlbnQgfCBwcm9wb3NlcyB8CnwgcGVyc29uIHwgYWNjZXB0cyB8Cgo8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+CgotIEFuIGFnZW50IHByb3Bvc2VzLgotIEEgcGVyc29uIGFjY2VwdHMuCgpTbyBgc3RhdHVzLXJlYWQtZnJvbS1ldmVudHNgIGhvbGRzIGZvciBlYWNoIHJlY29yZC4K",
+            "fingerprint": "3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37"
+          }
+        ],
+        "files": [
+          {
+            "fingerprint": "0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6",
+            "size": 79
+          }
+        ],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "claims": [
+      {
+        "name": "booms-pages",
+        "term": "",
+        "kind": "narrative",
+        "standing": null
+      },
+      {
+        "name": "persons-sign-their-acts",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      }
+    ],
+    "versions": [
+      {
+        "name": "booms-pages",
+        "term": "",
+        "version": "9e8d3d9da001",
+        "base": null,
+        "statement": "Boom's pages",
+        "scenarios": "[]",
+        "body": "3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}"
+      },
+      {
+        "name": "persons-sign-their-acts",
+        "term": "",
+        "version": "5ed0381d457c",
+        "base": null,
+        "statement": "A person signs each act with a security key.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 3,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}"
+      },
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "version": "febbd1c3e80e",
+        "base": null,
+        "statement": "A record never holds its status.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      }
+    ],
+    "edges": [
+      {
+        "name": "booms-pages",
+        "term": "",
+        "version": "9e8d3d9da001",
+        "edge": "includes",
+        "position": 0,
+        "target_name": "status-read-from-events",
+        "target_version": "febbd1c3e80e",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "booms-pages",
+        "term": "",
+        "version": "9e8d3d9da001",
+        "edge": "includes",
+        "position": 1,
+        "target_name": "persons-sign-their-acts",
+        "target_version": "5ed0381d457c",
+        "artifact": null,
+        "origin": null
+      }
+    ],
+    "paths": [],
+    "bindings": [],
+    "notes": [],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "3b6ff0accdcca8f66fb7389d5ac9f52cdecbd61c1c1a48c176d6c5ad2ddbdb46",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":3,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJA4t1d+xlpCSJ\nr/WCExyXD2QuoHvPTo2HhZyObz01MYI6zLZO6+bdQrUv8p1Zq9VCxrEflwW+EHL9SFI/Vo\nOAkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "57b7f342fd0463a824cb6d1a560240bd81feb5a0816ec89197f4f35971afeb03",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "337179fafe6ef70902844eb1538b0299c947572fefd735906cfebd702deaa116",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 4,
+        "act_hash": "d5f343acde52de5ff2fe7181c9f73b20b467508b2eddc3827251c22024c09b6d",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":3,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [
+      {
+        "fingerprint": "3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37",
+        "bytes": "IyBCb29tJ3MgcGFnZXMKCkEgcmVjb3JkIG5ldmVyIGhvbGRzIGl0cyBzdGF0dXM6IGBzdGF0dXMtcmVhZC1mcm9tLWV2ZW50c2Agc2F5cyBob3cuCgohW1RoZSBwYXJ0c10oYmxvYjpzaGEyNTYtMGE4MDA3MmVmN2U5Zjc2OTRkZjdiYmRiOTkzOTQyMDE4MDEwMTNiOTVlOTk1ZjNhOGI5NjFkZWQ3NjI5NDhjNikKCmBgYG1lcm1haWQKZmxvd2NoYXJ0IExSCiAgYWdlbnQgLS0+IHBlcnNvbgpgYGAKCj4gQSBwZXJzb24gYWNjZXB0cyB3aXRoIGEgc2VjdXJpdHkga2V5LgoKfCB3aG8gfCBkb2VzIHwKfC0tLXwtLS18CnwgYWdlbnQgfCBwcm9wb3NlcyB8CnwgcGVyc29uIHwgYWNjZXB0cyB8Cgo8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+CgotIEFuIGFnZW50IHByb3Bvc2VzLgotIEEgcGVyc29uIGFjY2VwdHMuCgpTbyBgc3RhdHVzLXJlYWQtZnJvbS1ldmVudHNgIGhvbGRzIGZvciBlYWNoIHJlY29yZC4K"
+      }
+    ],
+    "files": [
+      {
+        "fingerprint": "0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6",
+        "size": 79
+      }
+    ],
+    "book": [
+      {
+        "position": 0,
+        "part": "system",
+        "chapter": "",
+        "section": "",
+        "name": "booms-pages",
+        "version": "9e8d3d9da001",
+        "title": "Boom's pages",
+        "status": "proposed",
+        "open_notes": 0,
+        "held": 0,
+        "body": null
+      }
+    ],
+    "search": [],
+    "waiting": [
+      {
+        "name": "booms-pages",
+        "term": "",
+        "version": "9e8d3d9da001",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4
+      },
+      {
+        "name": "persons-sign-their-acts",
+        "term": "",
+        "version": "5ed0381d457c",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 3
+      },
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "version": "febbd1c3e80e",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2
+      }
+    ],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "51eb089bbcb73a21aae79fa9fff79b4b345ffee7fb2b59d4f89f18f5722e8752",
+        "head": "51eb089bbcb73a21aae79fa9fff79b4b345ffee7fb2b59d4f89f18f5722e8752"
+      },
+      {
+        "number": 2,
+        "leaf": "73ab0d042fefa99d68097cdca8d9d25f02d73fc127d715d5b852c084df1e8bf8",
+        "head": "2bdac3f48e4d00ad1b9101ad0656d5d023ddae81ae27af6772306d47ed5e9c53"
+      },
+      {
+        "number": 3,
+        "leaf": "59d36a32646acb8b47aaf18dffca8d4c6fc5819a6014252b91d97877d53c4a6c",
+        "head": "e8744929da437c86bd432569214f0b9fd656842fc991348e783f1000ea3b1719"
+      },
+      {
+        "number": 4,
+        "leaf": "b591e4e92698a04aa3ddd6f209eb516d0b502775f528b32f95a0ed625a25d8f2",
+        "head": "d5f79c93f275e046699f1f7242a0a3f0beb55b8501ca13dd407137d66917e3f5"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 2,
+        "hash": "d5f79c93f275e046699f1f7242a0a3f0beb55b8501ca13dd407137d66917e3f5"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "narrative",
+      "claim": "booms-pages",
+      "version": "9e8d3d9da001",
+      "kind": "narrative",
+      "title": "Boom's pages",
+      "counts": "1 narrative · 2 claims it includes are proposed",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "booms-pages",
+          "version": "9e8d3d9da001",
+          "kind": "narrative",
+          "status": "proposed"
+        },
+        {
+          "claim": "status-read-from-events",
+          "version": "febbd1c3e80e",
+          "kind": "invariant",
+          "status": "proposed"
+        },
+        {
+          "claim": "persons-sign-their-acts",
+          "version": "5ed0381d457c",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": []
+    }
+  ],
+  "closed": [],
+  "pages": [
+    {
+      "claim": "booms-pages",
+      "version": "9e8d3d9da001",
+      "paragraphs": [
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "f9898de24483",
+          "html": "<h1>Boom's pages</h1>\n",
+          "claims": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "bfcb857c0c61",
+          "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n",
+          "claims": [
+            {
+              "claim": "status-read-from-events",
+              "version": "febbd1c3e80e",
+              "kind": "invariant",
+              "statement": "A record never holds its status.",
+              "status": "proposed"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "kind": "image",
+          "fingerprint": "21bfe44dfeaf",
+          "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n",
+          "claims": []
+        },
+        {
+          "number": 4,
+          "kind": "code",
+          "fingerprint": "e3fe504e8dc3",
+          "html": "<pre class=\"mermaid\">flowchart LR\n  agent --&gt; person\n</pre>\n",
+          "claims": []
+        },
+        {
+          "number": 5,
+          "kind": "quote",
+          "fingerprint": "5483394ddf97",
+          "html": "<blockquote>\n<p>A person accepts with a security key.</p>\n</blockquote>\n",
+          "claims": []
+        },
+        {
+          "number": 6,
+          "kind": "table",
+          "fingerprint": "4560e3c3ac3e",
+          "html": "<table><thead><tr><th>who</th><th>does</th></tr></thead><tbody>\n<tr><td>agent</td><td>proposes</td></tr>\n<tr><td>person</td><td>accepts</td></tr>\n</tbody></table>\n",
+          "claims": []
+        },
+        {
+          "number": 7,
+          "kind": "html",
+          "fingerprint": "5c140d35dcb4",
+          "html": "&lt;script&gt;alert(1)&lt;/script&gt;\n",
+          "claims": []
+        },
+        {
+          "number": 8,
+          "kind": "item",
+          "fingerprint": "0792f827cfc4",
+          "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n",
+          "claims": []
+        },
+        {
+          "number": 9,
+          "kind": "item",
+          "fingerprint": "61d3e7607933",
+          "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n",
+          "claims": []
+        },
+        {
+          "number": 10,
+          "kind": "text",
+          "fingerprint": "7f51527709af",
+          "html": "<p>So <code>status-read-from-events</code> holds for each record.</p>\n",
+          "claims": []
+        }
+      ],
+      "unnamed": [
+        {
+          "claim": "persons-sign-their-acts",
+          "version": "5ed0381d457c",
+          "kind": "invariant",
+          "statement": "A person signs each act with a security key.",
+          "status": "proposed"
+        }
+      ]
+    }
+  ]
+}
