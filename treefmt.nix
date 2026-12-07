@@ -91,11 +91,11 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, boom's store schema, and the crate's page script and browser
-  # test, by the settings biome.json holds, the ones site:format,
-  # claude-code:format, boom:format and their lint tasks check by, so the
-  # two never differ. Biome is the package devenv.nix puts in the
-  # shell.
+  # JSON, boom's store schema and its example ledgers, and the crate's
+  # page script and browser test, by the settings biome.json holds, the
+  # ones site:format, claude-code:format, boom:format and their lint
+  # tasks check by, so the two never differ. Biome is the package
+  # devenv.nix puts in the shell.
   settings.formatter.biome = {
     command = "${pkgs.biome}/bin/biome";
     options = [
@@ -117,6 +117,7 @@ in
       "site/*.css"
       "site/*.json"
       "schema/*.json"
+      "examples/*.json"
       "crates/boom/*.js"
       "crates/boom/*.cjs"
     ];

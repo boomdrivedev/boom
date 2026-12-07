@@ -274,6 +274,38 @@ impl Batch {
         self.refusal.is_some()
     }
 
+    /// The batch in the one JSON form that `boom accept --waiting --json`
+    /// gives, less its `command`, which names a machine's key: the command
+    /// adds it, and an example ledger gives the batch without it.
+    pub fn json(&self) -> serde_json::Value {
+        let named = |list: &[Named]| {
+            list.iter()
+                .map(|named| {
+                    serde_json::json!({
+                        "claim": named.name,
+                        "version": named.version,
+                        "kind": named.kind.as_str(),
+                        "status": named.status.as_str(),
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        serde_json::json!({
+            "shape": self.shape.as_str(),
+            "claim": self.head.name,
+            "version": self.head.version,
+            "kind": self.head.kind.as_str(),
+            "title": self.title,
+            "counts": self.counts(),
+            "proposer": self.proposer,
+            "repositories": self.repositories,
+            "refused": self.refusal,
+            "versions": named(&self.takes.versions),
+            "accepted": named(&self.takes.accepted),
+            "closed": named(&self.takes.closed),
+        })
+    }
+
     /// The command that accepts it, where Boom does not refuse it, naming
     /// the key as `signing` says.
     pub fn command(&self, signing: &Signing) -> Option<String> {

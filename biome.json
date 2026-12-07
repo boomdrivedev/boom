@@ -11,6 +11,7 @@
       "plugins/**",
       ".claude-plugin/**",
       "schema/**",
+      "examples/**",
       "crates/boom/assets/page/**",
       "crates/boom/tests/browser/**",
       "site/**",

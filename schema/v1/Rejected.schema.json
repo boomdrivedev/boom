@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Versions rejected",
-  "description": "A person rejected one or more versions, with a reason, by one signed act.",
+  "description": "A person rejected one or more versions, with a reason, by one signed act. Its `signed` holds the entry that `shared.schema.json#/$defs/rejected_entry` describes.",
   "x-permission": "boomdrive.host.report",
   "type": "object",
   "additionalProperties": false,
