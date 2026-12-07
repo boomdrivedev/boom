@@ -22,7 +22,7 @@ written. No command's answer and no table changes.
 
 ## 3. The WebAssembly module's closed batches
 
-- [ ] 3.1 `crates/judge/tests/wasm/examples.test.mjs`: its test of the exports holds that `closed` is a function (judge, "The module's exports"); `replay` reads `closed`; `difference` compares the closed batches with the example's `closed` after `waiting`, naming the example, `closed` and the first batch that differs (judge, "An example's closed batches by the WebAssembly judge"); and a test gives `difference` the example `claims` with the `person` of its first closed batch altered, and holds that its answer starts with `claims: closed differs at its batch 0: ` and holds the batch (judge, "A closed batch that the WebAssembly judge does not make"). Its first comment names the closed batches. `devenv shell -- moon run judge:test` and `devenv shell -- moon run judge:format` pass
+- [x] 3.1 `crates/judge/tests/wasm/examples.test.mjs`: its test of the exports holds that `closed` is a function (judge, "The module's exports"); `replay` reads `closed`; `difference` compares the closed batches with the example's `closed` after `waiting`, naming the example, `closed` and the first batch that differs (judge, "An example's closed batches by the WebAssembly judge"); and a test gives `difference` the example `claims` with the `person` of its first closed batch altered, and holds that its answer starts with `claims: closed differs at its batch 0: ` and holds the batch (judge, "A closed batch that the WebAssembly judge does not make"). Its first comment names the closed batches. `devenv shell -- moon run judge:test` and `devenv shell -- moon run judge:format` pass
 
 ## 4. The pages
 
