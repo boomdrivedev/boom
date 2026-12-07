@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 10,
+  "branch": "bolt/a-machine-fetches-a-drives-boom-files-from-the-cloud",
+  "head": "1f3943ddc723f8231e158f7f4e3061529ed56499",
+  "from": {
+    "agent": "change/boom-host-fetches-the-files-a-drive-lacks",
+    "worktree": "change/boom-host-fetches-the-files-a-drive-lacks",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-host-fetches-the-files-a-drive-lacks",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T19:28:52Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "96de13c18cab541ac83dd68c7d34b0ef8335200a",
+    "on": "32d66d9720df441db6ba7d5cc15c9c4261f9ff8a",
+    "submissions": [
+      10
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e8f643f496ce80081e4147537fcfc9fee2c9fc04",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 76000
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-machine-fetches-a-drives-boom-files-from-the-cloud",
+  "log": "sluice/log@1",
+  "base": "e8f643f496ce80081e4147537fcfc9fee2c9fc04",
+  "verified": true,
+  "covered_by": {
+    "at": "e8f643f496ce80081e4147537fcfc9fee2c9fc04",
+    "result": "passed",
+    "ran": 9,
+    "replayed": 7
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "e8f643f496ce80081e4147537fcfc9fee2c9fc04",
+  "kept": "2026-12-07T19:30:48Z"
+}

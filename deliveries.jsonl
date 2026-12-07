@@ -1,0 +1,4 @@
+{"format": "weir-delivery/1", "key": "10:landed", "readers": ["change/boom-host-fetches-the-files-a-drive-lacks"], "message": "[sluice] #10 landed on bolt/a-machine-fetches-a-drives-boom-files-from-the-cloud as e8f643f.", "recorded_at": "2026-12-07T19:30:33Z", "expires_at": "2026-12-14T19:30:33Z"}
+{"format": "weir-handover/1", "key": "10:landed", "reader": "change/boom-host-fetches-the-files-a-drive-lacks", "by": "inbox", "at": "2026-12-07T19:30:37Z"}
+{"format": "weir-confirmation/1", "key": "10:landed", "reader": "change/boom-host-fetches-the-files-a-drive-lacks", "at": "2026-12-07T19:30:48Z"}
+{"format": "weir-known/1", "reader": "change/boom-host-fetches-the-files-a-drive-lacks", "known_at": "2026-12-07T19:30:48Z"}
