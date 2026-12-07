@@ -3,13 +3,14 @@
 // in bun: each
 // example's events given to the module's materializer, each event's
 // statements run on bun's SQLite in memory before the next event, and the
-// module's read of each table, of the batches that wait and of the batches
-// that each accept or reject closed compared with the example's rows, its
-// `waiting` and its `closed`
+// module's read of each table, of the batches that wait, of the batches
+// that each accept or reject closed and of the page of each version of a
+// narrative compared with the example's rows, its `waiting`, its `closed`
+// and its `pages`
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
-// boom-publishes-example-ledgers-that-its-tests-replay). boom's own test
-// holds the machine's build to the same rows and batches
-// (tests::examples).
+// boom-publishes-example-ledgers-that-its-tests-replay;
+// booms-judge-crate-gives-a-narratives-page). boom's own test holds the
+// machine's build to the same rows, batches and pages (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
 // BOOM_JUDGE_WASM.
 
@@ -69,6 +70,9 @@ function customSections(bytes) {
   return names;
 }
 
+/** The image address of an example's pages: each image as its body names it. */
+const address = "blob:sha256-";
+
 /** A database in memory holding the module's tables, empty. */
 function store() {
   const db = new Database(":memory:");
@@ -92,23 +96,52 @@ function run(db, statements) {
   }
 }
 
-/**
- * What the module makes of `events`: each table's rows, by the table's
- * name, the batches that wait, judged as the accept of `accepter`, and
- * the batches that each accept or reject closed.
- */
-function replay(events, accepter) {
+/** A database in memory holding the tables that the module makes of `events`. */
+function loaded(events) {
   const db = store();
   const read = reader(db);
   for (const event of events) {
     run(db, judge.materialize(JSON.stringify(event), read));
   }
+  return db;
+}
+
+/**
+ * Each version of a narrative that `made` holds, by the entry that
+ * proposed it: each row of `versions` whose claim's `kind` in `claims` is
+ * `narrative`, as its `claim` and its `version`.
+ */
+function narrativeVersions(made) {
+  const narratives = made.claims
+    .filter((claim) => claim.kind === "narrative")
+    .map((claim) => `${claim.name}\u0000${claim.term}`);
+  return made.versions
+    .filter((version) => narratives.includes(`${version.name}\u0000${version.term}`))
+    .sort((a, b) => a.proposed_in - b.proposed_in)
+    .map((version) => ({ claim: version.name, version: version.version }));
+}
+
+/**
+ * What the module makes of `events`: each table's rows, by the table's
+ * name, the batches that wait, judged as the accept of `accepter`, the
+ * batches that each accept or reject closed, the page of each version
+ * that `pages` names, at the image address `blob:sha256-`, and each
+ * version of a narrative that its tables `claims` and `versions` hold.
+ */
+function replay(events, accepter, pages) {
+  const db = loaded(events);
+  const read = reader(db);
+  const rows = Object.fromEntries(
+    tables.map((table) => [table.name, JSON.parse(judge.rows(table.name, read))]),
+  );
   const made = {
-    tables: Object.fromEntries(
-      tables.map((table) => [table.name, JSON.parse(judge.rows(table.name, read))]),
-    ),
+    tables: rows,
     waiting: JSON.parse(judge.waiting(accepter, read)),
     closed: JSON.parse(judge.closed(read)),
+    pages: pages.map((page) =>
+      JSON.parse(judge.narrative(page.claim, page.version, address, read)),
+    ),
+    narratives: narrativeVersions(rows),
   };
   db.close();
   return made;
@@ -118,7 +151,9 @@ function replay(events, accepter) {
  * Where what the module made differs from the example, the example and
  * the first difference: of each table's rows, naming the table and the
  * row, then of the batches that wait, naming `waiting` and the batch,
- * then of the closed batches, naming `closed` and the batch; else null.
+ * then of the closed batches, naming `closed` and the batch, then of the
+ * pages, naming `pages` and the page, then each version of a narrative
+ * whose page `pages` lacks; else null.
  */
 function difference(name, example, made) {
   for (const [table, rows] of Object.entries(example.tables)) {
@@ -138,11 +173,21 @@ function difference(name, example, made) {
       }
     }
   }
+  for (let at = 0; at < Math.max(example.pages.length, made.pages.length); at++) {
+    if (!Bun.deepEquals(example.pages[at], made.pages[at])) {
+      return `${name}: pages differs at its page ${at}: the example gives ${JSON.stringify(example.pages[at] ?? null)}, the judge makes ${JSON.stringify(made.pages[at] ?? null)}`;
+    }
+  }
+  for (const { claim, version } of made.narratives) {
+    if (!example.pages.some((page) => page.claim === claim && page.version === version)) {
+      return `${name}: pages lacks the page of ${claim}@${version}`;
+    }
+  }
   return null;
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait and the closed batches", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches and a narrative's page", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -159,6 +204,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.rows).toBe("function");
     expect(typeof judge.waiting).toBe("function");
     expect(typeof judge.closed).toBe("function");
+    expect(typeof judge.narrative).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -188,9 +234,9 @@ describe("the WebAssembly judge", () => {
   });
 
   for (const example of examples) {
-    test(`makes the rows of each table, the batches that wait and the closed batches of the example ${example.name}`, () => {
+    test(`makes the rows of each table, the batches that wait, the closed batches and the pages of the example ${example.name}`, () => {
       expect(
-        difference(example.name, example, replay(example.events, example.accepter)),
+        difference(example.name, example, replay(example.events, example.accepter, example.pages)),
       ).toBeNull();
     });
   }
@@ -200,7 +246,11 @@ describe("the WebAssembly judge", () => {
     const altered = structuredClone(example);
     const row = altered.tables.claims.find((claim) => claim.standing !== null);
     row.standing = "000000000000";
-    const found = difference(example.name, altered, replay(example.events, example.accepter));
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages),
+    );
     expect(found).toStartWith("claims: the table claims differs at its row ");
     expect(found).toContain(JSON.stringify(row));
   });
@@ -210,7 +260,11 @@ describe("the WebAssembly judge", () => {
     const altered = structuredClone(example);
     const batch = altered.waiting[0];
     batch.counts = "2 assumptions";
-    const found = difference(example.name, altered, replay(example.events, example.accepter));
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages),
+    );
     expect(found).toStartWith("claims: waiting differs at its batch 0: ");
     expect(found).toContain(JSON.stringify(batch));
   });
@@ -220,9 +274,51 @@ describe("the WebAssembly judge", () => {
     const altered = structuredClone(example);
     const batch = altered.closed[0];
     batch.person = "bo";
-    const found = difference(example.name, altered, replay(example.events, example.accepter));
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages),
+    );
     expect(found).toStartWith("claims: closed differs at its batch 0: ");
     expect(found).toContain(JSON.stringify(batch));
+  });
+
+  test("names the example, pages and the page where a page is not the judge's", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const altered = structuredClone(example);
+    const page = altered.pages[0];
+    page.paragraphs[0].html = "<h1>Another title</h1>\n";
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages),
+    );
+    expect(found).toStartWith("narratives: pages differs at its page 0: ");
+    expect(found).toContain(JSON.stringify(page));
+  });
+
+  test("names the version of a narrative whose page an example lacks", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const altered = structuredClone(example);
+    const [first] = altered.pages.splice(0, 1);
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, altered.pages),
+    );
+    expect(found).toBe(`narratives: pages lacks the page of ${first.claim}@${first.version}`);
+  });
+
+  test("gives null for the page of an invariant's version", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const { version } = example.tables.versions.find(
+      (row) => row.name === "status-read-from-events",
+    );
+    const db = loaded(example.events);
+    expect(
+      JSON.parse(judge.narrative("status-read-from-events", version, address, reader(db))),
+    ).toBeNull();
+    db.close();
   });
 
   test("refuses text that is no event, saying why", () => {
