@@ -1,7 +1,7 @@
 //! The first edges of the graph: the claims a version rests on, the
 //! claims a decision changes, and the files and commits it came from,
 //! each stored in the entry of the version with the version it meant
-//! (claim-edges; claim-versions).
+//! (a-link-remembers-the-version-it-meant).
 
 use super::support;
 
@@ -633,7 +633,7 @@ fn an_outline_with_its_narratives() {
     assert_eq!(last_claim(&place)["narratives"], edges);
 }
 
-// A version names its cause (claim-edges, "A version names its cause").
+// A version names its cause.
 
 const CAUSE: &str = "names-no-plan";
 const MONEY: &str = "money-has-currency";

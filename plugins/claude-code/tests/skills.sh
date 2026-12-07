@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The plugin's skills, each at its path (claude-code-plugin, "The plugin
-# teaches an agent to use Boom"). The script lists the files of skills/
-# and reads none of them: no task reads the words of a skill
+# The plugin's skills, which teach an agent to use Boom, each at its path
+# (booms-plugin-teaches-an-agent-to-use-boom-and-flumes-kinds-load-its-skills).
+# The script lists the files of skills/ and reads none of them: no task
+# reads the words of a skill
 # (no-task-reads-markdown). The pinned Claude Code's strict validation in
 # claude-code:typecheck reads them. Each case that fails prints
 # `claude-code: skills: <what>`, and every case runs.

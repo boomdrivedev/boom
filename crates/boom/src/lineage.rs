@@ -1,6 +1,5 @@
 //! The walk of the links: from an entry back to each entry it reaches
-//! through its links, and forward to each entry whose links reach it
-//! (lineage, "boom lineage walks the links").
+//! through its links, and forward to each entry whose links reach it.
 //!
 //! The walk reads the views `acts` and `links`, kept in step with the
 //! log, and each entry it gives from the log itself
@@ -67,8 +66,7 @@ pub fn walk(conn: &dyn Db, target: &str) -> Result<(Value, String), Failure> {
 
 /// The entry `target` names: an act hash of 12 characters or more that
 /// starts one act hash alone, `<repository>:<name>` for the newest
-/// version of a change record, or `<repository>:<name>@<version>`
-/// (lineage, "The target of a walk").
+/// version of a change record, or `<repository>:<name>@<version>`.
 fn resolve(conn: &dyn Db, target: &str) -> Result<u64, Failure> {
     if let Some((record, version)) = target.split_once(':') {
         let (name, version) = match version.split_once('@') {

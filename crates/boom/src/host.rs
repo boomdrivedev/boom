@@ -1,5 +1,5 @@
-//! `boom host`, boom's resident (boom-host;
-//! boom-host-leads-booms-store-and-a-command-opens-it-alone-where-none-answers):
+//! `boom host`, boom's resident
+//! (boom-host-leads-booms-store-and-a-command-opens-it-alone-where-none-answers):
 //! the one process of a host that leads boom's store for each drive that
 //! a command asks of it, each opened through `weir-resident`, and synced
 //! with the drive's object while a `host.toml` of the host names the
@@ -66,14 +66,16 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// flume writes it.
 pub const HOST_TOML: &str = "host.toml";
 
-/// The first word of host calls version 1, as flume's attach names it.
+/// The first word of each call that the host signs to the cloud, as
+/// flume's attach names it.
 const HOST_CALLS_WORD: &str = "boomdrive";
 
-/// The scheme of host calls version 1's header.
+/// The scheme of the header of each call that the host signs to the
+/// cloud.
 const HOST_CALLS_SCHEME: &str = "BoomdriveHost";
 
-/// The words of host calls version 1, by which a store's sync asks the
-/// cloud for its tokens.
+/// The words of the calls that the host signs to the cloud, by which a
+/// store's sync asks the cloud for its tokens.
 pub fn host_calls() -> Words {
     Words::new(HOST_CALLS_WORD, HOST_CALLS_SCHEME).expect("host calls version 1's words are words")
 }
@@ -268,8 +270,7 @@ impl Host {
     /// store where its last event is still `base`: the store moved
     /// otherwise, and nothing is committed. Refused, and nothing
     /// committed, where an event does not hold to its schema or lists a
-    /// file that this machine does not keep beside the store
-    /// (ledger-events).
+    /// file that this machine does not keep beside the store.
     pub async fn commit(
         &mut self,
         drive: &str,

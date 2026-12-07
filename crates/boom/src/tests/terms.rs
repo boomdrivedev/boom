@@ -1,7 +1,7 @@
 //! Terms: a word and its meaning in one repository, the old words it
 //! replaces kept in the log alone, and `boom terms check`, run on a file,
 //! on the text that an agent writes, and by the gate on the files that a
-//! change touches (term-claims, term-check).
+//! change touches.
 
 use super::support;
 

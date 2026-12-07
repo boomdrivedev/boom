@@ -55,8 +55,8 @@ impl Form {
 }
 
 /// Where an imported version came from: the repository, the file and
-/// what the file said of it (record-import;
-/// an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
+/// what the file said of it
+/// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 /// It is where a version came from, not what it says, and no part of
 /// its fingerprint.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -126,13 +126,13 @@ pub enum Act {
         attach: Option<Attach>,
     },
     /// One or more versions accepted, by one act of a person that one
-    /// signature covers (record-log, "One accept names each version").
+    /// signature covers, which names each version.
     Accepted {
         /// The versions, in the order the person named them, each claim
         /// once.
         versions: Vec<Named>,
     },
-    /// A repository's settings, set by an owner (repository-settings):
+    /// A repository's settings, set by an owner:
     /// its name, its remote in one form, and whether a session gets its
     /// context when it starts.
     Repository {
@@ -144,8 +144,7 @@ pub enum Act {
         session: bool,
     },
     /// One or more versions rejected, with one reason, by one act of a
-    /// person that one signature covers (persons-acts, "Several versions
-    /// rejected together").
+    /// person that one signature covers.
     Rejected {
         /// The versions, in the order the person named them.
         versions: Vec<Named>,
@@ -153,8 +152,7 @@ pub enum Act {
         reason: String,
     },
     /// One or more proposed versions withdrawn by their author, with one
-    /// reason and no signature (claim-versions, "The author withdraws a
-    /// proposed version").
+    /// reason and no signature (the-author-of-a-proposal-withdraws-it).
     Withdrawn {
         /// The versions, in the order the author named them.
         versions: Vec<Named>,
@@ -162,7 +160,7 @@ pub enum Act {
         reason: String,
     },
     /// A person's note on one paragraph of a version of a narrative,
-    /// signed by the person's key from rule set 2 (narrative-notes).
+    /// signed by the person's key from rule set 2.
     Noted {
         /// The narrative's name.
         name: String,
@@ -177,7 +175,7 @@ pub enum Act {
     },
     /// A person's approval of a plan, signed: the plan by the SHA-256 of
     /// its document, the entries it links, its outputs and the claims it
-    /// covers (plan-approvals).
+    /// covers (a-plans-approval-links-the-claims-it-covers).
     Approved {
         /// The SHA-256 of the plan document's bytes, 64 hexadecimal
         /// characters.
@@ -192,7 +190,8 @@ pub enum Act {
         covers: Vec<String>,
     },
     /// An agent's record of a version of a change record, with no
-    /// signature and no accept (change-records).
+    /// signature and no accept
+    /// (a-change-record-is-a-record-of-its-own-that-no-person-accepts).
     Recorded {
         /// The version, boxed so the act is no larger than the others by
         /// much.
@@ -202,7 +201,8 @@ pub enum Act {
         origin: Option<String>,
     },
     /// An entry of a type that another tool owns, `<tool>.<type>`, which
-    /// boom judges by its form, its actor and its links alone (lineage).
+    /// boom judges by its form, its actor and its links alone
+    /// (boom-takes-an-entry-of-another-tools-type-and-judges-only-its-form-and-links).
     Other {
         /// Its type, two kebab names joined by a dot, the tool's first.
         act: String,
@@ -252,7 +252,7 @@ impl Act {
     }
 
     /// The act hashes of the entries the act links, in order: none for
-    /// an act that links none (record-log, "Each entry has an act hash").
+    /// an act that links none.
     pub fn links(&self) -> &[String] {
         match self {
             Act::Other { links, .. } | Act::Approved { links, .. } => links,
@@ -283,8 +283,7 @@ pub struct Named {
 }
 
 /// A version of a change record: the change, its base, the approval of
-/// its plan, its unit and its bolt, the claims it covers and its files
-/// (change-records).
+/// its plan, its unit and its bolt, the claims it covers and its files.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -337,8 +336,8 @@ struct ChangeContent<'a> {
 impl Change {
     /// The version its content gives: the first 12 hexadecimal characters
     /// of the SHA-256 of its repository, name, base, approval, unit, bolt,
-    /// covered claims and files (change-records, "A version is the
-    /// fingerprint of the change's files and links").
+    /// covered claims and files
+    /// (a-change-records-version-is-the-fingerprint-of-its-files-and-its-links).
     pub fn fingerprint(&self) -> String {
         let content = serde_json::to_string(&ChangeContent {
             repository: &self.repository,
@@ -361,8 +360,8 @@ impl Change {
 }
 
 /// What a proposed version binds, written after its claim and no part
-/// of its fingerprint (claim-attachments;
-/// an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds):
+/// of its fingerprint
+/// (an-agent-gets-a-repositorys-rules-from-boom-query-each-claim-attached-to-the-repositories-it-binds):
 /// its repositories and its contexts, each field written only where it
 /// names one, so an entry written before contexts reads and writes as
 /// it did.
@@ -373,8 +372,7 @@ pub struct Attach {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub repositories: Vec<String>,
     /// The contexts, each `<name>@<version>` of the version of the
-    /// context that the binding meant, sorted by name and each name once
-    /// (context-claims).
+    /// context that the binding meant, sorted by name and each name once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contexts: Vec<String>,
 }
@@ -387,13 +385,15 @@ pub struct Entry {
     pub at: u64,
     /// The rule set it was written under, [`crate::judge::RULES`] for an
     /// entry boom writes now, and 0 for one written before entries named
-    /// their rule set, whose signed part holds no `rules` (record-log,
-    /// "An entry is judged by the rules it was written under").
+    /// their rule set, whose signed part holds no `rules`
+    /// (an-entry-is-judged-by-the-rules-it-was-written-under).
     pub rules: u32,
     /// Who made it.
     pub actor: Actor,
     /// For a signed act of rule set 2, how far its signer had read and
-    /// its signer's last signed act (persons-acts); none otherwise.
+    /// its signer's last signed act
+    /// (a-signed-act-links-only-what-is-fixed-when-it-is-signed); none
+    /// otherwise.
     pub read: Option<Read>,
     /// What it does.
     pub act: Act,
@@ -1047,8 +1047,8 @@ fn is_zero(rules: &u32) -> bool {
 
 /// An entry's act hash: the SHA-256 of its signed part as stored, which
 /// holds no number, no chain and no signature, so a link to it holds
-/// wherever the entry is ordered (record-log, "Each entry has an act
-/// hash").
+/// wherever the entry is ordered
+/// (a-link-is-the-hash-of-the-signed-part-it-names).
 pub fn act_hash(signed: &str) -> String {
     crate::sha256_hex(signed.as_bytes())
 }
@@ -1066,8 +1066,8 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 }
 
 /// The name of the event of each act, `v1.<Name>`, by the act's name as
-/// an entry writes it; another tool's act is `v1.Appended`
-/// (ledger-events, "One event for each act").
+/// an entry writes it, one event for each act; another tool's act is
+/// `v1.Appended`.
 pub fn event_name(act: &str) -> &'static str {
     match act {
         "registered" => "v1.Registered",
@@ -1189,9 +1189,8 @@ fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
     })
 }
 
-/// The most bytes that a body holds: 256 KiB (record-store, "Long text
-/// stored once by its fingerprint";
-/// booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
+/// The most bytes that a body holds: 256 KiB
+/// (booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
 pub const LARGEST_BODY: usize = 262_144;
 
 /// Holds the body `bytes` to [`LARGEST_BODY`]: refused, naming its size
@@ -1209,8 +1208,7 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 /// Holds the arguments `args` of the event `name` to its file of boom's
 /// store schema, as JSON Schema gives it: refused, saying where and by
 /// which keyword, where the event is none of the schema's or does not
-/// hold to it (ledger-events, "Each event is checked against its
-/// schema").
+/// hold to it.
 pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
     let Some(validator) = validators().get(name) else {
         return Err(format!("its event {name} is none of boom's schema"));
@@ -1235,8 +1233,7 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
 }
 
 /// A file that an event lists: its fingerprint, the SHA-256 of its
-/// bytes, and its size. Its bytes lie beside the store (ledger-events,
-/// "An event lists the files that its entry names first").
+/// bytes, and its size. Its bytes lie beside the store.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct File {
     /// Its fingerprint.
@@ -1257,10 +1254,9 @@ impl File {
 
 /// An entry's event: its name, `v1.<Name>` for its act, the entry's
 /// signed part exactly as boom wrote it, its signature, the bodies it
-/// carries and the files it lists (ledger-events;
-/// booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
-/// names no place in the log (ledger-events, "An event names no place in
-/// the log").
+/// carries and the files it lists
+/// (booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
+/// names no place in the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     /// The event's name.
@@ -1273,8 +1269,8 @@ pub struct Event {
     /// first, or, in an older boom's event, each blob that it names first.
     pub blobs: Vec<Blob>,
     /// The files it lists, each once, or none in an event that an older
-    /// boom wrote, which carries its files in `blobs` (ledger-events, "An
-    /// event of an older boom carries each blob").
+    /// boom wrote, which carries its files in `blobs`
+    /// (an-event-with-no-files-is-an-older-booms-and-carries-each-blob).
     pub files: Option<Vec<File>>,
 }
 
@@ -1360,8 +1356,7 @@ impl Event {
 
     /// The event as LiveStore commits it, through the Rust that weir
     /// writes from the schema: refused, saying why, where it does not
-    /// hold to its schema (ledger-events, "Each event is checked against
-    /// its schema").
+    /// hold to its schema.
     pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
         use crate::events::v1;
         let args = self.args();
@@ -1393,7 +1388,7 @@ impl Event {
     /// Reads the event `name` back from its arguments `args`, held to its
     /// schema, through the Rust that weir writes from it: refused, saying
     /// why, where the event is not one of the schema's, or does not hold
-    /// to it (ledger-events, "Each event is checked against its schema").
+    /// to it.
     pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
         use crate::events::v1;
         fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
@@ -1466,10 +1461,8 @@ impl Event {
     /// name is the one of the entry's act, each blob it carries hashes to
     /// its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
-    /// file it lists is one its entry names, listed once (ledger-events,
-    /// "One event for each act", "An event that carries more than its
-    /// bodies counts for nothing" and "An event whose files differ from
-    /// its entry's counts for nothing").
+    /// file it lists is one its entry names, listed once. An event that
+    /// fails any of these counts for nothing.
     pub fn check(&self, entry: &Entry) -> Result<(), String> {
         let named = event_name(entry.act.name());
         if self.name != named {
@@ -1491,8 +1484,7 @@ impl Event {
             return Ok(());
         };
         // An event that lists its files carries the bodies of its
-        // versions alone (ledger-events, "An event that carries more than
-        // its bodies counts for nothing").
+        // versions alone, and one that carries more counts for nothing.
         let bodies = entry.bodies_named();
         for blob in &self.blobs {
             if !bodies.contains(&blob.fingerprint) {

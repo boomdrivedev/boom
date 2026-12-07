@@ -20,7 +20,7 @@ pub mod db;
 pub mod entry;
 // The events as `weir schema gen` writes them from `schema/`, which the
 // tests hold to what weir writes byte for byte: rustfmt leaves them as
-// written, as treefmt does (ledger-events).
+// written, as treefmt does.
 #[rustfmt::skip]
 pub mod events;
 pub mod files;

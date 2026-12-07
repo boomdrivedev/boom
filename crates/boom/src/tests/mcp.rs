@@ -1,7 +1,6 @@
 //! `boom mcp`: boom's commands served to an agent's program as tools
 //! over the Model Context Protocol, none of them a person's act
-//! (agent-tools;
-//! boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
+//! (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 
 use super::support;
 
@@ -817,8 +816,8 @@ fn the_open_notes_of_an_elaboration_through_its_tool() {
     assert_eq!(text(&result)["notes"][0]["narrative"], "boom-end-to-end");
 }
 
-/// agent-tools, "Each tool is one of boom's commands": boom host and boom
-/// import ledger are named absent.
+/// Each tool is one of boom's commands, and boom host and boom import
+/// ledger are none: a call of either is refused by name.
 #[test]
 fn host_and_import_ledger_are_absent() {
     let place = Place::new();
@@ -842,7 +841,7 @@ fn host_and_import_ledger_are_absent() {
         .all(|tool| tool["name"] != "host" && tool["name"] != "import_ledger"));
 }
 
-/// agent-tools, "A drive given".
+/// A tool refuses a drive given as an argument, and opens no store of it.
 #[test]
 fn a_drive_given() {
     let place = Place::new();

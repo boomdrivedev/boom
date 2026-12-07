@@ -97,8 +97,8 @@ fn a_key_whose_program_cannot_be_run_does_not_sign() {
     }
 }
 
-// The rule set an entry names (record-log, "An entry names its rule set"
-// and "An entry is judged by the rules it was written under")
+// The rule set an entry names, and the entry judged by the rules it was
+// written under (an-entry-is-judged-by-the-rules-it-was-written-under)
 
 #[test]
 fn a_new_entry_names_its_rule_set() {

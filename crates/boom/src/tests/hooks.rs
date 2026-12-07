@@ -1,5 +1,5 @@
-//! `boom hook`: what boom gives the session of an agent, and when
-//! (session-context). At session start, the rules in full and the other
+//! `boom hook`: what boom gives the session of an agent, and when. At
+//! session start, the rules in full and the other
 //! claims by name, with a menu. Before the first edit of a file in a
 //! context, a stop with the rules of the context and their bodies. One
 //! line for the person. The record of a session, outside each repository
@@ -645,7 +645,7 @@ fn an_event_that_is_not_json() {
 }
 
 // The plugin's hooks, as Claude Code runs them, with the boom the tree
-// builds (claude-code-plugin).
+// builds.
 
 #[test]
 fn session_start_gives_no_narrative() {

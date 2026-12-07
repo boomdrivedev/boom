@@ -1,7 +1,7 @@
 //! Reading a repository's records and rules: a folder of MADR decision
 //! records and a rules page in the family's form, each read into a
-//! [`Record`] in its file's own words (record-import;
-//! an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
+//! [`Record`] in its file's own words
+//! (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 //!
 //! Lines are read as text, with no Markdown parser: a title, a status
 //! and a bullet are each one line in the forms read. Everything is read

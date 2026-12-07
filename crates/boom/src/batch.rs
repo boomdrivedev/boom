@@ -2,7 +2,7 @@
 //! nowhere: a narrative with each proposed version that it includes, a
 //! revision with its cause, and each other proposed version alone, a
 //! ruling. Each batch is one command that a person's key signs one time
-//! (narrative-page, "The batches that wait on a person";
+//! (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`;
 //! `views-computed-from-the-ledger`). The judge's own check of an accept
 //! judges each batch, and one command of several batches, before a view
 //! gives it: a view gives only a command that the accept takes.
@@ -372,8 +372,7 @@ impl Waiting {
     /// taken before it, as the judge judges the one entry that the accept
     /// signs. A batch whose versions the judge refuses with those before
     /// it is left out with the judge's words, such as a second version of
-    /// a claim that a batch before it takes (persons-acts, "One accept
-    /// takes several batches").
+    /// a claim that a batch before it takes.
     pub fn together<'a>(&self, picked: impl IntoIterator<Item = &'a Batch>) -> Together<'a> {
         let mut together = Together::default();
         for batch in picked {
@@ -521,8 +520,7 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
 /// refuse, in one entry that the key signs one time: the head of each
 /// narrative and ruling, then `--cause` with the head of each revision,
 /// each in the order given, and the key as `signing` says; none where
-/// Boom refuses each of them (persons-acts, "One accept takes several
-/// batches").
+/// Boom refuses each of them.
 pub fn accept_command<'a>(
     batches: impl IntoIterator<Item = &'a Batch>,
     signing: &Signing,

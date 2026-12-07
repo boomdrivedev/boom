@@ -1,5 +1,5 @@
 //! The command line: its commands, exit codes, JSON answers, no
-//! prompts, and repeated writes (command-line).
+//! prompts, and repeated writes.
 
 use super::support;
 
@@ -161,7 +161,7 @@ fn an_altered_entry_not_run_answered_as_json() {
     let place = Place::new();
     place.three_entries();
     place.alter_event(2, "its currency", "any currency");
-    // An older entry changed is found by boom verify (record-log).
+    // An older entry changed is found by boom verify.
     let outcome = place.run(&["verify", "--json"]);
     assert_eq!(outcome.code, 3, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
@@ -280,8 +280,8 @@ fn the_commands() {
     place.refused(&["host", "--drive", "d-1"], "boom host takes no --drive");
 }
 
-/// command-line, "Each command names the store's folder and its drive":
-/// each command takes --store, and each but host --drive.
+/// Each command names the store's folder and its drive: each command
+/// takes --store, and each but host --drive.
 #[test]
 fn each_command_takes_the_store_and_its_drive() {
     fn leaves(command: &clap::Command, words: &str, found: &mut Vec<(String, clap::Command)>) {
@@ -312,7 +312,8 @@ fn each_command_takes_the_store_and_its_drive() {
     }
 }
 
-/// command-line, "A drive named on the command line".
+/// A drive named on the command line: `--drive d-7` opens the store
+/// `stores/boom_d-7` of the store's folder.
 #[test]
 fn a_drive_named_on_the_command_line() {
     let place = Place::new();
@@ -326,7 +327,8 @@ fn a_drive_named_on_the_command_line() {
     assert!(place.store.join("stores/boom_d-7/eventlog.db").is_file());
 }
 
-/// command-line, "Verify answered as JSON".
+/// `boom verify --json` answers with one line of JSON: its format, the
+/// head and the views it rebuilt.
 #[test]
 fn verify_answered_as_json() {
     let place = Place::new();

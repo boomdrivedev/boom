@@ -1,6 +1,6 @@
 //! `boom mcp` through the binary: it answers each request while its
-//! input stays open (agent-tools;
-//! boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
+//! input stays open
+//! (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
 //! The other tests of the server run in the crate, in src/tests/mcp.rs.
 
 use super::support;
@@ -59,8 +59,7 @@ fn one_answer_before_the_next_request() {
     assert_eq!(child.0.wait().unwrap().code(), Some(0));
 }
 
-/// command-line, "Each command names the store's folder and its drive":
-/// `boom mcp --drive <id>` serves each tool on that drive's store.
+/// `boom mcp --drive <id>` serves each tool on the store of that drive.
 #[test]
 fn boom_mcp_serves_the_drive_it_names() {
     let _slot = super::slot();

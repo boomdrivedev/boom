@@ -1,7 +1,6 @@
 //! What a version binds: the repositories its proposal names, or the
 //! whole system; no part of the version; kept by an amendment; shown
-//! before it is accepted; judged at the write and on every read
-//! (claim-attachments).
+//! before it is accepted; judged at the write and on every read.
 
 use super::support;
 

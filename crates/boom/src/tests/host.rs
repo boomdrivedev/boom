@@ -1,6 +1,6 @@
-//! boom host, boom's resident (boom-host): the stores it leads, the
-//! commands that ask it and those that open the store alone, the writes
-//! that start it, and its end.
+//! boom host, boom's resident: the stores it leads, the commands that
+//! ask it and those that open the store alone, the writes that start it,
+//! and its end.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -64,7 +64,7 @@ fn accounts(folder: &Path) -> Accounts {
     }
 }
 
-/// boom-host, "A second boom host".
+/// A second boom host for a folder exits 3, and the first runs on.
 #[test]
 fn a_second_boom_host_exits_3() {
     let place = Place::new();
@@ -82,7 +82,8 @@ fn a_second_boom_host_exits_3() {
     assert!(host::lock(&place.store).is_ok());
 }
 
-/// boom-host, "A drive that host.toml names" and "The drive local".
+/// boom host leads the store of a drive that `host.toml` names, with the
+/// cloud as its backend, and the store of the drive `local`, with none.
 #[test]
 fn boom_host_leads_booms_stores() {
     kit::run(Setup::default(), |kit| async move {
@@ -153,7 +154,8 @@ fn held(place: &Place) -> bool {
     }
 }
 
-/// boom-host, "A read through boom host".
+/// A read while boom host runs goes through boom host, and gives what a
+/// read of the store alone gives.
 #[test]
 fn a_read_through_boom_host() {
     let place = Place::new();
@@ -183,7 +185,8 @@ fn a_read_through_boom_host() {
     assert!(!held(&place));
 }
 
-/// boom-host, "A boom host of another version".
+/// A boom host of another version is asked to end, and the command then
+/// opens the store alone.
 #[test]
 fn a_boom_host_of_another_version_ends() {
     use std::io::{BufRead, BufReader, Write};
@@ -221,7 +224,8 @@ fn a_boom_host_of_another_version_ends() {
     assert_eq!(place.acts(), ["registered", "proposed"]);
 }
 
-/// boom-host, "Two proposals at once", through boom host.
+/// Two proposals at once through boom host both count, and a commit at a
+/// base that the store moved past commits nothing.
 #[test]
 fn two_proposals_at_once_through_boom_host() {
     let place = Place::new();
@@ -270,7 +274,8 @@ fn two_proposals_at_once_through_boom_host() {
     assert_eq!(place.log().len(), 3);
 }
 
-/// boom-host, "A read with no boom host".
+/// A read with no boom host opens the store alone, and leaves it free
+/// when the command exits.
 #[test]
 fn a_read_with_no_boom_host() {
     let place = Place::new();
@@ -286,9 +291,9 @@ fn a_read_with_no_boom_host() {
     assert!(!held(&place), "the store is free when the command exits");
 }
 
-/// boom-host, "A read with no boom host", on a drive that a `host.toml`
-/// names: the read starts no `boom host`, and opens the store alone with
-/// no backend, so it opens no connection to the drive's object.
+/// A read with no boom host, on a drive that a `host.toml` names: the
+/// read starts no `boom host`, and opens the store alone with no
+/// backend, so it opens no connection to the drive's object.
 #[test]
 fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
     let mut place = Place::new();
@@ -317,7 +322,8 @@ fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
     );
 }
 
-/// boom-host, "A store held past the limit".
+/// A store held by another process past the wait: the command exits 3,
+/// naming the store's folder, and writes nothing.
 #[test]
 fn a_store_held_past_the_limit() {
     let mut place = Place::new();
@@ -375,7 +381,8 @@ fn attached(place: &mut Place, drives: &[&str]) {
     place.env.start_host = boom::store::Starter(start_in_thread);
 }
 
-/// boom-host, "A write to a drive of the cloud".
+/// A write to a drive that `host.toml` names starts boom host, and
+/// commits through it.
 #[test]
 fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let mut place = Place::new();
@@ -413,7 +420,7 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     client.end(&place.store);
 }
 
-/// boom-host, "A read starts none".
+/// A read of a drive that `host.toml` names starts no boom host.
 #[test]
 fn a_read_starts_no_boom_host() {
     let mut place = Place::new();
@@ -426,7 +433,7 @@ fn a_read_starts_no_boom_host() {
     assert!(host::Client::connect(&place.store).is_none());
 }
 
-/// boom-host, "A write to the drive local".
+/// A write to the drive `local` starts no boom host.
 #[test]
 fn a_write_to_the_drive_local_starts_no_boom_host() {
     let mut place = Place::new();
@@ -465,8 +472,8 @@ fn proposal(name: &str) -> (String, serde_json::Value) {
     (event.name.clone(), event.args())
 }
 
-/// boom-host, "Idle": boom host holds the store of the drive `local`,
-/// and no ask comes for ten minutes.
+/// boom host ends when it is idle: it holds the store of the drive
+/// `local`, and no ask comes for ten minutes.
 #[test]
 fn boom_host_ends_when_idle() {
     kit::run(Setup::default(), |kit| async move {
@@ -490,8 +497,8 @@ fn boom_host_ends_when_idle() {
     });
 }
 
-/// boom-host, "Events that wait to sync": an event the object has not
-/// taken keeps boom host running past ten minutes with no ask.
+/// An event that the object has not taken keeps boom host running past
+/// ten minutes with no ask.
 #[test]
 fn boom_host_runs_on_while_an_event_waits_to_sync() {
     kit::run(Setup::default(), |kit| async move {
@@ -525,9 +532,9 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
     });
 }
 
-/// boom-host, "Events that wait to sync": once the object takes the
-/// event, boom host ends at its next look. The object here is the test,
-/// which says when the event is taken.
+/// Once the object takes the event that waited to sync, boom host ends
+/// at its next look. The object here is the test, which says when the
+/// event is taken.
 #[test]
 fn boom_host_ends_once_the_event_syncs() {
     kit::run(Setup::default(), |kit| async move {
@@ -567,7 +574,7 @@ fn boom_host_ends_once_the_event_syncs() {
     });
 }
 
-/// boom-host: it ends on `end`.
+/// boom host ends on the ask `end`.
 #[test]
 fn boom_host_ends_on_end() {
     kit::run(Setup::default(), |kit| async move {
@@ -599,8 +606,7 @@ fn boom_host_ends_on_end() {
     });
 }
 
-/// ledger-events, "Each event is checked against its schema", through
-/// `boom host`: it refuses an event that does not hold to its schema, and
+/// `boom host` refuses an event that does not hold to its schema, and
 /// commits nothing.
 #[test]
 fn boom_host_refuses_an_event_that_breaks_its_schema() {
@@ -739,7 +745,7 @@ fn moving_connection(
     }
 }
 
-/// boom-host, "A commit through boom host holds at the base it read":
+/// A commit through boom host holds at the base that the command read:
 /// where the store moves under each commit, the command reads and judges
 /// again, up to 32 times, then exits 3 and commits nothing.
 #[test]
@@ -770,9 +776,8 @@ fn a_store_that_moves_under_each_commit() {
     assert_eq!(place.rows(), before);
 }
 
-/// ledger-events, "An event whose file the machine does not keep,
-/// through boom host": `boom host` refuses an event that lists a file
-/// that `files.sqlite` does not keep, naming it, and commits nothing.
+/// `boom host` refuses an event that lists a file that `files.sqlite`
+/// does not keep, naming it, and commits nothing.
 #[test]
 fn an_event_whose_file_the_machine_does_not_keep_through_boom_host() {
     let place = Place::new();

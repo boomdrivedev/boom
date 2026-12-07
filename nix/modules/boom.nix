@@ -1,7 +1,6 @@
 # services.boom, the nix-darwin and NixOS module, darwinModules.boom and
 # nixosModules.boom, given the flake's own `packages`
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version,
-# point 6; design 1 to 5 of the change booms-flake-gives-a-host-module).
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
 # One switch, off by default, turns Boom on, and with it off the module adds
 # nothing (each-tool-of-the-set-has-a-switch-of-its-own). With it on, boom
 # is in the system profile, and its plugin, the flake's at boom's version

@@ -1,5 +1,4 @@
-//! Persons, owners and agents, and who may propose, accept and reject
-//! (persons-acts).
+//! Persons, owners and agents, and who may propose, accept and reject.
 
 use super::support;
 
@@ -635,8 +634,8 @@ fn a_withdrawal_with_no_signature() {
     assert_eq!(last["counted"], true);
 }
 
-// What a signed act links (persons-acts, "A signed act names how far its
-// signer had read" and "A signed act names its signer's last signed act")
+// What a signed act links: how far its signer had read, and its signer's
+// last signed act (a-signed-act-links-only-what-is-fixed-when-it-is-signed)
 
 /// The read that a signed part names: its `read_up_to` and its
 /// `signers_last_act`.
@@ -755,8 +754,8 @@ fn a_signed_act_dropped() {
     assert_eq!(place.status("refund-within-payment", &second), "proposed");
 }
 
-/// persons-acts, "A signed act names how far its signer had read": a
-/// `read_up_to` that names the entry itself, which is not before it.
+/// A signed act names how far its signer had read: a `read_up_to` that
+/// names the entry itself, which is not before it, counts for nothing.
 #[test]
 fn a_read_up_to_at_its_own_entry() {
     let place = Place::new();
@@ -785,8 +784,8 @@ fn a_read_up_to_at_its_own_entry() {
     assert_eq!(place.status("money-has-currency", &version), "proposed");
 }
 
-/// persons-acts: a signed act of rule set 2 that names no `read_up_to`
-/// and no `signers_last_act` counts for nothing.
+/// A signed act of rule set 2 that names no `read_up_to` and no
+/// `signers_last_act` counts for nothing.
 #[test]
 fn a_signed_act_of_rule_set_2_with_no_read() {
     let place = Place::new();
@@ -812,8 +811,8 @@ fn a_signed_act_of_rule_set_2_with_no_read() {
     assert_eq!(place.status("money-has-currency", &version), "proposed");
 }
 
-/// persons-acts, "A signed act names its signer's last signed act": the
-/// last signed act counts whether or not it counted.
+/// A signed act names its signer's last signed act, which is that act
+/// whether or not it counted.
 #[test]
 fn the_last_signed_act_that_did_not_count() {
     let place = Place::new();

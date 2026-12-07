@@ -1,5 +1,5 @@
 //! The repositories a store registers, each one's remote and its
-//! delivery at session start, set by an owner (repository-settings).
+//! delivery at session start, set by an owner.
 
 use super::support;
 

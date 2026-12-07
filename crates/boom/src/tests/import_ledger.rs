@@ -1,6 +1,6 @@
 //! boom import ledger: an old ledger file moved whole into a drive's
-//! store (ledger-move). Each file is built with the SQL of the store that
-//! boom kept before, one SQLite file chained entry to entry.
+//! store. Each file is built with the SQL of the store that boom kept
+//! before, one SQLite file chained entry to entry.
 
 use std::path::{Path, PathBuf};
 
@@ -154,7 +154,8 @@ fn three(place: &Place) -> (Ledger, String, String) {
     (ledger, key, version)
 }
 
-/// ledger-move, "A ledger moved" and "Each signature verifies".
+/// A ledger moved: each entry lands at its number with its signed part
+/// and its signature as the file holds them, and each signature verifies.
 #[test]
 fn a_ledger_moved() {
     let place = Place::new();
@@ -196,7 +197,8 @@ fn a_ledger_moved() {
     assert_eq!(place.show(&target)["body"], support::BODY);
 }
 
-/// ledger-move, "A store that holds an entry".
+/// A move into a store that holds an entry that the file does not is
+/// refused, and the store does not change.
 #[test]
 fn a_store_that_holds_an_entry() {
     let place = Place::new();
@@ -214,7 +216,8 @@ fn a_store_that_holds_an_entry() {
     assert_eq!(place.rows(), before);
 }
 
-/// ledger-move, "A move that stopped goes on".
+/// A move that stopped goes on: where the store holds the file's first
+/// entries, the move commits the rest.
 #[test]
 fn a_move_that_stopped_goes_on() {
     let place = Place::new();
@@ -254,7 +257,8 @@ fn a_move_that_stopped_goes_on() {
     assert_eq!(log[2]["counted"], true);
 }
 
-/// ledger-move, "Statuses kept".
+/// The statuses are kept: each moved entry counts, or counts for
+/// nothing with the same reason, as the file judges it.
 #[test]
 fn statuses_kept() {
     let place = Place::new();
@@ -323,8 +327,8 @@ fn statuses_kept() {
     assert_eq!(last["reason"], "a person's act needs their signature");
 }
 
-/// ledger-move: a file of more entries than a batch moves whole, in
-/// order, each at its number.
+/// A file of more entries than a batch moves whole, in order, each at
+/// its number.
 #[test]
 fn a_ledger_of_several_batches_moved() {
     let place = Place::new();
@@ -371,8 +375,8 @@ fn a_ledger_of_several_batches_moved() {
     }
 }
 
-/// ledger-move, "Each body that an entry names SHALL be carried by the
-/// event of the first entry that names it": two proposals of one body.
+/// Two proposals of one body: the event of the first entry that names
+/// the body carries it, and no later event does.
 #[test]
 fn a_blob_that_two_entries_name() {
     let place = Place::new();
@@ -421,9 +425,9 @@ fn a_blob_that_two_entries_name() {
     assert_eq!(blobs, 1);
 }
 
-/// ledger-move, "A large file moved beside the store": a proposal whose
-/// origin names a file of 700 000 bytes moves, its event lists the file
-/// and carries no blob of it, and boom writes the file back.
+/// A large file moves beside the store: a proposal whose origin names a
+/// file of 700 000 bytes moves, its event lists the file and carries no
+/// blob of it, and boom writes the file back.
 #[test]
 fn a_large_file_moved_beside_the_store() {
     let place = Place::new();
@@ -479,10 +483,10 @@ fn a_large_file_moved_beside_the_store() {
     assert_eq!(written.bytes.as_deref(), Some(shot.as_slice()));
 }
 
-/// ledger-move, "Each moved entry counts as it did": an entry that would
-/// count in the store and not in the file. A signed accept of rule set 2
-/// names the head of the tree that the store builds; the file has no
-/// tree, so it counts for nothing there.
+/// Each moved entry counts as it did, so a move refuses an entry that
+/// would count in the store and not in the file. A signed accept of rule
+/// set 2 names the head of the tree that the store builds; the file has
+/// no tree, so it counts for nothing there.
 #[test]
 fn an_entry_that_would_count_in_the_store_alone() {
     let place = Place::new();
@@ -559,7 +563,8 @@ fn an_entry_that_would_count_in_the_store_alone() {
     assert!(!place.store_folder().join("eventlog.db").exists());
 }
 
-/// ledger-move, "An entry changed in the file".
+/// An entry changed in the file stops the move, exit 3, before any
+/// store is made.
 #[test]
 fn an_entry_changed_in_the_file() {
     let place = Place::new();
@@ -580,7 +585,8 @@ fn an_entry_changed_in_the_file() {
     assert!(!place.store_folder().join("eventlog.db").exists());
 }
 
-/// ledger-move, "The file read only" and "A blob that no entry names".
+/// The move only reads the file, which stays as it was, and counts a
+/// blob that no entry names without moving it.
 #[test]
 fn the_file_read_only_and_a_blob_that_no_entry_names() {
     let place = Place::new();
@@ -601,9 +607,9 @@ fn the_file_read_only_and_a_blob_that_no_entry_names() {
     assert_eq!(words.code, 0, "{words:?}");
 }
 
-/// ledger-move, "Each moved entry counts as it did": an entry that names a
-/// body the file does not hold counts in the file, and would count for
-/// nothing in the store.
+/// Each moved entry counts as it did, so a move refuses an entry that
+/// names a body the file does not hold: it counts in the file, and would
+/// count for nothing in the store.
 #[test]
 fn an_entry_that_would_count_differently() {
     let place = Place::new();

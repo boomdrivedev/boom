@@ -1,9 +1,9 @@
-//! The repository of a session (repository-rules, "The repository is
-//! named or declared"; repository-settings): the one `--repository`
-//! names, else the one `BOOM_REPOSITORY` names, which a launcher such as
-//! flume sets, else the registered repository whose remote matches a
-//! remote of the git repository that holds the working folder. No file
-//! in a repository names it: `.config/boom.toml` is not read.
+//! The repository of a session, named or declared: the one
+//! `--repository` names, else the one `BOOM_REPOSITORY` names, which a
+//! launcher such as flume sets, else the registered repository whose
+//! remote matches a remote of the git repository that holds the working
+//! folder. No file in a repository names it: `.config/boom.toml` is not
+//! read.
 
 use std::path::{Path, PathBuf};
 
@@ -40,9 +40,8 @@ pub fn root(cwd: &Path) -> Option<PathBuf> {
 }
 
 /// A remote in its one form: the host in lowercase, then the path, with
-/// no scheme, no user, no port and no `.git` at its end
-/// (repository-settings, "A remote in one form"). `https://`, `ssh://`
-/// and `git@<host>:` forms are read; anything else gives none.
+/// no scheme, no user, no port and no `.git` at its end. `https://`,
+/// `ssh://` and `git@<host>:` forms are read; anything else gives none.
 pub fn remote_form(remote: &str) -> Option<String> {
     let remote = remote.trim();
     let (host, path) = if let Some(rest) = remote
