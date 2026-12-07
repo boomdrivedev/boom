@@ -59,10 +59,10 @@ in
     "site/dist/**"
     "site/.astro/**"
     "site/shots/**"
-    # boom's events, written by `weir schema gen` from schema/ in weir's
-    # own layout, which boom:test holds to what weir writes byte for byte;
-    # rustfmt would lay them out otherwise.
-    "crates/boom/src/events/**"
+    # boom's events, in its judge, written by `weir schema gen` from
+    # schema/ in weir's own layout, which boom:test holds to what weir
+    # writes byte for byte; rustfmt would lay them out otherwise.
+    "crates/judge/src/events/**"
     # The design models, in Allium: Allium has no formatter;
     # models:typecheck runs its checker over each model.
     "*.allium"
@@ -91,11 +91,12 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, boom's store schema, and the crate's page script and browser
-  # test, by the settings biome.json holds, the ones site:format,
-  # claude-code:format, boom:format and their lint tasks check by, so the
-  # two never differ. Biome is the package devenv.nix puts in the
-  # shell.
+  # JSON, boom's store schema and its example ledgers, the crate's page
+  # script and browser test, and the judge's test of its WebAssembly
+  # module, by the settings biome.json holds, the ones site:format,
+  # claude-code:format, boom:format, judge:format and their lint tasks
+  # check by, so the two never differ. Biome is the package devenv.nix
+  # puts in the shell.
   settings.formatter.biome = {
     command = "${pkgs.biome}/bin/biome";
     options = [
@@ -105,8 +106,8 @@ in
     ];
     # treefmt's * crosses directories: each names every such file under
     # site/, its dependencies and outputs excluded above, under plugins/,
-    # in the marketplace's folder and under crates/boom/, Mermaid's script
-    # excluded above.
+    # in the marketplace's folder, under crates/boom/, Mermaid's script
+    # excluded above, and under crates/judge/.
     includes = [
       "biome.json"
       "plugins/*.json"
@@ -117,8 +118,10 @@ in
       "site/*.css"
       "site/*.json"
       "schema/*.json"
+      "examples/*.json"
       "crates/boom/*.js"
       "crates/boom/*.cjs"
+      "crates/judge/*.mjs"
     ];
   };
 

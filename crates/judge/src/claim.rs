@@ -8,8 +8,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The kind of a claim, fixed with its name at its first proposal.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+/// The kind of a claim, fixed with its name at its first proposal. With
+/// the feature `clap`, boom's command line takes it as an argument.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// Something that holds of the work at every moment.

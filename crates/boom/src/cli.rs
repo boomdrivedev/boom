@@ -3143,33 +3143,9 @@ fn accepted_answer(
 /// A batch as `boom accept --waiting` gives it: with its command, or
 /// why Boom refuses it.
 fn batch_json(batch: &batch::Batch, signing: &settings::Signing) -> Value {
-    let named = |list: &[batch::Named]| {
-        list.iter()
-            .map(|named| {
-                json!({
-                    "claim": named.name,
-                    "version": named.version,
-                    "kind": named.kind.as_str(),
-                    "status": named.status.as_str(),
-                })
-            })
-            .collect::<Vec<_>>()
-    };
-    json!({
-        "shape": batch.shape.as_str(),
-        "claim": batch.head.name,
-        "version": batch.head.version,
-        "kind": batch.head.kind.as_str(),
-        "title": batch.title,
-        "counts": batch.counts(),
-        "proposer": batch.proposer,
-        "repositories": batch.repositories,
-        "command": batch.command(signing),
-        "refused": batch.refusal,
-        "versions": named(&batch.takes.versions),
-        "accepted": named(&batch.takes.accepted),
-        "closed": named(&batch.takes.closed),
-    })
+    let mut json = batch.json();
+    json["command"] = json!(batch::command(batch, signing));
+    json
 }
 
 /// Each batch that one accept leaves out, as `boom accept --waiting`
@@ -3198,7 +3174,7 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
         batch.title,
         batch.counts()
     );
-    match (batch.command(signing), &batch.refusal) {
+    match (batch::command(batch, signing), &batch.refusal) {
         (Some(command), _) => words.push_str(&format!("  {command}\n")),
         (None, Some(why)) => words.push_str(&format!("  refused: {why}\n")),
         (None, None) => {}

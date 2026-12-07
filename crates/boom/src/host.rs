@@ -254,8 +254,8 @@ impl Host {
                 "boom host answers a read with a statement that reads, and this one writes",
             ));
         }
-        let rows = conn.rows(sql, binds)?;
-        let last = crate::store::head_entry(conn)?.0;
+        let rows = crate::db::Sqlite(conn).rows(sql, binds)?;
+        let last = crate::store::head_entry(&crate::db::Sqlite(conn))?.0;
         let fixed = match backend {
             Backend::None => last,
             Backend::Cloud { .. } => {
@@ -280,7 +280,7 @@ impl Host {
         let leader = self.leader(drive).await?;
         let last = {
             let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-            crate::store::head_entry(db.state_conn())?.0
+            crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0
         };
         if last != base {
             return Ok(Committed::Moved(last));
@@ -313,7 +313,7 @@ impl Host {
             .map_err(|error| Failure::not_run(error.to_string()))?;
         let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
         Ok(Committed::Committed(
-            crate::store::head_entry(db.state_conn())?.0,
+            crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0,
         ))
     }
 

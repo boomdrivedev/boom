@@ -13,7 +13,7 @@ use globset::{GlobBuilder, GlobMatcher};
 
 use crate::claim::Kind;
 use crate::judge::State;
-use crate::{repository, store, Failure};
+use crate::{binds, repository, Failure};
 
 /// A glob or a path, `whole`, split at its first `:`: its repository,
 /// and the rest, its `part`.
@@ -115,7 +115,7 @@ pub fn binds_words(repositories: &[String], contexts: &[String]) -> String {
 /// at the log's last entry: each `<name>@<version>`, sorted. This is the
 /// one answer that every command asks; none matches a glob of its own.
 pub fn falls_in(conn: &dyn Db, repository: &str, path: &str) -> Result<Vec<String>, Failure> {
-    matching(store::accepted_globs(conn, repository)?, path)
+    matching(accepted_globs(conn, repository)?, path)
 }
 
 /// The contexts that the file `path` of `repository` falls in, as
@@ -169,6 +169,24 @@ fn matching(globs: Vec<(String, String, String)>, path: &str) -> Result<Vec<Stri
     }
     found.sort();
     Ok(found)
+}
+
+/// The globs of the accepted version of each context that name
+/// `repository`, as `(name, version, pattern)`, in the order of the
+/// contexts' names and then their globs.
+pub fn accepted_globs(
+    db: &dyn Db,
+    repository: &str,
+) -> Result<Vec<(String, String, String)>, Failure> {
+    db.rows(
+        "SELECT p.name, p.version, p.pattern FROM paths p \
+         JOIN claims c ON c.name = p.name AND c.term = p.term AND c.standing = p.version \
+         WHERE p.repository = ? ORDER BY p.name, p.position",
+        &binds![repository],
+    )?
+    .into_iter()
+    .map(|row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+    .collect()
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Another tool's entry",
-  "description": "An entry of a type that another tool owns, `<tool>.<type>`, judged by its form, its actor and its links.",
+  "description": "An entry of a type that another tool owns, `<tool>.<type>`, judged by its form, its actor and its links. Its `signed` holds the entry that `shared.schema.json#/$defs/appended_entry` describes.",
   "x-permission": "boomdrive.host.report",
   "type": "object",
   "additionalProperties": false,

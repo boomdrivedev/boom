@@ -345,7 +345,7 @@ impl Place {
     /// A connection of the test's own to the store's tables, its state
     /// database, as another program opens it while no one holds the
     /// store.
-    pub fn sqlite(&self) -> rusqlite::Connection {
+    pub fn sqlite(&self) -> boom::db::Sqlite {
         let state = std::fs::read_dir(self.store_folder())
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -354,7 +354,7 @@ impl Place {
                 name.starts_with("state") && name.ends_with(".db")
             })
             .expect("the store's state database");
-        rusqlite::Connection::open(state).unwrap()
+        boom::db::Sqlite(rusqlite::Connection::open(state).unwrap())
     }
 
     /// The store's state database and the files SQLite keeps beside it.

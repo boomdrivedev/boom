@@ -5,6 +5,10 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 language: 'rust'
 layer: 'application'
 
+# boom takes its judge from boom-judge, so a change to the judge runs
+# boom's checks too.
+dependsOn: ['judge']
+
 tasks:
   # The Rust by rustfmt, then the page script and its browser test by
   # Biome, with the settings /biome.json holds, which treefmt formats them
@@ -16,12 +20,12 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   lint:
     script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p boom --all-targets --all-features'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests run the gate's terms script and the plugin's write hook too,
@@ -29,7 +33,7 @@ tasks:
   # after `--` and always runs the whole suite.
   test:
     script: 'cargo test -p boom'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No layer, never cached and never run in CI: it runs the tests named

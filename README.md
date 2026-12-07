@@ -30,6 +30,21 @@ claims that hold.
   first, of 256 KiB or less, and the list of the files that it names
   first, each by its fingerprint and size. boom never changes or removes
   an event.
+- **A schema that each reader reads.** The store's schema, in
+  `schema/v1/`, gives each event, and describes the signed part of each
+  event's entry in a definition named for its event: `proposed_entry`
+  for `v1.Proposed`. The cloud and the page read an entry with the
+  schema alone. The signed part stays one string, since a signature
+  covers its bytes.
+- **Example ledgers beside the schema.** `examples/` holds the example
+  ledgers that boom publishes for each reader of its store. Each one is
+  a ledger's events in the order of its log, the rows of each table
+  after them, and the batches that wait on a person. boom's tests replay
+  each example and compare its rows and its batches, so a reader that
+  makes boom's tables holds itself to the same examples. They replay
+  each example through both builds of boom's judge, the machine's and
+  the WebAssembly module, and compare the rows of each table and the
+  batches that wait with the example's `waiting`.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in its database of
@@ -159,6 +174,21 @@ claims that hold.
   `boom verify` checks each leaf against the store's tree, replays the
   whole log, and builds the tables again, naming each table that
   differed.
+- **One judge, on the machine and in a page.** boom's judge, its reading
+  of entries, its signature check, the store's tables and the
+  materializer are one crate, `boom-judge`, in `crates/judge`. The crate
+  also computes the batches that wait on a person from the store's
+  tables. It takes no SQLite, no runtime and no network. It builds for
+  the machine, where boom runs it, and as a WebAssembly module for a
+  JavaScript host, from the same source. The module gives the store's
+  tables, the statements that change them for each event, the rows of a
+  table and the batches that wait, as JSON text, and reads the tables
+  through a function that its host gives, so a page or a cloud object
+  makes boom's tables and shows what waits with boom's own judge.
+  boom's flake gives the module as the package `boom-judge-wasm`, built
+  by `crates/judge/build-wasm.sh`, the script that the module's test
+  builds it with, so the module that a page loads is the one that the
+  test replays.
 - **A signed act names what it read.** Each act that a person signs
   names `read_up_to`: the number of the newest event that the store had
   fixed when the person signed, and the tree's head there. It names
@@ -567,9 +597,12 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer and the batches that wait, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
+| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them and the batches that wait, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
-| `flake.nix`, `nix/` | boom's flake, giving `boom` and `boom-claude-plugin` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
+| `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |

@@ -1,0 +1,61 @@
+# ledger-examples Specification
+
+## Purpose
+The example ledgers that Boom publishes for each reader of its store: a ledger's events in order, the rows of each table that boom makes from them, and the batches that wait on a person, each replayed by boom's own tests.
+
+## Requirements
+
+### Requirement: Boom publishes its examples beside its schema
+
+Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables` and `waiting`.
+
+#### Scenario: The examples' folder
+
+- **WHEN** boom's tests read `examples/`
+- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables` and `waiting`
+
+### Requirement: An example's events are a log's, in order
+
+An example's `events` SHALL list a ledger's events in the order of its log, each as the log holds it: its `number`, from 1, its `parent`, the number before it, its `name`, the `client` and `session` that wrote it, and its `args`. Each event SHALL hold to its file of boom's store schema, and its signed part to the definition of its event's entry.
+
+#### Scenario: The events of each example
+
+- **WHEN** boom's tests read each example's `events`
+- **THEN** their numbers run from 1 with no gap, each `parent` is the number before it, each event holds to its schema, and each signed part holds to its entry's definition
+
+### Requirement: An example's tables are what boom makes of its events
+
+An example's `tables` SHALL name each table of boom's store and give its rows after the example's events, in the order of the table's primary key, each row an object of the table's columns with the value that the table holds, text, an integer or null. A table with no row SHALL be named with no row.
+
+#### Scenario: An example replayed
+
+- **WHEN** boom's test brings an example's events into a new store as the sync brings another copy's events, each at its number with its client and its session
+- **THEN** the rows of each of the store's tables are the example's rows of that table
+
+#### Scenario: A row that boom does not make
+
+- **WHEN** an example gives, in the table `claims`, a row whose `standing` names a version that boom's materializers do not make stand
+- **THEN** the test fails, naming the example, the table `claims` and the row
+
+### Requirement: An example's batches are the batches that wait after its events
+
+An example's `waiting` SHALL list the batches that wait on a person after its events, the oldest first, each judged as the accept of its `accepter` would be, and each as `boom accept --waiting --json` gives a batch, without the batch's command, which names a machine's key.
+
+#### Scenario: The batches of an example replayed
+
+- **WHEN** boom's test replays an example
+- **THEN** the batches that wait on a person, each judged as the accept of the example's `accepter`, are the example's `waiting`, in its order
+
+### Requirement: The examples hold each event, rule set, table and shape of batch
+
+Together, Boom's examples SHALL hold each event of boom's store schema, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, and a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses.
+
+#### Scenario: What the examples hold
+
+- **WHEN** boom's tests read every example
+- **THEN** they find each of the ten events, an entry of each rule set from 0 to 3, an entry that counts for nothing, a row of each table and a batch of each shape, with a refused batch
+
+#### Scenario: A table that no example fills
+
+- **WHEN** the check of what the examples hold reads every example with the rows of the table `notes` taken out
+- **THEN** it fails, naming the table `notes`

@@ -437,6 +437,29 @@ fn the_batches_listed() {
     );
 }
 
+/// A batch's JSON is the one form that `boom accept --waiting --json`
+/// gives: the command adds its `command` to [`boom::batch::Batch::json`],
+/// and nothing else.
+#[test]
+fn a_batchs_json_is_its_form_and_its_command() {
+    let place = Place::new();
+    let (ada, _) = three_batches(&place);
+    place.settings_key(&ada);
+    let answer = place.json(&["accept", "--waiting"]);
+    let listed = answer["batches"].as_array().unwrap();
+    let waiting = place
+        .opened()
+        .read(|conn| boom::batch::waiting(conn, Some("ada")))
+        .unwrap();
+    assert_eq!(waiting.batches.len(), listed.len());
+    for (batch, given) in waiting.batches.iter().zip(listed) {
+        let mut json = batch.json();
+        assert!(json.get("command").is_none(), "{json}");
+        json["command"] = given["command"].clone();
+        assert_eq!(&json, given);
+    }
+}
+
 #[test]
 fn nothing_waits() {
     let place = Place::new();

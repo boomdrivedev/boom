@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A repository set",
-  "description": "An owner registered a repository, or set its settings: its name, its remote and whether a session gets its claims when it starts.",
+  "description": "An owner registered a repository, or set its settings: its name, its remote and whether a session gets its claims when it starts. Its `signed` holds the entry that `shared.schema.json#/$defs/repository_set_entry` describes.",
   "x-permission": "boomdrive.host.report",
   "type": "object",
   "additionalProperties": false,

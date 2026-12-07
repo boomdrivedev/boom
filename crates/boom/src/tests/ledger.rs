@@ -91,11 +91,11 @@ fn each_table_is_what_the_judge_replays() {
             store.commit(inputs).await.unwrap();
             let leader = store.leader().unwrap();
             let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-            let conn = db.state_conn();
-            let held = words(&store::load_state(conn).unwrap());
+            let conn = boom::db::Sqlite(db.state_conn());
+            let held = words(&store::load_state(&conn).unwrap());
             let rows: Vec<Vec<Value>> = ledger::table_names()
                 .into_iter()
-                .map(|table| ledger::rows_of(conn, table).unwrap())
+                .map(|table| ledger::rows_of(&conn, table).unwrap())
                 .collect();
             let mut statement = db
                 .eventlog_conn()
