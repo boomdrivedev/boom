@@ -1,8 +1,8 @@
 #!/bin/sh
-# Builds boom's judge as the WebAssembly module that a page loads, in
-# release from the lock, and writes its bindings for a JavaScript host
-# into the folder that its one argument names, with the wasm-bindgen CLI
-# that devenv.nix and the flake pin. It is the module's one recipe: the
+# Builds boom's judge as the WebAssembly module that a page loads, for
+# size from the lock, and writes its bindings for a JavaScript host into
+# the folder that its one argument names, with the wasm-bindgen CLI that
+# devenv.nix and the flake pin. It is the module's one recipe: the
 # module's test and the flake's package boom-judge-wasm both build with
 # it, so the module that the cloud runs is the one that the test replays
 # (booms-flake-gives-booms-webassembly-judge-as-a-package).
@@ -18,7 +18,17 @@ esac
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-cargo build --release --locked -p boom-judge --target wasm32-unknown-unknown
+# The profile wasm of Cargo.toml, optimised for size and stripped of its
+# debug data (booms-webassembly-judge-is-built-for-size).
+cargo build --profile wasm --locked -p boom-judge --target wasm32-unknown-unknown
 target=$(cargo metadata --format-version 1 --no-deps | jq -r .target_directory)
 wasm-bindgen --target web --out-dir "$out" \
-  "$target/wasm32-unknown-unknown/release/boom_judge.wasm"
+  "$target/wasm32-unknown-unknown/wasm/boom_judge.wasm"
+
+# wasm-opt for size, with the binaryen that devenv.nix and the flake take
+# from the flake's nixpkgs, over the module that wasm-bindgen wrote. It
+# reads the features that rustc used from the module's section
+# target_features, then strips that section, the names and the
+# producers, so the module holds no custom section.
+wasm-opt -Oz --strip-debug --strip-producers --strip-target-features \
+  "$out/boom_judge_bg.wasm" -o "$out/boom_judge_bg.wasm"

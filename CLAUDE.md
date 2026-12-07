@@ -31,8 +31,9 @@ function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its `waiting`
 and its `closed`: boom's own suite the machine's, and `judge:test` the
 module, in bun's SQLite in memory. boom's flake gives the module as the
-package `boom-judge-wasm`, built by `crates/judge/build-wasm.sh`, the
-script that the module's test builds it with.
+package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
+the script that the module's test builds it with: cargo's profile
+`wasm`, stripped of its debug data, then wasm-opt.
 An agent proposes, a person accepts or rejects with a security key, and
 every answer is computed from the log: the views are the store's tables,
 which LiveStore's materializers make with boom's judge, the design book,
