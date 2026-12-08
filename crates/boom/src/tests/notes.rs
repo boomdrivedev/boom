@@ -618,7 +618,7 @@ fn the_open_notes_of_an_elaboration() {
     place.noted(&format!("the-lineage@{other}"), 2, "Not this one.");
     let entries = place.log().len();
     let answer = place.json(&["query", "--elaboration", "boom/the-design-book"]);
-    assert_eq!(answer["format"], "boom-query/2");
+    assert_eq!(answer["format"], "boom-query/3");
     assert_eq!(answer["claims"], json!([]));
     assert_eq!(answer["elaboration"], elaboration("the-design-book"));
     let notes = answer["notes"].as_array().unwrap();
@@ -1293,4 +1293,42 @@ fn a_note_with_no_selected_words_shown() {
     place.noted(&target, 3, DRIVE);
     let shown = place.show(&target);
     assert_eq!(shown["notes"][0]["selected"], Value::Null, "{shown}");
+}
+
+#[test]
+fn an_open_note_on_an_invariant_of_an_elaboration() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let v1 = place.json(&[
+        "propose",
+        "invariant",
+        STATUS,
+        RECORD,
+        "--origin",
+        BOOK,
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.json(&[
+        "note",
+        &format!("{STATUS}@{v1}"),
+        "--paragraph",
+        "0",
+        "--selected",
+        "status",
+        "Which status?",
+    ]);
+    let answer = place.json(&["query", "--elaboration", "boom/the-design-book"]);
+    let notes = answer["notes"].as_array().unwrap();
+    assert_eq!(notes.len(), 1, "{answer}");
+    assert_eq!(notes[0]["claim"], STATUS);
+    assert_eq!(notes[0]["paragraph"], 0);
+    assert_eq!(
+        notes[0]["selected"],
+        json!({ "words": "status", "before": "A record never holds its ", "after": "." })
+    );
 }

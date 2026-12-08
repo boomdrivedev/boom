@@ -1216,6 +1216,17 @@ pub fn decided_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
     .collect()
 }
 
+/// What the open notes of an elaboration read: every note, with the
+/// claims of any kind that the notes are on and their versions.
+pub fn notes_state(db: &dyn Db) -> Result<State, Failure> {
+    let names = db
+        .rows("SELECT DISTINCT claim FROM notes", &[])?
+        .iter()
+        .map(|row| row.get::<String>(0))
+        .collect::<Result<Vec<_>, _>>()?;
+    load_state_for(db, &Scope::names(names))
+}
+
 /// What the views of a store read: each narrative, each context and each
 /// outline with their versions, and every note; no other claim.
 pub fn view_state(db: &dyn Db) -> Result<State, Failure> {

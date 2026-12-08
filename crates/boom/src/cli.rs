@@ -5776,7 +5776,7 @@ fn query(
     }
     let nothing = || Answer {
         json: json!({
-            "format": "boom-query/2",
+            "format": "boom-query/3",
             "repository": null,
             "head": null,
             "claims": [],
@@ -5869,7 +5869,7 @@ fn query(
             n => format!("{n} claims"),
         };
         let mut json = json!({
-            "format": "boom-query/2",
+            "format": "boom-query/3",
             "repository": repository,
             "head": {"number": number, "hash": hash},
             "claims": claims,
@@ -5884,10 +5884,10 @@ fn query(
     })
 }
 
-/// The open notes on the versions that came from the elaboration
-/// `given`, `<repository>/<name>`, in the order written, each with its
-/// narrative and its elaboration: read from the views once they are at
-/// the log's last entry, appending nothing.
+/// The open notes on the versions of any claim that came from the
+/// elaboration `given`, `<repository>/<name>`, in the order written, each
+/// with its claim, its selected words and its elaboration: read from the
+/// views once they are at the log's last entry, appending nothing.
 fn elaboration_notes(
     path: Result<Location, Failure>,
     given: &str,
@@ -5909,7 +5909,7 @@ fn elaboration_notes(
     let elaboration = Origin::elaboration_named(given).map_err(Failure::Refused)?;
     let mut store = Store::open(&path?)?;
     store.read(|conn| {
-        let state = store::view_state(conn)?;
+        let state = store::notes_state(conn)?;
         let (number, hash) = store::head_entry(conn)?;
         let mut notes: Vec<&crate::judge::Note> = state
             .notes
@@ -5931,7 +5931,7 @@ fn elaboration_notes(
         };
         Ok(Answer {
             json: json!({
-                "format": "boom-query/2",
+                "format": "boom-query/3",
                 "repository": null,
                 "elaboration": elaboration_json(&elaboration),
                 "head": {"number": number, "hash": hash},

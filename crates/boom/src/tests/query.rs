@@ -215,7 +215,7 @@ fn answered_as_json() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
-    assert_eq!(answer["format"], "boom-query/2");
+    assert_eq!(answer["format"], "boom-query/3");
     assert_eq!(answer["repository"], "shop");
     assert_eq!(answer["head"], place.head());
     assert_eq!(names(&answer), ["money-has-currency", "amounts-in-cents"]);
@@ -564,7 +564,7 @@ fn if_declared_with_nothing_declared_answers_null_json() {
     let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(
         answer,
-        json!({"format": "boom-query/2", "repository": null, "head": null, "claims": []})
+        json!({"format": "boom-query/3", "repository": null, "head": null, "claims": []})
     );
     assert!(!store.exists());
 }

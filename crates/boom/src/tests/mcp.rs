@@ -221,7 +221,10 @@ fn a_tools_arguments_are_its_commands() {
     assert_eq!(properties["statement"]["type"], "string");
     assert_eq!(
         arguments(tool(&tools, "show")),
-        (names(&["target", "repository", "artifact"]), vec![])
+        (
+            names(&["target", "repository", "artifact", "paragraphs"]),
+            vec![]
+        )
     );
     assert_eq!(arguments(tool(&tools, "log")), (vec![], vec![]));
     let query = tool(&tools, "query");
@@ -457,7 +460,7 @@ fn the_working_folders_repository() {
     let result = place.call_in(&repo, "query", json!({}));
     assert_eq!(result["isError"], false, "{result}");
     let answer = text(&result);
-    assert_eq!(answer["format"], "boom-query/2", "{answer}");
+    assert_eq!(answer["format"], "boom-query/3", "{answer}");
     assert_eq!(answer["repository"], "shop");
 }
 
@@ -813,7 +816,7 @@ fn the_open_notes_of_an_elaboration_through_its_tool() {
     let command = place.run(&["query", "--elaboration", "boom/the-design-book", "--json"]);
     assert_eq!(command.code, 0, "{command:?}");
     assert_eq!(result["content"][0]["text"], command.stdout.trim());
-    assert_eq!(text(&result)["notes"][0]["narrative"], "boom-end-to-end");
+    assert_eq!(text(&result)["notes"][0]["claim"], "boom-end-to-end");
 }
 
 /// Each tool is one of boom's commands, and boom host and boom import
