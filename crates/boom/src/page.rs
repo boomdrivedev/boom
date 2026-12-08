@@ -220,7 +220,7 @@ pub fn write_note(
         },
     };
     let signed = entry.signed_part();
-    let note = narrative::note_name(name, version, paragraph, &words, &person);
+    let note = narrative::note_name(name, version, paragraph, &words, &person, None);
     let written = Written {
         note,
         person,

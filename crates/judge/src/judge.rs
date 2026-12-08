@@ -1468,7 +1468,7 @@ fn check_note(
             "paragraph {paragraph} of {name}@{version} has the fingerprint {held}, not {fingerprint}"
         ));
     }
-    let note = crate::narrative::note_name(name, version, paragraph, words, person);
+    let note = crate::narrative::note_name(name, version, paragraph, words, person, None);
     if let Some(written) = state.notes.get(&note) {
         return Ok(Verdict::Repeats(written.noted_in));
     }
@@ -2445,7 +2445,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             words,
         } => {
             let person = actor.unwrap_or_default();
-            let note = crate::narrative::note_name(name, version, *paragraph, words, &person);
+            let note = crate::narrative::note_name(name, version, *paragraph, words, &person, None);
             state.notes.insert(
                 note.clone(),
                 Note {

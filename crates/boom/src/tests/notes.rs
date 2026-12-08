@@ -535,7 +535,7 @@ fn a_note_answered_as_json() {
     assert_eq!(answer["note"].as_str().unwrap().len(), 12);
     assert_eq!(
         answer["note"],
-        boom::narrative::note_name(NAME, &v1, 1, DRIVE, "chuck")
+        boom::narrative::note_name(NAME, &v1, 1, DRIVE, "chuck", None)
     );
 }
 

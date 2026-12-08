@@ -401,7 +401,7 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
                 Actor::Person(person) => person.as_str(),
                 Actor::Agent { .. } => "",
             };
-            let note = crate::narrative::note_name(name, version, *paragraph, words, person);
+            let note = crate::narrative::note_name(name, version, *paragraph, words, person, None);
             write_note(writes, &state.notes[&note]);
         }
     }

@@ -101,6 +101,20 @@ impl Imported {
     }
 }
 
+/// The words that a person selected in the paragraph that a note is on,
+/// with the words of the paragraph before and after them, so that a
+/// reader finds them again (a-note-is-on-a-paragraph-of-any-claims-version).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Selected {
+    /// The selected words.
+    pub words: String,
+    /// The words of the paragraph before them, 32 characters or fewer.
+    pub before: String,
+    /// The words of the paragraph after them, 32 characters or fewer.
+    pub after: String,
+}
+
 /// What an entry does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
