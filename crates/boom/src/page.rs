@@ -2044,7 +2044,7 @@ impl Server {
                         &mut store,
                         signer.as_ref(),
                         &key,
-                        &waiting::proposed(&batch),
+                        &batch.proposed(),
                         ending,
                         reason,
                         self.env.clock.now(),

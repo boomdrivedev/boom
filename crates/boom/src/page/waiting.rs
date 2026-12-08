@@ -92,19 +92,6 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
     Ok(html)
 }
 
-/// The proposed versions that a batch takes, as an act names them.
-pub fn proposed(batch: &Batch) -> Vec<crate::entry::Named> {
-    batch
-        .takes
-        .versions
-        .iter()
-        .map(|named| crate::entry::Named {
-            name: named.name.clone(),
-            version: named.version.clone(),
-        })
-        .collect()
-}
-
 /// The state that counts the open notes of `batches`: each claim that
 /// they take, with its notes.
 pub fn noted<'a>(
@@ -127,7 +114,7 @@ pub fn noted<'a>(
 /// of the batch
 /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
 pub fn acts_html(batch: &Batch, context: &Context, state: &State) -> String {
-    let versions = proposed(batch);
+    let versions = batch.proposed();
     match &context.signing {
         Signing::Settings { .. } => {
             let open = state.left_open(&versions).len();
