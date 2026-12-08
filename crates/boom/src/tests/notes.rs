@@ -530,7 +530,7 @@ fn a_note_reaches_the_elaboration_of_its_version() {
         shown["notes"][0]["elaboration"],
         elaboration("the-design-book")
     );
-    assert_eq!(shown["notes"][0]["narrative"], NAME);
+    assert_eq!(shown["notes"][0]["claim"], NAME);
     let at_version = place.show(&format!("{NAME}@{v1}"));
     assert_eq!(
         at_version["notes"][0]["elaboration"],
@@ -624,7 +624,7 @@ fn the_open_notes_of_an_elaboration() {
     let notes = answer["notes"].as_array().unwrap();
     assert_eq!(notes.len(), 1, "{answer}");
     assert_eq!(notes[0]["note"], open_note.as_str());
-    assert_eq!(notes[0]["narrative"], NAME);
+    assert_eq!(notes[0]["claim"], NAME);
     assert_eq!(notes[0]["version"], open);
     assert_eq!(notes[0]["paragraph"], 3);
     assert_eq!(notes[0]["person"], "chuck");
@@ -1174,12 +1174,13 @@ fn an_amendment_of_an_invariant_answers_its_note() {
         "run-2",
     ]);
     let v2 = answer["version"].as_str().unwrap();
-    let state = place.opened().state().unwrap();
-    let (by, words) = state
-        .answer_of(&state.notes[&note])
-        .expect("the amendment answers the note");
-    assert_eq!(by.proposal.version, v2);
-    assert_eq!(words, "It names the record now.");
+    let shown = place.show(STATUS)["notes"][0].clone();
+    assert_eq!(shown["note"], note.as_str());
+    assert_eq!(shown["status"], "answered");
+    assert_eq!(
+        shown["answer"],
+        json!({ "version": v2, "words": "It names the record now." })
+    );
 }
 
 #[test]
@@ -1245,4 +1246,51 @@ fn a_note_of_a_narrative_answered_by_an_invariant() {
         outcome.stderr.contains(&format!("{NAME}@{n1}")),
         "{outcome:?}"
     );
+}
+
+// boom show gives the notes on a version of any claim
+
+#[test]
+fn an_open_note_on_an_invariant_shown() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    place.settings_key(&chuck);
+    let note = place.json(&[
+        "note",
+        &format!("{STATUS}@{v1}"),
+        "--paragraph",
+        "0",
+        "--selected",
+        "status",
+        "Which status?",
+    ])["note"]
+        .clone();
+    let shown = place.show(STATUS)["notes"].clone();
+    assert_eq!(shown.as_array().unwrap().len(), 1, "{shown}");
+    let shown = &shown[0];
+    assert_eq!(shown["note"], note);
+    assert_eq!(shown["claim"], STATUS);
+    assert_eq!(shown["person"], "chuck");
+    assert_eq!(shown["paragraph"], 0);
+    assert_eq!(
+        shown["selected"],
+        json!({ "words": "status", "before": "A record never holds its ", "after": "." })
+    );
+    assert_eq!(shown["words"], "Which status?");
+    assert_eq!(shown["status"], "open");
+    let words = place.run(&["show", STATUS]).stdout;
+    assert!(
+        words.contains("  selected: A record never holds its [status].\n"),
+        "{words}"
+    );
+}
+
+#[test]
+fn a_note_with_no_selected_words_shown() {
+    let place = Place::new();
+    let (_, v1) = one_narrative(&place);
+    let target = format!("{NAME}@{v1}");
+    place.noted(&target, 3, DRIVE);
+    let shown = place.show(&target);
+    assert_eq!(shown["notes"][0]["selected"], Value::Null, "{shown}");
 }

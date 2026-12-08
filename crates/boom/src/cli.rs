@@ -521,6 +521,12 @@ enum Command {
         /// fingerprint, which an `--origin` named, in place of a target.
         #[arg(long, value_name = "FINGERPRINT")]
         artifact: Option<String>,
+        /// Give each paragraph of the version `<name>@<version>`, the
+        /// statement first as paragraph 0, one line each: its number, its
+        /// kind and its words, the numbers that `boom note --paragraph`
+        /// takes.
+        #[arg(long)]
+        paragraphs: bool,
     },
     /// Show the log's entries in order, each with whether it counts.
     Log,
@@ -953,6 +959,7 @@ where
         target: None,
         repository: None,
         artifact: Some(fingerprint),
+        ..
     } = &cli.command
     {
         return artifact(cli.json, path, fingerprint);
@@ -1340,7 +1347,7 @@ fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> O
             Err(raw) => (None, Some(base64(raw.as_bytes()))),
         };
         let object = json!({
-            "format": "boom-show/2",
+            "format": "boom-show/3",
             "artifact": fingerprint,
             "name": name,
             "size": size,
@@ -1631,8 +1638,9 @@ fn execute(
             target,
             repository,
             artifact,
+            paragraphs,
         } => match (target, artifact) {
-            (Some(target), None) => show(&path?, &target, repository.as_deref()),
+            (Some(target), None) => show(&path?, &target, repository.as_deref(), paragraphs),
             (Some(_), Some(_)) => Err(Failure::refused(
                 "boom show takes a target or an artifact, and not both",
             )),
@@ -4053,7 +4061,12 @@ fn version_words(view: &store::VersionView) -> String {
     words
 }
 
-fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answer, Failure> {
+fn show(
+    path: &Location,
+    target: &str,
+    repository: Option<&str>,
+    paragraphs_only: bool,
+) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     store.read(|conn| {
         if target.contains(':') {
@@ -4082,12 +4095,17 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
             }
         }
         let Some(version) = version else {
+            if paragraphs_only {
+                return Err(Failure::refused(format!(
+                    "--paragraphs gives the paragraphs of one version, <name>@<version>: name a version of {name}"
+                )));
+            }
             // A word with a term in several repositories: each term, in
             // the order of their repositories.
             if let [claim] = claims.as_slice() {
                 let (object, words) = claim_shown(conn, claim)?;
                 let mut json = serde_json::Map::new();
-                json.insert("format".into(), json!("boom-show/2"));
+                json.insert("format".into(), json!("boom-show/3"));
                 json.extend(object);
                 return Ok(Answer {
                     json: Value::Object(json),
@@ -4106,7 +4124,7 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
             }
             return Ok(Answer {
                 json: json!({
-                    "format": "boom-show/2",
+                    "format": "boom-show/3",
                     "claim": name,
                     "kind": claims[0].kind,
                     "terms": terms,
@@ -4129,7 +4147,7 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
         let body = body_text(conn, view.body.as_deref())?;
         let (imported, history) = proposed_with(conn, view.proposed_in)?;
         let mut object = serde_json::Map::new();
-        object.insert("format".into(), json!("boom-show/2"));
+        object.insert("format".into(), json!("boom-show/3"));
         object.insert("claim".into(), json!(claim.name));
         object.insert("kind".into(), json!(claim.kind));
         if let Some(repository) = &claim.repository {
@@ -4153,40 +4171,62 @@ fn show(path: &Location, target: &str, repository: Option<&str>) -> Result<Answe
             }
             None => String::new(),
         };
+        // The paragraphs of a version of any claim, its statement as
+        // paragraph 0, its answers and the notes on it
+        // (a-note-is-on-a-paragraph-of-any-claims-version).
+        let state = store::load_state_for(conn, &Scope::names([name]))?;
+        let numbered =
+            crate::narrative::numbered(&view.statement, body.as_deref().unwrap_or_default());
+        object.insert(
+            "paragraphs".into(),
+            Value::Array(
+                numbered
+                    .iter()
+                    .map(|paragraph| {
+                        json!({
+                            "number": paragraph.number,
+                            "fingerprint": paragraph.fingerprint,
+                            "kind": paragraph.kind,
+                            "words": paragraph.words,
+                        })
+                    })
+                    .collect(),
+            ),
+        );
+        if paragraphs_only {
+            let words = numbered
+                .iter()
+                .map(|paragraph| {
+                    format!(
+                        "\u{b6}{} {}: {}\n",
+                        paragraph.number, paragraph.kind, paragraph.words
+                    )
+                })
+                .collect();
+            return Ok(Answer {
+                json: Value::Object(object),
+                words,
+            });
+        }
+        let (answers, answer_words) = answers_shown(view);
+        object.insert("answers".into(), answers);
+        let (notes, note_words) = notes_shown(&state, name, &[version]);
+        object.insert("notes".into(), notes);
         let mut narrative_words = String::new();
         if narrative {
-            let state = store::load_state_for(conn, &Scope::names([name]))?;
-            let paragraphs = crate::narrative::paragraphs(body.as_deref().unwrap_or_default());
-            object.insert(
-                "paragraphs".into(),
-                Value::Array(
-                    paragraphs
-                        .iter()
-                        .map(|paragraph| {
-                            json!({
-                                "number": paragraph.number,
-                                "fingerprint": paragraph.fingerprint,
-                                "kind": paragraph.kind,
-                            })
-                        })
-                        .collect(),
-                ),
-            );
             object.insert("images".into(), json!(view.images));
-            let (answers, answer_words) = answers_shown(view);
-            object.insert("answers".into(), answers);
-            let (notes, note_words) = notes_shown(&state, name, Some(version));
-            object.insert("notes".into(), notes);
             let image_words: String = view
                 .images
                 .iter()
                 .map(|image| format!("image: sha256-{image}\n"))
                 .collect();
             narrative_words = format!(
-                "paragraphs: {}\n{image_words}{answer_words}{note_words}",
-                paragraphs.len()
+                "paragraphs: {}\n{image_words}",
+                numbered.len() - 1
             );
         }
+        narrative_words.push_str(&answer_words);
+        narrative_words.push_str(&note_words);
         let (bindings, binding_words) = bindings_shown(conn, view)?;
         object.insert("bindings".into(), bindings);
         let mut words = format!(
@@ -4561,20 +4601,20 @@ fn claim_shown(
     if !newest.replaces.is_empty() {
         words.push_str(&format!("replaces: {}\n", newest.replaces.join(", ")));
     }
-    let narrative = claim.kind == Kind::Narrative.as_str();
     if let Some(view) = &newest.view {
         words.push_str(&format!("view: {view}\n"));
     }
     let (newest_edges, newest_edge_words) = edges_shown(conn, newest, &claim.kind)?;
     words.push_str(&newest_edge_words);
-    let notes = if narrative {
-        let state = store::load_state_for(conn, &Scope::names([claim.name.as_str()]))?;
-        let (notes, note_words) = notes_shown(&state, &claim.name, None);
-        words.push_str(&note_words);
-        Some(notes)
-    } else {
-        None
-    };
+    // The notes on the versions of a claim of any kind.
+    let state = store::load_state_for(conn, &Scope::names([claim.name.as_str()]))?;
+    let versions: Vec<&str> = claim
+        .versions
+        .iter()
+        .map(|view| view.version.as_str())
+        .collect();
+    let (notes, note_words) = notes_shown(&state, &claim.name, &versions);
+    words.push_str(&note_words);
     if let Some(body) = &newest_body {
         words.push_str(&format!("\n{}", body));
         if !body.ends_with('\n') {
@@ -4645,9 +4685,7 @@ fn claim_shown(
     if let Some(bound) = bound {
         object.insert("bound".into(), bound);
     }
-    if let Some(notes) = notes {
-        object.insert("notes".into(), notes);
-    }
+    object.insert("notes".into(), notes);
     if let Some((book, unheld)) = book {
         object.insert("view".into(), json!(newest.view));
         object.insert("narratives".into(), held.unwrap_or_default());
@@ -4670,15 +4708,16 @@ fn answers_shown(view: &store::VersionView) -> (Value, String) {
     (json!(view.answers), words)
 }
 
-/// The notes on the narrative `name`, or on its version `version` alone,
-/// in the order written: each with its paragraph, its person, its words
-/// and its elaboration, and `open` or the version that answers it with
-/// its answer.
-fn notes_shown(state: &State, name: &str, version: Option<&str>) -> (Value, String) {
+/// The notes on the versions `versions` of the claim `name`, of any
+/// kind, in the order written: each with its paragraph, its selected
+/// words, its person, its words and its elaboration, and `open` or the
+/// version that answers it with its answer. A word with a term in several
+/// repositories gives the notes of the term whose versions are given.
+fn notes_shown(state: &State, name: &str, versions: &[&str]) -> (Value, String) {
     let mut shown = Vec::new();
     let mut words = String::new();
     for note in state.notes_of(name) {
-        if version.is_some_and(|version| version != note.version) {
+        if !versions.contains(&note.version.as_str()) {
             continue;
         }
         let (json, note_words) = note_shown(state, note);
@@ -4689,9 +4728,9 @@ fn notes_shown(state: &State, name: &str, version: Option<&str>) -> (Value, Stri
 }
 
 /// One note as `boom show` and `boom query --elaboration` give it: its
-/// narrative, its version, its paragraph, its person, its words and its
-/// elaboration, and `open` or the version that answers it with its
-/// answer.
+/// claim, its version, its paragraph, its selected words, its person, its
+/// words and its elaboration, and `open` or the version that answers it
+/// with its answer.
 fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     let name = &note.claim;
     let answer = state.answer_of(note);
@@ -4700,6 +4739,9 @@ fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
         "note {} on paragraph {} of {name}@{}, by {}: {}\n",
         note.name, note.paragraph, note.version, note.person, note.words
     );
+    if let Some(selected) = &note.selected {
+        words.push_str(&selected_line(selected));
+    }
     if let Some(elaboration) = elaboration {
         words.push_str(&format!("  elaboration: {}\n", elaboration.words()));
     }
@@ -4712,10 +4754,11 @@ fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     }
     let json = json!({
         "note": note.name,
-        "narrative": name,
+        "claim": name,
         "version": note.version,
         "paragraph": note.paragraph,
         "fingerprint": note.fingerprint,
+        "selected": selected_json(note.selected.as_ref()),
         "person": note.person,
         "words": note.words,
         "at": note.at,

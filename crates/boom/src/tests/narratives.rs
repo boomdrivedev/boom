@@ -146,11 +146,119 @@ fn a_paragraphs_fingerprint() {
     place.made();
     let answer = place.narrative(NAME, TITLE, NARRATIVE, &[]);
     let shown = place.show(&format!("{NAME}@{}", version(&answer)));
-    let second = &shown["paragraphs"][1];
+    let second = &shown["paragraphs"][2];
     assert_eq!(second["number"], 2);
     assert_eq!(
         second["fingerprint"],
         boom::sha256_hex(b"Boom keeps claims.")[..12]
+    );
+}
+
+/// The number and the kind of each paragraph of the version `answer`
+/// names, as `boom show --json` gives them.
+fn numbered(place: &Place, name: &str, answer: &Value) -> Vec<(u64, String)> {
+    place.show(&format!("{name}@{}", version(answer)))["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["number"].as_u64().unwrap(),
+                p["kind"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_heading_text_and_a_list() {
+    let place = Place::new();
+    place.made();
+    let answer = place.narrative(
+        NAME,
+        TITLE,
+        "# Boom\n\nBoom keeps claims.\n\n- An agent proposes.\n- A person accepts.\n",
+        &[],
+    );
+    assert_eq!(
+        numbered(&place, NAME, &answer),
+        [
+            (0, "statement".to_owned()),
+            (1, "heading".to_owned()),
+            (2, "text".to_owned()),
+            (3, "item".to_owned()),
+            (4, "item".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_thematic_break() {
+    let place = Place::new();
+    place.made();
+    let answer = place.narrative(NAME, TITLE, "Before.\n\n---\n\nAfter.\n", &[]);
+    assert_eq!(
+        numbered(&place, NAME, &answer),
+        [
+            (0, "statement".to_owned()),
+            (1, "text".to_owned()),
+            (2, "text".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn the_statement_as_paragraph_0() {
+    let place = Place::new();
+    place.made();
+    let status = place.proposed(STATUS, STATUS_WORDS);
+    let shown = place.show(&format!("{STATUS}@{status}"));
+    assert_eq!(
+        shown["paragraphs"],
+        json!([{
+            "number": 0,
+            "fingerprint": boom::sha256_hex(STATUS_WORDS.as_bytes())[..12],
+            "kind": "statement",
+            "words": STATUS_WORDS,
+        }])
+    );
+}
+
+#[test]
+fn the_paragraphs_of_a_decision_in_words() {
+    let place = Place::new();
+    place.made();
+    let body = place.file("decision.md", "## Context\n\nThe shop needs *one*\nway.\n");
+    let answer = place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        "The shop takes one way.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]);
+    let outcome = place.run(&[
+        "show",
+        &format!("one-way@{}", version(&answer)),
+        "--paragraphs",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(
+        outcome.stdout,
+        "\u{b6}0 statement: The shop takes one way.\n\u{b6}1 heading: Context\n\u{b6}2 text: The shop needs one way.\n"
+    );
+}
+
+#[test]
+fn the_paragraphs_of_a_claim_with_no_version_named() {
+    let place = Place::new();
+    place.made();
+    place.proposed(STATUS, STATUS_WORDS);
+    place.refused(
+        &["show", STATUS, "--paragraphs"],
+        "--paragraphs gives the paragraphs of one version, <name>@<version>",
     );
 }
 
@@ -183,7 +291,7 @@ fn kinds_with_an_image(body: &str) -> Vec<String> {
 fn an_image_alone() {
     assert_eq!(
         kinds_with_an_image("# The parts\n\n![The parts](parts.svg)\n\nBoom keeps claims.\n"),
-        ["heading", "image", "text"]
+        ["statement", "heading", "image", "text"]
     );
 }
 
@@ -192,7 +300,7 @@ fn an_image_alone() {
 fn an_image_in_a_sentence() {
     assert_eq!(
         kinds_with_an_image("See ![the parts](parts.svg) here.\n"),
-        ["text"]
+        ["statement", "text"]
     );
 }
 
@@ -210,9 +318,9 @@ fn a_diagram_is_a_paragraph() {
         .iter()
         .map(|p| p["kind"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["heading", "code"], "{shown}");
+    assert_eq!(kinds, ["statement", "heading", "code"], "{shown}");
     assert_eq!(
-        paragraphs[1]["fingerprint"],
+        paragraphs[2]["fingerprint"],
         boom::sha256_hex(block.as_bytes())[..12]
     );
 }
@@ -289,10 +397,11 @@ fn an_open_note_shown() {
         shown["notes"],
         json!([{
             "note": note["note"],
-            "narrative": NAME,
+            "claim": NAME,
             "version": version(&answer),
             "paragraph": 3,
             "fingerprint": note["fingerprint"],
+            "selected": null,
             "person": "chuck",
             "words": "Say what a drive is.",
             "at": 1_763_424_000u64,
@@ -443,10 +552,13 @@ fn the_judges_page_gives_its_paragraphs() {
         .map(|p| p["kind"].as_str().unwrap())
         .collect();
     assert_eq!(kinds, ["heading", "text", "item", "item"]);
-    for (paragraph, shown) in paragraphs
-        .iter()
-        .zip(shown["paragraphs"].as_array().unwrap())
-    {
+    for paragraph in paragraphs {
+        let shown = shown["paragraphs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|shown| shown["number"] == paragraph["number"])
+            .unwrap();
         assert_eq!(paragraph["fingerprint"], shown["fingerprint"], "{page}");
     }
 }
