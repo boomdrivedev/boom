@@ -3,17 +3,20 @@
 // in bun: each
 // example's events given to the module's materializer, each event's
 // statements run on bun's SQLite in memory before the next event, and the
-// module's read of each table, of the batches that wait, of the batches
-// that each accept or reject closed, of the page of each version of a
-// narrative, of the notes of the example's accepter not yet sent and of
-// the sends after entry 0 compared with the example's rows, its
-// `waiting`, its `closed`, its `pages`, its `unsent` and its `sends`
+// module's read of each table, of the batches that wait, each with its
+// open notes, of the batches that each accept or reject closed, of the
+// page of each version of a narrative and of each version of another
+// claim that a note is on, each with its notes, of the notes of the
+// example's accepter not yet sent, of the sends after entry 0 and of the
+// design book compared with the example's rows, its `waiting`, its
+// `closed`, its `pages`, its `unsent`, its `sends` and its `book`
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
-// booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends). boom's
-// own test holds the machine's build to the same rows, batches, pages,
-// notes and sends (tests::examples).
+// booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;
+// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+// boom's own test holds the machine's build to the same rows, batches,
+// pages, notes, sends and book (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
 // BOOM_JUDGE_WASM.
 
@@ -110,16 +113,22 @@ function loaded(events) {
 }
 
 /**
- * Each version of a narrative that `made` holds, by the entry that
- * proposed it: each row of `versions` whose claim's `kind` in `claims` is
- * `narrative`, as its `claim` and its `version`.
+ * Each version that gets a page in `made`, by the entry that proposed it:
+ * each row of `versions` whose claim's `kind` in `claims` is `narrative`,
+ * and each row of another claim whose version a row of `notes` names, as
+ * its `claim` and its `version`, as boom's own test pages them.
  */
-function narrativeVersions(made) {
+function pagedVersions(made) {
   const narratives = made.claims
     .filter((claim) => claim.kind === "narrative")
     .map((claim) => `${claim.name}\u0000${claim.term}`);
+  const noted = made.notes.map((note) => `${note.claim}\u0000${note.version}`);
   return made.versions
-    .filter((version) => narratives.includes(`${version.name}\u0000${version.term}`))
+    .filter(
+      (version) =>
+        narratives.includes(`${version.name}\u0000${version.term}`) ||
+        noted.includes(`${version.name}\u0000${version.version}`),
+    )
     .sort((a, b) => a.proposed_in - b.proposed_in)
     .map((version) => ({ claim: version.name, version: version.version }));
 }
@@ -129,8 +138,9 @@ function narrativeVersions(made) {
  * name, the batches that wait, judged as the accept of `accepter`, the
  * batches that each accept or reject closed, the page of each version
  * that `pages` names, at the image address `blob:sha256-`, each version
- * of a narrative that its tables `claims` and `versions` hold, the notes
- * of `accepter` not yet sent and the sends after entry 0.
+ * that gets a page by its tables `claims`, `versions` and `notes`, the
+ * notes of `accepter` not yet sent, the sends after entry 0 and the
+ * design book.
  */
 function replay(events, accepter, pages) {
   const db = loaded(events);
@@ -145,9 +155,10 @@ function replay(events, accepter, pages) {
     pages: pages.map((page) =>
       JSON.parse(judge.narrative(page.claim, page.version, address, read)),
     ),
-    narratives: narrativeVersions(rows),
+    paged: pagedVersions(rows),
     unsent: JSON.parse(judge.unsent(accepter, read)),
     sends: JSON.parse(judge.sends(0, read)),
+    book: JSON.parse(judge.book("", read)),
   };
   db.close();
   return made;
@@ -160,8 +171,8 @@ function replay(events, accepter, pages) {
  * then of the closed batches, naming `closed` and the batch, then of the
  * notes not yet sent, naming `unsent` and the note, then of the sends,
  * naming `sends` and the send, then of the pages, naming `pages` and the
- * page, then each version of a narrative whose page `pages` lacks; else
- * null.
+ * page, then each version that gets a page whose page `pages` lacks, then
+ * of the book, naming `book`; else null.
  */
 function difference(name, example, made) {
   for (const [table, rows] of Object.entries(example.tables)) {
@@ -198,16 +209,19 @@ function difference(name, example, made) {
       return `${name}: pages differs at its page ${at}: the example gives ${JSON.stringify(example.pages[at] ?? null)}, the judge makes ${JSON.stringify(made.pages[at] ?? null)}`;
     }
   }
-  for (const { claim, version } of made.narratives) {
+  for (const { claim, version } of made.paged) {
     if (!example.pages.some((page) => page.claim === claim && page.version === version)) {
       return `${name}: pages lacks the page of ${claim}@${version}`;
     }
+  }
+  if (!Bun.deepEquals(example.book, made.book)) {
+    return `${name}: book differs: the example gives ${JSON.stringify(example.book)}, the judge makes ${JSON.stringify(made.book)}`;
   }
   return null;
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends and a narrative's page", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page and the design book", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -227,6 +241,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.narrative).toBe("function");
     expect(typeof judge.unsent).toBe("function");
     expect(typeof judge.sends).toBe("function");
+    expect(typeof judge.book).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -256,7 +271,7 @@ describe("the WebAssembly judge", () => {
   });
 
   for (const example of examples) {
-    test(`makes the rows of each table, the batches that wait, the closed batches, the notes not yet sent, the sends and the pages of the example ${example.name}`, () => {
+    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes and the book of the example ${example.name}`, () => {
       expect(
         difference(example.name, example, replay(example.events, example.accepter, example.pages)),
       ).toBeNull();
@@ -366,6 +381,40 @@ describe("the WebAssembly judge", () => {
       replay(example.events, example.accepter, altered.pages),
     );
     expect(found).toBe(`narratives: pages lacks the page of ${first.claim}@${first.version}`);
+  });
+
+  test("names the version that a note is on whose page an example lacks", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const altered = structuredClone(example);
+    const at = altered.pages.findIndex((page) => page.kind !== "narrative");
+    const [noted] = altered.pages.splice(at, 1);
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, altered.pages),
+    );
+    expect(found).toBe(`narratives: pages lacks the page of ${noted.claim}@${noted.version}`);
+  });
+
+  test("names the example and book where a book is not the judge's", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const altered = structuredClone(example);
+    const entry = altered.book.system.narratives[0];
+    entry.open_notes += 1;
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages),
+    );
+    expect(found).toStartWith("narratives: book differs: ");
+    expect(found).toContain(JSON.stringify(altered.book));
+  });
+
+  test("gives null for the book of an outline that the example does not hold", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const db = loaded(example.events);
+    expect(JSON.parse(judge.book("no-such-outline", reader(db)))).toBeNull();
+    db.close();
   });
 
   test("gives the page of an invariant's version", () => {
