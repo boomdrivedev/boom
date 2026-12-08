@@ -1768,7 +1768,8 @@ fn pages(place: &Place) -> &'static str {
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
 /// a batch whose accept Boom refuses, a closed batch of a shape, a
-/// batch that an accept closed and one that a reject closed, and on a
+/// batch that an accept closed and one that a reject closed, a send back
+/// that names a note and a drop, and on a
 /// page a paragraph of each kind, a diagram, an image, a claim after its
 /// paragraph and a claim that no paragraph names. The replay alone would
 /// not find a table that no example fills.
@@ -1787,6 +1788,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut image = false;
     let mut placed = false;
     let mut unnamed = false;
+    let mut sent_back = false;
+    let mut dropped = false;
     for (_, example) in examples {
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
@@ -1794,6 +1797,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                 serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
                     .unwrap_or_default();
             rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+            if signed["act"] == "rejected" {
+                sent_back |= signed["round"] == "send_back"
+                    && signed["notes"]
+                        .as_array()
+                        .is_some_and(|notes| !notes.is_empty());
+                dropped |= signed["round"] == "drop";
+            }
         }
         for (table, rows) in example["tables"].as_object().into_iter().flatten() {
             if rows.as_array().is_some_and(|rows| !rows.is_empty()) {
@@ -1868,6 +1878,14 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a batch that {words} closed"));
         }
     }
+    for (held, words) in [
+        (sent_back, "a send back that names a note"),
+        (dropped, "a drop"),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
+        }
+    }
     for kind in [
         "heading", "text", "image", "code", "quote", "table", "html", "item",
     ] {
@@ -1888,13 +1906,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
+/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 4, an entry
 /// that counts for nothing, a row of each table, a batch of each
 /// shape, with a refused batch, a closed batch of each shape, with a
-/// batch that an accept closed and a batch that a reject closed, and
-/// pages with a paragraph of each of the eight kinds, a diagram, an
-/// image, a claim after its paragraph and a claim that no paragraph
-/// names.
+/// batch that an accept closed and a batch that a reject closed, a send
+/// back that names a note and a drop, and pages with a paragraph of each
+/// of the eight kinds, a diagram, an image, a claim after its paragraph
+/// and a claim that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
     let missing = not_held(&examples());
@@ -1947,4 +1965,23 @@ fn a_kind_of_paragraph_that_no_page_holds() {
         }
     }
     assert_eq!(not_held(&examples), ["a paragraph of the kind table"]);
+}
+
+/// With each reject that says `send_back` taken out of every example's
+/// events, the check of what the examples hold names a send back that
+/// names a note.
+#[test]
+fn a_round_that_no_example_sends_back() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                let signed: Value =
+                    serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
+                        .unwrap_or_default();
+                !(signed["act"] == "rejected" && signed["round"] == "send_back")
+            });
+        }
+    }
+    assert_eq!(not_held(&examples), ["a send back that names a note"]);
 }
