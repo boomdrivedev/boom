@@ -42,17 +42,21 @@ claims that hold.
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
   after them, the batches that wait on a person, `closed`, the
-  batches that each accept or reject of its events closed, and `pages`,
-  the page of each version of a narrative that its tables hold. Each
-  image of a page keeps the address that its body names,
-  `blob:sha256-<hex>`. boom's tests replay each example and compare its
-  rows, its batches and its pages, so a reader that makes boom's tables
-  holds itself to the same examples. They replay each example through
-  both builds of boom's judge, the machine's and the WebAssembly
-  module, and compare the rows of each table, the batches that wait, the
-  closed batches and the pages with the example's `waiting`, `closed`
-  and `pages`: boom's own tests hold the machine's build, and bun holds
-  the WebAssembly module.
+  batches that each accept or reject of its events closed, `pages`,
+  `unsent`, `sends` and `book`. `pages` gives the page of each version
+  of a narrative that its tables hold, and the page of each version of
+  another claim that a note is on. `unsent` gives the notes of its
+  person not yet sent, `sends` its sends, and `book` the design book of
+  its tables. Each image of a page keeps the address that its body
+  names, `blob:sha256-<hex>`. boom's tests replay each example and
+  compare its rows, its batches, its pages, its notes, its sends and its
+  book, so a reader that makes boom's tables holds itself to the same
+  examples. They replay each example through both builds of boom's
+  judge, the machine's and the WebAssembly module, and compare the rows
+  of each table, the batches that wait, the closed batches, the pages,
+  the notes not yet sent, the sends and the book with the example's
+  `waiting`, `closed`, `pages`, `unsent`, `sends` and `book`: boom's own
+  tests hold the machine's build, and bun holds the WebAssembly module.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in its database of
@@ -207,15 +211,24 @@ claims that hold.
   its statement and its status. The claims that no paragraph names come
   after the last paragraph. The HTML of a paragraph gives the body's
   raw HTML as text, and each image that the version names at the
-  address that the host gives. It takes no SQLite, no
+  address that the host gives. Each paragraph of a page gives each note
+  on that version at that paragraph. The page also gives each note on
+  another version of the claim, with the words of its paragraph in that
+  version. Each batch that waits gives the notes that its send back
+  names. A note has one form wherever boom shows it: on a page, in a
+  batch, in `boom show` and in `boom query --elaboration`. The crate
+  gives the design book: the book that the table `book` keeps, or the
+  book of another outline, computed from the tables. `boom show
+  <outline>` and `boom page` show this book. It takes no SQLite, no
   runtime and no network. It builds for the machine, where boom runs it,
   and as a WebAssembly module for a JavaScript host, from the same
   source. The module gives the store's tables, the statements that
   change them for each event, the rows of a table, the batches that
-  wait, and the closed batches and the page of a claim's version beside
-  them, as JSON text, and reads the tables through a function that its host
-  gives, so a page or a cloud object makes boom's tables and shows what
-  waits, what a person closed and a narrative with boom's own judge.
+  wait, and the closed batches, the page of a claim's version and the
+  design book beside them, as JSON text, and reads the tables through a
+  function that its host gives, so a page or a cloud object makes boom's
+  tables and shows what waits, what a person closed, a narrative with
+  its notes and the book with boom's own judge.
   boom's flake gives the module as the package `boom-judge-wasm`, built
   by `crates/judge/build-wasm.sh`, the script that the module's test
   builds it with, so the module that a page loads is the one that the
@@ -374,8 +387,8 @@ claims that hold.
   opens it in the browser. The page gives the title and each paragraph
   with its number, each included claim after the first paragraph that
   names it, and each note at its paragraph, with its selected words
-  marked. It draws the paragraphs and the place of each included claim
-  from the page that boom's judge gives. The title and each paragraph
+  marked. It draws the paragraphs, the place of each included claim and
+  each note from the page that boom's judge gives. The title and each paragraph
   have a form for a note, with a field for the selected words. The page
   of a claim gives its statement and each paragraph of its body with
   the same form. The page signs the note of its form with the key of
@@ -699,9 +712,9 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait, the batches that each accept or reject closed and the page of a claim's version, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes and the design book, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
-| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed and the page of each version of a narrative, which boom's tests replay |
+| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends and the design book, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |

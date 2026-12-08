@@ -40,4 +40,4 @@ this change is
 
 ## 6. The pages of the repository
 
-- [ ] 6.1 `README.md` and `CLAUDE.md` say, in Plain: the judge gives the design book. It gives each version's page with each note at its paragraph and the notes of the claim's other versions, and each waiting batch with the notes that its send back names, each note in one form. The module gives the book, and each example gives `book` and the page of each version that a note is on. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass
+- [x] 6.1 `README.md` and `CLAUDE.md` say, in Plain: the judge gives the design book. It gives each version's page with each note at its paragraph and the notes of the claim's other versions, and each waiting batch with the notes that its send back names, each note in one form. The module gives the book, and each example gives `book` and the page of each version that a note is on. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass
