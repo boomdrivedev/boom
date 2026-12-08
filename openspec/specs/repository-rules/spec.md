@@ -128,12 +128,12 @@ Boom SHALL NOT read `.config/boom.toml`. Boom SHALL refuse a name from `BOOM_REP
 
 ### Requirement: Answered in one JSON object, or in words an agent reads
 
-With `--json`, `boom query` SHALL answer `boom-query/2` with `repository`, `head` and `claims`. `head` SHALL hold the `number` and `hash` of the last entry of the log. `claims` SHALL hold the invariants, decisions, assumptions, terms and contexts, in that order, each kind by name. In words, it SHALL write to standard output only: a first line with the repository, the number of claims and the entry, then each claim. It SHALL append nothing. The same log SHALL give the same answer.
+With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head` and `claims`. `head` SHALL hold the `number` and `hash` of the last entry of the log. `claims` SHALL hold the invariants, decisions, assumptions, terms and contexts, in that order, each kind by name. In words, it SHALL write to standard output only: a first line with the repository, the number of claims and the entry, then each claim. It SHALL append nothing. The same log SHALL give the same answer.
 
 #### Scenario: Answered as JSON
 
 - **WHEN** `boom query --repository shop --json` runs where an invariant and a decision are accepted for `shop`
-- **THEN** boom prints one object with `format` `boom-query/2`, `repository` `shop`, the last entry of the log as `head`, and `claims` with the invariant before the decision
+- **THEN** boom prints one object with `format` `boom-query/3`, `repository` `shop`, the last entry of the log as `head`, and `claims` with the invariant before the decision
 
 #### Scenario: Answered in words
 
@@ -157,7 +157,7 @@ With `--json`, `boom query` SHALL answer `boom-query/2` with `repository`, `head
 
 ### Requirement: Nothing where nothing is declared, when asked
 
-With `--if-declared`, `boom query` SHALL answer as without the flag when it finds the repository of the session and its delivery at session start is on. In three cases, it SHALL make no store, write nothing to standard error, and exit 0. The cases are no store at its path, no repository found, and delivery off. In words, it SHALL print nothing. With `--json`, it SHALL print `boom-query/2` with `repository` and `head` null and `claims` empty. It SHALL refuse `--repository`.
+With `--if-declared`, `boom query` SHALL answer as without the flag when it finds the repository of the session and its delivery at session start is on. In three cases, it SHALL make no store, write nothing to standard error, and exit 0. The cases are no store at its path, no repository found, and delivery off. In words, it SHALL print nothing. With `--json`, it SHALL print `boom-query/3` with `repository` and `head` null and `claims` empty. It SHALL refuse `--repository`.
 
 #### Scenario: Declared
 
@@ -182,7 +182,7 @@ With `--if-declared`, `boom query` SHALL answer as without the flag when it find
 #### Scenario: Nothing declared, answered as JSON
 
 - **WHEN** `boom query --if-declared --json` runs in a repository whose remotes match no registered remote
-- **THEN** boom prints one object with `format` `boom-query/2`, `repository` null, `head` null and `claims` empty, and exits 0
+- **THEN** boom prints one object with `format` `boom-query/3`, `repository` null, `head` null and `claims` empty, and exits 0
 
 #### Scenario: A declaration it cannot read
 

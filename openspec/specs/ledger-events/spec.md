@@ -158,6 +158,21 @@ Each entry's definition SHALL take each signed part that boom writes or has writ
 - **WHEN** the signed part of a reject of rule set 4 that says `round` `later` is held to `rejected_entry`
 - **THEN** it fails at `round` by the keyword `enum`
 
+#### Scenario: A note of rule set 5 on a statement with selected words
+
+- **WHEN** the signed part of a note of rule set 5 on paragraph 0 that holds `selected` with `words`, `before` and `after` is held to `noted_entry`
+- **THEN** it holds to it
+
+#### Scenario: Selected words with no words
+
+- **WHEN** the signed part of a note of rule set 5 whose `selected` gives `words` empty is held to `noted_entry`
+- **THEN** it fails at `selected/words` by the keyword `minLength`
+
+#### Scenario: Words before of more than 32 characters
+
+- **WHEN** the signed part of a note of rule set 5 whose `selected` gives `before` of 33 characters is held to `noted_entry`
+- **THEN** it fails at `selected/before` by the keyword `maxLength`
+
 ### Requirement: A signed part that boom refuses for its form fails its definition
 
 Where boom counts an entry for nothing because its signed part breaks its form, a field that the act does not name, a field that it lacks, a field of another type, a `format` that is not `boom-entry/1` or an act that is not its event's, the signed part SHALL fail the definition of its event's entry too.

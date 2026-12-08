@@ -51,7 +51,7 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 #### Scenario: A note answered as JSON
 
 - **WHEN** `boom note <name>@<version> --paragraph 1 "<words>" --store <path> --json` runs on a store that registers one person
-- **THEN** standard output is one JSON object whose `format` is `boom-note/1`, with the name of the note, and boom exits 0
+- **THEN** standard output is one JSON object whose `format` is `boom-note/2`, with the name of the note, and boom exits 0
 
 #### Scenario: A walk answered as JSON
 
@@ -77,6 +77,11 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 
 - **WHEN** `boom wait <name>@<version> --store <path> --json` runs for a version that a person accepted
 - **THEN** standard output is one JSON object whose `format` is `boom-wait/1`, with `ended` `accepted`, and boom exits 0
+
+#### Scenario: A note on an invariant answered as JSON
+
+- **WHEN** `boom note <invariant>@<version> --paragraph 0 --selected "status" "<words>" --store <path> --json` runs on a store that registers one person
+- **THEN** standard output is one JSON object whose `format` is `boom-note/2`, with the name of the note, `claim` the invariant's name, `paragraph` 0 and `selected`, and boom exits 0
 
 ### Requirement: Exit codes
 
@@ -104,7 +109,7 @@ Each command but `boom wait` SHALL exit 0 when it did what the caller asked. It 
 
 ### Requirement: One JSON object with its format
 
-With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major SHALL be 4 for `reject`; 2 for `propose`, `accept`, `show`, `query`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. Its `format` SHALL be `boom-<command>/<major>`. The major SHALL be 4 for `reject`; 3 for `show` and `query`; 2 for `propose`, `accept`, `note`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
 
 #### Scenario: A proposal answered as JSON
 
@@ -125,6 +130,11 @@ With `--json`, a command SHALL print one JSON object on standard output, and eac
 
 - **WHEN** `boom reject <name>@<version> --drop --key <key> --json` runs for a proposed version
 - **THEN** standard output is one JSON object whose `format` is `boom-reject/4`, with `round` `drop`
+
+#### Scenario: A show answered as JSON
+
+- **WHEN** `boom show <name>@<version> --json` runs
+- **THEN** standard output is one JSON object whose `format` is `boom-show/3`
 
 ### Requirement: No prompts
 
