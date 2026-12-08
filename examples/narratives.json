@@ -1013,7 +1013,27 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": [
+        {
+          "note": "a380eb77d275",
+          "claim": "boom-end-to-end",
+          "version": "3333e62b40da",
+          "paragraph": 2,
+          "fingerprint": "17279b5d1b52",
+          "selected": null,
+          "person": "ada",
+          "words": "Say who accepts, and with what.",
+          "at": 1763424000,
+          "entry": 5,
+          "elaboration": null,
+          "status": "answered",
+          "answer": {
+            "version": "a198e95ddc0c",
+            "words": "The paragraph names the person and the key."
+          }
+        }
+      ]
     },
     {
       "shape": "ruling",
@@ -1038,7 +1058,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     },
     {
       "shape": "narrative",
@@ -1070,7 +1091,8 @@
           "kind": "invariant",
           "status": "rejected"
         }
-      ]
+      ],
+      "notes": []
     }
   ],
   "closed": [
@@ -1111,7 +1133,8 @@
           "fingerprint": "79f324ea7758",
           "words": "Boom, end to end",
           "html": "<p>Boom, end to end</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -1119,7 +1142,8 @@
           "fingerprint": "7dd93761de6e",
           "words": "Boom, end to end",
           "html": "<h1>Boom, end to end</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -1127,7 +1151,27 @@
           "fingerprint": "17279b5d1b52",
           "words": "An agent proposes and a person accepts.",
           "html": "<p>An agent proposes and a person accepts.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": [
+            {
+              "note": "a380eb77d275",
+              "claim": "boom-end-to-end",
+              "version": "3333e62b40da",
+              "paragraph": 2,
+              "fingerprint": "17279b5d1b52",
+              "selected": null,
+              "person": "ada",
+              "words": "Say who accepts, and with what.",
+              "at": 1763424000,
+              "entry": 5,
+              "elaboration": null,
+              "status": "answered",
+              "answer": {
+                "version": "a198e95ddc0c",
+                "words": "The paragraph names the person and the key."
+              }
+            }
+          ]
         },
         {
           "number": 3,
@@ -1135,7 +1179,8 @@
           "fingerprint": "21bfe44dfeaf",
           "words": "The parts",
           "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 4,
@@ -1143,7 +1188,8 @@
           "fingerprint": "46c3b6f4feb2",
           "words": "A record never holds its status.",
           "html": "<p>A record never holds its status.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
       "unnamed": [
@@ -1161,7 +1207,8 @@
           "statement": "A person signs each act with a security key.",
           "status": "proposed"
         }
-      ]
+      ],
+      "others": []
     },
     {
       "claim": "boom-end-to-end",
@@ -1174,7 +1221,8 @@
           "fingerprint": "79f324ea7758",
           "words": "Boom, end to end",
           "html": "<p>Boom, end to end</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -1182,7 +1230,8 @@
           "fingerprint": "7dd93761de6e",
           "words": "Boom, end to end",
           "html": "<h1>Boom, end to end</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -1190,7 +1239,8 @@
           "fingerprint": "12ec9a7d7cd4",
           "words": "An agent proposes, and a person accepts with a security key.",
           "html": "<p>An agent proposes, and a person accepts with a security key.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 3,
@@ -1198,7 +1248,8 @@
           "fingerprint": "21bfe44dfeaf",
           "words": "The parts",
           "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 4,
@@ -1206,7 +1257,8 @@
           "fingerprint": "46c3b6f4feb2",
           "words": "A record never holds its status.",
           "html": "<p>A record never holds its status.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
       "unnamed": [
@@ -1223,6 +1275,27 @@
           "kind": "invariant",
           "statement": "A person signs each act with a security key.",
           "status": "proposed"
+        }
+      ],
+      "others": [
+        {
+          "note": "a380eb77d275",
+          "claim": "boom-end-to-end",
+          "version": "3333e62b40da",
+          "paragraph": 2,
+          "fingerprint": "17279b5d1b52",
+          "selected": null,
+          "person": "ada",
+          "words": "Say who accepts, and with what.",
+          "at": 1763424000,
+          "entry": 5,
+          "elaboration": null,
+          "status": "answered",
+          "answer": {
+            "version": "a198e95ddc0c",
+            "words": "The paragraph names the person and the key."
+          },
+          "paragraph_words": "An agent proposes and a person accepts."
         }
       ]
     },
@@ -1237,7 +1310,8 @@
           "fingerprint": "05213d03609d",
           "words": "How prices are shown",
           "html": "<p>How prices are shown</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -1245,7 +1319,8 @@
           "fingerprint": "63208b6400a7",
           "words": "Pricing",
           "html": "<h1>Pricing</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -1253,7 +1328,8 @@
           "fingerprint": "8c26dc5f0f46",
           "words": "A price is shown in its currency.",
           "html": "<p>A price is shown in its currency.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
       "unnamed": [
@@ -1264,9 +1340,82 @@
           "statement": "A price never changes once it is shown.",
           "status": "rejected"
         }
-      ]
+      ],
+      "others": []
+    },
+    {
+      "claim": "a-store-keeps-one-log",
+      "kind": "invariant",
+      "version": "ea81cfb717e3",
+      "paragraphs": [
+        {
+          "number": 0,
+          "kind": "statement",
+          "fingerprint": "4c07e5fda455",
+          "words": "A store keeps one log of its events.",
+          "html": "<p>A store keeps one log of its events.</p>",
+          "claims": [],
+          "notes": [
+            {
+              "note": "9a4d6fcc5ec4",
+              "claim": "a-store-keeps-one-log",
+              "version": "ea81cfb717e3",
+              "paragraph": 0,
+              "fingerprint": "4c07e5fda455",
+              "selected": {
+                "words": "one log",
+                "before": "A store keeps ",
+                "after": " of its events."
+              },
+              "person": "chuck",
+              "words": "Say whose log.",
+              "at": 1763424000,
+              "entry": 13,
+              "elaboration": null,
+              "status": "answered",
+              "answer": {
+                "version": "087eca230890",
+                "words": "It names the drive's store."
+              }
+            }
+          ]
+        }
+      ],
+      "unnamed": [],
+      "others": []
     }
   ],
   "unsent": [],
-  "sends": []
+  "sends": [],
+  "book": {
+    "outline": {
+      "name": "the-design-book",
+      "version": "e2f5fa362e8f",
+      "status": "proposed",
+      "title": "The design book",
+      "body": null
+    },
+    "system": {
+      "narratives": [
+        {
+          "narrative": "boom-end-to-end",
+          "version": "a198e95ddc0c",
+          "title": "Boom, end to end",
+          "status": "proposed",
+          "open_notes": 0,
+          "held": true
+        },
+        {
+          "narrative": "pricing",
+          "version": "a72542e9a0f2",
+          "title": "How prices are shown",
+          "status": "proposed",
+          "open_notes": 0,
+          "held": false
+        }
+      ],
+      "sections": []
+    },
+    "repositories": []
+  }
 }

@@ -641,6 +641,44 @@
   ],
   "pages": [
     {
+      "claim": "status-read-from-events",
+      "kind": "invariant",
+      "version": "febbd1c3e80e",
+      "paragraphs": [
+        {
+          "number": 0,
+          "kind": "statement",
+          "fingerprint": "46c3b6f4feb2",
+          "words": "A record never holds its status.",
+          "html": "<p>A record never holds its status.</p>",
+          "claims": [],
+          "notes": [
+            {
+              "note": "5ce5a35fb4e9",
+              "claim": "status-read-from-events",
+              "version": "febbd1c3e80e",
+              "paragraph": 0,
+              "fingerprint": "46c3b6f4feb2",
+              "selected": {
+                "words": "its status",
+                "before": "A record never holds ",
+                "after": "."
+              },
+              "person": "chuck",
+              "words": "Say which record.",
+              "at": 1763424000,
+              "entry": 6,
+              "elaboration": null,
+              "status": "open",
+              "answer": null
+            }
+          ]
+        }
+      ],
+      "unnamed": [],
+      "others": []
+    },
+    {
       "claim": "boom-end-to-end",
       "kind": "narrative",
       "version": "5ca961797ac6",
@@ -651,7 +689,8 @@
           "fingerprint": "79f324ea7758",
           "words": "Boom, end to end",
           "html": "<p>Boom, end to end</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -659,7 +698,8 @@
           "fingerprint": "c033f3ce611f",
           "words": "What Boom is",
           "html": "<h1>What Boom is</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -667,7 +707,28 @@
           "fingerprint": "3f9b087cc24e",
           "words": "Boom keeps claims.",
           "html": "<p>Boom keeps claims.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": [
+            {
+              "note": "b3e3188aeb82",
+              "claim": "boom-end-to-end",
+              "version": "5ca961797ac6",
+              "paragraph": 2,
+              "fingerprint": "3f9b087cc24e",
+              "selected": null,
+              "person": "chuck",
+              "words": "Name the claim.",
+              "at": 1763424000,
+              "entry": 7,
+              "elaboration": {
+                "repository": "boom",
+                "name": "notes-reach-the-work",
+                "reference": "elaboration:boom/notes-reach-the-work"
+              },
+              "status": "open",
+              "answer": null
+            }
+          ]
         },
         {
           "number": 3,
@@ -675,7 +736,8 @@
           "fingerprint": "bfcb857c0c61",
           "words": "A record never holds its status: status-read-from-events says how.",
           "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 4,
@@ -683,7 +745,8 @@
           "fingerprint": "0792f827cfc4",
           "words": "An agent proposes.",
           "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 5,
@@ -691,10 +754,127 @@
           "fingerprint": "61d3e7607933",
           "words": "A person accepts.",
           "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
-      "unnamed": []
+      "unnamed": [],
+      "others": []
+    },
+    {
+      "claim": "amounts-in-cents",
+      "kind": "decision",
+      "version": "c152f78a7753",
+      "paragraphs": [
+        {
+          "number": 0,
+          "kind": "statement",
+          "fingerprint": "85d2fcd34ea2",
+          "words": "Amounts are kept in cents.",
+          "html": "<p>Amounts are kept in cents.</p>",
+          "claims": [],
+          "notes": [
+            {
+              "note": "661e181231e9",
+              "claim": "amounts-in-cents",
+              "version": "c152f78a7753",
+              "paragraph": 0,
+              "fingerprint": "85d2fcd34ea2",
+              "selected": null,
+              "person": "chuck",
+              "words": "Say which amounts.",
+              "at": 1763424000,
+              "entry": 11,
+              "elaboration": null,
+              "status": "open",
+              "answer": null
+            }
+          ]
+        },
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "37861e2e1401",
+          "words": "Context",
+          "html": "<h2>Context</h2>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "fd31933bdf21",
+          "words": "The shop needs one way.",
+          "html": "<p>The shop needs one way.</p>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 3,
+          "kind": "heading",
+          "fingerprint": "d3ad6f781ec8",
+          "words": "Options",
+          "html": "<h2>Options</h2>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 4,
+          "kind": "item",
+          "fingerprint": "3794fc83d1ca",
+          "words": "This way.",
+          "html": "<ol>\n<li>This way.</li>\n</ol>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 5,
+          "kind": "item",
+          "fingerprint": "d1c0e63ea58c",
+          "words": "Another way.",
+          "html": "<ol start=\"2\">\n<li>Another way.</li>\n</ol>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 6,
+          "kind": "heading",
+          "fingerprint": "19668bf8c6b8",
+          "words": "Outcome",
+          "html": "<h2>Outcome</h2>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 7,
+          "kind": "text",
+          "fingerprint": "3fa545914a3f",
+          "words": "This way.",
+          "html": "<p>This way.</p>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 8,
+          "kind": "heading",
+          "fingerprint": "89452c3c3f04",
+          "words": "Consequences",
+          "html": "<h2>Consequences</h2>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 9,
+          "kind": "text",
+          "fingerprint": "6c8c3cbd77f5",
+          "words": "Every part follows it.",
+          "html": "<p>Every part follows it.</p>\n",
+          "claims": [],
+          "notes": []
+        }
+      ],
+      "unnamed": [],
+      "others": []
     }
   ],
   "unsent": [
@@ -745,5 +925,22 @@
         }
       ]
     }
-  ]
+  ],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [
+        {
+          "narrative": "boom-end-to-end",
+          "version": "5ca961797ac6",
+          "title": "Boom, end to end",
+          "status": "accepted",
+          "open_notes": 1,
+          "held": false
+        }
+      ],
+      "sections": []
+    },
+    "repositories": []
+  }
 }

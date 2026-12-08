@@ -818,7 +818,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     },
     {
       "shape": "ruling",
@@ -843,7 +844,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     },
     {
       "shape": "ruling",
@@ -868,7 +870,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     },
     {
       "shape": "ruling",
@@ -893,7 +896,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     }
   ],
   "closed": [
@@ -948,5 +952,13 @@
   ],
   "pages": [],
   "unsent": [],
-  "sends": []
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  }
 }

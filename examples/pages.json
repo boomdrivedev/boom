@@ -361,7 +361,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     }
   ],
   "closed": [],
@@ -377,7 +378,8 @@
           "fingerprint": "c272b494591e",
           "words": "Boom's pages",
           "html": "<p>Boom&#39;s pages</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -385,7 +387,8 @@
           "fingerprint": "f9898de24483",
           "words": "Boom's pages",
           "html": "<h1>Boom's pages</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -401,7 +404,8 @@
               "statement": "A record never holds its status.",
               "status": "proposed"
             }
-          ]
+          ],
+          "notes": []
         },
         {
           "number": 3,
@@ -409,7 +413,8 @@
           "fingerprint": "21bfe44dfeaf",
           "words": "The parts",
           "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 4,
@@ -417,7 +422,8 @@
           "fingerprint": "e3fe504e8dc3",
           "words": "flowchart LR agent --> person",
           "html": "<pre class=\"mermaid\">flowchart LR\n  agent --&gt; person\n</pre>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 5,
@@ -425,7 +431,8 @@
           "fingerprint": "5483394ddf97",
           "words": "A person accepts with a security key.",
           "html": "<blockquote>\n<p>A person accepts with a security key.</p>\n</blockquote>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 6,
@@ -433,7 +440,8 @@
           "fingerprint": "4560e3c3ac3e",
           "words": "who does agent proposes person accepts",
           "html": "<table><thead><tr><th>who</th><th>does</th></tr></thead><tbody>\n<tr><td>agent</td><td>proposes</td></tr>\n<tr><td>person</td><td>accepts</td></tr>\n</tbody></table>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 7,
@@ -441,7 +449,8 @@
           "fingerprint": "5c140d35dcb4",
           "words": "<script>alert(1)</script>",
           "html": "&lt;script&gt;alert(1)&lt;/script&gt;\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 8,
@@ -449,7 +458,8 @@
           "fingerprint": "0792f827cfc4",
           "words": "An agent proposes.",
           "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 9,
@@ -457,7 +467,8 @@
           "fingerprint": "61d3e7607933",
           "words": "A person accepts.",
           "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 10,
@@ -465,7 +476,8 @@
           "fingerprint": "7f51527709af",
           "words": "So status-read-from-events holds for each record.",
           "html": "<p>So <code>status-read-from-events</code> holds for each record.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
       "unnamed": [
@@ -476,9 +488,27 @@
           "statement": "A person signs each act with a security key.",
           "status": "proposed"
         }
-      ]
+      ],
+      "others": []
     }
   ],
   "unsent": [],
-  "sends": []
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [
+        {
+          "narrative": "booms-pages",
+          "version": "9e8d3d9da001",
+          "title": "Boom's pages",
+          "status": "proposed",
+          "open_notes": 0,
+          "held": false
+        }
+      ],
+      "sections": []
+    },
+    "repositories": []
+  }
 }

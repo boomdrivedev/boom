@@ -1099,7 +1099,8 @@
         }
       ],
       "accepted": [],
-      "closed": []
+      "closed": [],
+      "notes": []
     }
   ],
   "closed": [
@@ -1176,7 +1177,8 @@
           "fingerprint": "38eeb1800424",
           "words": "Money, end to end",
           "html": "<p>Money, end to end</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -1184,7 +1186,8 @@
           "fingerprint": "ccab0a8f91fd",
           "words": "Money, end to end",
           "html": "<h1>Money, end to end</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -1192,7 +1195,8 @@
           "fingerprint": "4875698a9f8f",
           "words": "A record never holds its status, and every amount is kept in cents.",
           "html": "<p>A record never holds its status, and every amount is kept in cents.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
       "unnamed": [
@@ -1210,9 +1214,27 @@
           "statement": "Every amount is kept in cents.",
           "status": "superseded"
         }
-      ]
+      ],
+      "others": []
     }
   ],
   "unsent": [],
-  "sends": []
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [
+        {
+          "narrative": "money-end-to-end",
+          "version": "a3d564312cc5",
+          "title": "Money, end to end",
+          "status": "accepted",
+          "open_notes": 0,
+          "held": false
+        }
+      ],
+      "sections": []
+    },
+    "repositories": []
+  }
 }
