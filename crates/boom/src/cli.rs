@@ -4818,16 +4818,11 @@ fn claim_shown(
     // An outline's view as Boom computes it from the log, and the
     // narratives of the book that it does not hold.
     let book = if claim.kind == Kind::Outline.as_str() {
-        let kept = store::book(conn)?;
-        let book = if kept
-            .outline
-            .as_ref()
-            .is_some_and(|head| head.name == claim.name)
-        {
-            kept
-        } else {
-            crate::view::book(&store::view_state(conn)?, Some(&claim.name))
-        };
+        // The judge's book of the outline
+        // (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+        let book = crate::view::book_of(conn, Some(&claim.name))?.ok_or_else(|| {
+            Failure::not_run(format!("the tables hold no outline {}", claim.name))
+        })?;
         words.push('\n');
         words.push_str(&book.words());
         let unheld: Vec<&str> = book

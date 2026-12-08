@@ -516,3 +516,82 @@ fn the_book_in_words() {
     );
     assert!(words.contains(&expected), "{words}");
 }
+
+// The judge gives the design book
+// (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch)
+
+/// The judge's book of `outline`, or of the view `book` where none is
+/// named, as JSON; null where the judge gives no book.
+fn judges_book(place: &Place, outline: Option<&str>) -> Value {
+    place
+        .opened()
+        .read(|conn| boom::view::book_of(conn, outline))
+        .unwrap()
+        .map_or(Value::Null, |book| json!(book))
+}
+
+#[test]
+fn the_book_of_another_outline() {
+    let place = Place::new();
+    let ada = place.made();
+    narrative(&place, LOG, &["--system"]);
+    narrative(&place, END_TO_END, &["--system"]);
+    // b-book's first version waits on no other book; a person rejects
+    // it, a-book is proposed, and b-book's next version amends the first.
+    let b1 = version(&outline(&place, "b-book", &[END_TO_END, LOG], &[]));
+    let rejected = place.run(&[
+        "reject",
+        &format!("b-book@{b1}"),
+        "--reason",
+        "Another book.",
+        "--key",
+        &ada,
+    ]);
+    assert_eq!(rejected.code, 0, "{rejected:?}");
+    outline(&place, "a-book", &[LOG, END_TO_END], &[]);
+    let b2 = outline(&place, "b-book", &[END_TO_END, LOG], &["--amends", &b1]);
+    assert_eq!(b2["base"], b1.as_str(), "{b2}");
+    let book = judges_book(&place, Some("b-book"));
+    assert_eq!(book["outline"]["name"], "b-book", "{book}");
+    assert_eq!(names(&book["system"]["narratives"]), [END_TO_END, LOG]);
+    let kept = judges_book(&place, None);
+    assert_eq!(kept["outline"]["name"], "a-book", "{kept}");
+    assert_eq!(names(&kept["system"]["narratives"]), [LOG, END_TO_END]);
+}
+
+#[test]
+fn an_outline_that_the_tables_do_not_hold() {
+    let place = Place::new();
+    store_of_three_levels(&place);
+    assert_eq!(judges_book(&place, Some("no-such-outline")), Value::Null);
+}
+
+#[test]
+fn the_book_shown_as_the_judge_gives_it() {
+    let place = Place::new();
+    store_of_three_levels(&place);
+    let book = judges_book(&place, Some(BOOK));
+    assert_eq!(place.show(BOOK)["book"], book);
+    assert_eq!(names(&book["system"]["narratives"]), [LOG]);
+    assert_eq!(
+        keys(&book["repositories"], "repository"),
+        ["boom", "sluice"]
+    );
+}
+
+#[test]
+fn a_narratives_open_notes_in_the_book() {
+    let place = Place::new();
+    store_of_three_levels(&place);
+    let log = place.show(LOG)["newest"]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let target = format!("{LOG}@{log}");
+    place.noted(&target, 1, "Say what a log is.");
+    place.noted(&target, 2, "Say who keeps it.");
+    let book = judges_book(&place, None);
+    let entry = &book["system"]["narratives"][0];
+    assert_eq!(entry["narrative"], LOG, "{book}");
+    assert_eq!(entry["open_notes"], 2, "{book}");
+}

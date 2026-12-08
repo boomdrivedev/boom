@@ -986,15 +986,15 @@ fn book_of(conn: &dyn Db, outline: Option<&str>) -> Result<(State, Book), Failur
     if let Some(name) = outline {
         outline_claim(&state, name)?;
     }
-    // The design book as the store's table keeps it; the view of another
-    // outline, computed for the request.
-    let kept = store::book(conn)?;
-    let book = match outline {
-        Some(name) if kept.outline.as_ref().is_none_or(|head| head.name != name) => {
-            crate::view::book(&state, outline)
-        }
-        _ => kept,
-    };
+    // The judge's book: the design book as the store's table keeps it, or
+    // the view of another outline, computed for the request
+    // (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+    let book = crate::view::book_of(conn, outline)?.ok_or_else(|| {
+        Failure::not_run(format!(
+            "the tables hold no outline {}",
+            outline.unwrap_or_default()
+        ))
+    })?;
     Ok((state, book))
 }
 
