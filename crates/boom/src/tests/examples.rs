@@ -1849,8 +1849,40 @@ fn pages(place: &Place) -> &'static str {
 /// page a paragraph of each kind, a diagram, an image, a claim after its
 /// paragraph and a claim that no paragraph names. The replay alone would
 /// not find a table that no example fills.
+/// The signed part of an example's event, as JSON.
+fn signed_of(event: &Value) -> Value {
+    serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}")).unwrap_or_default()
+}
+
+/// The kind of each claim that an example's events propose, by its name.
+fn kinds_of(examples: &[(String, Value)]) -> std::collections::BTreeMap<String, String> {
+    examples
+        .iter()
+        .flat_map(|(_, example)| example["events"].as_array().into_iter().flatten())
+        .map(signed_of)
+        .filter(|signed| signed["act"] == "proposed")
+        .filter_map(|signed| {
+            Some((
+                signed["claim"]["name"].as_str()?.to_owned(),
+                signed["claim"]["kind"].as_str()?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
+/// Whether `signed`, the signed part of a note, is on a claim that is not
+/// a narrative, by the kinds of `kinds`.
+fn on_another_kind(kinds: &std::collections::BTreeMap<String, String>, signed: &Value) -> bool {
+    signed["act"] == "noted"
+        && signed["name"]
+            .as_str()
+            .and_then(|name| kinds.get(name))
+            .is_some_and(|kind| kind != "narrative")
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
+    let kinds_of_claims = kinds_of(examples);
     let mut events = BTreeSet::new();
     let mut rule_sets = BTreeSet::new();
     let mut tables = BTreeSet::new();
@@ -1866,13 +1898,26 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut unnamed = false;
     let mut sent_back = false;
     let mut dropped = false;
+    let mut noted_on_another_kind = false;
+    let mut noted_on_a_statement = false;
+    let mut noted_on_selected_words = false;
+    let mut answered_by_another_kind = false;
     for (_, example) in examples {
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
-            let signed: Value =
-                serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
-                    .unwrap_or_default();
+            let signed = signed_of(event);
             rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+            if signed["act"] == "noted" {
+                noted_on_another_kind |= on_another_kind(&kinds_of_claims, &signed);
+                noted_on_a_statement |= signed["paragraph"] == 0;
+                noted_on_selected_words |= signed["selected"].is_object();
+            }
+            if signed["act"] == "proposed" {
+                answered_by_another_kind |= signed["claim"]["kind"] != "narrative"
+                    && signed["claim"]["answers"]
+                        .as_array()
+                        .is_some_and(|answers| !answers.is_empty());
+            }
             if signed["act"] == "rejected" {
                 sent_back |= signed["round"] == "send_back"
                     && signed["notes"]
@@ -1957,6 +2002,16 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     for (held, words) in [
         (sent_back, "a send back that names a note"),
         (dropped, "a drop"),
+        (
+            noted_on_another_kind,
+            "a note on a claim that is not a narrative",
+        ),
+        (noted_on_a_statement, "a note on a statement"),
+        (noted_on_selected_words, "a note that holds selected words"),
+        (
+            answered_by_another_kind,
+            "a version of a claim that is not a narrative that answers a note",
+        ),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -1982,13 +2037,16 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 4, an entry
-/// that counts for nothing, a row of each table, a batch of each
-/// shape, with a refused batch, a closed batch of each shape, with a
-/// batch that an accept closed and a batch that a reject closed, a send
-/// back that names a note and a drop, and pages with a paragraph of each
-/// of the eight kinds, a diagram, an image, a claim after its paragraph
-/// and a claim that no paragraph names.
+/// Together, the examples hold each of the ten events, an entry of each
+/// rule set from 0 to 5, an entry that counts for nothing, a row of each
+/// table, a batch of each shape, with a refused batch, a closed batch of
+/// each shape, with a batch that an accept closed and a batch that a
+/// reject closed, a send back that names a note and a drop; a note on a
+/// claim that is not a narrative, a note on a statement, a note that
+/// holds selected words, and a version of a claim that is not a narrative
+/// that answers a note; and pages with a paragraph of each of the eight
+/// kinds, a diagram, an image, a claim after its paragraph and a claim
+/// that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
     let missing = not_held(&examples());
@@ -2060,4 +2118,44 @@ fn a_round_that_no_example_sends_back() {
         }
     }
     assert_eq!(not_held(&examples), ["a send back that names a note"]);
+}
+
+/// With each note on a claim that is not a narrative taken out of every
+/// example's events, the check of what the examples hold names a note on
+/// a claim that is not a narrative.
+#[test]
+fn a_note_on_a_claim_that_no_example_writes() {
+    let mut examples = examples();
+    let kinds = kinds_of(&examples);
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| !on_another_kind(&kinds, &signed_of(event)));
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a note on a claim that is not a narrative".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each note that holds selected words taken out of every example's
+/// events, the check of what the examples hold names a note that holds
+/// selected words.
+#[test]
+fn selected_words_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                let signed = signed_of(event);
+                !(signed["act"] == "noted" && signed["selected"].is_object())
+            });
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a note that holds selected words".to_owned()),
+        "{missing:?}"
+    );
 }
