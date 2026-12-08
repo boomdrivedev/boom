@@ -138,8 +138,11 @@ claims that hold.
   its provenance. Only a person accepts or rejects, and signs the entry
   with a security key the store registers to them, the person present
   (record 0006). `ssh-keygen -Y verify` checks that signature with no
-  boom. A person rejects several versions with one reason and one
-  touch of the key.
+  boom. From rule set 7 a person also signs with a passkey. The store
+  registers its key as a security key, and its signature has OpenSSH's
+  form `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, which boom's judge
+  verifies as `ssh-keygen -Y verify` does. A person rejects several
+  versions with one reason and one touch of the key.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
