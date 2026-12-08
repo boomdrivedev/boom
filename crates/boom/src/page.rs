@@ -1887,10 +1887,11 @@ impl Server {
                         return Err(Failure::refused(format!("Boom refuses this accept: {why}")));
                     }
                     let head = [(batch.head.name.as_str(), batch.head.version.as_str())];
-                    let (targets, causes): (&[(&str, &str)], &[(&str, &str)]) = match batch.shape {
-                        crate::batch::Shape::Revision => (&[], &head),
+                    let none: &[(&str, &str)] = &[];
+                    let (targets, causes) = match batch.shape {
+                        crate::batch::Shape::Revision => (none, &head[..]),
                         crate::batch::Shape::Narrative | crate::batch::Shape::Ruling => {
-                            (&head, &[])
+                            (&head[..], none)
                         }
                     };
                     let taken =
