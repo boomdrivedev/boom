@@ -4,7 +4,9 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-pub use boom_judge::sign::{check_key_type, key_line, signing_key, verify, NAMESPACE, TYPES};
+pub use boom_judge::sign::{
+    check_key_type, form, key_line, signing_key, verify, Form, NAMESPACE, TYPES,
+};
 use ssh_key::PublicKey;
 
 use crate::Failure;
