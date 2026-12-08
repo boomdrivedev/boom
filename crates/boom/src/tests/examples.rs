@@ -1,11 +1,12 @@
 //! The example ledgers that boom publishes in `examples/` for each reader
 //! of its store: each one a ledger's events in the order
 //! of its log, the rows of each table after them, the batches that
-//! wait on a person, the batches that each accept or reject closed and
-//! the page of each version of a narrative.
+//! wait on a person, the batches that each accept or reject closed,
+//! the page of each version of a narrative, the notes of its person not
+//! yet sent and its sends.
 //! Each example's events are brought into a new store as
-//! the sync brings another copy's events, and the rows, batches and pages
-//! that boom makes of them are compared with the example's
+//! the sync brings another copy's events, and the rows, batches, pages,
+//! notes and sends that boom makes of them are compared with the example's
 //! (boom-publishes-example-ledgers-that-its-tests-replay).
 //!
 //! The writer, [`write_examples`], runs only by hand, where a person or an
@@ -66,8 +67,9 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// table's name, each row an object of its columns; the batches that
 /// wait on a person, each judged as the accept of the example's
 /// `accepter`, in the JSON of `boom accept --waiting --json` with no
-/// command; the batches that each accept or reject closed; and the page
-/// of each version of a narrative.
+/// command; the batches that each accept or reject closed; the page of
+/// each version of a narrative; the notes of the `accepter` not yet sent;
+/// and the sends after entry 0.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -79,6 +81,11 @@ pub struct Made {
     /// The judge's page of each version of a narrative, by the entry that
     /// proposed it, with the image address [`ADDRESS`].
     pub pages: Vec<Value>,
+    /// The notes of the example's `accepter` not yet sent, in the order
+    /// written.
+    pub unsent: Vec<Value>,
+    /// Each counted send after entry 0, the oldest first.
+    pub sends: Vec<Value>,
 }
 
 /// The image address of an example's pages: each image of a page is
@@ -132,8 +139,8 @@ fn narrative_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
 
 /// Each table's rows that `db` holds, as objects of their columns, the
 /// batches that wait, judged as `accepter`'s accept, the batches that
-/// each accept or reject closed, and the page of each version of a
-/// narrative.
+/// each accept or reject closed, the page of each version of a
+/// narrative, `accepter`'s notes not yet sent and the sends after entry 0.
 fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
     let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
@@ -169,11 +176,17 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
                 .expect("a page is JSON")
         })
         .collect();
+    let unsent = serde_json::from_str(&boom_judge::host::unsent(accepter, db).unwrap())
+        .expect("the notes not yet sent are a JSON array");
+    let sends = serde_json::from_str(&boom_judge::host::sends(0, db).unwrap())
+        .expect("the sends are a JSON array");
     Made {
         tables,
         waiting,
         closed,
         pages,
+        unsent,
+        sends,
     }
 }
 
@@ -247,9 +260,9 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
 }
 
 /// The first place where the example `name` differs from what boom makes
-/// of its events, naming the example, the table, `waiting`, `closed` or
-/// `pages`, and the first row, batch or page that differs; none where
-/// they are the same, as JSON values.
+/// of its events, naming the example, the table, `waiting`, `closed`,
+/// `pages`, `unsent` or `sends`, and the first row, batch, page, note or
+/// send that differs; none where they are the same, as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -282,8 +295,16 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
         return Some(format!("the example {name}, closed: {found}"));
     }
     let written = example["pages"].as_array().cloned().unwrap_or_default();
-    first_differing(&written, &made.pages, "page")
-        .map(|found| format!("the example {name}, pages: {found}"))
+    if let Some(found) = first_differing(&written, &made.pages, "page") {
+        return Some(format!("the example {name}, pages: {found}"));
+    }
+    let written = example["unsent"].as_array().cloned().unwrap_or_default();
+    if let Some(found) = first_differing(&written, &made.unsent, "note") {
+        return Some(format!("the example {name}, unsent: {found}"));
+    }
+    let written = example["sends"].as_array().cloned().unwrap_or_default();
+    first_differing(&written, &made.sends, "send")
+        .map(|found| format!("the example {name}, sends: {found}"))
 }
 
 /// The first row at which `written` and `made` differ, in words.
@@ -322,7 +343,9 @@ fn first_differing(written: &[Value], made: &[Value], what: &str) -> Option<Stri
 }
 
 /// The rows of each of the store's tables, after each example's events are
-/// brought into a new store as the sync brings them, are the example's rows of that table.
+/// brought into a new store as the sync brings them, are the example's rows of that table,
+/// and the native judge's notes not yet sent of the example's `accepter`
+/// and its sends after entry 0 are the example's `unsent` and `sends`.
 #[test]
 fn an_example_replayed() {
     let examples = examples();
@@ -336,6 +359,8 @@ fn an_example_replayed() {
             waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
             closed: example["closed"].as_array().cloned().unwrap_or_default(),
             pages: example["pages"].as_array().cloned().unwrap_or_default(),
+            unsent: made.unsent,
+            sends: made.sends,
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -402,7 +427,8 @@ fn the_pages_of_an_example_replayed() {
 
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
-/// batches that wait, its closed batches and its pages.
+/// batches that wait, its closed batches, its pages, its notes not yet
+/// sent and its sends.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -455,7 +481,7 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(7))?;
+        let mut map = serializer.serialize_map(Some(9))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
@@ -463,6 +489,8 @@ impl Serialize for File<'_> {
         map.serialize_entry("waiting", &self.made.waiting)?;
         map.serialize_entry("closed", &self.made.closed)?;
         map.serialize_entry("pages", &self.made.pages)?;
+        map.serialize_entry("unsent", &self.made.unsent)?;
+        map.serialize_entry("sends", &self.made.sends)?;
         map.end()
     }
 }
@@ -497,7 +525,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, and a registration of rule set 4.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, and a proposal of rule set 5.",
         run: older_forms,
     },
     Scenario {
@@ -514,6 +542,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "rounds",
         description: "A person's rounds: two notes on a narrative sent back, its next version that answers both accepted, a ruling dropped with no reason, and a ruling sent back with a reason and no note.",
         run: rounds,
+    },
+    Scenario {
+        name: "sends",
+        description: "A person's notes sent in one act with no key: a note on the statement of an accepted invariant with the words selected in it and a note on a paragraph of an accepted narrative, sent together, and a note on an accepted decision, which stays not yet sent.",
+        run: sends,
     },
     Scenario {
         name: "pages",
@@ -1612,7 +1645,70 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // An agent's proposal under rule set 5, the rule set before a person
+    // sends.
+    place.append_by_hand(
+        &old_proposal(
+            "prices-are-shown-in-their-currency",
+            "A price is shown in its currency.",
+            &[],
+            5,
+        ),
+        None,
+    );
     "ada"
+}
+
+/// The example `sends`: chuck accepts an agent's invariant and an agent's
+/// narrative, writes a note on the invariant's statement with selected
+/// words and a note on a paragraph of the narrative, and sends both with
+/// `boom send`; then writes a note on an accepted decision, which stays
+/// not yet sent
+/// (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+fn sends(place: &Place) -> &'static str {
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(
+        "status-read-from-events",
+        "A record never holds its status.",
+    );
+    place.accepted("status-read-from-events", &status, &chuck);
+    let story = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &[
+            "--origin",
+            "elaboration:boom/notes-reach-the-work",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("boom-end-to-end", &story, &chuck);
+    ran(
+        place,
+        &[
+            "note",
+            &format!("status-read-from-events@{status}"),
+            "--paragraph",
+            "0",
+            "--selected",
+            "its status",
+            "Say which record.",
+            "--key",
+            &chuck,
+        ],
+    );
+    place.noted(&format!("boom-end-to-end@{story}"), 2, "Name the claim.");
+    let sent = ran(place, &["send"]);
+    assert_eq!(sent["notes"].as_array().map(Vec::len), Some(2), "{sent}");
+    let cents = place.proposed_decision("amounts-in-cents", "Amounts are kept in cents.");
+    place.accepted("amounts-in-cents", &cents, &chuck);
+    place.noted(
+        &format!("amounts-in-cents@{cents}"),
+        0,
+        "Say which amounts.",
+    );
+    "chuck"
 }
 
 /// The example `rounds`: ada ends her rounds. She writes two notes on the
