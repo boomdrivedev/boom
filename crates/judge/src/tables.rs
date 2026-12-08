@@ -1111,9 +1111,20 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
         load_claims(db, &mut state, "WHERE kind = 'outline'", &[])?;
     }
     // The notes on each claim named, of any kind, and each note an
-    // answer names.
+    // answer names. A claim's notes are read with the versions they are
+    // on, so that LiveStore's cache of reads drops this read at the next
+    // write of a version, as it drops the claim's other reads. A read of
+    // the notes alone stays in that cache until a note is written: one
+    // for each claim named, which each later write runs through, and a
+    // log of many claims then takes a time that grows as its square.
     for name in &scope.names {
-        load_notes(db, &mut state, "WHERE claim = ?", &binds![name])?;
+        load_notes(
+            db,
+            &mut state,
+            "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
+             notes.claim AND versions.version = notes.version)",
+            &binds![name],
+        )?;
     }
     for note in &scope.notes {
         load_notes(db, &mut state, "WHERE name = ?", &binds![note])?;
