@@ -252,6 +252,10 @@ pub fn write_note(
 
 // The HTML
 
+/// Why the page writes no act where Boom's settings name no key.
+const NO_ACT_KEY: &str =
+    "Boom's settings name the key that signs an act: set key in them to the person's security key";
+
 /// Why the page gives no form where Boom's settings name no key.
 const NO_KEY: &str =
     "Boom's settings name the key that signs a note: set key in them to the person's security key";
@@ -1739,6 +1743,12 @@ impl Server {
                 };
                 self.read(|conn, context| narrative_page(conn, name, version, context))
             }
+            ("POST", None) if rest == waiting::ACT => {
+                if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
+                    return Reply::words(403, "An act is sent from this page alone.");
+                }
+                self.act(body, keys)
+            }
             ("POST", Some(target)) => {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
                     return Reply::words(403, "A note is sent from this page alone.");
@@ -1811,6 +1821,99 @@ impl Server {
             Ok(html) => Reply::page(html),
             Err(Failure::Refused(why)) => Reply::words(404, &why),
             Err(Failure::NotRun(why)) => Reply::words(500, &why),
+        }
+    }
+
+    /// The act that ends the round on a batch that waits, which the form
+    /// of the batch sends: its accept, through what `boom accept` runs, or
+    /// a send back or a drop of each proposed version of the batch, through
+    /// what `boom reject` runs, each signed by the key of Boom's settings
+    /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
+    fn act(&self, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
+        let key = match settings::key(&self.env) {
+            Ok(Some(key)) => key,
+            Ok(None) => return Reply::words(403, NO_ACT_KEY),
+            Err(Failure::Refused(why) | Failure::NotRun(why)) => return Reply::words(403, &why),
+        };
+        let fields = form(&String::from_utf8_lossy(body));
+        let field = |wanted: &str| {
+            fields
+                .iter()
+                .find(|(name, _)| name == wanted)
+                .map(|(_, value)| value.as_str())
+        };
+        let Some(wanted) = field("batch") else {
+            return Reply::words(400, "An act names its batch, <shape>-<name>.");
+        };
+        let ending = match field("act") {
+            Some("accept") => None,
+            Some("send-back") => Some(crate::cli::Ending::SendBack),
+            Some("drop") => Some(crate::cli::Ending::Drop),
+            _ => return Reply::words(400, "An act is accept, send-back or drop."),
+        };
+        let reason = field("reason")
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+            .trim()
+            .to_owned();
+        let done = Store::open(&self.path).and_then(|mut store| {
+            let found = store.read(|conn| {
+                let context = self.now(conn)?;
+                let waiting = crate::batch::waiting(conn, context.signing.person())?;
+                Ok(waiting
+                    .batches
+                    .into_iter()
+                    .find(|batch| waiting::anchor(batch) == wanted))
+            })?;
+            let Some(batch) = found else {
+                return Err(Failure::refused(format!(
+                    "the batch {wanted} waits no more"
+                )));
+            };
+            match ending {
+                None => {
+                    if let Some(why) = &batch.refusal {
+                        return Err(Failure::refused(format!("Boom refuses this accept: {why}")));
+                    }
+                    let head = [(batch.head.name.as_str(), batch.head.version.as_str())];
+                    let (targets, causes): (&[(&str, &str)], &[(&str, &str)]) = match batch.shape {
+                        crate::batch::Shape::Revision => (&[], &head),
+                        crate::batch::Shape::Narrative | crate::batch::Shape::Ruling => {
+                            (&head, &[])
+                        }
+                    };
+                    let taken =
+                        store.read(|conn| crate::cli::accept_takes(conn, targets, causes))?;
+                    crate::cli::accept_versions(&mut store, &taken, &key, keys, &self.env)
+                        .map(|_| ())
+                }
+                Some(ending) => {
+                    let signer = keys.signer(&key)?;
+                    crate::cli::reject_versions(
+                        &mut store,
+                        signer.as_ref(),
+                        &key,
+                        &waiting::proposed(&batch),
+                        ending,
+                        reason,
+                        self.env.clock.now(),
+                    )
+                    .map(|_| ())
+                }
+            }
+        });
+        match done {
+            Ok(()) => Reply {
+                status: 303,
+                location: Some(format!("{}/waiting", self.context.base)),
+                ..Reply::page(String::new())
+            },
+            Err(Failure::Refused(why)) => {
+                Reply::words(400, &format!("The act was not written: {why}"))
+            }
+            Err(Failure::NotRun(why)) => {
+                Reply::words(500, &format!("The act was not written: {why}"))
+            }
         }
     }
 

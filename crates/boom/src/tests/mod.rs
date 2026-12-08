@@ -36,6 +36,7 @@ mod mcp;
 mod narratives;
 mod notes;
 mod page;
+mod page_acts;
 mod persons;
 mod plan_words;
 mod query;

@@ -1,0 +1,281 @@
+//! The acts that end a person's round on `boom page`: under each batch
+//! that waits, Accept, Send back with its open notes and Drop, which the
+//! page signs with the key of Boom's settings, or their commands where
+//! the settings name no key
+//! (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
+
+use super::page::{served, Response, Served};
+use super::support;
+
+use serde_json::Value;
+use support::{Place, NARRATIVE};
+
+const NAME: &str = "boom-end-to-end";
+const TITLE: &str = "Boom, end to end";
+const STATUS: &str = "status-read-from-events";
+const MONEY: &str = "money-has-currency";
+const CAUSE: &str = "names-no-plan";
+const DRIVE: &str = "Say what a drive is.";
+
+fn version(answer: &Value) -> String {
+    answer["version"].as_str().unwrap().to_owned()
+}
+
+/// A store whose one person is chuck, with `status-read-from-events`
+/// proposed and the narrative proposed including it, and chuck's notes
+/// on its paragraphs 2 and 3: giving chuck's key, the claim's version
+/// and the narrative's.
+fn narrative_with_two_notes(place: &Place) -> (String, String, String) {
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS]));
+    let target = format!("{NAME}@{story}");
+    place.noted(&target, 2, "Name the claim.");
+    place.noted(&target, 3, DRIVE);
+    (chuck, status, story)
+}
+
+/// The part of `html` of the batch whose anchor is `anchor`.
+fn batch(html: &str, anchor: &str) -> String {
+    let start = html
+        .find(&format!("id=\"{anchor}\""))
+        .unwrap_or_else(|| panic!("no batch {anchor}: {html}"));
+    let rest = &html[start..];
+    rest[..rest.find("</section>").unwrap()].to_owned()
+}
+
+impl Served {
+    /// The act `body` sent from the page's own form.
+    fn act(&self, body: &str) -> Response {
+        let origin = format!("http://{}", self.host());
+        self.act_from(&origin, body)
+    }
+
+    /// The act `body` sent with the header `Origin: origin`.
+    fn act_from(&self, origin: &str, body: &str) -> Response {
+        self.send(
+            "POST",
+            &format!("/{}/waiting/act", self.token),
+            &[("Host", &self.host()), ("Origin", origin)],
+            body,
+        )
+    }
+}
+
+/// The signed part of the log's last entry, which counts, read as JSON.
+fn last_signed(place: &Place) -> Value {
+    let log = place.log();
+    let last = log.last().unwrap();
+    assert_eq!(last["counted"], true, "{last}");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    serde_json::from_str(last["signed"].as_str().unwrap()).unwrap()
+}
+
+#[test]
+fn three_acts_under_a_narrative_batch() {
+    let place = Place::new();
+    let (chuck, _, _) = narrative_with_two_notes(&place);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let html = page.at("waiting").body;
+    let ours = batch(&html, &format!("narrative-{NAME}"));
+    assert!(
+        ours.contains(&format!(
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\">",
+            page.token
+        )),
+        "{ours}"
+    );
+    assert!(
+        ours.contains(&format!(
+            "<input type=\"hidden\" name=\"batch\" value=\"narrative-{NAME}\">"
+        )),
+        "{ours}"
+    );
+    assert!(ours.contains("<textarea name=\"reason\">"), "{ours}");
+    for button in [
+        "<button name=\"act\" value=\"accept\">Accept</button>",
+        "<button name=\"act\" value=\"send-back\">Send back, 2 open notes</button>",
+        "<button name=\"act\" value=\"drop\">Drop</button>",
+    ] {
+        assert!(ours.contains(button), "{button}: {ours}");
+    }
+    assert!(!html.contains("<script"), "{html}");
+}
+
+#[test]
+fn a_batch_that_the_judge_refuses() {
+    let place = Place::new();
+    let (chuck, status, _) = narrative_with_two_notes(&place);
+    place.json(&[
+        "reject",
+        &format!("{STATUS}@{status}"),
+        "--reason",
+        "Not yet.",
+        "--key",
+        &chuck,
+    ]);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let ours = batch(&page.at("waiting").body, &format!("narrative-{NAME}"));
+    assert!(ours.contains("value=\"send-back\""), "{ours}");
+    assert!(ours.contains("value=\"drop\""), "{ours}");
+    assert!(!ours.contains("value=\"accept\""), "{ours}");
+}
+
+#[test]
+fn send_back_from_the_page() {
+    let place = Place::new();
+    let (chuck, status, story) = narrative_with_two_notes(&place);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let response = page.act(&format!("batch=narrative-{NAME}&act=send-back&reason="));
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/waiting", page.token).as_str())
+    );
+    let signed = last_signed(&place);
+    assert_eq!(signed["act"], "rejected");
+    assert_eq!(signed["round"], "send_back");
+    assert_eq!(
+        signed["versions"],
+        serde_json::json!([
+            {"name": NAME, "version": story},
+            {"name": STATUS, "version": status},
+        ])
+    );
+    assert_eq!(signed["notes"].as_array().unwrap().len(), 2, "{signed}");
+    let html = page.at("waiting").body;
+    assert!(
+        !html.contains(&format!("id=\"narrative-{NAME}\"")),
+        "{html}"
+    );
+}
+
+#[test]
+fn accept_from_the_page() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let response = page.act(&format!("batch=ruling-{MONEY}&act=accept&reason="));
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/waiting", page.token).as_str())
+    );
+    let signed = last_signed(&place);
+    assert_eq!(signed["act"], "accepted");
+    assert_eq!(signed["name"], MONEY);
+    assert_eq!(signed["version"], money.as_str());
+}
+
+#[test]
+fn drop_from_the_page() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &money, &chuck);
+    let cause = place.proposed(CAUSE, "A claim names no plan.");
+    let next = version(&place.json(&[
+        "propose",
+        "invariant",
+        MONEY,
+        "Each amount names its currency.",
+        "--amends",
+        &money,
+        "--cause",
+        CAUSE,
+        "--provenance",
+        "run-2",
+    ]));
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let response = page.act(&format!("batch=revision-{CAUSE}&act=drop&reason=Not+now."));
+    assert_eq!(response.status, 303, "{}", response.body);
+    let signed = last_signed(&place);
+    assert_eq!(signed["act"], "rejected");
+    assert_eq!(signed["round"], "drop");
+    assert_eq!(signed["reason"], "Not now.");
+    assert_eq!(signed.get("notes"), None);
+    let mut versions: Vec<String> = signed["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|named| {
+            format!(
+                "{}@{}",
+                named["name"].as_str().unwrap(),
+                named["version"].as_str().unwrap()
+            )
+        })
+        .collect();
+    versions.sort();
+    let mut expected = vec![format!("{CAUSE}@{cause}"), format!("{MONEY}@{next}")];
+    expected.sort();
+    assert_eq!(versions, expected);
+}
+
+#[test]
+fn a_batch_that_waits_no_more() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    place.accepted(MONEY, &money, &chuck);
+    let before = place.log();
+    let response = page.act(&format!("batch=ruling-{MONEY}&act=accept&reason="));
+    assert_eq!(response.status, 400, "{}", response.body);
+    assert!(
+        response
+            .body
+            .contains(&format!("the batch ruling-{MONEY} waits no more")),
+        "{}",
+        response.body
+    );
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn an_act_from_another_site() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.proposed(MONEY, "Every amount names its currency.");
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let before = place.log();
+    let response = page.act_from(
+        "https://example.com",
+        &format!("batch=ruling-{MONEY}&act=accept&reason="),
+    );
+    assert_eq!(response.status, 403, "{}", response.body);
+    assert!(
+        response
+            .body
+            .contains("An act is sent from this page alone."),
+        "{}",
+        response.body
+    );
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn no_key_in_the_settings() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let page = served(&place, &[]);
+    let ours = batch(&page.at("waiting").body, &format!("ruling-{MONEY}"));
+    assert!(!ours.contains("<form class=\"round\""), "{ours}");
+    for act in ["--send-back", "--drop"] {
+        assert!(
+            ours.contains(&format!(
+                "<pre class=\"command\">boom reject {MONEY}@{money} {act} --key &lt;key&gt;</pre>"
+            )),
+            "{act}: {ours}"
+        );
+    }
+}

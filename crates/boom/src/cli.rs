@@ -2917,7 +2917,7 @@ fn accept(
 /// version that names it
 /// (the-accept-of-a-narrative-accepts-the-claims-it-includes). A closed
 /// include or cause refuses it.
-fn accept_takes(
+pub(crate) fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
@@ -3016,7 +3016,7 @@ fn accept_takes(
 /// time once Boom has told the person what it takes. A version this
 /// person accepted already is left out of it. Gives each version as the
 /// answer lists it, and its words.
-fn accept_versions(
+pub(crate) fn accept_versions(
     store: &mut Store,
     versions: &[(String, String)],
     key: &Key,

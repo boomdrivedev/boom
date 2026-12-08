@@ -3,18 +3,28 @@
 //! read and its one command. Each command is the one the person runs:
 //! with no `--key` where Boom's settings hold their key. The person
 //! picks batches with a form that sends `GET` to the view, and the view
-//! gives the one command for those it picks. It is computed from the
-//! views at the log's last entry, for each request
-//! (`views-computed-from-the-ledger`).
+//! gives the one command for those it picks. Under each batch, the person
+//! ends its round: where Boom's settings hold their key, with a form of
+//! Accept, Send back and Drop that the page signs, and otherwise with
+//! the commands of a send back and a drop
+//! (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
+//! It is computed from the views at the log's last entry, for each
+//! request (`views-computed-from-the-ledger`).
 
 use crate::db::Db;
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::{actor_words, escape, shell, Context, Shell, WAITING};
 use crate::batch::{self, Batch, Named, Shape};
+use crate::judge::State;
 use crate::settings::Signing;
-use crate::store;
+use crate::store::{self, Scope};
 use crate::Failure;
+
+/// The path, under the token, that the form of a batch's acts sends
+/// `POST` to.
+pub const ACT: &str = "waiting/act";
 
 /// The form the person picks batches with: its `id`, which each box
 /// names.
@@ -22,7 +32,7 @@ const PICK: &str = "pick";
 
 /// The words of a batch's head, as its anchor on the page and its value
 /// in the form.
-fn anchor(batch: &Batch) -> String {
+pub fn anchor(batch: &Batch) -> String {
     format!("{}-{}", batch.shape.as_str(), batch.head.name)
 }
 
@@ -82,12 +92,81 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
     Ok(html)
 }
 
-/// One batch on the page, its box checked where `picked`.
+/// The proposed versions that a batch takes, as an act names them.
+pub fn proposed(batch: &Batch) -> Vec<crate::entry::Named> {
+    batch
+        .takes
+        .versions
+        .iter()
+        .map(|named| crate::entry::Named {
+            name: named.name.clone(),
+            version: named.version.clone(),
+        })
+        .collect()
+}
+
+/// The state that counts the open notes of `batches`: each claim that
+/// they take, with its notes.
+pub fn noted<'a>(
+    conn: &dyn Db,
+    batches: impl IntoIterator<Item = &'a Batch>,
+) -> Result<State, Failure> {
+    let names: BTreeSet<String> = batches
+        .into_iter()
+        .flat_map(|batch| &batch.takes.versions)
+        .map(|named| named.name.clone())
+        .collect();
+    store::load_state_for(conn, &Scope::names(names))
+}
+
+/// The acts that end the round on `batch`: where `context` signs with
+/// the key of Boom's settings, a form that sends `POST` to the page with
+/// Accept, where Boom takes the batch, Send back with the count of the
+/// notes that it leaves open, read from `state`, and Drop; otherwise the
+/// commands of a send back and a drop, each naming each proposed version
+/// of the batch
+/// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
+pub fn acts_html(batch: &Batch, context: &Context, state: &State) -> String {
+    let versions = proposed(batch);
+    match &context.signing {
+        Signing::Settings { .. } => {
+            let open = state.left_open(&versions).len();
+            let accept = if batch.refused() {
+                ""
+            } else {
+                "<button name=\"act\" value=\"accept\">Accept</button>\n"
+            };
+            format!(
+                "<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\"></textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n</form>\n",
+                base = context.base,
+                batch = escape(&anchor(batch)),
+                notes = if open == 1 { "note" } else { "notes" },
+            )
+        }
+        Signing::Given => {
+            let targets = versions
+                .iter()
+                .map(|named| format!("{}@{}", named.name, named.version))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let key = context.signing.key_words();
+            format!(
+                "<p class=\"cmdl\">To send it back with its open notes, or to drop it:</p>\n<pre class=\"command\">{}</pre>\n<pre class=\"command\">{}</pre>\n",
+                escape(&format!("boom reject {targets} --send-back{key}")),
+                escape(&format!("boom reject {targets} --drop{key}")),
+            )
+        }
+    }
+}
+
+/// One batch on the page, its box checked where `picked`, with the acts
+/// that end its round, its open notes read from `state`.
 fn batch_html(
     conn: &dyn Db,
     batch: &Batch,
     context: &Context,
     picked: bool,
+    state: &State,
 ) -> Result<String, Failure> {
     let base = &context.base;
     let shape = batch.shape.as_str();
@@ -143,6 +222,7 @@ fn batch_html(
             );
         }
     }
+    html.push_str(&acts_html(batch, context, state));
     html.push_str("</section>\n");
     Ok(html)
 }
@@ -268,9 +348,10 @@ pub fn waiting_page(
             main,
             "<form id=\"{PICK}\" class=\"pick\" method=\"get\" action=\"{base}/waiting#picked\"><p>Pick the batches to accept below, then <button type=\"submit\">Give one command for the batches I pick</button></p></form>"
         );
+        let state = noted(conn, batches)?;
         for batch in batches {
             let picked = picked.iter().any(|one| std::ptr::eq(*one, batch));
-            main.push_str(&batch_html(conn, batch, context, picked)?);
+            main.push_str(&batch_html(conn, batch, context, picked, &state)?);
         }
         let _ = writeln!(
             main,

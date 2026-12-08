@@ -553,23 +553,23 @@ fn the_book_page_and_the_page_of_a_search() {
 // answer, as `boom page` gives it each request it reads from its port.
 
 /// The port that a served page's host names; nothing binds it.
-const PORT: u16 = 8123;
+pub(super) const PORT: u16 = 8123;
 
 /// The token of a served page.
-const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
+pub(super) const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 
 /// The server of `boom page <args>` on the place's store.
-struct Served {
+pub(super) struct Served {
     server: boom::page::Server,
     keys: support::SoftKeys,
     url: String,
     port: u16,
-    token: String,
+    pub(super) token: String,
 }
 
 /// The server of `boom page <args>` on the place's store: a narrative,
 /// `--view <outline>` and `--person <name>`, as `boom page` reads them.
-fn served(place: &Place, args: &[&str]) -> Served {
+pub(super) fn served(place: &Place, args: &[&str]) -> Served {
     let mut options = boom::page::Options {
         target: None,
         view: None,
@@ -600,15 +600,15 @@ fn served(place: &Place, args: &[&str]) -> Served {
 
 /// A response: its status, its headers and its body, as text and as
 /// bytes.
-struct Response {
-    status: u16,
+pub(super) struct Response {
+    pub(super) status: u16,
     headers: Vec<(String, String)>,
-    body: String,
+    pub(super) body: String,
     bytes: Vec<u8>,
 }
 
 impl Response {
-    fn header(&self, name: &str) -> Option<&str> {
+    pub(super) fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(field, _)| field.eq_ignore_ascii_case(name))
@@ -617,12 +617,18 @@ impl Response {
 }
 
 impl Served {
-    fn host(&self) -> String {
+    pub(super) fn host(&self) -> String {
         format!("127.0.0.1:{}", self.port)
     }
 
     /// The answer to `method path` with `headers` and `body`.
-    fn send(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Response {
+    pub(super) fn send(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> Response {
         let headers: Vec<(String, String)> = headers
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
@@ -647,7 +653,7 @@ impl Served {
         self.send("GET", path, &[("Host", &self.host())], "")
     }
 
-    fn page(&self, target: &str) -> Response {
+    pub(super) fn page(&self, target: &str) -> Response {
         self.get(&format!("/{}/n/{target}", self.token))
     }
 
@@ -1505,7 +1511,7 @@ const BINDS: &str = "only-an-accepted-version-binds-work";
 
 impl Served {
     /// The view or page at `path` under the token.
-    fn at(&self, path: &str) -> Response {
+    pub(super) fn at(&self, path: &str) -> Response {
         self.get(&format!("/{}/{path}", self.token))
     }
 
