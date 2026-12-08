@@ -648,12 +648,12 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, and a proposal of rule set 5.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, and a signed accept of rule set 6.",
         run: older_forms,
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, and another tool's entry that links an entry that the log does not hold.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, and an accept of rule set 6 that a person's registered passkey signs.",
         run: refused,
     },
     Scenario {
@@ -675,6 +675,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "pages",
         description: "A narrative whose body holds a paragraph of each kind, a diagram, raw HTML and an image beside it, which includes an invariant that two of its paragraphs name and one that no paragraph names.",
         run: pages,
+    },
+    Scenario {
+        name: "passkeys",
+        description: "A person registered with a passkey's key, who accepts a ruling with the passkey's signature.",
+        run: passkeys,
     }]
 }
 
@@ -1785,6 +1790,26 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         None,
     );
+    // ada's signed accept of rule set 6, the rule set before a passkey
+    // signs, of an agent's proposal of rule set 6.
+    let names = old_proposal(
+        "currencies-are-named-by-iso-code",
+        "A currency is named by its ISO 4217 code.",
+        &[],
+        6,
+    );
+    place.append_by_hand(&names, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted(
+                "currencies-are-named-by-iso-code",
+                &proposed_version(&names),
+            ),
+            6,
+        ),
+        Some(key),
+    );
     "ada"
 }
 
@@ -1914,9 +1939,11 @@ fn rounds(place: &Place) -> &'static str {
 fn refused(place: &Place) -> &'static str {
     use boom::entry::{Act, Actor, Entry, Event};
     let ada = place.made();
-    let bo = place.key("bo", 2);
+    // bo, registered with a passkey's key.
+    let passkey = place.registered_passkey(&ada, "bo", 3);
+    let bo = place.key("bo-security-key", 2);
     let money = place.proposed("money-has-currency", "Every amount names its currency.");
-    // An accept by bo, whose key the store does not register.
+    // An accept by bo, signed by a key that the store does not register.
     place.append_by_hand(
         &persons(
             "bo",
@@ -1974,7 +2001,29 @@ fn refused(place: &Place) -> &'static str {
         },
         None,
     );
+    // bo's accept of rule set 6, signed by bo's registered passkey with bo
+    // present: a passkey's signature comes with rule set 7.
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("money-has-currency", &money),
+            boom::judge::PASSKEYS - 1,
+        ),
+        Some(Path::new(&passkey)),
+    );
     "ada"
+}
+
+/// The example `passkeys`: ada makes the store and registers bo with a
+/// passkey's key, an agent proposes an invariant, and bo accepts it with
+/// the passkey's signature
+/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+fn passkeys(place: &Place) -> &'static str {
+    let ada = place.made();
+    let bo = place.registered_passkey(&ada, "bo", 2);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &money, &bo);
+    "bo"
 }
 
 /// The body of the example `pages`: a heading, a paragraph that names
