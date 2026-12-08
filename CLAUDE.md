@@ -56,8 +56,11 @@ package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
 `wasm`, stripped of its debug data, then wasm-opt.
 An agent proposes, a person accepts or rejects with a security key, and
-every answer is computed from the log: the views are the store's tables,
-which LiveStore's materializers make with boom's judge, the design book,
+from rule set 7 with a passkey too, whose key the store registers as a
+security key and whose signature, in OpenSSH's form
+`webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, boom's judge verifies as
+`ssh-keygen -Y verify` does; every answer is computed from the log:
+the views are the store's tables, which LiveStore's materializers make with boom's judge, the design book,
 the words of a search and what waits on a person among them. Each act
 that a person signs names `read_up_to`, the newest event that the store
 had fixed and the tree's head there, and `signers_last_act`, the act

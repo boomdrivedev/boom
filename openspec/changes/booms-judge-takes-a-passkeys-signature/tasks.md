@@ -26,4 +26,4 @@ specs is proved by the check that its task names, run as written.
 
 ## 4. The pages
 
-- [ ] 4.1 `README.md`, in "An agent proposes; a person accepts.", and `CLAUDE.md`, where it says that a person accepts or rejects with a security key, say in Plain that from rule set 7 a person also signs with a passkey, whose key the store registers as a security key, in OpenSSH's form `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, which boom's judge verifies as `ssh-keygen -Y verify` does. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass
+- [x] 4.1 `README.md`, in "An agent proposes; a person accepts.", and `CLAUDE.md`, where it says that a person accepts or rejects with a security key, say in Plain that from rule set 7 a person also signs with a passkey, whose key the store registers as a security key, in OpenSSH's form `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, which boom's judge verifies as `ssh-keygen -Y verify` does. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass
