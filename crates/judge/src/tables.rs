@@ -58,8 +58,8 @@ pub struct Scope {
     pub names: BTreeSet<String>,
     /// Whether every claim with an imported version is needed too.
     pub imported: bool,
-    /// The notes named, by their names, which an answer or a send back
-    /// names.
+    /// The notes named, by their names, which an answer, a send back or a
+    /// send names, each read with the claim that it is on.
     pub notes: BTreeSet<String>,
     /// Whether every outline is needed too, which the judge reads for the
     /// one design book of a store.
@@ -373,7 +373,12 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
 fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<(), Failure> {
     match &entry.act {
         // Their rows are written with the entry's act (write_act).
-        Act::Other { .. } | Act::Approved { .. } | Act::Recorded { .. } | Act::Sent { .. } => {}
+        Act::Other { .. } | Act::Approved { .. } | Act::Recorded { .. } => {}
+        Act::Sent { notes } => {
+            for name in notes {
+                write_note(writes, &state.notes[name]);
+            }
+        }
         Act::Registered { person, .. } => write_person(writes, &state.persons[person]),
         Act::Proposed { claim, .. } => {
             write_claim(writes, holding(state, &claim.name, &claim.version));
@@ -387,7 +392,18 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
                 }
             }
         }
-        Act::Rejected { versions, .. } | Act::Withdrawn { versions, .. } => {
+        Act::Rejected {
+            versions, round, ..
+        } => {
+            for named in versions {
+                write_claim(writes, holding(state, &named.name, &named.version));
+            }
+            // Each note that a send back names, sent with it.
+            for name in round.as_ref().map_or(&[][..], entry::Round::notes) {
+                write_note(writes, &state.notes[name]);
+            }
+        }
+        Act::Withdrawn { versions, .. } => {
             for named in versions {
                 write_claim(writes, holding(state, &named.name, &named.version));
             }
@@ -609,7 +625,8 @@ fn load_approvals(db: &dyn Db, state: &mut State) -> Result<(), Failure> {
 fn write_note(writes: &mut Writes, note: &judge::Note) {
     writes.exec(
         "INSERT OR REPLACE INTO notes (name, claim, version, paragraph, fingerprint, words, \
-         person, at, noted_in, selected, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         person, at, noted_in, selected, before, after, sent_in) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         binds![
             &note.name,
             &note.claim,
@@ -620,9 +637,16 @@ fn write_note(writes: &mut Writes, note: &judge::Note) {
             &note.person,
             note.at,
             note.noted_in,
-            note.selected.as_ref().map(|selected| selected.words.clone()),
-            note.selected.as_ref().map(|selected| selected.before.clone()),
-            note.selected.as_ref().map(|selected| selected.after.clone())
+            note.selected
+                .as_ref()
+                .map(|selected| selected.words.clone()),
+            note.selected
+                .as_ref()
+                .map(|selected| selected.before.clone()),
+            note.selected
+                .as_ref()
+                .map(|selected| selected.after.clone()),
+            note.sent_in
         ],
     );
 }
@@ -637,7 +661,7 @@ fn load_notes(
     let rows = db.rows(
         &format!(
             "SELECT name, claim, version, paragraph, fingerprint, words, person, at, noted_in, \
-             selected, before, after FROM notes {filter}"
+             selected, before, after, sent_in FROM notes {filter}"
         ),
         params,
     )?;
@@ -660,6 +684,7 @@ fn load_notes(
             person: row.get(6)?,
             at: row.get(7)?,
             noted_in: row.get(8)?,
+            sent_in: row.get(12)?,
         };
         state.notes.insert(note.name.clone(), note);
     }
@@ -1131,6 +1156,19 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     }
     for note in &scope.notes {
         load_notes(db, &mut state, "WHERE name = ?", &binds![note])?;
+        // The claim that the note is on, for the judge to read whether a
+        // round waits on its version and whether a version answers it.
+        let claim = state.notes.get(note).map(|note| note.claim.clone());
+        if let Some(claim) = claim.filter(|claim| state.named(claim).is_empty()) {
+            load_claims(db, &mut state, "WHERE name = ?", &binds![&claim])?;
+            load_notes(
+                db,
+                &mut state,
+                "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
+                 notes.claim AND versions.version = notes.version)",
+                &binds![&claim],
+            )?;
+        }
     }
     for act in &scope.acts {
         load_acts(db, &mut state, "AND act_hash = ?", &binds![act])?;

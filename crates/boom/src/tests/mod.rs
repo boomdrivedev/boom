@@ -34,6 +34,7 @@ mod links;
 mod log;
 mod mcp;
 mod narratives;
+mod note_sends;
 mod notes;
 mod page;
 mod page_acts;

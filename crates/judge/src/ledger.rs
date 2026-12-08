@@ -115,6 +115,9 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("selected").nullable())
             .column(text("before").nullable())
             .column(text("after").nullable())
+            // The entry of the first counted send or send back that named
+            // the note; null while it is not yet sent.
+            .column(int("sent_in").nullable())
             .index("notes_claim", &["claim"]),
         Table::new("acts")
             .column(int("seq").primary_key())
