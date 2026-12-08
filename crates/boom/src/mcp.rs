@@ -153,9 +153,10 @@ what stands; none accepts, rejects or registers. Only a person accepts \
 or rejects, in their own terminal, signing with their security key: \
 boom accept <name>@<version> --key <key>, or boom reject \
 <name>@<version> --reason <why> --key <key>. Only a person writes a note \
-on a paragraph of a narrative, on the page that boom page serves or with \
-boom note; a new version of the narrative answers each open note, with \
-propose and its answers.";
+on a paragraph of a version of any claim, its statement or a paragraph of \
+its body, on the page that boom page serves or with boom note; a new \
+version of the claim answers each open note, with propose and its \
+answers.";
 
 /// The tools that only read, as flume marks `status`.
 const READ_ONLY: &[&str] = &["show", "log", "lineage", "query", "search"];

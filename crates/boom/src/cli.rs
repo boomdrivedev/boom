@@ -239,9 +239,9 @@ enum Command {
         /// accepted.
         #[arg(long = "includes", value_name = "CLAIM")]
         includes: Vec<String>,
-        /// For a narrative, the answer of this version to an open note,
+        /// The answer of this version to an open note of its claim,
         /// `<note>=<words>`, in one line; any number of times. A new
-        /// version answers each open note of its narrative.
+        /// version of any claim answers each open note of its claim.
         #[arg(long = "answers", value_name = "NOTE=WORDS")]
         answers: Vec<String>,
         /// For an outline, the view it computes: `book`, the design book.
@@ -495,6 +495,11 @@ enum Command {
         /// Why it supersedes the claim, in one line.
         #[arg(long, value_name = "TEXT")]
         reason: Option<String>,
+        /// The answer of the version to an open note of `<new-name>`,
+        /// `<note>=<words>`, in one line; any number of times. A version
+        /// of an accepted claim answers each open note of that claim.
+        #[arg(long = "answers", value_name = "NOTE=WORDS")]
+        answers: Vec<String>,
         /// The agent's session or run.
         #[arg(long, value_name = "TEXT", conflicts_with = "key")]
         provenance: Option<String>,
@@ -1494,6 +1499,7 @@ fn execute(
             kind,
             body,
             reason,
+            answers,
             provenance,
             key,
         } => supersede(
@@ -1505,6 +1511,7 @@ fn execute(
                 kind,
                 body,
                 reason,
+                answers,
                 provenance,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
@@ -2434,20 +2441,13 @@ fn propose(
             proposed.kind.as_str()
         )));
     }
-    if proposed.kind != Kind::Narrative {
-        for (flag, given, what) in [
-            ("includes", &proposed.includes, "includes claims"),
-            ("answers", &proposed.answers, "answers notes"),
-        ] {
-            if !given.is_empty() {
-                return Err(Failure::refused(format!(
-                    "only a narrative {what}: {} is proposed as {} {}, with --{flag}",
-                    proposed.name,
-                    crate::claim::article(proposed.kind),
-                    proposed.kind.as_str()
-                )));
-            }
-        }
+    if proposed.kind != Kind::Narrative && !proposed.includes.is_empty() {
+        return Err(Failure::refused(format!(
+            "only a narrative includes claims: {} is proposed as {} {}, with --includes",
+            proposed.name,
+            crate::claim::article(proposed.kind),
+            proposed.kind.as_str()
+        )));
     }
     if proposed.kind == Kind::Outline {
         let mut held: Vec<&str> = Vec::with_capacity(proposed.narratives.len());
@@ -2899,6 +2899,7 @@ struct Superseding {
     kind: Option<Kind>,
     body: Option<PathBuf>,
     reason: Option<String>,
+    answers: Vec<String>,
     provenance: Option<String>,
 }
 
@@ -2982,7 +2983,7 @@ fn supersede(
         origin: Vec::new(),
         paths: Vec::new(),
         includes: Vec::new(),
-        answers: Vec::new(),
+        answers: given.answers.clone(),
         view: None,
         narratives: Vec::new(),
         cause: None,

@@ -634,3 +634,61 @@ fn a_version_that_supersedes_shown() {
         serde_json::Value::Null
     );
 }
+
+// boom supersede answers the notes of the claim that it versions.
+
+/// The duplicates, with ada's note on the statement of `<k1>`, open;
+/// gives `<k1>` and the note's name.
+fn a_note_on_the_claim_to_keep(place: &Place) -> (String, String) {
+    let (_, k1, _, _) = duplicates(place);
+    let note = place.noted(&at(KEEP, &k1), 0, "Say which units.")["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (k1, note)
+}
+
+#[test]
+fn a_supersession_that_answers_a_note() {
+    let place = Place::new();
+    let (_, note) = a_note_on_the_claim_to_keep(&place);
+    let answer = place.json(&[
+        "supersede",
+        DUPLICATE,
+        KEEP,
+        "--answers",
+        &format!("{note}=It says units now."),
+        "--reason",
+        "a duplicate",
+        "--provenance",
+        "run-2",
+    ]);
+    let k2 = answer["version"].as_str().unwrap();
+    let state = place.opened().state().unwrap();
+    let (by, words) = state
+        .answer_of(&state.notes[&note])
+        .expect("the version answers the note");
+    assert_eq!(by.proposal.version, k2);
+    assert_eq!(words, "It says units now.");
+}
+
+#[test]
+fn a_supersession_that_leaves_a_note_open() {
+    let place = Place::new();
+    let (_, note) = a_note_on_the_claim_to_keep(&place);
+    let outcome = place.refused(
+        &[
+            "supersede",
+            DUPLICATE,
+            KEEP,
+            "--reason",
+            "a duplicate",
+            "--provenance",
+            "run-2",
+        ],
+        &note,
+    );
+    for words in ["paragraph 0", "Say which units."] {
+        assert!(outcome.stderr.contains(words), "{words}: {outcome:?}");
+    }
+}

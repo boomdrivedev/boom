@@ -1144,3 +1144,105 @@ fn each_refusal_of_boom_notes_input() {
     assert_eq!(place.log(), before);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+// A version of any claim answers the open notes of its claim
+
+/// chuck's note on the statement of `status-read-from-events@<v1>`, by
+/// boom note, giving its name.
+fn noted_on_status(place: &Place, v1: &str) -> String {
+    place.noted(&format!("{STATUS}@{v1}"), 0, "Say which record.")["note"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn an_amendment_of_an_invariant_answers_its_note() {
+    let place = Place::new();
+    let (_, v1) = one_invariant(&place);
+    let note = noted_on_status(&place, &v1);
+    let answer = place.json(&[
+        "propose",
+        "invariant",
+        STATUS,
+        "A record never holds its status: the log does.",
+        "--amends",
+        &v1,
+        "--answers",
+        &format!("{note}=It names the record now."),
+        "--provenance",
+        "run-2",
+    ]);
+    let v2 = answer["version"].as_str().unwrap();
+    let state = place.opened().state().unwrap();
+    let (by, words) = state
+        .answer_of(&state.notes[&note])
+        .expect("the amendment answers the note");
+    assert_eq!(by.proposal.version, v2);
+    assert_eq!(words, "It names the record now.");
+}
+
+#[test]
+fn an_amendment_of_a_decision_that_leaves_a_note_open() {
+    let place = Place::new();
+    let v1 = one_decision(&place);
+    let note = place.json(&[
+        "note",
+        &format!("{LOGGED}@{v1}"),
+        "--paragraph",
+        "2",
+        "Name the other option.",
+    ])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let body = place.file("log-2.md", &format!("{LOG_BODY}\nWe weighed one more.\n"));
+    let outcome = place.refused(
+        &[
+            "propose",
+            "decision",
+            LOGGED,
+            "Boom keeps its log.",
+            "--body",
+            &body,
+            "--amends",
+            &v1,
+            "--provenance",
+            "run-4",
+        ],
+        &note,
+    );
+    for words in ["paragraph 2", "Name the other option."] {
+        assert!(outcome.stderr.contains(words), "{words}: {outcome:?}");
+    }
+}
+
+#[test]
+fn a_note_of_a_narrative_answered_by_an_invariant() {
+    let place = Place::new();
+    let (_, n1) = one_narrative(&place);
+    let note = place.noted(&format!("{NAME}@{n1}"), 2, DRIVE)["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let v1 = place.proposed(STATUS, RECORD);
+    let outcome = place.refused(
+        &[
+            "propose",
+            "invariant",
+            STATUS,
+            "A record never holds its status: the log does.",
+            "--amends",
+            &v1,
+            "--answers",
+            &format!("{note}=Not here."),
+            "--provenance",
+            "run-2",
+        ],
+        &note,
+    );
+    assert!(
+        outcome.stderr.contains(&format!("{NAME}@{n1}")),
+        "{outcome:?}"
+    );
+}
