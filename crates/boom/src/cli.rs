@@ -3274,9 +3274,10 @@ fn accept(
 /// The versions that an accept of `targets` and of `causes` takes, in
 /// the order of its entry, each one time: each target, after a proposed
 /// narrative each proposed version it includes, and each cause with each
-/// version that names it
-/// (the-accept-of-a-narrative-accepts-the-claims-it-includes). A closed
-/// include or cause refuses it.
+/// proposed version that names it, as its batch takes them
+/// (the-accept-of-a-narrative-accepts-the-claims-it-includes;
+/// proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision).
+/// A closed include or cause refuses it.
 pub(crate) fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
@@ -3358,8 +3359,18 @@ pub(crate) fn accept_takes(
             )));
         }
         closed.extend(takes.closed);
-        for named in takes.versions.iter().chain(&takes.accepted) {
+        // The accept signs the proposed versions of the cause's batch,
+        // as `boom accept --waiting` signs it, so a claim whose accepted
+        // version and new draft both name the cause is named once, and
+        // its accepted version stays as it is. A cause accepted already
+        // is listed after them.
+        for named in &takes.versions {
             push(&named.name, &named.version);
+        }
+        if found.status == judge::Status::Accepted
+            && !takes.versions.iter().any(|named| named.name == name)
+        {
+            push(name, version);
         }
     }
     if !closed.is_empty() {
