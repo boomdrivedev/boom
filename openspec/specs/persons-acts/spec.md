@@ -59,7 +59,7 @@ boom SHALL register only a key that signs with its person present, a security ke
 
 ### Requirement: A person's act is signed with the person present
 
-Except a withdrawal, and a note of rule set 0 or 1, an entry whose actor is a person SHALL carry an SSH signature, namespace `boom`, over the entry's signed part. The key SHALL be the key the store registered to that person before the entry, with the security key's user-presence flag set. boom SHALL verify it before it writes the entry and whenever it reads it.
+Except a withdrawal, a send, and a note of rule set 0 or 1, an entry whose actor is a person SHALL carry an SSH signature, namespace `boom`, over the entry's signed part. The key SHALL be the key the store registered to that person before the entry, with the security key's user-presence flag set. boom SHALL verify it before it writes the entry and whenever it reads it.
 
 #### Scenario: Signed without presence
 
@@ -85,6 +85,11 @@ Except a withdrawal, and a note of rule set 0 or 1, an entry whose actor is a pe
 
 - **WHEN** chuck, registered, withdraws a version that chuck proposed, with `boom withdraw --person chuck` and no `--key`
 - **THEN** the `withdrawn` entry names chuck and carries no signature, and it counts
+
+#### Scenario: A send with no signature
+
+- **WHEN** chuck, registered, sends a note with `boom send`, and Boom's settings name no key
+- **THEN** the `sent` entry names chuck and carries no signature, and it counts
 
 ### Requirement: A signature covers the act, not its place in the log
 

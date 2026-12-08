@@ -7,12 +7,12 @@ The example ledgers that Boom publishes for each reader of its store: a ledger's
 
 ### Requirement: Boom publishes its examples beside its schema
 
-Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables`, `waiting`, `closed` and `pages`.
+Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables`, `waiting`, `closed`, `pages`, `unsent` and `sends`.
 
 #### Scenario: The examples' folder
 
 - **WHEN** boom's tests read `examples/`
-- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables`, `waiting`, `closed` and `pages`
+- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables`, `waiting`, `closed`, `pages`, `unsent` and `sends`
 
 ### Requirement: An example's events are a log's, in order
 
@@ -48,12 +48,12 @@ An example's `waiting` SHALL list the batches that wait on a person after its ev
 
 ### Requirement: The examples hold each event, rule set, table and shape of batch
 
-Together, Boom's examples SHALL hold each event of boom's store schema, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, and a send back that names a note and a drop.
+Together, Boom's examples SHALL hold each event of boom's store schema, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
 
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each of the ten events, an entry of each rule set from 0 to 5, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, and a send back that names a note and a drop
+- **THEN** they find each of the eleven events, an entry of each rule set from 0 to 6, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -69,6 +69,11 @@ Together, Boom's examples SHALL hold each event of boom's store schema, an entry
 
 - **WHEN** the check of what the examples hold reads every example with each reject that says `send_back` taken out
 - **THEN** it fails, naming a send back that names a note
+
+#### Scenario: A note not yet sent that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each `unsent` emptied
+- **THEN** it fails, naming a note not yet sent
 
 ### Requirement: An example's closed batches are the batches that its accepts and rejects closed
 
@@ -120,3 +125,12 @@ Together, Boom's examples SHALL hold a note on a claim that is not a narrative, 
 
 - **WHEN** the check of what the examples hold reads every example with each note that holds selected words taken out
 - **THEN** it fails, naming a note that holds selected words
+
+### Requirement: An example's notes not yet sent and its sends
+
+An example's `unsent` SHALL list the notes of its `accepter` that are not yet sent after its events, in the order written, and its `sends` each counted send among its events, the oldest first, each in the form in which boom's judge gives it.
+
+#### Scenario: The notes not yet sent and the sends of an example replayed
+
+- **WHEN** boom's test replays an example
+- **THEN** the notes not yet sent of the example's `accepter` are the example's `unsent`, and the sends after entry 0 are the example's `sends`, each in its order
