@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A note written",
-  "description": "A person wrote a note on a paragraph of a version of a narrative, signed by their key. Its `signed` holds the entry that `shared.schema.json#/$defs/noted_entry` describes.",
+  "description": "A person wrote a note on a paragraph of a version of a claim, signed by their key: a paragraph of a narrative's body under rule set 4 and before, and from rule set 5 the statement, paragraph 0, or a paragraph of the body of a version of any claim, with the words selected in it where the note holds them. Its `signed` holds the entry that `shared.schema.json#/$defs/noted_entry` describes.",
   "x-permission": "boomdrive.host.report",
   "type": "object",
   "additionalProperties": false,

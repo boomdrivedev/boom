@@ -165,18 +165,20 @@ pub fn closed(db: &dyn Db) -> Result<String, Failure> {
     Ok(Value::Array(batch::closed(db)?.iter().map(Closed::json).collect()).to_string())
 }
 
-/// The page of the version `version` of the narrative `claim`, read
-/// through `db`, each image that the version names at `address` and its
-/// fingerprint, as the JSON text of [`Page::json`]; `null` where `claim`
-/// is no narrative or has no version `version`
-/// (booms-judge-crate-gives-a-narratives-page).
+/// The page of the version `version` of the claim `claim`, of any kind,
+/// read through `db`, each image that the version names at `address` and
+/// its fingerprint, as the JSON text of [`Page::json`]; `null` where no
+/// claim `claim` has the version `version`
+/// (booms-judge-crate-gives-the-page-of-a-version-of-any-claim). It keeps
+/// the name that the cloud's page calls it by, from when it gave a
+/// narrative's page alone.
 pub fn narrative(
     claim: &str,
     version: &str,
     address: &str,
     db: &dyn Db,
 ) -> Result<String, Failure> {
-    Ok(page::narrative(db, claim, version, address)?
+    Ok(page::page(db, claim, version, address)?
         .as_ref()
         .map_or(Value::Null, Page::json)
         .to_string())

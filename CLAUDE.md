@@ -24,14 +24,16 @@ tables and the materializer are the crate `boom-judge` in
 from the store's tables the batches that wait on a person, and each
 batch that a person's accept or reject closed, the oldest first, with
 its act, the act's number, the person, the act's time and the reason of
-a reject. It gives a narrative's version as its page: each paragraph
-with its number, its kind, its fingerprint and its HTML, and after each
-paragraph the included claims that it names first, each with its
-version, its kind, its statement and its status. It builds for the
+a reject. It gives a version of any claim as its page: its statement
+as paragraph 0, then each paragraph of its body, each with its number,
+its kind, its fingerprint, its words and its HTML, and, for a
+narrative, after each paragraph the included claims that it names
+first, each with its version, its kind, its statement and its status.
+It builds for the
 machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
-table's rows, the batches that wait, and the closed batches and a
-narrative's page beside them as JSON text, and reads the tables through
+table's rows, the batches that wait, and the closed batches and the
+page of a claim's version beside them as JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
 `waiting`, its `closed` and its `pages`: boom's own suite the
@@ -147,17 +149,28 @@ its fingerprint and size, and boom keeps the file in `files.sqlite` in
 the store's folder before it commits the event. A person accepts a narrative with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
-each request, where a person reads it and writes a note on a paragraph,
-and shows each image of the version that the machine keeps, which it
-serves under its token. It draws the paragraphs and the place of each
-included claim from the judge's page.
-`boom note` writes the same note: an act of the person's, signed by
-their key, `--key` or the key of Boom's settings, as the page signs it
-with the key of Boom's settings. A note stays open until a later
-version answers it with `--answers <note>=<words>`, and boom refuses a version that leaves one
-open. A note's elaboration is the one its version names as its origin,
-and `boom query --elaboration <repository>/<name>` gives the open notes
-of that elaboration. No tool of `boom mcp` writes a note or serves a page.
+each request, where a person reads it and writes a note on its title or
+a paragraph, and shows each image of the version that the machine
+keeps, which it serves under its token. It draws the paragraphs and the
+place of each included claim from the judge's page, and the page of a
+claim gives its statement and each paragraph with the same form.
+A person's note is on one paragraph of a version of any claim: its
+statement, paragraph 0, or a paragraph of its body, as `boom show
+<name>@<version> --paragraphs` numbers them
+(`a-note-is-on-a-paragraph-of-any-claims-version`). `boom note` writes
+it: an act of the person's, signed by their key, `--key` or the key of
+Boom's settings, as the page signs it with the key of Boom's settings.
+`boom note --selected "<words>"` keeps the words of the paragraph that
+the note is about, with a few words before and after them, and boom
+refuses words that the paragraph does not hold one time. A note stays
+open until a later version of its claim answers it with `--answers
+<note>=<words>`, from `boom propose` or `boom supersede`, and boom
+refuses a new version of any claim that leaves one open. Rule set 5
+lets a note be on a claim that is not a narrative, on paragraph 0 and
+on selected words. A note's elaboration is the one its version names as
+its origin, and `boom query --elaboration <repository>/<name>` gives the
+open notes of that elaboration. No tool of `boom mcp` writes a note or
+serves a page.
 A person ends a round on a waiting batch in one of three acts, each in
 one entry that their key signs one time: accept, send back with the open
 notes, or drop

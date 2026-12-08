@@ -395,13 +395,21 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             version,
             paragraph,
             words,
+            selected,
             ..
         } => {
             let person = match &entry.actor {
                 Actor::Person(person) => person.as_str(),
                 Actor::Agent { .. } => "",
             };
-            let note = crate::narrative::note_name(name, version, *paragraph, words, person);
+            let note = crate::narrative::note_name(
+                name,
+                version,
+                *paragraph,
+                words,
+                person,
+                selected.as_ref(),
+            );
             write_note(writes, &state.notes[&note]);
         }
     }
@@ -597,18 +605,21 @@ fn load_approvals(db: &dyn Db, state: &mut State) -> Result<(), Failure> {
 
 fn write_note(writes: &mut Writes, note: &judge::Note) {
     writes.exec(
-        "INSERT OR REPLACE INTO notes (name, narrative, version, paragraph, fingerprint, words, \
-         person, at, noted_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO notes (name, claim, version, paragraph, fingerprint, words, \
+         person, at, noted_in, selected, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         binds![
             &note.name,
-            &note.narrative,
+            &note.claim,
             &note.version,
             note.paragraph,
             &note.fingerprint,
             &note.words,
             &note.person,
             note.at,
-            note.noted_in
+            note.noted_in,
+            note.selected.as_ref().map(|selected| selected.words.clone()),
+            note.selected.as_ref().map(|selected| selected.before.clone()),
+            note.selected.as_ref().map(|selected| selected.after.clone())
         ],
     );
 }
@@ -622,15 +633,23 @@ fn load_notes(
 ) -> Result<(), Failure> {
     let rows = db.rows(
         &format!(
-            "SELECT name, narrative, version, paragraph, fingerprint, words, person, at, noted_in \
-             FROM notes {filter}"
+            "SELECT name, claim, version, paragraph, fingerprint, words, person, at, noted_in, \
+             selected, before, after FROM notes {filter}"
         ),
         params,
     )?;
     for row in rows {
+        let selected: Option<String> = row.get(9)?;
+        let before: Option<String> = row.get(10)?;
+        let after: Option<String> = row.get(11)?;
         let note = judge::Note {
             name: row.get(0)?,
-            narrative: row.get(1)?,
+            claim: row.get(1)?,
+            selected: selected.map(|words| crate::entry::Selected {
+                words,
+                before: before.unwrap_or_default(),
+                after: after.unwrap_or_default(),
+            }),
             version: row.get(2)?,
             paragraph: row.get(3)?,
             fingerprint: row.get(4)?,
@@ -652,22 +671,20 @@ fn holding<'a>(state: &'a State, name: &str, version: &str) -> &'a Claim {
         .expect("a counted entry's version is in the state")
 }
 
-/// Where `entry` proposes a version of a narrative, reads its body's
-/// paragraphs into `state`, for the judge to check a note on it: from
-/// `pending`, the blobs carried with it, or else the store's.
+/// Where `entry` proposes a version with a body, of any kind, reads its
+/// body's paragraphs into `state`, for the judge to check a note on it:
+/// from `pending`, the blobs carried with it, or else the store's.
 pub fn read_body_of(db: &dyn Db, state: &mut State, entry: &Entry, pending: &[Blob]) {
     if let Act::Proposed { claim, .. } = &entry.act {
-        if claim.kind == Kind::Narrative {
-            if let Some(body) = &claim.body {
-                if let Some(blob) = pending.iter().find(|blob| &blob.fingerprint == body) {
-                    if let Ok(text) = String::from_utf8(blob.bytes.clone()) {
-                        state
-                            .paragraphs
-                            .insert(body.clone(), crate::narrative::fingerprints(&text));
-                    }
-                } else {
-                    read_paragraphs(db, state, body);
+        if let Some(body) = &claim.body {
+            if let Some(blob) = pending.iter().find(|blob| &blob.fingerprint == body) {
+                if let Ok(text) = String::from_utf8(blob.bytes.clone()) {
+                    state
+                        .paragraphs
+                        .insert(body.clone(), crate::narrative::held(&text));
                 }
+            } else {
+                read_paragraphs(db, state, body);
             }
         }
     }
@@ -684,19 +701,18 @@ fn read_paragraphs(db: &dyn Db, state: &mut State, fingerprint: &str) {
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
     {
-        state.paragraphs.insert(
-            fingerprint.to_owned(),
-            crate::narrative::fingerprints(&text),
-        );
+        state
+            .paragraphs
+            .insert(fingerprint.to_owned(), crate::narrative::held(&text));
     }
 }
 
-/// Reads the paragraphs of each version of each narrative of `state`.
+/// Reads the paragraphs of each version with a body of each claim of
+/// `state`, of any kind.
 fn read_all_paragraphs(db: &dyn Db, state: &mut State) {
     let bodies: Vec<String> = state
         .claims
         .values()
-        .filter(|claim| claim.kind == Kind::Narrative)
         .flat_map(|claim| claim.versions.iter())
         .filter_map(|version| version.proposal.body.clone())
         .collect();
@@ -1094,21 +1110,21 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     if scope.outlines {
         load_claims(db, &mut state, "WHERE kind = 'outline'", &[])?;
     }
-    // The notes on each narrative named, and each note an answer names.
-    // Only a narrative has notes.
-    let narratives: Vec<String> = scope
-        .names
-        .iter()
-        .filter(|name| {
-            state
-                .named(name)
-                .iter()
-                .any(|claim| claim.kind == Kind::Narrative)
-        })
-        .cloned()
-        .collect();
-    for name in &narratives {
-        load_notes(db, &mut state, "WHERE narrative = ?", &binds![name])?;
+    // The notes on each claim named, of any kind, and each note an
+    // answer names. A claim's notes are read with the versions they are
+    // on, so that LiveStore's cache of reads drops this read at the next
+    // write of a version, as it drops the claim's other reads. A read of
+    // the notes alone stays in that cache until a note is written: one
+    // for each claim named, which each later write runs through, and a
+    // log of many claims then takes a time that grows as its square.
+    for name in &scope.names {
+        load_notes(
+            db,
+            &mut state,
+            "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
+             notes.claim AND versions.version = notes.version)",
+            &binds![name],
+        )?;
     }
     for note in &scope.notes {
         load_notes(db, &mut state, "WHERE name = ?", &binds![note])?;
@@ -1209,6 +1225,17 @@ pub fn decided_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
     .into_iter()
     .map(|row| row.get(0))
     .collect()
+}
+
+/// What the open notes of an elaboration read: every note, with the
+/// claims of any kind that the notes are on and their versions.
+pub fn notes_state(db: &dyn Db) -> Result<State, Failure> {
+    let names = db
+        .rows("SELECT DISTINCT claim FROM notes", &[])?
+        .iter()
+        .map(|row| row.get::<String>(0))
+        .collect::<Result<Vec<_>, _>>()?;
+    load_state_for(db, &Scope::names(names))
 }
 
 /// What the views of a store read: each narrative, each context and each

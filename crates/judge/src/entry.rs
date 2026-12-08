@@ -101,6 +101,20 @@ impl Imported {
     }
 }
 
+/// The words that a person selected in the paragraph that a note is on,
+/// with the words of the paragraph before and after them, so that a
+/// reader finds them again (a-note-is-on-a-paragraph-of-any-claims-version).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Selected {
+    /// The selected words.
+    pub words: String,
+    /// The words of the paragraph before them, 32 characters or fewer.
+    pub before: String,
+    /// The words of the paragraph after them, 32 characters or fewer.
+    pub after: String,
+}
+
 /// What an entry does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -165,19 +179,26 @@ pub enum Act {
         /// Why.
         reason: String,
     },
-    /// A person's note on one paragraph of a version of a narrative,
-    /// signed by the person's key from rule set 2.
+    /// A person's note on one paragraph of a version of a claim, signed
+    /// by the person's key from rule set 2: of a narrative's body before
+    /// rule set 5, and from it of any claim, its statement as paragraph 0,
+    /// with the words selected in it where the person selected some
+    /// (a-note-is-on-a-paragraph-of-any-claims-version).
     Noted {
-        /// The narrative's name.
+        /// The claim's name.
         name: String,
         /// The version.
         version: String,
-        /// The paragraph's number, from 1.
+        /// The paragraph's number: 0 for the statement, from rule set 5,
+        /// and the paragraphs of the body from 1.
         paragraph: u64,
         /// The paragraph's fingerprint, 12 hexadecimal characters.
         fingerprint: String,
         /// The note's words.
         words: String,
+        /// The words selected in the paragraph, from rule set 5; none
+        /// where the note is on the whole paragraph.
+        selected: Option<Selected>,
     },
     /// A person's approval of a plan, signed: the plan by the SHA-256 of
     /// its document, the entries it links, its outputs and the claims it
@@ -600,6 +621,8 @@ struct NotedPart {
     paragraph: u64,
     fingerprint: String,
     words: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    selected: Option<Selected>,
 }
 
 /// A reject of one version keeps the form it always had, `name` and
@@ -900,6 +923,7 @@ impl Entry {
                 paragraph,
                 fingerprint,
                 words,
+                selected,
             } => serde_json::to_string(&NotedPart {
                 format,
                 act,
@@ -913,6 +937,7 @@ impl Entry {
                 paragraph: *paragraph,
                 fingerprint: fingerprint.clone(),
                 words: words.clone(),
+                selected: selected.clone(),
             }),
             Act::Approved {
                 plan,
@@ -1067,6 +1092,7 @@ impl Entry {
                         paragraph: part.paragraph,
                         fingerprint: part.fingerprint,
                         words: part.words,
+                        selected: part.selected,
                     },
                 })
             }
@@ -2102,6 +2128,46 @@ mod tests {
             r#"{"format":"boom-entry/1","act":"withdrawn","at":1763424300,"rules":1,"actor":{"agent":{"provenance":"run-2"}},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"a duplicate"}"#
         );
         assert_eq!(Entry::parse(&signed), Ok(withdrawn));
+    }
+
+    fn noted(selected: Option<Selected>) -> Entry {
+        Entry {
+            at: 1_763_424_400,
+            rules: 5,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Noted {
+                name: "status-read-from-events".to_owned(),
+                version: "aaaaaaaaaaaa".to_owned(),
+                paragraph: 0,
+                fingerprint: "bbbbbbbbbbbb".to_owned(),
+                words: "Which status?".to_owned(),
+                selected,
+            },
+        }
+    }
+
+    #[test]
+    fn a_note_with_selected_words_and_one_with_none() {
+        let on_words = noted(Some(Selected {
+            words: "status".to_owned(),
+            before: "A record never holds its ".to_owned(),
+            after: ".".to_owned(),
+        }));
+        let signed = on_words.signed_part();
+        assert!(
+            signed.ends_with(r#""words":"Which status?","selected":{"words":"status","before":"A record never holds its ","after":"."}}"#),
+            "{signed}"
+        );
+        assert_eq!(Entry::parse(&signed), Ok(on_words));
+
+        let whole = noted(None);
+        let signed = whole.signed_part();
+        assert!(!signed.contains("selected"), "{signed}");
+        assert_eq!(Entry::parse(&signed), Ok(whole));
+
+        let more = signed.replace(r#""words":"Which status?""#, r#""words":"Which status?","selected":{"words":"status","before":"","after":"","at":3}"#);
+        assert!(Entry::parse(&more).is_err());
     }
 
     #[test]

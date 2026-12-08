@@ -22,7 +22,7 @@ fn a_claim_proposed_waits_on_a_person() {
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     let shown = place.show("refund-within-payment");
-    assert_eq!(shown["format"], "boom-show/2");
+    assert_eq!(shown["format"], "boom-show/3");
     assert_eq!(shown["kind"], "invariant");
     assert_eq!(shown["accepted"], json!(null));
     let versions = shown["versions"].as_array().unwrap();
@@ -144,7 +144,7 @@ fn a_version_shown_gives_its_body() {
     let answer = place.proposed_with_body("money-has-currency", MONEY, &body);
     let version = answer["version"].as_str().unwrap();
     let shown = place.show(&format!("money-has-currency@{version}"));
-    assert_eq!(shown["format"], "boom-show/2");
+    assert_eq!(shown["format"], "boom-show/3");
     assert_eq!(shown["version"], version);
     assert_eq!(shown["statement"], MONEY);
     assert_eq!(shown["scenarios"], json!([]));

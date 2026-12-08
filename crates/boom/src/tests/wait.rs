@@ -342,8 +342,8 @@ fn a_send_back_with_two_notes() {
     assert_eq!(
         act["notes"],
         json!([
-            {"note": first, "claim": NAME, "version": story, "paragraph": 2, "words": "Name the claim."},
-            {"note": second, "claim": NAME, "version": story, "paragraph": 3, "words": DRIVE},
+            {"note": first, "claim": NAME, "version": story, "paragraph": 2, "selected": null, "words": "Name the claim."},
+            {"note": second, "claim": NAME, "version": story, "paragraph": 3, "selected": null, "words": DRIVE},
         ])
     );
     let entry = act["entry"].as_u64().unwrap();
@@ -363,6 +363,61 @@ fn the_words_of_a_send_back() {
             "Boom: the round on {target} ended: sent back.\nsent back by chuck in entry {entry}: {target}\n  note {first} on {target}, paragraph 2: Name the claim.\n  note {second} on {target}, paragraph 3: {DRIVE}\n"
         )
     );
+}
+
+const STATUS: &str = "status-read-from-events";
+
+#[test]
+fn a_send_back_of_an_invariant_with_a_note_on_selected_words() {
+    let place = place();
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    let target = format!("{STATUS}@{status}");
+    let note = place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "0",
+        "--selected",
+        "status",
+        "Which status?",
+        "--key",
+        &chuck,
+    ])["note"]
+        .clone();
+    place.json(&["reject", &target, "--send-back", "--key", &chuck]);
+    let (code, answer) = wait_json(&place, &[&target]);
+    assert_eq!(code, 3, "{answer}");
+    let act = one_act(&answer);
+    assert_eq!(
+        act["notes"],
+        json!([{
+            "note": note,
+            "claim": STATUS,
+            "version": status,
+            "paragraph": 0,
+            "selected": {"words": "status", "before": "A record never holds its ", "after": "."},
+            "words": "Which status?",
+        }])
+    );
+    let outcome = wait(&place, &[&target]);
+    assert!(
+        outcome
+            .stdout
+            .contains("Which status?\n    selected: A record never holds its [status].\n"),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_note_with_no_selected_words() {
+    let place = place();
+    let (target, _, _) = sent_back_with_two_notes(&place);
+    let (code, answer) = wait_json(&place, &[&target]);
+    assert_eq!(code, 3, "{answer}");
+    let act = one_act(&answer);
+    assert_eq!(act["notes"][1]["paragraph"], 3);
+    assert_eq!(act["notes"][1]["selected"], Value::Null);
 }
 
 #[test]

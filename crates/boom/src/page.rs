@@ -125,6 +125,8 @@ pub struct Written {
     pub person: String,
     /// The fingerprint of its paragraph.
     pub fingerprint: String,
+    /// The words selected in its paragraph, where it holds some.
+    pub selected: Option<crate::entry::Selected>,
     /// The entry that holds it, or the one it repeats.
     pub entry: u64,
 }
@@ -147,9 +149,12 @@ fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
     }
 }
 
-/// Writes a person's note on paragraph `paragraph` of `name@version`, the
-/// entry that `boom note` and the page append, signed by `signer`, the
-/// person's key, with the person present.
+/// Writes a person's note on paragraph `paragraph` of `name@version`, a
+/// version of any claim, its statement as paragraph 0, the entry that
+/// `boom note` and the page append, signed by `signer`, the person's key,
+/// with the person present. Where `selected` gives words, the note holds
+/// them, found in the paragraph's words
+/// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[allow(clippy::too_many_arguments)]
 pub fn write_note(
     store: &mut Store,
@@ -157,6 +162,7 @@ pub fn write_note(
     version: &str,
     paragraph: u64,
     words: &str,
+    selected: Option<&str>,
     person: Option<&str>,
     signer: &dyn crate::sign::Signer,
     env: &Env,
@@ -165,47 +171,53 @@ pub fn write_note(
     let person = person_of(&state, person)?;
     let read = store.reading(&person)?;
     store::held_to(&mut state, &person, &read);
-    let Some(claim) = state.holding(name, version) else {
+    let Some(found) = state
+        .holding(name, version)
+        .and_then(|claim| claim.version(version))
+    else {
         return Err(Failure::refused(if state.named(name).is_empty() {
-            format!("no claim has the name {name}")
+            format!("the store holds no version {name}@{version}: no claim has the name {name}")
         } else {
-            format!("the claim {name} has no version {version}")
+            format!("the store holds no version {name}@{version}: the claim {name} has no version {version}")
         }));
     };
-    if claim.kind != Kind::Narrative {
-        return Err(Failure::refused(format!(
-            "a note is on a narrative: {name} is {} {}",
-            crate::claim::article(claim.kind),
-            claim.kind.as_str()
-        )));
-    }
-    let body = claim
-        .version(version)
-        .and_then(|found| found.proposal.body.clone())
-        .unwrap_or_default();
-    let paragraphs = state.paragraphs.get(&body).ok_or_else(|| {
-        Failure::not_run(format!(
-            "the store does not hold the body of {name}@{version}"
-        ))
-    })?;
-    if paragraph == 0 {
-        return Err(Failure::refused(
-            "a note names a paragraph by its number, from 1",
-        ));
-    }
-    let Some(fingerprint) = usize::try_from(paragraph - 1)
-        .ok()
-        .and_then(|at| paragraphs.get(at))
-    else {
-        return Err(Failure::refused(format!(
-            "{name}@{version} has {}: it has no paragraph {paragraph}",
-            judge::paragraphs_words(paragraphs.len())
-        )));
+    let (fingerprint, paragraph_words) = if paragraph == 0 {
+        let statement = &found.proposal.statement;
+        (
+            narrative::statement_fingerprint(statement),
+            narrative::one_space(statement),
+        )
+    } else {
+        let held: &[narrative::Held] = match &found.proposal.body {
+            None => &[],
+            Some(body) => state.paragraphs.get(body).ok_or_else(|| {
+                Failure::not_run(format!(
+                    "the store does not hold the body of {name}@{version}"
+                ))
+            })?,
+        };
+        let Some(held) = usize::try_from(paragraph - 1)
+            .ok()
+            .and_then(|at| held.get(at))
+        else {
+            return Err(Failure::refused(format!(
+                "{name}@{version} has {}: it has no paragraph {paragraph}",
+                judge::version_paragraphs_words(held.len())
+            )));
+        };
+        (held.fingerprint.clone(), held.words.clone())
     };
     let words = words.replace("\r\n", "\n");
     if words.trim().is_empty() {
         return Err(Failure::refused("a note holds words: this one is empty"));
     }
+    let selected = selected
+        .map(|given| {
+            narrative::select(&paragraph_words, given).map_err(|why| {
+                Failure::refused(format!("paragraph {paragraph} of {name}@{version} {why}"))
+            })
+        })
+        .transpose()?;
     let entry = Entry {
         at: env.clock.now(),
         rules: crate::judge::RULES,
@@ -217,14 +229,16 @@ pub fn write_note(
             paragraph,
             fingerprint: fingerprint.clone(),
             words: words.clone(),
+            selected: selected.clone(),
         },
     };
     let signed = entry.signed_part();
-    let note = narrative::note_name(name, version, paragraph, &words, &person);
+    let note = narrative::note_name(name, version, paragraph, &words, &person, selected.as_ref());
     let written = Written {
         note,
         person,
-        fingerprint: fingerprint.clone(),
+        fingerprint,
+        selected,
         entry: 0,
     };
     match judge::judge(
@@ -281,6 +295,28 @@ fn no_key_words(context: &Context) -> String {
             None => NO_KEY.to_owned(),
         },
     }
+}
+
+/// Why the page gives no note form, as a hint, where it gives none: it
+/// knows no person, or Boom's settings name no key of theirs; else
+/// nothing.
+fn no_form_hint(context: &Context, name: &str) -> String {
+    if context.person.is_none() {
+        format!(
+            "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>\n",
+            escape(name)
+        )
+    } else if !signs(context) {
+        format!("<p class=\"hint\">{}</p>\n", escape(&no_key_words(context)))
+    } else {
+        String::new()
+    }
+}
+
+/// The person who writes the page's notes, where its key of Boom's
+/// settings signs them.
+fn note_writer(context: &Context) -> Option<&str> {
+    context.person.as_deref().filter(|_| signs(context))
 }
 
 /// Where the page's paths start and who writes its notes.
@@ -547,7 +583,11 @@ details.write{font:13px/1.4 system-ui,sans-serif;margin:0 0 .6rem}
 details.write>summary{cursor:pointer;color:var(--soft);list-style:none;display:inline-block}
 details.write>summary::before{content:'+ note'}
 details.write[open]>summary::before{content:'− note'}
-details.write textarea{display:block;width:100%;min-height:5rem;margin:.4rem 0;font:15px/1.5 system-ui,sans-serif;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+details.write textarea,details.write input[type=text]{display:block;box-sizing:border-box;width:100%;margin:.4rem 0;font:15px/1.5 system-ui,sans-serif;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+details.write textarea{min-height:5rem}
+.title{border-radius:6px;scroll-margin-top:1rem}
+.title:target{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.quote mark{background:var(--note);color:var(--ink);border-radius:3px;padding:0 .1rem}
 details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;border-radius:6px;border:1px solid var(--note-edge);background:var(--note);color:var(--ink);cursor:pointer}
 .box{margin:.4rem 0 .9rem;padding:.55rem .8rem;border-left:3px solid;border-radius:0 6px 6px 0;font:14px/1.5 system-ui,sans-serif}
 .box .head{font-size:12px;color:var(--soft);margin-bottom:.2rem}
@@ -680,8 +720,8 @@ pub fn narrative_page(
     let shown = claim.version(&version).expect("the version was found");
     let base = &context.base;
     // The paragraphs and the claims after each, as the judge gives them
-    // (booms-judge-crate-gives-a-narratives-page).
-    let page = boom_judge::page::narrative(conn, name, &version, &format!("{base}/{IMAGES}"))?
+    // (booms-judge-crate-gives-the-page-of-a-version-of-any-claim).
+    let page = boom_judge::page::page(conn, name, &version, &format!("{base}/{IMAGES}"))?
         .ok_or_else(|| {
             Failure::refused(format!("the narrative {name} has no version {version}"))
         })?;
@@ -690,10 +730,29 @@ pub fn narrative_page(
 
     // The head: the title, the version, its status, its proposer, its
     // base, what it binds, and each version as a link.
+    let notes: Vec<&judge::Note> = state
+        .notes_of(name)
+        .into_iter()
+        .filter(|note| note.version == version)
+        .collect();
+    // The title is the statement, paragraph 0, with the notes on it and
+    // its form (a-note-is-on-a-paragraph-of-any-claims-version).
+    let action = format!("{base}/n/{at}/note");
     let _ = write!(
         main,
-        "<h1>{}</h1>\n<p class=\"meta\">narrative <code>{}</code> · <span class=\"status\">{}</span> · proposed by {}",
-        escape(&shown.proposal.statement),
+        "<section class=\"title\" id=\"p0\"><h1>{}</h1>",
+        escape(&shown.proposal.statement)
+    );
+    if let Some(person) = note_writer(context) {
+        main.push_str(&note_form(&action, 0, person));
+    }
+    for note in notes.iter().filter(|note| note.paragraph == 0) {
+        main.push_str(&note_box(&state, note, None));
+    }
+    main.push_str("</section>\n");
+    let _ = write!(
+        main,
+        "<p class=\"meta\">narrative <code>{}</code> · <span class=\"status\">{}</span> · proposed by {}",
         escape(&at),
         shown.status.as_str(),
         escape(&actor_words(&shown.proposer)),
@@ -728,45 +787,23 @@ pub fn narrative_page(
         .collect();
     main.push_str(&links.join(" · "));
     main.push_str("</p>\n");
-    if context.person.is_none() {
-        let _ = writeln!(
-            main,
-            "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>",
-            escape(name)
-        );
-    } else if !signs(context) {
-        let _ = writeln!(
-            main,
-            "<p class=\"hint\">{}</p>",
-            escape(&no_key_words(context))
-        );
-    }
-
-    let notes: Vec<&judge::Note> = state
-        .notes_of(name)
-        .into_iter()
-        .filter(|note| note.version == version)
-        .collect();
+    main.push_str(&no_form_hint(context, name));
 
     main.push_str("<article>\n");
-    for paragraph in &page.paragraphs {
+    // The statement, paragraph 0, is the page's title.
+    for paragraph in page
+        .paragraphs
+        .iter()
+        .filter(|paragraph| paragraph.number > 0)
+    {
         let n = paragraph.number;
         let _ = write!(
             main,
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
             paragraph.html
         );
-        if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
-            let _ = write!(
-                main,
-                "<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
-                 <form method=\"post\" action=\"{base}/n/{at}/note\">\
-                 <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
-                 <textarea name=\"words\" required placeholder=\"A note on ¶{n}, as {person}\"></textarea>\
-                 <button type=\"submit\">Send note</button></form></details>",
-                person = escape(person),
-                at = escape(&at),
-            );
+        if let Some(person) = note_writer(context) {
+            main.push_str(&note_form(&action, n, person));
         }
         for included in &paragraph.claims {
             main.push_str(&claim_box(
@@ -808,13 +845,16 @@ pub fn narrative_page(
         for note in earlier {
             let words = claim
                 .version(&note.version)
-                .map(|other| body_text(conn, other.proposal.body.as_deref()))
+                .map(|other| {
+                    body_text(conn, other.proposal.body.as_deref())
+                        .map(|body| (other.proposal.statement.clone(), body))
+                })
                 .transpose()?
-                .and_then(|body| {
-                    narrative::paragraphs(&body)
+                .and_then(|(statement, body)| {
+                    narrative::numbered(&statement, &body)
                         .into_iter()
                         .find(|paragraph| paragraph.number == note.paragraph)
-                        .map(|paragraph: Paragraph| paragraph.words())
+                        .map(|paragraph| paragraph.words)
                 });
             main.push_str(&note_box(&state, note, words.as_deref()));
         }
@@ -1101,7 +1141,18 @@ fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> Strin
         Some(_) => html.push_str(" · answered</div>"),
         None => html.push_str(" · open</div>"),
     }
-    if let Some(words) = paragraph {
+    // The words it is on: the words selected in its paragraph, marked
+    // between the words before and after them, or else, for a note of an
+    // earlier version, its paragraph's words.
+    if let Some(selected) = &note.selected {
+        let _ = write!(
+            html,
+            "<p class=\"quote\">…{}<mark>{}</mark>{}…</p>",
+            escape(&selected.before),
+            escape(&selected.words),
+            escape(&selected.after)
+        );
+    } else if let Some(words) = paragraph {
         let _ = write!(html, "<p class=\"quote\">{}</p>", escape(words));
     }
     let _ = write!(html, "<p>{}</p>", escape(&note.words).replace('\n', "<br>"));
@@ -1115,6 +1166,21 @@ fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> Strin
     }
     html.push_str("</div>\n");
     html
+}
+
+/// The form that sends `person`'s note on paragraph `n` to `action`,
+/// with the words selected in it, where the person gives them.
+fn note_form(action: &str, n: u64, person: &str) -> String {
+    format!(
+        "<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
+         <form method=\"post\" action=\"{action}\">\
+         <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
+         <input type=\"text\" name=\"selected\" placeholder=\"The words you mean, as the paragraph writes them\">\
+         <textarea name=\"words\" required placeholder=\"A note on ¶{n}, as {person}\"></textarea>\
+         <button type=\"submit\">Send note</button></form></details>",
+        action = escape(action),
+        person = escape(person),
+    )
 }
 
 /// The count of open notes in words.
@@ -1754,6 +1820,17 @@ impl Server {
                 };
                 self.read(|conn, context| narrative_page(conn, name, version, context))
             }
+            ("POST", None)
+                if rest.starts_with("claims/")
+                    && rest.ends_with("/note")
+                    && !rest["claims/".len()..rest.len() - "/note".len()].contains('/') =>
+            {
+                if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
+                    return Reply::words(403, "A note is sent from this page alone.");
+                }
+                let target = &rest["claims/".len()..rest.len() - "/note".len()];
+                self.note(target, "claims", body, keys)
+            }
             ("POST", None) if rest == waiting::ACT => {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
                     return Reply::words(403, "An act is sent from this page alone.");
@@ -1767,7 +1844,7 @@ impl Server {
                 let Some(target) = target.strip_suffix("/note") else {
                     return Reply::words(404, "Not found.");
                 };
-                self.note(target, body, keys)
+                self.note(target, "n", body, keys)
             }
             _ => Reply::words(404, "Not found."),
         }
@@ -1929,7 +2006,12 @@ impl Server {
         }
     }
 
-    fn note(&self, target: &str, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
+    /// The note that a form of the page sends on `target`,
+    /// `<name>@<version>`, signed by the key of Boom's settings; it sends
+    /// the browser back to the paragraph on the page that the form is on,
+    /// `<base>/<page>/<target>#p<n>`, `n` a narrative's page and `claims`
+    /// a claim's.
+    fn note(&self, target: &str, page: &str, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
         let Some(person) = self.context.person.as_deref() else {
             return Reply::words(
                 403,
@@ -1962,6 +2044,7 @@ impl Server {
             return Reply::words(400, "A note names its paragraph by its number.");
         };
         let words = field("words").unwrap_or_default();
+        let selected = field("selected").filter(|selected| !selected.trim().is_empty());
         let written = Store::open(&self.path).and_then(|mut store| {
             write_note(
                 &mut store,
@@ -1969,6 +2052,7 @@ impl Server {
                 version,
                 paragraph,
                 words,
+                selected,
                 Some(person),
                 signer.as_ref(),
                 &self.env,
@@ -1978,7 +2062,7 @@ impl Server {
             Ok(_) => Reply {
                 status: 303,
                 location: Some(format!(
-                    "{}/n/{name}@{version}#p{paragraph}",
+                    "{}/{page}/{name}@{version}#p{paragraph}",
                     self.context.base
                 )),
                 ..Reply::page(String::new())

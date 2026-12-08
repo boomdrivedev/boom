@@ -249,8 +249,50 @@ fn a_note_answered_as_json() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
-    assert_eq!(answer["format"], "boom-note/1");
+    assert_eq!(answer["format"], "boom-note/2");
     assert_eq!(answer["note"].as_str().unwrap().len(), 12);
+}
+
+#[test]
+fn a_note_on_an_invariant_answered_as_json() {
+    let place = Place::new();
+    let key = place.made_by("chuck");
+    let version = place.proposed(
+        "status-read-from-events",
+        "A record never holds its status.",
+    );
+    let outcome = place.run(&[
+        "note",
+        &format!("status-read-from-events@{version}"),
+        "--paragraph",
+        "0",
+        "--selected",
+        "status",
+        "Which status?",
+        "--key",
+        &key,
+        "--json",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-note/2");
+    assert_eq!(answer["note"].as_str().unwrap().len(), 12);
+    assert_eq!(answer["claim"], "status-read-from-events");
+    assert_eq!(answer["paragraph"], 0);
+    assert_eq!(answer["selected"]["words"], "status");
+}
+
+#[test]
+fn a_show_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let outcome = place.run(&["show", &format!("money-has-currency@{version}"), "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-show/3");
 }
 
 #[test]

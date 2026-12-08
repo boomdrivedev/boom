@@ -35,8 +35,8 @@ pub use boom_judge::context::accepted_globs;
 // boom.
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob,
-    last_signed, load_change, load_claims, load_state, load_state_for, named_file, proposed_names,
-    read_body_of, repositories, rows_read, versions_read, view_state, Scope,
+    last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_state,
+    proposed_names, read_body_of, repositories, rows_read, versions_read, view_state, Scope,
 };
 
 use crate::binds;

@@ -172,12 +172,12 @@ Each batch that an act closed SHALL give its `shape`; its head's `claim`, `versi
 
 ### Requirement: The judge gives a narrative's page
 
-`boom-judge` SHALL give a version of a narrative as its page, from the store's tables alone: each paragraph of its body, by Boom's rule of paragraphs, with its `number`, `kind`, `fingerprint` and `html`, and after each paragraph, in the order of the version's includes, each included claim whose name that paragraph is the first to hold. The included claims that no paragraph names SHALL follow as `unnamed`. Where the tables hold no such version of a narrative, the judge SHALL give no page.
+`boom-judge` SHALL give a version of a narrative as its page, from the store's tables alone: its statement as paragraph 0, then each paragraph of its body, by Boom's rule of paragraphs, with its `number`, `kind`, `fingerprint` and `html`, and after each paragraph of the body, in the order of the version's includes, each included claim whose name that paragraph is the first to hold. The others SHALL follow as `unnamed`. Where the tables hold no such version, the judge SHALL give no page.
 
 #### Scenario: The paragraphs of a page
 
 - **WHEN** boom's test proposes a narrative whose body is a heading, a paragraph of text and a list of two items, and reads the judge's page of its version
-- **THEN** the page gives four paragraphs, numbered 1 to 4, of the kinds `heading`, `text`, `item` and `item`, each with the fingerprint that `boom show <name>@<version> --json` gives it
+- **THEN** the page gives the statement as paragraph 0, of the kind `statement`, and four paragraphs, numbered 1 to 4, of the kinds `heading`, `text`, `item` and `item`, each with the fingerprint that `boom show <name>@<version> --json` gives it
 
 #### Scenario: A claim at its paragraph
 
@@ -194,10 +194,20 @@ Each batch that an act closed SHALL give its `shape`; its head's `claim`, `versi
 - **WHEN** boom's test proposes a narrative that includes a claim whose name no paragraph holds, and reads the judge's page
 - **THEN** the claim follows no paragraph, and `unnamed` gives it
 
+#### Scenario: A claim that the title names
+
+- **WHEN** boom's test proposes a narrative that includes `status-read-from-events`, whose title alone holds the words `status-read-from-events`, and reads the judge's page
+- **THEN** the claim follows no paragraph, and `unnamed` gives it
+
 #### Scenario: A version that is no narrative
 
-- **WHEN** boom's test asks the judge for the page of an invariant's version, and for the page of a version that a narrative does not have
-- **THEN** the judge gives no page for either
+- **WHEN** boom's test asks the judge for the page of an invariant's version that the tables hold
+- **THEN** the judge gives the invariant's page, with paragraph 0 alone and no included claim
+
+#### Scenario: A version that the tables do not hold
+
+- **WHEN** boom's test asks the judge for the page of a version that no claim of the store has
+- **THEN** the judge gives no page
 
 #### Scenario: An example's pages by the native judge
 
@@ -216,7 +226,7 @@ Each batch that an act closed SHALL give its `shape`; its head's `claim`, `versi
 
 ### Requirement: A page's included claim gives its version, kind, statement and status
 
-Each included claim on a narrative's page SHALL give `claim`, its name; `version`, the version that the narrative includes; and that version's `kind`, `statement` and `status`. A page SHALL give the narrative's `claim` and `version`, then `paragraphs` and `unnamed`. The WebAssembly module SHALL give the page as JSON text of that form, and `null` where the judge gives no page.
+Each included claim on a narrative's page SHALL give `claim`, its name; `version`, the version that the narrative includes; and that version's `kind`, `statement` and `status`. A page SHALL give its claim's `claim`, `kind` and `version`, then `paragraphs` and `unnamed`. The WebAssembly module SHALL give the page as JSON text of that form, and `null` where the judge gives no page.
 
 #### Scenario: An included claim as JSON
 
@@ -230,7 +240,7 @@ Each included claim on a narrative's page SHALL give `claim`, its name; `version
 
 #### Scenario: No page as JSON
 
-- **WHEN** the WebAssembly test asks the module for the page of a version of an invariant in the example `narratives`
+- **WHEN** the WebAssembly test asks the module for the page of a version that no claim of the example `narratives` has
 - **THEN** the module gives `null`
 
 ### Requirement: The judge writes a paragraph's HTML
@@ -261,3 +271,36 @@ The judge SHALL write each paragraph's `html` from its Markdown, CommonMark with
 
 - **WHEN** the judge writes a paragraph that holds `![The parts](https://example.com/parts.svg)`
 - **THEN** its HTML holds the text `[image: The parts]` and no URL of `example.com`
+
+### Requirement: The judge gives the page of a version of any claim
+
+`boom-judge` SHALL give a version of any claim as its page, from the store's tables alone: its statement as paragraph 0, then each paragraph of its body, as it gives a narrative's page. The page of a claim that is not a narrative SHALL give no included claim after a paragraph, and `unnamed` empty. The WebAssembly module SHALL give it as it gives a narrative's page.
+
+#### Scenario: The page of an invariant
+
+- **WHEN** boom's test proposes an invariant with no body, and reads the judge's page of its version
+- **THEN** the page gives `kind` `invariant` and one paragraph, number 0, of the kind `statement`, with the fingerprint and the words that `boom show <name>@<version> --json` gives it, and `unnamed` empty
+
+#### Scenario: The page of a decision
+
+- **WHEN** boom's test proposes a decision whose body is a heading and two paragraphs of text, and reads the judge's page of its version
+- **THEN** the page gives paragraph 0, of the kind `statement`, and paragraphs 1 to 3, of the kinds `heading`, `text` and `text`
+
+#### Scenario: An invariant's page by the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays the example `narratives` and asks the module for the page of an invariant's version that it holds
+- **THEN** the module gives the page as JSON text, with `kind` `invariant` and paragraph 0 of the kind `statement`
+
+### Requirement: Each paragraph of a page gives its words
+
+Each paragraph of a page SHALL give `words`: its text and its code as a person reads them, each run of white space one space, in which the judge finds a note's selected words. Paragraph 0 SHALL give the statement's words as `words`, and the statement as text in one `<p>` as `html`.
+
+#### Scenario: A paragraph's words
+
+- **WHEN** paragraph 2 of a version's body is `Boom keeps *every*  claim in ` followed by a line break and `` `the log`. ``, and boom's test reads the judge's page
+- **THEN** paragraph 2 gives `words` `Boom keeps every claim in the log.`
+
+#### Scenario: The statement's paragraph
+
+- **WHEN** a version's statement is `A record <b>never</b> holds its status.`, and boom's test reads the judge's page
+- **THEN** paragraph 0 gives `words` `A record <b>never</b> holds its status.` and `html` `<p>A record &lt;b&gt;never&lt;/b&gt; holds its status.</p>`

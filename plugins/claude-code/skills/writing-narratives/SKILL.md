@@ -167,15 +167,21 @@ So, in this order:
 
 ## A note and its answer
 
-A person writes a note on one paragraph of a version. The note stays
-open until a later version answers it. Boom refuses a new version of a
-narrative that leaves a note open, and names each open note.
+A person writes a note on one paragraph of a version of any claim: its
+statement, paragraph 0, or a paragraph of its body. A note may hold the
+words that the person selected in the paragraph. The note stays open
+until a later version of its claim answers it. Boom refuses a new
+version of any claim that leaves a note open, and names each open note.
 
-1. Run `boom show <narrative>` to read the open notes.
-2. Change the body, and the claims that the note is about.
-3. Propose the new version with `--amends <version>` and one
-   `--answers <note>=<words>` for each open note. The words say in one
-   line what the new version does about the note.
+1. Run `boom show <narrative>` to read the open notes, or `boom query
+   --elaboration <repository>/<name>` for the open notes on every claim
+   of the elaboration. `boom show <name>@<version> --paragraphs` gives
+   the words of each paragraph that a note names.
+2. Change the body, the title, and the claims that the note is about.
+3. Propose the new version of each claim with a note, the narrative and
+   each included claim, with `--amends <version>` and one
+   `--answers <note>=<words>` for each open note on it. The words say in
+   one line what the new version does about the note.
 
 ## The outline of the design book
 

@@ -56,12 +56,12 @@ pub fn closed(read: &Function) -> Result<String, JsError> {
     host::closed(&reads(read)).map_err(thrown)
 }
 
-/// The page of the version `version` of the narrative `claim`, as JSON
-/// text in the form of an example's page, each image that the version
-/// names at `address` and its fingerprint, read through `read`; `null`
-/// where `claim` is no narrative or has no version `version`. Throws an
+/// The page of the version `version` of the claim `claim`, of any kind,
+/// as JSON text in the form of an example's page, each image that the
+/// version names at `address` and its fingerprint, read through `read`;
+/// `null` where no claim `claim` has the version `version`. Throws an
 /// `Error` that says why where `read` throws or gives no rows, or where
-/// the tables lack the body or a version that the narrative includes.
+/// the tables lack the body or a version that a narrative includes.
 #[wasm_bindgen]
 pub fn narrative(
     claim: &str,

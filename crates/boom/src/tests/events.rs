@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use boom::events::v1;
 use livestore_schema::Event;
-use serde_json::Value;
+use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
 
 fn schema() -> PathBuf {
@@ -1014,6 +1014,15 @@ impl Seeded {
             .join(" ")
     }
 
+    /// Words of 32 characters or fewer, or none, as the words before or
+    /// after selected words.
+    fn around(&mut self) -> String {
+        if self.coin() {
+            return String::new();
+        }
+        self.words().chars().take(32).collect()
+    }
+
     fn some<T>(&mut self, value: impl FnOnce(&mut Self) -> T) -> Option<T> {
         self.coin().then(|| value(self))
     }
@@ -1181,9 +1190,14 @@ impl Seeded {
             6 => Act::Noted {
                 name: self.kebab(),
                 version: self.hex(12),
-                paragraph: 1 + self.below(40),
+                paragraph: self.below(41),
                 fingerprint: self.hex(12),
                 words: self.words(),
+                selected: self.some(|s| boom::entry::Selected {
+                    words: s.words(),
+                    before: s.around(),
+                    after: s.around(),
+                }),
             },
             7 => Act::Approved {
                 plan: self.hex(64),
@@ -1349,6 +1363,7 @@ fn every_entry_that_boom_writes() {
         ("v1.Proposed", "/claim/supersedes", "supersession"),
         ("v1.Proposed", "/claim/origin", "origin"),
         ("v1.Proposed", "/claim/answers", "answer"),
+        ("v1.Noted", "/selected", "selected"),
         ("v1.Proposed", "/imported", "imported"),
         ("v1.Proposed", "/attach", "attach"),
         ("v1.Accepted", "/versions", "named"),
@@ -1426,6 +1441,48 @@ fn each_events_example() {
         }
     }
     assert!(held >= 10);
+}
+
+/// The signed part of ada's note of rule set 5 on the statement of a
+/// version, holding `selected`, as another program writes it, one JSON
+/// object.
+fn note(selected: Value) -> Value {
+    json!({
+        "format": "boom-entry/1",
+        "act": "noted",
+        "at": 1_763_424_700,
+        "rules": 5,
+        "actor": { "person": "ada" },
+        "name": "money-has-currency",
+        "version": "aaaaaaaaaaaa",
+        "paragraph": 0,
+        "fingerprint": "bbbbbbbbbbbb",
+        "words": "Say which currency.",
+        "selected": selected,
+    })
+}
+
+/// The signed part of a note of rule set 5 on a statement that holds
+/// selected words, with the words before and after them, holds to
+/// `noted_entry`.
+#[test]
+fn a_note_of_rule_set_5_on_a_statement_with_selected_words() {
+    let signed = note(json!({
+        "words": "names",
+        "before": "Every amount ",
+        "after": " its currency.",
+    }))
+    .to_string();
+    assert_eq!(boom::entry::held_to_definition("v1.Noted", &signed), Ok(()));
+    let entry = boom::entry::Entry::parse(&signed).unwrap();
+    assert!(matches!(
+        entry.act,
+        boom::entry::Act::Noted {
+            paragraph: 0,
+            selected: Some(_),
+            ..
+        }
+    ));
 }
 
 /// The signed part of an agent's withdrawal of `versions`, as another
@@ -1528,6 +1585,22 @@ fn each_refusal_of_a_signed_parts_form() {
             change: |signed| signed["act"] = Value::String("rejected".to_owned()),
             boom_says: "is not its act's",
             definition_says: "/act fails `const`",
+        },
+        Case {
+            what: "selected words with no words",
+            event: "v1.Noted",
+            change: |signed| *signed = note(json!({ "words": "", "before": "", "after": "." })),
+            boom_says: "selected words hold one word or more",
+            definition_says: "/selected/words fails `minLength`",
+        },
+        Case {
+            what: "words before of more than 32 characters",
+            event: "v1.Noted",
+            change: |signed| {
+                *signed = note(json!({ "words": "status", "before": "x".repeat(33), "after": "" }));
+            },
+            boom_says: "the words before selected words hold 32 characters or fewer",
+            definition_says: "/selected/before fails `maxLength`",
         },
         Case {
             what: "a round that is not one",
