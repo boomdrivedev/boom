@@ -1,0 +1,43 @@
+# Tasks
+
+The work is in `crates/judge` (`lib.rs`, a new `notes.rs`, `page.rs`,
+`batch.rs`, `view.rs`, `sends.rs`, `host.rs`, `wasm.rs` and
+`tests/wasm/examples.test.mjs`), `crates/boom` (`store.rs`, `cli.rs`,
+`page.rs`, `page/claims.rs`, `page/waiting.rs` and the tests under
+`src/tests/`), `examples/`, `README.md` and `CLAUDE.md`. The task that
+proves each scenario of the delta specs names its check, and the check
+runs as written. Each check runs in the shell, `devenv shell -- moon run
+<project>:<task>`. Each comment that names a rule names it as a claim
+(`a-code-comment-says-its-point-or-names-a-claim`), and the decision of
+this change is
+`booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch`.
+
+## 1. The note in one form
+
+- [ ] 1.1 A new `crates/judge/src/notes.rs`, a module of `crates/judge/src/lib.rs`, holds `Shown` with `Shown::of(state, note)` and `Shown::json()`, and `selected_json` and `elaboration_json`, moved from `crates/boom/src/cli.rs` (design, decision 2). `crates/judge/src/sends.rs` uses the judge's `elaboration_json` in place of its own copy. `note_shown` in `crates/boom/src/cli.rs` keeps its words and takes its JSON from `Shown::json`. A new `crates/boom/src/tests/judge_notes.rs`, listed in `tests/mod.rs`, proves judge "An open note as JSON" and "An answered note as JSON", the first holding the judge's note equal to the note that `boom show status-read-from-events --json` gives. `devenv shell -- moon run boom:test-files -- tests::judge_notes::` and `devenv shell -- moon run boom:test-files -- tests::notes::` pass
+
+## 2. A page's notes
+
+- [ ] 2.1 `crates/judge/src/page.rs`: `Paragraph` gains `notes`, each note on the page's version at that paragraph, in the order written, as `Shown`. `Page` gains `others`, each note on another version of its claim with `paragraph_words`. `page::page` reads the body of each other version that a note is on one time, and does not run where a note's paragraph is not in its version, naming the note. `Page::json` gives `notes` in each paragraph and `others` after `unnamed` (design, decision 3). `crates/boom/src/tests/judge_notes.rs` proves judge "A note at its paragraph", "A note on an invariant's statement", "Two notes on one paragraph", "A version with no note", "A note answered by the next version" and "The note on its own version's page", each a test of its own. `devenv shell -- moon run boom:test-files -- tests::judge_notes::` passes
+- [ ] 2.2 `crates/boom/src/page.rs` and `crates/boom/src/page/claims.rs` draw each note of a narrative's page and of a claim's page from the judge's page: `note_box` takes a `Shown` and, for a note of `others`, its `paragraph_words`. The page's own filters of `notes_of` and its reads of other versions' bodies go (design, decision 3). `crates/boom/src/tests/page.rs` proves narrative-page "The notes of the judge's page" and "The notes of a claim's page", and its tests of notes before this change pass unchanged. `devenv shell -- moon run boom:test-files -- tests::page::` passes
+
+## 3. A waiting batch's open notes
+
+- [ ] 3.1 `crates/judge/src/batch.rs`: `Batch::proposed` gives the versions that the batch takes as `entry::Named`, moved from `crates/boom/src/page/waiting.rs`. `Batch` gains `notes`, which `batches` sets to `State::left_open` of `Batch::proposed`, each as `Shown`, and `Batch::json` gives `notes` (design, decision 4). `crates/boom/src/tests/judge_notes.rs` proves judge "A narrative batch with two open notes", "A note that an accepted version answers", "A note on the version that waits" and "A batch with no note", each a test of its own. `devenv shell -- moon run boom:test-files -- tests::judge_notes::` passes
+- [ ] 3.2 `crates/boom/src/page/waiting.rs` and `crates/boom/src/page.rs`: `acts_html` takes no state, counts `batch.notes` on Send back and names `Batch::proposed`, and `waiting::noted` goes (design, decision 4). `crates/boom/src/tests/page_acts.rs` proves narrative-page "A batch whose notes an accepted version answers", and "Three acts under a narrative batch" passes unchanged. `devenv shell -- moon run boom:test-files -- tests::page_acts::` passes
+- [ ] 3.3 `crates/boom/src/tests/batches.rs` proves persons-acts "The open notes of a batch listed": the narrative's batch in the answer of `boom accept --waiting --json` gives `notes` with the judge's note, and the answer's `format` is `boom-waiting/1`. `devenv shell -- moon run boom:test-files -- tests::batches::` passes
+
+## 4. The design book
+
+- [ ] 4.1 `crates/judge/src/view.rs`: `kept(db)`, the read of the table `book`, moved from `store::book` in `crates/boom/src/store.rs`, and `book_of(db, outline)`, the book of an outline or none (design, decision 1). `boom show <outline>` in `crates/boom/src/cli.rs` and `book_of` in `crates/boom/src/page.rs` call it, each keeping its own refusal of a name that is no outline. `crates/boom/src/tests/views.rs` proves judge "The book of another outline", "An outline that the tables do not hold", "The book shown as the judge gives it" and "A narrative's open notes in the book", each a test of its own. `devenv shell -- moon run boom:test-files -- tests::views::` passes
+- [ ] 4.2 `crates/judge/src/host.rs` gives `book(outline, db)`, the JSON text of the judge's book, of the view `book` where `outline` is empty, and `null` where the judge gives no book. `crates/judge/src/wasm.rs` exports `book(outline, read)`, which throws an `Error` that says why where `read` throws. The module docs of `host.rs`, `wasm.rs` and `lib.rs` name the book (design, decision 1). Unit tests in `host::tests` hold that a read that gives no rows gives a book with `outline` null and no narrative for an empty name, and `null` for `no-such-outline`, and that a read that fails does not run, carrying the host's words. `devenv shell -- moon run judge:test-files -- host::` and `devenv shell -- moon run judge:typecheck` pass
+
+## 5. The examples
+
+- [ ] 5.1 `crates/boom/src/tests/examples.rs`: `Made` gains `book`, which `made_of` reads through `host::book("", db)`. The versions that get a page are each version of a narrative, then each version of another claim that a row of `notes` names, all by `proposed_in`. `difference` compares `book`, the check of an example's fields names `book`, `File` writes `book` after `sends`, and a new test `the_book_of_an_example_replayed` compares each example's `book` with the native judge's (design, decision 5). `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored` writes every example again from its events. It proves ledger-examples "The examples' folder", "The pages of an example replayed", "The page of an invariant that a note is on", "The book of an example replayed" and "An example with no outline", and judge "An example's book by the native judge". `devenv shell -- moon run boom:test-files -- tests::examples::` passes
+- [ ] 5.2 `crates/boom/src/tests/examples.rs`: `not_held` names a batch that waits with a note in its `notes`, and a page with a note in its `others`. New tests `a_waiting_batchs_note_that_no_example_holds` and `a_note_of_another_version_that_no_page_holds` empty each batch's `notes` and each page's `others`, and hold that `not_held` names them (ledger-examples "The notes that the examples hold", "A waiting batch's note that no example holds" and "A note of another version that no page holds"). `devenv shell -- moon run boom:test-files -- tests::examples::` passes
+- [ ] 5.3 `crates/judge/tests/wasm/examples.test.mjs`: the test of exports names `book`. The replay asks the module for `book("", read)` and pages each version that a note is on, as task 5.1 pages them. The comparison names the example and `book` where the book differs, and where a version that a note is on has no page. A case that alters an example's `open_notes` in `book` proves judge "A book that the WebAssembly judge does not make", and a case that asks for the book of `no-such-outline` after the example `narratives` proves "No book as JSON". The replay of each example proves judge "An example's book by the WebAssembly judge", with the notes of each page and each batch. `devenv shell -- moon run judge:test` and `devenv shell -- moon run judge:format` pass
+
+## 6. The pages of the repository
+
+- [ ] 6.1 `README.md` and `CLAUDE.md` say, in Plain: the judge gives the design book. It gives each version's page with each note at its paragraph and the notes of the claim's other versions, and each waiting batch with the notes that its send back names, each note in one form. The module gives the book, and each example gives `book` and the page of each version that a note is on. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass
