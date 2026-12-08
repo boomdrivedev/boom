@@ -1,8 +1,9 @@
 //! The WebAssembly module's exports, for a JavaScript host through
 //! wasm-bindgen: the store's tables, the materializer, the read of a
 //! table's rows, the batches that wait on a person, the batches that each
-//! accept or reject closed and a narrative's page, each the code that the
-//! machine runs, in JSON text
+//! accept or reject closed, a person's notes not yet sent, the sends after
+//! a position and a narrative's page, each the code that the machine runs,
+//! in JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host). Each
 //! export that reads the tables takes the host's `read`, a function of a
 //! statement's SQL and its binds as JSON text that gives its rows as JSON
@@ -54,6 +55,33 @@ pub fn waiting(accepter: &str, read: &Function) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn closed(read: &Function) -> Result<String, JsError> {
     host::closed(&reads(read)).map_err(thrown)
+}
+
+/// The notes of the person `person` not yet sent, in the order written,
+/// as JSON text in the form of an example's `unsent`, read through
+/// `read`. Throws an `Error` that says why where `read` throws or gives no
+/// rows.
+#[wasm_bindgen]
+pub fn unsent(person: &str, read: &Function) -> Result<String, JsError> {
+    host::unsent(person, &reads(read)).map_err(thrown)
+}
+
+/// Each counted send after the entry `after`, a JavaScript number, the
+/// oldest first, as JSON text in the form of an example's `sends`, read
+/// through `read`. Throws an `Error` that says why where `after` is not a
+/// whole number of 0 or more, or where `read` throws or gives no rows.
+#[wasm_bindgen]
+pub fn sends(after: f64, read: &Function) -> Result<String, JsError> {
+    const SAFE: f64 = 9_007_199_254_740_991.0;
+    if !(after.is_finite() && after.fract() == 0.0 && (0.0..=SAFE).contains(&after)) {
+        return Err(JsError::new(&format!(
+            "after is the number of an entry, a whole number of 0 or more: {after} is not"
+        )));
+    }
+    // A whole number of 0 to 2^53 - 1 converts to u64 exactly.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let after = after as u64;
+    host::sends(after, &reads(read)).map_err(thrown)
 }
 
 /// The page of the version `version` of the claim `claim`, of any kind,

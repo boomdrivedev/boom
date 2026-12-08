@@ -118,6 +118,7 @@ fn each_example_reads_and_writes_back() {
             "Registered",
             "Rejected",
             "RepositorySet",
+            "Sent",
             "Withdrawn"
         ]
     );
@@ -137,6 +138,7 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v1::Registered>("Registered");
     reads_and_writes_back::<v1::Rejected>("Rejected");
     reads_and_writes_back::<v1::RepositorySet>("RepositorySet");
+    reads_and_writes_back::<v1::Sent>("Sent");
     reads_and_writes_back::<v1::Withdrawn>("Withdrawn");
 }
 
@@ -219,8 +221,9 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the ten events' files names in its description the definition
-/// named for its event, and `shared.schema.json` defines each of the ten.
+/// Each of the eleven events' files names in its description the
+/// definition named for its event, and `shared.schema.json` defines each of
+/// the eleven.
 #[test]
 fn a_definition_for_each_event() {
     let shared = file("shared");
@@ -241,7 +244,7 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 10);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -1222,6 +1225,9 @@ impl Seeded {
                 }),
                 origin: self.some(|s| format!("git:{}@{}:openspec", s.kebab(), s.hex(40))),
             },
+            9 => Act::Sent {
+                notes: (0..1 + self.below(3)).map(|_| self.hex(12)).collect(),
+            },
             _ => {
                 let mut content = serde_json::Map::new();
                 for _ in 0..self.below(4) {
@@ -1244,18 +1250,28 @@ impl Seeded {
     }
 
     fn entry(&mut self, which: u64) -> boom::entry::Entry {
+        let at = self.next() >> 32;
+        let rules = u32::try_from(self.below(u64::from(boom::judge::RULES) + 1)).unwrap();
+        let actor = self.actor();
+        let read = self.some(|s| boom::entry::Read {
+            read_up_to: boom::entry::ReadUpTo {
+                number: s.below(10_000),
+                head: s.hex(64),
+            },
+            signers_last_act: s.some(|s| s.hex(64)),
+        });
+        let act = self.act(which);
+        // A send names its rule set, and names no read: no key signs it.
+        let (rules, read) = match act {
+            boom::entry::Act::Sent { .. } => (rules.max(1), None),
+            _ => (rules, read),
+        };
         boom::entry::Entry {
-            at: self.next() >> 32,
-            rules: u32::try_from(self.below(u64::from(boom::judge::RULES) + 1)).unwrap(),
-            actor: self.actor(),
-            read: self.some(|s| boom::entry::Read {
-                read_up_to: boom::entry::ReadUpTo {
-                    number: s.below(10_000),
-                    head: s.hex(64),
-                },
-                signers_last_act: s.some(|s| s.hex(64)),
-            }),
-            act: self.act(which),
+            at,
+            rules,
+            actor,
+            read,
+            act,
         }
     }
 }
@@ -1311,7 +1327,7 @@ fn every_entry_that_boom_writes() {
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut entries = 0;
-    for which in 0..10 {
+    for which in 0..11 {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
@@ -1400,7 +1416,7 @@ fn every_entry_that_boom_writes() {
         }
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
-    assert_eq!(entries, 2000);
+    assert_eq!(entries, 2200);
 }
 
 /// The signed part of an accept as a boom wrote it before entries named their rule set, with no
@@ -1483,6 +1499,30 @@ fn a_note_of_rule_set_5_on_a_statement_with_selected_words() {
             ..
         }
     ));
+}
+
+/// The signed part of chuck's send of `notes` under rule set `rules`, as
+/// another program writes it, one JSON object.
+fn send(rules: u32, notes: &[&str]) -> Value {
+    json!({
+        "format": "boom-entry/1",
+        "act": "sent",
+        "at": 1_763_424_800,
+        "rules": rules,
+        "actor": { "person": "chuck" },
+        "notes": notes,
+    })
+}
+
+/// The signed part of a send of rule set 6 of chuck that names two notes
+/// holds to `sent_entry`.
+#[test]
+fn a_send_of_rule_set_6() {
+    let signed = send(6, &["1a2b3c4d5e6f", "0f0f0f0f0f0f"]).to_string();
+    assert_eq!(boom::entry::held_to_definition("v1.Sent", &signed), Ok(()));
+    let entry = boom::entry::Entry::parse(&signed).unwrap();
+    assert_eq!(entry.rules, 6);
+    assert_eq!(boom::entry::event_name(entry.act.name()), "v1.Sent");
 }
 
 /// The signed part of an agent's withdrawal of `versions`, as another
@@ -1601,6 +1641,14 @@ fn each_refusal_of_a_signed_parts_form() {
             },
             boom_says: "the words before selected words hold 32 characters or fewer",
             definition_says: "/selected/before fails `maxLength`",
+        },
+        Case {
+            what: "a send that names a note of another form",
+            event: "v1.Sent",
+            change: |signed| *signed = send(boom::judge::RULES, &["note-1"]),
+            boom_says:
+                "a send names each note by its name, 12 hexadecimal characters: note-1 is not",
+            definition_says: "/notes/0 fails `pattern`",
         },
         Case {
             what: "a round that is not one",

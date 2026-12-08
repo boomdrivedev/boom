@@ -367,6 +367,8 @@ pub fn waiting_page(
         query: "",
         waiting: batches.len(),
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }

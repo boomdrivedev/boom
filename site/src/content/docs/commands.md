@@ -27,6 +27,8 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
 | [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
+| [`boom send`](#boom-send) | Sends every note of the person not yet sent, in one act with no key that changes no claim. A person's. |
+| [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last entry. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
@@ -387,6 +389,91 @@ With `--json`, the answer is `boom-note/2`:
   "person": "ada",
   "words": "Say which record.",
   "entry": 12
+}
+```
+
+## `boom send`
+
+```text
+boom send [--person <name>]
+```
+
+A person sends every note of theirs not yet sent in one act: an entry
+with the person's name and no key, which names each note and changes no
+claim. A note is not yet sent while it is open, no send or send back
+names it, and the version that it is on is not proposed, so no round
+waits on it. A note on an accepted, rejected or withdrawn version can
+be sent, and a note on a version that waits goes with the round's send
+back. With one person registered, the send is that person's; otherwise
+`--person` names the person. `boom send` takes no `--key`, since no key
+signs a send. Where no note waits to be sent, Boom appends nothing.
+Send in the bar of `boom page` writes the same act.
+
+```console
+$ boom send
+The send of ada takes 2 notes, by entry 21:
+  6a7b8c9d0e1f status-read-from-events@febbd1c3e80e paragraph 0: Say which record.
+    selected: A record never holds [its status].
+  2b3c4d5e6f7a boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+```
+
+With `--json`, the answer is `boom-send/1`. `sent` is null where Boom
+appended nothing:
+
+```json
+{
+  "format": "boom-send/1",
+  "person": "ada",
+  "sent": 21,
+  "notes": [
+    {"note": "6a7b8c9d0e1f", "claim": "status-read-from-events", "version": "febbd1c3e80e",
+     "paragraph": 0,
+     "selected": {"words": "its status", "before": "A record never holds ", "after": "."},
+     "words": "Say which record.", "person": "ada", "elaboration": null},
+    {"note": "2b3c4d5e6f7a", "claim": "boom-end-to-end", "version": "a541548cc582",
+     "paragraph": 3, "selected": null, "words": "Say what a drive is.", "person": "ada",
+     "elaboration": {"repository": "boom", "name": "notes-reach-the-work",
+                     "reference": "elaboration:boom/notes-reach-the-work"}}
+  ]
+}
+```
+
+## `boom sends`
+
+```text
+boom sends [--after <entry>]
+```
+
+A reader, such as the tool that runs the work, reads the sends after its
+own position, the number of the last entry that it read: 0 by default,
+for every send. Boom gives each send after it, the oldest first, with
+the notes that it sent as `boom send` gives them, and `head`, the log's
+last entry. The reader saves `head` as its next position, in its own
+storage. Boom keeps nothing of any reader and writes nothing. A send
+that counts for nothing is not given, and a position after the log's
+last entry is refused.
+
+```console
+$ boom sends --after 20
+entry 21: ada sent 2 notes at 2025-12-08 09:00 UTC
+  6a7b8c9d0e1f status-read-from-events@febbd1c3e80e paragraph 0: Say which record.
+    selected: A record never holds [its status].
+  2b3c4d5e6f7a boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+head: 23
+```
+
+With `--json`, the answer is `boom-sends/1`:
+
+```json
+{
+  "format": "boom-sends/1",
+  "after": 20,
+  "head": 23,
+  "sends": [
+    {"entry": 21, "person": "ada", "at": 1765184400,
+     "notes": [{"note": "6a7b8c9d0e1f", "claim": "status-read-from-events", "...": "..."},
+               {"note": "2b3c4d5e6f7a", "claim": "boom-end-to-end", "...": "..."}]}
+  ]
 }
 ```
 

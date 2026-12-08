@@ -99,9 +99,9 @@ The name of a note SHALL be the first 12 hexadecimal characters of a SHA-256. Th
 - **WHEN** chuck writes the same words on paragraph 2 of one version two times, with `--selected "never changed"` and with `--selected "every claim"`
 - **THEN** the two runs give two names, and the log holds two `noted` entries
 
-### Requirement: Only a withdrawal counts with no signature
+### Requirement: Only a withdrawal and a send count with no signature
 
-The judge SHALL count an entry of a person with no signature only if its act is `withdrawn`, or `noted` of rule set 0 or 1. The store SHALL register the person before that entry. An entry of an agent with the act `noted` SHALL count for nothing.
+The judge SHALL count an entry of a person with no signature only if its act is `withdrawn`, `sent` of rule set 6 or later, or `noted` of rule set 0 or 1. The store SHALL register the person before that entry. An entry of an agent with the act `noted` SHALL count for nothing.
 
 #### Scenario: An unsigned accept
 
@@ -122,6 +122,11 @@ The judge SHALL count an entry of a person with no signature only if its act is 
 
 - **WHEN** another program commits to the store a `noted` entry of chuck of rule set 2 with no signature
 - **THEN** the entry counts for nothing, and `boom log --json` says that a note is signed
+
+#### Scenario: An unsigned send of rule set 6
+
+- **WHEN** another program commits to the store a `sent` entry of chuck of rule set 6 with no signature that names chuck's one note not yet sent
+- **THEN** the entry counts, and `boom send` then says that no note waits to be sent
 
 ### Requirement: A note is open until a version answers it
 

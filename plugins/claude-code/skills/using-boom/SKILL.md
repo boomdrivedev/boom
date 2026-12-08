@@ -85,6 +85,10 @@ written in the person's name:
 - `boom note`: a person writes a note on one paragraph of a version of
   any claim, its statement or a paragraph of its body, and may give the
   words that the note is about with `--selected`.
+- `boom send`, and Send in the bar of `boom page`: a person sends every
+  note of theirs not yet sent, once they finish reading, in one entry in
+  their name with no key. You never send a person's notes, though no
+  key signs a send.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
   an owner sets up the store, its persons and its repositories.
 - any command with `--key`.
@@ -98,6 +102,11 @@ The tool that runs your work, not you, waits on the person's round with
 `boom wait` yourself, and do not poll the log for an accept. When the
 person sends your versions back, your next versions answer each note
 that the send back names.
+
+The tool that runs the work, not you, reads the notes that a person
+sends outside a round with `boom sends --after <entry>`, after its own
+position, and saves the log's last entry that it gives as its next
+position. Do not run `boom sends` to find work.
 
 A note may be on a version of any claim: an invariant, a decision, an
 assumption, a term, a context, a narrative or an outline. Read the open

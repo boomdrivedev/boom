@@ -1,7 +1,8 @@
 //! The judge for a host that speaks JSON text, as a JavaScript host
 //! does: an event as the log holds it, read from its JSON; the store's
 //! tables, the statements of an event, a table's rows, the batches that
-//! wait on a person, the batches that each accept or reject closed and a
+//! wait on a person, the batches that each accept or reject closed, a
+//! person's notes not yet sent, the sends after a position and a
 //! narrative's page, each given as JSON; and the reads of the tables through a function of
 //! the host's, which takes a statement's SQL and its binds as JSON and
 //! gives its rows as JSON
@@ -14,6 +15,7 @@ use crate::batch::{self, Batch, Closed};
 use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
+use crate::sends::{self, Send, SentNote};
 use crate::Failure;
 
 /// The fields of an event as the log holds it, in the order a refusal
@@ -165,6 +167,35 @@ pub fn closed(db: &dyn Db) -> Result<String, Failure> {
     Ok(Value::Array(batch::closed(db)?.iter().map(Closed::json).collect()).to_string())
 }
 
+/// The notes of the person `person` not yet sent, read through `db`, in
+/// the order written, as a JSON array of each note's [`SentNote::json`],
+/// the form of an example's `unsent`
+/// (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends).
+pub fn unsent(person: &str, db: &dyn Db) -> Result<String, Failure> {
+    Ok(Value::Array(
+        sends::unsent(db, person)?
+            .iter()
+            .map(SentNote::json)
+            .collect(),
+    )
+    .to_string())
+}
+
+/// Each counted send after the entry `after`, read through `db`, the
+/// oldest first, as a JSON array of each send's [`Send::json`], the form
+/// of an example's `sends`
+/// (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends).
+pub fn sends(after: u64, db: &dyn Db) -> Result<String, Failure> {
+    Ok(Value::Array(
+        sends::sends(db, after)?
+            .sends
+            .iter()
+            .map(Send::json)
+            .collect(),
+    )
+    .to_string())
+}
+
 /// The page of the version `version` of the claim `claim`, of any kind,
 /// read through `db`, each image that the version names at `address` and
 /// its fingerprint, as the JSON text of [`Page::json`]; `null` where no
@@ -274,6 +305,22 @@ mod tests {
     fn no_batch_is_closed_where_no_act_is() {
         let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
         assert_eq!(closed(&empty).unwrap(), "[]");
+    }
+
+    /// Tables with no note give no note not yet sent and no send, and a
+    /// read that fails gives neither, carrying the host's words.
+    #[test]
+    fn no_note_not_yet_sent_and_no_send_where_no_row_is() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        assert_eq!(unsent("chuck", &empty).unwrap(), "[]");
+        assert_eq!(sends(0, &empty).unwrap(), "[]");
+        let failing = Reads(|_: &str, _: &str| Err("no such table: notes".to_owned()));
+        for read in [unsent("chuck", &failing), sends(0, &failing)] {
+            assert!(
+                matches!(&read, Err(Failure::NotRun(why)) if why.contains("no such table: notes")),
+                "{read:?}"
+            );
+        }
     }
 
     /// Tables with no claim give no page.

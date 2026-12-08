@@ -10,7 +10,7 @@ writes from that schema.
 
 ### Requirement: One event for each act
 
-Each entry SHALL be one event of the drive's boom store. The event's name SHALL be `v1.<Name>` for the entry's act: `Registered`, `Proposed`, `Accepted`, `RepositorySet`, `Rejected`, `Withdrawn`, `Noted`, `Approved`, `Recorded`, and `Appended` for an entry of a type that another tool owns. An event whose name is not the one of the act that its signed part names SHALL count for nothing.
+Each entry SHALL be one event of the drive's boom store. The event's name SHALL be `v1.<Name>` for the entry's act: `Registered`, `Proposed`, `Accepted`, `RepositorySet`, `Rejected`, `Withdrawn`, `Noted`, `Sent`, `Approved`, `Recorded`, and `Appended` for an entry of a type that another tool owns. An event whose name is not the one of the act that its signed part names SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -21,6 +21,11 @@ Each entry SHALL be one event of the drive's boom store. The event's name SHALL 
 
 - **WHEN** the store's log holds an event named `v1.Accepted` whose signed part names the act `proposed`
 - **THEN** the entry counts for nothing, and `boom log --json` says that its event's name is not its act's
+
+#### Scenario: A send's event
+
+- **WHEN** chuck sends a note with `boom send`, and boom commits the entry
+- **THEN** the store holds one new event, named `v1.Sent`, and `boom log --json` gives it as a `sent` entry that counts
 
 ### Requirement: An event holds the signed part as written
 
@@ -117,7 +122,7 @@ Boom SHALL refuse to commit an event, alone or through `boom host`, whose argume
 
 ### Requirement: The schema describes each entry's signed part
 
-Boom's store schema SHALL define in `schema/v1/shared.schema.json` the signed part of each event's entry, named for its event: `registered_entry`, `proposed_entry`, `accepted_entry`, `repository_set_entry`, `rejected_entry`, `withdrawn_entry`, `noted_entry`, `approved_entry`, `recorded_entry` and `appended_entry`. Each event's file SHALL name its entry's definition in its description, and its `signed` SHALL stay one string.
+Boom's store schema SHALL define in `schema/v1/shared.schema.json` the signed part of each event's entry, named for its event: `registered_entry`, `proposed_entry`, `accepted_entry`, `repository_set_entry`, `rejected_entry`, `withdrawn_entry`, `noted_entry`, `sent_entry`, `approved_entry`, `recorded_entry` and `appended_entry`. Each event's file SHALL name its entry's definition in its description, and its `signed` SHALL stay one string.
 
 #### Scenario: The definition of a proposal's entry
 
@@ -127,7 +132,7 @@ Boom's store schema SHALL define in `schema/v1/shared.schema.json` the signed pa
 #### Scenario: A definition for each event
 
 - **WHEN** boom's tests read `schema/v1/`
-- **THEN** each of the ten events' files names in its description the definition named for its event, and `shared.schema.json` defines each of the ten
+- **THEN** each of the eleven events' files names in its description the definition named for its event, and `shared.schema.json` defines each of the eleven
 
 ### Requirement: An entry's definition takes each form that boom wrote
 
@@ -172,6 +177,16 @@ Each entry's definition SHALL take each signed part that boom writes or has writ
 
 - **WHEN** the signed part of a note of rule set 5 whose `selected` gives `before` of 33 characters is held to `noted_entry`
 - **THEN** it fails at `selected/before` by the keyword `maxLength`
+
+#### Scenario: A send of rule set 6
+
+- **WHEN** the signed part of a send of rule set 6 of chuck that names two notes under `notes` is held to `sent_entry`
+- **THEN** it holds to it
+
+#### Scenario: A send that names a note of another form
+
+- **WHEN** the signed part of a send of rule set 6 whose `notes` gives `note-1` is held to `sent_entry`
+- **THEN** it fails at `notes/0` by the keyword `pattern`
 
 ### Requirement: A signed part that boom refuses for its form fails its definition
 

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Notes sent",
+  "description": "A person sent each of their notes not yet sent, with their name and no signature. Its `signed` holds the entry that `shared.schema.json#/$defs/sent_entry` describes.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sent\",\"at\":1763424000,\"rules\":6,\"actor\":{\"person\":\"chuck\"},\"notes\":[\"1a2b3c4d5e6f\",\"0f0f0f0f0f0f\"]}",
+      "signature": null,
+      "blobs": [],
+      "files": []
+    }
+  ]
+}

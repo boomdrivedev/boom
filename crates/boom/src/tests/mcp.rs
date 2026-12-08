@@ -750,6 +750,41 @@ fn a_note_asked_of_the_server() {
 }
 
 #[test]
+fn a_send_asked_of_the_server() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &chuck);
+    place.noted(
+        &format!("money-has-currency@{version}"),
+        0,
+        "Which currency?",
+    );
+    let before = place.log();
+    let answers = place.mcp(&[
+        initialize(1),
+        request(2, "tools/call", json!({"name": "send", "arguments": {}})),
+    ]);
+    assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+    let message = answers[1]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no tool is named send"), "{message}");
+    assert!(message.contains("boom send"), "{message}");
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn the_instructions_name_the_send() {
+    let place = Place::new();
+    let answers = place.mcp(&[initialize(1)]);
+    let instructions = answers[0]["result"]["instructions"].as_str().unwrap();
+    assert!(
+        instructions.contains("Only a person sends their notes"),
+        "{instructions}"
+    );
+    assert!(instructions.contains("boom send"), "{instructions}");
+}
+
+#[test]
 fn the_instructions_name_the_note() {
     let place = Place::new();
     let answers = place.mcp(&[initialize(1)]);

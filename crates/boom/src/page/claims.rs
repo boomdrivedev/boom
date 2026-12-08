@@ -347,6 +347,8 @@ pub fn view_page(
         query: "",
         waiting: super::waiting_count(conn)?,
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(Ok(shell(&page, &main)))
 }
@@ -965,6 +967,8 @@ pub fn claim_page(
         query: "",
         waiting: super::waiting_count(conn)?,
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }

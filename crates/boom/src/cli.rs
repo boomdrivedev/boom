@@ -289,6 +289,25 @@ enum Command {
         #[arg(long, hide = true, value_name = "TEXT")]
         provenance: Option<String>,
     },
+    /// Send every note of the person not yet sent, on versions that no
+    /// round waits on, in one entry with the person's name and no
+    /// signature, which changes no claim. With no note to send, it appends
+    /// nothing.
+    Send {
+        /// The person who sends; by default the one person the store
+        /// registers.
+        #[arg(long, value_name = "NAME")]
+        person: Option<String>,
+    },
+    /// Give each send after a reader's position, the oldest first, each
+    /// with the notes it sent, and the log's last entry, which the reader
+    /// saves as its next position. It writes nothing.
+    Sends {
+        /// The reader's position, the number of the last entry it read; 0
+        /// by default, for every send.
+        #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
+        after: u64,
+    },
     /// Append an entry of a type that another tool owns, `<tool>.<type>`,
     /// with its links and its content: an agent's, or a registered
     /// person's with no signature. Boom judges its form, its actor and its
@@ -1558,6 +1577,15 @@ fn execute(
                 env,
             )
         }
+        Command::Send { person } => {
+            let mut store = Store::open_to_write(&path?)?;
+            Ok(sending_answer(&send(
+                &mut store,
+                person.as_deref(),
+                env.clock.now(),
+            )?))
+        }
+        Command::Sends { after } => sends(&path?, after),
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
         Command::Host => unreachable!("boom host serves before a command answers"),
@@ -3927,6 +3955,158 @@ fn withdraw(
     Ok(closed_answer("withdraw", &versions, &state, written.seq()))
 }
 
+/// What a send wrote: the person who sent, the entry appended, none
+/// where no note waited to be sent, and each note it sent, in the order
+/// written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sending {
+    /// The person who sent.
+    pub person: String,
+    /// The entry appended; none where it appended nothing.
+    pub sent: Option<u64>,
+    /// The notes it sent, in the order written.
+    pub notes: Vec<crate::sends::SentNote>,
+}
+
+/// Sends every note of the person `person` names not yet sent, at `now`:
+/// one entry with the person's name and no signature that names each,
+/// through the write path of a withdrawal; nothing where no note waits to
+/// be sent (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+/// The person is `person`, registered, or the one person the store
+/// registers. `boom send` and the page's Send write through it.
+pub fn send(store: &mut Store, person: Option<&str>, now: u64) -> Result<Sending, Failure> {
+    let scope = store.read(crate::store::notes_scope)?;
+    let state = store.state_for(&scope)?;
+    let person = crate::page::person_who(&state, person, "sends")?;
+    if state.unsent(&person).is_empty() {
+        return Ok(Sending {
+            person,
+            sent: None,
+            notes: Vec::new(),
+        });
+    }
+    let mut notes: Vec<crate::sends::SentNote> = Vec::new();
+    let (written, _) = write(store, &scope, None, &[], |state| {
+        let unsent = state.unsent(&person);
+        notes = unsent
+            .iter()
+            .map(|note| crate::sends::SentNote::of(state, note))
+            .collect();
+        Ok(Entry {
+            at: now,
+            rules: crate::judge::RULES,
+            read: None,
+            actor: Actor::Person(person.clone()),
+            act: Act::Sent {
+                notes: unsent.iter().map(|note| note.name.clone()).collect(),
+            },
+        })
+    })?;
+    Ok(Sending {
+        person,
+        sent: Some(written.seq()),
+        notes,
+    })
+}
+
+/// A note as a send gives it in words: `<name> <claim>@<version>
+/// paragraph <n>: <words>`, and under it, where it holds selected words,
+/// the line `selected: <before>[<words>]<after>`.
+fn sent_note_words(note: &crate::sends::SentNote) -> String {
+    let mut words = format!(
+        "{} {}@{} paragraph {}: {}\n",
+        note.note, note.claim, note.version, note.paragraph, note.words
+    );
+    if let Some(selected) = &note.selected {
+        words.push_str(&format!("  {}", selected_line(selected)));
+    }
+    words
+}
+
+/// The answer of `boom send`, `boom-send/1`: the person, the entry it
+/// appended or null, and each note it sent.
+fn sending_answer(sending: &Sending) -> Answer {
+    let person = &sending.person;
+    let words = match sending.sent {
+        None => format!("No note of {person} waits to be sent.\n"),
+        Some(seq) => {
+            let mut words = format!(
+                "The send of {person} takes {}, by entry {seq}:\n",
+                judge::notes_words(sending.notes.len())
+            );
+            for note in &sending.notes {
+                words.push_str(&format!("  {}", sent_note_words(note)));
+            }
+            words
+        }
+    };
+    Answer {
+        json: json!({
+            "format": "boom-send/1",
+            "person": person,
+            "sent": sending.sent,
+            "notes": sending
+                .notes
+                .iter()
+                .map(crate::sends::SentNote::json)
+                .collect::<Vec<_>>(),
+        }),
+        words,
+    }
+}
+
+/// The number of an entry as `--after` gives it: a whole number of 0 or
+/// more.
+fn entry_number(given: &str) -> Result<u64, String> {
+    given.parse().map_err(|_| {
+        format!("--after is the number of an entry, a whole number of 0 or more: {given} is not")
+    })
+}
+
+/// `boom sends`: each counted send after the entry `after`, the oldest
+/// first, and the log's last entry, which the reader saves as its next
+/// position (a-reader-keeps-its-own-position). It reads the store as
+/// `boom wait` does and writes nothing; a position after the log's last
+/// entry is refused, since a reader there reads another store.
+fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let read = crate::sends::sends(conn, after)?;
+        let head = read.head;
+        if after > head {
+            return Err(Failure::refused(format!(
+                "--after {after} names an entry after the log: the log ends at entry {head}"
+            )));
+        }
+        let mut words = String::new();
+        if read.sends.is_empty() {
+            words.push_str(&format!("No send after entry {after}.\n"));
+        }
+        for send in &read.sends {
+            words.push_str(&format!(
+                "entry {}: {} sent {} at {}\n",
+                send.entry,
+                send.person,
+                judge::notes_words(send.notes.len()),
+                crate::page::time_words(send.at)
+            ));
+            for note in &send.notes {
+                words.push_str(&format!("  {}", sent_note_words(note)));
+            }
+        }
+        words.push_str(&format!("head: {head}\n"));
+        Ok(Answer {
+            json: json!({
+                "format": "boom-sends/1",
+                "after": after,
+                "head": head,
+                "sends": read.sends.iter().map(crate::sends::Send::json).collect::<Vec<_>>(),
+            }),
+            words,
+        })
+    })
+}
+
 /// The versions of `targets`, each `<name>@<version>`.
 fn named_targets(command: &str, targets: &[String]) -> Result<Vec<Named>, Failure> {
     targets
@@ -5503,6 +5683,12 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 }) = &parsed
                 {
                     format!(" {}@{}", change.record(), change.version)
+                } else if let Ok(Entry {
+                    act: Act::Sent { notes },
+                    ..
+                }) = &parsed
+                {
+                    format!(" {}", judge::notes_words(notes.len()))
                 } else if !targets.is_empty() {
                     format!(" {}", targets.join(", "))
                 } else if !links.is_empty() {

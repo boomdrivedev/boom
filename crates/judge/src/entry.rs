@@ -200,6 +200,15 @@ pub enum Act {
         /// where the note is on the whole paragraph.
         selected: Option<Selected>,
     },
+    /// A person's send of their notes not yet sent, from rule set 6: the
+    /// person's name and no signature, naming each note it sends, and
+    /// changing no claim
+    /// (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+    Sent {
+        /// The notes' names, each 12 hexadecimal characters, in the order
+        /// written.
+        notes: Vec<String>,
+    },
     /// A person's approval of a plan, signed: the plan by the SHA-256 of
     /// its document, the entries it links, its outputs and the claims it
     /// covers (a-plans-approval-links-the-claims-it-covers).
@@ -254,19 +263,22 @@ impl Act {
             Act::Withdrawn { .. } => "withdrawn",
             Act::Repository { .. } => "repository",
             Act::Noted { .. } => "noted",
+            Act::Sent { .. } => "sent",
         }
     }
 
     /// The versions the act names, each as its claim's name and its
     /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration.
+    /// withdrawal's each, and none for a registration or a send, which
+    /// names notes.
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
             | Act::Repository { .. }
             | Act::Other { .. }
             | Act::Approved { .. }
-            | Act::Recorded { .. } => Vec::new(),
+            | Act::Recorded { .. }
+            | Act::Sent { .. } => Vec::new(),
             Act::Proposed { claim, .. } => vec![(&claim.name, &claim.version)],
             Act::Accepted { versions }
             | Act::Rejected { versions, .. }
@@ -625,6 +637,20 @@ struct NotedPart {
     selected: Option<Selected>,
 }
 
+/// A send names no `read_up_to` and no `signers_last_act`: no key signs
+/// it, and it links each note by its name.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SentPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    notes: Vec<String>,
+}
+
 /// A reject of one version keeps the form it always had, `name` and
 /// `version`; a reject of several names them in `versions`, as an accept
 /// does.
@@ -939,6 +965,14 @@ impl Entry {
                 words: words.clone(),
                 selected: selected.clone(),
             }),
+            Act::Sent { notes } => serde_json::to_string(&SentPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                notes: notes.clone(),
+            }),
             Act::Approved {
                 plan,
                 links,
@@ -1096,6 +1130,16 @@ impl Entry {
                     },
                 })
             }
+            Some("sent") => {
+                let part: SentPart = serde_json::from_str(signed).map_err(form)?;
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: None,
+                    act: Act::Sent { notes: part.notes },
+                })
+            }
             Some("approved") => {
                 let part: ApprovedPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
@@ -1139,7 +1183,7 @@ impl Entry {
                 })
             }
             Some(other) => Err(format!(
-                "its act is {other}, none of registered, proposed, accepted, rejected, withdrawn, repository, noted, approved and recorded, nor another tool's <tool>.<type>"
+                "its act is {other}, none of registered, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved and recorded, nor another tool's <tool>.<type>"
             )),
             None => Err("it names no act".to_owned()),
         }
@@ -1184,6 +1228,7 @@ pub fn event_name(act: &str) -> &'static str {
         "rejected" => "v1.Rejected",
         "withdrawn" => "v1.Withdrawn",
         "noted" => "v1.Noted",
+        "sent" => "v1.Sent",
         "approved" => "v1.Approved",
         "recorded" => "v1.Recorded",
         _ => "v1.Appended",
@@ -1191,7 +1236,7 @@ pub fn event_name(act: &str) -> &'static str {
 }
 
 /// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 10] = [
+pub const EVENT_NAMES: [&str; 11] = [
     "v1.Registered",
     "v1.Proposed",
     "v1.Accepted",
@@ -1199,6 +1244,7 @@ pub const EVENT_NAMES: [&str; 10] = [
     "v1.Rejected",
     "v1.Withdrawn",
     "v1.Noted",
+    "v1.Sent",
     "v1.Approved",
     "v1.Recorded",
     "v1.Appended",
@@ -1255,6 +1301,7 @@ const SCHEMA_V1: &[(&str, &str)] = &[
         "Noted",
         include_str!("../../../schema/v1/Noted.schema.json"),
     ),
+    ("Sent", include_str!("../../../schema/v1/Sent.schema.json")),
     (
         "Approved",
         include_str!("../../../schema/v1/Approved.schema.json"),
@@ -1351,6 +1398,7 @@ pub fn definition_of(name: &str) -> Option<&'static str> {
         "v1.Rejected" => "rejected_entry",
         "v1.Withdrawn" => "withdrawn_entry",
         "v1.Noted" => "noted_entry",
+        "v1.Sent" => "sent_entry",
         "v1.Approved" => "approved_entry",
         "v1.Recorded" => "recorded_entry",
         "v1.Appended" => "appended_entry",
@@ -1569,6 +1617,7 @@ impl Event {
             "v1.Rejected" => typed::<v1::Rejected>(args),
             "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
             "v1.Noted" => typed::<v1::Noted>(args),
+            "v1.Sent" => typed::<v1::Sent>(args),
             "v1.Approved" => typed::<v1::Approved>(args),
             "v1.Recorded" => typed::<v1::Recorded>(args),
             "v1.Appended" => typed::<v1::Appended>(args),
@@ -1598,6 +1647,7 @@ impl Event {
             "v1.Rejected" => held::<v1::Rejected>(args),
             "v1.Withdrawn" => held::<v1::Withdrawn>(args),
             "v1.Noted" => held::<v1::Noted>(args),
+            "v1.Sent" => held::<v1::Sent>(args),
             "v1.Approved" => held::<v1::Approved>(args),
             "v1.Recorded" => held::<v1::Recorded>(args),
             "v1.Appended" => held::<v1::Appended>(args),
@@ -2168,6 +2218,42 @@ mod tests {
 
         let more = signed.replace(r#""words":"Which status?""#, r#""words":"Which status?","selected":{"words":"status","before":"","after":"","at":3}"#);
         assert!(Entry::parse(&more).is_err());
+    }
+
+    fn sent() -> Entry {
+        Entry {
+            at: 1_763_424_500,
+            rules: 6,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Sent {
+                notes: vec!["1a2b3c4d5e6f".to_owned(), "0f0f0f0f0f0f".to_owned()],
+            },
+        }
+    }
+
+    #[test]
+    fn a_send_of_two_notes_reads_back_from_its_signed_part() {
+        let send = sent();
+        let signed = send.signed_part();
+        assert_eq!(
+            signed,
+            r#"{"format":"boom-entry/1","act":"sent","at":1763424500,"rules":6,"actor":{"person":"chuck"},"notes":["1a2b3c4d5e6f","0f0f0f0f0f0f"]}"#
+        );
+        assert_eq!(Entry::parse(&signed), Ok(send.clone()));
+        assert_eq!(Entry::parse(&signed).unwrap().signed_part(), signed);
+        assert_eq!(send.act.name(), "sent");
+        assert!(send.act.targets().is_empty());
+        assert!(send.act.links().is_empty());
+    }
+
+    #[test]
+    fn a_send_with_a_reason_is_refused() {
+        let signed = sent()
+            .signed_part()
+            .replace(r#""notes":"#, r#""reason":"done reading","notes":"#);
+        let refused = Entry::parse(&signed).unwrap_err();
+        assert!(refused.contains("unknown field `reason`"), "{refused}");
     }
 
     #[test]

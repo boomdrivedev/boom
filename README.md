@@ -488,6 +488,19 @@ claims that hold.
   reject or a withdrawal, and 5 when `--timeout` ends first. `--json`
   gives `boom-wait/1`. It writes nothing, and holds the store only while
   it reads. The tool that runs the work waits with it, not the agent.
+- **A person sends the notes written outside a round in one act.** A
+  note on an accepted version waits on no round, so no round's end
+  sends it. The person sends every note of theirs not yet sent, on
+  versions that no round waits on, in one act: Send in the bar of each
+  page of `boom page`, which counts those notes, or `boom send`. The
+  act is an entry with the person's name and no key, which names each
+  note and changes no claim. The judge counts a send only where each
+  note that it names is the person's own, open, sent by no send or send
+  back before it, and on a version that is not proposed. With no note
+  to send, boom appends nothing. `boom sends --after <entry>` gives each
+  send after a reader's position, with its notes, and the log's last
+  entry, which the reader saves as its next position, and writes
+  nothing. Rule set 6 lets a person send.
 - **Boom's settings name the person's key.** One line in
   `~/.config/boom/config.toml` names the private key file and the
   program that gives its passphrase:
@@ -534,6 +547,8 @@ boom note money-has-currency@<version> --paragraph 0 --selected "its currency" \
   "Say which currencies."
 boom reject shop-end-to-end@<version> --send-back
 boom wait --origin elaboration:shop/the-refunds --timeout 9m
+boom send
+boom sends --after 12
 boom query --elaboration shop/the-refunds
 boom propose narrative shop-end-to-end "The shop, end to end" --body design.md \
   --amends <version> --answers "<note>=Paragraph 4 says it now." --provenance run-5
