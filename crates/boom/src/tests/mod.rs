@@ -38,6 +38,7 @@ mod note_sends;
 mod notes;
 mod page;
 mod page_acts;
+mod page_sends;
 mod persons;
 mod plan_words;
 mod query;

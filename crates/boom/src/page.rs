@@ -342,6 +342,12 @@ pub struct Context {
     pub signing: Signing,
     /// The file of Boom's settings, where boom knows one.
     pub settings: Option<PathBuf>,
+    /// The number of the person's notes not yet sent, which the bar
+    /// gives with Send; 0 where the page knows no person.
+    pub unsent: usize,
+    /// The path of the page under the base, which the bar's Send sends
+    /// the browser back to.
+    pub back: String,
 }
 
 /// `text` with `&`, `<`, `>`, `"` and `'` written as entities, as the
@@ -452,10 +458,15 @@ struct Shell<'a> {
     /// Whether the page loads boom's page script: a narrative's page
     /// alone does (boom-pages-own-script-runs-on-a-narratives-page-alone).
     script: bool,
+    /// The number of the person's notes not yet sent.
+    unsent: usize,
+    /// The path of the page under the base.
+    back: &'a str,
 }
 
 /// The whole document around `main`: the bar with each view, the search
-/// form and the log's entry; the control that folds the sidebar and the
+/// form, the count of the person's notes not yet sent with Send, where
+/// there are some, and the log's entry; the control that folds the sidebar and the
 /// sidebar, where the view gives one; `<main>`; Mermaid's license where
 /// `main` draws a diagram; boom's page script where the page loads it;
 /// and Mermaid's script where `main` draws a diagram. Each view has this
@@ -503,6 +514,20 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
             )
         })
         .collect();
+    // A plain form, which needs no key and no script
+    // (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+    let send = if page.unsent > 0 {
+        format!(
+            "<form class=\"send\" method=\"post\" action=\"{base}/send\">\
+             <input type=\"hidden\" name=\"back\" value=\"{back}\">\
+             <span class=\"unsent\">{count} not yet sent</span>\
+             <button type=\"submit\">Send</button></form>",
+            back = escape(page.back),
+            count = judge::notes_words(page.unsent),
+        )
+    } else {
+        String::new()
+    };
     let (control, side) = match &page.side {
         Some(side) => (
             "<input type=\"checkbox\" id=\"contents\" class=\"fold\">\
@@ -519,7 +544,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
          <header class=\"bar\"><span class=\"name\">Boom</span><nav class=\"views\" aria-label=\"Views\">{views}</nav>\
          <form class=\"search\" role=\"search\" method=\"get\" action=\"{base}/search\">\
          <input type=\"search\" name=\"q\" value=\"{query}\" placeholder=\"Search the book and the claims\" aria-label=\"Search the book and the claims\">\
-         <button type=\"submit\">Search</button></form>\
+         <button type=\"submit\">Search</button></form>{send}\
          <span class=\"entry\">entry {entry}</span></header>\n\
          {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
         title = escape(page.title),
@@ -546,6 +571,8 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:6px;paddin
 .bar .views a{white-space:nowrap}
 .bar .views a{color:var(--soft);text-decoration:none;font-weight:600;padding:.15rem 0;border-bottom:2px solid transparent}
 .bar .views a[aria-current]{color:var(--ink);border-bottom-color:var(--claim-edge)}
+.bar .send{display:flex;align-items:center;gap:.4rem}
+.bar .send .unsent{color:var(--ink);font-weight:600}
 .bar .entry{margin-left:auto}
 .bar form{display:flex;gap:.4rem;order:3;flex:1 1 100%}
 .bar input[type=search]{flex:1;min-width:0;font:14px/1.4 system-ui,sans-serif;padding:.3rem .55rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
@@ -932,6 +959,8 @@ pub fn narrative_page(
         query: "",
         waiting: waiting_count(conn)?,
         script: true,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }
@@ -1299,6 +1328,8 @@ pub fn book_page(
         query: "",
         waiting: waiting_count(conn)?,
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }
@@ -1339,6 +1370,8 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         query,
         waiting: waiting_count(conn)?,
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }
@@ -1715,6 +1748,8 @@ impl Page {
                 person: self.person,
                 signing: Signing::Given,
                 settings: settings::path(&self.env),
+                unsent: 0,
+                back: String::new(),
             },
             path: self.path,
             port,
@@ -1766,6 +1801,8 @@ impl Server {
             return Reply::words(403, "This page answers only at 127.0.0.1.");
         }
         let rest = rest.trim_start_matches('/');
+        let back = format!("/{rest}");
+        let back = back.as_str();
         match (method, rest.strip_prefix("n/")) {
             ("GET" | "HEAD", None) if rest == PAGE_SCRIPT_PATH => {
                 Reply::held("text/javascript; charset=utf-8", PAGE_SCRIPT)
@@ -1777,12 +1814,14 @@ impl Server {
                 Reply::held("text/plain; charset=utf-8", MERMAID_LICENSE)
             }
             ("GET" | "HEAD", None) if rest.is_empty() => {
-                self.read(|conn, context| book_page(conn, None, context))
+                self.read(back, |conn, context| book_page(conn, None, context))
             }
             ("GET" | "HEAD", None) if rest.starts_with(IMAGES) => self.image(&rest[IMAGES.len()..]),
             ("GET" | "HEAD", None) if rest == "waiting" => {
                 let fields = form(query_of(url));
-                self.read(|conn, context| waiting::waiting_page(conn, &fields, context))
+                self.read(back, |conn, context| {
+                    waiting::waiting_page(conn, &fields, context)
+                })
             }
             ("GET" | "HEAD", None) if rest == "search" => {
                 let words = form(query_of(url))
@@ -1790,14 +1829,14 @@ impl Server {
                     .find(|(name, _)| name == "q")
                     .map(|(_, words)| words)
                     .unwrap_or_default();
-                self.read(|conn, context| search_page(conn, &words, context))
+                self.read(back, |conn, context| search_page(conn, &words, context))
             }
             ("GET" | "HEAD", None) if claims::Of::from_path(rest).is_some() => {
                 let of = claims::Of::from_path(rest).expect("a view of the claims");
                 let fields = form(query_of(url));
                 let answered = Store::open(&self.path).and_then(|mut store| {
                     store.read(|conn| {
-                        let context = self.now(conn)?;
+                        let context = self.viewing(conn, back)?;
                         claims::view_page(conn, of, &fields, &context)
                     })
                 });
@@ -1818,17 +1857,22 @@ impl Server {
                     Some((name, version)) => (name, Some(version)),
                     None => (target, None),
                 };
-                self.read(|conn, context| claims::claim_page(conn, name, version, context))
+                self.read(back, |conn, context| {
+                    claims::claim_page(conn, name, version, context)
+                })
             }
-            ("GET" | "HEAD", None) if rest.starts_with("v/") && !rest[2..].contains('/') => {
-                self.read(|conn, context| book_page(conn, Some(&rest[2..]), context))
-            }
+            ("GET" | "HEAD", None) if rest.starts_with("v/") && !rest[2..].contains('/') => self
+                .read(back, |conn, context| {
+                    book_page(conn, Some(&rest[2..]), context)
+                }),
             ("GET" | "HEAD", Some(target)) if !target.contains('/') => {
                 let (name, version) = match target.split_once('@') {
                     Some((name, version)) => (name, Some(version)),
                     None => (target, None),
                 };
-                self.read(|conn, context| narrative_page(conn, name, version, context))
+                self.read(back, |conn, context| {
+                    narrative_page(conn, name, version, context)
+                })
             }
             ("POST", None)
                 if rest.starts_with("claims/")
@@ -1908,10 +1952,27 @@ impl Server {
         })
     }
 
-    fn read(&self, page: impl FnOnce(&dyn Db, &Context) -> Result<String, Failure>) -> Reply {
+    /// The page's context for one request of the page at `back`, its path
+    /// under the base: [`Server::now`], with the number of the person's
+    /// notes not yet sent, computed from the views as they are now.
+    fn viewing(&self, conn: &dyn Db, back: &str) -> Result<Context, Failure> {
+        let mut context = self.now(conn)?;
+        context.unsent = match context.person.as_deref() {
+            Some(person) => crate::sends::unsent(conn, person)?.len(),
+            None => 0,
+        };
+        back.clone_into(&mut context.back);
+        Ok(context)
+    }
+
+    fn read(
+        &self,
+        back: &str,
+        page: impl FnOnce(&dyn Db, &Context) -> Result<String, Failure>,
+    ) -> Reply {
         let answered = Store::open(&self.path).and_then(|mut store| {
             store.read(|conn| {
-                let context = self.now(conn)?;
+                let context = self.viewing(conn, back)?;
                 page(conn, &context)
             })
         });
