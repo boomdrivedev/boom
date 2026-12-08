@@ -299,6 +299,15 @@ enum Command {
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
     },
+    /// Give each send after a reader's position, the oldest first, each
+    /// with the notes it sent, and the log's last entry, which the reader
+    /// saves as its next position. It writes nothing.
+    Sends {
+        /// The reader's position, the number of the last entry it read; 0
+        /// by default, for every send.
+        #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
+        after: u64,
+    },
     /// Append an entry of a type that another tool owns, `<tool>.<type>`,
     /// with its links and its content: an agent's, or a registered
     /// person's with no signature. Boom judges its form, its actor and its
@@ -1576,6 +1585,7 @@ fn execute(
                 env.clock.now(),
             )?))
         }
+        Command::Sends { after } => sends(&path?, after),
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
         Command::Host => unreachable!("boom host serves before a command answers"),
@@ -4043,6 +4053,58 @@ fn sending_answer(sending: &Sending) -> Answer {
         }),
         words,
     }
+}
+
+/// The number of an entry as `--after` gives it: a whole number of 0 or
+/// more.
+fn entry_number(given: &str) -> Result<u64, String> {
+    given.parse().map_err(|_| {
+        format!("--after is the number of an entry, a whole number of 0 or more: {given} is not")
+    })
+}
+
+/// `boom sends`: each counted send after the entry `after`, the oldest
+/// first, and the log's last entry, which the reader saves as its next
+/// position (a-reader-keeps-its-own-position). It reads the store as
+/// `boom wait` does and writes nothing; a position after the log's last
+/// entry is refused, since a reader there reads another store.
+fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let read = crate::sends::sends(conn, after)?;
+        let head = read.head;
+        if after > head {
+            return Err(Failure::refused(format!(
+                "--after {after} names an entry after the log: the log ends at entry {head}"
+            )));
+        }
+        let mut words = String::new();
+        if read.sends.is_empty() {
+            words.push_str(&format!("No send after entry {after}.\n"));
+        }
+        for send in &read.sends {
+            words.push_str(&format!(
+                "entry {}: {} sent {} at {}\n",
+                send.entry,
+                send.person,
+                judge::notes_words(send.notes.len()),
+                crate::page::time_words(send.at)
+            ));
+            for note in &send.notes {
+                words.push_str(&format!("  {}", sent_note_words(note)));
+            }
+        }
+        words.push_str(&format!("head: {head}\n"));
+        Ok(Answer {
+            json: json!({
+                "format": "boom-sends/1",
+                "after": after,
+                "head": head,
+                "sends": read.sends.iter().map(crate::sends::Send::json).collect::<Vec<_>>(),
+            }),
+            words,
+        })
+    })
 }
 
 /// The versions of `targets`, each `<name>@<version>`.

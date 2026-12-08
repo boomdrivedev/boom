@@ -613,3 +613,123 @@ fn each_refusal_of_boom_sends_input() {
     assert_eq!(place.log(), before);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+// boom sends gives the sends after a reader's position
+
+/// A store whose one person is chuck, with two sends of chuck's, each of
+/// one note, and one entry after the second: the numbers of the two sends
+/// and the notes they sent.
+fn two_sends(place: &Place) -> ((u64, String), (u64, String)) {
+    let (chuck, _, first) = one_note_on_an_accepted_version(place);
+    sent(place, &[]);
+    let first_entry = place.log().len() as u64;
+    let v = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &v, &chuck);
+    let second = note_of(&place.noted(&format!("money-has-currency@{v}"), 0, "Which currency?"));
+    sent(place, &[]);
+    let second_entry = place.log().len() as u64;
+    place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    ((first_entry, first), (second_entry, second))
+}
+
+#[test]
+fn the_sends_after_a_position() {
+    let place = Place::new();
+    let ((first_entry, _), (second_entry, second)) = two_sends(&place);
+    let head = place.log().len() as u64;
+    let before = place.log();
+    let answer = place.json(&["sends", "--after", &first_entry.to_string()]);
+    assert_eq!(answer["format"], "boom-sends/1");
+    assert_eq!(answer["after"], first_entry);
+    assert_eq!(answer["head"], head);
+    let sends = answer["sends"].as_array().unwrap();
+    assert_eq!(sends.len(), 1, "{answer}");
+    assert_eq!(sends[0]["entry"], second_entry);
+    assert_eq!(sends[0]["person"], "chuck");
+    assert_eq!(sends[0]["notes"][0]["note"], second.as_str());
+    assert_eq!(sends[0]["notes"][0]["words"], "Which currency?");
+    assert_eq!(place.log(), before);
+    let every = place.json(&["sends"]);
+    assert_eq!(every["after"], 0);
+    assert_eq!(every["sends"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_reader_at_the_head() {
+    let place = Place::new();
+    two_sends(&place);
+    let head = place.log().len() as u64;
+    let answer = place.json(&["sends", "--after", &head.to_string()]);
+    assert_eq!(answer["sends"], serde_json::json!([]));
+    assert_eq!(answer["head"], head);
+}
+
+#[test]
+fn a_send_that_counts_for_nothing_is_not_given() {
+    let place = Place::new();
+    let ((_, first), (second_entry, _)) = two_sends(&place);
+    let refused = appended(&place, &sent_entry(chuck(), 6, &[&first]), None);
+    assert_eq!(refused["counted"], false, "{refused}");
+    let answer = place.json(&["sends", "--after", &second_entry.to_string()]);
+    assert_eq!(answer["sends"], serde_json::json!([]));
+    assert_eq!(answer["head"], refused["number"]);
+}
+
+#[test]
+fn the_sends_said() {
+    let place = Place::new();
+    let ((first_entry, first), _) = two_sends(&place);
+    let outcome = place.run(&["sends", "--after", &(first_entry - 1).to_string()]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let lines: Vec<&str> = outcome.stdout.lines().collect();
+    assert_eq!(
+        lines[0],
+        format!("entry {first_entry}: chuck sent 1 note at 2025-11-18 00:00 UTC")
+    );
+    assert_eq!(
+        lines[1],
+        format!("  {first} {STATUS}@{v1} paragraph 0: {WHICH}")
+    );
+    assert_eq!(
+        lines.last().unwrap(),
+        &format!("head: {}", place.log().len())
+    );
+}
+
+/// One case for each refusal of `boom sends --after`, each answer
+/// compared whole (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_boom_sends_after() {
+    let place = Place::new();
+    two_sends(&place);
+    let head = place.log().len();
+    let past = (head + 24).to_string();
+    let cases: Vec<(&str, Vec<&str>, String)> = vec![
+        (
+            "a position that is not a number",
+            vec!["--after", "twelve"],
+            "boom: refused: error: invalid value 'twelve' for '--after <ENTRY>': --after is the number of an entry, a whole number of 0 or more: twelve is not\n\nFor more information, try '--help'.\n".to_owned(),
+        ),
+        (
+            "a position after the log",
+            vec!["--after", &past],
+            format!("boom: refused: --after {past} names an entry after the log: the log ends at entry {head}\n"),
+        ),
+    ];
+    let before = place.log();
+    let mut failures = Vec::new();
+    for (what, args, says) in cases {
+        let mut args = args;
+        args.insert(0, "sends");
+        let outcome = place.run(&args);
+        if outcome.code != 2 || outcome.stderr != says {
+            failures.push(format!(
+                "{what}: exit {} saying {:?}, not exit 2 saying {says:?}",
+                outcome.code, outcome.stderr
+            ));
+        }
+    }
+    assert_eq!(place.log(), before);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
