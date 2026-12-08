@@ -138,7 +138,7 @@
       }
     },
     "answer": {
-      "description": "A note that a version of a narrative answers, and its answer.",
+      "description": "A note that a version of a claim answers, and its answer.",
       "type": "object",
       "additionalProperties": false,
       "required": ["note", "words"],
@@ -322,7 +322,7 @@
           }
         },
         "answers": {
-          "description": "For a narrative, the notes that this version answers, each with its answer, in the order given.",
+          "description": "The notes that this version answers, each with its answer, in the order given: of a narrative under rule set 4 and before, and of a version of any claim from rule set 5.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/answer"
@@ -835,7 +835,7 @@
       }
     },
     "noted_entry": {
-      "description": "The signed part of a `v1.Noted` event: a person's note on one paragraph of a version of a narrative.",
+      "description": "The signed part of a `v1.Noted` event: a person's note on one paragraph of a version of a claim, its statement as paragraph 0 or a paragraph of its body, with the words selected in it where it holds them. Under rule set 4 and before, a note is on a paragraph of a narrative's body and holds no selected words; from rule set 5, it is on a version of any claim, may name paragraph 0 and may hold `selected`.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -885,7 +885,7 @@
           "type": ["string", "null"]
         },
         "name": {
-          "description": "The narrative's name.",
+          "description": "The claim's name.",
           "type": "string"
         },
         "version": {
@@ -893,18 +893,45 @@
           "type": "string"
         },
         "paragraph": {
-          "description": "The paragraph's number, from 1.",
+          "description": "The paragraph's number: 0 for the statement, from rule set 5, and the paragraphs of the body from 1.",
           "type": "integer",
-          "minimum": 1,
+          "minimum": 0,
           "maximum": 9007199254740991
         },
         "fingerprint": {
-          "description": "The paragraph's fingerprint.",
+          "description": "The paragraph's fingerprint: the first 12 hexadecimal characters of the SHA-256 of its bytes in the body, or of the statement's bytes for paragraph 0.",
           "type": "string"
         },
         "words": {
           "description": "The note's words.",
           "type": "string"
+        },
+        "selected": {
+          "description": "From rule set 5, the words that the person selected in the paragraph, with the words of the paragraph before and after them, so that a reader finds them again; absent where the note is on the whole paragraph.",
+          "$ref": "#/$defs/selected"
+        }
+      }
+    },
+    "selected": {
+      "description": "The words selected in a paragraph, and the words of the paragraph before and after them, which joined are in the paragraph's words, each run of white space one space.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["words", "before", "after"],
+      "properties": {
+        "words": {
+          "description": "The selected words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "before": {
+          "description": "The words of the paragraph before the selected words, with the space after them, 32 characters or fewer.",
+          "type": "string",
+          "maxLength": 32
+        },
+        "after": {
+          "description": "The words of the paragraph after the selected words, with the space before them, 32 characters or fewer.",
+          "type": "string",
+          "maxLength": 32
         }
       }
     },

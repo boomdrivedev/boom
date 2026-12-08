@@ -879,11 +879,15 @@ fn check_form(act: &Act) -> Result<(), String> {
             version,
             fingerprint,
             words,
+            selected,
             ..
         } => {
             claim::edge(&format!("{name}@{version}")).map_err(|_| {
                 format!("a note names a version, <name>@<version>: {name}@{version} is not one")
             })?;
+            if let Some(selected) = selected {
+                check_selected_form(selected)?;
+            }
             if claim::edge(&format!("a@{fingerprint}")).is_err() {
                 return Err(format!(
                     "a note names its paragraph's fingerprint, 12 hexadecimal characters: {fingerprint} is not"
@@ -1522,24 +1526,27 @@ fn check_note(
     Ok(Verdict::Counts)
 }
 
-/// Words selected in `place`, a paragraph whose words are `held`: words
-/// that are not empty, with 32 characters or fewer before and after them,
-/// that the paragraph holds with the words before and after them.
-fn check_selected(selected: &Selected, held: &str, place: &str) -> Result<(), String> {
+/// The form of words selected in a paragraph: words that are not empty,
+/// with 32 characters or fewer before and after them.
+fn check_selected_form(selected: &Selected) -> Result<(), String> {
     if selected.words.trim().is_empty() {
-        return Err(format!(
-            "selected words hold one word or more: those selected in {place} are empty"
-        ));
+        return Err("selected words hold one word or more: these are empty".to_owned());
     }
     for (side, words) in [("before", &selected.before), ("after", &selected.after)] {
         let count = words.chars().count();
         if count > crate::narrative::AROUND {
             return Err(format!(
-                "the words {side} selected words hold {} characters or fewer: those {side} the words selected in {place} hold {count}",
+                "the words {side} selected words hold {} characters or fewer: these hold {count}",
                 crate::narrative::AROUND
             ));
         }
     }
+    Ok(())
+}
+
+/// Words selected in `place`, a paragraph whose words are `held`: words
+/// that the paragraph holds with the words before and after them.
+fn check_selected(selected: &Selected, held: &str, place: &str) -> Result<(), String> {
     if !crate::narrative::holds(held, selected) {
         return Err(format!(
             "{place} does not hold the selected words {:?}, with {:?} before them and {:?} after them",
