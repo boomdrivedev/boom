@@ -561,7 +561,11 @@ details.write{font:13px/1.4 system-ui,sans-serif;margin:0 0 .6rem}
 details.write>summary{cursor:pointer;color:var(--soft);list-style:none;display:inline-block}
 details.write>summary::before{content:'+ note'}
 details.write[open]>summary::before{content:'− note'}
-details.write textarea{display:block;width:100%;min-height:5rem;margin:.4rem 0;font:15px/1.5 system-ui,sans-serif;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+details.write textarea,details.write input[type=text]{display:block;box-sizing:border-box;width:100%;margin:.4rem 0;font:15px/1.5 system-ui,sans-serif;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+details.write textarea{min-height:5rem}
+.title{border-radius:6px;scroll-margin-top:1rem}
+.title:target{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.quote mark{background:var(--note);color:var(--ink);border-radius:3px;padding:0 .1rem}
 details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;border-radius:6px;border:1px solid var(--note-edge);background:var(--note);color:var(--ink);cursor:pointer}
 .box{margin:.4rem 0 .9rem;padding:.55rem .8rem;border-left:3px solid;border-radius:0 6px 6px 0;font:14px/1.5 system-ui,sans-serif}
 .box .head{font-size:12px;color:var(--soft);margin-bottom:.2rem}
@@ -704,10 +708,29 @@ pub fn narrative_page(
 
     // The head: the title, the version, its status, its proposer, its
     // base, what it binds, and each version as a link.
+    let notes: Vec<&judge::Note> = state
+        .notes_of(name)
+        .into_iter()
+        .filter(|note| note.version == version)
+        .collect();
+    // The title is the statement, paragraph 0, with the notes on it and
+    // its form (a-note-is-on-a-paragraph-of-any-claims-version).
+    let action = format!("{base}/n/{at}/note");
     let _ = write!(
         main,
-        "<h1>{}</h1>\n<p class=\"meta\">narrative <code>{}</code> · <span class=\"status\">{}</span> · proposed by {}",
-        escape(&shown.proposal.statement),
+        "<section class=\"title\" id=\"p0\"><h1>{}</h1>",
+        escape(&shown.proposal.statement)
+    );
+    if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
+        main.push_str(&note_form(&action, 0, person));
+    }
+    for note in notes.iter().filter(|note| note.paragraph == 0) {
+        main.push_str(&note_box(&state, note, None));
+    }
+    main.push_str("</section>\n");
+    let _ = write!(
+        main,
+        "<p class=\"meta\">narrative <code>{}</code> · <span class=\"status\">{}</span> · proposed by {}",
         escape(&at),
         shown.status.as_str(),
         escape(&actor_words(&shown.proposer)),
@@ -756,12 +779,6 @@ pub fn narrative_page(
         );
     }
 
-    let notes: Vec<&judge::Note> = state
-        .notes_of(name)
-        .into_iter()
-        .filter(|note| note.version == version)
-        .collect();
-
     main.push_str("<article>\n");
     // The statement, paragraph 0, is the page's title.
     for paragraph in page
@@ -776,16 +793,7 @@ pub fn narrative_page(
             paragraph.html
         );
         if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
-            let _ = write!(
-                main,
-                "<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
-                 <form method=\"post\" action=\"{base}/n/{at}/note\">\
-                 <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
-                 <textarea name=\"words\" required placeholder=\"A note on ¶{n}, as {person}\"></textarea>\
-                 <button type=\"submit\">Send note</button></form></details>",
-                person = escape(person),
-                at = escape(&at),
-            );
+            main.push_str(&note_form(&action, n, person));
         }
         for included in &paragraph.claims {
             main.push_str(&claim_box(
@@ -827,13 +835,16 @@ pub fn narrative_page(
         for note in earlier {
             let words = claim
                 .version(&note.version)
-                .map(|other| body_text(conn, other.proposal.body.as_deref()))
+                .map(|other| {
+                    body_text(conn, other.proposal.body.as_deref())
+                        .map(|body| (other.proposal.statement.clone(), body))
+                })
                 .transpose()?
-                .and_then(|body| {
-                    narrative::paragraphs(&body)
+                .and_then(|(statement, body)| {
+                    narrative::numbered(&statement, &body)
                         .into_iter()
                         .find(|paragraph| paragraph.number == note.paragraph)
-                        .map(|paragraph: Paragraph| paragraph.words())
+                        .map(|paragraph| paragraph.words)
                 });
             main.push_str(&note_box(&state, note, words.as_deref()));
         }
@@ -1120,7 +1131,18 @@ fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> Strin
         Some(_) => html.push_str(" · answered</div>"),
         None => html.push_str(" · open</div>"),
     }
-    if let Some(words) = paragraph {
+    // The words it is on: the words selected in its paragraph, marked
+    // between the words before and after them, or else, for a note of an
+    // earlier version, its paragraph's words.
+    if let Some(selected) = &note.selected {
+        let _ = write!(
+            html,
+            "<p class=\"quote\">…{}<mark>{}</mark>{}…</p>",
+            escape(&selected.before),
+            escape(&selected.words),
+            escape(&selected.after)
+        );
+    } else if let Some(words) = paragraph {
         let _ = write!(html, "<p class=\"quote\">{}</p>", escape(words));
     }
     let _ = write!(html, "<p>{}</p>", escape(&note.words).replace('\n', "<br>"));
@@ -1134,6 +1156,21 @@ fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> Strin
     }
     html.push_str("</div>\n");
     html
+}
+
+/// The form that sends `person`'s note on paragraph `n` to `action`,
+/// with the words selected in it, where the person gives them.
+fn note_form(action: &str, n: u64, person: &str) -> String {
+    format!(
+        "<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
+         <form method=\"post\" action=\"{action}\">\
+         <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
+         <input type=\"text\" name=\"selected\" placeholder=\"The words you mean, as the paragraph writes them\">\
+         <textarea name=\"words\" required placeholder=\"A note on ¶{n}, as {person}\"></textarea>\
+         <button type=\"submit\">Send note</button></form></details>",
+        action = escape(action),
+        person = escape(person),
+    )
 }
 
 /// The count of open notes in words.
@@ -1981,6 +2018,7 @@ impl Server {
             return Reply::words(400, "A note names its paragraph by its number.");
         };
         let words = field("words").unwrap_or_default();
+        let selected = field("selected").filter(|selected| !selected.trim().is_empty());
         let written = Store::open(&self.path).and_then(|mut store| {
             write_note(
                 &mut store,
@@ -1988,7 +2026,7 @@ impl Server {
                 version,
                 paragraph,
                 words,
-                None,
+                selected,
                 Some(person),
                 signer.as_ref(),
                 &self.env,
