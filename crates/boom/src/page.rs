@@ -926,8 +926,7 @@ pub fn narrative_page(
                 && batch.head.name == name
                 && batch.head.version == shown.proposal.version
         }) {
-            let noted = waiting::noted(conn, [batch])?;
-            main.push_str(&waiting::acts_html(batch, context, &noted));
+            main.push_str(&waiting::acts_html(batch, context));
         }
     }
     let (_, book) = book_of(conn, None)?;

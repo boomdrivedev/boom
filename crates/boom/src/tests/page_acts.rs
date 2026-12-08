@@ -103,6 +103,44 @@ fn three_acts_under_a_narrative_batch() {
     assert!(!html.contains("<script"), "{html}");
 }
 
+/// The narrative's next version, amending `base` with `extra` and the
+/// answers `answers`, giving its version.
+fn next_narrative(place: &Place, base: &str, extra: &str, answers: &[&str]) -> String {
+    let mut args = vec!["--amends", base, "--provenance", "run-2"];
+    for answer in answers {
+        args.extend(["--answers", answer]);
+    }
+    version(&place.narrative(NAME, TITLE, &format!("{NARRATIVE}\n{extra}\n"), &args))
+}
+
+#[test]
+fn a_batch_whose_notes_an_accepted_version_answers() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let note = place.noted(&format!("{NAME}@{v1}"), 3, DRIVE)["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let answer = format!("{note}=Paragraph 6 says it now.");
+    let v2 = next_narrative(
+        &place,
+        &v1,
+        "A drive is a store with its runner.",
+        &[&answer],
+    );
+    place.accepted(NAME, &v2, &chuck);
+    let v3 = next_narrative(&place, &v2, "A runner runs a drive.", &[]);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let ours = batch(&page.at("waiting").body, &format!("narrative-{NAME}"));
+    assert!(ours.contains(&v3), "the batch of v3: {ours}");
+    assert!(
+        ours.contains("<button name=\"act\" value=\"send-back\">Send back, 0 open notes</button>"),
+        "{ours}"
+    );
+}
+
 #[test]
 fn a_batch_that_the_judge_refuses() {
     let place = Place::new();
