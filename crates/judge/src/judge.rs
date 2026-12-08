@@ -23,14 +23,14 @@ use std::collections::BTreeMap;
 use ssh_key::PublicKey;
 
 use crate::claim::{self, Kind, Proposal};
-use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round};
+use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
 use crate::{repository, sign};
 
 /// The rule set this boom writes each new entry under, and the newest
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 4;
+pub const RULES: u32 = 5;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -52,6 +52,15 @@ pub const IMAGES: u32 = 3;
 /// that names a note, or a drop, may give no reason
 /// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
 pub const ROUNDS: u32 = 4;
+
+/// The rule set from which a note is on a version of any claim, its
+/// statement as paragraph 0 or a paragraph of its body, and may hold the
+/// words selected in that paragraph, and a version of any claim answers
+/// the open notes of its claim
+/// (a-note-is-on-a-paragraph-of-any-claims-version). Before it, a note is
+/// on a paragraph of a narrative's body alone, and only a narrative
+/// answers notes.
+pub const ANY_CLAIM: u32 = 5;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -868,7 +877,6 @@ fn check_form(act: &Act) -> Result<(), String> {
         Act::Noted {
             name,
             version,
-            paragraph,
             fingerprint,
             words,
             ..
@@ -876,9 +884,6 @@ fn check_form(act: &Act) -> Result<(), String> {
             claim::edge(&format!("{name}@{version}")).map_err(|_| {
                 format!("a note names a version, <name>@<version>: {name}@{version} is not one")
             })?;
-            if *paragraph == 0 {
-                return Err("a note names a paragraph by its number, from 1".to_owned());
-            }
             if claim::edge(&format!("a@{fingerprint}")).is_err() {
                 return Err(format!(
                     "a note names its paragraph's fingerprint, 12 hexadecimal characters: {fingerprint} is not"
@@ -1283,7 +1288,7 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             paragraph,
             fingerprint,
             words,
-            ..
+            selected,
         } => {
             let person = actor_name(&entry.actor).unwrap_or_default();
             let meant = Meant {
@@ -1291,8 +1296,9 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
                 version,
                 paragraph: *paragraph,
                 fingerprint,
+                selected: selected.as_ref(),
             };
-            check_note(state, &meant, words, person)
+            check_note(state, &meant, words, person, entry.rules)
         }
         // Boom judges another tool's entry by its form, its actor and its
         // links alone, checked before.
@@ -1423,63 +1429,124 @@ fn whole(
     }
 }
 
-/// What a note names: a version of a narrative, and one of its
-/// paragraphs by its number and its fingerprint.
+/// What a note names: a version of a claim, one of its paragraphs by its
+/// number and its fingerprint, and the words selected in it, where it
+/// holds some.
 struct Meant<'a> {
     name: &'a str,
     version: &'a str,
     paragraph: u64,
     fingerprint: &'a str,
+    selected: Option<&'a Selected>,
 }
 
-/// A note: on a version of a narrative whose body the store holds, on a
-/// paragraph it has, with that paragraph's fingerprint; the same note
-/// again, a repeat.
+/// A note: on a version of a claim, of a narrative alone before rule set
+/// 5, on a paragraph it has with that paragraph's fingerprint, its
+/// statement as paragraph 0 from rule set 5 and a paragraph of a body
+/// that the store holds; with the words selected in it, from rule set 5,
+/// where they are words that the paragraph holds with 32 characters or
+/// fewer before and after them; the same note again, a repeat
+/// (a-note-is-on-a-paragraph-of-any-claims-version).
 fn check_note(
     state: &State,
     meant: &Meant<'_>,
     words: &str,
     person: &str,
+    rules: u32,
 ) -> Result<Verdict, String> {
     let Meant {
         name,
         version,
         paragraph,
         fingerprint,
+        selected,
     } = *meant;
     let (claim, found) = find(state, name, version)?;
-    if claim.kind != Kind::Narrative {
-        return Err(format!(
-            "a note is on a narrative: {name} is {} {}",
-            claim::article(claim.kind),
-            claim.kind.as_str()
-        ));
+    if rules < ANY_CLAIM {
+        if claim.kind != Kind::Narrative {
+            return Err(format!(
+                "a note of rule set {rules} is on a paragraph of a narrative's body: {name} is {} {}",
+                claim::article(claim.kind),
+                claim.kind.as_str()
+            ));
+        }
+        if paragraph == 0 {
+            return Err(format!(
+                "a note of rule set {rules} is on a paragraph of a narrative's body, from 1: paragraph 0 is the statement of {name}@{version}"
+            ));
+        }
+        if selected.is_some() {
+            return Err(format!(
+                "a note holds selected words from rule set {ANY_CLAIM}: this one is of rule set {rules}"
+            ));
+        }
     }
-    let body = found.proposal.body.as_deref().unwrap_or_default();
-    let paragraphs = state
-        .paragraphs
-        .get(body)
-        .ok_or_else(|| format!("the store does not hold the body of {name}@{version}"))?;
-    let Some(held) = usize::try_from(paragraph - 1)
-        .ok()
-        .and_then(|at| paragraphs.get(at))
-    else {
-        return Err(format!(
-            "{name}@{version} has {}: it has no paragraph {paragraph}",
-            paragraphs_words(paragraphs.len())
-        ));
+    let (held_fingerprint, held_words) = if paragraph == 0 {
+        let statement = &found.proposal.statement;
+        (
+            crate::narrative::statement_fingerprint(statement),
+            crate::narrative::one_space(statement),
+        )
+    } else {
+        let paragraphs: &[crate::narrative::Held] = match found.proposal.body.as_deref() {
+            None => &[],
+            Some(body) => state
+                .paragraphs
+                .get(body)
+                .ok_or_else(|| format!("the store does not hold the body of {name}@{version}"))?,
+        };
+        let Some(held) = usize::try_from(paragraph - 1)
+            .ok()
+            .and_then(|at| paragraphs.get(at))
+        else {
+            return Err(format!(
+                "{name}@{version} has {}: it has no paragraph {paragraph}",
+                version_paragraphs_words(paragraphs.len())
+            ));
+        };
+        (held.fingerprint.clone(), held.words.clone())
     };
-    if held.fingerprint != fingerprint {
+    if held_fingerprint != fingerprint {
         return Err(format!(
-            "paragraph {paragraph} of {name}@{version} has the fingerprint {}, not {fingerprint}",
-            held.fingerprint
+            "paragraph {paragraph} of {name}@{version} has the fingerprint {held_fingerprint}, not {fingerprint}"
         ));
     }
-    let note = crate::narrative::note_name(name, version, paragraph, words, person, None);
+    if let Some(selected) = selected {
+        let place = format!("paragraph {paragraph} of {name}@{version}");
+        check_selected(selected, &held_words, &place)?;
+    }
+    let note = crate::narrative::note_name(name, version, paragraph, words, person, selected);
     if let Some(written) = state.notes.get(&note) {
         return Ok(Verdict::Repeats(written.noted_in));
     }
     Ok(Verdict::Counts)
+}
+
+/// Words selected in `place`, a paragraph whose words are `held`: words
+/// that are not empty, with 32 characters or fewer before and after them,
+/// that the paragraph holds with the words before and after them.
+fn check_selected(selected: &Selected, held: &str, place: &str) -> Result<(), String> {
+    if selected.words.trim().is_empty() {
+        return Err(format!(
+            "selected words hold one word or more: those selected in {place} are empty"
+        ));
+    }
+    for (side, words) in [("before", &selected.before), ("after", &selected.after)] {
+        let count = words.chars().count();
+        if count > crate::narrative::AROUND {
+            return Err(format!(
+                "the words {side} selected words hold {} characters or fewer: those {side} the words selected in {place} hold {count}",
+                crate::narrative::AROUND
+            ));
+        }
+    }
+    if !crate::narrative::holds(held, selected) {
+        return Err(format!(
+            "{place} does not hold the selected words {:?}, with {:?} before them and {:?} after them",
+            selected.words, selected.before, selected.after
+        ));
+    }
+    Ok(())
 }
 
 /// `n paragraphs`, or `1 paragraph`.
@@ -1488,6 +1555,20 @@ pub fn paragraphs_words(count: usize) -> String {
         "1 paragraph".to_owned()
     } else {
         format!("{count} paragraphs")
+    }
+}
+
+/// What paragraphs a version has: `its statement, paragraph 0, and n
+/// paragraphs`, or `its statement, paragraph 0, alone` where it has no
+/// body.
+pub fn version_paragraphs_words(count: usize) -> String {
+    if count == 0 {
+        "its statement, paragraph 0, alone".to_owned()
+    } else {
+        format!(
+            "its statement, paragraph 0, and {}",
+            paragraphs_words(count)
+        )
     }
 }
 
@@ -1665,11 +1746,17 @@ fn check_proposal(
     if let Some(supersession) = &proposal.supersedes {
         check_superseded(state, &supersession.claim)?;
     }
-    if proposal.kind == Kind::Narrative {
-        if rules >= ONE_LEVEL {
-            check_level(proposal, attach)?;
-        }
-        check_answers(state, proposal)?;
+    if proposal.kind == Kind::Narrative && rules >= ONE_LEVEL {
+        check_level(proposal, attach)?;
+    }
+    if proposal.kind == Kind::Narrative || rules >= ANY_CLAIM {
+        check_answers(state, proposal, claim.map(Claim::key))?;
+    } else if !proposal.answers.is_empty() {
+        return Err(format!(
+            "only a narrative answers notes under rule set {rules}: {name} is {} {}",
+            claim::article(proposal.kind),
+            proposal.kind.as_str()
+        ));
     }
     if proposal.kind == Kind::Outline {
         check_outline(state, proposal, attach)?;
@@ -1788,12 +1875,16 @@ fn check_outline(
     Ok(())
 }
 
-/// The answers of a new version of a narrative: one to each open note of
-/// the narrative, and none to a note that does not exist, is of another
-/// narrative or is not open. A note stays open until a version answers
-/// it.
-fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
+/// The answers of a new version of a claim: one to each open note of the
+/// claim, and none to a note that does not exist, is of another claim or
+/// is not open. A note stays open until a version answers it. `claim` is
+/// the key of the claim that the version is of, where the store holds it:
+/// a term's notes are those of its repository.
+fn check_answers(state: &State, proposal: &Proposal, claim: Option<Key>) -> Result<(), String> {
     let name = &proposal.name;
+    let of_claim = |note: &Note| {
+        claim.is_some() && state.holding(&note.claim, &note.version).map(Claim::key) == claim
+    };
     for answer in &proposal.answers {
         let Some(note) = state.notes.get(&answer.note) else {
             return Err(format!(
@@ -1801,10 +1892,10 @@ fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
                 answer.note, answer.note
             ));
         };
-        if &note.claim != name {
+        if !of_claim(note) {
             return Err(format!(
-                "--answers {}: the note {} is on the narrative {}, not on {name}",
-                answer.note, answer.note, note.claim
+                "--answers {}: the note {} is on {}@{}, not on {name}",
+                answer.note, answer.note, note.claim, note.version
             ));
         }
         if let Some((version, _)) = state.answer_of(note) {
@@ -1817,6 +1908,7 @@ fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
     let left: Vec<String> = state
         .open_notes(name)
         .into_iter()
+        .filter(|note| of_claim(note))
         .filter(|note| {
             !proposal
                 .answers

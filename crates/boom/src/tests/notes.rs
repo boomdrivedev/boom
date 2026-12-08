@@ -716,3 +716,251 @@ fn an_elaboration_query_in_its_form() {
         "an elaboration is <repository>/<name>",
     );
 }
+
+// A note on any claim comes with rule set 5
+
+const STATUS: &str = "status-read-from-events";
+const RECORD: &str = "A record never holds its status.";
+
+/// A store whose one person is chuck, with the invariant
+/// `status-read-from-events` proposed by an agent, giving chuck's key and
+/// its version.
+fn one_invariant(place: &Place) -> (String, String) {
+    let chuck = place.made_by("chuck");
+    (chuck, place.proposed(STATUS, RECORD))
+}
+
+/// chuck's note of rule set `rules` on paragraph `paragraph` of
+/// `name@version`, with `fingerprint` and `selected`, signed by chuck's
+/// key and committed as another program would, giving what `boom log`
+/// gives of it.
+fn noted_by_hand(
+    place: &Place,
+    chuck: &str,
+    rules: u32,
+    (name, version): (&str, &str),
+    (paragraph, fingerprint): (u64, &str),
+    selected: Option<boom::entry::Selected>,
+) -> Value {
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_500,
+            rules,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Noted {
+                name: name.to_owned(),
+                version: version.to_owned(),
+                paragraph,
+                fingerprint: fingerprint.to_owned(),
+                words: "Say which record.".to_owned(),
+                selected,
+            },
+        },
+        Some(std::path::Path::new(chuck)),
+    );
+    place.log().pop().unwrap()
+}
+
+/// The reason that `boom log` gives an entry that counts for nothing.
+fn refused_for(logged: &Value) -> &str {
+    assert_eq!(logged["counted"], false, "{logged}");
+    logged["reason"].as_str().unwrap()
+}
+
+/// The fingerprint of a statement, its paragraph 0.
+fn statement_fingerprint(statement: &str) -> String {
+    boom::sha256_hex(statement.as_bytes())[..12].to_owned()
+}
+
+#[test]
+fn a_note_of_rule_set_4_on_an_invariant() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    let logged = noted_by_hand(
+        &place,
+        &chuck,
+        4,
+        (STATUS, &v1),
+        (0, &statement_fingerprint(RECORD)),
+        None,
+    );
+    let reason = refused_for(&logged);
+    assert!(
+        reason.contains("a note of rule set 4 is on a paragraph of a narrative's body"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn a_note_on_a_statement_of_another_fingerprint() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    let logged = noted_by_hand(
+        &place,
+        &chuck,
+        boom::judge::RULES,
+        (STATUS, &v1),
+        (0, "000000000000"),
+        None,
+    );
+    let reason = refused_for(&logged);
+    assert!(
+        reason.contains(&format!(
+            "paragraph 0 of {STATUS}@{v1} has the fingerprint {}",
+            statement_fingerprint(RECORD)
+        )),
+        "{reason}"
+    );
+    // The same note on the statement's own fingerprint counts.
+    let logged = noted_by_hand(
+        &place,
+        &chuck,
+        boom::judge::RULES,
+        (STATUS, &v1),
+        (0, &statement_fingerprint(RECORD)),
+        None,
+    );
+    assert_eq!(logged["counted"], true, "{logged}");
+}
+
+#[test]
+fn selected_words_that_the_paragraph_does_not_hold() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let fingerprint = boom::narrative::fingerprints(NARRATIVE)[1].clone();
+    let logged = noted_by_hand(
+        &place,
+        &chuck,
+        boom::judge::RULES,
+        (NAME, &v1),
+        (2, &fingerprint),
+        Some(boom::entry::Selected {
+            words: "always changed".to_owned(),
+            before: String::new(),
+            after: String::new(),
+        }),
+    );
+    let reason = refused_for(&logged);
+    assert!(
+        reason.contains(&format!(
+            "paragraph 2 of {NAME}@{v1} does not hold the selected words \"always changed\""
+        )),
+        "{reason}"
+    );
+}
+
+#[test]
+fn words_before_of_more_than_32_characters() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let fingerprint = boom::narrative::fingerprints(NARRATIVE)[1].clone();
+    let logged = noted_by_hand(
+        &place,
+        &chuck,
+        boom::judge::RULES,
+        (NAME, &v1),
+        (2, &fingerprint),
+        Some(boom::entry::Selected {
+            words: "claims".to_owned(),
+            before: "x".repeat(33),
+            after: String::new(),
+        }),
+    );
+    let reason = refused_for(&logged);
+    assert!(
+        reason.contains("the words before selected words hold 32 characters or fewer"),
+        "{reason}"
+    );
+}
+
+/// The amendment of `status-read-from-events@<base>` of rule set
+/// `rules`, answering `answers`, committed by hand as an agent's,
+/// giving what `boom log` gives of it.
+fn amended_by_hand(
+    place: &Place,
+    rules: u32,
+    base: &str,
+    answers: Vec<boom::claim::Answer>,
+) -> Value {
+    let mut amendment = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        STATUS,
+        "A record never holds its status: the log does.",
+        Vec::new(),
+        None,
+        Some(base.to_owned()),
+        None,
+    );
+    amendment.answers = answers;
+    amendment.version = amendment.fingerprint(None);
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_600,
+            rules,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "an-old-boom".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(amendment),
+                imported: None,
+                attach: None,
+            },
+        },
+        None,
+    );
+    place.log().pop().unwrap()
+}
+
+/// chuck's note of rule set 5 on the statement of
+/// `status-read-from-events@<version>`, giving its name.
+fn noted_on_the_statement(place: &Place, chuck: &str, version: &str) -> String {
+    let logged = noted_by_hand(
+        place,
+        chuck,
+        boom::judge::RULES,
+        (STATUS, version),
+        (0, &statement_fingerprint(RECORD)),
+        None,
+    );
+    assert_eq!(logged["counted"], true, "{logged}");
+    boom::narrative::note_name(STATUS, version, 0, "Say which record.", "chuck", None)
+}
+
+#[test]
+fn a_version_of_rule_set_4_of_an_invariant_that_answers_a_note() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    let note = noted_on_the_statement(&place, &chuck, &v1);
+    let logged = amended_by_hand(
+        &place,
+        4,
+        &v1,
+        vec![boom::claim::Answer {
+            note,
+            words: "It names the record now.".to_owned(),
+        }],
+    );
+    let reason = refused_for(&logged);
+    assert!(
+        reason.contains("only a narrative answers notes under rule set 4"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn a_version_of_rule_set_4_of_an_invariant_with_a_note_open() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    let note = noted_on_the_statement(&place, &chuck, &v1);
+    let logged = amended_by_hand(&place, 4, &v1, Vec::new());
+    assert_eq!(logged["counted"], true, "{logged}");
+    let state = place.opened().state().unwrap();
+    let open: Vec<&str> = state
+        .open_notes(STATUS)
+        .iter()
+        .map(|open| open.name.as_str())
+        .collect();
+    assert_eq!(open, [note.as_str()]);
+}
