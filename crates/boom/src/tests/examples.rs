@@ -497,7 +497,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, and an older boom's event that carries a file in its blobs.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, and an older boom's event that carries a file in its blobs.",
         run: older_forms,
     },
     Scenario {
@@ -509,6 +509,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "accepts-and-rejects",
         description: "Persons registered; a narrative accepted with the two versions that it includes, a cause accepted with the two new versions that name it, two rulings rejected in one entry, a ruling accepted alone, and a withdrawal and a newer draft, which close no batch.",
         run: accepts_and_rejects,
+    },
+    Scenario {
+        name: "rounds",
+        description: "A person's rounds: two notes on a narrative sent back, its next version that answers both accepted, a ruling dropped with no reason, and a ruling sent back with a reason and no note.",
+        run: rounds,
     },
     Scenario {
         name: "pages",
@@ -1456,6 +1461,29 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // A reject of rule set 3, which says no round.
+    let floats_again = old_proposal(
+        "amounts-are-strings",
+        "Amounts are kept as strings.",
+        &[],
+        3,
+    );
+    place.append_by_hand(&floats_again, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Rejected {
+                versions: vec![Named {
+                    name: "amounts-are-strings".to_owned(),
+                    version: proposed_version(&floats_again),
+                }],
+                reason: "Strings do not add.".to_owned(),
+                round: None,
+            },
+            3,
+        ),
+        Some(key),
+    );
     // Imported versions, one with its history.
     let folder = place.folder(
         "adr",
@@ -1508,6 +1536,75 @@ fn older_forms(place: &Place) -> &'static str {
         ..Event::of(&parts.signed_part(), None, &[Blob::of(mockup)])
     };
     place.commit_by_hand(&[event]);
+    "ada"
+}
+
+/// The example `rounds`: ada ends her rounds. She writes two notes on the
+/// narrative `boom-end-to-end` and sends it back; an agent proposes its
+/// next version, which answers both, and ada accepts it; she drops a
+/// ruling with no reason, and sends a ruling back with a reason and no
+/// note (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+fn rounds(place: &Place) -> &'static str {
+    let ada = place.made();
+    let story = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &[],
+    ));
+    let target = format!("boom-end-to-end@{story}");
+    let note = |paragraph: u64, words: &str| {
+        place.noted(&target, paragraph, words)["note"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let first = note(2, "Name the claim.");
+    let second = note(3, "Say what a drive is.");
+    ran(place, &["reject", &target, "--send-back", "--key", &ada]);
+    let next = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        &format!(
+            "{}\nA drive is a store with its runner.\n",
+            super::support::NARRATIVE
+        ),
+        &[
+            "--amends",
+            &story,
+            "--answers",
+            &format!("{first}=Paragraph 2 names it now."),
+            "--answers",
+            &format!("{second}=Paragraph 6 says it."),
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    place.accepted("boom-end-to-end", &next, &ada);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("money-has-currency@{money}"),
+            "--drop",
+            "--key",
+            &ada,
+        ],
+    );
+    let floats = place.proposed("amounts-are-floats", "Amounts are kept as floats.");
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("amounts-are-floats@{floats}"),
+            "--send-back",
+            "--reason",
+            "Say why a float rounds.",
+            "--key",
+            &ada,
+        ],
+    );
     "ada"
 }
 
