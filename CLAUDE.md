@@ -16,25 +16,41 @@ event's entry in a definition named for its event, `proposed_entry` for
 `v1.Proposed`, and `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
-of its events closed, and `pages`, the page of each version of a
-narrative that its tables hold, which boom's tests replay.
+of its events closed, `pages`, the page of each version of a
+narrative that its tables hold and of each version of another claim
+that a note is on, `unsent`, the notes of its person not yet sent,
+`sends`, its sends, and `book`, the design book of its tables, which
+boom's tests replay.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
 from the store's tables the batches that wait on a person, and each
 batch that a person's accept or reject closed, the oldest first, with
 its act, the act's number, the person, the act's time and the reason of
-a reject. It gives a narrative's version as its page: each paragraph
-with its number, its kind, its fingerprint and its HTML, and after each
-paragraph the included claims that it names first, each with its
-version, its kind, its statement and its status. It builds for the
+a reject, a person's notes not yet sent, in the order written, and each
+send after a position, with the log's last entry. It gives a version of
+any claim as its page: its statement
+as paragraph 0, then each paragraph of its body, each with its number,
+its kind, its fingerprint, its words and its HTML, and, for a
+narrative, after each paragraph the included claims that it names
+first, each with its version, its kind, its statement and its status.
+Each paragraph gives each note on that version at it, and the page
+gives each note on another version of the claim with the words of its
+paragraph there. Each batch that waits gives the notes that its send
+back names, and each note has one form wherever boom shows it. The
+judge gives the design book: the book that the table `book` keeps, or
+the book of another outline, computed from the tables, which `boom
+show <outline>` and `boom page` show. It builds for the
 machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
-table's rows, the batches that wait, and the closed batches and a
-narrative's page beside them as JSON text, and reads the tables through
+table's rows, the batches that wait, the closed batches, the notes not
+yet sent, the sends, the page of a claim's version and the design book
+beside them as JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
-`waiting`, its `closed` and its `pages`: boom's own suite the
+`waiting`, its `closed`, its `pages`, its `unsent`, its `sends` and its
+`book`:
+boom's own suite the
 machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
@@ -147,17 +163,60 @@ its fingerprint and size, and boom keeps the file in `files.sqlite` in
 the store's folder before it commits the event. A person accepts a narrative with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
-each request, where a person reads it and writes a note on a paragraph,
-and shows each image of the version that the machine keeps, which it
-serves under its token. It draws the paragraphs and the place of each
-included claim from the judge's page.
-`boom note` writes the same note: an act of the person's, signed by
-their key, `--key` or the key of Boom's settings, as the page signs it
-with the key of Boom's settings. A note stays open until a later
-version answers it with `--answers <note>=<words>`, and boom refuses a version that leaves one
-open. A note's elaboration is the one its version names as its origin,
-and `boom query --elaboration <repository>/<name>` gives the open notes
-of that elaboration. No tool of `boom mcp` writes a note or serves a page.
+each request, where a person reads it and writes a note on its title or
+a paragraph, and shows each image of the version that the machine
+keeps, which it serves under its token. It draws the paragraphs and the
+place of each included claim and each note from the judge's page, and
+the page of a claim gives its statement and each paragraph with the
+same form.
+A person's note is on one paragraph of a version of any claim: its
+statement, paragraph 0, or a paragraph of its body, as `boom show
+<name>@<version> --paragraphs` numbers them
+(`a-note-is-on-a-paragraph-of-any-claims-version`). `boom note` writes
+it: an act of the person's, signed by their key, `--key` or the key of
+Boom's settings, as the page signs it with the key of Boom's settings.
+`boom note --selected "<words>"` keeps the words of the paragraph that
+the note is about, with a few words before and after them, and boom
+refuses words that the paragraph does not hold one time. A note stays
+open until a later version of its claim answers it with `--answers
+<note>=<words>`, from `boom propose` or `boom supersede`, and boom
+refuses a new version of any claim that leaves one open. Rule set 5
+lets a note be on a claim that is not a narrative, on paragraph 0 and
+on selected words. A note's elaboration is the one its version names as
+its origin, and `boom query --elaboration <repository>/<name>` gives the
+open notes of that elaboration. No tool of `boom mcp` writes a note or
+serves a page.
+A person ends a round on a waiting batch in one of three acts, each in
+one entry that their key signs one time: accept, send back with the open
+notes, or drop
+(`a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop`).
+`boom reject --send-back` names each note of the claims that it rejects
+that no version answers once the reject counts, and `--drop` names none;
+a send back that names a note, and a drop, need no `--reason`. Rule set
+4 lets a reject say `send_back` or `drop`. `boom page` gives Accept,
+Send back and Drop under each batch of "Waiting on you", and on the page
+of a proposed narrative that heads one, signed with the key of Boom's
+settings, or the command of each where the settings name no key.
+A person sends every note not yet sent on versions that no round waits
+on in one act, with Send in the bar of `boom page`, which counts those
+notes, or with `boom send`: an entry with the person's name and no key,
+which changes no claim
+(`the-person-sends-the-notes-written-outside-a-round-in-one-act`). The
+judge counts a send only of the person's own notes that are open, not
+yet sent by a send or a send back, and on a version that is not
+proposed; rule set 6 lets a person send. `boom sends --after <entry>`
+gives each send after a reader's position with the log's last entry,
+which the reader saves as its own position, and writes nothing
+(`a-reader-keeps-its-own-position`). No tool of `boom mcp` sends.
+`boom wait <name>@<version>` and `boom wait --origin <origin>` read the
+log until the round on that version, or on each version of that origin,
+ends, which the judge crate computes from the store's tables, and give
+each act with each note that a send back names: exit 0 on an accept, 3
+on a send back, 4 on a drop, a reject or a withdrawal, and 5 when
+`--timeout` ends first
+(`boom-wait-returns-when-the-persons-round-ends`). It writes nothing,
+the tool that runs the work waits with it, and no tool of `boom mcp`
+waits.
 A narrative binds one level: the whole system, one repository or one
 context. An outline is a claim of the kind `outline` that holds the
 order of a view, `--view book`, with `--narrative`, each at the version

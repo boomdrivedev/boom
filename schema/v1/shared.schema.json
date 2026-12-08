@@ -138,7 +138,7 @@
       }
     },
     "answer": {
-      "description": "A note that a version of a narrative answers, and its answer.",
+      "description": "A note that a version of a claim answers, and its answer.",
       "type": "object",
       "additionalProperties": false,
       "required": ["note", "words"],
@@ -322,7 +322,7 @@
           }
         },
         "answers": {
-          "description": "For a narrative, the notes that this version answers, each with its answer, in the order given.",
+          "description": "The notes that this version answers, each with its answer, in the order given: of a narrative under rule set 4 and before, and of a version of any claim from rule set 5.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/answer"
@@ -707,7 +707,7 @@
       }
     },
     "rejected_entry": {
-      "description": "The signed part of a `v1.Rejected` event: a person's reject of one or more versions, with one reason. A reject of one version names it by `name` and `version`, and of several by `versions`, never both.",
+      "description": "The signed part of a `v1.Rejected` event: a person's reject of one or more versions, with one reason. A reject of one version names it by `name` and `version`, and of several by `versions`, never both. From rule set 4, a reject may say its `round`, a send back or a drop, and a send back names its `notes`: `notes` comes only with `round` `send_back`.",
       "type": "object",
       "additionalProperties": false,
       "required": ["format", "act", "at", "actor", "reason"],
@@ -763,8 +763,21 @@
           }
         },
         "reason": {
-          "description": "Why.",
+          "description": "Why: empty for a send back that names a note, or a drop, that gives none, from rule set 4.",
           "type": "string"
+        },
+        "round": {
+          "description": "From rule set 4, how the reject ends the person's round: `send_back` with the open notes, or `drop`. A reject with no `round` says neither.",
+          "type": "string",
+          "enum": ["send_back", "drop"]
+        },
+        "notes": {
+          "description": "The names of the notes that a send back names, in the order written; only with `round` `send_back`, from rule set 4, and absent where it names none.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{12}$"
+          }
         }
       }
     },
@@ -822,7 +835,7 @@
       }
     },
     "noted_entry": {
-      "description": "The signed part of a `v1.Noted` event: a person's note on one paragraph of a version of a narrative.",
+      "description": "The signed part of a `v1.Noted` event: a person's note on one paragraph of a version of a claim, its statement as paragraph 0 or a paragraph of its body, with the words selected in it where it holds them. Under rule set 4 and before, a note is on a paragraph of a narrative's body and holds no selected words; from rule set 5, it is on a version of any claim, may name paragraph 0 and may hold `selected`.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -872,7 +885,7 @@
           "type": ["string", "null"]
         },
         "name": {
-          "description": "The narrative's name.",
+          "description": "The claim's name.",
           "type": "string"
         },
         "version": {
@@ -880,18 +893,88 @@
           "type": "string"
         },
         "paragraph": {
-          "description": "The paragraph's number, from 1.",
+          "description": "The paragraph's number: 0 for the statement, from rule set 5, and the paragraphs of the body from 1.",
           "type": "integer",
-          "minimum": 1,
+          "minimum": 0,
           "maximum": 9007199254740991
         },
         "fingerprint": {
-          "description": "The paragraph's fingerprint.",
+          "description": "The paragraph's fingerprint: the first 12 hexadecimal characters of the SHA-256 of its bytes in the body, or of the statement's bytes for paragraph 0.",
           "type": "string"
         },
         "words": {
           "description": "The note's words.",
           "type": "string"
+        },
+        "selected": {
+          "description": "From rule set 5, the words that the person selected in the paragraph, with the words of the paragraph before and after them, so that a reader finds them again; absent where the note is on the whole paragraph.",
+          "$ref": "#/$defs/selected"
+        }
+      }
+    },
+    "selected": {
+      "description": "The words selected in a paragraph, and the words of the paragraph before and after them, which joined are in the paragraph's words, each run of white space one space.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["words", "before", "after"],
+      "properties": {
+        "words": {
+          "description": "The selected words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "before": {
+          "description": "The words of the paragraph before the selected words, with the space after them, 32 characters or fewer.",
+          "type": "string",
+          "maxLength": 32
+        },
+        "after": {
+          "description": "The words of the paragraph after the selected words, with the space before them, 32 characters or fewer.",
+          "type": "string",
+          "maxLength": 32
+        }
+      }
+    },
+    "sent_entry": {
+      "description": "The signed part of a `v1.Sent` event: a person's send of their notes not yet sent, each by its name, from rule set 6. It carries the person's name and no signature, names no `read_up_to` and no `signers_last_act`, and changes no claim.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "rules", "actor", "notes"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "sent"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. A send counts from rule set 6.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: the person whose notes it sends.",
+          "$ref": "#/$defs/actor"
+        },
+        "notes": {
+          "description": "The names of the notes that it sends, each the person's own and not yet sent, in the order written.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{12}$"
+          }
         }
       }
     },

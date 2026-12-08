@@ -101,6 +101,20 @@ impl Imported {
     }
 }
 
+/// The words that a person selected in the paragraph that a note is on,
+/// with the words of the paragraph before and after them, so that a
+/// reader finds them again (a-note-is-on-a-paragraph-of-any-claims-version).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Selected {
+    /// The selected words.
+    pub words: String,
+    /// The words of the paragraph before them, 32 characters or fewer.
+    pub before: String,
+    /// The words of the paragraph after them, 32 characters or fewer.
+    pub after: String,
+}
+
 /// What an entry does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -144,12 +158,18 @@ pub enum Act {
         session: bool,
     },
     /// One or more versions rejected, with one reason, by one act of a
-    /// person that one signature covers.
+    /// person that one signature covers; from rule set 4, one that ends
+    /// the person's round by a send back or a drop
+    /// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
     Rejected {
         /// The versions, in the order the person named them.
         versions: Vec<Named>,
-        /// Why.
+        /// Why: empty for a send back that names a note, or a drop, that
+        /// gives none.
         reason: String,
+        /// The end of the round it says, a send back or a drop; none for
+        /// a reject that says neither, as each before rule set 4.
+        round: Option<Round>,
     },
     /// One or more proposed versions withdrawn by their author, with one
     /// reason and no signature (the-author-of-a-proposal-withdraws-it).
@@ -159,19 +179,35 @@ pub enum Act {
         /// Why.
         reason: String,
     },
-    /// A person's note on one paragraph of a version of a narrative,
-    /// signed by the person's key from rule set 2.
+    /// A person's note on one paragraph of a version of a claim, signed
+    /// by the person's key from rule set 2: of a narrative's body before
+    /// rule set 5, and from it of any claim, its statement as paragraph 0,
+    /// with the words selected in it where the person selected some
+    /// (a-note-is-on-a-paragraph-of-any-claims-version).
     Noted {
-        /// The narrative's name.
+        /// The claim's name.
         name: String,
         /// The version.
         version: String,
-        /// The paragraph's number, from 1.
+        /// The paragraph's number: 0 for the statement, from rule set 5,
+        /// and the paragraphs of the body from 1.
         paragraph: u64,
         /// The paragraph's fingerprint, 12 hexadecimal characters.
         fingerprint: String,
         /// The note's words.
         words: String,
+        /// The words selected in the paragraph, from rule set 5; none
+        /// where the note is on the whole paragraph.
+        selected: Option<Selected>,
+    },
+    /// A person's send of their notes not yet sent, from rule set 6: the
+    /// person's name and no signature, naming each note it sends, and
+    /// changing no claim
+    /// (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+    Sent {
+        /// The notes' names, each 12 hexadecimal characters, in the order
+        /// written.
+        notes: Vec<String>,
     },
     /// A person's approval of a plan, signed: the plan by the SHA-256 of
     /// its document, the entries it links, its outputs and the claims it
@@ -227,19 +263,22 @@ impl Act {
             Act::Withdrawn { .. } => "withdrawn",
             Act::Repository { .. } => "repository",
             Act::Noted { .. } => "noted",
+            Act::Sent { .. } => "sent",
         }
     }
 
     /// The versions the act names, each as its claim's name and its
     /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration.
+    /// withdrawal's each, and none for a registration or a send, which
+    /// names notes.
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
             | Act::Repository { .. }
             | Act::Other { .. }
             | Act::Approved { .. }
-            | Act::Recorded { .. } => Vec::new(),
+            | Act::Recorded { .. }
+            | Act::Sent { .. } => Vec::new(),
             Act::Proposed { claim, .. } => vec![(&claim.name, &claim.version)],
             Act::Accepted { versions }
             | Act::Rejected { versions, .. }
@@ -268,6 +307,38 @@ impl Act {
                 name: name.to_owned(),
                 version: version.to_owned(),
             }],
+        }
+    }
+}
+
+/// How a reject ends the person's round
+/// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Round {
+    /// Sent back with the notes the reject leaves open, each by its name,
+    /// in the order written.
+    SendBack {
+        /// The notes' names, each 12 hexadecimal characters.
+        notes: Vec<String>,
+    },
+    /// Dropped, with no note.
+    Drop,
+}
+
+impl Round {
+    /// The round as an entry writes it: `send_back` or `drop`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Round::SendBack { .. } => "send_back",
+            Round::Drop => "drop",
+        }
+    }
+
+    /// The notes it names: a send back's, and none for a drop.
+    pub fn notes(&self) -> &[String] {
+        match self {
+            Round::SendBack { notes } => notes,
+            Round::Drop => &[],
         }
     }
 }
@@ -562,6 +633,22 @@ struct NotedPart {
     paragraph: u64,
     fingerprint: String,
     words: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    selected: Option<Selected>,
+}
+
+/// A send names no `read_up_to` and no `signers_last_act`: no key signs
+/// it, and it links each note by its name.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SentPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    notes: Vec<String>,
 }
 
 /// A reject of one version keeps the form it always had, `name` and
@@ -657,6 +744,33 @@ struct RejectedPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     versions: Option<Vec<Named>>,
     reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    round: Option<RoundWord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notes: Option<Vec<String>>,
+}
+
+/// The word of a reject's `round`.
+#[derive(Serialize, Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum RoundWord {
+    SendBack,
+    Drop,
+}
+
+/// A reject's round from its `round` and its `notes`: `notes` only with
+/// `send_back`.
+fn round_of(round: Option<RoundWord>, notes: Option<Vec<String>>) -> Result<Option<Round>, String> {
+    match (round, notes) {
+        (None, None) => Ok(None),
+        (Some(RoundWord::SendBack), notes) => Ok(Some(Round::SendBack {
+            notes: notes.unwrap_or_default(),
+        })),
+        (Some(RoundWord::Drop), None) => Ok(Some(Round::Drop)),
+        (_, Some(_)) => {
+            Err("its form: a reject names notes only where its round is send_back".to_owned())
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -785,11 +899,20 @@ impl Entry {
                 remote: remote.clone(),
                 session: *session,
             }),
-            Act::Rejected { versions, reason } => {
+            Act::Rejected {
+                versions,
+                reason,
+                round,
+            } => {
                 let (name, version, versions) = match versions.as_slice() {
                     [one] => (Some(one.name.clone()), Some(one.version.clone()), None),
                     several => (None, None, Some(several.to_vec())),
                 };
+                let notes = round
+                    .as_ref()
+                    .map(Round::notes)
+                    .filter(|notes| !notes.is_empty())
+                    .map(<[String]>::to_vec);
                 serde_json::to_string(&RejectedPart {
                     format,
                     act,
@@ -802,6 +925,11 @@ impl Entry {
                     version,
                     versions,
                     reason: reason.clone(),
+                    round: round.as_ref().map(|round| match round {
+                        Round::SendBack { .. } => RoundWord::SendBack,
+                        Round::Drop => RoundWord::Drop,
+                    }),
+                    notes,
                 })
             }
             Act::Withdrawn { versions, reason } => serde_json::to_string(&WithdrawnPart {
@@ -821,6 +949,7 @@ impl Entry {
                 paragraph,
                 fingerprint,
                 words,
+                selected,
             } => serde_json::to_string(&NotedPart {
                 format,
                 act,
@@ -834,6 +963,15 @@ impl Entry {
                 paragraph: *paragraph,
                 fingerprint: fingerprint.clone(),
                 words: words.clone(),
+                selected: selected.clone(),
+            }),
+            Act::Sent { notes } => serde_json::to_string(&SentPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                notes: notes.clone(),
             }),
             Act::Approved {
                 plan,
@@ -949,6 +1087,7 @@ impl Entry {
             Some("rejected") => {
                 let part: RejectedPart = serde_json::from_str(signed).map_err(form)?;
                 let versions = one_or_several("reject", part.name, part.version, part.versions)?;
+                let round = round_of(part.round, part.notes)?;
                 Ok(Entry {
                     at: part.at,
                     rules: part.rules,
@@ -957,6 +1096,7 @@ impl Entry {
                     act: Act::Rejected {
                         versions,
                         reason: part.reason,
+                        round,
                     },
                 })
             }
@@ -986,7 +1126,18 @@ impl Entry {
                         paragraph: part.paragraph,
                         fingerprint: part.fingerprint,
                         words: part.words,
+                        selected: part.selected,
                     },
+                })
+            }
+            Some("sent") => {
+                let part: SentPart = serde_json::from_str(signed).map_err(form)?;
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: None,
+                    act: Act::Sent { notes: part.notes },
                 })
             }
             Some("approved") => {
@@ -1032,7 +1183,7 @@ impl Entry {
                 })
             }
             Some(other) => Err(format!(
-                "its act is {other}, none of registered, proposed, accepted, rejected, withdrawn, repository, noted, approved and recorded, nor another tool's <tool>.<type>"
+                "its act is {other}, none of registered, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved and recorded, nor another tool's <tool>.<type>"
             )),
             None => Err("it names no act".to_owned()),
         }
@@ -1077,6 +1228,7 @@ pub fn event_name(act: &str) -> &'static str {
         "rejected" => "v1.Rejected",
         "withdrawn" => "v1.Withdrawn",
         "noted" => "v1.Noted",
+        "sent" => "v1.Sent",
         "approved" => "v1.Approved",
         "recorded" => "v1.Recorded",
         _ => "v1.Appended",
@@ -1084,7 +1236,7 @@ pub fn event_name(act: &str) -> &'static str {
 }
 
 /// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 10] = [
+pub const EVENT_NAMES: [&str; 11] = [
     "v1.Registered",
     "v1.Proposed",
     "v1.Accepted",
@@ -1092,6 +1244,7 @@ pub const EVENT_NAMES: [&str; 10] = [
     "v1.Rejected",
     "v1.Withdrawn",
     "v1.Noted",
+    "v1.Sent",
     "v1.Approved",
     "v1.Recorded",
     "v1.Appended",
@@ -1148,6 +1301,7 @@ const SCHEMA_V1: &[(&str, &str)] = &[
         "Noted",
         include_str!("../../../schema/v1/Noted.schema.json"),
     ),
+    ("Sent", include_str!("../../../schema/v1/Sent.schema.json")),
     (
         "Approved",
         include_str!("../../../schema/v1/Approved.schema.json"),
@@ -1244,6 +1398,7 @@ pub fn definition_of(name: &str) -> Option<&'static str> {
         "v1.Rejected" => "rejected_entry",
         "v1.Withdrawn" => "withdrawn_entry",
         "v1.Noted" => "noted_entry",
+        "v1.Sent" => "sent_entry",
         "v1.Approved" => "approved_entry",
         "v1.Recorded" => "recorded_entry",
         "v1.Appended" => "appended_entry",
@@ -1462,6 +1617,7 @@ impl Event {
             "v1.Rejected" => typed::<v1::Rejected>(args),
             "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
             "v1.Noted" => typed::<v1::Noted>(args),
+            "v1.Sent" => typed::<v1::Sent>(args),
             "v1.Approved" => typed::<v1::Approved>(args),
             "v1.Recorded" => typed::<v1::Recorded>(args),
             "v1.Appended" => typed::<v1::Appended>(args),
@@ -1491,6 +1647,7 @@ impl Event {
             "v1.Rejected" => held::<v1::Rejected>(args),
             "v1.Withdrawn" => held::<v1::Withdrawn>(args),
             "v1.Noted" => held::<v1::Noted>(args),
+            "v1.Sent" => held::<v1::Sent>(args),
             "v1.Approved" => held::<v1::Approved>(args),
             "v1.Recorded" => held::<v1::Recorded>(args),
             "v1.Appended" => held::<v1::Appended>(args),
@@ -1903,6 +2060,7 @@ mod tests {
             act: Act::Rejected {
                 versions: named(&["a"]),
                 reason: "stray".to_owned(),
+                round: None,
             },
         };
         let signed = one.signed_part();
@@ -1923,6 +2081,7 @@ mod tests {
             act: Act::Rejected {
                 versions: named(&["a", "b"]),
                 reason: "stray".to_owned(),
+                round: None,
             },
         };
         let signed = several.signed_part();
@@ -1934,6 +2093,69 @@ mod tests {
         let one_in_versions = r#"{"format":"boom-entry/1","act":"rejected","at":1,"actor":{"person":"ada"},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"stray"}"#;
         let refused = Entry::parse(one_in_versions).unwrap_err();
         assert!(refused.contains("by `name` and `version`"), "{refused}");
+    }
+
+    fn rejected(round: Option<Round>, reason: &str) -> Entry {
+        Entry {
+            at: 1_763_424_200,
+            rules: crate::judge::ROUNDS,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::Rejected {
+                versions: named(&["a"]),
+                reason: reason.to_owned(),
+                round,
+            },
+        }
+    }
+
+    #[test]
+    fn a_send_back_a_drop_and_a_reject_that_says_neither_read_back() {
+        let send_back = rejected(
+            Some(Round::SendBack {
+                notes: vec!["1a2b3c4d5e6f".to_owned(), "0f0f0f0f0f0f".to_owned()],
+            }),
+            "",
+        );
+        let signed = send_back.signed_part();
+        assert_eq!(
+            signed,
+            r#"{"format":"boom-entry/1","act":"rejected","at":1763424200,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"","round":"send_back","notes":["1a2b3c4d5e6f","0f0f0f0f0f0f"]}"#
+        );
+        assert_eq!(Entry::parse(&signed), Ok(send_back));
+
+        let drop = rejected(Some(Round::Drop), "Not now.");
+        let signed = drop.signed_part();
+        assert_eq!(
+            keys(&signed),
+            ["format", "act", "at", "rules", "actor", "name", "version", "reason", "round"]
+        );
+        assert_eq!(Entry::parse(&signed), Ok(drop));
+
+        let neither = rejected(None, "stray");
+        let signed = neither.signed_part();
+        assert_eq!(
+            keys(&signed),
+            ["format", "act", "at", "rules", "actor", "name", "version", "reason"]
+        );
+        assert_eq!(Entry::parse(&signed), Ok(neither));
+    }
+
+    #[test]
+    fn a_reject_names_notes_only_where_it_sends_back() {
+        for written in [
+            r#"{"format":"boom-entry/1","act":"rejected","at":1,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"","round":"drop","notes":["1a2b3c4d5e6f"]}"#,
+            r#"{"format":"boom-entry/1","act":"rejected","at":1,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"stray","notes":["1a2b3c4d5e6f"]}"#,
+        ] {
+            let refused = Entry::parse(written).unwrap_err();
+            assert!(
+                refused.contains("notes only where its round is send_back"),
+                "{refused}"
+            );
+        }
+        let later = r#"{"format":"boom-entry/1","act":"rejected","at":1,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"","round":"later"}"#;
+        let refused = Entry::parse(later).unwrap_err();
+        assert!(refused.contains("unknown variant `later`"), "{refused}");
     }
 
     #[test]
@@ -1956,6 +2178,82 @@ mod tests {
             r#"{"format":"boom-entry/1","act":"withdrawn","at":1763424300,"rules":1,"actor":{"agent":{"provenance":"run-2"}},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"a duplicate"}"#
         );
         assert_eq!(Entry::parse(&signed), Ok(withdrawn));
+    }
+
+    fn noted(selected: Option<Selected>) -> Entry {
+        Entry {
+            at: 1_763_424_400,
+            rules: 5,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Noted {
+                name: "status-read-from-events".to_owned(),
+                version: "aaaaaaaaaaaa".to_owned(),
+                paragraph: 0,
+                fingerprint: "bbbbbbbbbbbb".to_owned(),
+                words: "Which status?".to_owned(),
+                selected,
+            },
+        }
+    }
+
+    #[test]
+    fn a_note_with_selected_words_and_one_with_none() {
+        let on_words = noted(Some(Selected {
+            words: "status".to_owned(),
+            before: "A record never holds its ".to_owned(),
+            after: ".".to_owned(),
+        }));
+        let signed = on_words.signed_part();
+        assert!(
+            signed.ends_with(r#""words":"Which status?","selected":{"words":"status","before":"A record never holds its ","after":"."}}"#),
+            "{signed}"
+        );
+        assert_eq!(Entry::parse(&signed), Ok(on_words));
+
+        let whole = noted(None);
+        let signed = whole.signed_part();
+        assert!(!signed.contains("selected"), "{signed}");
+        assert_eq!(Entry::parse(&signed), Ok(whole));
+
+        let more = signed.replace(r#""words":"Which status?""#, r#""words":"Which status?","selected":{"words":"status","before":"","after":"","at":3}"#);
+        assert!(Entry::parse(&more).is_err());
+    }
+
+    fn sent() -> Entry {
+        Entry {
+            at: 1_763_424_500,
+            rules: 6,
+            read: None,
+            actor: Actor::Person("chuck".to_owned()),
+            act: Act::Sent {
+                notes: vec!["1a2b3c4d5e6f".to_owned(), "0f0f0f0f0f0f".to_owned()],
+            },
+        }
+    }
+
+    #[test]
+    fn a_send_of_two_notes_reads_back_from_its_signed_part() {
+        let send = sent();
+        let signed = send.signed_part();
+        assert_eq!(
+            signed,
+            r#"{"format":"boom-entry/1","act":"sent","at":1763424500,"rules":6,"actor":{"person":"chuck"},"notes":["1a2b3c4d5e6f","0f0f0f0f0f0f"]}"#
+        );
+        assert_eq!(Entry::parse(&signed), Ok(send.clone()));
+        assert_eq!(Entry::parse(&signed).unwrap().signed_part(), signed);
+        assert_eq!(send.act.name(), "sent");
+        assert!(send.act.targets().is_empty());
+        assert!(send.act.links().is_empty());
+    }
+
+    #[test]
+    fn a_send_with_a_reason_is_refused() {
+        let signed = sent()
+            .signed_part()
+            .replace(r#""notes":"#, r#""reason":"done reading","notes":"#);
+        let refused = Entry::parse(&signed).unwrap_err();
+        assert!(refused.contains("unknown field `reason`"), "{refused}");
     }
 
     #[test]

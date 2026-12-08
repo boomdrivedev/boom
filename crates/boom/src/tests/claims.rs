@@ -22,7 +22,7 @@ fn a_claim_proposed_waits_on_a_person() {
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     let shown = place.show("refund-within-payment");
-    assert_eq!(shown["format"], "boom-show/2");
+    assert_eq!(shown["format"], "boom-show/3");
     assert_eq!(shown["kind"], "invariant");
     assert_eq!(shown["accepted"], json!(null));
     let versions = shown["versions"].as_array().unwrap();
@@ -144,7 +144,7 @@ fn a_version_shown_gives_its_body() {
     let answer = place.proposed_with_body("money-has-currency", MONEY, &body);
     let version = answer["version"].as_str().unwrap();
     let shown = place.show(&format!("money-has-currency@{version}"));
-    assert_eq!(shown["format"], "boom-show/2");
+    assert_eq!(shown["format"], "boom-show/3");
     assert_eq!(shown["version"], version);
     assert_eq!(shown["statement"], MONEY);
     assert_eq!(shown["scenarios"], json!([]));
@@ -413,7 +413,7 @@ fn a_rejected_version_gives_who_and_why() {
     let target = format!("money-has-currency@{version}");
     let reason = "An amount in a ledger of one currency names none.";
     let answer = place.json(&["reject", &target, "--reason", reason, "--key", &ada]);
-    assert_eq!(answer["format"], "boom-reject/3");
+    assert_eq!(answer["format"], "boom-reject/4");
     assert_eq!(answer["rejected"][0]["status"], "rejected");
     let again = place.json(&["reject", &target, "--reason", reason, "--key", &ada]);
     assert_eq!(again, answer);

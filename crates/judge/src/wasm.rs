@@ -1,9 +1,12 @@
 //! The WebAssembly module's exports, for a JavaScript host through
 //! wasm-bindgen: the store's tables, the materializer, the read of a
-//! table's rows, the batches that wait on a person, the batches that each
-//! accept or reject closed and a narrative's page, each the code that the
+//! table's rows, the batches that wait on a person, each with its open
+//! notes, the batches that each accept or reject closed, a person's notes
+//! not yet sent, the sends after a position, the page of a version of any
+//! claim, with its notes, and the design book, each the code that the
 //! machine runs, in JSON text
-//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host). Each
+//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
+//! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch). Each
 //! export that reads the tables takes the host's `read`, a function of a
 //! statement's SQL and its binds as JSON text that gives its rows as JSON
 //! text, which the host runs on its own SQLite.
@@ -56,12 +59,39 @@ pub fn closed(read: &Function) -> Result<String, JsError> {
     host::closed(&reads(read)).map_err(thrown)
 }
 
-/// The page of the version `version` of the narrative `claim`, as JSON
-/// text in the form of an example's page, each image that the version
-/// names at `address` and its fingerprint, read through `read`; `null`
-/// where `claim` is no narrative or has no version `version`. Throws an
+/// The notes of the person `person` not yet sent, in the order written,
+/// as JSON text in the form of an example's `unsent`, read through
+/// `read`. Throws an `Error` that says why where `read` throws or gives no
+/// rows.
+#[wasm_bindgen]
+pub fn unsent(person: &str, read: &Function) -> Result<String, JsError> {
+    host::unsent(person, &reads(read)).map_err(thrown)
+}
+
+/// Each counted send after the entry `after`, a JavaScript number, the
+/// oldest first, as JSON text in the form of an example's `sends`, read
+/// through `read`. Throws an `Error` that says why where `after` is not a
+/// whole number of 0 or more, or where `read` throws or gives no rows.
+#[wasm_bindgen]
+pub fn sends(after: f64, read: &Function) -> Result<String, JsError> {
+    const SAFE: f64 = 9_007_199_254_740_991.0;
+    if !(after.is_finite() && after.fract() == 0.0 && (0.0..=SAFE).contains(&after)) {
+        return Err(JsError::new(&format!(
+            "after is the number of an entry, a whole number of 0 or more: {after} is not"
+        )));
+    }
+    // A whole number of 0 to 2^53 - 1 converts to u64 exactly.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let after = after as u64;
+    host::sends(after, &reads(read)).map_err(thrown)
+}
+
+/// The page of the version `version` of the claim `claim`, of any kind,
+/// as JSON text in the form of an example's page, each image that the
+/// version names at `address` and its fingerprint, read through `read`;
+/// `null` where no claim `claim` has the version `version`. Throws an
 /// `Error` that says why where `read` throws or gives no rows, or where
-/// the tables lack the body or a version that the narrative includes.
+/// the tables lack the body or a version that a narrative includes.
 #[wasm_bindgen]
 pub fn narrative(
     claim: &str,
@@ -70,6 +100,16 @@ pub fn narrative(
     read: &Function,
 ) -> Result<String, JsError> {
     host::narrative(claim, version, address, &reads(read)).map_err(thrown)
+}
+
+/// The design book of the outline `outline`, or of the view `book` where
+/// `outline` is empty, as JSON text in the form of an example's `book`,
+/// read through `read`; `null` where the tables hold no outline
+/// `outline`. Throws an `Error` that says why where `read` throws or gives
+/// no rows.
+#[wasm_bindgen]
+pub fn book(outline: &str, read: &Function) -> Result<String, JsError> {
+    host::book(outline, &reads(read)).map_err(thrown)
 }
 
 /// The tables read through the host's `read`.

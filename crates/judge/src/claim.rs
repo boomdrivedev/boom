@@ -141,8 +141,9 @@ pub struct Proposal {
     /// in the order given; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub includes: Vec<String>,
-    /// For a narrative, the notes this version answers, each with its
-    /// answer, in the order given; written only where there is one.
+    /// The notes this version answers, each with its answer, in the order
+    /// given: of a narrative alone before rule set 5, and of any claim
+    /// from it; written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Answer>,
     /// For an outline, the view it computes; written only where there is
@@ -203,7 +204,7 @@ pub fn check_reason(reason: &str) -> Result<(), String> {
 /// The one view that boom computes: the design book.
 pub const BOOK: &str = "book";
 
-/// A note that a version of a narrative answers, and its answer.
+/// A note that a version of a claim answers, and its answer.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
@@ -784,27 +785,18 @@ impl Proposal {
         Ok(())
     }
 
-    /// What only a narrative has: the claims it includes, and the notes it
-    /// answers, each note one time and each answer in its form.
+    /// What only a narrative has, the claims it includes, and the notes a
+    /// version answers, each note one time and each answer in its form.
+    /// Which kind of version answers notes is the judge's, by its rule set
+    /// (a-note-is-on-a-paragraph-of-any-claims-version).
     fn check_narrative(&self) -> Result<(), String> {
-        if self.kind != Kind::Narrative {
-            if !self.includes.is_empty() {
-                return Err(format!(
-                    "only a narrative includes claims: {} is {} {}",
-                    self.name,
-                    article(self.kind),
-                    self.kind.as_str()
-                ));
-            }
-            if !self.answers.is_empty() {
-                return Err(format!(
-                    "only a narrative answers notes: {} is {} {}",
-                    self.name,
-                    article(self.kind),
-                    self.kind.as_str()
-                ));
-            }
-            return Ok(());
+        if self.kind != Kind::Narrative && !self.includes.is_empty() {
+            return Err(format!(
+                "only a narrative includes claims: {} is {} {}",
+                self.name,
+                article(self.kind),
+                self.kind.as_str()
+            ));
         }
         for (at, answer) in self.answers.iter().enumerate() {
             answer.check()?;

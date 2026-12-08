@@ -221,7 +221,10 @@ fn a_tools_arguments_are_its_commands() {
     assert_eq!(properties["statement"]["type"], "string");
     assert_eq!(
         arguments(tool(&tools, "show")),
-        (names(&["target", "repository", "artifact"]), vec![])
+        (
+            names(&["target", "repository", "artifact", "paragraphs"]),
+            vec![]
+        )
     );
     assert_eq!(arguments(tool(&tools, "log")), (vec![], vec![]));
     let query = tool(&tools, "query");
@@ -457,7 +460,7 @@ fn the_working_folders_repository() {
     let result = place.call_in(&repo, "query", json!({}));
     assert_eq!(result["isError"], false, "{result}");
     let answer = text(&result);
-    assert_eq!(answer["format"], "boom-query/2", "{answer}");
+    assert_eq!(answer["format"], "boom-query/3", "{answer}");
     assert_eq!(answer["repository"], "shop");
 }
 
@@ -747,6 +750,41 @@ fn a_note_asked_of_the_server() {
 }
 
 #[test]
+fn a_send_asked_of_the_server() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &chuck);
+    place.noted(
+        &format!("money-has-currency@{version}"),
+        0,
+        "Which currency?",
+    );
+    let before = place.log();
+    let answers = place.mcp(&[
+        initialize(1),
+        request(2, "tools/call", json!({"name": "send", "arguments": {}})),
+    ]);
+    assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+    let message = answers[1]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no tool is named send"), "{message}");
+    assert!(message.contains("boom send"), "{message}");
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn the_instructions_name_the_send() {
+    let place = Place::new();
+    let answers = place.mcp(&[initialize(1)]);
+    let instructions = answers[0]["result"]["instructions"].as_str().unwrap();
+    assert!(
+        instructions.contains("Only a person sends their notes"),
+        "{instructions}"
+    );
+    assert!(instructions.contains("boom send"), "{instructions}");
+}
+
+#[test]
 fn the_instructions_name_the_note() {
     let place = Place::new();
     let answers = place.mcp(&[initialize(1)]);
@@ -813,7 +851,7 @@ fn the_open_notes_of_an_elaboration_through_its_tool() {
     let command = place.run(&["query", "--elaboration", "boom/the-design-book", "--json"]);
     assert_eq!(command.code, 0, "{command:?}");
     assert_eq!(result["content"][0]["text"], command.stdout.trim());
-    assert_eq!(text(&result)["notes"][0]["narrative"], "boom-end-to-end");
+    assert_eq!(text(&result)["notes"][0]["claim"], "boom-end-to-end");
 }
 
 /// Each tool is one of boom's commands, and boom host and boom import

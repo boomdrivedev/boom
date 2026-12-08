@@ -462,6 +462,26 @@ fn a_batchs_json_is_its_form_and_its_command() {
 }
 
 #[test]
+fn the_open_notes_of_a_batch_listed() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let story = narrative(&place, NAME, &[]);
+    let name = place.noted(&format!("{NAME}@{story}"), 2, "Say which claims.")["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let log = place.log();
+    let answer = place.json(&["accept", "--waiting"]);
+    assert_eq!(answer["format"], "boom-waiting/1");
+    let batch = &answer["batches"][0];
+    assert_eq!(batch["shape"], "narrative", "{answer}");
+    let state = place.opened().state().unwrap();
+    let judged = boom::notes::Shown::of(&state, &state.notes[&name]).json();
+    assert_eq!(batch["notes"], serde_json::json!([judged]));
+    assert_eq!(place.log(), log);
+}
+
+#[test]
 fn nothing_waits() {
     let place = Place::new();
     place.made();

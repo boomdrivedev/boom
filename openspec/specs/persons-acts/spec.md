@@ -59,7 +59,7 @@ boom SHALL register only a key that signs with its person present, a security ke
 
 ### Requirement: A person's act is signed with the person present
 
-Except a withdrawal, and a note of rule set 0 or 1, an entry whose actor is a person SHALL carry an SSH signature, namespace `boom`, over the entry's signed part. The key SHALL be the key the store registered to that person before the entry, with the security key's user-presence flag set. boom SHALL verify it before it writes the entry and whenever it reads it.
+Except a withdrawal, a send, and a note of rule set 0 or 1, an entry whose actor is a person SHALL carry an SSH signature, namespace `boom`, over the entry's signed part. The key SHALL be the key the store registered to that person before the entry, with the security key's user-presence flag set. boom SHALL verify it before it writes the entry and whenever it reads it.
 
 #### Scenario: Signed without presence
 
@@ -85,6 +85,11 @@ Except a withdrawal, and a note of rule set 0 or 1, an entry whose actor is a pe
 
 - **WHEN** chuck, registered, withdraws a version that chuck proposed, with `boom withdraw --person chuck` and no `--key`
 - **THEN** the `withdrawn` entry names chuck and carries no signature, and it counts
+
+#### Scenario: A send with no signature
+
+- **WHEN** chuck, registered, sends a note with `boom send`, and Boom's settings name no key
+- **THEN** the `sent` entry names chuck and carries no signature, and it counts
 
 ### Requirement: A signature covers the act, not its place in the log
 
@@ -121,7 +126,7 @@ Except a withdrawal of a person, and a note of a person of rule set 0 or 1, an e
 
 ### Requirement: Only a person accepts or rejects
 
-`boom accept <name>@<version> --key <key>` and `boom reject <name>@<version> --reason <text> --key <key>` SHALL each append a person's signed entry. With no `--key` and no key in Boom's settings, Boom SHALL refuse an accept or a reject, and say that only a person accepts or rejects. An unsigned one in the log SHALL count for nothing. A reject SHALL carry its reason.
+`boom accept <name>@<version> --key <key>` and `boom reject <name>@<version> --reason <text> --key <key>` SHALL each append a person's signed entry. With no `--key` and no key in Boom's settings, Boom SHALL refuse an accept or a reject, and say that only a person accepts or rejects. An unsigned one in the log SHALL count for nothing. A reject SHALL carry its reason, but a send back that names a note and a drop MAY carry none.
 
 #### Scenario: An agent's accept
 
@@ -250,12 +255,17 @@ Before the key signs, `boom accept` SHALL write on standard error each version t
 
 ### Requirement: boom accept --waiting
 
-`boom accept --waiting` SHALL give the batches that wait on a person, as the view "Waiting on you" of `boom page` gives them, each with its shape, its versions, its counts and the command that accepts it, and SHALL take no target and no `--cause`. With no `--key` it SHALL exit 0 and append nothing. With `--key` it SHALL accept, in one entry that the key signs one time, each version of each batch that Boom does not refuse, and SHALL name each batch that it leaves out.
+`boom accept --waiting` SHALL give the batches that wait on a person, as the view "Waiting on you" of `boom page` gives them, each with its shape, its versions, its counts, its open notes and the command that accepts it, and SHALL take no target and no `--cause`. With no `--key` it SHALL exit 0 and append nothing. With `--key` it SHALL accept, in one entry that the key signs one time, each version of each batch that Boom does not refuse, and SHALL name each batch that it leaves out.
 
 #### Scenario: The batches listed
 
 - **WHEN** a narrative with one proposed claim, a cause with one version that names it, and one other proposed claim wait, and `boom accept --waiting --json` runs with no `--key`
 - **THEN** it exits 0 and gives three batches, a narrative, a revision and a ruling, each with its command, and the log does not change
+
+#### Scenario: The open notes of a batch listed
+
+- **WHEN** chuck writes a note on paragraph 2 of a waiting narrative's version, and `boom accept --waiting --json` runs with no `--key`
+- **THEN** the narrative's batch gives `notes` with the note in the judge's form of a note, and the answer's `format` is `boom-waiting/1`
 
 #### Scenario: Nothing waits
 
@@ -274,7 +284,7 @@ Before the key signs, `boom accept` SHALL write on standard error each version t
 
 ### Requirement: Several versions rejected together
 
-`boom reject` SHALL take several `<name>@<version>` targets with one `--reason` and one `--key`. It SHALL write one `rejected` entry that names each version, in the order given, with the reason. Boom SHALL judge that entry whole before the key signs it, and the key SHALL sign it one time. A refusal of any version SHALL name it, and nothing is signed or appended. Its answer SHALL be `boom-reject/3` and list each version under `rejected`.
+`boom reject` SHALL take several `<name>@<version>` targets with one `--reason` and one `--key`. It SHALL write one `rejected` entry that names each version, in the order given, with the reason. Boom SHALL judge that entry whole before the key signs it, and the key SHALL sign it one time. A refusal of any version SHALL name it, and nothing is signed or appended. Its answer SHALL be `boom-reject/4` and list each version under `rejected`.
 
 #### Scenario: Three rejected together
 
@@ -300,6 +310,11 @@ Before the key signs, `boom accept` SHALL write on standard error each version t
 
 - **WHEN** ada rejects one version
 - **THEN** its `rejected` entry names it by `name` and `version`, as a reject did before this change
+
+#### Scenario: A reject that says neither
+
+- **WHEN** ada runs `boom reject <a>@<version> --reason "stray" --key <ada's key> --json`
+- **THEN** its answer's `format` is `boom-reject/4`, with `round` null and `notes` empty, and its entry holds no `round`
 
 ### Requirement: A person's key in Boom's settings
 
@@ -393,3 +408,65 @@ Under rule set 2, each signed entry's signed part SHALL name `signers_last_act`:
 
 - **WHEN** a person signs two accepts, and only the second is committed to the store
 - **THEN** the second counts for nothing, and `boom log --json` says that its `signers_last_act` is not the person's last signed act in the log
+
+### Requirement: A person sends versions back with their open notes
+
+`boom reject <targets> --send-back` SHALL write one `rejected` entry that says `round` `send_back` and names each note of each claim that it rejects that no version answers once the reject counts, in the order written. Before the key signs, it SHALL write on standard error each note that it names. Boom SHALL refuse a send back that names no note and gives no reason. Its answer SHALL give `round` `send_back` and each note under `notes`.
+
+#### Scenario: A narrative with two open notes
+
+- **WHEN** chuck wrote notes on paragraphs 2 and 3 of `boom-end-to-end@<v>`, and runs `boom reject boom-end-to-end@<v> --send-back --key <chuck's key> --json`
+- **THEN** it exits 0, chuck's key signs one time, the one `rejected` entry says `send_back` and names the two notes, `boom-end-to-end@<v>` is `rejected`, and `notes` gives each note with its paragraph and its words
+
+#### Scenario: A note whose answer is sent back
+
+- **WHEN** a note on `boom-end-to-end@<v1>` is answered by `boom-end-to-end@<v2>`, and chuck sends `<v2>` back
+- **THEN** the send back names the note on `<v1>`, and `boom show boom-end-to-end` gives it as open
+
+#### Scenario: The notes before the key
+
+- **WHEN** chuck sends back `boom-end-to-end@<v>`, which has two open notes
+- **THEN** standard error says that the send back takes 1 version and 2 notes, then gives each note with its paragraph and its words, each on its line, before the key signs
+
+#### Scenario: No note and no reason
+
+- **WHEN** chuck runs `boom reject money-has-currency@<v> --send-back`, and the claim has no open note
+- **THEN** it exits 2 and says that a send back names an open note or gives its reason, the key signs nothing, and nothing is appended
+
+#### Scenario: No note and a reason
+
+- **WHEN** chuck runs `boom reject money-has-currency@<v> --send-back --reason "Name the currency's code."`
+- **THEN** it exits 0, and the entry says `send_back`, names no note and holds the reason
+
+### Requirement: A person drops versions
+
+`boom reject <targets> --drop` SHALL write one `rejected` entry that says `round` `drop` and names no note, with the reason where one is given. Boom SHALL refuse `--drop` with `--send-back`. Its answer SHALL give `round` `drop` and `notes` empty.
+
+#### Scenario: A drop with no reason
+
+- **WHEN** chuck runs `boom reject boom-end-to-end@<v> --drop --json`, and Boom's settings name chuck's key
+- **THEN** it exits 0, the one `rejected` entry says `drop` and names no note, and `boom-end-to-end@<v>` is `rejected`
+
+#### Scenario: A drop and a send back
+
+- **WHEN** chuck runs `boom reject boom-end-to-end@<v> --drop --send-back`
+- **THEN** it exits 2 and says that a reject drops or sends back, not both, and nothing is appended
+
+### Requirement: The judge holds a send back to the open notes of what it rejects
+
+From rule set 4, a `rejected` entry MAY say `round`, `send_back` or `drop`, and a send back MAY name `notes`. The entry SHALL count for nothing where it says `round` under an earlier rule set, names notes without `send_back`, names one note twice, says `send_back` with no note and an empty reason, or names a note that the log lacks, of a claim it does not reject, or that a version answers which it does not reject.
+
+#### Scenario: A note of another narrative
+
+- **WHEN** another program commits a send back of `boom-end-to-end@<v>`, signed by chuck, that names a note of `change-records`
+- **THEN** the entry counts for nothing, and `boom-end-to-end@<v>` stays proposed
+
+#### Scenario: A round under rule set 3
+
+- **WHEN** another program commits a `rejected` entry of rule set 3, signed by chuck, that says `round` `drop`
+- **THEN** the entry counts for nothing, and the version stays proposed
+
+#### Scenario: A note answered by a version that stands
+
+- **WHEN** a note on `boom-end-to-end@<v1>` is answered by `<v2>`, which chuck accepted, and another program commits a send back of a third version that names that note
+- **THEN** the entry counts for nothing, and the third version stays proposed

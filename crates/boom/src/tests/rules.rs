@@ -74,6 +74,7 @@ fn reject(name: &str, version: &str) -> Act {
             version: version.to_owned(),
         }],
         reason: "The newer draft says it better.".to_owned(),
+        round: None,
     }
 }
 

@@ -3,9 +3,13 @@
 //! read and its one command. Each command is the one the person runs:
 //! with no `--key` where Boom's settings hold their key. The person
 //! picks batches with a form that sends `GET` to the view, and the view
-//! gives the one command for those it picks. It is computed from the
-//! views at the log's last entry, for each request
-//! (`views-computed-from-the-ledger`).
+//! gives the one command for those it picks. Under each batch, the person
+//! ends its round: where Boom's settings hold their key, with a form of
+//! Accept, Send back and Drop that the page signs, and otherwise with
+//! the commands of a send back and a drop
+//! (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
+//! It is computed from the views at the log's last entry, for each
+//! request (`views-computed-from-the-ledger`).
 
 use crate::db::Db;
 use std::fmt::Write as _;
@@ -16,13 +20,17 @@ use crate::settings::Signing;
 use crate::store;
 use crate::Failure;
 
+/// The path, under the token, that the form of a batch's acts sends
+/// `POST` to.
+pub const ACT: &str = "waiting/act";
+
 /// The form the person picks batches with: its `id`, which each box
 /// names.
 const PICK: &str = "pick";
 
 /// The words of a batch's head, as its anchor on the page and its value
 /// in the form.
-fn anchor(batch: &Batch) -> String {
+pub fn anchor(batch: &Batch) -> String {
     format!("{}-{}", batch.shape.as_str(), batch.head.name)
 }
 
@@ -82,7 +90,49 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
     Ok(html)
 }
 
-/// One batch on the page, its box checked where `picked`.
+/// The acts that end the round on `batch`: where `context` signs with
+/// the key of Boom's settings, a form that sends `POST` to the page with
+/// Accept, where Boom takes the batch, Send back with the count of the
+/// notes that the judge's batch gives, and Drop; otherwise the commands
+/// of a send back and a drop, each naming each proposed version of the
+/// batch
+/// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings,
+/// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+pub fn acts_html(batch: &Batch, context: &Context) -> String {
+    let versions = batch.proposed();
+    match &context.signing {
+        Signing::Settings { .. } => {
+            let open = batch.notes.len();
+            let accept = if batch.refused() {
+                ""
+            } else {
+                "<button name=\"act\" value=\"accept\">Accept</button>\n"
+            };
+            format!(
+                "<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\"></textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n</form>\n",
+                base = context.base,
+                batch = escape(&anchor(batch)),
+                notes = if open == 1 { "note" } else { "notes" },
+            )
+        }
+        Signing::Given => {
+            let targets = versions
+                .iter()
+                .map(|named| format!("{}@{}", named.name, named.version))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let key = context.signing.key_words();
+            format!(
+                "<p class=\"cmdl\">To send it back with its open notes, or to drop it:</p>\n<pre class=\"command\">{}</pre>\n<pre class=\"command\">{}</pre>\n",
+                escape(&format!("boom reject {targets} --send-back{key}")),
+                escape(&format!("boom reject {targets} --drop{key}")),
+            )
+        }
+    }
+}
+
+/// One batch on the page, its box checked where `picked`, with the acts
+/// that end its round.
 fn batch_html(
     conn: &dyn Db,
     batch: &Batch,
@@ -143,6 +193,7 @@ fn batch_html(
             );
         }
     }
+    html.push_str(&acts_html(batch, context));
     html.push_str("</section>\n");
     Ok(html)
 }
@@ -286,6 +337,8 @@ pub fn waiting_page(
         query: "",
         waiting: batches.len(),
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }

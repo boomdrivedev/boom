@@ -146,11 +146,119 @@ fn a_paragraphs_fingerprint() {
     place.made();
     let answer = place.narrative(NAME, TITLE, NARRATIVE, &[]);
     let shown = place.show(&format!("{NAME}@{}", version(&answer)));
-    let second = &shown["paragraphs"][1];
+    let second = &shown["paragraphs"][2];
     assert_eq!(second["number"], 2);
     assert_eq!(
         second["fingerprint"],
         boom::sha256_hex(b"Boom keeps claims.")[..12]
+    );
+}
+
+/// The number and the kind of each paragraph of the version `answer`
+/// names, as `boom show --json` gives them.
+fn numbered(place: &Place, name: &str, answer: &Value) -> Vec<(u64, String)> {
+    place.show(&format!("{name}@{}", version(answer)))["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["number"].as_u64().unwrap(),
+                p["kind"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_heading_text_and_a_list() {
+    let place = Place::new();
+    place.made();
+    let answer = place.narrative(
+        NAME,
+        TITLE,
+        "# Boom\n\nBoom keeps claims.\n\n- An agent proposes.\n- A person accepts.\n",
+        &[],
+    );
+    assert_eq!(
+        numbered(&place, NAME, &answer),
+        [
+            (0, "statement".to_owned()),
+            (1, "heading".to_owned()),
+            (2, "text".to_owned()),
+            (3, "item".to_owned()),
+            (4, "item".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_thematic_break() {
+    let place = Place::new();
+    place.made();
+    let answer = place.narrative(NAME, TITLE, "Before.\n\n---\n\nAfter.\n", &[]);
+    assert_eq!(
+        numbered(&place, NAME, &answer),
+        [
+            (0, "statement".to_owned()),
+            (1, "text".to_owned()),
+            (2, "text".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn the_statement_as_paragraph_0() {
+    let place = Place::new();
+    place.made();
+    let status = place.proposed(STATUS, STATUS_WORDS);
+    let shown = place.show(&format!("{STATUS}@{status}"));
+    assert_eq!(
+        shown["paragraphs"],
+        json!([{
+            "number": 0,
+            "fingerprint": boom::sha256_hex(STATUS_WORDS.as_bytes())[..12],
+            "kind": "statement",
+            "words": STATUS_WORDS,
+        }])
+    );
+}
+
+#[test]
+fn the_paragraphs_of_a_decision_in_words() {
+    let place = Place::new();
+    place.made();
+    let body = place.file("decision.md", "## Context\n\nThe shop needs *one*\nway.\n");
+    let answer = place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        "The shop takes one way.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]);
+    let outcome = place.run(&[
+        "show",
+        &format!("one-way@{}", version(&answer)),
+        "--paragraphs",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(
+        outcome.stdout,
+        "\u{b6}0 statement: The shop takes one way.\n\u{b6}1 heading: Context\n\u{b6}2 text: The shop needs one way.\n"
+    );
+}
+
+#[test]
+fn the_paragraphs_of_a_claim_with_no_version_named() {
+    let place = Place::new();
+    place.made();
+    place.proposed(STATUS, STATUS_WORDS);
+    place.refused(
+        &["show", STATUS, "--paragraphs"],
+        "--paragraphs gives the paragraphs of one version, <name>@<version>",
     );
 }
 
@@ -183,7 +291,7 @@ fn kinds_with_an_image(body: &str) -> Vec<String> {
 fn an_image_alone() {
     assert_eq!(
         kinds_with_an_image("# The parts\n\n![The parts](parts.svg)\n\nBoom keeps claims.\n"),
-        ["heading", "image", "text"]
+        ["statement", "heading", "image", "text"]
     );
 }
 
@@ -192,7 +300,7 @@ fn an_image_alone() {
 fn an_image_in_a_sentence() {
     assert_eq!(
         kinds_with_an_image("See ![the parts](parts.svg) here.\n"),
-        ["text"]
+        ["statement", "text"]
     );
 }
 
@@ -210,9 +318,9 @@ fn a_diagram_is_a_paragraph() {
         .iter()
         .map(|p| p["kind"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["heading", "code"], "{shown}");
+    assert_eq!(kinds, ["statement", "heading", "code"], "{shown}");
     assert_eq!(
-        paragraphs[1]["fingerprint"],
+        paragraphs[2]["fingerprint"],
         boom::sha256_hex(block.as_bytes())[..12]
     );
 }
@@ -289,10 +397,11 @@ fn an_open_note_shown() {
         shown["notes"],
         json!([{
             "note": note["note"],
-            "narrative": NAME,
+            "claim": NAME,
             "version": version(&answer),
             "paragraph": 3,
             "fingerprint": note["fingerprint"],
+            "selected": null,
             "person": "chuck",
             "words": "Say what a drive is.",
             "at": 1_763_424_000u64,
@@ -431,22 +540,26 @@ fn the_judges_page_gives_its_paragraphs() {
     let page = judges_page(&place, NAME, &v);
     let shown = place.show(&format!("{NAME}@{v}"));
     assert_eq!(page["claim"], NAME);
+    assert_eq!(page["kind"], "narrative");
     assert_eq!(page["version"], v.as_str());
     let paragraphs = page["paragraphs"].as_array().unwrap();
     let numbers: Vec<u64> = paragraphs
         .iter()
         .map(|p| p["number"].as_u64().unwrap())
         .collect();
-    assert_eq!(numbers, [1, 2, 3, 4]);
+    assert_eq!(numbers, [0, 1, 2, 3, 4]);
     let kinds: Vec<&str> = paragraphs
         .iter()
         .map(|p| p["kind"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["heading", "text", "item", "item"]);
-    for (paragraph, shown) in paragraphs
-        .iter()
-        .zip(shown["paragraphs"].as_array().unwrap())
-    {
+    assert_eq!(kinds, ["statement", "heading", "text", "item", "item"]);
+    for paragraph in paragraphs {
+        let shown = shown["paragraphs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|shown| shown["number"] == paragraph["number"])
+            .unwrap();
         assert_eq!(paragraph["fingerprint"], shown["fingerprint"], "{page}");
     }
 }
@@ -493,13 +606,139 @@ fn the_judges_page_gives_a_claim_that_no_paragraph_names_as_unnamed() {
 }
 
 #[test]
+fn the_judges_page_gives_a_claim_that_the_title_names_as_unnamed() {
+    let place = Place::new();
+    place.made();
+    place.proposed(STATUS, STATUS_WORDS);
+    let v = version(&place.narrative(
+        NAME,
+        "Boom, and status-read-from-events",
+        "# What Boom is\n\nBoom keeps claims.\n",
+        &["--includes", STATUS],
+    ));
+    let page = judges_page(&place, NAME, &v);
+    assert_eq!(placed(&page, STATUS), (vec![], true), "{page}");
+}
+
+#[test]
 fn the_judges_page_of_a_version_that_is_no_narrative() {
     let place = Place::new();
     place.made();
     let status = place.proposed(STATUS, STATUS_WORDS);
     place.narrative(NAME, TITLE, NARRATIVE, &[]);
-    assert_eq!(judges_page(&place, STATUS, &status), Value::Null);
+    let page = judges_page(&place, STATUS, &status);
+    assert_eq!(page["kind"], "invariant", "{page}");
+    let paragraphs = page["paragraphs"].as_array().unwrap();
+    assert_eq!(paragraphs.len(), 1, "{page}");
+    assert_eq!(paragraphs[0]["number"], 0);
+    assert_eq!(paragraphs[0]["claims"], json!([]));
+    assert_eq!(page["unnamed"], json!([]));
     assert_eq!(judges_page(&place, NAME, &status), Value::Null);
+}
+
+#[test]
+fn the_judges_page_of_a_version_that_the_tables_do_not_hold() {
+    let place = Place::new();
+    place.made();
+    place.proposed(STATUS, STATUS_WORDS);
+    assert_eq!(judges_page(&place, STATUS, "000000000000"), Value::Null);
+    assert_eq!(
+        judges_page(&place, "no-such-claim", "000000000000"),
+        Value::Null
+    );
+}
+
+#[test]
+fn the_judges_page_of_an_invariant() {
+    let place = Place::new();
+    place.made();
+    let status = place.proposed(STATUS, STATUS_WORDS);
+    let page = judges_page(&place, STATUS, &status);
+    let shown = place.show(&format!("{STATUS}@{status}"));
+    assert_eq!(page["kind"], "invariant");
+    let paragraph = &page["paragraphs"][0];
+    assert_eq!(paragraph["number"], 0);
+    assert_eq!(paragraph["kind"], "statement");
+    assert_eq!(
+        paragraph["fingerprint"],
+        shown["paragraphs"][0]["fingerprint"]
+    );
+    assert_eq!(paragraph["words"], shown["paragraphs"][0]["words"]);
+    assert_eq!(page["unnamed"], json!([]));
+}
+
+/// The judge's page of the first version of the decision `one-way`, with
+/// the statement `statement` and the body `body`.
+fn a_decisions_page(place: &Place, statement: &str, body: &str) -> Value {
+    let file = place.file("decision.md", body);
+    let v = version(&place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        statement,
+        "--body",
+        &file,
+        "--provenance",
+        "run-1",
+    ]));
+    judges_page(place, "one-way", &v)
+}
+
+#[test]
+fn the_judges_page_of_a_decision() {
+    let place = Place::new();
+    place.made();
+    let page = a_decisions_page(
+        &place,
+        "The shop takes one way.",
+        "## Context\n\nThe shop needs one way.\n\nWe take this one.\n",
+    );
+    let kinds: Vec<(u64, &str)> = page["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p["number"].as_u64().unwrap(), p["kind"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [(0, "statement"), (1, "heading"), (2, "text"), (3, "text")]
+    );
+}
+
+#[test]
+fn the_judges_page_gives_a_paragraphs_words() {
+    let place = Place::new();
+    place.made();
+    let page = a_decisions_page(
+        &place,
+        "The shop takes one way.",
+        "## Context\n\nBoom keeps *every*  claim in \n`the log`.\n",
+    );
+    assert_eq!(
+        page["paragraphs"][2]["words"],
+        "Boom keeps every claim in the log."
+    );
+}
+
+#[test]
+fn the_judges_page_gives_the_statements_paragraph() {
+    let place = Place::new();
+    place.made();
+    let page = a_decisions_page(
+        &place,
+        "A record <b>never</b> holds its status.",
+        "## Context\n\nThe shop needs one way.\n",
+    );
+    let statement = &page["paragraphs"][0];
+    assert_eq!(
+        statement["words"],
+        "A record <b>never</b> holds its status."
+    );
+    assert_eq!(
+        statement["html"],
+        "<p>A record &lt;b&gt;never&lt;/b&gt; holds its status.</p>"
+    );
+    assert_eq!(statement["claims"], json!([]));
 }
 
 #[test]
@@ -511,7 +750,7 @@ fn the_judges_page_gives_an_included_claim_as_json() {
     let v = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS]));
     let page = judges_page(&place, NAME, &v);
     assert_eq!(
-        page["paragraphs"][2]["claims"],
+        page["paragraphs"][3]["claims"],
         json!([{
             "claim": STATUS,
             "version": status,
@@ -533,7 +772,7 @@ fn the_judges_page_gives_an_included_version_that_a_later_version_superseded() {
     let second = place.amended(STATUS, "A record never holds its own status.", &first);
     place.accepted(STATUS, &second, &ada);
     let page = judges_page(&place, NAME, &v);
-    let included = &page["paragraphs"][2]["claims"][0];
+    let included = &page["paragraphs"][3]["claims"][0];
     assert_eq!(included["version"], first.as_str(), "{page}");
     assert_eq!(included["status"], "superseded", "{page}");
 }

@@ -3,9 +3,14 @@
 //! tables, the materializer, which gives the statements that change the
 //! tables for each event, reading the tables before it through its host
 //! (booms-judge-is-one-crate-that-the-page-runs-as-webassembly), the
-//! batches that wait on a person, computed from the tables, and a
-//! narrative's page, each paragraph's HTML with the claims that it names
-//! (booms-judge-crate-gives-a-narratives-page).
+//! batches that wait on a person, computed from the tables, a person's
+//! notes not yet sent and the sends after a reader's position
+//! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the
+//! page of a version of any claim, each paragraph's HTML with the claims
+//! that it names (booms-judge-crate-gives-a-narratives-page), and the
+//! design book, with each note of a page and each open note of a waiting
+//! batch in one form
+//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 //!
 //! The crate holds no SQLite, no runtime and no network, so it builds
 //! for the machine, where boom runs it, and as a WebAssembly module for
@@ -26,8 +31,11 @@ pub mod html;
 pub mod judge;
 pub mod ledger;
 pub mod narrative;
+pub mod notes;
 pub mod page;
 pub mod repository;
+pub mod round;
+pub mod sends;
 pub mod sign;
 pub mod tables;
 pub mod tree;

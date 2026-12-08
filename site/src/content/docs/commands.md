@@ -22,9 +22,14 @@ finds a claim violated or unclear, and 2 when it refuses.
 |---|---|
 | [`boom propose`](#boom-propose) | Proposes a claim, or a narrative, context, relationship or term. |
 | [`boom accept`](#boom-accept) | Accepts proposed versions in one sign: a narrative with its claims, a cause with its revision, or what waits. A person's. |
-| [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason. A person's. |
+| [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason; sends them back with their open notes, or drops them. A person's. |
+| [`boom wait`](#boom-wait) | Waits until the person's round on a version, or on each version of an origin, ends, and gives each act with each note. |
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
+| [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
+| [`boom send`](#boom-send) | Sends every note of the person not yet sent, in one act with no key that changes no claim. A person's. |
+| [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last entry. |
+| [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
@@ -112,10 +117,22 @@ status-read-from-events@914dd32ed8dd is accepted, accepted by ada, by entry 12
 
 ```text
 boom reject <name>@<version>... --reason <text> --key <key>
+boom reject <name>@<version>... --send-back [--reason <text>] --key <key>
+boom reject <name>@<version>... --drop [--reason <text>] --key <key>
 ```
 
 A person rejects one or more versions with one reason, in one entry
 that the key signs one time. Boom rejects each version, or none.
+
+`--send-back` and `--drop` end the person's round on a batch. A send
+back names each note of the claims that it rejects that no version
+answers once the reject counts, and Boom lists each note before the key
+signs. A note whose answer it rejects is open again, and the next
+version answers it. A drop names no note. A send back that names a note,
+and a drop, need no `--reason`; a send back that names no note gives
+one. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
+of `boom page` gives the same acts under each batch, as Accept, Send back
+and Drop, and signs each with the key of Boom's settings.
 
 ```console
 $ boom reject card-payments-only@0b77e3d1a2b3 cash-only@5c6d7e8f9a0b \
@@ -124,6 +141,87 @@ card-payments-only@0b77e3d1a2b3 is rejected
 cash-only@5c6d7e8f9a0b is rejected
 rejected by ada: We take bank transfers too., by entry 14
 ```
+
+```console
+$ boom reject boom-end-to-end@a541548cc582 --send-back --key ~/.ssh/id_ed25519_sk
+The send back takes 1 version and 2 notes:
+  1a2b3c4d5e6f boom-end-to-end@a541548cc582 paragraph 2: Name the claim.
+  0f0f0f0f0f0f boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+boom-end-to-end@a541548cc582 is rejected
+sent back by ada with 2 notes, by entry 16
+  1a2b3c4d5e6f boom-end-to-end@a541548cc582 paragraph 2: Name the claim.
+  0f0f0f0f0f0f boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+```
+
+With `--json`, the answer is `boom-reject/4`: the versions under
+`rejected`, `by`, `reason`, null where the reject gives none, `entry`,
+`round`, `send_back`, `drop` or null, and `notes`, each with `note`,
+`claim`, `version`, `paragraph` and `words`.
+
+## `boom wait`
+
+```text
+boom wait <name>@<version> [--timeout <time>]
+boom wait --origin <origin> [--timeout <time>]
+```
+
+Reads the log until the person's round ends, and gives each act that
+ended it. On a version, the round is the version and each newer draft of
+its line, and it ends when a person accepts, sends back or drops the
+newest draft, or its author withdraws it. On an origin,
+`elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`,
+the round starts when one of its versions is proposed while none waits,
+and ends when none waits. Boom gives the last round that ended. The
+round ended in a send back where one of its acts sends back, else in an
+accept where one accepts, else in a drop.
+
+`--timeout` is a whole number with `s`, `m` or `h`, as `30s`, `9m` or
+`1h`. With none, Boom waits until the round ends. Boom reads the store
+every 2 seconds, holds it only while it reads, and writes nothing. The
+tool that runs the work waits with it, not the agent.
+
+| Exit | What ended |
+|---|---|
+| 0 | the round, in an accept |
+| 3 | the round, in a send back; or, at its first read, a run that cannot run, whose answer is `boom-not-run/1` |
+| 4 | the round, in a drop, a reject that says neither, or a withdrawal |
+| 5 | the time of `--timeout`, while the round goes on |
+
+```console
+$ boom wait boom-end-to-end@a541548cc582
+Boom: the round on boom-end-to-end@a541548cc582 ended: sent back.
+sent back by ada in entry 16: boom-end-to-end@a541548cc582
+  note 1a2b3c4d5e6f on boom-end-to-end@a541548cc582, paragraph 2: Name the claim.
+  note 0f0f0f0f0f0f on boom-end-to-end@a541548cc582, paragraph 3: Say what a drive is.
+$ echo $?
+3
+```
+
+```json
+{
+  "format": "boom-wait/1",
+  "version": "boom-end-to-end@a541548cc582",
+  "origin": null,
+  "ended": "sent_back",
+  "acts": [{
+    "act": "sent_back", "entry": 16, "person": "ada",
+    "at": 1765190000, "reason": null,
+    "versions": ["boom-end-to-end@a541548cc582"],
+    "notes": [
+      {"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
+       "paragraph": 2, "selected": null, "words": "Name the claim."},
+      {"note": "0f0f0f0f0f0f", "claim": "boom-end-to-end", "version": "a541548cc582",
+       "paragraph": 3, "selected": null, "words": "Say what a drive is."}
+    ]
+  }],
+  "waiting": []
+}
+```
+
+An act is `accepted`, `sent_back`, `dropped`, `rejected`, `withdrawn`,
+or `superseded`, where a newer draft of another origin took the place of
+a version. At the timeout, `ended` is null, `acts` is empty, and
+`waiting` names each version that waits.
 
 ## `boom withdraw`
 
@@ -149,7 +247,8 @@ withdrawn by its author: a duplicate, by entry 15
 
 ```text
 boom supersede <name> <new-name> [<statement>] [--kind <kind>] [--body <file>]
-               [--reason <text>] (--provenance <text> | --key <key>)
+               [--reason <text>] [--answers <note>=<words>]...
+               (--provenance <text> | --key <key>)
 ```
 
 Proposes one version that supersedes the accepted version of `<name>`:
@@ -175,6 +274,18 @@ It takes one of two cases from the store:
   it binds. `<statement>` or `--body`, where given, replaces the one
   that it copies. Boom refuses a claim of another kind, and a `--kind`
   of another kind.
+
+A version of an accepted claim answers each open note of that claim, as
+a version that `boom propose` proposes does. `--answers <note>=<words>`
+gives the answer to one note, in one line, any number of times. Boom
+refuses a version that leaves a note of `<new-name>` open, names each
+open note, and appends nothing.
+
+```console
+$ boom supersede tests-as-units-too tests-as-units \
+    --answers "3c4d5e6f7a8b=It says units now." \
+    --reason "a duplicate" --provenance run-2
+```
 
 ```console
 $ boom supersede billing-owns-invoices invoice-writers \
@@ -228,6 +339,169 @@ This accept takes 1 version in one entry:
   invariant invoice-writers@6f5583f4232b, which supersedes billing-owns-invoices@8b4f037293f0
 invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it superseded billing-owns-invoices@8b4f037293f0
 ```
+
+## `boom note`
+
+```text
+boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
+          [--person <name>] [--key <key>]
+```
+
+A person writes a note on one paragraph of a version of any claim: an
+invariant, a decision, an assumption, a term, a context, a narrative or
+an outline. Paragraph 0 is the statement. The paragraphs of the body
+have the numbers that `boom show <name>@<version> --paragraphs` gives
+them, from 1. The note is an act of the person's, signed by their key:
+the one that `--key` names, else the key of Boom's settings. With one
+person registered, the note is that person's; otherwise `--person`
+names the person.
+
+`--selected` gives the words of the paragraph that the note is about, as
+the paragraph writes them. Boom keeps them with the whole words of the
+paragraph before and after them, up to 32 characters each, so that a
+reader finds them again. Boom refuses words that the paragraph does not
+hold, or holds more than one time: select more words.
+
+A note stays open until a later version of its claim answers it, with
+`--answers <note>=<words>` of `boom propose` or `boom supersede`.
+
+```console
+$ boom show status-read-from-events@febbd1c3e80e --paragraphs
+¶0 statement: A record never holds its status.
+$ boom note status-read-from-events@febbd1c3e80e --paragraph 0 \
+    --selected "its status" "Say which record."
+note 6a7b8c9d0e1f on paragraph 0 of status-read-from-events@febbd1c3e80e, by ada, by entry 12
+  selected: A record never holds [its status].
+It stays open until a version of the claim answers it.
+```
+
+With `--json`, the answer is `boom-note/2`:
+
+```json
+{
+  "format": "boom-note/2",
+  "note": "6a7b8c9d0e1f",
+  "claim": "status-read-from-events",
+  "version": "febbd1c3e80e",
+  "paragraph": 0,
+  "fingerprint": "0b1c2d3e4f5a",
+  "selected": {"words": "its status", "before": "A record never holds ", "after": "."},
+  "person": "ada",
+  "words": "Say which record.",
+  "entry": 12
+}
+```
+
+## `boom send`
+
+```text
+boom send [--person <name>]
+```
+
+A person sends every note of theirs not yet sent in one act: an entry
+with the person's name and no key, which names each note and changes no
+claim. A note is not yet sent while it is open, no send or send back
+names it, and the version that it is on is not proposed, so no round
+waits on it. A note on an accepted, rejected or withdrawn version can
+be sent, and a note on a version that waits goes with the round's send
+back. With one person registered, the send is that person's; otherwise
+`--person` names the person. `boom send` takes no `--key`, since no key
+signs a send. Where no note waits to be sent, Boom appends nothing.
+Send in the bar of `boom page` writes the same act.
+
+```console
+$ boom send
+The send of ada takes 2 notes, by entry 21:
+  6a7b8c9d0e1f status-read-from-events@febbd1c3e80e paragraph 0: Say which record.
+    selected: A record never holds [its status].
+  2b3c4d5e6f7a boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+```
+
+With `--json`, the answer is `boom-send/1`. `sent` is null where Boom
+appended nothing:
+
+```json
+{
+  "format": "boom-send/1",
+  "person": "ada",
+  "sent": 21,
+  "notes": [
+    {"note": "6a7b8c9d0e1f", "claim": "status-read-from-events", "version": "febbd1c3e80e",
+     "paragraph": 0,
+     "selected": {"words": "its status", "before": "A record never holds ", "after": "."},
+     "words": "Say which record.", "person": "ada", "elaboration": null},
+    {"note": "2b3c4d5e6f7a", "claim": "boom-end-to-end", "version": "a541548cc582",
+     "paragraph": 3, "selected": null, "words": "Say what a drive is.", "person": "ada",
+     "elaboration": {"repository": "boom", "name": "notes-reach-the-work",
+                     "reference": "elaboration:boom/notes-reach-the-work"}}
+  ]
+}
+```
+
+## `boom sends`
+
+```text
+boom sends [--after <entry>]
+```
+
+A reader, such as the tool that runs the work, reads the sends after its
+own position, the number of the last entry that it read: 0 by default,
+for every send. Boom gives each send after it, the oldest first, with
+the notes that it sent as `boom send` gives them, and `head`, the log's
+last entry. The reader saves `head` as its next position, in its own
+storage. Boom keeps nothing of any reader and writes nothing. A send
+that counts for nothing is not given, and a position after the log's
+last entry is refused.
+
+```console
+$ boom sends --after 20
+entry 21: ada sent 2 notes at 2025-12-08 09:00 UTC
+  6a7b8c9d0e1f status-read-from-events@febbd1c3e80e paragraph 0: Say which record.
+    selected: A record never holds [its status].
+  2b3c4d5e6f7a boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+head: 23
+```
+
+With `--json`, the answer is `boom-sends/1`:
+
+```json
+{
+  "format": "boom-sends/1",
+  "after": 20,
+  "head": 23,
+  "sends": [
+    {"entry": 21, "person": "ada", "at": 1765184400,
+     "notes": [{"note": "6a7b8c9d0e1f", "claim": "status-read-from-events", "...": "..."},
+               {"note": "2b3c4d5e6f7a", "claim": "boom-end-to-end", "...": "..."}]}
+  ]
+}
+```
+
+## `boom show`
+
+```text
+boom show <name> | <name>@<version> | <number> [--paragraphs] [--repository <name>]
+```
+
+Gives a claim, its accepted version and its versions by base, or one
+version with its statement, its body, its edges, its paragraphs and the
+notes on it. Each note gives its claim, its paragraph, its selected
+words, its person, its words, and `open` or the version that answers
+it. `--paragraphs` gives one line for each paragraph of one version,
+`<name>@<version>`: its number, its kind and its words, the statement
+first as paragraph 0.
+
+```console
+$ boom show one-way@4d5e6f7a8b9c --paragraphs
+¶0 statement: The shop takes one way.
+¶1 heading: Context
+¶2 text: The shop needs one way.
+```
+
+With `--json`, the answer is `boom-show/3`. A version gives
+`paragraphs`, each with its `number`, `fingerprint`, `kind` and
+`words`, and `notes`, each with its `claim` and its `selected` words, or
+null.
 
 ## `boom query`
 

@@ -77,6 +77,8 @@ fn what_the_page_gives() {
     }
 }
 
+/// Where Boom's settings name no key, the page of a proposed version
+/// gives its accept command with `--key`, and no form that accepts.
 #[test]
 fn the_accept_of_a_proposed_version() {
     let place = Place::new();
@@ -88,6 +90,10 @@ fn the_accept_of_a_proposed_version() {
     );
     assert!(!html.contains("accept\""), "no form accepts: {html}");
     assert!(!html.contains("/accept"), "no form accepts: {html}");
+    assert!(
+        !html.contains("<form class=\"round\""),
+        "no form accepts: {html}"
+    );
 }
 
 #[test]
@@ -132,6 +138,86 @@ fn a_note_answered_by_the_next_version() {
     );
     assert!(end.contains("Paragraph 6 says it now."), "{end}");
     assert!(end.contains(&format!("answered by {v2}")), "{end}");
+}
+
+/// The judge's page of `name@version`, with the image address of the
+/// page under `/t`.
+fn judges_page(place: &Place, name: &str, version: &str) -> boom_judge::page::Page {
+    Store::open(&place.location())
+        .unwrap()
+        .read(|conn| boom_judge::page::page(conn, name, version, "/t/images/sha256-"))
+        .unwrap()
+        .expect("the judge gives a page")
+}
+
+#[test]
+fn the_notes_of_the_judges_page() {
+    let place = Place::new();
+    let v1 = one_narrative(&place, &[]);
+    let ada = place.registered(&place.key_of("chuck"), "ada", 2);
+    let target = format!("{NAME}@{v1}");
+    let asked = place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "2",
+        DRIVE,
+        "--person",
+        "ada",
+        "--key",
+        &ada,
+    ])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let v2 = version(&place.narrative(
+        NAME,
+        TITLE,
+        &format!("{NARRATIVE}\nA drive is a store with its runner.\n"),
+        &[
+            "--amends",
+            &v1,
+            "--answers",
+            &format!("{asked}=Paragraph 6 says it now."),
+        ],
+    ));
+    let chuck = place.json(&[
+        "note",
+        &format!("{NAME}@{v2}"),
+        "--paragraph",
+        "3",
+        "Say how.",
+        "--person",
+        "chuck",
+        "--key",
+        &place.key_of("chuck"),
+    ])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let judged = judges_page(&place, NAME, &v2);
+    let html = html(&place, NAME, Some(&v2), Some("chuck"));
+    // chuck's note follows paragraph 3, as the judge's paragraph 3 gives it.
+    let on_three = &judged.paragraphs[3].notes;
+    assert_eq!(on_three.len(), 1);
+    assert_eq!(on_three[0].note.name, chuck);
+    let third = paragraph(&html, 3);
+    assert!(third.contains(&chuck), "{third}");
+    assert!(third.contains("Say how."), "{third}");
+    // ada's note follows the body, with the words of its paragraph in v1
+    // and the answer that the judge's others give.
+    let other = &judged.others[0];
+    assert_eq!(other.shown.note.name, asked);
+    let answer = other.shown.answer.as_ref().expect("v2 answers it");
+    let end = after_body(&html);
+    assert!(end.contains(&asked), "{end}");
+    assert!(end.contains(&other.paragraph_words), "{end}");
+    assert!(end.contains(&answer.words), "{end}");
+    assert!(
+        end.contains(&format!("answered by {}", answer.version)),
+        "{end}"
+    );
+    assert!(!end.contains("Say how."), "{end}");
 }
 
 #[test]
@@ -553,23 +639,23 @@ fn the_book_page_and_the_page_of_a_search() {
 // answer, as `boom page` gives it each request it reads from its port.
 
 /// The port that a served page's host names; nothing binds it.
-const PORT: u16 = 8123;
+pub(super) const PORT: u16 = 8123;
 
 /// The token of a served page.
-const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
+pub(super) const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 
 /// The server of `boom page <args>` on the place's store.
-struct Served {
+pub(super) struct Served {
     server: boom::page::Server,
     keys: support::SoftKeys,
     url: String,
     port: u16,
-    token: String,
+    pub(super) token: String,
 }
 
 /// The server of `boom page <args>` on the place's store: a narrative,
 /// `--view <outline>` and `--person <name>`, as `boom page` reads them.
-fn served(place: &Place, args: &[&str]) -> Served {
+pub(super) fn served(place: &Place, args: &[&str]) -> Served {
     let mut options = boom::page::Options {
         target: None,
         view: None,
@@ -600,15 +686,15 @@ fn served(place: &Place, args: &[&str]) -> Served {
 
 /// A response: its status, its headers and its body, as text and as
 /// bytes.
-struct Response {
-    status: u16,
+pub(super) struct Response {
+    pub(super) status: u16,
     headers: Vec<(String, String)>,
-    body: String,
+    pub(super) body: String,
     bytes: Vec<u8>,
 }
 
 impl Response {
-    fn header(&self, name: &str) -> Option<&str> {
+    pub(super) fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(field, _)| field.eq_ignore_ascii_case(name))
@@ -617,12 +703,18 @@ impl Response {
 }
 
 impl Served {
-    fn host(&self) -> String {
+    pub(super) fn host(&self) -> String {
         format!("127.0.0.1:{}", self.port)
     }
 
     /// The answer to `method path` with `headers` and `body`.
-    fn send(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Response {
+    pub(super) fn send(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> Response {
         let headers: Vec<(String, String)> = headers
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
@@ -647,7 +739,7 @@ impl Served {
         self.send("GET", path, &[("Host", &self.host())], "")
     }
 
-    fn page(&self, target: &str) -> Response {
+    pub(super) fn page(&self, target: &str) -> Response {
         self.get(&format!("/{}/n/{target}", self.token))
     }
 
@@ -1505,7 +1597,7 @@ const BINDS: &str = "only-an-accepted-version-binds-work";
 
 impl Served {
     /// The view or page at `path` under the token.
-    fn at(&self, path: &str) -> Response {
+    pub(super) fn at(&self, path: &str) -> Response {
         self.get(&format!("/{}/{path}", self.token))
     }
 
@@ -2862,9 +2954,15 @@ fn the_paragraphs_of_the_judges_page() {
         .iter()
         .map(|p| p["kind"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["heading", "text", "image", "code"], "{judges}");
+    assert_eq!(
+        kinds,
+        ["statement", "heading", "text", "image", "code"],
+        "{judges}"
+    );
+    // The statement, paragraph 0, is the page's title.
+    assert!(paragraph(&html, 0).contains(&format!("<h1>{TITLE}</h1>")));
     let included = [(STATUS, &status), ("events-are-appended", &appended)];
-    for judged in paragraphs {
+    for judged in &paragraphs[1..] {
         let n = judged["number"].as_u64().unwrap();
         let section = paragraph(&html, n);
         assert!(
@@ -2887,7 +2985,7 @@ fn the_paragraphs_of_the_judges_page() {
             );
         }
     }
-    assert_eq!(paragraphs[1]["claims"][0]["claim"], STATUS, "{judges}");
+    assert_eq!(paragraphs[2]["claims"][0]["claim"], STATUS, "{judges}");
     assert_eq!(
         judges["unnamed"][0]["claim"], "events-are-appended",
         "{judges}"
@@ -3158,4 +3256,260 @@ fn the_image_of_a_page_loads() {
         )
     );
     assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
+}
+
+// A note on the statement, and on the words selected in a paragraph
+
+#[test]
+fn a_note_on_the_statement() {
+    let place = Place::new();
+    let v1 = one_narrative(&place, &[]);
+    let note = place.noted(&format!("{NAME}@{v1}"), 0, "Say which drive.");
+    let html = html(&place, NAME, Some(&v1), Some("chuck"));
+    let title = paragraph(&html, 0);
+    assert!(title.contains(&format!("<h1>{TITLE}</h1>")), "{title}");
+    assert!(title.contains(note["note"].as_str().unwrap()), "{title}");
+    assert!(title.contains("chuck"), "{title}");
+    assert!(title.contains("Say which drive."), "{title}");
+    assert!(title.contains(" · open"), "{title}");
+    assert!(!paragraph(&html, 1).contains("Say which drive."));
+}
+
+#[test]
+fn a_note_sent_on_the_statement() {
+    let place = Place::new();
+    let v1 = one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
+    let page = served(&place, &[NAME]);
+    let target = format!("{NAME}@{v1}");
+    let body = page.page(&target).body;
+    assert!(
+        paragraph(&body, 0).contains("<input type=\"hidden\" name=\"paragraph\" value=\"0\">"),
+        "{body}"
+    );
+    let origin = format!("http://{}", page.host());
+    let response = page.post(&target, &origin, "paragraph=0&words=Say+which+drive.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/n/{target}#p0", page.token).as_str())
+    );
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], true, "{last}");
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["paragraph"], 0);
+}
+
+/// A narrative's body whose paragraph 2 holds `the log` two times.
+const LOGGED: &str =
+    "# What Boom is\n\nBoom keeps every claim in the log, and the log is *never* changed.\n";
+
+/// A store whose one person is chuck, the key of Boom's settings, with
+/// the narrative proposed with [`LOGGED`], giving its version.
+fn a_logged_narrative(place: &Place) -> String {
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    version(&place.narrative(NAME, TITLE, LOGGED, &[]))
+}
+
+#[test]
+fn a_note_on_selected_words_sent_from_the_page() {
+    let place = Place::new();
+    let v1 = a_logged_narrative(&place);
+    let page = served(&place, &[NAME]);
+    let target = format!("{NAME}@{v1}");
+    assert!(
+        paragraph(&page.page(&target).body, 2).contains("name=\"selected\""),
+        "the form takes the selected words"
+    );
+    let origin = format!("http://{}", page.host());
+    let response = page.post(
+        &target,
+        &origin,
+        "paragraph=2&selected=never+changed&words=Say+who+could+change+it.",
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/n/{target}#p2", page.token).as_str())
+    );
+    let signed: Value =
+        serde_json::from_str(place.log().last().unwrap()["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["paragraph"], 2);
+    assert_eq!(signed["selected"]["words"], "never changed");
+}
+
+#[test]
+fn selected_words_that_the_paragraph_does_not_hold_sent_from_the_page() {
+    let place = Place::new();
+    let v1 = a_logged_narrative(&place);
+    let page = served(&place, &[NAME]);
+    let target = format!("{NAME}@{v1}");
+    let before = place.log();
+    let origin = format!("http://{}", page.host());
+    let response = page.post(
+        &target,
+        &origin,
+        "paragraph=2&selected=always+changed&words=Say+who.",
+    );
+    assert_eq!(response.status, 400, "{}", response.body);
+    assert!(
+        response.body.contains("paragraph 2 of boom-end-to-end@")
+            && response.body.contains("does not hold")
+            && response.body.contains("always changed"),
+        "{}",
+        response.body
+    );
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn selected_words_in_a_notes_box() {
+    let place = Place::new();
+    let v1 = a_logged_narrative(&place);
+    let target = format!("{NAME}@{v1}");
+    place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "2",
+        "--selected",
+        "never changed",
+        "Say who could change it.",
+    ]);
+    let html = html(&place, NAME, Some(&v1), Some("chuck"));
+    let second = paragraph(&html, 2);
+    assert!(
+        second.contains(
+            "<p class=\"quote\">…in the log, and the log is <mark>never changed</mark>.…</p>"
+        ),
+        "{second}"
+    );
+}
+
+// A note written on a claim's page
+
+impl Served {
+    /// The answer to a `POST` of a note on the claim's page of `target`,
+    /// `<name>@<version>`, from `origin`.
+    fn post_on_claim(&self, target: &str, origin: &str, body: &str) -> Response {
+        self.send(
+            "POST",
+            &format!("/{}/claims/{target}/note", self.token),
+            &[("Host", &self.host()), ("Origin", origin)],
+            body,
+        )
+    }
+}
+
+#[test]
+fn a_note_sent_on_an_invariants_statement() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let page = served(&place, &[]);
+    let target = format!("{STATUS}@{v1}");
+    let html = page.at(&format!("claims/{target}")).body;
+    assert!(
+        paragraph(&html, 0).contains(&format!("action=\"{}/claims/{target}/note\"", page.base())),
+        "{html}"
+    );
+    let origin = format!("http://{}", page.host());
+    let response = page.post_on_claim(&target, &origin, "paragraph=0&words=Say+which+record.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("{}/claims/{target}#p0", page.base()).as_str())
+    );
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], true, "{last}");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["name"], STATUS);
+    assert_eq!(signed["paragraph"], 0);
+    // A form from another site writes nothing.
+    let before = place.log();
+    let response = page.post_on_claim(&target, "https://example.com", "paragraph=0&words=Hello");
+    assert_eq!(response.status, 403);
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn a_note_sent_on_a_decisions_paragraph() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let body = place.file(
+        "decision.md",
+        "## Context\n\nWe weigh the other option and take this one.\n",
+    );
+    let v1 = version(&place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        "The shop takes one way.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]));
+    let page = served(&place, &[]);
+    let target = format!("one-way@{v1}");
+    let origin = format!("http://{}", page.host());
+    let response = page.post_on_claim(
+        &target,
+        &origin,
+        "paragraph=2&selected=the+other+option&words=Name+it.",
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("{}/claims/{target}#p2", page.base()).as_str())
+    );
+    let signed: Value =
+        serde_json::from_str(place.log().last().unwrap()["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["paragraph"], 2);
+    assert_eq!(signed["selected"]["words"], "the other option");
+    let html = page.at(&format!("claims/{target}")).body;
+    let second = paragraph(&html, 2);
+    assert!(second.contains("Name it."), "{second}");
+    assert!(second.contains("<mark>the other option</mark>"), "{second}");
+    assert!(!paragraph(&html, 1).contains("Name it."));
+}
+
+#[test]
+fn the_notes_of_a_claims_page() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let target = format!("{STATUS}@{v1}");
+    let note = place.json(&["note", &target, "--paragraph", "0", "Say which record."])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let judged = judges_page(&place, STATUS, &v1);
+    assert_eq!(judged.paragraphs[0].notes[0].note.name, note);
+    let page = served(&place, &[]);
+    let html = page.at(&format!("claims/{target}")).body;
+    let statement = paragraph(&html, 0);
+    assert!(statement.contains(&note), "{statement}");
+    assert!(statement.contains("Say which record."), "{statement}");
+    assert!(statement.contains(" · open"), "{statement}");
+}
+
+#[test]
+fn a_claims_page_with_no_key() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let page = served(&place, &[]);
+    let html = page.at(&format!("claims/{STATUS}@{v1}")).body;
+    assert!(!html.contains("<form method=\"post\""), "{html}");
+    assert!(
+        html.contains("Boom&#39;s settings name the key that signs a note")
+            || html.contains("Boom's settings name the key that signs a note"),
+        "{html}"
+    );
 }

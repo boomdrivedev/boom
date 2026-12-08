@@ -109,6 +109,7 @@ fn env(dir: &Path) -> boom::cli::Env {
         home: Some(dir.join("home")),
         cwd: Some(dir.to_owned()),
         clock: boom::cli::Clock::Fixed(1_763_424_000),
+        wait_poll: boom::cli::WAIT_POLL,
     }
 }
 
@@ -216,6 +217,7 @@ fn generate(dir: &Path, entries: usize) {
                                 version: version.clone(),
                             }],
                             reason: "Not what the project means.".to_owned(),
+                            round: None,
                         },
                         _ => {
                             // Left waiting: the next version amends the

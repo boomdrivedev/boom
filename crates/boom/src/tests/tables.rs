@@ -27,7 +27,7 @@ fn each_table_is_the_replays(place: &Place) {
     }
     let state = boom::store::load_state(&replayed).unwrap();
     assert_eq!(
-        boom::store::book(&place.sqlite()).unwrap(),
+        boom::view::kept(&place.sqlite()).unwrap(),
         boom::view::book(&state, None)
     );
 }
