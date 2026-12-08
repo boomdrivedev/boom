@@ -223,7 +223,7 @@ fn judged_in_the_file(
                     {
                         state.paragraphs.insert(
                             claim.body.clone().unwrap_or_default(),
-                            crate::narrative::fingerprints(&text),
+                            crate::narrative::held(&text),
                         );
                     }
                 }

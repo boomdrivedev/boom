@@ -243,12 +243,12 @@ No act makes a version `deprecated` yet. The log SHALL keep each entry.
 
 ### Requirement: A claim shown by its name
 
-`boom show <name>` SHALL give the kind, the accepted version or none, and the newest version with its statement, what it binds and its body. It SHALL then give the other versions as a tree by base, each with its statement, status, base, proposer and decider. `boom show <name>@<version>` SHALL give its statement, scenarios, body and `replaces`. `boom show <number>` SHALL give the version that its entry names. It SHALL refuse an unknown name, version or entry. The JSON SHALL be `boom-show/2`.
+`boom show <name>` SHALL give the kind, the accepted version or none, and the newest version with its statement, what it binds and its body. It SHALL then give the other versions as a tree by base, each with its statement, status, base, proposer and decider. `boom show <name>@<version>` SHALL give its statement, scenarios, body and `replaces`. `boom show <number>` SHALL give the version that its entry names. It SHALL refuse an unknown name, version or entry. The JSON SHALL be `boom-show/3`.
 
 #### Scenario: A version shown
 
 - **WHEN** `boom show money-has-currency@<version> --json` runs for a version proposed with a body
-- **THEN** it gives `boom-show/2` with the statement, the scenarios, the status and the body of the version
+- **THEN** it gives `boom-show/3` with the statement, the scenarios, the status and the body of the version
 
 #### Scenario: An unknown name
 
@@ -626,3 +626,17 @@ The content of a narrative's version SHALL hold its images, in the order of the 
 
 - **WHEN** an agent proposes a narrative again with the same title and a body that names another image file in the same place
 - **THEN** boom gives a second version, with a different fingerprint and the other image in its images
+
+### Requirement: boom supersede answers the notes of the claim that it versions
+
+`boom supersede` SHALL take `--answers <note>=<words>`, as `boom propose` does, and the version that it proposes SHALL answer those notes. Where `<new-name>` is an accepted claim, Boom SHALL refuse a supersession that leaves a note of `<new-name>` open, SHALL name each open note, and SHALL append nothing.
+
+#### Scenario: A supersession that answers a note
+
+- **WHEN** `tests-as-units-too@<d1>` and `tests-as-units@<k1>` are accepted invariants, a note on paragraph 0 of `<k1>` is open, and an agent runs `boom supersede tests-as-units-too tests-as-units --answers <note>="It says units now." --reason "a duplicate" --provenance run-2`
+- **THEN** boom exits 0, and `boom show tests-as-units` gives the note as answered by the new version, with its words
+
+#### Scenario: A supersession that leaves a note open
+
+- **WHEN** the same two invariants are accepted, a note on paragraph 0 of `<k1>` is open, and an agent runs `boom supersede tests-as-units-too tests-as-units --reason "a duplicate" --provenance run-2`
+- **THEN** boom exits 2 and names the open note with its paragraph and its words, and boom appends nothing

@@ -1,19 +1,22 @@
 //! The example ledgers that boom publishes in `examples/` for each reader
 //! of its store: each one a ledger's events in the order
 //! of its log, the rows of each table after them, the batches that
-//! wait on a person, the batches that each accept or reject closed and
-//! the page of each version of a narrative.
+//! wait on a person, the batches that each accept or reject closed,
+//! the page of each version of a narrative and of each version of another
+//! claim that a note is on, the notes of its person not yet sent, its
+//! sends and its design book.
 //! Each example's events are brought into a new store as
-//! the sync brings another copy's events, and the rows, batches and pages
-//! that boom makes of them are compared with the example's
-//! (boom-publishes-example-ledgers-that-its-tests-replay).
+//! the sync brings another copy's events, and the rows, batches, pages,
+//! notes, sends and book that boom makes of them are compared with the
+//! example's (boom-publishes-example-ledgers-that-its-tests-replay).
 //!
 //! The writer, [`write_examples`], runs only by hand, where a person or an
 //! agent changes the examples:
 //! `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored`.
 //! It writes an example that has no file from its scenario, and for one
 //! whose file stands, it keeps the events and writes the rows, both
-//! lists of batches and the pages again from the replay: events are appended and never changed
+//! lists of batches, the pages, the notes not yet sent, the sends and the
+//! book again from the replay: events are appended and never changed
 //! (events-are-appended-never-changed).
 
 use std::path::{Path, PathBuf};
@@ -66,8 +69,10 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// table's name, each row an object of its columns; the batches that
 /// wait on a person, each judged as the accept of the example's
 /// `accepter`, in the JSON of `boom accept --waiting --json` with no
-/// command; the batches that each accept or reject closed; and the page
-/// of each version of a narrative.
+/// command; the batches that each accept or reject closed; the page of
+/// each version of a narrative and of each version of another claim that
+/// a note is on; the notes of the `accepter` not yet sent; the sends after
+/// entry 0; and the design book.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -76,9 +81,17 @@ pub struct Made {
     pub waiting: Vec<Value>,
     /// The batches that each accept or reject closed, the oldest first.
     pub closed: Vec<Value>,
-    /// The judge's page of each version of a narrative, by the entry that
-    /// proposed it, with the image address [`ADDRESS`].
+    /// The judge's page of each version of a narrative and of each version
+    /// of another claim that a note is on, by the entry that proposed it,
+    /// with the image address [`ADDRESS`].
     pub pages: Vec<Value>,
+    /// The notes of the example's `accepter` not yet sent, in the order
+    /// written.
+    pub unsent: Vec<Value>,
+    /// Each counted send after entry 0, the oldest first.
+    pub sends: Vec<Value>,
+    /// The judge's design book, of the view `book`.
+    pub book: Value,
 }
 
 /// The image address of an example's pages: each image of a page is
@@ -93,10 +106,10 @@ fn column<'a>(row: &'a [(String, Value)], column: &str) -> &'a Value {
         .map_or(&Value::Null, |(_, value)| value)
 }
 
-/// Each version of a narrative that `tables` hold, as its name and its
-/// version: each row of `versions` whose claim's `kind` is `narrative`,
-/// by its `proposed_in`.
-fn narrative_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
+/// Each version that gets a page, as its name and its version: each row of
+/// `versions` whose claim's `kind` is `narrative`, and each row of another
+/// claim whose version a row of `notes` names, all by its `proposed_in`.
+fn paged_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
     let rows = |table: &str| {
         tables
             .iter()
@@ -112,9 +125,16 @@ fn narrative_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
         .filter(|row| column(row, "kind") == "narrative")
         .map(|row| (text(row, "name"), text(row, "term")))
         .collect();
+    let noted: Vec<(String, String)> = rows("notes")
+        .iter()
+        .map(|row| (text(row, "claim"), text(row, "version")))
+        .collect();
     let mut found: Vec<(u64, String, String)> = rows("versions")
         .iter()
-        .filter(|row| narratives.contains(&(text(row, "name"), text(row, "term"))))
+        .filter(|row| {
+            narratives.contains(&(text(row, "name"), text(row, "term")))
+                || noted.contains(&(text(row, "name"), text(row, "version")))
+        })
         .map(|row| {
             (
                 column(row, "proposed_in").as_u64().unwrap_or_default(),
@@ -132,8 +152,9 @@ fn narrative_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
 
 /// Each table's rows that `db` holds, as objects of their columns, the
 /// batches that wait, judged as `accepter`'s accept, the batches that
-/// each accept or reject closed, and the page of each version of a
-/// narrative.
+/// each accept or reject closed, the page of each version of a narrative
+/// and of each version of another claim that a note is on, `accepter`'s
+/// notes not yet sent, the sends after entry 0 and the design book.
 fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
     let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
@@ -162,18 +183,27 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
         .expect("the batches that wait are a JSON array");
     let closed = serde_json::from_str(&boom_judge::host::closed(db).unwrap())
         .expect("the closed batches are a JSON array");
-    let pages = narrative_versions(&tables)
+    let pages = paged_versions(&tables)
         .iter()
         .map(|(name, version)| {
             serde_json::from_str(&boom_judge::host::narrative(name, version, ADDRESS, db).unwrap())
                 .expect("a page is JSON")
         })
         .collect();
+    let unsent = serde_json::from_str(&boom_judge::host::unsent(accepter, db).unwrap())
+        .expect("the notes not yet sent are a JSON array");
+    let sends = serde_json::from_str(&boom_judge::host::sends(0, db).unwrap())
+        .expect("the sends are a JSON array");
+    let book =
+        serde_json::from_str(&boom_judge::host::book("", db).unwrap()).expect("the book is JSON");
     Made {
         tables,
         waiting,
         closed,
         pages,
+        unsent,
+        sends,
+        book,
     }
 }
 
@@ -247,9 +277,10 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
 }
 
 /// The first place where the example `name` differs from what boom makes
-/// of its events, naming the example, the table, `waiting`, `closed` or
-/// `pages`, and the first row, batch or page that differs; none where
-/// they are the same, as JSON values.
+/// of its events, naming the example, the table, `waiting`, `closed`,
+/// `pages`, `unsent`, `sends` or `book`, and the first row, batch, page,
+/// note or send that differs, or the book; none where they are the same,
+/// as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -282,8 +313,29 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
         return Some(format!("the example {name}, closed: {found}"));
     }
     let written = example["pages"].as_array().cloned().unwrap_or_default();
-    first_differing(&written, &made.pages, "page")
-        .map(|found| format!("the example {name}, pages: {found}"))
+    if let Some(found) = first_differing(&written, &made.pages, "page") {
+        return Some(format!("the example {name}, pages: {found}"));
+    }
+    let written = example["unsent"].as_array().cloned().unwrap_or_default();
+    if let Some(found) = first_differing(&written, &made.unsent, "note") {
+        return Some(format!("the example {name}, unsent: {found}"));
+    }
+    let written = example["sends"].as_array().cloned().unwrap_or_default();
+    if let Some(found) = first_differing(&written, &made.sends, "send") {
+        return Some(format!("the example {name}, sends: {found}"));
+    }
+    book_difference(name, example, made)
+}
+
+/// Where the example `name`'s `book` differs from the book that boom
+/// makes, the difference in words, naming the example and `book`.
+fn book_difference(name: &str, example: &Value, made: &Made) -> Option<String> {
+    (example["book"] != made.book).then(|| {
+        format!(
+            "the example {name}, book: {} in the example, and boom makes {}",
+            example["book"], made.book
+        )
+    })
 }
 
 /// The first row at which `written` and `made` differ, in words.
@@ -322,7 +374,9 @@ fn first_differing(written: &[Value], made: &[Value], what: &str) -> Option<Stri
 }
 
 /// The rows of each of the store's tables, after each example's events are
-/// brought into a new store as the sync brings them, are the example's rows of that table.
+/// brought into a new store as the sync brings them, are the example's rows of that table,
+/// and the native judge's notes not yet sent of the example's `accepter`
+/// and its sends after entry 0 are the example's `unsent` and `sends`.
 #[test]
 fn an_example_replayed() {
     let examples = examples();
@@ -336,6 +390,9 @@ fn an_example_replayed() {
             waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
             closed: example["closed"].as_array().cloned().unwrap_or_default(),
             pages: example["pages"].as_array().cloned().unwrap_or_default(),
+            unsent: made.unsent,
+            sends: made.sends,
+            book: example["book"].clone(),
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -380,9 +437,9 @@ fn the_closed_batches_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
-/// The judge's page of each version of a narrative, after each example's
-/// events, with the image address [`ADDRESS`], is the example's `pages`,
-/// in its order.
+/// The judge's page of each version of a narrative, and of each version
+/// of another claim that a note is on, after each example's events, with
+/// the image address [`ADDRESS`], is the example's `pages`, in its order.
 #[test]
 fn the_pages_of_an_example_replayed() {
     let examples = examples();
@@ -400,9 +457,100 @@ fn the_pages_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
+/// The judge's design book after each example's events, with no outline
+/// named, is the example's `book`.
+#[test]
+fn the_book_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        differences.extend(book_difference(name, example, &made));
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// A copy of `narratives` whose book gives a narrative another count of
+/// open notes differs from what boom makes, and the difference names the
+/// example and `book`.
+#[test]
+fn a_book_that_boom_does_not_make() {
+    let (name, mut example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "narratives")
+        .unwrap();
+    let accepter = example["accepter"].as_str().unwrap_or_default().to_owned();
+    let made = replayed(example["events"].as_array().unwrap(), &accepter);
+    assert_eq!(book_difference(&name, &example, &made), None);
+    let entry = &mut example["book"]["system"]["narratives"][0]["open_notes"];
+    *entry = Value::from(entry.as_u64().unwrap() + 1);
+    let found = book_difference(&name, &example, &made).expect("the books differ");
+    assert!(
+        found.starts_with("the example narratives, book: "),
+        "{found}"
+    );
+}
+
+/// The example `sends` gives the page of the version of
+/// `status-read-from-events` that its note is on, with the note at
+/// paragraph 0.
+#[test]
+fn the_page_of_an_invariant_that_a_note_is_on() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "sends")
+        .unwrap();
+    let noted = example["tables"]["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|note| note["claim"] == "status-read-from-events")
+        .expect("a note on status-read-from-events")
+        .clone();
+    let page = example["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|page| {
+            page["claim"] == "status-read-from-events" && page["version"] == noted["version"]
+        })
+        .expect("the page of the version that the note is on");
+    assert_eq!(page["kind"], "invariant");
+    let notes = page["paragraphs"][0]["notes"].as_array().unwrap();
+    assert_eq!(notes.len(), 1, "{page}");
+    assert_eq!(notes[0]["note"], noted["name"]);
+}
+
+/// The example `claims`, whose tables hold no outline, gives a book with
+/// `outline` null.
+#[test]
+fn an_example_with_no_outline() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "claims")
+        .unwrap();
+    assert!(
+        !example["tables"]["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|claim| claim["kind"] == "outline"),
+        "the example claims holds an outline"
+    );
+    assert_eq!(
+        example["book"]["outline"],
+        Value::Null,
+        "{}",
+        example["book"]
+    );
+}
+
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
-/// batches that wait, its closed batches and its pages.
+/// batches that wait, its closed batches, its pages, its notes not yet
+/// sent, its sends and its book.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -455,7 +603,7 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(7))?;
+        let mut map = serializer.serialize_map(Some(10))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
@@ -463,6 +611,9 @@ impl Serialize for File<'_> {
         map.serialize_entry("waiting", &self.made.waiting)?;
         map.serialize_entry("closed", &self.made.closed)?;
         map.serialize_entry("pages", &self.made.pages)?;
+        map.serialize_entry("unsent", &self.made.unsent)?;
+        map.serialize_entry("sends", &self.made.sends)?;
+        map.serialize_entry("book", &self.made.book)?;
         map.end()
     }
 }
@@ -487,7 +638,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "narratives",
-        description: "A narrative that includes claims and names an image, a note on a paragraph and the version that answers it, the outline of the design book, and a narrative that includes a rejected version, whose batch Boom refuses.",
+        description: "A narrative that includes claims and names an image, a note on a paragraph and the version that answers it, the outline of the design book, a narrative that includes a rejected version, whose batch Boom refuses, and a note on an invariant's statement that holds the words selected in it, with the invariant's next version, which answers it and which a person accepts.",
         run: narratives,
     },
     Scenario {
@@ -497,7 +648,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, and an older boom's event that carries a file in its blobs.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, and a proposal of rule set 5.",
         run: older_forms,
     },
     Scenario {
@@ -509,6 +660,16 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "accepts-and-rejects",
         description: "Persons registered; a narrative accepted with the two versions that it includes, a cause accepted with the two new versions that name it, two rulings rejected in one entry, a ruling accepted alone, and a withdrawal and a newer draft, which close no batch.",
         run: accepts_and_rejects,
+    },
+    Scenario {
+        name: "rounds",
+        description: "A person's rounds: two notes on a narrative sent back, its next version that answers both accepted, a ruling dropped with no reason, and a ruling sent back with a reason and no note.",
+        run: rounds,
+    },
+    Scenario {
+        name: "sends",
+        description: "A person's notes sent in one act with no key: a note on the statement of an accepted invariant with the words selected in it and a note on a paragraph of an accepted narrative, sent together, and a note on an accepted decision, which stays not yet sent.",
+        run: sends,
     },
     Scenario {
         name: "pages",
@@ -972,7 +1133,7 @@ fn kebab(name: &str) -> bool {
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
 /// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
-/// `closed` and `pages`.
+/// `closed`, `pages`, `unsent`, `sends` and `book`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -1003,11 +1164,14 @@ fn the_examples_folder() {
         if keys
             != [
                 "accepter",
+                "book",
                 "closed",
                 "description",
                 "events",
                 "pages",
+                "sends",
                 "tables",
+                "unsent",
                 "waiting",
             ]
         {
@@ -1019,7 +1183,10 @@ fn the_examples_folder() {
             && example["tables"].is_object()
             && example["waiting"].is_array()
             && example["closed"].is_array()
-            && example["pages"].is_array();
+            && example["pages"].is_array()
+            && example["unsent"].is_array()
+            && example["sends"].is_array()
+            && example["book"].is_object();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
         }
@@ -1231,6 +1398,66 @@ fn narratives(place: &Place) -> &'static str {
         "# Pricing\n\nA price is shown in its currency.\n",
         &["--includes", &format!("prices-are-final@{prices}")],
     );
+    // chuck's note on the statement of an invariant, on the words he
+    // selected in it, and the invariant's next version, which answers it
+    // and which ada accepts
+    // (a-note-is-on-a-paragraph-of-any-claims-version).
+    let chuck = place.registered(&ada, "chuck", 3);
+    let log = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "a-store-keeps-one-log",
+            "A store keeps one log of its events.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let noted = ran(
+        place,
+        &[
+            "note",
+            &format!("a-store-keeps-one-log@{log}"),
+            "--paragraph",
+            "0",
+            "--selected",
+            "one log",
+            "Say whose log.",
+            "--person",
+            "chuck",
+            "--key",
+            &chuck,
+        ],
+    );
+    let answer = format!(
+        "{}=It names the drive's store.",
+        noted["note"].as_str().unwrap()
+    );
+    let next = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "a-store-keeps-one-log",
+            "A drive's store keeps one log of its events.",
+            "--amends",
+            &log,
+            "--answers",
+            &answer,
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "accept",
+            &format!("a-store-keeps-one-log@{next}"),
+            "--key",
+            &ada,
+        ],
+    );
     assert!(!status.is_empty());
     "ada"
 }
@@ -1433,6 +1660,7 @@ fn older_forms(place: &Place) -> &'static str {
                     version: proposed_version(&floats),
                 }],
                 reason: "Floats round.".to_owned(),
+                round: None,
             },
             1,
         ),
@@ -1452,6 +1680,29 @@ fn older_forms(place: &Place) -> &'static str {
             "ada",
             Act::accepted("refunds-name-their-payment", &proposed_version(&refunds)),
             2,
+        ),
+        Some(key),
+    );
+    // A reject of rule set 3, which says no round.
+    let floats_again = old_proposal(
+        "amounts-are-strings",
+        "Amounts are kept as strings.",
+        &[],
+        3,
+    );
+    place.append_by_hand(&floats_again, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Rejected {
+                versions: vec![Named {
+                    name: "amounts-are-strings".to_owned(),
+                    version: proposed_version(&floats_again),
+                }],
+                reason: "Strings do not add.".to_owned(),
+                round: None,
+            },
+            3,
         ),
         Some(key),
     );
@@ -1507,6 +1758,154 @@ fn older_forms(place: &Place) -> &'static str {
         ..Event::of(&parts.signed_part(), None, &[Blob::of(mockup)])
     };
     place.commit_by_hand(&[event]);
+    // ada's registration of bo under rule set 4, the rule set before a
+    // note is on any claim.
+    let bo = place.key("bo", 2);
+    let bo_key = boom::sign::read_public_key(Path::new(&format!("{bo}.pub"))).unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Registered {
+                person: "bo".to_owned(),
+                key: boom::sign::key_line(&bo_key),
+                owner: false,
+            },
+            4,
+        ),
+        Some(key),
+    );
+    // An agent's proposal under rule set 5, the rule set before a person
+    // sends.
+    place.append_by_hand(
+        &old_proposal(
+            "prices-are-shown-in-their-currency",
+            "A price is shown in its currency.",
+            &[],
+            5,
+        ),
+        None,
+    );
+    "ada"
+}
+
+/// The example `sends`: chuck accepts an agent's invariant and an agent's
+/// narrative, writes a note on the invariant's statement with selected
+/// words and a note on a paragraph of the narrative, and sends both with
+/// `boom send`; then writes a note on an accepted decision, which stays
+/// not yet sent
+/// (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+fn sends(place: &Place) -> &'static str {
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(
+        "status-read-from-events",
+        "A record never holds its status.",
+    );
+    place.accepted("status-read-from-events", &status, &chuck);
+    let story = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &[
+            "--origin",
+            "elaboration:boom/notes-reach-the-work",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("boom-end-to-end", &story, &chuck);
+    ran(
+        place,
+        &[
+            "note",
+            &format!("status-read-from-events@{status}"),
+            "--paragraph",
+            "0",
+            "--selected",
+            "its status",
+            "Say which record.",
+            "--key",
+            &chuck,
+        ],
+    );
+    place.noted(&format!("boom-end-to-end@{story}"), 2, "Name the claim.");
+    let sent = ran(place, &["send"]);
+    assert_eq!(sent["notes"].as_array().map(Vec::len), Some(2), "{sent}");
+    let cents = place.proposed_decision("amounts-in-cents", "Amounts are kept in cents.");
+    place.accepted("amounts-in-cents", &cents, &chuck);
+    place.noted(
+        &format!("amounts-in-cents@{cents}"),
+        0,
+        "Say which amounts.",
+    );
+    "chuck"
+}
+
+/// The example `rounds`: ada ends her rounds. She writes two notes on the
+/// narrative `boom-end-to-end` and sends it back; an agent proposes its
+/// next version, which answers both, and ada accepts it; she drops a
+/// ruling with no reason, and sends a ruling back with a reason and no
+/// note (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+fn rounds(place: &Place) -> &'static str {
+    let ada = place.made();
+    let story = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &[],
+    ));
+    let target = format!("boom-end-to-end@{story}");
+    let note = |paragraph: u64, words: &str| {
+        place.noted(&target, paragraph, words)["note"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let first = note(2, "Name the claim.");
+    let second = note(3, "Say what a drive is.");
+    ran(place, &["reject", &target, "--send-back", "--key", &ada]);
+    let next = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        &format!(
+            "{}\nA drive is a store with its runner.\n",
+            super::support::NARRATIVE
+        ),
+        &[
+            "--amends",
+            &story,
+            "--answers",
+            &format!("{first}=Paragraph 2 names it now."),
+            "--answers",
+            &format!("{second}=Paragraph 6 says it."),
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    place.accepted("boom-end-to-end", &next, &ada);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("money-has-currency@{money}"),
+            "--drop",
+            "--key",
+            &ada,
+        ],
+    );
+    let floats = place.proposed("amounts-are-floats", "Amounts are kept as floats.");
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("amounts-are-floats@{floats}"),
+            "--send-back",
+            "--reason",
+            "Say why a float rounds.",
+            "--key",
+            &ada,
+        ],
+    );
     "ada"
 }
 
@@ -1670,12 +2069,45 @@ fn pages(place: &Place) -> &'static str {
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
 /// a batch whose accept Boom refuses, a closed batch of a shape, a
-/// batch that an accept closed and one that a reject closed, and on a
+/// batch that an accept closed and one that a reject closed, a send back
+/// that names a note and a drop, a send and a note not yet sent, and on a
 /// page a paragraph of each kind, a diagram, an image, a claim after its
 /// paragraph and a claim that no paragraph names. The replay alone would
 /// not find a table that no example fills.
+/// The signed part of an example's event, as JSON.
+fn signed_of(event: &Value) -> Value {
+    serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}")).unwrap_or_default()
+}
+
+/// The kind of each claim that an example's events propose, by its name.
+fn kinds_of(examples: &[(String, Value)]) -> std::collections::BTreeMap<String, String> {
+    examples
+        .iter()
+        .flat_map(|(_, example)| example["events"].as_array().into_iter().flatten())
+        .map(signed_of)
+        .filter(|signed| signed["act"] == "proposed")
+        .filter_map(|signed| {
+            Some((
+                signed["claim"]["name"].as_str()?.to_owned(),
+                signed["claim"]["kind"].as_str()?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
+/// Whether `signed`, the signed part of a note, is on a claim that is not
+/// a narrative, by the kinds of `kinds`.
+fn on_another_kind(kinds: &std::collections::BTreeMap<String, String>, signed: &Value) -> bool {
+    signed["act"] == "noted"
+        && signed["name"]
+            .as_str()
+            .and_then(|name| kinds.get(name))
+            .is_some_and(|kind| kind != "narrative")
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
+    let kinds_of_claims = kinds_of(examples);
     let mut events = BTreeSet::new();
     let mut rule_sets = BTreeSet::new();
     let mut tables = BTreeSet::new();
@@ -1689,13 +2121,45 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut image = false;
     let mut placed = false;
     let mut unnamed = false;
+    let mut sent_back = false;
+    let mut dropped = false;
+    let mut noted_on_another_kind = false;
+    let mut noted_on_a_statement = false;
+    let mut noted_on_selected_words = false;
+    let mut answered_by_another_kind = false;
+    let mut sent = false;
+    let mut unsent = false;
+    let mut batch_noted = false;
+    let mut other_noted = false;
     for (_, example) in examples {
+        sent |= example["sends"]
+            .as_array()
+            .is_some_and(|sends| !sends.is_empty());
+        unsent |= example["unsent"]
+            .as_array()
+            .is_some_and(|notes| !notes.is_empty());
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
-            let signed: Value =
-                serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
-                    .unwrap_or_default();
+            let signed = signed_of(event);
             rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+            if signed["act"] == "noted" {
+                noted_on_another_kind |= on_another_kind(&kinds_of_claims, &signed);
+                noted_on_a_statement |= signed["paragraph"] == 0;
+                noted_on_selected_words |= signed["selected"].is_object();
+            }
+            if signed["act"] == "proposed" {
+                answered_by_another_kind |= signed["claim"]["kind"] != "narrative"
+                    && signed["claim"]["answers"]
+                        .as_array()
+                        .is_some_and(|answers| !answers.is_empty());
+            }
+            if signed["act"] == "rejected" {
+                sent_back |= signed["round"] == "send_back"
+                    && signed["notes"]
+                        .as_array()
+                        .is_some_and(|notes| !notes.is_empty());
+                dropped |= signed["round"] == "drop";
+            }
         }
         for (table, rows) in example["tables"].as_object().into_iter().flatten() {
             if rows.as_array().is_some_and(|rows| !rows.is_empty()) {
@@ -1712,6 +2176,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         for batch in example["waiting"].as_array().into_iter().flatten() {
             shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
             refused |= !batch["refused"].is_null();
+            batch_noted |= batch["notes"]
+                .as_array()
+                .is_some_and(|notes| !notes.is_empty());
         }
         for batch in example["closed"].as_array().into_iter().flatten() {
             closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
@@ -1730,6 +2197,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             unnamed |= page["unnamed"]
                 .as_array()
                 .is_some_and(|claims| !claims.is_empty());
+            other_noted |= page["others"]
+                .as_array()
+                .is_some_and(|notes| !notes.is_empty());
         }
     }
     let mut missing = Vec::new();
@@ -1770,6 +2240,28 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a batch that {words} closed"));
         }
     }
+    for (held, words) in [
+        (sent_back, "a send back that names a note"),
+        (dropped, "a drop"),
+        (
+            noted_on_another_kind,
+            "a note on a claim that is not a narrative",
+        ),
+        (noted_on_a_statement, "a note on a statement"),
+        (noted_on_selected_words, "a note that holds selected words"),
+        (
+            answered_by_another_kind,
+            "a version of a claim that is not a narrative that answers a note",
+        ),
+        (sent, "a send"),
+        (unsent, "a note not yet sent"),
+        (batch_noted, "a batch that waits with a note"),
+        (other_noted, "a page with a note of another version"),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
+        }
+    }
     for kind in [
         "heading", "text", "image", "code", "quote", "table", "html", "item",
     ] {
@@ -1790,15 +2282,22 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
-/// that counts for nothing, a row of each table, a batch of each
-/// shape, with a refused batch, a closed batch of each shape, with a
-/// batch that an accept closed and a batch that a reject closed, and
-/// pages with a paragraph of each of the eight kinds, a diagram, an
-/// image, a claim after its paragraph and a claim that no paragraph
-/// names.
+/// Together, the examples hold each of the eleven events, an entry of each
+/// rule set from 0 to 6, an entry that counts for nothing, a row of each
+/// table, a batch of each shape, with a refused batch, a closed batch of
+/// each shape, with a batch that an accept closed and a batch that a
+/// reject closed, a send back that names a note and a drop, a send and a
+/// note not yet sent, a batch that waits with a note and a page with a
+/// note of another version; a note on a
+/// claim that is not a narrative, a note on a statement, a note that
+/// holds selected words, and a version of a claim that is not a narrative
+/// that answers a note; and pages with a paragraph of each of the eight
+/// kinds, a diagram, an image, a claim after its paragraph and a claim
+/// that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
+    assert_eq!(boom::judge::RULES, 6);
     let missing = not_held(&examples());
     assert!(
         missing.is_empty(),
@@ -1835,6 +2334,46 @@ fn a_shape_that_no_example_closes() {
     );
 }
 
+/// With each `unsent` of every example emptied, the check of what the
+/// examples hold names a note not yet sent.
+#[test]
+fn a_note_not_yet_sent_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        example["unsent"] = Value::Array(Vec::new());
+    }
+    assert_eq!(not_held(&examples), ["a note not yet sent"]);
+}
+
+/// With the `notes` of each batch that waits emptied in every example, the
+/// check of what the examples hold names a batch that waits with a note.
+#[test]
+fn a_waiting_batchs_note_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for batch in example["waiting"].as_array_mut().into_iter().flatten() {
+            batch["notes"] = Value::Array(Vec::new());
+        }
+    }
+    assert_eq!(not_held(&examples), ["a batch that waits with a note"]);
+}
+
+/// With the `others` of each page emptied in every example, the check of
+/// what the examples hold names a page with a note of another version.
+#[test]
+fn a_note_of_another_version_that_no_page_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for page in example["pages"].as_array_mut().into_iter().flatten() {
+            page["others"] = Value::Array(Vec::new());
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a page with a note of another version"]
+    );
+}
+
 /// With each paragraph of the kind `table` taken out of every example's
 /// pages, the check of what the examples hold names a paragraph of the
 /// kind `table`.
@@ -1849,4 +2388,63 @@ fn a_kind_of_paragraph_that_no_page_holds() {
         }
     }
     assert_eq!(not_held(&examples), ["a paragraph of the kind table"]);
+}
+
+/// With each reject that says `send_back` taken out of every example's
+/// events, the check of what the examples hold names a send back that
+/// names a note.
+#[test]
+fn a_round_that_no_example_sends_back() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                let signed: Value =
+                    serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
+                        .unwrap_or_default();
+                !(signed["act"] == "rejected" && signed["round"] == "send_back")
+            });
+        }
+    }
+    assert_eq!(not_held(&examples), ["a send back that names a note"]);
+}
+
+/// With each note on a claim that is not a narrative taken out of every
+/// example's events, the check of what the examples hold names a note on
+/// a claim that is not a narrative.
+#[test]
+fn a_note_on_a_claim_that_no_example_writes() {
+    let mut examples = examples();
+    let kinds = kinds_of(&examples);
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| !on_another_kind(&kinds, &signed_of(event)));
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a note on a claim that is not a narrative".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each note that holds selected words taken out of every example's
+/// events, the check of what the examples hold names a note that holds
+/// selected words.
+#[test]
+fn selected_words_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                let signed = signed_of(event);
+                !(signed["act"] == "noted" && signed["selected"].is_object())
+            });
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a note that holds selected words".to_owned()),
+        "{missing:?}"
+    );
 }

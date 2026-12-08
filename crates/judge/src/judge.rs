@@ -9,8 +9,8 @@
 //! verifies by the key registered to that person before it, with
 //! presence (for the store's first entry, the key it registers); for an
 //! agent's, an act that is `proposed` or `withdrawn`, and a provenance;
-//! then the act's own rules. A person's withdrawal alone carries the
-//! person's name and no signature, and a note of rule set 0 or 1; from
+//! then the act's own rules. A person's withdrawal and send alone carry
+//! the person's name and no signature, and a note of rule set 0 or 1; from
 //! rule set 2 a note is signed.
 //!
 //! An entry is judged by the rules it was written under, never by a rule
@@ -23,14 +23,14 @@ use std::collections::BTreeMap;
 use ssh_key::PublicKey;
 
 use crate::claim::{self, Kind, Proposal};
-use crate::entry::{Act, Actor, Attach, Entry, Form, Imported};
+use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
 use crate::{repository, sign};
 
 /// The rule set this boom writes each new entry under, and the newest
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 3;
+pub const RULES: u32 = 6;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -46,6 +46,28 @@ pub const READS: u32 = 2;
 /// a narrative's (a-narratives-version-names-its-images). No version
 /// named images under an earlier rule set.
 pub const IMAGES: u32 = 3;
+
+/// The rule set from which a reject says how it ends the person's round,
+/// a send back with the notes it leaves open or a drop, and a send back
+/// that names a note, or a drop, may give no reason
+/// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+pub const ROUNDS: u32 = 4;
+
+/// The rule set from which a note is on a version of any claim, its
+/// statement as paragraph 0 or a paragraph of its body, and may hold the
+/// words selected in that paragraph, and a version of any claim answers
+/// the open notes of its claim
+/// (a-note-is-on-a-paragraph-of-any-claims-version). Before it, a note is
+/// on a paragraph of a narrative's body alone, and only a narrative
+/// answers notes.
+pub const ANY_CLAIM: u32 = 5;
+
+/// The rule set from which a person sends, in one act with their name and
+/// no signature, each of their notes not yet sent: open, named by no send
+/// or send back before, and on a version that no round waits on
+/// (the-person-sends-the-notes-written-outside-a-round-in-one-act). Before
+/// it, no entry sends a note.
+pub const SENDS: u32 = 6;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -271,13 +293,14 @@ impl Claim {
     }
 }
 
-/// A person's note on one paragraph of a version of a narrative.
+/// A person's note on one paragraph of a version of a claim
+/// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     /// Its name: [`crate::narrative::note_name`] of what it names.
     pub name: String,
-    /// The narrative.
-    pub narrative: String,
+    /// The claim whose version it is on.
+    pub claim: String,
     /// The version it is on.
     pub version: String,
     /// The paragraph's number.
@@ -292,6 +315,12 @@ pub struct Note {
     pub at: u64,
     /// The entry that holds it.
     pub noted_in: u64,
+    /// The words selected in the paragraph; none where the note is on the
+    /// whole paragraph.
+    pub selected: Option<crate::entry::Selected>,
+    /// The entry of the first counted send or send back that named it;
+    /// none while it is not yet sent.
+    pub sent_in: Option<u64>,
 }
 
 /// A counted entry, as a link finds it by its act hash: a link names
@@ -388,12 +417,12 @@ pub struct State {
     pub first_owner: Option<String>,
     /// The repositories the store registers, by name.
     pub repositories: BTreeMap<String, Repository>,
-    /// The notes on the narratives, by name.
+    /// The notes on the claims' versions, by name.
     pub notes: BTreeMap<String, Note>,
-    /// The fingerprints of the paragraphs of each body of a narrative, by
-    /// the fingerprint of the body: what the store read from its blobs,
-    /// for the judge to check a note against.
-    pub paragraphs: BTreeMap<String, Vec<String>>,
+    /// The fingerprint and the words of each paragraph of each body of a
+    /// claim, by the fingerprint of the body: what the store read from
+    /// its blobs, for the judge to check a note against.
+    pub paragraphs: BTreeMap<String, Vec<crate::narrative::Held>>,
     /// The counted entries, by their act hash: the first counted entry
     /// of each act hash.
     pub acts: BTreeMap<String, Acted>,
@@ -415,26 +444,38 @@ pub struct State {
 }
 
 impl State {
-    /// The notes on the narrative `name`, in the order written.
+    /// The notes on the versions of the claim `name`, in the order
+    /// written.
     pub fn notes_of(&self, name: &str) -> Vec<&Note> {
         let mut notes: Vec<&Note> = self
             .notes
             .values()
-            .filter(|note| note.narrative == name)
+            .filter(|note| note.claim == name)
             .collect();
         notes.sort_by_key(|note| note.noted_in);
         notes
     }
 
-    /// The version of its narrative that answers `note`, with the answer:
+    /// The version of its claim that answers `note`, with the answer:
     /// the first, in the order proposed, that a person did not reject and
     /// its author did not withdraw. None where the note is open.
     pub fn answer_of(&self, note: &Note) -> Option<(&Version, &str)> {
-        let claim = self.named(&note.narrative).into_iter().next()?;
+        self.answer_besides(note, &[])
+    }
+
+    /// The version that answers `note` as [`State::answer_of`] gives it,
+    /// where each version of `rejected` counts as rejected too.
+    pub fn answer_besides(&self, note: &Note, rejected: &[Named]) -> Option<(&Version, &str)> {
+        let claim = self.holding(&note.claim, &note.version)?;
         claim
             .versions
             .iter()
             .filter(|version| !matches!(version.status, Status::Rejected | Status::Withdrawn))
+            .filter(|version| {
+                !rejected.iter().any(|named| {
+                    named.name == note.claim && named.version == version.proposal.version
+                })
+            })
             .find_map(|version| {
                 version
                     .proposal
@@ -448,19 +489,83 @@ impl State {
     /// The elaboration that the version `note` is on came from, which
     /// that version's origin names; None where it names none.
     pub fn elaboration_of(&self, note: &Note) -> Option<&crate::claim::Origin> {
-        self.named(&note.narrative)
-            .into_iter()
-            .flat_map(|claim| &claim.versions)
-            .find(|version| version.proposal.version == note.version)
+        self.holding(&note.claim, &note.version)
+            .and_then(|claim| claim.version(&note.version))
             .and_then(|version| version.proposal.elaboration())
     }
 
-    /// The notes on the narrative `name` that no version answers.
+    /// The notes on the versions of the claim `name` that no version
+    /// answers.
     pub fn open_notes(&self, name: &str) -> Vec<&Note> {
         self.notes_of(name)
             .into_iter()
             .filter(|note| self.answer_of(note).is_none())
             .collect()
+    }
+
+    /// The notes on the claims of `rejected` that no version answers once
+    /// each version of `rejected` counts as rejected, in the order
+    /// written: the notes that a send back of `rejected` names
+    /// (a-send-back-names-each-note-that-its-reject-leaves-open). A note
+    /// whose answer it rejects is among them.
+    pub fn left_open(&self, rejected: &[Named]) -> Vec<&Note> {
+        let mut notes: Vec<&Note> = self
+            .notes
+            .values()
+            .filter(|note| rejected.iter().any(|named| named.name == note.claim))
+            .filter(|note| self.answer_besides(note, rejected).is_none())
+            .collect();
+        notes.sort_by_key(|note| note.noted_in);
+        notes
+    }
+
+    /// Whether `person` may send `note`, and why not where they may not:
+    /// it is their own, open, named by no counted send or send back, and on
+    /// a version that is not proposed, so that no round waits on it
+    /// (a-send-names-only-its-persons-notes-not-yet-sent).
+    pub fn may_send(&self, note: &Note, person: &str) -> Result<(), String> {
+        let name = &note.name;
+        if note.person != person {
+            return Err(format!(
+                "a send names only its person's notes: {name} is {}'s, not {person}'s",
+                note.person
+            ));
+        }
+        if let Some(seq) = note.sent_in {
+            return Err(format!(
+                "a send names only the notes not yet sent: {name} was sent in entry {seq}"
+            ));
+        }
+        if let Some((answer, _)) = self.answer_of(note) {
+            return Err(format!(
+                "a send names only the open notes: {name} is answered by {}@{}",
+                note.claim, answer.proposal.version
+            ));
+        }
+        let waits = self
+            .holding(&note.claim, &note.version)
+            .and_then(|claim| claim.version(&note.version))
+            .is_some_and(|version| version.status == Status::Proposed);
+        if waits {
+            return Err(format!(
+                "a round waits on {}@{}: a send names only the notes on versions that no round waits on, and {name} is on it",
+                note.claim, note.version
+            ));
+        }
+        Ok(())
+    }
+
+    /// The notes of `person` that a send may name, in the order written:
+    /// their notes not yet sent.
+    pub fn unsent(&self, person: &str) -> Vec<&Note> {
+        let mut notes: Vec<&Note> = self
+            .notes
+            .values()
+            .filter(|note| note.person == person)
+            .filter(|note| self.may_send(note, person).is_ok())
+            .collect();
+        notes.sort_by_key(|note| note.noted_in);
+        notes
     }
 
     /// The person `key` is registered to.
@@ -813,20 +918,34 @@ fn check_form(act: &Act) -> Result<(), String> {
                 )),
             }
         }
-        Act::Rejected { versions, reason } => check_versions("reject", versions, reason),
-        Act::Withdrawn { versions, reason } => check_versions("withdrawal", versions, reason),
+        Act::Rejected {
+            versions,
+            reason,
+            round,
+        } => {
+            check_versions("reject", versions)?;
+            check_round_form(reason, round.as_ref())
+        }
+        Act::Withdrawn { versions, reason } => {
+            check_versions("withdrawal", versions)?;
+            if reason.trim().is_empty() {
+                return Err("a withdrawal gives its reason".to_owned());
+            }
+            Ok(())
+        }
         Act::Noted {
             name,
             version,
-            paragraph,
             fingerprint,
             words,
+            selected,
+            ..
         } => {
             claim::edge(&format!("{name}@{version}")).map_err(|_| {
                 format!("a note names a version, <name>@<version>: {name}@{version} is not one")
             })?;
-            if *paragraph == 0 {
-                return Err("a note names a paragraph by its number, from 1".to_owned());
+            if let Some(selected) = selected {
+                check_selected_form(selected)?;
             }
             if claim::edge(&format!("a@{fingerprint}")).is_err() {
                 return Err(format!(
@@ -835,6 +954,16 @@ fn check_form(act: &Act) -> Result<(), String> {
             }
             if words.trim().is_empty() {
                 return Err("a note holds words: this one is empty".to_owned());
+            }
+            Ok(())
+        }
+        Act::Sent { notes } => {
+            for note in notes {
+                if claim::edge(&format!("a@{note}")).is_err() {
+                    return Err(format!(
+                        "a send names each note by its name, 12 hexadecimal characters: {note} is not"
+                    ));
+                }
             }
             Ok(())
         }
@@ -895,8 +1024,8 @@ fn check_form(act: &Act) -> Result<(), String> {
 }
 
 /// The form of a reject or a withdrawal: one version at least, each
-/// named one time, and its reason.
-fn check_versions(act: &str, versions: &[crate::entry::Named], reason: &str) -> Result<(), String> {
+/// named one time.
+fn check_versions(act: &str, versions: &[crate::entry::Named]) -> Result<(), String> {
     if versions.is_empty() {
         return Err(format!("a {act} names a version"));
     }
@@ -909,10 +1038,38 @@ fn check_versions(act: &str, versions: &[crate::entry::Named], reason: &str) -> 
             ));
         }
     }
-    if reason.trim().is_empty() {
-        return Err(format!("a {act} gives its reason"));
-    }
     Ok(())
+}
+
+/// The form of a reject's round and reason: each note of a send back
+/// named by its name, one time; and a reason, but for a send back that
+/// names a note and a drop
+/// (a-send-back-names-each-note-that-its-reject-leaves-open).
+fn check_round_form(reason: &str, round: Option<&Round>) -> Result<(), String> {
+    let notes = round.map_or(&[][..], Round::notes);
+    for (at, note) in notes.iter().enumerate() {
+        if claim::edge(&format!("a@{note}")).is_err() {
+            return Err(format!(
+                "a send back names each note by its name, 12 hexadecimal characters: {note} is not"
+            ));
+        }
+        if notes[..at].contains(note) {
+            return Err(format!(
+                "a send back names each note one time: it names {note} twice"
+            ));
+        }
+    }
+    if !reason.trim().is_empty() {
+        return Ok(());
+    }
+    match round {
+        Some(Round::Drop) => Ok(()),
+        Some(Round::SendBack { notes }) if !notes.is_empty() => Ok(()),
+        Some(Round::SendBack { .. }) => {
+            Err("a send back names an open note or gives its reason".to_owned())
+        }
+        None => Err("a reject gives its reason".to_owned()),
+    }
 }
 
 /// An attachment's form: a repository or a context at least; each
@@ -1007,6 +1164,13 @@ fn check_person(
             return Err("a note is signed by the person's key".to_owned());
         }
         Act::Withdrawn { .. } => Some("a withdrawal"),
+        Act::Sent { .. } if entry.rules < SENDS => {
+            return Err(format!(
+                "a send comes with rule set {SENDS}: this one is of rule set {}",
+                entry.rules
+            ));
+        }
+        Act::Sent { .. } => Some("a send"),
         Act::Other { .. } => Some("another tool's entry"),
         _ => None,
     };
@@ -1115,6 +1279,7 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
             )
         }
         Act::Noted { .. } => return Err("only a person writes a note".to_owned()),
+        Act::Sent { .. } => return Err("only a person sends notes".to_owned()),
         Act::Approved { .. } => {
             return Err(
                 "only a person approves a plan: a person's act needs their signature".to_owned(),
@@ -1156,7 +1321,18 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             let accepter = actor_name(&entry.actor).unwrap_or_default();
             check_accepts(state, accepter, versions, entry.rules)
         }
-        Act::Rejected { versions, .. } => {
+        Act::Rejected {
+            versions, round, ..
+        } => {
+            if let Some(round) = round {
+                if entry.rules < ROUNDS {
+                    return Err(format!(
+                        "a reject says its round, {}, from rule set {ROUNDS}: this one is of rule set {}",
+                        round.as_str(),
+                        entry.rules
+                    ));
+                }
+            }
             let rejecter = actor_name(&entry.actor).unwrap_or_default();
             let mut verdicts = Vec::with_capacity(versions.len());
             for named in versions {
@@ -1165,6 +1341,11 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
                         .map_err(|why| naming(&named.name, &named.version, why))?,
                 );
             }
+            check_sent_back(
+                state,
+                versions,
+                round.as_ref().map_or(&[][..], Round::notes),
+            )?;
             whole("reject", "rejected", versions, &verdicts)
         }
         Act::Withdrawn { versions, .. } => {
@@ -1188,6 +1369,7 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             paragraph,
             fingerprint,
             words,
+            selected,
         } => {
             let person = actor_name(&entry.actor).unwrap_or_default();
             let meant = Meant {
@@ -1195,8 +1377,13 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
                 version,
                 paragraph: *paragraph,
                 fingerprint,
+                selected: selected.as_ref(),
             };
-            check_note(state, &meant, words, person)
+            check_note(state, &meant, words, person, entry.rules)
+        }
+        Act::Sent { notes } => {
+            let person = actor_name(&entry.actor).unwrap_or_default();
+            check_sent(state, person, notes)
         }
         // Boom judges another tool's entry by its form, its actor and its
         // links alone, checked before.
@@ -1327,62 +1514,127 @@ fn whole(
     }
 }
 
-/// What a note names: a version of a narrative, and one of its
-/// paragraphs by its number and its fingerprint.
+/// What a note names: a version of a claim, one of its paragraphs by its
+/// number and its fingerprint, and the words selected in it, where it
+/// holds some.
 struct Meant<'a> {
     name: &'a str,
     version: &'a str,
     paragraph: u64,
     fingerprint: &'a str,
+    selected: Option<&'a Selected>,
 }
 
-/// A note: on a version of a narrative whose body the store holds, on a
-/// paragraph it has, with that paragraph's fingerprint; the same note
-/// again, a repeat.
+/// A note: on a version of a claim, of a narrative alone before rule set
+/// 5, on a paragraph it has with that paragraph's fingerprint, its
+/// statement as paragraph 0 from rule set 5 and a paragraph of a body
+/// that the store holds; with the words selected in it, from rule set 5,
+/// where they are words that the paragraph holds with 32 characters or
+/// fewer before and after them; the same note again, a repeat
+/// (a-note-is-on-a-paragraph-of-any-claims-version).
 fn check_note(
     state: &State,
     meant: &Meant<'_>,
     words: &str,
     person: &str,
+    rules: u32,
 ) -> Result<Verdict, String> {
     let Meant {
         name,
         version,
         paragraph,
         fingerprint,
+        selected,
     } = *meant;
     let (claim, found) = find(state, name, version)?;
-    if claim.kind != Kind::Narrative {
-        return Err(format!(
-            "a note is on a narrative: {name} is {} {}",
-            claim::article(claim.kind),
-            claim.kind.as_str()
-        ));
+    if rules < ANY_CLAIM {
+        if claim.kind != Kind::Narrative {
+            return Err(format!(
+                "a note of rule set {rules} is on a paragraph of a narrative's body: {name} is {} {}",
+                claim::article(claim.kind),
+                claim.kind.as_str()
+            ));
+        }
+        if paragraph == 0 {
+            return Err(format!(
+                "a note of rule set {rules} is on a paragraph of a narrative's body, from 1: paragraph 0 is the statement of {name}@{version}"
+            ));
+        }
+        if selected.is_some() {
+            return Err(format!(
+                "a note holds selected words from rule set {ANY_CLAIM}: this one is of rule set {rules}"
+            ));
+        }
     }
-    let body = found.proposal.body.as_deref().unwrap_or_default();
-    let paragraphs = state
-        .paragraphs
-        .get(body)
-        .ok_or_else(|| format!("the store does not hold the body of {name}@{version}"))?;
-    let Some(held) = usize::try_from(paragraph - 1)
-        .ok()
-        .and_then(|at| paragraphs.get(at))
-    else {
-        return Err(format!(
-            "{name}@{version} has {}: it has no paragraph {paragraph}",
-            paragraphs_words(paragraphs.len())
-        ));
+    let (held_fingerprint, held_words) = if paragraph == 0 {
+        let statement = &found.proposal.statement;
+        (
+            crate::narrative::statement_fingerprint(statement),
+            crate::narrative::one_space(statement),
+        )
+    } else {
+        let paragraphs: &[crate::narrative::Held] = match found.proposal.body.as_deref() {
+            None => &[],
+            Some(body) => state
+                .paragraphs
+                .get(body)
+                .ok_or_else(|| format!("the store does not hold the body of {name}@{version}"))?,
+        };
+        let Some(held) = usize::try_from(paragraph - 1)
+            .ok()
+            .and_then(|at| paragraphs.get(at))
+        else {
+            return Err(format!(
+                "{name}@{version} has {}: it has no paragraph {paragraph}",
+                version_paragraphs_words(paragraphs.len())
+            ));
+        };
+        (held.fingerprint.clone(), held.words.clone())
     };
-    if held != fingerprint {
+    if held_fingerprint != fingerprint {
         return Err(format!(
-            "paragraph {paragraph} of {name}@{version} has the fingerprint {held}, not {fingerprint}"
+            "paragraph {paragraph} of {name}@{version} has the fingerprint {held_fingerprint}, not {fingerprint}"
         ));
     }
-    let note = crate::narrative::note_name(name, version, paragraph, words, person);
+    if let Some(selected) = selected {
+        let place = format!("paragraph {paragraph} of {name}@{version}");
+        check_selected(selected, &held_words, &place)?;
+    }
+    let note = crate::narrative::note_name(name, version, paragraph, words, person, selected);
     if let Some(written) = state.notes.get(&note) {
         return Ok(Verdict::Repeats(written.noted_in));
     }
     Ok(Verdict::Counts)
+}
+
+/// The form of words selected in a paragraph: words that are not empty,
+/// with 32 characters or fewer before and after them.
+fn check_selected_form(selected: &Selected) -> Result<(), String> {
+    if selected.words.trim().is_empty() {
+        return Err("selected words hold one word or more: these are empty".to_owned());
+    }
+    for (side, words) in [("before", &selected.before), ("after", &selected.after)] {
+        let count = words.chars().count();
+        if count > crate::narrative::AROUND {
+            return Err(format!(
+                "the words {side} selected words hold {} characters or fewer: these hold {count}",
+                crate::narrative::AROUND
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Words selected in `place`, a paragraph whose words are `held`: words
+/// that the paragraph holds with the words before and after them.
+fn check_selected(selected: &Selected, held: &str, place: &str) -> Result<(), String> {
+    if !crate::narrative::holds(held, selected) {
+        return Err(format!(
+            "{place} does not hold the selected words {:?}, with {:?} before them and {:?} after them",
+            selected.words, selected.before, selected.after
+        ));
+    }
+    Ok(())
 }
 
 /// `n paragraphs`, or `1 paragraph`.
@@ -1391,6 +1643,29 @@ pub fn paragraphs_words(count: usize) -> String {
         "1 paragraph".to_owned()
     } else {
         format!("{count} paragraphs")
+    }
+}
+
+/// `n notes`, or `1 note`.
+pub fn notes_words(count: usize) -> String {
+    if count == 1 {
+        "1 note".to_owned()
+    } else {
+        format!("{count} notes")
+    }
+}
+
+/// What paragraphs a version has: `its statement, paragraph 0, and n
+/// paragraphs`, or `its statement, paragraph 0, alone` where it has no
+/// body.
+pub fn version_paragraphs_words(count: usize) -> String {
+    if count == 0 {
+        "its statement, paragraph 0, alone".to_owned()
+    } else {
+        format!(
+            "its statement, paragraph 0, and {}",
+            paragraphs_words(count)
+        )
     }
 }
 
@@ -1568,11 +1843,17 @@ fn check_proposal(
     if let Some(supersession) = &proposal.supersedes {
         check_superseded(state, &supersession.claim)?;
     }
-    if proposal.kind == Kind::Narrative {
-        if rules >= ONE_LEVEL {
-            check_level(proposal, attach)?;
-        }
-        check_answers(state, proposal)?;
+    if proposal.kind == Kind::Narrative && rules >= ONE_LEVEL {
+        check_level(proposal, attach)?;
+    }
+    if proposal.kind == Kind::Narrative || rules >= ANY_CLAIM {
+        check_answers(state, proposal, claim.map(Claim::key))?;
+    } else if !proposal.answers.is_empty() {
+        return Err(format!(
+            "only a narrative answers notes under rule set {rules}: {name} is {} {}",
+            claim::article(proposal.kind),
+            proposal.kind.as_str()
+        ));
     }
     if proposal.kind == Kind::Outline {
         check_outline(state, proposal, attach)?;
@@ -1691,12 +1972,16 @@ fn check_outline(
     Ok(())
 }
 
-/// The answers of a new version of a narrative: one to each open note of
-/// the narrative, and none to a note that does not exist, is of another
-/// narrative or is not open. A note stays open until a version answers
-/// it.
-fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
+/// The answers of a new version of a claim: one to each open note of the
+/// claim, and none to a note that does not exist, is of another claim or
+/// is not open. A note stays open until a version answers it. `claim` is
+/// the key of the claim that the version is of, where the store holds it:
+/// a term's notes are those of its repository.
+fn check_answers(state: &State, proposal: &Proposal, claim: Option<Key>) -> Result<(), String> {
     let name = &proposal.name;
+    let of_claim = |note: &Note| {
+        claim.is_some() && state.holding(&note.claim, &note.version).map(Claim::key) == claim
+    };
     for answer in &proposal.answers {
         let Some(note) = state.notes.get(&answer.note) else {
             return Err(format!(
@@ -1704,10 +1989,10 @@ fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
                 answer.note, answer.note
             ));
         };
-        if &note.narrative != name {
+        if !of_claim(note) {
             return Err(format!(
-                "--answers {}: the note {} is on the narrative {}, not on {name}",
-                answer.note, answer.note, note.narrative
+                "--answers {}: the note {} is on {}@{}, not on {name}",
+                answer.note, answer.note, note.claim, note.version
             ));
         }
         if let Some((version, _)) = state.answer_of(note) {
@@ -1720,6 +2005,7 @@ fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
     let left: Vec<String> = state
         .open_notes(name)
         .into_iter()
+        .filter(|note| of_claim(note))
         .filter(|note| {
             !proposal
                 .answers
@@ -1935,6 +2221,59 @@ fn check_reject(
             status.as_str()
         )),
     }
+}
+
+/// The notes that a send back of `versions` names: each one a note that
+/// the log holds, on a claim that it rejects, and open once its reject
+/// counts (a-send-back-names-each-note-that-its-reject-leaves-open). A
+/// send back need not name each note that it leaves open: a note written
+/// after its signer read stays open.
+fn check_sent_back(state: &State, versions: &[Named], notes: &[String]) -> Result<(), String> {
+    for name in notes {
+        let Some(note) = state.notes.get(name) else {
+            return Err(format!(
+                "a send back names the notes that the log holds: it holds no note {name}"
+            ));
+        };
+        if !versions.iter().any(|named| named.name == note.claim) {
+            return Err(format!(
+                "a send back names the notes of the claims that it rejects: {name} is on {}@{}, which it does not reject",
+                note.claim, note.version
+            ));
+        }
+        if let Some((answer, _)) = state.answer_besides(note, versions) {
+            return Err(format!(
+                "a send back names the notes that its reject leaves open: {name} is answered by {}@{}",
+                note.claim, answer.proposal.version
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A send of `notes` by `person`: one note at least, each one time, and
+/// each a note that the log holds which `person` may send
+/// (a-send-names-only-its-persons-notes-not-yet-sent). The judge does not
+/// hold a send to name every note not yet sent: a note written after the
+/// send was made stays not yet sent.
+fn check_sent(state: &State, person: &str, notes: &[String]) -> Result<Verdict, String> {
+    if notes.is_empty() {
+        return Err("a send names a note at least: this one names none".to_owned());
+    }
+    for (at, name) in notes.iter().enumerate() {
+        if notes[..at].contains(name) {
+            return Err(format!(
+                "a send names each note one time: it names {name} twice"
+            ));
+        }
+        let Some(note) = state.notes.get(name) else {
+            return Err(format!(
+                "a send names the notes that the log holds: it holds no note {name}"
+            ));
+        };
+        state.may_send(note, person)?;
+    }
+    Ok(Verdict::Counts)
 }
 
 /// `name@version is withdrawn`, with its reason.
@@ -2307,10 +2646,16 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 },
             );
         }
-        Act::Rejected { versions, reason } => {
+        Act::Rejected {
+            versions,
+            reason,
+            round,
+        } => {
             for named in versions {
                 close(state, seq, named, Status::Rejected, actor.clone(), reason);
             }
+            // A note that a send back names is sent with it.
+            mark_sent(state, seq, round.as_ref().map_or(&[][..], Round::notes));
         }
         Act::Withdrawn { versions, reason } => {
             for named in versions {
@@ -2323,14 +2668,23 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             paragraph,
             fingerprint,
             words,
+            selected,
         } => {
             let person = actor.unwrap_or_default();
-            let note = crate::narrative::note_name(name, version, *paragraph, words, &person);
+            let note = crate::narrative::note_name(
+                name,
+                version,
+                *paragraph,
+                words,
+                &person,
+                selected.as_ref(),
+            );
             state.notes.insert(
                 note.clone(),
                 Note {
                     name: note,
-                    narrative: name.clone(),
+                    claim: name.clone(),
+                    selected: selected.clone(),
                     version: version.clone(),
                     paragraph: *paragraph,
                     fingerprint: fingerprint.clone(),
@@ -2338,8 +2692,20 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                     person,
                     at: entry.at,
                     noted_in: seq,
+                    sent_in: None,
                 },
             );
+        }
+        Act::Sent { notes } => mark_sent(state, seq, notes),
+    }
+}
+
+/// Marks each note of `notes` that the state holds sent in the entry
+/// `seq`, where no entry before sent it.
+fn mark_sent(state: &mut State, seq: u64, notes: &[String]) {
+    for name in notes {
+        if let Some(note) = state.notes.get_mut(name) {
+            note.sent_in.get_or_insert(seq);
         }
     }
 }

@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{
-    actor_words, binds, body_text, escape, markdown, note_box, shell, time_words, Context, Shell,
-    View, CLAIMS, DECISIONS, RULES, TERMS,
+    actor_words, binds, body_text, escape, markdown, no_form_hint, note_box, note_form,
+    note_writer, shell, time_words, Context, Shell, View, CLAIMS, DECISIONS, IMAGES, RULES, TERMS,
 };
 use crate::claim::{Kind, Origin};
 use crate::judge::{Claim, State, Status, Version};
@@ -347,6 +347,8 @@ pub fn view_page(
         query: "",
         waiting: super::waiting_count(conn)?,
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(Ok(shell(&page, &main)))
 }
@@ -825,9 +827,32 @@ pub fn claim_page(
             .ok_or_else(|| Failure::not_run(format!("the claim {name} has no version")))?,
     };
     let at = format!("{}@{}", escape(name), shown.proposal.version);
+    // The statement, paragraph 0, and each paragraph of the body, as the
+    // judge gives them, each with the notes of the version on it and a
+    // note form (a-note-is-on-a-paragraph-of-any-claims-version).
+    let version = &shown.proposal.version;
+    let page = boom_judge::page::page(conn, name, version, &format!("{base}/{IMAGES}"))?
+        .ok_or_else(|| Failure::refused(format!("the claim {name} has no version {version}")))?;
+    let action = format!("{base}/claims/{name}@{version}/note");
+    let notes_on = |n: u64| -> String {
+        let mut html = String::new();
+        if let Some(person) = note_writer(context) {
+            html.push_str(&note_form(&action, n, person));
+        }
+        let notes = page
+            .paragraphs
+            .iter()
+            .filter(|paragraph| paragraph.number == n)
+            .flat_map(|paragraph| &paragraph.notes);
+        for note in notes {
+            html.push_str(&note_box(note, None));
+        }
+        html
+    };
     let mut main = format!(
-        "<h1>{}</h1>\n<p class=\"meta\">{} <code>{at}</code> · <span class=\"status\">{}</span> · proposed by {}",
+        "<section class=\"title\" id=\"p0\"><h1>{}</h1>{}</section>\n<p class=\"meta\">{} <code>{at}</code> · <span class=\"status\">{}</span> · proposed by {}",
         escape(&shown.proposal.statement),
+        notes_on(0),
         claim.kind.as_str(),
         shown.status.as_str(),
         escape(&actor_words(&shown.proposer)),
@@ -878,10 +903,31 @@ pub fn claim_page(
             key = escape(context.signing.key_words())
         );
     }
-    if shown.proposal.body.is_some() {
-        main.push_str("<div class=\"body\">");
-        main.push_str(&markdown(&body_text(conn, shown.proposal.body.as_deref())?));
+    main.push_str(&no_form_hint(context, name));
+    if page.paragraphs.len() > 1 {
+        main.push_str("<div class=\"body\">\n");
+        for paragraph in page
+            .paragraphs
+            .iter()
+            .filter(|paragraph| paragraph.number > 0)
+        {
+            let n = paragraph.number;
+            let _ = writeln!(
+                main,
+                "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>{}</section>",
+                paragraph.html,
+                notes_on(n)
+            );
+        }
         main.push_str("</div>\n");
+    }
+    // The notes on the claim's other versions, with the words of their
+    // paragraphs there, as the judge's page gives them.
+    if !page.others.is_empty() {
+        main.push_str("<h2>Notes on the other versions, and their answers</h2>\n");
+        for other in &page.others {
+            main.push_str(&note_box(&other.shown, Some(&other.paragraph_words)));
+        }
     }
     if !shown.proposal.replaces.is_empty() {
         let words: Vec<String> = shown
@@ -929,6 +975,8 @@ pub fn claim_page(
         query: "",
         waiting: super::waiting_count(conn)?,
         script: false,
+        unsent: context.unsent,
+        back: &context.back,
     };
     Ok(shell(&page, &main))
 }
@@ -1062,7 +1110,7 @@ fn origin_html(origins: &[Origin]) -> String {
 /// Each narrative of the book that includes `name`, as a link to the
 /// paragraph that names it, and the notes on that paragraph.
 fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result<String, Failure> {
-    let book = crate::store::book(conn)?;
+    let book = crate::view::kept(conn)?;
     let mut html = String::new();
     for entry in book.order() {
         let Some(version) = state
@@ -1107,7 +1155,7 @@ fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result
                     html,
                     "<li class=\"note-of\"><a href=\"{base}/n/{narrative}#p{n}\">¶{n} of {}</a>{}</li>",
                     escape(&entry.title),
-                    note_box(state, note, None)
+                    note_box(&crate::notes::Shown::of(state, note), None)
                 );
             }
         }

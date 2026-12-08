@@ -168,10 +168,9 @@ fn each_table_is_what_the_judge_replays() {
                         .and_then(|body| bodies.get(body))
                         .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
                     {
-                        state.paragraphs.insert(
-                            claim.body.clone().unwrap(),
-                            boom::narrative::fingerprints(&text),
-                        );
+                        state
+                            .paragraphs
+                            .insert(claim.body.clone().unwrap(), boom::narrative::held(&text));
                     }
                 }
             },

@@ -249,8 +249,50 @@ fn a_note_answered_as_json() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
-    assert_eq!(answer["format"], "boom-note/1");
+    assert_eq!(answer["format"], "boom-note/2");
     assert_eq!(answer["note"].as_str().unwrap().len(), 12);
+}
+
+#[test]
+fn a_note_on_an_invariant_answered_as_json() {
+    let place = Place::new();
+    let key = place.made_by("chuck");
+    let version = place.proposed(
+        "status-read-from-events",
+        "A record never holds its status.",
+    );
+    let outcome = place.run(&[
+        "note",
+        &format!("status-read-from-events@{version}"),
+        "--paragraph",
+        "0",
+        "--selected",
+        "status",
+        "Which status?",
+        "--key",
+        &key,
+        "--json",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-note/2");
+    assert_eq!(answer["note"].as_str().unwrap().len(), 12);
+    assert_eq!(answer["claim"], "status-read-from-events");
+    assert_eq!(answer["paragraph"], 0);
+    assert_eq!(answer["selected"]["words"], "status");
+}
+
+#[test]
+fn a_show_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let outcome = place.run(&["show", &format!("money-has-currency@{version}"), "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-show/3");
 }
 
 #[test]
@@ -259,7 +301,7 @@ fn the_commands() {
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
         "init", "register", "propose", "accept", "reject", "show", "log", "verify", "import",
-        "repo", "terms", "note", "page", "host", "hook", "mcp",
+        "repo", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -340,4 +382,91 @@ fn verify_answered_as_json() {
     assert_eq!(answer["format"], "boom-verify/2");
     assert_eq!(answer["head"], place.head());
     assert_eq!(answer["rebuilt"], serde_json::json!([]));
+}
+
+#[test]
+fn a_reject_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let target = format!("money-has-currency@{version}");
+    let outcome = place.run(&["reject", &target, "--drop", "--key", &ada, "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-reject/4");
+    assert_eq!(answer["round"], "drop");
+}
+
+#[test]
+fn a_send_answered_as_json() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &chuck);
+    let note = place.noted(
+        &format!("money-has-currency@{version}"),
+        0,
+        "Which currency?",
+    );
+    let outcome = place.run(&["send", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-send/1");
+    assert_eq!(answer["sent"], place.log().len());
+    assert_eq!(answer["notes"][0]["note"], note["note"]);
+    assert_eq!(answer["notes"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn the_sends_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let outcome = place.run(&["sends", "--after", "0", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-sends/1");
+    assert_eq!(answer["sends"], serde_json::json!([]));
+    assert_eq!(answer["head"], 1);
+}
+
+#[test]
+fn a_wait_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &ada);
+    let target = format!("money-has-currency@{version}");
+    let outcome = place.run(&["wait", &target, "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-wait/1");
+    assert_eq!(answer["ended"], "accepted");
+}
+
+/// boom wait exits 3 on a send back, and its answer is the send back,
+/// not a run that could not run.
+#[test]
+fn boom_wait_on_a_send_back() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let target = format!("money-has-currency@{version}");
+    place.json(&[
+        "reject",
+        &target,
+        "--send-back",
+        "--reason",
+        "Name the currency's code.",
+        "--key",
+        &ada,
+    ]);
+    let outcome = place.run(&["wait", &target, "--json"]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-wait/1");
+    assert_eq!(answer["ended"], "sent_back");
 }

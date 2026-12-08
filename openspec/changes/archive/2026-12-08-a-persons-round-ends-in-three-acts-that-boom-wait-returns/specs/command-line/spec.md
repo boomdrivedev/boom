@@ -1,0 +1,120 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The commands
+
+Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `terms check`, `note`, `withdraw`, `wait`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each command SHALL be a thin command line over the library's engine.
+
+#### Scenario: The version
+
+- **WHEN** `boom --version` runs
+- **THEN** boom prints `boom` and the version of the crate, and exits 0
+
+#### Scenario: The log of a new store
+
+- **WHEN** `boom init --person ada --key <ada's key> --store <path>` runs, and then `boom log --store <path>` runs
+- **THEN** the second command prints one line for the registration of the first owner, and exits 0
+
+#### Scenario: An import answered as JSON
+
+- **WHEN** `boom import adr <dir> --repository shop --dry-run --json` runs
+- **THEN** standard output is one JSON object whose `format` is `boom-import/2`, and boom exits 0
+
+#### Scenario: Verify answered as JSON
+
+- **WHEN** `boom verify --store <path> --json` runs on a new store
+- **THEN** standard output is one JSON object whose `format` is `boom-verify/2`. It names the last entry of the log and the tree head there, and no table built again. Boom exits 0
+
+#### Scenario: The repositories answered as JSON
+
+- **WHEN** `boom repo show --store <path> --json` runs on a store that registers one repository
+- **THEN** standard output is one JSON object whose `format` is `boom-repo/1`, and boom exits 0
+
+#### Scenario: A check answered as JSON
+
+- **WHEN** `boom terms check <file> --store <path> --repository shop --json` runs on a file that holds no old word
+- **THEN** standard output is one JSON object whose `format` is `boom-terms-check/1`, and boom exits 0
+
+#### Scenario: A hook answered in the JSON of Claude Code
+
+- **WHEN** `boom hook session-start --store <path>` runs with a `SessionStart` event on standard input, in a worktree of a registered repository with an accepted claim
+- **THEN** standard output is one JSON object with `systemMessage` and `hookSpecificOutput`, and boom exits 0
+
+#### Scenario: A note answered as JSON
+
+- **WHEN** `boom note <name>@<version> --paragraph 1 "<words>" --store <path> --json` runs on a store that registers one person
+- **THEN** standard output is one JSON object whose `format` is `boom-note/1`, with the name of the note, and boom exits 0
+
+#### Scenario: A walk answered as JSON
+
+- **WHEN** `boom lineage <act hash> --store <path> --json` runs on a store whose log holds that act hash
+- **THEN** standard output is one JSON object whose `format` is `boom-lineage/1`, and boom exits 0
+
+#### Scenario: A change record answered as JSON
+
+- **WHEN** `boom show boom:contexts-own-paths --store <path> --json` runs on a store that holds that change record
+- **THEN** standard output is one JSON object whose `format` is `boom-change/1`, and boom exits 0
+
+#### Scenario: A withdrawal answered as JSON
+
+- **WHEN** `boom withdraw <name>@<version> --reason "a duplicate" --provenance run-2 --store <path> --json` runs for a version that an agent proposed
+- **THEN** standard output is one JSON object whose `format` is `boom-withdraw/1`, with the version under `withdrawn`, and boom exits 0
+
+#### Scenario: A move answered as JSON
+
+- **WHEN** `boom import ledger <file> --store <folder> --json` runs on a drive whose store holds no event
+- **THEN** standard output is one JSON object whose `format` is `boom-import-ledger/1`, and boom exits 0
+
+#### Scenario: A wait answered as JSON
+
+- **WHEN** `boom wait <name>@<version> --store <path> --json` runs for a version that a person accepted
+- **THEN** standard output is one JSON object whose `format` is `boom-wait/1`, with `ended` `accepted`, and boom exits 0
+
+### Requirement: Exit codes
+
+Each command but `boom wait` SHALL exit 0 when it did what the caller asked. It SHALL exit 2 when it refuses. Examples are the accept of an agent, a name that a claim has, an amendment whose base is no longer accepted, an unknown name, and arguments that boom cannot read. It SHALL exit 3 when it cannot run. Examples are no store, an altered store, a blob that boom cannot read, and a signature that the program of the key did not make. On exit 2 and exit 3, boom SHALL write nothing.
+
+#### Scenario: A refusal writes nothing
+
+- **WHEN** boom refuses the accept of an agent
+- **THEN** boom exits 2, and the log of the store does not change
+
+#### Scenario: Could not run
+
+- **WHEN** `boom accept` runs with a key whose signing program cannot run or exits with a code other than 0
+- **THEN** boom exits 3 and says that the program of the key did not sign, and the log of the store does not change
+
+#### Scenario: Arguments it cannot read
+
+- **WHEN** `boom propose` runs with a kind that is not `invariant`, `decision`, `assumption`, `term` or `context`
+- **THEN** boom exits 2 and names the kinds that it takes
+
+#### Scenario: boom wait on a send back
+
+- **WHEN** `boom wait <name>@<version>` runs for a version that a person sent back
+- **THEN** boom exits 3, and its answer is the send back, not a run that could not run
+
+### Requirement: One JSON object with its format
+
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major SHALL be 4 for `reject`; 2 for `propose`, `accept`, `show`, `query`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+
+#### Scenario: A proposal answered as JSON
+
+- **WHEN** `boom propose ... --json` runs
+- **THEN** standard output is one JSON object whose `format` is `boom-propose/2`, and it names the claim, its version and its status
+
+#### Scenario: A refusal answered as JSON
+
+- **WHEN** `boom accept <name>@<version> --json` runs with no `--key`
+- **THEN** standard output is one JSON object whose `format` is `boom-refused/1`, with `refused.reason`, and boom exits 2
+
+#### Scenario: Not run, answered as JSON
+
+- **WHEN** `boom show <name> --json` runs where the drive's store holds no event
+- **THEN** standard output is one JSON object whose `format` is `boom-not-run/1`, with `not_run.reason` that names the store, and boom exits 3
+
+#### Scenario: A reject answered as JSON
+
+- **WHEN** `boom reject <name>@<version> --drop --key <key> --json` runs for a proposed version
+- **THEN** standard output is one JSON object whose `format` is `boom-reject/4`, with `round` `drop`

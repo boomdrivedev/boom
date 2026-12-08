@@ -104,7 +104,7 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .index("bindings_context", &["context"]),
         Table::new("notes")
             .column(text("name").primary_key())
-            .column(text("narrative"))
+            .column(text("claim"))
             .column(text("version"))
             .column(int("paragraph"))
             .column(text("fingerprint"))
@@ -112,7 +112,13 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("person"))
             .column(int("at"))
             .column(int("noted_in"))
-            .index("notes_narrative", &["narrative"]),
+            .column(text("selected").nullable())
+            .column(text("before").nullable())
+            .column(text("after").nullable())
+            // The entry of the first counted send or send back that named
+            // the note; null while it is not yet sent.
+            .column(int("sent_in").nullable())
+            .index("notes_claim", &["claim"]),
         Table::new("acts")
             .column(int("seq").primary_key())
             .column(text("act_hash"))
@@ -314,7 +320,7 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
 }
 
 /// Each typed event of the schema, for the tests to name.
-pub fn names() -> [&'static str; 10] {
+pub fn names() -> [&'static str; 11] {
     [
         v1::Registered::NAME,
         v1::Proposed::NAME,
@@ -323,6 +329,7 @@ pub fn names() -> [&'static str; 10] {
         v1::Rejected::NAME,
         v1::Withdrawn::NAME,
         v1::Noted::NAME,
+        v1::Sent::NAME,
         v1::Approved::NAME,
         v1::Recorded::NAME,
         v1::Appended::NAME,

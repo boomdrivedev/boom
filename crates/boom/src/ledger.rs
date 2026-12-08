@@ -89,6 +89,7 @@ raw_event!(RepositorySet, v1::RepositorySet);
 raw_event!(Rejected, v1::Rejected);
 raw_event!(Withdrawn, v1::Withdrawn);
 raw_event!(Noted, v1::Noted);
+raw_event!(Sent, v1::Sent);
 raw_event!(Approved, v1::Approved);
 raw_event!(Recorded, v1::Recorded);
 raw_event!(Appended, v1::Appended);
@@ -105,6 +106,7 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         "v1.Rejected" => Rejected(args).into(),
         "v1.Withdrawn" => Withdrawn(args).into(),
         "v1.Noted" => Noted(args).into(),
+        "v1.Sent" => Sent(args).into(),
         "v1.Approved" => Approved(args).into(),
         "v1.Recorded" => Recorded(args).into(),
         "v1.Appended" => Appended(args).into(),
@@ -142,6 +144,7 @@ pub fn schema() -> Arc<Schema> {
         .materialize::<Rejected, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Withdrawn, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Noted, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<Sent, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Approved, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Recorded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Appended, _>(|raw, context| materialize_in(raw.0, context))

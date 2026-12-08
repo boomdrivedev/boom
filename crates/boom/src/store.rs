@@ -35,8 +35,9 @@ pub use boom_judge::context::accepted_globs;
 // boom.
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob,
-    last_signed, load_change, load_claims, load_state, load_state_for, named_file, proposed_names,
-    read_body_of, repositories, rows_read, versions_read, view_state, Scope,
+    last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
+    notes_state, proposed_names, read_body_of, repositories, rows_read, versions_read, view_state,
+    Scope,
 };
 
 use crate::binds;
@@ -44,7 +45,7 @@ use crate::claim::{Origin, Proposal};
 use crate::db::{Db, Row as DbRow};
 use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
-use crate::judge::{self, Claim, Proof, State, Status, Verdict, Version};
+use crate::judge::{self, Claim, Proof, State, Verdict, Version};
 use crate::ledger::{self, Logged};
 use crate::Failure;
 
@@ -1251,34 +1252,6 @@ pub fn search_words(
         ))
     })
     .collect()
-}
-
-/// The design book as `book` holds it.
-pub fn book(db: &dyn Db) -> Result<crate::view::Book, Failure> {
-    let rows = db.rows(
-        "SELECT part, chapter, section, name, version, title, status, open_notes, held, body \
-         FROM book ORDER BY position",
-        &[],
-    )?;
-    let mut placed = Vec::with_capacity(rows.len());
-    for row in rows {
-        let status: String = row.get(6)?;
-        placed.push(crate::view::Placed {
-            part: row.get(0)?,
-            chapter: row.get(1)?,
-            section: row.get(2)?,
-            name: row.get(3)?,
-            version: row.get(4)?,
-            title: row.get(5)?,
-            status: Status::from_name(&status)
-                .ok_or_else(|| Failure::not_run(format!("the book holds no status {status}")))?
-                .as_str(),
-            open_notes: usize::try_from(row.get::<u64>(7)?).unwrap_or(0),
-            held: row.get(8)?,
-            body: row.get(9)?,
-        });
-    }
-    Ok(crate::view::Book::of_rows(placed))
 }
 
 /// The contexts the version `name@version` binds, each

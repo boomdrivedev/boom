@@ -174,7 +174,7 @@ fn a_file_is_kept_by_its_fingerprint_and_read_back() {
     assert_eq!(outcome.stdout, "<svg>overview</svg>\n");
     assert_eq!(outcome.bytes, None);
     let shown = place.json(&["show", "--artifact", fingerprint]);
-    assert_eq!(shown["format"], "boom-show/2");
+    assert_eq!(shown["format"], "boom-show/3");
     assert_eq!(shown["name"], "mockup.svg");
     assert_eq!(shown["text"], "<svg>overview</svg>\n");
     assert_eq!(shown["size"], 20);

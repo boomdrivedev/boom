@@ -120,6 +120,14 @@ words>"`. A ruling's statement is the person's approved sentence.
 - Never amend a version that another person's accepted version
   supersedes. Run `boom show <name>`, and amend the accepted version or
   the newest draft on it.
+- A person's note may be on a version of any claim: its statement,
+  paragraph 0, or a paragraph of its body, and may hold the words that
+  the person selected in it. Read the open notes with `boom show <name>`
+  or `boom query --elaboration <repository>/<name>`. Your new version of
+  the claim answers each open note on it with `--answers
+  <note>=<words>`, one line that says what the version does about the
+  note. Boom refuses a new version that leaves a note open, and names
+  each one.
 - The same content gives the same version. Boom appends nothing for it.
 - Withdraw your own proposal when it is wrong, a duplicate or no longer
   needed, and you have no better version:
@@ -140,6 +148,9 @@ force once a person accepts it. Run it in two cases only:
   and a new claim says what holds now. Give the new claim its name and
   its statement:
   `boom supersede <old claim> <new claim> "<statement>" --reason <why> --provenance <session>`.
+
+When the claim to keep has an open note, the version that supersedes
+answers it too: `boom supersede` takes `--answers <note>=<words>`.
 
 Never supersede a claim to get your own change through. When your work
 breaks an accepted claim, tell the person which claim and why, and let

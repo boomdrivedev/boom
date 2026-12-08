@@ -79,7 +79,16 @@ written in the person's name:
 - `boom accept`: a person accepts versions, a narrative with its
   claims, a cause with its revision, or each batch that waits.
 - `boom reject`: a person rejects one or more versions, with why.
-- `boom note`: a person writes a note on a paragraph of a narrative.
+- `boom reject --send-back` and `boom reject --drop`: a person ends a
+  round on a batch. A send back names each open note of the versions
+  it rejects. A drop names no note.
+- `boom note`: a person writes a note on one paragraph of a version of
+  any claim, its statement or a paragraph of its body, and may give the
+  words that the note is about with `--selected`.
+- `boom send`, and Send in the bar of `boom page`: a person sends every
+  note of theirs not yet sent, once they finish reading, in one entry in
+  their name with no key. You never send a person's notes, though no
+  key signs a send.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
   an owner sets up the store, its persons and its repositories.
 - any command with `--key`.
@@ -87,6 +96,28 @@ written in the person's name:
 When a version waits on a person, tell the person its name and its
 version. When Boom finds no store or no repository, tell the person what
 Boom said, and stop. Never make a store or a key yourself.
+
+The tool that runs your work, not you, waits on the person's round with
+`boom wait <name>@<version>` or `boom wait --origin <origin>`. Do not run
+`boom wait` yourself, and do not poll the log for an accept. When the
+person sends your versions back, your next versions answer each note
+that the send back names.
+
+The tool that runs the work, not you, reads the notes that a person
+sends outside a round with `boom sends --after <entry>`, after its own
+position, and saves the log's last entry that it gives as its next
+position. Do not run `boom sends` to find work.
+
+A note may be on a version of any claim: an invariant, a decision, an
+assumption, a term, a context, a narrative or an outline. Read the open
+notes with `boom show <name>`, or with `boom query --elaboration
+<repository>/<name>` for the elaboration that made the versions. Each
+note names its claim, its paragraph and the words selected in it, where
+the person selected some. Paragraph 0 is the statement.
+`boom show <name>@<version> --paragraphs` gives the words of each
+paragraph. Your new version of the claim answers each open note on it,
+with `--answers <note>=<words>`. Boom refuses a new version that leaves
+a note open.
 
 `boom mcp` serves the same commands that you may run, as tools: propose,
 show, log, query, search and the imports. It serves no person's act.

@@ -11,6 +11,8 @@
 //! The batches that each accept or reject closed are grouped the same
 //! way from the versions that the act decided, and kept nowhere either
 //! (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
+//! Each batch that waits gives the notes that a send back of it names
+//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +20,7 @@ use crate::claim::Kind;
 use crate::db::Db;
 use crate::entry::{self, Act, Actor, Entry};
 use crate::judge::{self, State, Status, Version};
+use crate::notes::Shown;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
@@ -270,12 +273,29 @@ pub struct Batch {
     /// Why Boom refuses its accept, where it does: a closed version that
     /// it takes, or the judge's own words on its entry.
     pub refusal: Option<String>,
+    /// The notes on its claims that no version answers once each version
+    /// that it takes counts as rejected, in the order written: the notes
+    /// that a send back of it names
+    /// (a-send-back-names-each-note-that-its-reject-leaves-open).
+    pub notes: Vec<Shown>,
 }
 
 impl Batch {
     /// Whether Boom refuses its accept.
     pub fn refused(&self) -> bool {
         self.refusal.is_some()
+    }
+
+    /// The proposed versions that it takes, as an act names them.
+    pub fn proposed(&self) -> Vec<entry::Named> {
+        self.takes
+            .versions
+            .iter()
+            .map(|named| entry::Named {
+                name: named.name.clone(),
+                version: named.version.clone(),
+            })
+            .collect()
     }
 
     /// The batch in the one JSON form that `boom accept --waiting --json`
@@ -307,6 +327,7 @@ impl Batch {
             "versions": named(&self.takes.versions),
             "accepted": named(&self.takes.accepted),
             "closed": named(&self.takes.closed),
+            "notes": self.notes.iter().map(Shown::json).collect::<Vec<_>>(),
         })
     }
 
@@ -494,7 +515,7 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
                     takes
                 }
             };
-            Batch {
+            let mut batch = Batch {
                 shape: group.shape,
                 head: Named::of(name, version),
                 title: version.proposal.statement.clone(),
@@ -503,7 +524,14 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
                 refusal: refusal(state, accepter, &takes),
                 takes,
                 since: group.since,
-            }
+                notes: Vec::new(),
+            };
+            batch.notes = state
+                .left_open(&batch.proposed())
+                .into_iter()
+                .map(|note| Shown::of(state, note))
+                .collect();
+            batch
         })
         .collect()
 }
@@ -615,7 +643,7 @@ pub fn closed(conn: &dyn Db) -> Result<Vec<Closed>, Failure> {
             ))
         })?;
         let reason = match entry.act {
-            Act::Rejected { reason, .. } => Some(reason),
+            Act::Rejected { reason, .. } => Some(reason).filter(|reason| !reason.is_empty()),
             _ => None,
         };
         for group in grouped(&state, set) {
