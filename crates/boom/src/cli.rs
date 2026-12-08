@@ -52,6 +52,8 @@ pub struct Env {
     pub store_wait: store::Wait,
     /// The clock.
     pub clock: Clock,
+    /// How long `boom wait` sleeps between two reads of the store.
+    pub wait_poll: std::time::Duration,
 }
 
 /// The clock an entry's `at` is read from.
@@ -92,9 +94,14 @@ impl Env {
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
             clock: Clock::System,
+            wait_poll: WAIT_POLL,
         }
     }
 }
+
+/// How long `boom wait` sleeps between two reads of the store, where no
+/// test sets it.
+pub const WAIT_POLL: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// What a command did: its exit code and what it printed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -381,6 +388,26 @@ enum Command {
         /// The rejecting person's security key; by default the key of Boom's settings.
         #[arg(long)]
         key: Option<PathBuf>,
+    },
+    /// Wait until the person's round on a version, or on each version of
+    /// one origin, ends, and give each act that ended it with each note
+    /// that a send back names. Exit 0 on an accept, 3 on a send back, 4 on
+    /// a drop, a reject or a withdrawal, and 5 where --timeout ends first.
+    /// It writes nothing.
+    Wait {
+        /// The version, `<name>@<version>`; where a newer draft supersedes
+        /// it, the newest draft of its line.
+        #[arg(value_name = "TARGET")]
+        target: Option<String>,
+        /// The origin whose versions it waits on, in place of a version:
+        /// `elaboration:<repository>/<name>` or
+        /// `git:<repository>@<commit>:<path>`.
+        #[arg(long, value_name = "ORIGIN")]
+        origin: Option<String>,
+        /// How long it waits: a whole number with `s`, `m` or `h`, as
+        /// `30s`, `9m` or `1h`; by default until the round ends.
+        #[arg(long, value_name = "TIME")]
+        timeout: Option<String>,
     },
     /// Walk the links from an entry: each entry it reaches back through
     /// its links, and each entry whose links reach it, forward.
@@ -919,6 +946,21 @@ where
     {
         return artifact(cli.json, path, fingerprint);
     }
+    if let Command::Wait {
+        target,
+        origin,
+        timeout,
+    } = &cli.command
+    {
+        return wait(
+            cli.json,
+            path,
+            target.as_deref(),
+            origin.as_deref(),
+            timeout.as_deref(),
+            env,
+        );
+    }
     let answer = execute(cli.command, path, keys, env);
     match answer {
         Ok(answer) if cli.json => Outcome {
@@ -934,6 +976,261 @@ where
             stdout: answer.words,
         },
         Err(failure) => failed(cli.json, failure),
+    }
+}
+
+/// What `boom wait` waits on, read from its arguments: one version, or
+/// the versions of one origin, and the time it waits at most.
+fn wait_input(
+    target: Option<&str>,
+    origin: Option<&str>,
+    timeout: Option<&str>,
+) -> Result<(crate::round::Target, Option<std::time::Duration>), Failure> {
+    use crate::round::Target;
+    let target = match (target, origin) {
+        (Some(_), Some(_)) => {
+            return Err(Failure::refused(
+                "boom wait waits on a version or on --origin, not both",
+            ))
+        }
+        (None, None) => {
+            return Err(Failure::refused(
+                "boom wait names a version, <name>@<version>, or --origin <origin>",
+            ))
+        }
+        (Some(target), None) => {
+            let (name, version) = version_target("wait", target)?;
+            Target::Version(Named {
+                name: name.to_owned(),
+                version: version.to_owned(),
+            })
+        }
+        (None, Some(origin)) => {
+            let parsed = if origin.starts_with(crate::claim::ELABORATION) {
+                Origin::elaboration(origin)
+            } else if origin.starts_with(crate::claim::GIT) {
+                Origin::git(origin)
+            } else {
+                Err(format!(
+                    "boom wait --origin names an elaboration, elaboration:<repository>/<name>, or a file in a commit, git:<repository>@<commit>:<path>: {origin} is neither"
+                ))
+            };
+            Target::Origin(parsed.map_err(Failure::Refused)?)
+        }
+    };
+    let timeout = timeout.map(wait_time).transpose()?;
+    Ok((target, timeout))
+}
+
+/// A time as `--timeout` gives it: a whole number with `s`, `m` or `h`.
+fn wait_time(given: &str) -> Result<std::time::Duration, Failure> {
+    let refused = || {
+        Failure::refused(format!(
+            "a timeout is a whole number with s, m or h, as 30s, 9m or 1h: {given} is not"
+        ))
+    };
+    let unit = given.chars().last().ok_or_else(refused)?;
+    let seconds = match unit {
+        's' => 1,
+        'm' => 60,
+        'h' => 3600,
+        _ => return Err(refused()),
+    };
+    let number = &given[..given.len() - 1];
+    if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit()) {
+        return Err(refused());
+    }
+    let count: u64 = number.parse().map_err(|_| refused())?;
+    count
+        .checked_mul(seconds)
+        .map(std::time::Duration::from_secs)
+        .ok_or_else(refused)
+}
+
+/// The target of a round in words: `<name>@<version>` or the origin's.
+fn round_target_words(target: &crate::round::Target) -> String {
+    match target {
+        crate::round::Target::Version(named) => format!("{}@{}", named.name, named.version),
+        crate::round::Target::Origin(origin) => origin.words(),
+    }
+}
+
+/// An act of a round in words: what it did, who and its entry, then its
+/// reason and each note that it names, each on its line.
+fn round_act_words(act: &crate::round::RoundAct) -> String {
+    let what = match act.act {
+        crate::round::ActWord::SentBack => "sent back",
+        crate::round::ActWord::Superseded => "superseded by a newer draft",
+        other => other.as_str(),
+    };
+    let by = act
+        .person
+        .as_deref()
+        .map(|person| format!(" by {person}"))
+        .unwrap_or_default();
+    let versions = act
+        .versions
+        .iter()
+        .map(|named| format!("{}@{}", named.name, named.version))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut words = format!("{what}{by} in entry {}: {versions}\n", act.entry);
+    if let Some(reason) = &act.reason {
+        words.push_str(&format!("  reason: {reason}\n"));
+    }
+    for note in &act.notes {
+        words.push_str(&format!(
+            "  note {} on {}@{}, paragraph {}: {}\n",
+            note.name, note.narrative, note.version, note.paragraph, note.words
+        ));
+    }
+    words
+}
+
+/// The answer of `boom wait`, `boom-wait/1`, with its exit code: 0, 3
+/// or 4 from the end of the round, or 5 where it waits still.
+fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::Round) -> Outcome {
+    use crate::round::{End, Round, Target};
+    let (version, origin) = match target {
+        Target::Version(_) => (Some(round_target_words(target)), None),
+        Target::Origin(_) => (None, Some(round_target_words(target))),
+    };
+    let target_words = round_target_words(target);
+    let (code, ended, acts, waiting, words) = match round {
+        Round::Ended { ended, acts } => {
+            let code = match ended {
+                End::Accepted => 0,
+                End::SentBack => 3,
+                End::Dropped => 4,
+            };
+            let ended_words = match ended {
+                End::SentBack => "sent back",
+                other => other.as_str(),
+            };
+            let mut words = format!("Boom: the round on {target_words} ended: {ended_words}.\n");
+            for act in acts {
+                words.push_str(&round_act_words(act));
+            }
+            let listed: Vec<Value> = acts
+                .iter()
+                .map(|act| {
+                    json!({
+                        "act": act.act.as_str(),
+                        "entry": act.entry,
+                        "person": act.person,
+                        "at": act.at,
+                        "reason": act.reason,
+                        "versions": act
+                            .versions
+                            .iter()
+                            .map(|named| format!("{}@{}", named.name, named.version))
+                            .collect::<Vec<_>>(),
+                        "notes": act.notes.iter().map(note_json).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            (code, Some(ended.as_str()), listed, Vec::new(), words)
+        }
+        Round::Waits { waiting } => {
+            let waiting: Vec<String> = waiting
+                .iter()
+                .map(|named| format!("{}@{}", named.name, named.version))
+                .collect();
+            let words = if waiting.is_empty() {
+                format!("Boom: the time ended, and no version of {target_words} is proposed yet.\n")
+            } else {
+                format!(
+                    "Boom: the time ended, and the round on {target_words} goes on: {} {}.\n",
+                    waiting.join(", "),
+                    if waiting.len() == 1 { "waits" } else { "wait" }
+                )
+            };
+            (5, None, Vec::new(), waiting, words)
+        }
+    };
+    let object = json!({
+        "format": "boom-wait/1",
+        "version": version,
+        "origin": origin,
+        "ended": ended,
+        "acts": acts,
+        "waiting": waiting,
+    });
+    if json {
+        Outcome {
+            bytes: None,
+            code,
+            stdout: format!("{object}\n"),
+            stderr: words,
+        }
+    } else {
+        Outcome {
+            bytes: None,
+            code,
+            stdout: words,
+            stderr: String::new(),
+        }
+    }
+}
+
+/// `boom wait`: reads the store until the person's round on a version,
+/// or on each version of an origin, ends, and gives what ended it
+/// (boom-wait-returns-when-the-persons-round-ends). It holds the store
+/// only while it reads, and computes the round again only where the log
+/// moved; a read that cannot run, after its first, is tried again at the
+/// next. It writes nothing and starts no `boom host`.
+fn wait(
+    json: bool,
+    path: Result<Location, Failure>,
+    target: Option<&str>,
+    origin: Option<&str>,
+    timeout: Option<&str>,
+    env: &Env,
+) -> Outcome {
+    let (target, timeout) = match wait_input(target, origin, timeout) {
+        Ok(input) => input,
+        Err(failure) => return failed(json, failure),
+    };
+    let path = match path {
+        Ok(path) => path,
+        Err(failure) => return failed(json, failure),
+    };
+    let started = std::time::Instant::now();
+    let mut head: Option<u64> = None;
+    let mut round: Option<crate::round::Round> = None;
+    let mut first = true;
+    loop {
+        let read = Store::open(&path).and_then(|mut store| {
+            store.read(|conn| {
+                let (number, _) = store::head_entry(conn)?;
+                if head == Some(number) {
+                    return Ok((number, None));
+                }
+                Ok((number, Some(crate::round::round(conn, &target)?)))
+            })
+        });
+        match read {
+            Ok((number, computed)) => {
+                head = Some(number);
+                if computed.is_some() {
+                    round = computed;
+                }
+            }
+            Err(Failure::NotRun(_)) if !first => {}
+            Err(failure) => return failed(json, failure),
+        }
+        first = false;
+        if let Some(ended @ crate::round::Round::Ended { .. }) = &round {
+            return wait_answer(json, &target, ended);
+        }
+        let left = timeout.map(|timeout| timeout.saturating_sub(started.elapsed()));
+        if left == Some(std::time::Duration::ZERO) {
+            let waits = round.unwrap_or(crate::round::Round::Waits {
+                waiting: Vec::new(),
+            });
+            return wait_answer(json, &target, &waits);
+        }
+        std::thread::sleep(left.map_or(env.wait_poll, |left| left.min(env.wait_poll)));
     }
 }
 
@@ -1238,6 +1535,7 @@ fn execute(
             )
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
+        Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
         Command::Host => unreachable!("boom host serves before a command answers"),
         Command::Accept {
             targets,

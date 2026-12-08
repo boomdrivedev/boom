@@ -237,6 +237,7 @@ impl Place {
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
+            wait_poll: boom::cli::WAIT_POLL,
         };
         let store = dir.path().join("boom");
         Place {

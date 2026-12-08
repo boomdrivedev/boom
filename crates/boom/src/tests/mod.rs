@@ -56,4 +56,5 @@ mod terms;
 mod tree;
 mod verify;
 mod views;
+mod wait;
 mod withdraw;
