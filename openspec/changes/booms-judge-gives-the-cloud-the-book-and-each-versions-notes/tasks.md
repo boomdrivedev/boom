@@ -14,7 +14,7 @@ this change is
 
 ## 1. The note in one form
 
-- [ ] 1.1 A new `crates/judge/src/notes.rs`, a module of `crates/judge/src/lib.rs`, holds `Shown` with `Shown::of(state, note)` and `Shown::json()`, and `selected_json` and `elaboration_json`, moved from `crates/boom/src/cli.rs` (design, decision 2). `crates/judge/src/sends.rs` uses the judge's `elaboration_json` in place of its own copy. `note_shown` in `crates/boom/src/cli.rs` keeps its words and takes its JSON from `Shown::json`. A new `crates/boom/src/tests/judge_notes.rs`, listed in `tests/mod.rs`, proves judge "An open note as JSON" and "An answered note as JSON", the first holding the judge's note equal to the note that `boom show status-read-from-events --json` gives. `devenv shell -- moon run boom:test-files -- tests::judge_notes::` and `devenv shell -- moon run boom:test-files -- tests::notes::` pass
+- [x] 1.1 A new `crates/judge/src/notes.rs`, a module of `crates/judge/src/lib.rs`, holds `Shown` with `Shown::of(state, note)` and `Shown::json()`, and `selected_json` and `elaboration_json`, moved from `crates/boom/src/cli.rs` (design, decision 2). `crates/judge/src/sends.rs` uses the judge's `elaboration_json` in place of its own copy. `note_shown` in `crates/boom/src/cli.rs` keeps its words and takes its JSON from `Shown::json`. A new `crates/boom/src/tests/judge_notes.rs`, listed in `tests/mod.rs`, proves judge "An open note as JSON" and "An answered note as JSON", the first holding the judge's note equal to the note that `boom show status-read-from-events --json` gives. `devenv shell -- moon run boom:test-files -- tests::judge_notes::` and `devenv shell -- moon run boom:test-files -- tests::notes::` pass
 
 ## 2. A page's notes
 

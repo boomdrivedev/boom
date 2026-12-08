@@ -28,6 +28,7 @@ pub mod html;
 pub mod judge;
 pub mod ledger;
 pub mod narrative;
+pub mod notes;
 pub mod page;
 pub mod repository;
 pub mod round;

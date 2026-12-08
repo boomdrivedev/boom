@@ -12,6 +12,7 @@ use crate::claim::Origin;
 use crate::db::Db;
 use crate::entry::{Act, Actor, Entry, Selected};
 use crate::judge::{Note, State};
+use crate::notes::{elaboration_json, selected_json};
 use crate::tables;
 use crate::Failure;
 
@@ -63,28 +64,11 @@ impl SentNote {
             "claim": self.claim,
             "version": self.version,
             "paragraph": self.paragraph,
-            "selected": self.selected.as_ref().map(|selected| json!({
-                "words": selected.words,
-                "before": selected.before,
-                "after": selected.after,
-            })),
+            "selected": selected_json(self.selected.as_ref()),
             "words": self.words,
             "person": self.person,
             "elaboration": self.elaboration.as_ref().map(elaboration_json),
         })
-    }
-}
-
-/// An elaboration as JSON: its `repository`, its `name` and its
-/// `reference` as a person writes it.
-fn elaboration_json(origin: &Origin) -> Value {
-    match origin {
-        Origin::Elaboration { repository, name } => json!({
-            "repository": repository,
-            "name": name,
-            "reference": origin.words(),
-        }),
-        other => json!({ "reference": other.words() }),
     }
 }
 

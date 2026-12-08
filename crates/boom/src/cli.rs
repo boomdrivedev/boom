@@ -19,6 +19,7 @@ use crate::db::Db;
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
+use crate::notes::{elaboration_json, selected_json, Shown};
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
 use crate::{batch, context, repository, settings, Failure};
@@ -3184,18 +3185,6 @@ fn selected_line(selected: &crate::entry::Selected) -> String {
     )
 }
 
-/// A note's selected words as JSON: `words`, `before` and `after`, or
-/// null where it holds none.
-fn selected_json(selected: Option<&crate::entry::Selected>) -> Value {
-    selected.map_or(Value::Null, |selected| {
-        json!({
-            "words": selected.words,
-            "before": selected.before,
-            "after": selected.after,
-        })
-    })
-}
-
 /// The edges of a version as `boom propose` names them, one line each.
 fn edges_words(source: &[String], changes: &[String], origin: &[Origin]) -> String {
     let mut words = String::new();
@@ -4920,11 +4909,10 @@ fn notes_shown(state: &State, name: &str, versions: &[&str]) -> (Value, String) 
 /// One note as `boom show` and `boom query --elaboration` give it: its
 /// claim, its version, its paragraph, its selected words, its person, its
 /// words and its elaboration, and `open` or the version that answers it
-/// with its answer.
+/// with its answer, its JSON in the judge's one form of a note.
 fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
+    let shown = Shown::of(state, note);
     let name = &note.claim;
-    let answer = state.answer_of(note);
-    let elaboration = state.elaboration_of(note);
     let mut words = format!(
         "note {} on paragraph {} of {name}@{}, by {}: {}\n",
         note.name, note.paragraph, note.version, note.person, note.words
@@ -4932,48 +4920,17 @@ fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     if let Some(selected) = &note.selected {
         words.push_str(&selected_line(selected));
     }
-    if let Some(elaboration) = elaboration {
+    if let Some(elaboration) = &shown.elaboration {
         words.push_str(&format!("  elaboration: {}\n", elaboration.words()));
     }
-    match answer {
-        Some((by, answer)) => words.push_str(&format!(
-            "  answered by {name}@{}: {answer}\n",
-            by.proposal.version
+    match &shown.answer {
+        Some(answer) => words.push_str(&format!(
+            "  answered by {name}@{}: {}\n",
+            answer.version, answer.words
         )),
         None => words.push_str("  open\n"),
     }
-    let json = json!({
-        "note": note.name,
-        "claim": name,
-        "version": note.version,
-        "paragraph": note.paragraph,
-        "fingerprint": note.fingerprint,
-        "selected": selected_json(note.selected.as_ref()),
-        "person": note.person,
-        "words": note.words,
-        "at": note.at,
-        "entry": note.noted_in,
-        "elaboration": elaboration.map(elaboration_json),
-        "status": if answer.is_some() { "answered" } else { "open" },
-        "answer": answer.map(|(by, answer)| json!({
-            "version": by.proposal.version,
-            "words": answer,
-        })),
-    });
-    (json, words)
-}
-
-/// A note's elaboration as JSON: its `repository`, its `name` and its
-/// `reference`.
-fn elaboration_json(origin: &Origin) -> Value {
-    match origin {
-        Origin::Elaboration { repository, name } => json!({
-            "repository": repository,
-            "name": name,
-            "reference": origin.words(),
-        }),
-        other => origin_json(other),
-    }
+    (shown.json(), words)
 }
 
 /// What the entry that proposed a version says of where it came from

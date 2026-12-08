@@ -15,7 +15,7 @@
 // The judge's modules, which build as WebAssembly too, at their paths in
 // boom.
 pub use boom_judge::{
-    binds, claim, context, entry, events, judge, narrative, round, sends, tree, view,
+    binds, claim, context, entry, events, judge, narrative, notes, round, sends, tree, view,
 };
 pub(crate) use boom_judge::{grouped, hex};
 pub use boom_judge::{sha256_hex, Failure};
