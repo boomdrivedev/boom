@@ -16,15 +16,18 @@ event's entry in a definition named for its event, `proposed_entry` for
 `v1.Proposed`, and `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
-of its events closed, and `pages`, the page of each version of a
-narrative that its tables hold, which boom's tests replay.
+of its events closed, `pages`, the page of each version of a
+narrative that its tables hold, `unsent`, the notes of its person not
+yet sent, and `sends`, its sends, which boom's tests replay.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
 from the store's tables the batches that wait on a person, and each
 batch that a person's accept or reject closed, the oldest first, with
 its act, the act's number, the person, the act's time and the reason of
-a reject. It gives a version of any claim as its page: its statement
+a reject, a person's notes not yet sent, in the order written, and each
+send after a position, with the log's last entry. It gives a version of
+any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a
 narrative, after each paragraph the included claims that it names
@@ -32,11 +35,13 @@ first, each with its version, its kind, its statement and its status.
 It builds for the
 machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
-table's rows, the batches that wait, and the closed batches and the
-page of a claim's version beside them as JSON text, and reads the tables through
+table's rows, the batches that wait, the closed batches, the notes not
+yet sent, the sends and the page of a claim's version beside them as
+JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
-`waiting`, its `closed` and its `pages`: boom's own suite the
+`waiting`, its `closed`, its `pages`, its `unsent` and its `sends`:
+boom's own suite the
 machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
@@ -182,6 +187,17 @@ a send back that names a note, and a drop, need no `--reason`. Rule set
 Send back and Drop under each batch of "Waiting on you", and on the page
 of a proposed narrative that heads one, signed with the key of Boom's
 settings, or the command of each where the settings name no key.
+A person sends every note not yet sent on versions that no round waits
+on in one act, with Send in the bar of `boom page`, which counts those
+notes, or with `boom send`: an entry with the person's name and no key,
+which changes no claim
+(`the-person-sends-the-notes-written-outside-a-round-in-one-act`). The
+judge counts a send only of the person's own notes that are open, not
+yet sent by a send or a send back, and on a version that is not
+proposed; rule set 6 lets a person send. `boom sends --after <entry>`
+gives each send after a reader's position with the log's last entry,
+which the reader saves as its own position, and writes nothing
+(`a-reader-keeps-its-own-position`). No tool of `boom mcp` sends.
 `boom wait <name>@<version>` and `boom wait --origin <origin>` read the
 log until the round on that version, or on each version of that origin,
 ends, which the judge crate computes from the store's tables, and give
