@@ -5503,6 +5503,12 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 }) = &parsed
                 {
                     format!(" {}@{}", change.record(), change.version)
+                } else if let Ok(Entry {
+                    act: Act::Sent { notes },
+                    ..
+                }) = &parsed
+                {
+                    format!(" {}", judge::notes_words(notes.len()))
                 } else if !targets.is_empty() {
                     format!(" {}", targets.join(", "))
                 } else if !links.is_empty() {

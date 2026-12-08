@@ -898,6 +898,16 @@ fn check_form(act: &Act) -> Result<(), String> {
             }
             Ok(())
         }
+        Act::Sent { notes } => {
+            for note in notes {
+                if claim::edge(&format!("a@{note}")).is_err() {
+                    return Err(format!(
+                        "a send names each note by its name, 12 hexadecimal characters: {note} is not"
+                    ));
+                }
+            }
+            Ok(())
+        }
         Act::Approved {
             plan,
             links,
@@ -1095,6 +1105,7 @@ fn check_person(
             return Err("a note is signed by the person's key".to_owned());
         }
         Act::Withdrawn { .. } => Some("a withdrawal"),
+        Act::Sent { .. } => Some("a send"),
         Act::Other { .. } => Some("another tool's entry"),
         _ => None,
     };
@@ -1203,6 +1214,7 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
             )
         }
         Act::Noted { .. } => return Err("only a person writes a note".to_owned()),
+        Act::Sent { .. } => return Err("only a person sends notes".to_owned()),
         Act::Approved { .. } => {
             return Err(
                 "only a person approves a plan: a person's act needs their signature".to_owned(),
@@ -1304,6 +1316,10 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             };
             check_note(state, &meant, words, person, entry.rules)
         }
+        Act::Sent { .. } => Err(format!(
+            "a send comes with rule set 6: this one is of rule set {}",
+            entry.rules
+        )),
         // Boom judges another tool's entry by its form, its actor and its
         // links alone, checked before.
         Act::Other { .. } => Ok(Verdict::Counts),
@@ -1562,6 +1578,15 @@ pub fn paragraphs_words(count: usize) -> String {
         "1 paragraph".to_owned()
     } else {
         format!("{count} paragraphs")
+    }
+}
+
+/// `n notes`, or `1 note`.
+pub fn notes_words(count: usize) -> String {
+    if count == 1 {
+        "1 note".to_owned()
+    } else {
+        format!("{count} notes")
     }
 }
 
@@ -2576,6 +2601,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 },
             );
         }
+        Act::Sent { .. } => {}
     }
 }
 

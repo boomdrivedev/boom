@@ -174,6 +174,9 @@ impl Scope {
                 Act::Noted { name, .. } => {
                     scope.names.insert(name.clone());
                 }
+                Act::Sent { notes } => {
+                    scope.notes.extend(notes.iter().cloned());
+                }
                 Act::Repository { .. } => {}
             }
         }
@@ -370,7 +373,7 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
 fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<(), Failure> {
     match &entry.act {
         // Their rows are written with the entry's act (write_act).
-        Act::Other { .. } | Act::Approved { .. } | Act::Recorded { .. } => {}
+        Act::Other { .. } | Act::Approved { .. } | Act::Recorded { .. } | Act::Sent { .. } => {}
         Act::Registered { person, .. } => write_person(writes, &state.persons[person]),
         Act::Proposed { claim, .. } => {
             write_claim(writes, holding(state, &claim.name, &claim.version));
