@@ -198,12 +198,13 @@ claims that hold.
   person, the act's time and the reason of a reject. It groups the
   versions that one act decided as it groups the versions that wait, so
   a batch closes in the shape in which it waited. An author's
-  withdrawal and a newer draft close no batch. It gives a narrative's
-  version as its page: each paragraph of the body with its number, its
-  kind, its fingerprint and its HTML, and after each paragraph the
-  claims that the version includes and that the paragraph names first,
-  each with the version that the narrative includes, its kind, its
-  statement and its status. The claims that no paragraph names come
+  withdrawal and a newer draft close no batch. It gives a version of
+  any claim as its page: the statement as paragraph 0, then each
+  paragraph of the body, each with its number, its kind, its
+  fingerprint, its words and its HTML. On a narrative's page, the claims
+  that the version includes come after the paragraph that names them
+  first, each with the version that the narrative includes, its kind,
+  its statement and its status. The claims that no paragraph names come
   after the last paragraph. The HTML of a paragraph gives the body's
   raw HTML as text, and each image that the version names at the
   address that the host gives. It takes no SQLite, no
@@ -211,8 +212,8 @@ claims that hold.
   and as a WebAssembly module for a JavaScript host, from the same
   source. The module gives the store's tables, the statements that
   change them for each event, the rows of a table, the batches that
-  wait, and the closed batches and a narrative's page beside them, as
-  JSON text, and reads the tables through a function that its host
+  wait, and the closed batches and the page of a claim's version beside
+  them, as JSON text, and reads the tables through a function that its host
   gives, so a page or a cloud object makes boom's tables and shows what
   waits, what a person closed and a narrative with boom's own judge.
   boom's flake gives the module as the package `boom-judge-wasm`, built
@@ -339,9 +340,7 @@ claims that hold.
   <name> "<title>" --body <file>` proposes a narrative: a title of one
   line and a body of Markdown text, which boom keeps by its
   fingerprint. `--includes <name>` names a claim that the narrative
-  includes, and stores the version that it meant. boom numbers the
-  paragraphs of the body from 1, and `boom show <name>@<version> --json`
-  gives each paragraph with its fingerprint. A person accepts a
+  includes, and stores the version that it meant. A person accepts a
   narrative with the key, as each claim, and one `boom accept` can take
   a narrative with the claims that it includes. A narrative binds one
   level: the whole system, one repository or one context. It names no
@@ -356,17 +355,32 @@ claims that hold.
   signature covers it. The file on the disk does not change. A body that
   names `blob:sha256-<hex>` names an image that this machine keeps. Rule
   set 3 lets only a narrative's version name images.
+- **Each version has numbered paragraphs.** The statement of a version
+  is its paragraph 0. boom numbers the paragraphs of the body from 1.
+  `boom show <name>@<version> --paragraphs` gives one line for each
+  paragraph: its number, its kind and its words. With `--json`, `boom
+  show <name>@<version>` gives each paragraph with its fingerprint too.
+- **A person writes a note on any claim.** A note is on one paragraph
+  of a version of any claim: its statement, paragraph 0, or a paragraph
+  of its body. A person writes it with `boom note <name>@<version>
+  --paragraph <n> "<words>"`, or in the form of a page. A note is an act
+  of the person's, signed by their key: the one `--key` names, else the
+  key of Boom's settings. `--selected "<words>"` gives the words of the
+  paragraph that the note is about. boom keeps them with a few words
+  before and after them, so a reader finds them again. boom refuses
+  words that the paragraph does not hold, or holds more than one time.
 - **A person reads a narrative on a page and writes notes on it.**
   `boom page <name>` serves the page of the narrative on `127.0.0.1` and
-  opens it in the browser. The page gives each paragraph with its
-  number, each included claim after the first paragraph that names it,
-  and each note at its paragraph. It draws the paragraphs and the place
-  of each included claim from the page that boom's judge gives. A person writes a note on a paragraph
-  in the page, or with `boom note <name>@<version> --paragraph <n>
-  "<words>"`. A note is an act of the person's, signed by their key: the
-  one `--key` names, else the key of Boom's settings. The page signs the
-  note of its form with the key of Boom's settings, and gives no form
-  where they name none of the person's. boom computes the page
+  opens it in the browser. The page gives the title and each paragraph
+  with its number, each included claim after the first paragraph that
+  names it, and each note at its paragraph, with its selected words
+  marked. It draws the paragraphs and the place of each included claim
+  from the page that boom's judge gives. The title and each paragraph
+  have a form for a note, with a field for the selected words. The page
+  of a claim gives its statement and each paragraph of its body with
+  the same form. The page signs the note of its form with the key of
+  Boom's settings, and gives no form where they name none of the
+  person's. boom computes the page
   from the log for each request, and no file holds it. The page loads
   nothing from another host. A `mermaid` code block in a body shows as a
   picture, drawn by Mermaid's script, which boom holds in its binary and
@@ -385,15 +399,17 @@ claims that hold.
   of the page starts with a token that only the line that boom prints
   holds.
 - **A new version answers each open note.** A note stays open until a
-  later version of its narrative answers it, with `--answers
-  <note>=<words>`. boom refuses a new version that leaves a note open,
-  and names each one. `boom show <name>` gives each note with its
-  paragraph, its words, its elaboration, and `open` or its answer.
+  later version of its claim answers it, with `--answers
+  <note>=<words>`. This holds for a version of any claim, from `boom
+  propose` or `boom supersede`. boom refuses a new version that leaves a
+  note open, and names each one. `boom show <name>` gives each note with
+  its claim, its paragraph, its selected words, its words, its
+  elaboration, and `open` or its answer.
 - **A note reaches the elaboration that made its version.** A note's
   elaboration is the one that the version it is on names as its origin.
   `boom query --elaboration <repository>/<name>` gives the open notes of
-  that elaboration's versions, each with its narrative, for the round
-  that answers them. A note on a version of no elaboration gives none.
+  that elaboration's versions, each with its claim, for the round that
+  answers them. A note on a version of no elaboration gives none.
 - **boom computes the design book.** An outline is a claim that holds
   the order of a view: `boom propose outline <name> "<title>" --view
   book --narrative <name> ...` names the narratives of the book in
@@ -513,6 +529,9 @@ boom propose narrative shop-end-to-end "The shop, end to end" --body design.md \
   --repository shop --provenance run-4
 boom page shop-end-to-end
 boom note shop-end-to-end@<version> --paragraph 3 "Say what a refund is."
+boom show money-has-currency@<version> --paragraphs
+boom note money-has-currency@<version> --paragraph 0 --selected "its currency" \
+  "Say which currencies."
 boom reject shop-end-to-end@<version> --send-back
 boom wait --origin elaboration:shop/the-refunds --timeout 9m
 boom query --elaboration shop/the-refunds
@@ -665,7 +684,7 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait, the batches that each accept or reject closed and a narrative's page, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait, the batches that each accept or reject closed and the page of a claim's version, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed and the page of each version of a narrative, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
