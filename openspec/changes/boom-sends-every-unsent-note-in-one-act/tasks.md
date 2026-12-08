@@ -41,7 +41,7 @@ check that its task names, run as written. Each check runs in the shell,
 
 ## 6. No tool sends
 
-- [ ] 6.1 `crates/boom/src/mcp.rs`: `ABSENT` names `send` and `sends`, each with the words of design decision 8, and the instructions say that only a person sends their notes, with Send on the page or with `boom send`. `crates/boom/src/tests/mcp.rs` proves agent-tools "A send asked of the server" and "The instructions name the send", and `each_command_served_or_absent` passes. `devenv shell -- moon run boom:test-files -- mcp::` passes
+- [x] 6.1 `crates/boom/src/mcp.rs`: `ABSENT` names `send` and `sends`, each with the words of design decision 8, and the instructions say that only a person sends their notes, with Send on the page or with `boom send`. `crates/boom/src/tests/mcp.rs` proves agent-tools "A send asked of the server" and "The instructions name the send", and `each_command_served_or_absent` passes. `devenv shell -- moon run boom:test-files -- mcp::` passes
 - [ ] 6.2 `plugins/claude-code/skills/using-boom/SKILL.md` names Send and `boom send` among the acts that are a person's, says that an agent never sends a person's notes, and says that the tool that runs the work reads the sends with `boom sends` after its own position. `devenv shell -- moon run claude-code:typecheck` passes
 
 ## 7. The examples

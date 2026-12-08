@@ -115,6 +115,14 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "a note is the act of a person, on the page or with boom note in their own terminal; only a person writes a note",
     ),
     (
+        "send",
+        "a send is the act of a person, though no key signs it, once they finish reading; only a person sends their notes, with Send on the page or with boom send",
+    ),
+    (
+        "sends",
+        "the tool that runs the work reads the sends after its own position with boom sends, and an agent keeps no position",
+    ),
+    (
         "page",
         "it serves a page until it is stopped, which no call of a tool can do; a person opens it with boom page",
     ),
@@ -156,7 +164,9 @@ boom accept <name>@<version> --key <key>, or boom reject \
 on a paragraph of a version of any claim, its statement or a paragraph of \
 its body, on the page that boom page serves or with boom note; a new \
 version of the claim answers each open note, with propose and its \
-answers.";
+answers. Only a person sends their notes, in one act once they finish \
+reading, with Send on the page that boom page serves or with boom \
+send.";
 
 /// The tools that only read, as flume marks `status`.
 const READ_ONLY: &[&str] = &["show", "log", "lineage", "query", "search"];
