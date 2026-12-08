@@ -277,13 +277,14 @@ impl Claim {
     }
 }
 
-/// A person's note on one paragraph of a version of a narrative.
+/// A person's note on one paragraph of a version of a claim
+/// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     /// Its name: [`crate::narrative::note_name`] of what it names.
     pub name: String,
-    /// The narrative.
-    pub narrative: String,
+    /// The claim whose version it is on.
+    pub claim: String,
     /// The version it is on.
     pub version: String,
     /// The paragraph's number.
@@ -298,6 +299,9 @@ pub struct Note {
     pub at: u64,
     /// The entry that holds it.
     pub noted_in: u64,
+    /// The words selected in the paragraph; none where the note is on the
+    /// whole paragraph.
+    pub selected: Option<crate::entry::Selected>,
 }
 
 /// A counted entry, as a link finds it by its act hash: a link names
@@ -394,12 +398,12 @@ pub struct State {
     pub first_owner: Option<String>,
     /// The repositories the store registers, by name.
     pub repositories: BTreeMap<String, Repository>,
-    /// The notes on the narratives, by name.
+    /// The notes on the claims' versions, by name.
     pub notes: BTreeMap<String, Note>,
-    /// The fingerprints of the paragraphs of each body of a narrative, by
-    /// the fingerprint of the body: what the store read from its blobs,
-    /// for the judge to check a note against.
-    pub paragraphs: BTreeMap<String, Vec<String>>,
+    /// The fingerprint and the words of each paragraph of each body of a
+    /// claim, by the fingerprint of the body: what the store read from
+    /// its blobs, for the judge to check a note against.
+    pub paragraphs: BTreeMap<String, Vec<crate::narrative::Held>>,
     /// The counted entries, by their act hash: the first counted entry
     /// of each act hash.
     pub acts: BTreeMap<String, Acted>,
@@ -421,18 +425,19 @@ pub struct State {
 }
 
 impl State {
-    /// The notes on the narrative `name`, in the order written.
+    /// The notes on the versions of the claim `name`, in the order
+    /// written.
     pub fn notes_of(&self, name: &str) -> Vec<&Note> {
         let mut notes: Vec<&Note> = self
             .notes
             .values()
-            .filter(|note| note.narrative == name)
+            .filter(|note| note.claim == name)
             .collect();
         notes.sort_by_key(|note| note.noted_in);
         notes
     }
 
-    /// The version of its narrative that answers `note`, with the answer:
+    /// The version of its claim that answers `note`, with the answer:
     /// the first, in the order proposed, that a person did not reject and
     /// its author did not withdraw. None where the note is open.
     pub fn answer_of(&self, note: &Note) -> Option<(&Version, &str)> {
@@ -442,14 +447,14 @@ impl State {
     /// The version that answers `note` as [`State::answer_of`] gives it,
     /// where each version of `rejected` counts as rejected too.
     pub fn answer_besides(&self, note: &Note, rejected: &[Named]) -> Option<(&Version, &str)> {
-        let claim = self.named(&note.narrative).into_iter().next()?;
+        let claim = self.holding(&note.claim, &note.version)?;
         claim
             .versions
             .iter()
             .filter(|version| !matches!(version.status, Status::Rejected | Status::Withdrawn))
             .filter(|version| {
                 !rejected.iter().any(|named| {
-                    named.name == note.narrative && named.version == version.proposal.version
+                    named.name == note.claim && named.version == version.proposal.version
                 })
             })
             .find_map(|version| {
@@ -465,14 +470,13 @@ impl State {
     /// The elaboration that the version `note` is on came from, which
     /// that version's origin names; None where it names none.
     pub fn elaboration_of(&self, note: &Note) -> Option<&crate::claim::Origin> {
-        self.named(&note.narrative)
-            .into_iter()
-            .flat_map(|claim| &claim.versions)
-            .find(|version| version.proposal.version == note.version)
+        self.holding(&note.claim, &note.version)
+            .and_then(|claim| claim.version(&note.version))
             .and_then(|version| version.proposal.elaboration())
     }
 
-    /// The notes on the narrative `name` that no version answers.
+    /// The notes on the versions of the claim `name` that no version
+    /// answers.
     pub fn open_notes(&self, name: &str) -> Vec<&Note> {
         self.notes_of(name)
             .into_iter()
@@ -489,7 +493,7 @@ impl State {
         let mut notes: Vec<&Note> = self
             .notes
             .values()
-            .filter(|note| rejected.iter().any(|named| named.name == note.narrative))
+            .filter(|note| rejected.iter().any(|named| named.name == note.claim))
             .filter(|note| self.answer_besides(note, rejected).is_none())
             .collect();
         notes.sort_by_key(|note| note.noted_in);
@@ -1465,9 +1469,10 @@ fn check_note(
             paragraphs_words(paragraphs.len())
         ));
     };
-    if held != fingerprint {
+    if held.fingerprint != fingerprint {
         return Err(format!(
-            "paragraph {paragraph} of {name}@{version} has the fingerprint {held}, not {fingerprint}"
+            "paragraph {paragraph} of {name}@{version} has the fingerprint {}, not {fingerprint}",
+            held.fingerprint
         ));
     }
     let note = crate::narrative::note_name(name, version, paragraph, words, person, None);
@@ -1796,10 +1801,10 @@ fn check_answers(state: &State, proposal: &Proposal) -> Result<(), String> {
                 answer.note, answer.note
             ));
         };
-        if &note.narrative != name {
+        if &note.claim != name {
             return Err(format!(
                 "--answers {}: the note {} is on the narrative {}, not on {name}",
-                answer.note, answer.note, note.narrative
+                answer.note, answer.note, note.claim
             ));
         }
         if let Some((version, _)) = state.answer_of(note) {
@@ -2041,16 +2046,16 @@ fn check_sent_back(state: &State, versions: &[Named], notes: &[String]) -> Resul
                 "a send back names the notes that the log holds: it holds no note {name}"
             ));
         };
-        if !versions.iter().any(|named| named.name == note.narrative) {
+        if !versions.iter().any(|named| named.name == note.claim) {
             return Err(format!(
                 "a send back names the notes of the claims that it rejects: {name} is on {}@{}, which it does not reject",
-                note.narrative, note.version
+                note.claim, note.version
             ));
         }
         if let Some((answer, _)) = state.answer_besides(note, versions) {
             return Err(format!(
                 "a send back names the notes that its reject leaves open: {name} is answered by {}@{}",
-                note.narrative, answer.proposal.version
+                note.claim, answer.proposal.version
             ));
         }
     }
@@ -2445,15 +2450,23 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             paragraph,
             fingerprint,
             words,
-            ..
+            selected,
         } => {
             let person = actor.unwrap_or_default();
-            let note = crate::narrative::note_name(name, version, *paragraph, words, &person, None);
+            let note = crate::narrative::note_name(
+                name,
+                version,
+                *paragraph,
+                words,
+                &person,
+                selected.as_ref(),
+            );
             state.notes.insert(
                 note.clone(),
                 Note {
                     name: note,
-                    narrative: name.clone(),
+                    claim: name.clone(),
+                    selected: selected.clone(),
                     version: version.clone(),
                     paragraph: *paragraph,
                     fingerprint: fingerprint.clone(),

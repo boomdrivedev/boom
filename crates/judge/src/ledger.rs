@@ -104,7 +104,7 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .index("bindings_context", &["context"]),
         Table::new("notes")
             .column(text("name").primary_key())
-            .column(text("narrative"))
+            .column(text("claim"))
             .column(text("version"))
             .column(int("paragraph"))
             .column(text("fingerprint"))
@@ -112,7 +112,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("person"))
             .column(int("at"))
             .column(int("noted_in"))
-            .index("notes_narrative", &["narrative"]),
+            .column(text("selected").nullable())
+            .column(text("before").nullable())
+            .column(text("after").nullable())
+            .index("notes_claim", &["claim"]),
         Table::new("acts")
             .column(int("seq").primary_key())
             .column(text("act_hash"))

@@ -421,6 +421,27 @@ pub fn note_name(
     crate::sha256_hex(content.as_bytes())[..12].to_owned()
 }
 
+/// What the judge holds of a paragraph of a body, to check a note on it:
+/// its fingerprint and its words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    /// The first 12 hexadecimal characters of the SHA-256 of its bytes.
+    pub fingerprint: String,
+    /// Its words, as [`Paragraph::words`] gives them.
+    pub words: String,
+}
+
+/// The fingerprint and the words of each paragraph of `body`, in order.
+pub fn held(body: &str) -> Vec<Held> {
+    paragraphs(body)
+        .into_iter()
+        .map(|paragraph| Held {
+            words: paragraph.words(),
+            fingerprint: paragraph.fingerprint,
+        })
+        .collect()
+}
+
 /// The fingerprints of the paragraphs of `body`, in order.
 pub fn fingerprints(body: &str) -> Vec<String> {
     paragraphs(body)

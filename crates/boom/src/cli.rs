@@ -1081,7 +1081,7 @@ fn round_act_words(act: &crate::round::RoundAct) -> String {
     for note in &act.notes {
         words.push_str(&format!(
             "  note {} on {}@{}, paragraph {}: {}\n",
-            note.name, note.narrative, note.version, note.paragraph, note.words
+            note.name, note.claim, note.version, note.paragraph, note.words
         ));
     }
     words
@@ -3767,7 +3767,7 @@ pub fn reject_versions(
 pub fn note_words(note: &judge::Note) -> String {
     format!(
         "{} {}@{} paragraph {}: {}",
-        note.name, note.narrative, note.version, note.paragraph, note.words
+        note.name, note.claim, note.version, note.paragraph, note.words
     )
 }
 
@@ -3776,7 +3776,7 @@ pub fn note_words(note: &judge::Note) -> String {
 pub fn note_json(note: &judge::Note) -> Value {
     json!({
         "note": note.name,
-        "claim": note.narrative,
+        "claim": note.claim,
         "version": note.version,
         "paragraph": note.paragraph,
         "words": note.words,
@@ -4659,7 +4659,7 @@ fn notes_shown(state: &State, name: &str, version: Option<&str>) -> (Value, Stri
 /// elaboration, and `open` or the version that answers it with its
 /// answer.
 fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
-    let name = &note.narrative;
+    let name = &note.claim;
     let answer = state.answer_of(note);
     let elaboration = state.elaboration_of(note);
     let mut words = format!(

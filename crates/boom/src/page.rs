@@ -196,6 +196,7 @@ pub fn write_note(
     let Some(fingerprint) = usize::try_from(paragraph - 1)
         .ok()
         .and_then(|at| paragraphs.get(at))
+        .map(|held| &held.fingerprint)
     else {
         return Err(Failure::refused(format!(
             "{name}@{version} has {}: it has no paragraph {paragraph}",
