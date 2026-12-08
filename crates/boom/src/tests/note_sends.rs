@@ -555,3 +555,61 @@ fn a_sends_event() {
     assert_eq!(log.last().unwrap()["act"], "sent");
     assert_eq!(log.last().unwrap()["counted"], true);
 }
+
+// boom send refuses a person it cannot name
+
+/// One case for each refusal of `boom send`'s input, each answer compared
+/// whole (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_boom_sends_input() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let v1 = place.proposed(STATUS, RECORD);
+    place.accepted(STATUS, &v1, &ada);
+    for (person, key) in [("ada", &ada), ("bo", &bo)] {
+        place.json(&[
+            "note",
+            &format!("{STATUS}@{v1}"),
+            "--paragraph",
+            "0",
+            WHICH,
+            "--person",
+            person,
+            "--key",
+            key,
+        ]);
+    }
+    let cases: Vec<(&str, Vec<&str>, String)> = vec![
+        (
+            "a person not registered",
+            vec!["--person", "cy"],
+            "boom: refused: cy is not registered in this store: --person names a person it registers\n".to_owned(),
+        ),
+        (
+            "two persons and no --person",
+            vec![],
+            "boom: refused: the store registers 2 persons: --person names the person who sends\n".to_owned(),
+        ),
+        (
+            "a key given",
+            vec!["--person", "bo", "--key", &bo],
+            "boom: refused: error: unexpected argument '--key' found\n\nUsage: boom send --person <NAME>\n\nFor more information, try '--help'.\n".to_owned(),
+        ),
+    ];
+    let before = place.log();
+    let mut failures = Vec::new();
+    for (what, args, says) in cases {
+        let mut args = args;
+        args.insert(0, "send");
+        let outcome = place.run(&args);
+        if outcome.code != 2 || outcome.stderr != says {
+            failures.push(format!(
+                "{what}: exit {} saying {:?}, not exit 2 saying {says:?}",
+                outcome.code, outcome.stderr
+            ));
+        }
+    }
+    assert_eq!(place.log(), before);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
