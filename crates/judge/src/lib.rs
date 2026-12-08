@@ -28,6 +28,7 @@ pub mod ledger;
 pub mod narrative;
 pub mod page;
 pub mod repository;
+pub mod round;
 pub mod sign;
 pub mod tables;
 pub mod tree;

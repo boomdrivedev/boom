@@ -456,7 +456,7 @@ fn three_rejected_together() {
     let before = place.keys.signatures();
     let log = place.log().len();
     let answer = place.json(&args);
-    assert_eq!(answer["format"], "boom-reject/3");
+    assert_eq!(answer["format"], "boom-reject/4");
     assert_eq!(listed(&answer, "rejected"), three.to_vec());
     assert_eq!(answer["by"], "ada");
     assert_eq!(

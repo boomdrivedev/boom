@@ -11,7 +11,7 @@ nothing, so an agent or another tool can call boom and read its answer
 
 ### Requirement: The commands
 
-Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `terms check`, `note`, `withdraw`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each command SHALL be a thin command line over the library's engine.
+Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `terms check`, `note`, `withdraw`, `wait`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each command SHALL be a thin command line over the library's engine.
 
 #### Scenario: The version
 
@@ -73,9 +73,14 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 - **WHEN** `boom import ledger <file> --store <folder> --json` runs on a drive whose store holds no event
 - **THEN** standard output is one JSON object whose `format` is `boom-import-ledger/1`, and boom exits 0
 
+#### Scenario: A wait answered as JSON
+
+- **WHEN** `boom wait <name>@<version> --store <path> --json` runs for a version that a person accepted
+- **THEN** standard output is one JSON object whose `format` is `boom-wait/1`, with `ended` `accepted`, and boom exits 0
+
 ### Requirement: Exit codes
 
-Each command SHALL exit 0 when it did what the caller asked. It SHALL exit 2 when it refuses. Examples are the accept of an agent, a name that a claim has, an amendment whose base is no longer accepted, an unknown name, and arguments that boom cannot read. It SHALL exit 3 when it cannot run. Examples are no store, an altered store, a blob that boom cannot read, and a signature that the program of the key did not make. On exit 2 and exit 3, boom SHALL write nothing.
+Each command but `boom wait` SHALL exit 0 when it did what the caller asked. It SHALL exit 2 when it refuses. Examples are the accept of an agent, a name that a claim has, an amendment whose base is no longer accepted, an unknown name, and arguments that boom cannot read. It SHALL exit 3 when it cannot run. Examples are no store, an altered store, a blob that boom cannot read, and a signature that the program of the key did not make. On exit 2 and exit 3, boom SHALL write nothing.
 
 #### Scenario: A refusal writes nothing
 
@@ -92,9 +97,14 @@ Each command SHALL exit 0 when it did what the caller asked. It SHALL exit 2 whe
 - **WHEN** `boom propose` runs with a kind that is not `invariant`, `decision`, `assumption`, `term` or `context`
 - **THEN** boom exits 2 and names the kinds that it takes
 
+#### Scenario: boom wait on a send back
+
+- **WHEN** `boom wait <name>@<version>` runs for a version that a person sent back
+- **THEN** boom exits 3, and its answer is the send back, not a run that could not run
+
 ### Requirement: One JSON object with its format
 
-With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major SHALL be 3 for `reject`; 2 for `propose`, `accept`, `show`, `query`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. The object SHALL name its format, `"format": "boom-<command>/<major>"`. The major SHALL be 4 for `reject`; 2 for `propose`, `accept`, `show`, `query`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
 
 #### Scenario: A proposal answered as JSON
 
@@ -110,6 +120,11 @@ With `--json`, a command SHALL print one JSON object on standard output, and eac
 
 - **WHEN** `boom show <name> --json` runs where the drive's store holds no event
 - **THEN** standard output is one JSON object whose `format` is `boom-not-run/1`, with `not_run.reason` that names the store, and boom exits 3
+
+#### Scenario: A reject answered as JSON
+
+- **WHEN** `boom reject <name>@<version> --drop --key <key> --json` runs for a proposed version
+- **THEN** standard output is one JSON object whose `format` is `boom-reject/4`, with `round` `drop`
 
 ### Requirement: No prompts
 

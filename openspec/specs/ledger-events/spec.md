@@ -148,6 +148,16 @@ Each entry's definition SHALL take each signed part that boom writes or has writ
 - **WHEN** boom's tests read the example of each event's file
 - **THEN** the example's `signed` holds to the definition of its event's entry
 
+#### Scenario: A send back of rule set 4
+
+- **WHEN** the signed part of a reject of rule set 4 that says `round` `send_back` and names two notes under `notes` is held to `rejected_entry`
+- **THEN** it holds to it
+
+#### Scenario: A round that is not one
+
+- **WHEN** the signed part of a reject of rule set 4 that says `round` `later` is held to `rejected_entry`
+- **THEN** it fails at `round` by the keyword `enum`
+
 ### Requirement: A signed part that boom refuses for its form fails its definition
 
 Where boom counts an entry for nothing because its signed part breaks its form, a field that the act does not name, a field that it lacks, a field of another type, a `format` that is not `boom-entry/1` or an act that is not its event's, the signed part SHALL fail the definition of its event's entry too.

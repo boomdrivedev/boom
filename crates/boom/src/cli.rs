@@ -52,6 +52,8 @@ pub struct Env {
     pub store_wait: store::Wait,
     /// The clock.
     pub clock: Clock,
+    /// How long `boom wait` sleeps between two reads of the store.
+    pub wait_poll: std::time::Duration,
 }
 
 /// The clock an entry's `at` is read from.
@@ -92,9 +94,14 @@ impl Env {
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
             clock: Clock::System,
+            wait_poll: WAIT_POLL,
         }
     }
 }
+
+/// How long `boom wait` sleeps between two reads of the store, where no
+/// test sets it.
+pub const WAIT_POLL: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// What a command did: its exit code and what it printed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -361,17 +368,46 @@ enum Command {
     },
     /// Reject one or more versions, with one reason, as a person, in one
     /// entry that their security key signs one time: every version, or
-    /// none.
+    /// none. `--send-back` ends the round with the notes the reject leaves
+    /// open, `--drop` ends it with none.
     Reject {
         /// The versions, each `<name>@<version>`.
         #[arg(value_name = "TARGET", required = true)]
         targets: Vec<String>,
-        /// Why they are rejected.
+        /// Why they are rejected; a send back that names a note, and a
+        /// drop, may give none.
         #[arg(long)]
         reason: Option<String>,
+        /// Send the versions back with each note of their claims that the
+        /// reject leaves open, which the reject names.
+        #[arg(long, conflicts_with = "drop")]
+        send_back: bool,
+        /// Drop the versions: the reject names no note.
+        #[arg(long)]
+        drop: bool,
         /// The rejecting person's security key; by default the key of Boom's settings.
         #[arg(long)]
         key: Option<PathBuf>,
+    },
+    /// Wait until the person's round on a version, or on each version of
+    /// one origin, ends, and give each act that ended it with each note
+    /// that a send back names. Exit 0 on an accept, 3 on a send back, 4 on
+    /// a drop, a reject or a withdrawal, and 5 where --timeout ends first.
+    /// It writes nothing.
+    Wait {
+        /// The version, `<name>@<version>`; where a newer draft supersedes
+        /// it, the newest draft of its line.
+        #[arg(value_name = "TARGET")]
+        target: Option<String>,
+        /// The origin whose versions it waits on, in place of a version:
+        /// `elaboration:<repository>/<name>` or
+        /// `git:<repository>@<commit>:<path>`.
+        #[arg(long, value_name = "ORIGIN")]
+        origin: Option<String>,
+        /// How long it waits: a whole number with `s`, `m` or `h`, as
+        /// `30s`, `9m` or `1h`; by default until the round ends.
+        #[arg(long, value_name = "TIME")]
+        timeout: Option<String>,
     },
     /// Walk the links from an entry: each entry it reaches back through
     /// its links, and each entry whose links reach it, forward.
@@ -791,6 +827,17 @@ where
                     stdout: text,
                     stderr: String::new(),
                 },
+                ErrorKind::ArgumentConflict
+                    if text.contains("--send-back") && text.contains("--drop") =>
+                {
+                    failed(
+                        json,
+                        Failure::Refused(format!(
+                            "a reject drops or sends back, not both: {}",
+                            text.trim_end()
+                        )),
+                    )
+                }
                 _ => failed(json, Failure::Refused(text.trim_end().to_owned())),
             };
         }
@@ -899,6 +946,21 @@ where
     {
         return artifact(cli.json, path, fingerprint);
     }
+    if let Command::Wait {
+        target,
+        origin,
+        timeout,
+    } = &cli.command
+    {
+        return wait(
+            cli.json,
+            path,
+            target.as_deref(),
+            origin.as_deref(),
+            timeout.as_deref(),
+            env,
+        );
+    }
     let answer = execute(cli.command, path, keys, env);
     match answer {
         Ok(answer) if cli.json => Outcome {
@@ -914,6 +976,261 @@ where
             stdout: answer.words,
         },
         Err(failure) => failed(cli.json, failure),
+    }
+}
+
+/// What `boom wait` waits on, read from its arguments: one version, or
+/// the versions of one origin, and the time it waits at most.
+fn wait_input(
+    target: Option<&str>,
+    origin: Option<&str>,
+    timeout: Option<&str>,
+) -> Result<(crate::round::Target, Option<std::time::Duration>), Failure> {
+    use crate::round::Target;
+    let target = match (target, origin) {
+        (Some(_), Some(_)) => {
+            return Err(Failure::refused(
+                "boom wait waits on a version or on --origin, not both",
+            ))
+        }
+        (None, None) => {
+            return Err(Failure::refused(
+                "boom wait names a version, <name>@<version>, or --origin <origin>",
+            ))
+        }
+        (Some(target), None) => {
+            let (name, version) = version_target("wait", target)?;
+            Target::Version(Named {
+                name: name.to_owned(),
+                version: version.to_owned(),
+            })
+        }
+        (None, Some(origin)) => {
+            let parsed = if origin.starts_with(crate::claim::ELABORATION) {
+                Origin::elaboration(origin)
+            } else if origin.starts_with(crate::claim::GIT) {
+                Origin::git(origin)
+            } else {
+                Err(format!(
+                    "boom wait --origin names an elaboration, elaboration:<repository>/<name>, or a file in a commit, git:<repository>@<commit>:<path>: {origin} is neither"
+                ))
+            };
+            Target::Origin(parsed.map_err(Failure::Refused)?)
+        }
+    };
+    let timeout = timeout.map(wait_time).transpose()?;
+    Ok((target, timeout))
+}
+
+/// A time as `--timeout` gives it: a whole number with `s`, `m` or `h`.
+fn wait_time(given: &str) -> Result<std::time::Duration, Failure> {
+    let refused = || {
+        Failure::refused(format!(
+            "a timeout is a whole number with s, m or h, as 30s, 9m or 1h: {given} is not"
+        ))
+    };
+    let unit = given.chars().last().ok_or_else(refused)?;
+    let seconds = match unit {
+        's' => 1,
+        'm' => 60,
+        'h' => 3600,
+        _ => return Err(refused()),
+    };
+    let number = &given[..given.len() - 1];
+    if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit()) {
+        return Err(refused());
+    }
+    let count: u64 = number.parse().map_err(|_| refused())?;
+    count
+        .checked_mul(seconds)
+        .map(std::time::Duration::from_secs)
+        .ok_or_else(refused)
+}
+
+/// The target of a round in words: `<name>@<version>` or the origin's.
+fn round_target_words(target: &crate::round::Target) -> String {
+    match target {
+        crate::round::Target::Version(named) => format!("{}@{}", named.name, named.version),
+        crate::round::Target::Origin(origin) => origin.words(),
+    }
+}
+
+/// An act of a round in words: what it did, who and its entry, then its
+/// reason and each note that it names, each on its line.
+fn round_act_words(act: &crate::round::RoundAct) -> String {
+    let what = match act.act {
+        crate::round::ActWord::SentBack => "sent back",
+        crate::round::ActWord::Superseded => "superseded by a newer draft",
+        other => other.as_str(),
+    };
+    let by = act
+        .person
+        .as_deref()
+        .map(|person| format!(" by {person}"))
+        .unwrap_or_default();
+    let versions = act
+        .versions
+        .iter()
+        .map(|named| format!("{}@{}", named.name, named.version))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut words = format!("{what}{by} in entry {}: {versions}\n", act.entry);
+    if let Some(reason) = &act.reason {
+        words.push_str(&format!("  reason: {reason}\n"));
+    }
+    for note in &act.notes {
+        words.push_str(&format!(
+            "  note {} on {}@{}, paragraph {}: {}\n",
+            note.name, note.narrative, note.version, note.paragraph, note.words
+        ));
+    }
+    words
+}
+
+/// The answer of `boom wait`, `boom-wait/1`, with its exit code: 0, 3
+/// or 4 from the end of the round, or 5 where it waits still.
+fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::Round) -> Outcome {
+    use crate::round::{End, Round, Target};
+    let (version, origin) = match target {
+        Target::Version(_) => (Some(round_target_words(target)), None),
+        Target::Origin(_) => (None, Some(round_target_words(target))),
+    };
+    let target_words = round_target_words(target);
+    let (code, ended, acts, waiting, words) = match round {
+        Round::Ended { ended, acts } => {
+            let code = match ended {
+                End::Accepted => 0,
+                End::SentBack => 3,
+                End::Dropped => 4,
+            };
+            let ended_words = match ended {
+                End::SentBack => "sent back",
+                other => other.as_str(),
+            };
+            let mut words = format!("Boom: the round on {target_words} ended: {ended_words}.\n");
+            for act in acts {
+                words.push_str(&round_act_words(act));
+            }
+            let listed: Vec<Value> = acts
+                .iter()
+                .map(|act| {
+                    json!({
+                        "act": act.act.as_str(),
+                        "entry": act.entry,
+                        "person": act.person,
+                        "at": act.at,
+                        "reason": act.reason,
+                        "versions": act
+                            .versions
+                            .iter()
+                            .map(|named| format!("{}@{}", named.name, named.version))
+                            .collect::<Vec<_>>(),
+                        "notes": act.notes.iter().map(note_json).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            (code, Some(ended.as_str()), listed, Vec::new(), words)
+        }
+        Round::Waits { waiting } => {
+            let waiting: Vec<String> = waiting
+                .iter()
+                .map(|named| format!("{}@{}", named.name, named.version))
+                .collect();
+            let words = if waiting.is_empty() {
+                format!("Boom: the time ended, and no version of {target_words} is proposed yet.\n")
+            } else {
+                format!(
+                    "Boom: the time ended, and the round on {target_words} goes on: {} {}.\n",
+                    waiting.join(", "),
+                    if waiting.len() == 1 { "waits" } else { "wait" }
+                )
+            };
+            (5, None, Vec::new(), waiting, words)
+        }
+    };
+    let object = json!({
+        "format": "boom-wait/1",
+        "version": version,
+        "origin": origin,
+        "ended": ended,
+        "acts": acts,
+        "waiting": waiting,
+    });
+    if json {
+        Outcome {
+            bytes: None,
+            code,
+            stdout: format!("{object}\n"),
+            stderr: words,
+        }
+    } else {
+        Outcome {
+            bytes: None,
+            code,
+            stdout: words,
+            stderr: String::new(),
+        }
+    }
+}
+
+/// `boom wait`: reads the store until the person's round on a version,
+/// or on each version of an origin, ends, and gives what ended it
+/// (boom-wait-returns-when-the-persons-round-ends). It holds the store
+/// only while it reads, and computes the round again only where the log
+/// moved; a read that cannot run, after its first, is tried again at the
+/// next. It writes nothing and starts no `boom host`.
+fn wait(
+    json: bool,
+    path: Result<Location, Failure>,
+    target: Option<&str>,
+    origin: Option<&str>,
+    timeout: Option<&str>,
+    env: &Env,
+) -> Outcome {
+    let (target, timeout) = match wait_input(target, origin, timeout) {
+        Ok(input) => input,
+        Err(failure) => return failed(json, failure),
+    };
+    let path = match path {
+        Ok(path) => path,
+        Err(failure) => return failed(json, failure),
+    };
+    let started = std::time::Instant::now();
+    let mut head: Option<u64> = None;
+    let mut round: Option<crate::round::Round> = None;
+    let mut first = true;
+    loop {
+        let read = Store::open(&path).and_then(|mut store| {
+            store.read(|conn| {
+                let (number, _) = store::head_entry(conn)?;
+                if head == Some(number) {
+                    return Ok((number, None));
+                }
+                Ok((number, Some(crate::round::round(conn, &target)?)))
+            })
+        });
+        match read {
+            Ok((number, computed)) => {
+                head = Some(number);
+                if computed.is_some() {
+                    round = computed;
+                }
+            }
+            Err(Failure::NotRun(_)) if !first => {}
+            Err(failure) => return failed(json, failure),
+        }
+        first = false;
+        if let Some(ended @ crate::round::Round::Ended { .. }) = &round {
+            return wait_answer(json, &target, ended);
+        }
+        let left = timeout.map(|timeout| timeout.saturating_sub(started.elapsed()));
+        if left == Some(std::time::Duration::ZERO) {
+            let waits = round.unwrap_or(crate::round::Round::Waits {
+                waiting: Vec::new(),
+            });
+            return wait_answer(json, &target, &waits);
+        }
+        std::thread::sleep(left.map_or(env.wait_poll, |left| left.min(env.wait_poll)));
     }
 }
 
@@ -1218,6 +1535,7 @@ fn execute(
             )
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
+        Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
         Command::Host => unreachable!("boom host serves before a command answers"),
         Command::Accept {
             targets,
@@ -1242,11 +1560,14 @@ fn execute(
         Command::Reject {
             targets,
             reason,
+            send_back,
+            drop,
             key,
         } => reject(
             &path?,
             &targets,
             reason,
+            Ending::of(send_back, drop),
             person_key(key.as_deref(), env)?.as_ref(),
             keys,
             env,
@@ -1441,8 +1762,23 @@ fn write(
     blobs: &[&[u8]],
     build: impl FnOnce(&State) -> Result<Entry, Failure>,
 ) -> Result<(Written, State), Failure> {
+    write_told(store, scope, signer, blobs, |state| {
+        build(state).map(|entry| (entry, String::new()))
+    })
+}
+
+/// [`write`], where `build` gives with the entry the words that the
+/// signer tells the person once the judge takes the entry and before the
+/// key signs it.
+fn write_told(
+    store: &mut Store,
+    scope: &Scope,
+    signer: Option<&dyn Signer>,
+    blobs: &[&[u8]],
+    build: impl FnOnce(&State) -> Result<(Entry, String), Failure>,
+) -> Result<(Written, State), Failure> {
     let mut state = store.state_for(scope)?;
-    let mut entry = build(&state)?;
+    let (mut entry, told) = build(&state)?;
     if signer.is_some() {
         read_now(store, &mut state, &mut entry)?;
     }
@@ -1458,7 +1794,12 @@ fn write(
     // A body larger than a body holds is refused before a key signs.
     store::bodies_fit(&entry, blobs)?;
     let signature = match signer {
-        Some(signer) => Some(signer.sign(signed.as_bytes())?),
+        Some(signer) => {
+            if !told.is_empty() {
+                signer.tell(&told);
+            }
+            Some(signer.sign(signed.as_bytes())?)
+        }
         None => None,
     };
     match (store.append(&signed, signature.as_deref(), blobs), signer) {
@@ -2874,7 +3215,7 @@ fn accept(
 /// version that names it
 /// (the-accept-of-a-narrative-accepts-the-claims-it-includes). A closed
 /// include or cause refuses it.
-fn accept_takes(
+pub(crate) fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
@@ -2973,7 +3314,7 @@ fn accept_takes(
 /// time once Boom has told the person what it takes. A version this
 /// person accepted already is left out of it. Gives each version as the
 /// answer lists it, and its words.
-fn accept_versions(
+pub(crate) fn accept_versions(
     store: &mut Store,
     versions: &[(String, String)],
     key: &Key,
@@ -3288,12 +3629,48 @@ fn naming(name: &str, version: &str, why: String) -> String {
     }
 }
 
+/// How a reject ends the person's round: a send back, a drop, or
+/// neither (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    /// A reject that says neither, as each before rule set 4.
+    Neither,
+    /// A send back with the notes the reject leaves open.
+    SendBack,
+    /// A drop, with no note.
+    Drop,
+}
+
+impl Ending {
+    /// The ending that `--send-back` and `--drop` give.
+    pub fn of(send_back: bool, drop: bool) -> Ending {
+        match (send_back, drop) {
+            (true, _) => Ending::SendBack,
+            (false, true) => Ending::Drop,
+            (false, false) => Ending::Neither,
+        }
+    }
+}
+
+/// A reject that a person's key signed: the entry that holds it, the
+/// state after it, and the notes of a send back.
+pub struct Rejected {
+    /// The entry appended, or the one it repeats.
+    pub written: Written,
+    /// The state after it, which holds each version it rejects.
+    pub state: State,
+    /// The notes it names, in the order written.
+    pub notes: Vec<judge::Note>,
+}
+
 /// `boom reject`: one or more versions rejected by a person, with one
-/// reason, in one entry that the key signs one time.
+/// reason, in one entry that the key signs one time; a send back names
+/// each note that it leaves open, and a drop none.
 fn reject(
     path: &Location,
     targets: &[String],
     reason: Option<String>,
+    ending: Ending,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -3304,30 +3681,152 @@ fn reject(
             "only a person rejects: boom reject takes the person's --key, or the key in Boom's settings",
         ));
     };
-    let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) else {
+    let reason = reason.filter(|reason| !reason.trim().is_empty());
+    if ending == Ending::Neither && reason.is_none() {
         return Err(Failure::refused("a reject gives its reason, with --reason"));
-    };
+    }
     let mut store = Store::open_to_write(path)?;
     let signer = keys.signer(key)?;
-    let (written, state) = write(
+    let rejected = reject_versions(
         &mut store,
+        signer.as_ref(),
+        key,
+        &versions,
+        ending,
+        reason.unwrap_or_default(),
+        env.clock.now(),
+    )?;
+    Ok(rejected_answer(&versions, ending, &rejected))
+}
+
+/// Rejects `versions` as the person whose key `signer` holds, at `now`,
+/// in one entry that the key signs one time: with `Ending::SendBack`,
+/// naming each note that the reject leaves open, which the person is
+/// told of before the key signs
+/// (a-send-back-names-each-note-that-its-reject-leaves-open). `boom
+/// reject` and the page's Send back and Drop write through it.
+pub fn reject_versions(
+    store: &mut Store,
+    signer: &dyn Signer,
+    key: &Key,
+    versions: &[Named],
+    ending: Ending,
+    reason: String,
+    now: u64,
+) -> Result<Rejected, Failure> {
+    let mut notes: Vec<judge::Note> = Vec::new();
+    let (written, state) = write_told(
+        store,
         &Scope::names(versions.iter().map(|named| named.name.clone())),
-        Some(signer.as_ref()),
+        Some(signer),
         &[],
         |state| {
-            Ok(Entry {
-                at: env.clock.now(),
+            let round = match ending {
+                Ending::Neither => None,
+                Ending::Drop => Some(crate::entry::Round::Drop),
+                Ending::SendBack => {
+                    notes = state.left_open(versions).into_iter().cloned().collect();
+                    Some(crate::entry::Round::SendBack {
+                        notes: notes.iter().map(|note| note.name.clone()).collect(),
+                    })
+                }
+            };
+            let mut told = String::new();
+            if ending == Ending::SendBack {
+                told.push_str(&format!(
+                    "The send back takes {} and {}:\n",
+                    plural(versions.len(), "version", "versions"),
+                    plural(notes.len(), "note", "notes")
+                ));
+                for note in &notes {
+                    told.push_str(&format!("  {}\n", note_words(note)));
+                }
+            }
+            let entry = Entry {
+                at: now,
                 rules: crate::judge::RULES,
                 read: None,
-                actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
+                actor: Actor::Person(person_of(state, signer, key)?),
                 act: Act::Rejected {
-                    versions: versions.clone(),
+                    versions: versions.to_vec(),
                     reason,
+                    round,
                 },
-            })
+            };
+            Ok((entry, told))
         },
     )?;
-    Ok(closed_answer("reject", &versions, &state, written.seq()))
+    Ok(Rejected {
+        written,
+        state,
+        notes,
+    })
+}
+
+/// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`.
+pub fn note_words(note: &judge::Note) -> String {
+    format!(
+        "{} {}@{} paragraph {}: {}",
+        note.name, note.narrative, note.version, note.paragraph, note.words
+    )
+}
+
+/// A note as an answer gives it: `note`, `claim`, `version`, `paragraph`
+/// and `words`.
+pub fn note_json(note: &judge::Note) -> Value {
+    json!({
+        "note": note.name,
+        "claim": note.narrative,
+        "version": note.version,
+        "paragraph": note.paragraph,
+        "words": note.words,
+    })
+}
+
+/// The answer of a reject, `boom-reject/4`: the answer of a reject
+/// before, its reason null where it gives none, with `round` and `notes`.
+fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> Answer {
+    let mut answer = closed_answer("reject", versions, &rejected.state, rejected.written.seq());
+    let round = match ending {
+        Ending::Neither => None,
+        Ending::SendBack => Some("send_back"),
+        Ending::Drop => Some("drop"),
+    };
+    if answer.json["reason"] == json!("") {
+        answer.json["reason"] = Value::Null;
+    }
+    answer.json["round"] = json!(round);
+    answer.json["notes"] = Value::Array(rejected.notes.iter().map(note_json).collect());
+    if ending != Ending::Neither {
+        let by = answer.json["by"].as_str().unwrap_or_default().to_owned();
+        let mut words: String = answer
+            .words
+            .lines()
+            .filter(|line| !line.starts_with("rejected by "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let act = if ending == Ending::SendBack {
+            format!(
+                "sent back by {by} with {}",
+                plural(rejected.notes.len(), "note", "notes")
+            )
+        } else {
+            format!("dropped by {by}")
+        };
+        let reason = answer.json["reason"]
+            .as_str()
+            .map(|reason| format!(": {reason}"))
+            .unwrap_or_default();
+        words.push_str(&format!(
+            "{act}{reason}, by entry {}\n",
+            rejected.written.seq()
+        ));
+        for note in &rejected.notes {
+            words.push_str(&format!("  {}\n", note_words(note)));
+        }
+        answer.words = words;
+    }
+    answer
 }
 
 /// `boom withdraw`: one or more proposed versions withdrawn by their
@@ -3405,7 +3904,7 @@ fn closed_answer(command: &str, versions: &[Named], state: &State, seq: u64) -> 
     let reason = first.reason.clone().unwrap_or_default();
     let (format, key, by) = match command {
         "reject" => (
-            "boom-reject/3",
+            "boom-reject/4",
             "rejected",
             first.decided_by.clone().unwrap_or_default(),
         ),
@@ -3483,7 +3982,11 @@ fn version_json(view: &store::VersionView) -> serde_json::Map<String, Value> {
         json!(view.decided_by.as_ref().filter(|_| rejected)),
     );
     object.insert("decided_in".into(), json!(view.decided_in));
-    object.insert("reason".into(), json!(view.reason));
+    // A send back that names a note, and a drop, may give no reason.
+    object.insert(
+        "reason".into(),
+        json!(view.reason.as_deref().filter(|reason| !reason.is_empty())),
+    );
     object
 }
 
@@ -3510,7 +4013,7 @@ fn version_words(view: &store::VersionView) -> String {
         };
         words.push_str(&format!("; {act} by {by} in entry {seq}"));
     }
-    if let Some(reason) = &view.reason {
+    if let Some(reason) = view.reason.as_deref().filter(|reason| !reason.is_empty()) {
         words.push_str(&format!(": {reason}"));
     }
     words

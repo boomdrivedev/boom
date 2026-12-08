@@ -144,12 +144,18 @@ pub enum Act {
         session: bool,
     },
     /// One or more versions rejected, with one reason, by one act of a
-    /// person that one signature covers.
+    /// person that one signature covers; from rule set 4, one that ends
+    /// the person's round by a send back or a drop
+    /// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
     Rejected {
         /// The versions, in the order the person named them.
         versions: Vec<Named>,
-        /// Why.
+        /// Why: empty for a send back that names a note, or a drop, that
+        /// gives none.
         reason: String,
+        /// The end of the round it says, a send back or a drop; none for
+        /// a reject that says neither, as each before rule set 4.
+        round: Option<Round>,
     },
     /// One or more proposed versions withdrawn by their author, with one
     /// reason and no signature (the-author-of-a-proposal-withdraws-it).
@@ -268,6 +274,38 @@ impl Act {
                 name: name.to_owned(),
                 version: version.to_owned(),
             }],
+        }
+    }
+}
+
+/// How a reject ends the person's round
+/// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Round {
+    /// Sent back with the notes the reject leaves open, each by its name,
+    /// in the order written.
+    SendBack {
+        /// The notes' names, each 12 hexadecimal characters.
+        notes: Vec<String>,
+    },
+    /// Dropped, with no note.
+    Drop,
+}
+
+impl Round {
+    /// The round as an entry writes it: `send_back` or `drop`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Round::SendBack { .. } => "send_back",
+            Round::Drop => "drop",
+        }
+    }
+
+    /// The notes it names: a send back's, and none for a drop.
+    pub fn notes(&self) -> &[String] {
+        match self {
+            Round::SendBack { notes } => notes,
+            Round::Drop => &[],
         }
     }
 }
@@ -657,6 +695,33 @@ struct RejectedPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     versions: Option<Vec<Named>>,
     reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    round: Option<RoundWord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notes: Option<Vec<String>>,
+}
+
+/// The word of a reject's `round`.
+#[derive(Serialize, Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum RoundWord {
+    SendBack,
+    Drop,
+}
+
+/// A reject's round from its `round` and its `notes`: `notes` only with
+/// `send_back`.
+fn round_of(round: Option<RoundWord>, notes: Option<Vec<String>>) -> Result<Option<Round>, String> {
+    match (round, notes) {
+        (None, None) => Ok(None),
+        (Some(RoundWord::SendBack), notes) => Ok(Some(Round::SendBack {
+            notes: notes.unwrap_or_default(),
+        })),
+        (Some(RoundWord::Drop), None) => Ok(Some(Round::Drop)),
+        (_, Some(_)) => {
+            Err("its form: a reject names notes only where its round is send_back".to_owned())
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -785,11 +850,20 @@ impl Entry {
                 remote: remote.clone(),
                 session: *session,
             }),
-            Act::Rejected { versions, reason } => {
+            Act::Rejected {
+                versions,
+                reason,
+                round,
+            } => {
                 let (name, version, versions) = match versions.as_slice() {
                     [one] => (Some(one.name.clone()), Some(one.version.clone()), None),
                     several => (None, None, Some(several.to_vec())),
                 };
+                let notes = round
+                    .as_ref()
+                    .map(Round::notes)
+                    .filter(|notes| !notes.is_empty())
+                    .map(<[String]>::to_vec);
                 serde_json::to_string(&RejectedPart {
                     format,
                     act,
@@ -802,6 +876,11 @@ impl Entry {
                     version,
                     versions,
                     reason: reason.clone(),
+                    round: round.as_ref().map(|round| match round {
+                        Round::SendBack { .. } => RoundWord::SendBack,
+                        Round::Drop => RoundWord::Drop,
+                    }),
+                    notes,
                 })
             }
             Act::Withdrawn { versions, reason } => serde_json::to_string(&WithdrawnPart {
@@ -949,6 +1028,7 @@ impl Entry {
             Some("rejected") => {
                 let part: RejectedPart = serde_json::from_str(signed).map_err(form)?;
                 let versions = one_or_several("reject", part.name, part.version, part.versions)?;
+                let round = round_of(part.round, part.notes)?;
                 Ok(Entry {
                     at: part.at,
                     rules: part.rules,
@@ -957,6 +1037,7 @@ impl Entry {
                     act: Act::Rejected {
                         versions,
                         reason: part.reason,
+                        round,
                     },
                 })
             }
@@ -1903,6 +1984,7 @@ mod tests {
             act: Act::Rejected {
                 versions: named(&["a"]),
                 reason: "stray".to_owned(),
+                round: None,
             },
         };
         let signed = one.signed_part();
@@ -1923,6 +2005,7 @@ mod tests {
             act: Act::Rejected {
                 versions: named(&["a", "b"]),
                 reason: "stray".to_owned(),
+                round: None,
             },
         };
         let signed = several.signed_part();
@@ -1934,6 +2017,69 @@ mod tests {
         let one_in_versions = r#"{"format":"boom-entry/1","act":"rejected","at":1,"actor":{"person":"ada"},"versions":[{"name":"a","version":"aaaaaaaaaaaa"}],"reason":"stray"}"#;
         let refused = Entry::parse(one_in_versions).unwrap_err();
         assert!(refused.contains("by `name` and `version`"), "{refused}");
+    }
+
+    fn rejected(round: Option<Round>, reason: &str) -> Entry {
+        Entry {
+            at: 1_763_424_200,
+            rules: crate::judge::ROUNDS,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::Rejected {
+                versions: named(&["a"]),
+                reason: reason.to_owned(),
+                round,
+            },
+        }
+    }
+
+    #[test]
+    fn a_send_back_a_drop_and_a_reject_that_says_neither_read_back() {
+        let send_back = rejected(
+            Some(Round::SendBack {
+                notes: vec!["1a2b3c4d5e6f".to_owned(), "0f0f0f0f0f0f".to_owned()],
+            }),
+            "",
+        );
+        let signed = send_back.signed_part();
+        assert_eq!(
+            signed,
+            r#"{"format":"boom-entry/1","act":"rejected","at":1763424200,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"","round":"send_back","notes":["1a2b3c4d5e6f","0f0f0f0f0f0f"]}"#
+        );
+        assert_eq!(Entry::parse(&signed), Ok(send_back));
+
+        let drop = rejected(Some(Round::Drop), "Not now.");
+        let signed = drop.signed_part();
+        assert_eq!(
+            keys(&signed),
+            ["format", "act", "at", "rules", "actor", "name", "version", "reason", "round"]
+        );
+        assert_eq!(Entry::parse(&signed), Ok(drop));
+
+        let neither = rejected(None, "stray");
+        let signed = neither.signed_part();
+        assert_eq!(
+            keys(&signed),
+            ["format", "act", "at", "rules", "actor", "name", "version", "reason"]
+        );
+        assert_eq!(Entry::parse(&signed), Ok(neither));
+    }
+
+    #[test]
+    fn a_reject_names_notes_only_where_it_sends_back() {
+        for written in [
+            r#"{"format":"boom-entry/1","act":"rejected","at":1,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"","round":"drop","notes":["1a2b3c4d5e6f"]}"#,
+            r#"{"format":"boom-entry/1","act":"rejected","at":1,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"stray","notes":["1a2b3c4d5e6f"]}"#,
+        ] {
+            let refused = Entry::parse(written).unwrap_err();
+            assert!(
+                refused.contains("notes only where its round is send_back"),
+                "{refused}"
+            );
+        }
+        let later = r#"{"format":"boom-entry/1","act":"rejected","at":1,"rules":4,"actor":{"person":"ada"},"name":"a","version":"aaaaaaaaaaaa","reason":"","round":"later"}"#;
+        let refused = Entry::parse(later).unwrap_err();
+        assert!(refused.contains("unknown variant `later`"), "{refused}");
     }
 
     #[test]

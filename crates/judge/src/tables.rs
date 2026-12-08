@@ -58,7 +58,8 @@ pub struct Scope {
     pub names: BTreeSet<String>,
     /// Whether every claim with an imported version is needed too.
     pub imported: bool,
-    /// The notes named, by their names, which an answer names.
+    /// The notes named, by their names, which an answer or a send back
+    /// names.
     pub notes: BTreeSet<String>,
     /// Whether every outline is needed too, which the judge reads for the
     /// one design book of a store.
@@ -149,9 +150,23 @@ impl Scope {
                             .map(|(name, _)| name.to_owned()),
                     );
                 }
-                Act::Accepted { versions }
-                | Act::Rejected { versions, .. }
-                | Act::Withdrawn { versions, .. } => {
+                Act::Rejected {
+                    versions, round, ..
+                } => {
+                    scope
+                        .names
+                        .extend(versions.iter().map(|named| named.name.clone()));
+                    // The notes a send back names, for the judge to find
+                    // each one whatever claim it is on.
+                    scope.notes.extend(
+                        round
+                            .as_ref()
+                            .map_or(&[][..], entry::Round::notes)
+                            .iter()
+                            .cloned(),
+                    );
+                }
+                Act::Accepted { versions } | Act::Withdrawn { versions, .. } => {
                     scope
                         .names
                         .extend(versions.iter().map(|named| named.name.clone()));

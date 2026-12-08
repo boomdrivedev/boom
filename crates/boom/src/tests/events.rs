@@ -1160,10 +1160,20 @@ impl Seeded {
                 remote: format!("github.com/example/{}", self.kebab()),
                 session: self.coin(),
             },
-            4 => Act::Rejected {
-                versions: versions(self),
-                reason: self.words(),
-            },
+            4 => {
+                let round = match self.below(3) {
+                    0 => None,
+                    1 => Some(boom::entry::Round::Drop),
+                    _ => Some(boom::entry::Round::SendBack {
+                        notes: self.list(|s| s.hex(12)),
+                    }),
+                };
+                Act::Rejected {
+                    versions: versions(self),
+                    reason: self.words(),
+                    round,
+                }
+            }
             5 => Act::Withdrawn {
                 versions: (0..1 + self.below(3)).map(|_| self.named()).collect(),
                 reason: self.words(),
@@ -1467,7 +1477,8 @@ fn a_field_that_the_entry_does_not_name() {
 }
 
 /// One case for each kind of signed part that boom refuses for its form, each committed by
-/// another program; boom counts each entry for nothing, and each signed
+/// another program, each a withdrawal or, for a round, a reject of rule
+/// set 4 made from one; boom counts each entry for nothing, and each signed
 /// part fails its entry's definition at the places and by the keywords
 /// that the row gives. A withdrawal of the same versions in its own form,
 /// committed after them, counts.
@@ -1517,6 +1528,17 @@ fn each_refusal_of_a_signed_parts_form() {
             change: |signed| signed["act"] = Value::String("rejected".to_owned()),
             boom_says: "is not its act's",
             definition_says: "/act fails `const`",
+        },
+        Case {
+            what: "a round that is not one",
+            event: "v1.Rejected",
+            change: |signed| {
+                signed["act"] = Value::String("rejected".to_owned());
+                signed["actor"] = serde_json::json!({ "person": "ada" });
+                signed["round"] = Value::String("later".to_owned());
+            },
+            boom_says: "unknown variant `later`",
+            definition_says: "/round fails `enum`",
         },
     ];
     let place = super::support::Place::new();

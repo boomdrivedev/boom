@@ -118,6 +118,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "page",
         "it serves a page until it is stopped, which no call of a tool can do; a person opens it with boom page",
     ),
+    (
+        "wait",
+        "the tool that runs the work waits on the person's round with boom wait, and an agent does not wait by itself",
+    ),
 ];
 
 /// The arguments of a served command no tool takes, with why: no key

@@ -707,7 +707,7 @@
       }
     },
     "rejected_entry": {
-      "description": "The signed part of a `v1.Rejected` event: a person's reject of one or more versions, with one reason. A reject of one version names it by `name` and `version`, and of several by `versions`, never both.",
+      "description": "The signed part of a `v1.Rejected` event: a person's reject of one or more versions, with one reason. A reject of one version names it by `name` and `version`, and of several by `versions`, never both. From rule set 4, a reject may say its `round`, a send back or a drop, and a send back names its `notes`: `notes` comes only with `round` `send_back`.",
       "type": "object",
       "additionalProperties": false,
       "required": ["format", "act", "at", "actor", "reason"],
@@ -763,8 +763,21 @@
           }
         },
         "reason": {
-          "description": "Why.",
+          "description": "Why: empty for a send back that names a note, or a drop, that gives none, from rule set 4.",
           "type": "string"
+        },
+        "round": {
+          "description": "From rule set 4, how the reject ends the person's round: `send_back` with the open notes, or `drop`. A reject with no `round` says neither.",
+          "type": "string",
+          "enum": ["send_back", "drop"]
+        },
+        "notes": {
+          "description": "The names of the notes that a send back names, in the order written; only with `round` `send_back`, from rule set 4, and absent where it names none.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{12}$"
+          }
         }
       }
     },

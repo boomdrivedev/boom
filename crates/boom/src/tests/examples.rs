@@ -497,7 +497,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, and an older boom's event that carries a file in its blobs.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, and an older boom's event that carries a file in its blobs.",
         run: older_forms,
     },
     Scenario {
@@ -509,6 +509,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "accepts-and-rejects",
         description: "Persons registered; a narrative accepted with the two versions that it includes, a cause accepted with the two new versions that name it, two rulings rejected in one entry, a ruling accepted alone, and a withdrawal and a newer draft, which close no batch.",
         run: accepts_and_rejects,
+    },
+    Scenario {
+        name: "rounds",
+        description: "A person's rounds: two notes on a narrative sent back, its next version that answers both accepted, a ruling dropped with no reason, and a ruling sent back with a reason and no note.",
+        run: rounds,
     },
     Scenario {
         name: "pages",
@@ -1433,6 +1438,7 @@ fn older_forms(place: &Place) -> &'static str {
                     version: proposed_version(&floats),
                 }],
                 reason: "Floats round.".to_owned(),
+                round: None,
             },
             1,
         ),
@@ -1452,6 +1458,29 @@ fn older_forms(place: &Place) -> &'static str {
             "ada",
             Act::accepted("refunds-name-their-payment", &proposed_version(&refunds)),
             2,
+        ),
+        Some(key),
+    );
+    // A reject of rule set 3, which says no round.
+    let floats_again = old_proposal(
+        "amounts-are-strings",
+        "Amounts are kept as strings.",
+        &[],
+        3,
+    );
+    place.append_by_hand(&floats_again, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Rejected {
+                versions: vec![Named {
+                    name: "amounts-are-strings".to_owned(),
+                    version: proposed_version(&floats_again),
+                }],
+                reason: "Strings do not add.".to_owned(),
+                round: None,
+            },
+            3,
         ),
         Some(key),
     );
@@ -1507,6 +1536,75 @@ fn older_forms(place: &Place) -> &'static str {
         ..Event::of(&parts.signed_part(), None, &[Blob::of(mockup)])
     };
     place.commit_by_hand(&[event]);
+    "ada"
+}
+
+/// The example `rounds`: ada ends her rounds. She writes two notes on the
+/// narrative `boom-end-to-end` and sends it back; an agent proposes its
+/// next version, which answers both, and ada accepts it; she drops a
+/// ruling with no reason, and sends a ruling back with a reason and no
+/// note (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+fn rounds(place: &Place) -> &'static str {
+    let ada = place.made();
+    let story = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &[],
+    ));
+    let target = format!("boom-end-to-end@{story}");
+    let note = |paragraph: u64, words: &str| {
+        place.noted(&target, paragraph, words)["note"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let first = note(2, "Name the claim.");
+    let second = note(3, "Say what a drive is.");
+    ran(place, &["reject", &target, "--send-back", "--key", &ada]);
+    let next = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        &format!(
+            "{}\nA drive is a store with its runner.\n",
+            super::support::NARRATIVE
+        ),
+        &[
+            "--amends",
+            &story,
+            "--answers",
+            &format!("{first}=Paragraph 2 names it now."),
+            "--answers",
+            &format!("{second}=Paragraph 6 says it."),
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    place.accepted("boom-end-to-end", &next, &ada);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("money-has-currency@{money}"),
+            "--drop",
+            "--key",
+            &ada,
+        ],
+    );
+    let floats = place.proposed("amounts-are-floats", "Amounts are kept as floats.");
+    ran(
+        place,
+        &[
+            "reject",
+            &format!("amounts-are-floats@{floats}"),
+            "--send-back",
+            "--reason",
+            "Say why a float rounds.",
+            "--key",
+            &ada,
+        ],
+    );
     "ada"
 }
 
@@ -1670,7 +1768,8 @@ fn pages(place: &Place) -> &'static str {
 /// schema, an entry of a rule set from 0 to the newest, an entry that
 /// counts for nothing, a row of a table of the store, a batch of a shape,
 /// a batch whose accept Boom refuses, a closed batch of a shape, a
-/// batch that an accept closed and one that a reject closed, and on a
+/// batch that an accept closed and one that a reject closed, a send back
+/// that names a note and a drop, and on a
 /// page a paragraph of each kind, a diagram, an image, a claim after its
 /// paragraph and a claim that no paragraph names. The replay alone would
 /// not find a table that no example fills.
@@ -1689,6 +1788,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut image = false;
     let mut placed = false;
     let mut unnamed = false;
+    let mut sent_back = false;
+    let mut dropped = false;
     for (_, example) in examples {
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
@@ -1696,6 +1797,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                 serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
                     .unwrap_or_default();
             rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+            if signed["act"] == "rejected" {
+                sent_back |= signed["round"] == "send_back"
+                    && signed["notes"]
+                        .as_array()
+                        .is_some_and(|notes| !notes.is_empty());
+                dropped |= signed["round"] == "drop";
+            }
         }
         for (table, rows) in example["tables"].as_object().into_iter().flatten() {
             if rows.as_array().is_some_and(|rows| !rows.is_empty()) {
@@ -1770,6 +1878,14 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a batch that {words} closed"));
         }
     }
+    for (held, words) in [
+        (sent_back, "a send back that names a note"),
+        (dropped, "a drop"),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
+        }
+    }
     for kind in [
         "heading", "text", "image", "code", "quote", "table", "html", "item",
     ] {
@@ -1790,13 +1906,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 3, an entry
+/// Together, the examples hold each of the ten events, an entry of each rule set from 0 to 4, an entry
 /// that counts for nothing, a row of each table, a batch of each
 /// shape, with a refused batch, a closed batch of each shape, with a
-/// batch that an accept closed and a batch that a reject closed, and
-/// pages with a paragraph of each of the eight kinds, a diagram, an
-/// image, a claim after its paragraph and a claim that no paragraph
-/// names.
+/// batch that an accept closed and a batch that a reject closed, a send
+/// back that names a note and a drop, and pages with a paragraph of each
+/// of the eight kinds, a diagram, an image, a claim after its paragraph
+/// and a claim that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
     let missing = not_held(&examples());
@@ -1849,4 +1965,23 @@ fn a_kind_of_paragraph_that_no_page_holds() {
         }
     }
     assert_eq!(not_held(&examples), ["a paragraph of the kind table"]);
+}
+
+/// With each reject that says `send_back` taken out of every example's
+/// events, the check of what the examples hold names a send back that
+/// names a note.
+#[test]
+fn a_round_that_no_example_sends_back() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                let signed: Value =
+                    serde_json::from_str(event["args"]["signed"].as_str().unwrap_or("{}"))
+                        .unwrap_or_default();
+                !(signed["act"] == "rejected" && signed["round"] == "send_back")
+            });
+        }
+    }
+    assert_eq!(not_held(&examples), ["a send back that names a note"]);
 }

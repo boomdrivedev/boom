@@ -79,6 +79,9 @@ written in the person's name:
 - `boom accept`: a person accepts versions, a narrative with its
   claims, a cause with its revision, or each batch that waits.
 - `boom reject`: a person rejects one or more versions, with why.
+- `boom reject --send-back` and `boom reject --drop`: a person ends a
+  round on a batch. A send back names each open note of the versions
+  it rejects. A drop names no note.
 - `boom note`: a person writes a note on a paragraph of a narrative.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
   an owner sets up the store, its persons and its repositories.
@@ -87,6 +90,12 @@ written in the person's name:
 When a version waits on a person, tell the person its name and its
 version. When Boom finds no store or no repository, tell the person what
 Boom said, and stop. Never make a store or a key yourself.
+
+The tool that runs your work, not you, waits on the person's round with
+`boom wait <name>@<version>` or `boom wait --origin <origin>`. Do not run
+`boom wait` yourself, and do not poll the log for an accept. When the
+person sends your versions back, your next versions answer each note
+that the send back names.
 
 `boom mcp` serves the same commands that you may run, as tools: propose,
 show, log, query, search and the imports. It serves no person's act.
