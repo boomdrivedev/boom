@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 24,
+  "branch": "bolt/a-persons-round-ends-in-three-acts",
+  "head": "2aca53bcbc973a819c07ff2e5b17dd9b635087cc",
+  "from": {
+    "agent": "change/a-note-is-on-any-claims-paragraph-and-the-words-selected",
+    "worktree": "change/a-note-is-on-any-claims-paragraph-and-the-words-selected",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--a-note-is-on-any-claims-paragraph-and-the-words-selected",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T11:33:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "83359f5132f703155a5c92d6ae0129ca385f3b63",
+    "on": "78348bce3673014e5a2c8494fcf7b909a0f11cce",
+    "submissions": [
+      24
+    ]
+  },
+  "result": "passed",
+  "landed_as": "98497b0bfbc795d92d3b3799be50a33de34ef95f",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 347000
+}

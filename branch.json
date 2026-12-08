@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-persons-round-ends-in-three-acts",
+  "log": "sluice/log@1",
+  "base": "b778315dcc2b9d1693ba594eb4d46587bbc84ff5",
+  "verified": true,
+  "covered_by": {
+    "at": "b778315dcc2b9d1693ba594eb4d46587bbc84ff5",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 5,
+  "next_candidate": 5,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "b778315dcc2b9d1693ba594eb4d46587bbc84ff5",
+  "kept": "2026-12-08T14:39:51Z"
+}

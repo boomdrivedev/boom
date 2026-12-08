@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 12,
+  "branch": "bolt/a-persons-round-ends-in-three-acts",
+  "head": "7874f32e4f28d2ebeb464e54b611847af6b4e273",
+  "from": {
+    "agent": "change/a-persons-round-ends-in-three-acts-that-boom-wait-returns",
+    "worktree": "change/a-persons-round-ends-in-three-acts-that-boom-wait-returns",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--a-persons-round-ends-in-three-acts-that-boom-wait-returns",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T09:06:06Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9fd78aa6698bda587a59d16ccd299bc7203b4312",
+    "on": "3adcac80badc8342b1c6eb9758652d7f4e2fe910",
+    "submissions": [
+      12
+    ]
+  },
+  "result": "passed",
+  "landed_as": "78348bce3673014e5a2c8494fcf7b909a0f11cce",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 66000
+}

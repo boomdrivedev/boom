@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 25,
+  "branch": "bolt/a-persons-round-ends-in-three-acts",
+  "head": "e6570a21bf7abdc0575157cba4e905d793adad9c",
+  "from": {
+    "agent": "change/boom-sends-every-unsent-note-in-one-act",
+    "worktree": "change/boom-sends-every-unsent-note-in-one-act",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-sends-every-unsent-note-in-one-act",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T12:57:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "0fd527b46d4a981467b7749da9811dbf796e5a57",
+    "on": "98497b0bfbc795d92d3b3799be50a33de34ef95f",
+    "submissions": [
+      25
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9a4e565af9b87cbc436ff05e1679eb3efcbc0c90",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 69000
+}

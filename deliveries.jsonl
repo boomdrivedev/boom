@@ -1,0 +1,7 @@
+{"format": "weir-known/1", "reader": "change/a-persons-round-ends-in-three-acts-that-boom-wait-returns", "known_at": "2026-12-08T09:08:31Z"}
+{"format": "weir-known/1", "reader": "change/a-note-is-on-any-claims-paragraph-and-the-words-selected", "known_at": "2026-12-08T11:40:02Z"}
+{"format": "weir-known/1", "reader": "change/boom-sends-every-unsent-note-in-one-act", "known_at": "2026-12-08T12:59:13Z"}
+{"format": "weir-delivery/1", "key": "26:landed", "readers": ["change/booms-judge-gives-the-cloud-the-book-and-each-versions-notes"], "message": "[sluice] #26 landed on bolt/a-persons-round-ends-in-three-acts as b778315.", "recorded_at": "2026-12-08T14:39:31Z", "expires_at": "2026-12-15T14:39:31Z"}
+{"format": "weir-handover/1", "key": "26:landed", "reader": "change/booms-judge-gives-the-cloud-the-book-and-each-versions-notes", "by": "inbox", "at": "2026-12-08T14:39:41Z"}
+{"format": "weir-confirmation/1", "key": "26:landed", "reader": "change/booms-judge-gives-the-cloud-the-book-and-each-versions-notes", "at": "2026-12-08T14:39:51Z"}
+{"format": "weir-known/1", "reader": "change/booms-judge-gives-the-cloud-the-book-and-each-versions-notes", "known_at": "2026-12-08T14:39:51Z"}

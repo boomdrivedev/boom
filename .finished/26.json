@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 26,
+  "branch": "bolt/a-persons-round-ends-in-three-acts",
+  "head": "70dbd02dba229132d2a49fb8f56d02e624ebc427",
+  "from": {
+    "agent": "change/booms-judge-gives-the-cloud-the-book-and-each-versions-notes",
+    "worktree": "change/booms-judge-gives-the-cloud-the-book-and-each-versions-notes",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-gives-the-cloud-the-book-and-each-versions-notes",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T14:38:01Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "20b30129aeb432ffd5971a2cae63ad973275faf0",
+    "on": "9a4e565af9b87cbc436ff05e1679eb3efcbc0c90",
+    "submissions": [
+      26
+    ]
+  },
+  "result": "passed",
+  "landed_as": "b778315dcc2b9d1693ba594eb4d46587bbc84ff5",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 65000
+}
