@@ -22,7 +22,7 @@ check that its task names, run as written. Each check runs in the shell,
 
 ## 3. The judge crate's reads
 
-- [ ] 3.1 A new `crates/judge/src/sends.rs`, a module of `crates/judge/src/lib.rs`: `unsent(db, person)`, `sends(db, after)`, `SentNote` with `json` and the JSON of a send, of design decision 4. A test in `crates/boom/src/tests/note_sends.rs` reads both from a store's tables: two notes not yet sent in the order written, and after a send, the send of each, with `head` the log's last entry. `devenv shell -- moon run boom:test-files -- tests::note_sends::` passes
+- [x] 3.1 A new `crates/judge/src/sends.rs`, a module of `crates/judge/src/lib.rs`: `unsent(db, person)`, `sends(db, after)`, `SentNote` with `json` and the JSON of a send, of design decision 4. A test in `crates/boom/src/tests/note_sends.rs` reads both from a store's tables: two notes not yet sent in the order written, and after a send, the send of each, with `head` the log's last entry. `devenv shell -- moon run boom:test-files -- tests::note_sends::` passes
 - [ ] 3.2 `crates/judge/src/host.rs` gives `unsent(person, reads)` and `sends(after, reads)`, and `crates/judge/src/wasm.rs` exports `unsent(person, read)` and `sends(after, read)`, each as JSON text, throwing an `Error` that says why where `read` throws (design, decision 4). Unit tests in `host::tests` give each from a read that gives no rows and from a read that fails. `devenv shell -- moon run judge:test-files -- host::` and `devenv shell -- moon run judge:typecheck` pass
 
 ## 4. boom send and boom sends

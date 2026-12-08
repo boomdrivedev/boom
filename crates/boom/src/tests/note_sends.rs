@@ -197,3 +197,51 @@ fn a_notes_row_names_the_entry_that_sent_it() {
     assert_eq!(back["counted"], true, "{back}");
     assert_eq!(sent_in(&place, &on_narrative), back["number"].as_u64());
 }
+
+// The judge crate reads the notes not yet sent and the sends
+
+#[test]
+fn the_judge_reads_the_notes_not_yet_sent_and_the_sends() {
+    let place = Place::new();
+    let (_, v1, first) = one_note_on_an_accepted_version(&place);
+    let second = note_of(&place.noted(&format!("{STATUS}@{v1}"), 0, "Say which log."));
+    let db = place.sqlite();
+    let unsent = boom::sends::unsent(&db, "chuck").unwrap();
+    let names: Vec<&str> = unsent.iter().map(|note| note.note.as_str()).collect();
+    assert_eq!(names, [first.as_str(), second.as_str()]);
+    assert_eq!(
+        unsent[0].json(),
+        serde_json::json!({
+            "note": first,
+            "claim": STATUS,
+            "version": v1,
+            "paragraph": 0,
+            "selected": null,
+            "words": WHICH,
+            "person": "chuck",
+            "elaboration": null,
+        })
+    );
+    assert!(boom::sends::unsent(&db, "ada").unwrap().is_empty());
+    let none = boom::sends::sends(&db, 0).unwrap();
+    assert!(none.sends.is_empty());
+    assert_eq!(none.head, place.log().len() as u64);
+    drop(db);
+
+    let send = appended(&place, &sent_entry(chuck(), 6, &[&first, &second]), None);
+    assert_eq!(send["counted"], true, "{send}");
+    let number = send["number"].as_u64().unwrap();
+    let db = place.sqlite();
+    assert!(boom::sends::unsent(&db, "chuck").unwrap().is_empty());
+    let read = boom::sends::sends(&db, 0).unwrap();
+    assert_eq!(read.head, place.log().len() as u64);
+    assert_eq!(read.head, number);
+    assert_eq!(read.sends.len(), 1);
+    let json = read.sends[0].json();
+    assert_eq!(json["entry"], number);
+    assert_eq!(json["person"], "chuck");
+    assert_eq!(json["at"], 1_763_424_600);
+    assert_eq!(json["notes"][0], unsent[0].json());
+    assert_eq!(json["notes"][1], unsent[1].json());
+    assert!(boom::sends::sends(&db, number).unwrap().sends.is_empty());
+}
