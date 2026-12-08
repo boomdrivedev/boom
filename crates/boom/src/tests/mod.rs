@@ -40,6 +40,7 @@ mod persons;
 mod plan_words;
 mod query;
 mod repositories;
+mod rounds;
 mod rules;
 mod scale;
 mod search;

@@ -23,14 +23,14 @@ use std::collections::BTreeMap;
 use ssh_key::PublicKey;
 
 use crate::claim::{self, Kind, Proposal};
-use crate::entry::{Act, Actor, Attach, Entry, Form, Imported};
+use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round};
 use crate::{repository, sign};
 
 /// The rule set this boom writes each new entry under, and the newest
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 3;
+pub const RULES: u32 = 4;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -46,6 +46,12 @@ pub const READS: u32 = 2;
 /// a narrative's (a-narratives-version-names-its-images). No version
 /// named images under an earlier rule set.
 pub const IMAGES: u32 = 3;
+
+/// The rule set from which a reject says how it ends the person's round,
+/// a send back with the notes it leaves open or a drop, and a send back
+/// that names a note, or a drop, may give no reason
+/// (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+pub const ROUNDS: u32 = 4;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -430,11 +436,22 @@ impl State {
     /// the first, in the order proposed, that a person did not reject and
     /// its author did not withdraw. None where the note is open.
     pub fn answer_of(&self, note: &Note) -> Option<(&Version, &str)> {
+        self.answer_besides(note, &[])
+    }
+
+    /// The version that answers `note` as [`State::answer_of`] gives it,
+    /// where each version of `rejected` counts as rejected too.
+    pub fn answer_besides(&self, note: &Note, rejected: &[Named]) -> Option<(&Version, &str)> {
         let claim = self.named(&note.narrative).into_iter().next()?;
         claim
             .versions
             .iter()
             .filter(|version| !matches!(version.status, Status::Rejected | Status::Withdrawn))
+            .filter(|version| {
+                !rejected.iter().any(|named| {
+                    named.name == note.narrative && named.version == version.proposal.version
+                })
+            })
             .find_map(|version| {
                 version
                     .proposal
@@ -461,6 +478,22 @@ impl State {
             .into_iter()
             .filter(|note| self.answer_of(note).is_none())
             .collect()
+    }
+
+    /// The notes on the claims of `rejected` that no version answers once
+    /// each version of `rejected` counts as rejected, in the order
+    /// written: the notes that a send back of `rejected` names
+    /// (a-send-back-names-each-note-that-its-reject-leaves-open). A note
+    /// whose answer it rejects is among them.
+    pub fn left_open(&self, rejected: &[Named]) -> Vec<&Note> {
+        let mut notes: Vec<&Note> = self
+            .notes
+            .values()
+            .filter(|note| rejected.iter().any(|named| named.name == note.narrative))
+            .filter(|note| self.answer_besides(note, rejected).is_none())
+            .collect();
+        notes.sort_by_key(|note| note.noted_in);
+        notes
     }
 
     /// The person `key` is registered to.
@@ -814,9 +847,20 @@ fn check_form(act: &Act) -> Result<(), String> {
             }
         }
         Act::Rejected {
-            versions, reason, ..
-        } => check_versions("reject", versions, reason),
-        Act::Withdrawn { versions, reason } => check_versions("withdrawal", versions, reason),
+            versions,
+            reason,
+            round,
+        } => {
+            check_versions("reject", versions)?;
+            check_round_form(reason, round.as_ref())
+        }
+        Act::Withdrawn { versions, reason } => {
+            check_versions("withdrawal", versions)?;
+            if reason.trim().is_empty() {
+                return Err("a withdrawal gives its reason".to_owned());
+            }
+            Ok(())
+        }
         Act::Noted {
             name,
             version,
@@ -897,8 +941,8 @@ fn check_form(act: &Act) -> Result<(), String> {
 }
 
 /// The form of a reject or a withdrawal: one version at least, each
-/// named one time, and its reason.
-fn check_versions(act: &str, versions: &[crate::entry::Named], reason: &str) -> Result<(), String> {
+/// named one time.
+fn check_versions(act: &str, versions: &[crate::entry::Named]) -> Result<(), String> {
     if versions.is_empty() {
         return Err(format!("a {act} names a version"));
     }
@@ -911,10 +955,38 @@ fn check_versions(act: &str, versions: &[crate::entry::Named], reason: &str) -> 
             ));
         }
     }
-    if reason.trim().is_empty() {
-        return Err(format!("a {act} gives its reason"));
-    }
     Ok(())
+}
+
+/// The form of a reject's round and reason: each note of a send back
+/// named by its name, one time; and a reason, but for a send back that
+/// names a note and a drop
+/// (a-send-back-names-each-note-that-its-reject-leaves-open).
+fn check_round_form(reason: &str, round: Option<&Round>) -> Result<(), String> {
+    let notes = round.map_or(&[][..], Round::notes);
+    for (at, note) in notes.iter().enumerate() {
+        if claim::edge(&format!("a@{note}")).is_err() {
+            return Err(format!(
+                "a send back names each note by its name, 12 hexadecimal characters: {note} is not"
+            ));
+        }
+        if notes[..at].contains(note) {
+            return Err(format!(
+                "a send back names each note one time: it names {note} twice"
+            ));
+        }
+    }
+    if !reason.trim().is_empty() {
+        return Ok(());
+    }
+    match round {
+        Some(Round::Drop) => Ok(()),
+        Some(Round::SendBack { notes }) if !notes.is_empty() => Ok(()),
+        Some(Round::SendBack { .. }) => {
+            Err("a send back names an open note or gives its reason".to_owned())
+        }
+        None => Err("a reject gives its reason".to_owned()),
+    }
 }
 
 /// An attachment's form: a repository or a context at least; each
@@ -1158,7 +1230,18 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             let accepter = actor_name(&entry.actor).unwrap_or_default();
             check_accepts(state, accepter, versions, entry.rules)
         }
-        Act::Rejected { versions, .. } => {
+        Act::Rejected {
+            versions, round, ..
+        } => {
+            if let Some(round) = round {
+                if entry.rules < ROUNDS {
+                    return Err(format!(
+                        "a reject says its round, {}, from rule set {ROUNDS}: this one is of rule set {}",
+                        round.as_str(),
+                        entry.rules
+                    ));
+                }
+            }
             let rejecter = actor_name(&entry.actor).unwrap_or_default();
             let mut verdicts = Vec::with_capacity(versions.len());
             for named in versions {
@@ -1167,6 +1250,11 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
                         .map_err(|why| naming(&named.name, &named.version, why))?,
                 );
             }
+            check_sent_back(
+                state,
+                versions,
+                round.as_ref().map_or(&[][..], Round::notes),
+            )?;
             whole("reject", "rejected", versions, &verdicts)
         }
         Act::Withdrawn { versions, .. } => {
@@ -1937,6 +2025,34 @@ fn check_reject(
             status.as_str()
         )),
     }
+}
+
+/// The notes that a send back of `versions` names: each one a note that
+/// the log holds, on a claim that it rejects, and open once its reject
+/// counts (a-send-back-names-each-note-that-its-reject-leaves-open). A
+/// send back need not name each note that it leaves open: a note written
+/// after its signer read stays open.
+fn check_sent_back(state: &State, versions: &[Named], notes: &[String]) -> Result<(), String> {
+    for name in notes {
+        let Some(note) = state.notes.get(name) else {
+            return Err(format!(
+                "a send back names the notes that the log holds: it holds no note {name}"
+            ));
+        };
+        if !versions.iter().any(|named| named.name == note.narrative) {
+            return Err(format!(
+                "a send back names the notes of the claims that it rejects: {name} is on {}@{}, which it does not reject",
+                note.narrative, note.version
+            ));
+        }
+        if let Some((answer, _)) = state.answer_besides(note, versions) {
+            return Err(format!(
+                "a send back names the notes that its reject leaves open: {name} is answered by {}@{}",
+                note.narrative, answer.proposal.version
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// `name@version is withdrawn`, with its reason.

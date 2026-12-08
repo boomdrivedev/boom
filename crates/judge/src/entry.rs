@@ -2022,7 +2022,7 @@ mod tests {
     fn rejected(round: Option<Round>, reason: &str) -> Entry {
         Entry {
             at: 1_763_424_200,
-            rules: 4,
+            rules: crate::judge::ROUNDS,
             read: None,
             actor: Actor::Person("ada".to_owned()),
             act: Act::Rejected {
