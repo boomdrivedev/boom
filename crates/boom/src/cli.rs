@@ -1101,6 +1101,9 @@ fn round_act_words(act: &crate::round::RoundAct) -> String {
             "  note {} on {}@{}, paragraph {}: {}\n",
             note.name, note.claim, note.version, note.paragraph, note.words
         ));
+        if let Some(selected) = &note.selected {
+            words.push_str(&format!("  {}", selected_line(selected)));
+        }
     }
     words
 }
@@ -3805,22 +3808,29 @@ pub fn reject_versions(
     })
 }
 
-/// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`.
+/// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`,
+/// and under it, where it holds selected words, the line
+/// `selected: <before>[<words>]<after>`, set in two more spaces.
 pub fn note_words(note: &judge::Note) -> String {
-    format!(
+    let mut words = format!(
         "{} {}@{} paragraph {}: {}",
         note.name, note.claim, note.version, note.paragraph, note.words
-    )
+    );
+    if let Some(selected) = &note.selected {
+        words.push_str(&format!("\n  {}", selected_line(selected).trim_end()));
+    }
+    words
 }
 
-/// A note as an answer gives it: `note`, `claim`, `version`, `paragraph`
-/// and `words`.
+/// A note as an answer gives it: `note`, `claim`, `version`, `paragraph`,
+/// `selected` and `words`.
 pub fn note_json(note: &judge::Note) -> Value {
     json!({
         "note": note.name,
         "claim": note.claim,
         "version": note.version,
         "paragraph": note.paragraph,
+        "selected": selected_json(note.selected.as_ref()),
         "words": note.words,
     })
 }

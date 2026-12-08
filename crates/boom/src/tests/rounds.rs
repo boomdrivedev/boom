@@ -210,8 +210,8 @@ fn a_narrative_with_two_open_notes() {
     assert_eq!(
         answer["notes"],
         serde_json::json!([
-            {"note": first, "claim": NAME, "version": v, "paragraph": 2, "words": "Name the claim."},
-            {"note": second, "claim": NAME, "version": v, "paragraph": 3, "words": DRIVE},
+            {"note": first, "claim": NAME, "version": v, "paragraph": 2, "selected": null, "words": "Name the claim."},
+            {"note": second, "claim": NAME, "version": v, "paragraph": 3, "selected": null, "words": DRIVE},
         ])
     );
 }
