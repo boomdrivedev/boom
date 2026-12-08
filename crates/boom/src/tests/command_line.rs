@@ -341,3 +341,17 @@ fn verify_answered_as_json() {
     assert_eq!(answer["head"], place.head());
     assert_eq!(answer["rebuilt"], serde_json::json!([]));
 }
+
+#[test]
+fn a_reject_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let target = format!("money-has-currency@{version}");
+    let outcome = place.run(&["reject", &target, "--drop", "--key", &ada, "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-reject/4");
+    assert_eq!(answer["round"], "drop");
+}
