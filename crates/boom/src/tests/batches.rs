@@ -631,6 +631,49 @@ fn an_accept_that_names_a_cause_accepted_already() {
         .all(|named| named["status"] == "accepted"));
 }
 
+/// The accept of a cause takes only the proposed versions that name it,
+/// so a claim whose accepted version and new draft both name the cause
+/// is named once, and its accepted version stays as it was. It takes
+/// what `boom accept --waiting` gives as the cause's batch.
+#[test]
+fn an_accepted_version_that_names_the_cause_is_left_as_it_is() {
+    let place = Place::new();
+    let ada = place.made();
+    let cause = place.proposed(CAUSE, "A claim names no plan.");
+    let first = version(&place.json(&[
+        "propose",
+        "invariant",
+        MONEY,
+        "Every amount names its currency.",
+        "--cause",
+        CAUSE,
+        "--provenance",
+        "run-1",
+    ]));
+    let target = format!("{CAUSE}@{cause}");
+    place.json(&["accept", "--cause", &target, "--key", &ada]);
+    assert_eq!(place.status(MONEY, &first), "accepted");
+    let draft = revised(
+        &place,
+        MONEY,
+        "Each amount names its currency.",
+        &first,
+        CAUSE,
+    );
+    let drafted = format!("{MONEY}@{draft}");
+    assert_eq!(
+        batches(&place),
+        [("revision".to_owned(), target.clone(), vec![drafted.clone()])]
+    );
+    let log = place.log();
+    let answer = place.json(&["accept", "--cause", &target, "--key", &ada]);
+    assert_eq!(last_accepted(&place), std::slice::from_ref(&drafted));
+    assert_eq!(place.log().len(), log.len() + 1, "one entry");
+    assert_eq!(listed(&answer), [drafted, target]);
+    assert_eq!(place.status(MONEY, &draft), "accepted");
+    assert!(batches(&place).is_empty());
+}
+
 #[test]
 fn a_version_that_two_batches_take_is_accepted_once() {
     let place = Place::new();
