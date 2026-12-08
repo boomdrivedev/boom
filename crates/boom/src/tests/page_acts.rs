@@ -279,3 +279,60 @@ fn no_key_in_the_settings() {
         );
     }
 }
+
+/// The part of `html` under "To accept".
+fn to_accept(html: &str) -> String {
+    let start = html
+        .find("<h2>To accept</h2>")
+        .unwrap_or_else(|| panic!("no To accept: {html}"));
+    html[start..].to_owned()
+}
+
+#[test]
+fn the_acts_on_a_narratives_page() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    place.noted(&format!("{NAME}@{story}"), 3, DRIVE);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let html = to_accept(&page.page(&format!("{NAME}@{story}")).body);
+    assert!(
+        html.contains(&format!(
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\">",
+            page.token
+        )),
+        "{html}"
+    );
+    assert!(
+        html.contains(&format!(
+            "<input type=\"hidden\" name=\"batch\" value=\"narrative-{NAME}\">"
+        )),
+        "{html}"
+    );
+    for button in [
+        "<button name=\"act\" value=\"accept\">Accept</button>",
+        "<button name=\"act\" value=\"send-back\">Send back, 1 open note</button>",
+        "<button name=\"act\" value=\"drop\">Drop</button>",
+    ] {
+        assert!(html.contains(button), "{button}: {html}");
+    }
+}
+
+#[test]
+fn the_accept_of_a_proposed_version_with_the_key_in_the_settings() {
+    let place = Place::new();
+    let (chuck, _, story) = narrative_with_two_notes(&place);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let html = to_accept(&page.page(&format!("{NAME}@{story}")).body);
+    assert!(
+        html.contains(&format!("<pre>boom accept {NAME}@{story}</pre>")),
+        "{html}"
+    );
+    assert!(html.contains("<form class=\"round\""), "{html}");
+    assert!(
+        html.contains("<button name=\"act\" value=\"accept\">Accept</button>"),
+        "{html}"
+    );
+}

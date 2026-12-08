@@ -77,6 +77,8 @@ fn what_the_page_gives() {
     }
 }
 
+/// Where Boom's settings name no key, the page of a proposed version
+/// gives its accept command with `--key`, and no form that accepts.
 #[test]
 fn the_accept_of_a_proposed_version() {
     let place = Place::new();
@@ -88,6 +90,10 @@ fn the_accept_of_a_proposed_version() {
     );
     assert!(!html.contains("accept\""), "no form accepts: {html}");
     assert!(!html.contains("/accept"), "no form accepts: {html}");
+    assert!(
+        !html.contains("<form class=\"round\""),
+        "no form accepts: {html}"
+    );
 }
 
 #[test]

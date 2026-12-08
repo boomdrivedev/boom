@@ -856,6 +856,17 @@ pub fn narrative_page(
             }
             main.push_str("</ul>\n");
         }
+        // The acts that end the round on the narrative batch that this
+        // version heads, as the view "Waiting on you" gives them.
+        let waiting = crate::batch::waiting(conn, context.signing.person())?;
+        if let Some(batch) = waiting.batches.iter().find(|batch| {
+            batch.shape == crate::batch::Shape::Narrative
+                && batch.head.name == name
+                && batch.head.version == shown.proposal.version
+        }) {
+            let noted = waiting::noted(conn, [batch])?;
+            main.push_str(&waiting::acts_html(batch, context, &noted));
+        }
     }
     let (_, book) = book_of(conn, None)?;
     main.push_str(&neighbors(&book, name, base));
