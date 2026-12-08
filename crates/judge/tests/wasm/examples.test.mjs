@@ -309,14 +309,27 @@ describe("the WebAssembly judge", () => {
     expect(found).toBe(`narratives: pages lacks the page of ${first.claim}@${first.version}`);
   });
 
-  test("gives null for the page of an invariant's version", () => {
+  test("gives the page of an invariant's version", () => {
     const example = examples.find((one) => one.name === "narratives");
     const { version } = example.tables.versions.find(
       (row) => row.name === "status-read-from-events",
     );
     const db = loaded(example.events);
+    const page = JSON.parse(
+      judge.narrative("status-read-from-events", version, address, reader(db)),
+    );
+    db.close();
+    expect(page.kind).toBe("invariant");
+    expect(page.paragraphs[0].number).toBe(0);
+    expect(page.paragraphs[0].kind).toBe("statement");
+    expect(page.unnamed).toEqual([]);
+  });
+
+  test("gives null for a version that no claim of the example has", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const db = loaded(example.events);
     expect(
-      JSON.parse(judge.narrative("status-read-from-events", version, address, reader(db))),
+      JSON.parse(judge.narrative("status-read-from-events", "000000000000", address, reader(db))),
     ).toBeNull();
     db.close();
   });
