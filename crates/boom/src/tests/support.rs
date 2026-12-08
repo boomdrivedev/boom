@@ -509,6 +509,21 @@ impl Place {
         key
     }
 
+    /// A passkey, its path as an argument.
+    pub fn passkey(&self, name: &str, seed: u8) -> String {
+        path_arg(&self.keys.passkey(name, seed))
+    }
+
+    /// Registers `name` with a new passkey's key, signed by `owner`'s
+    /// key, giving the passkey.
+    pub fn registered_passkey(&self, owner: &str, name: &str, seed: u8) -> String {
+        let key = self.passkey(name, seed);
+        let public = format!("{key}.pub");
+        let outcome = self.run(&["register", name, &public, "--key", owner]);
+        assert_eq!(outcome.code, 0, "{outcome:?}");
+        key
+    }
+
     /// An agent's proposal of a first version of an invariant, giving
     /// its version.
     pub fn proposed(&self, name: &str, statement: &str) -> String {

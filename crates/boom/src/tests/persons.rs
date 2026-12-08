@@ -221,6 +221,133 @@ fn signed_by_a_key_not_registered_is_refused() {
     );
 }
 
+// A passkey's signature, in OpenSSH's form
+// webauthn-sk-ecdsa-sha2-nistp256@openssh.com, signs a person's act from
+// rule set 7 (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key)
+
+#[test]
+fn a_passkeys_key_registers() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.passkey("bo", 2);
+    let answer = place.json(&["register", "bo", &format!("{bo}.pub"), "--key", &ada]);
+    assert_eq!(answer["person"], "bo");
+    let entry = place.log().pop().unwrap();
+    assert_eq!(entry["act"], "registered");
+    assert_eq!(entry["actor"], serde_json::json!({"person": "ada"}));
+    assert_eq!(entry["counted"], true, "{entry}");
+    let signed = entry["signed"].as_str().unwrap();
+    let fields: serde_json::Value = serde_json::from_str(signed).unwrap();
+    assert_eq!(fields["person"], "bo");
+    let bo_public = place.keys.public_key(std::path::Path::new(&bo));
+    assert_eq!(
+        bo_public.algorithm().as_str(),
+        "sk-ecdsa-sha2-nistp256@openssh.com"
+    );
+    assert_eq!(
+        bo_public.key_data().sk_ecdsa_p256().unwrap().application(),
+        support::RELYING_PARTY
+    );
+    assert_eq!(fields["key"], boom::sign::key_line(&bo_public));
+    let ada_public = place.keys.public_key(std::path::Path::new(&ada));
+    assert_eq!(
+        boom::sign::verify(
+            &ada_public,
+            signed.as_bytes(),
+            entry["signature"].as_str().unwrap()
+        ),
+        Ok(())
+    );
+}
+
+#[test]
+fn an_accept_signed_by_a_passkey() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered_passkey(&ada, "bo", 2);
+    let version = place.proposed("money-has-currency", MONEY);
+    let answer = place.accepted("money-has-currency", &version, &bo);
+    assert_eq!(answer["by"], "bo");
+    let accepted = place.log().pop().unwrap();
+    assert_eq!(accepted["act"], "accepted");
+    assert_eq!(accepted["actor"], serde_json::json!({"person": "bo"}));
+    assert_eq!(accepted["counted"], true, "{accepted}");
+    let signature = accepted["signature"].as_str().unwrap();
+    assert_eq!(boom::sign::form(signature), boom::sign::Form::Passkey);
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+    let verified = place.run(&["verify"]);
+    assert_eq!(verified.code, 0, "{verified:?}");
+}
+
+#[test]
+fn a_passkeys_signature_without_presence() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered_passkey(&ada, "bo", 2);
+    let version = place.proposed("money-has-currency", MONEY);
+    place
+        .keys
+        .set_flags(std::path::Path::new(&bo), support::ABSENT);
+    place.refused(
+        &[
+            "accept",
+            &format!("money-has-currency@{version}"),
+            "--key",
+            &bo,
+        ],
+        "the signature does not show its person present",
+    );
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
+#[test]
+fn a_passkey_that_the_store_does_not_register() {
+    let place = Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", MONEY);
+    let cy = place.passkey("cy", 3);
+    place.refused(
+        &[
+            "accept",
+            &format!("money-has-currency@{version}"),
+            "--key",
+            &cy,
+        ],
+        "is not registered",
+    );
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
+/// Another program commits an accept of rule set 6 that bo's registered
+/// passkey signs, with bo present: under rule set 6 it counts for
+/// nothing.
+#[test]
+fn a_passkeys_accept_of_rule_set_6() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered_passkey(&ada, "bo", 2);
+    let version = place.proposed("money-has-currency", MONEY);
+    let entry = boom::entry::Entry {
+        rules: boom::judge::PASSKEYS - 1,
+        ..support::accept_entry("bo", "money-has-currency", &version)
+    };
+    place.append_by_hand(&entry, Some(std::path::Path::new(&bo)));
+    let accept = place.log().pop().unwrap();
+    assert_eq!(accept["rules"], 6);
+    assert_eq!(accept["act"], "accepted");
+    assert_eq!(
+        boom::sign::form(accept["signature"].as_str().unwrap()),
+        boom::sign::Form::Passkey
+    );
+    assert_eq!(accept["counted"], false, "{accept}");
+    let reason = accept["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("a passkey's signature comes with rule set 7"),
+        "{reason}"
+    );
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
 #[test]
 fn an_agents_accept_is_refused() {
     let place = Place::new();
