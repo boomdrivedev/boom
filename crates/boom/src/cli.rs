@@ -3323,6 +3323,7 @@ fn reject(
                 act: Act::Rejected {
                     versions: versions.clone(),
                     reason,
+                    round: None,
                 },
             })
         },

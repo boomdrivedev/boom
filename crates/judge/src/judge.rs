@@ -813,7 +813,9 @@ fn check_form(act: &Act) -> Result<(), String> {
                 )),
             }
         }
-        Act::Rejected { versions, reason } => check_versions("reject", versions, reason),
+        Act::Rejected {
+            versions, reason, ..
+        } => check_versions("reject", versions, reason),
         Act::Withdrawn { versions, reason } => check_versions("withdrawal", versions, reason),
         Act::Noted {
             name,
@@ -2307,7 +2309,9 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 },
             );
         }
-        Act::Rejected { versions, reason } => {
+        Act::Rejected {
+            versions, reason, ..
+        } => {
             for named in versions {
                 close(state, seq, named, Status::Rejected, actor.clone(), reason);
             }

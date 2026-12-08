@@ -615,7 +615,7 @@ pub fn closed(conn: &dyn Db) -> Result<Vec<Closed>, Failure> {
             ))
         })?;
         let reason = match entry.act {
-            Act::Rejected { reason, .. } => Some(reason),
+            Act::Rejected { reason, .. } => Some(reason).filter(|reason| !reason.is_empty()),
             _ => None,
         };
         for group in grouped(&state, set) {

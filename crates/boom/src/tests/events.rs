@@ -1163,6 +1163,7 @@ impl Seeded {
             4 => Act::Rejected {
                 versions: versions(self),
                 reason: self.words(),
+                round: None,
             },
             5 => Act::Withdrawn {
                 versions: (0..1 + self.below(3)).map(|_| self.named()).collect(),

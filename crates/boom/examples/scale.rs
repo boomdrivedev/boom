@@ -216,6 +216,7 @@ fn generate(dir: &Path, entries: usize) {
                                 version: version.clone(),
                             }],
                             reason: "Not what the project means.".to_owned(),
+                            round: None,
                         },
                         _ => {
                             // Left waiting: the next version amends the

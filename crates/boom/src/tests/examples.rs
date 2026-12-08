@@ -1433,6 +1433,7 @@ fn older_forms(place: &Place) -> &'static str {
                     version: proposed_version(&floats),
                 }],
                 reason: "Floats round.".to_owned(),
+                round: None,
             },
             1,
         ),

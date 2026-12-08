@@ -283,6 +283,7 @@ fn statuses_kept() {
                     version: rejected.clone(),
                 }],
                 reason: "Partial refunds are out of scope.".to_owned(),
+                round: None,
             },
         ),
         Some(&key),
