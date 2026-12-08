@@ -1,12 +1,14 @@
 //! The judge for a host that speaks JSON text, as a JavaScript host
 //! does: an event as the log holds it, read from its JSON; the store's
 //! tables, the statements of an event, a table's rows, the batches that
-//! wait on a person, the batches that each accept or reject closed, a
-//! person's notes not yet sent, the sends after a position and a
-//! narrative's page, each given as JSON; and the reads of the tables through a function of
-//! the host's, which takes a statement's SQL and its binds as JSON and
-//! gives its rows as JSON
-//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host).
+//! wait on a person, each with its open notes, the batches that each
+//! accept or reject closed, a person's notes not yet sent, the sends
+//! after a position, the page of a version of any claim, with its notes,
+//! and the design book, each given as JSON; and the reads of the tables
+//! through a function of the host's, which takes a statement's SQL and its
+//! binds as JSON and gives its rows as JSON
+//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
+//! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 //! It builds on every target, and the WebAssembly module exports it.
 
 use serde_json::{json, Map, Value};
@@ -16,6 +18,7 @@ use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
 use crate::sends::{self, Send, SentNote};
+use crate::view;
 use crate::Failure;
 
 /// The fields of an event as the log holds it, in the order a refusal
@@ -215,6 +218,18 @@ pub fn narrative(
         .to_string())
 }
 
+/// The design book of the outline `outline`, or of the view `book` where
+/// `outline` is empty, read through `db`, as JSON text in the form in
+/// which `boom show <outline> --json` gives `book`, the form of an
+/// example's `book`; `null` where the tables hold no outline `outline`
+/// (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+pub fn book(outline: &str, db: &dyn Db) -> Result<String, Failure> {
+    let outline = Some(outline).filter(|outline| !outline.is_empty());
+    let book = view::book_of(db, outline)?;
+    serde_json::to_string(&book)
+        .map_err(|error| Failure::not_run(format!("the book is not JSON: {error}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,6 +333,32 @@ mod tests {
         for read in [unsent("chuck", &failing), sends(0, &failing)] {
             assert!(
                 matches!(&read, Err(Failure::NotRun(why)) if why.contains("no such table: notes")),
+                "{read:?}"
+            );
+        }
+    }
+
+    /// Tables with no row give a book with no outline and no narrative,
+    /// and no book of an outline that they do not hold; a read that fails
+    /// gives no book, carrying the host's words.
+    #[test]
+    fn the_book_where_no_row_is() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        let book: Value = serde_json::from_str(&book("", &empty).unwrap()).unwrap();
+        assert_eq!(
+            book,
+            json!({
+                "outline": null,
+                "system": { "narratives": [], "sections": [] },
+                "repositories": [],
+            })
+        );
+        assert_eq!(super::book("no-such-outline", &empty).unwrap(), "null");
+        let failing = Reads(|_: &str, _: &str| Err("no such table: book".to_owned()));
+        for outline in ["", "no-such-outline"] {
+            let read = super::book(outline, &failing);
+            assert!(
+                matches!(&read, Err(Failure::NotRun(why)) if why.contains("no such table: book")),
                 "{read:?}"
             );
         }

@@ -5,9 +5,12 @@
 //! (booms-judge-is-one-crate-that-the-page-runs-as-webassembly), the
 //! batches that wait on a person, computed from the tables, a person's
 //! notes not yet sent and the sends after a reader's position
-//! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), and
-//! a narrative's page, each paragraph's HTML with the claims that it names
-//! (booms-judge-crate-gives-a-narratives-page).
+//! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the
+//! page of a version of any claim, each paragraph's HTML with the claims
+//! that it names (booms-judge-crate-gives-a-narratives-page), and the
+//! design book, with each note of a page and each open note of a waiting
+//! batch in one form
+//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 //!
 //! The crate holds no SQLite, no runtime and no network, so it builds
 //! for the machine, where boom runs it, and as a WebAssembly module for

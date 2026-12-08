@@ -1,10 +1,12 @@
 //! The WebAssembly module's exports, for a JavaScript host through
 //! wasm-bindgen: the store's tables, the materializer, the read of a
-//! table's rows, the batches that wait on a person, the batches that each
-//! accept or reject closed, a person's notes not yet sent, the sends after
-//! a position and a narrative's page, each the code that the machine runs,
-//! in JSON text
-//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host). Each
+//! table's rows, the batches that wait on a person, each with its open
+//! notes, the batches that each accept or reject closed, a person's notes
+//! not yet sent, the sends after a position, the page of a version of any
+//! claim, with its notes, and the design book, each the code that the
+//! machine runs, in JSON text
+//! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
+//! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch). Each
 //! export that reads the tables takes the host's `read`, a function of a
 //! statement's SQL and its binds as JSON text that gives its rows as JSON
 //! text, which the host runs on its own SQLite.
@@ -98,6 +100,16 @@ pub fn narrative(
     read: &Function,
 ) -> Result<String, JsError> {
     host::narrative(claim, version, address, &reads(read)).map_err(thrown)
+}
+
+/// The design book of the outline `outline`, or of the view `book` where
+/// `outline` is empty, as JSON text in the form of an example's `book`,
+/// read through `read`; `null` where the tables hold no outline
+/// `outline`. Throws an `Error` that says why where `read` throws or gives
+/// no rows.
+#[wasm_bindgen]
+pub fn book(outline: &str, read: &Function) -> Result<String, JsError> {
+    host::book(outline, &reads(read)).map_err(thrown)
 }
 
 /// The tables read through the host's `read`.
