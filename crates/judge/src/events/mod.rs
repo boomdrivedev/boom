@@ -15,6 +15,7 @@ pub const NAMES: &[&str] = &[
     "v1.Registered",
     "v1.Rejected",
     "v1.RepositorySet",
+    "v1.Sent",
     "v1.Withdrawn",
 ];
 /// The text of each version's files.
@@ -41,6 +42,7 @@ pub enum Event {
     Registered(v1::Registered),
     Rejected(v1::Rejected),
     RepositorySet(v1::RepositorySet),
+    Sent(v1::Sent),
     Withdrawn(v1::Withdrawn),
 }
 impl ::std::convert::From<v1::Accepted> for Event {
@@ -88,6 +90,11 @@ impl ::std::convert::From<v1::RepositorySet> for Event {
         Event::RepositorySet(event)
     }
 }
+impl ::std::convert::From<v1::Sent> for Event {
+    fn from(event: v1::Sent) -> Self {
+        Event::Sent(event)
+    }
+}
 impl ::std::convert::From<v1::Withdrawn> for Event {
     fn from(event: v1::Withdrawn) -> Self {
         Event::Withdrawn(event)
@@ -109,6 +116,7 @@ impl Event {
             Event::Registered(_) => "v1.Registered",
             Event::Rejected(_) => "v1.Rejected",
             Event::RepositorySet(_) => "v1.RepositorySet",
+            Event::Sent(_) => "v1.Sent",
             Event::Withdrawn(_) => "v1.Withdrawn",
         }
     }
@@ -124,6 +132,7 @@ impl Event {
             Event::Registered(_) => 1,
             Event::Rejected(_) => 1,
             Event::RepositorySet(_) => 1,
+            Event::Sent(_) => 1,
             Event::Withdrawn(_) => 1,
         }
     }
@@ -140,6 +149,7 @@ impl Event {
             Event::Registered(event) => ::serde_json::to_value(event),
             Event::Rejected(event) => ::serde_json::to_value(event),
             Event::RepositorySet(event) => ::serde_json::to_value(event),
+            Event::Sent(event) => ::serde_json::to_value(event),
             Event::Withdrawn(event) => ::serde_json::to_value(event),
         };
         written.unwrap_or(::serde_json::Value::Null)
@@ -191,6 +201,9 @@ impl Event {
                     .map(Event::RepositorySet)
                     .map_err(|_| unread())
             }
+            "v1.Sent" => {
+                ::serde_json::from_value(args).map(Event::Sent).map_err(|_| unread())
+            }
             "v1.Withdrawn" => {
                 ::serde_json::from_value(args)
                     .map(Event::Withdrawn)
@@ -240,6 +253,7 @@ impl Event {
                 Event::RepositorySet(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
+                Event::Sent(event) => ::livestore_schema::EventInput::from(event.clone()),
                 Event::Withdrawn(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }

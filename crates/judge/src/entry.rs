@@ -1228,6 +1228,7 @@ pub fn event_name(act: &str) -> &'static str {
         "rejected" => "v1.Rejected",
         "withdrawn" => "v1.Withdrawn",
         "noted" => "v1.Noted",
+        "sent" => "v1.Sent",
         "approved" => "v1.Approved",
         "recorded" => "v1.Recorded",
         _ => "v1.Appended",
@@ -1235,7 +1236,7 @@ pub fn event_name(act: &str) -> &'static str {
 }
 
 /// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 10] = [
+pub const EVENT_NAMES: [&str; 11] = [
     "v1.Registered",
     "v1.Proposed",
     "v1.Accepted",
@@ -1243,6 +1244,7 @@ pub const EVENT_NAMES: [&str; 10] = [
     "v1.Rejected",
     "v1.Withdrawn",
     "v1.Noted",
+    "v1.Sent",
     "v1.Approved",
     "v1.Recorded",
     "v1.Appended",
@@ -1299,6 +1301,7 @@ const SCHEMA_V1: &[(&str, &str)] = &[
         "Noted",
         include_str!("../../../schema/v1/Noted.schema.json"),
     ),
+    ("Sent", include_str!("../../../schema/v1/Sent.schema.json")),
     (
         "Approved",
         include_str!("../../../schema/v1/Approved.schema.json"),
@@ -1395,6 +1398,7 @@ pub fn definition_of(name: &str) -> Option<&'static str> {
         "v1.Rejected" => "rejected_entry",
         "v1.Withdrawn" => "withdrawn_entry",
         "v1.Noted" => "noted_entry",
+        "v1.Sent" => "sent_entry",
         "v1.Approved" => "approved_entry",
         "v1.Recorded" => "recorded_entry",
         "v1.Appended" => "appended_entry",
@@ -1613,6 +1617,7 @@ impl Event {
             "v1.Rejected" => typed::<v1::Rejected>(args),
             "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
             "v1.Noted" => typed::<v1::Noted>(args),
+            "v1.Sent" => typed::<v1::Sent>(args),
             "v1.Approved" => typed::<v1::Approved>(args),
             "v1.Recorded" => typed::<v1::Recorded>(args),
             "v1.Appended" => typed::<v1::Appended>(args),
@@ -1642,6 +1647,7 @@ impl Event {
             "v1.Rejected" => held::<v1::Rejected>(args),
             "v1.Withdrawn" => held::<v1::Withdrawn>(args),
             "v1.Noted" => held::<v1::Noted>(args),
+            "v1.Sent" => held::<v1::Sent>(args),
             "v1.Approved" => held::<v1::Approved>(args),
             "v1.Recorded" => held::<v1::Recorded>(args),
             "v1.Appended" => held::<v1::Appended>(args),

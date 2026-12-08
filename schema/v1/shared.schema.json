@@ -935,6 +935,49 @@
         }
       }
     },
+    "sent_entry": {
+      "description": "The signed part of a `v1.Sent` event: a person's send of their notes not yet sent, each by its name, from rule set 6. It carries the person's name and no signature, names no `read_up_to` and no `signers_last_act`, and changes no claim.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "rules", "actor", "notes"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "sent"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. A send counts from rule set 6.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: the person whose notes it sends.",
+          "$ref": "#/$defs/actor"
+        },
+        "notes": {
+          "description": "The names of the notes that it sends, each the person's own and not yet sent, in the order written.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{12}$"
+          }
+        }
+      }
+    },
     "approved_entry": {
       "description": "The signed part of a `v1.Approved` event: a person's approval of a plan by the SHA-256 of its document, the entries it links, its outputs and the claims it covers.",
       "type": "object",

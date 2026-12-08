@@ -317,7 +317,7 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
 }
 
 /// Each typed event of the schema, for the tests to name.
-pub fn names() -> [&'static str; 10] {
+pub fn names() -> [&'static str; 11] {
     [
         v1::Registered::NAME,
         v1::Proposed::NAME,
@@ -326,6 +326,7 @@ pub fn names() -> [&'static str; 10] {
         v1::Rejected::NAME,
         v1::Withdrawn::NAME,
         v1::Noted::NAME,
+        v1::Sent::NAME,
         v1::Approved::NAME,
         v1::Recorded::NAME,
         v1::Appended::NAME,
