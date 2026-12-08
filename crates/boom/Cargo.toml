@@ -82,6 +82,8 @@ base64.workspace = true
 
 [dev-dependencies]
 ed25519-dalek = "3.0.0"
+# The tests' passkey, which signs as a browser's passkey does.
+p256.workspace = true
 tempfile = "3.27.0"
 # The resident's test kit: the store's tests open it on tokio's paused
 # clock (weir-residents-kit-makes-a-unit-test-the-easy-test).

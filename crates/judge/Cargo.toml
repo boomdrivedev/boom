@@ -20,6 +20,9 @@ clap = { workspace = true, optional = true }
 globset.workspace = true
 jsonschema.workspace = true
 livestore-schema.workspace = true
+# Verifies a passkey's ECDSA signature, which ssh-key does not read in
+# OpenSSH's webauthn form.
+p256.workspace = true
 pulldown-cmark.workspace = true
 serde.workspace = true
 serde_json.workspace = true

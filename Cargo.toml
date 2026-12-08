@@ -22,6 +22,9 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["raw_value"] }
 sha2 = "0.11.1"
 ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
+# The curve of a passkey's signature: the release that ssh-key's p256
+# feature takes, so the build holds one copy.
+p256 = { version = "=0.13.2", default-features = false, features = ["ecdsa"] }
 # Each event held to its file of the store's schema at a commit and at a
 # read, as weir-attach holds a body to its schema: the release that
 # weir-attach takes, so the build holds one copy.
