@@ -487,7 +487,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "narratives",
-        description: "A narrative that includes claims and names an image, a note on a paragraph and the version that answers it, the outline of the design book, and a narrative that includes a rejected version, whose batch Boom refuses.",
+        description: "A narrative that includes claims and names an image, a note on a paragraph and the version that answers it, the outline of the design book, a narrative that includes a rejected version, whose batch Boom refuses, and a note on an invariant's statement that holds the words selected in it, with the invariant's next version, which answers it and which a person accepts.",
         run: narratives,
     },
     Scenario {
@@ -497,7 +497,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, and an older boom's event that carries a file in its blobs.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, and a registration of rule set 4.",
         run: older_forms,
     },
     Scenario {
@@ -1236,6 +1236,66 @@ fn narratives(place: &Place) -> &'static str {
         "# Pricing\n\nA price is shown in its currency.\n",
         &["--includes", &format!("prices-are-final@{prices}")],
     );
+    // chuck's note on the statement of an invariant, on the words he
+    // selected in it, and the invariant's next version, which answers it
+    // and which ada accepts
+    // (a-note-is-on-a-paragraph-of-any-claims-version).
+    let chuck = place.registered(&ada, "chuck", 3);
+    let log = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "a-store-keeps-one-log",
+            "A store keeps one log of its events.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let noted = ran(
+        place,
+        &[
+            "note",
+            &format!("a-store-keeps-one-log@{log}"),
+            "--paragraph",
+            "0",
+            "--selected",
+            "one log",
+            "Say whose log.",
+            "--person",
+            "chuck",
+            "--key",
+            &chuck,
+        ],
+    );
+    let answer = format!(
+        "{}=It names the drive's store.",
+        noted["note"].as_str().unwrap()
+    );
+    let next = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "a-store-keeps-one-log",
+            "A drive's store keeps one log of its events.",
+            "--amends",
+            &log,
+            "--answers",
+            &answer,
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "accept",
+            &format!("a-store-keeps-one-log@{next}"),
+            "--key",
+            &ada,
+        ],
+    );
     assert!(!status.is_empty());
     "ada"
 }
@@ -1536,6 +1596,22 @@ fn older_forms(place: &Place) -> &'static str {
         ..Event::of(&parts.signed_part(), None, &[Blob::of(mockup)])
     };
     place.commit_by_hand(&[event]);
+    // ada's registration of bo under rule set 4, the rule set before a
+    // note is on any claim.
+    let bo = place.key("bo", 2);
+    let bo_key = boom::sign::read_public_key(Path::new(&format!("{bo}.pub"))).unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::Registered {
+                person: "bo".to_owned(),
+                key: boom::sign::key_line(&bo_key),
+                owner: false,
+            },
+            4,
+        ),
+        Some(key),
+    );
     "ada"
 }
 
