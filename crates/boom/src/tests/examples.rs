@@ -1010,7 +1010,7 @@ fn kebab(name: &str) -> bool {
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
 /// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
-/// `closed` and `pages`.
+/// `closed`, `pages`, `unsent` and `sends`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -1045,7 +1045,9 @@ fn the_examples_folder() {
                 "description",
                 "events",
                 "pages",
+                "sends",
                 "tables",
+                "unsent",
                 "waiting",
             ]
         {
@@ -1057,7 +1059,9 @@ fn the_examples_folder() {
             && example["tables"].is_object()
             && example["waiting"].is_array()
             && example["closed"].is_array()
-            && example["pages"].is_array();
+            && example["pages"].is_array()
+            && example["unsent"].is_array()
+            && example["sends"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
         }
@@ -1941,7 +1945,7 @@ fn pages(place: &Place) -> &'static str {
 /// counts for nothing, a row of a table of the store, a batch of a shape,
 /// a batch whose accept Boom refuses, a closed batch of a shape, a
 /// batch that an accept closed and one that a reject closed, a send back
-/// that names a note and a drop, and on a
+/// that names a note and a drop, a send and a note not yet sent, and on a
 /// page a paragraph of each kind, a diagram, an image, a claim after its
 /// paragraph and a claim that no paragraph names. The replay alone would
 /// not find a table that no example fills.
@@ -1998,7 +2002,15 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut noted_on_a_statement = false;
     let mut noted_on_selected_words = false;
     let mut answered_by_another_kind = false;
+    let mut sent = false;
+    let mut unsent = false;
     for (_, example) in examples {
+        sent |= example["sends"]
+            .as_array()
+            .is_some_and(|sends| !sends.is_empty());
+        unsent |= example["unsent"]
+            .as_array()
+            .is_some_and(|notes| !notes.is_empty());
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
             let signed = signed_of(event);
@@ -2108,6 +2120,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             answered_by_another_kind,
             "a version of a claim that is not a narrative that answers a note",
         ),
+        (sent, "a send"),
+        (unsent, "a note not yet sent"),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -2133,11 +2147,12 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the ten events, an entry of each
-/// rule set from 0 to 5, an entry that counts for nothing, a row of each
+/// Together, the examples hold each of the eleven events, an entry of each
+/// rule set from 0 to 6, an entry that counts for nothing, a row of each
 /// table, a batch of each shape, with a refused batch, a closed batch of
 /// each shape, with a batch that an accept closed and a batch that a
-/// reject closed, a send back that names a note and a drop; a note on a
+/// reject closed, a send back that names a note and a drop, a send and a
+/// note not yet sent; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
 /// that answers a note; and pages with a paragraph of each of the eight
@@ -2145,6 +2160,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
+    assert_eq!(boom::judge::RULES, 6);
     let missing = not_held(&examples());
     assert!(
         missing.is_empty(),
@@ -2179,6 +2196,17 @@ fn a_shape_that_no_example_closes() {
         not_held(&examples),
         ["a closed batch of the shape revision"]
     );
+}
+
+/// With each `unsent` of every example emptied, the check of what the
+/// examples hold names a note not yet sent.
+#[test]
+fn a_note_not_yet_sent_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        example["unsent"] = Value::Array(Vec::new());
+    }
+    assert_eq!(not_held(&examples), ["a note not yet sent"]);
 }
 
 /// With each paragraph of the kind `table` taken out of every example's
