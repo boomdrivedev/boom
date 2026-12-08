@@ -635,7 +635,8 @@
           "fingerprint": "79f324ea7758",
           "words": "Boom, end to end",
           "html": "<p>Boom, end to end</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -643,7 +644,8 @@
           "fingerprint": "c033f3ce611f",
           "words": "What Boom is",
           "html": "<h1>What Boom is</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -651,7 +653,27 @@
           "fingerprint": "3f9b087cc24e",
           "words": "Boom keeps claims.",
           "html": "<p>Boom keeps claims.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": [
+            {
+              "note": "56e666baef18",
+              "claim": "boom-end-to-end",
+              "version": "b93106b35811",
+              "paragraph": 2,
+              "fingerprint": "3f9b087cc24e",
+              "selected": null,
+              "person": "ada",
+              "words": "Name the claim.",
+              "at": 1763424000,
+              "entry": 3,
+              "elaboration": null,
+              "status": "answered",
+              "answer": {
+                "version": "b34689a95f6c",
+                "words": "Paragraph 2 names it now."
+              }
+            }
+          ]
         },
         {
           "number": 3,
@@ -659,7 +681,27 @@
           "fingerprint": "bfcb857c0c61",
           "words": "A record never holds its status: status-read-from-events says how.",
           "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": [
+            {
+              "note": "3c333d72d754",
+              "claim": "boom-end-to-end",
+              "version": "b93106b35811",
+              "paragraph": 3,
+              "fingerprint": "bfcb857c0c61",
+              "selected": null,
+              "person": "ada",
+              "words": "Say what a drive is.",
+              "at": 1763424000,
+              "entry": 4,
+              "elaboration": null,
+              "status": "answered",
+              "answer": {
+                "version": "b34689a95f6c",
+                "words": "Paragraph 6 says it."
+              }
+            }
+          ]
         },
         {
           "number": 4,
@@ -667,7 +709,8 @@
           "fingerprint": "0792f827cfc4",
           "words": "An agent proposes.",
           "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 5,
@@ -675,10 +718,12 @@
           "fingerprint": "61d3e7607933",
           "words": "A person accepts.",
           "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
-      "unnamed": []
+      "unnamed": [],
+      "others": []
     },
     {
       "claim": "boom-end-to-end",
@@ -691,7 +736,8 @@
           "fingerprint": "79f324ea7758",
           "words": "Boom, end to end",
           "html": "<p>Boom, end to end</p>",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 1,
@@ -699,7 +745,8 @@
           "fingerprint": "c033f3ce611f",
           "words": "What Boom is",
           "html": "<h1>What Boom is</h1>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 2,
@@ -707,7 +754,8 @@
           "fingerprint": "3f9b087cc24e",
           "words": "Boom keeps claims.",
           "html": "<p>Boom keeps claims.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 3,
@@ -715,7 +763,8 @@
           "fingerprint": "bfcb857c0c61",
           "words": "A record never holds its status: status-read-from-events says how.",
           "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 4,
@@ -723,7 +772,8 @@
           "fingerprint": "0792f827cfc4",
           "words": "An agent proposes.",
           "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 5,
@@ -731,7 +781,8 @@
           "fingerprint": "61d3e7607933",
           "words": "A person accepts.",
           "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         },
         {
           "number": 6,
@@ -739,12 +790,70 @@
           "fingerprint": "19169353f9f5",
           "words": "A drive is a store with its runner.",
           "html": "<p>A drive is a store with its runner.</p>\n",
-          "claims": []
+          "claims": [],
+          "notes": []
         }
       ],
-      "unnamed": []
+      "unnamed": [],
+      "others": [
+        {
+          "note": "56e666baef18",
+          "claim": "boom-end-to-end",
+          "version": "b93106b35811",
+          "paragraph": 2,
+          "fingerprint": "3f9b087cc24e",
+          "selected": null,
+          "person": "ada",
+          "words": "Name the claim.",
+          "at": 1763424000,
+          "entry": 3,
+          "elaboration": null,
+          "status": "answered",
+          "answer": {
+            "version": "b34689a95f6c",
+            "words": "Paragraph 2 names it now."
+          },
+          "paragraph_words": "Boom keeps claims."
+        },
+        {
+          "note": "3c333d72d754",
+          "claim": "boom-end-to-end",
+          "version": "b93106b35811",
+          "paragraph": 3,
+          "fingerprint": "bfcb857c0c61",
+          "selected": null,
+          "person": "ada",
+          "words": "Say what a drive is.",
+          "at": 1763424000,
+          "entry": 4,
+          "elaboration": null,
+          "status": "answered",
+          "answer": {
+            "version": "b34689a95f6c",
+            "words": "Paragraph 6 says it."
+          },
+          "paragraph_words": "A record never holds its status: status-read-from-events says how."
+        }
+      ]
     }
   ],
   "unsent": [],
-  "sends": []
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [
+        {
+          "narrative": "boom-end-to-end",
+          "version": "b34689a95f6c",
+          "title": "Boom, end to end",
+          "status": "accepted",
+          "open_notes": 0,
+          "held": false
+        }
+      ],
+      "sections": []
+    },
+    "repositories": []
+  }
 }

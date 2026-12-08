@@ -425,5 +425,13 @@
   ],
   "pages": [],
   "unsent": [],
-  "sends": []
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  }
 }

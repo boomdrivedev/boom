@@ -140,6 +140,86 @@ fn a_note_answered_by_the_next_version() {
     assert!(end.contains(&format!("answered by {v2}")), "{end}");
 }
 
+/// The judge's page of `name@version`, with the image address of the
+/// page under `/t`.
+fn judges_page(place: &Place, name: &str, version: &str) -> boom_judge::page::Page {
+    Store::open(&place.location())
+        .unwrap()
+        .read(|conn| boom_judge::page::page(conn, name, version, "/t/images/sha256-"))
+        .unwrap()
+        .expect("the judge gives a page")
+}
+
+#[test]
+fn the_notes_of_the_judges_page() {
+    let place = Place::new();
+    let v1 = one_narrative(&place, &[]);
+    let ada = place.registered(&place.key_of("chuck"), "ada", 2);
+    let target = format!("{NAME}@{v1}");
+    let asked = place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "2",
+        DRIVE,
+        "--person",
+        "ada",
+        "--key",
+        &ada,
+    ])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let v2 = version(&place.narrative(
+        NAME,
+        TITLE,
+        &format!("{NARRATIVE}\nA drive is a store with its runner.\n"),
+        &[
+            "--amends",
+            &v1,
+            "--answers",
+            &format!("{asked}=Paragraph 6 says it now."),
+        ],
+    ));
+    let chuck = place.json(&[
+        "note",
+        &format!("{NAME}@{v2}"),
+        "--paragraph",
+        "3",
+        "Say how.",
+        "--person",
+        "chuck",
+        "--key",
+        &place.key_of("chuck"),
+    ])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let judged = judges_page(&place, NAME, &v2);
+    let html = html(&place, NAME, Some(&v2), Some("chuck"));
+    // chuck's note follows paragraph 3, as the judge's paragraph 3 gives it.
+    let on_three = &judged.paragraphs[3].notes;
+    assert_eq!(on_three.len(), 1);
+    assert_eq!(on_three[0].note.name, chuck);
+    let third = paragraph(&html, 3);
+    assert!(third.contains(&chuck), "{third}");
+    assert!(third.contains("Say how."), "{third}");
+    // ada's note follows the body, with the words of its paragraph in v1
+    // and the answer that the judge's others give.
+    let other = &judged.others[0];
+    assert_eq!(other.shown.note.name, asked);
+    let answer = other.shown.answer.as_ref().expect("v2 answers it");
+    let end = after_body(&html);
+    assert!(end.contains(&asked), "{end}");
+    assert!(end.contains(&other.paragraph_words), "{end}");
+    assert!(end.contains(&answer.words), "{end}");
+    assert!(
+        end.contains(&format!("answered by {}", answer.version)),
+        "{end}"
+    );
+    assert!(!end.contains("Say how."), "{end}");
+}
+
 #[test]
 fn a_claim_at_its_paragraph() {
     let place = Place::new();
@@ -3396,6 +3476,27 @@ fn a_note_sent_on_a_decisions_paragraph() {
     assert!(second.contains("Name it."), "{second}");
     assert!(second.contains("<mark>the other option</mark>"), "{second}");
     assert!(!paragraph(&html, 1).contains("Name it."));
+}
+
+#[test]
+fn the_notes_of_a_claims_page() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let target = format!("{STATUS}@{v1}");
+    let note = place.json(&["note", &target, "--paragraph", "0", "Say which record."])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let judged = judges_page(&place, STATUS, &v1);
+    assert_eq!(judged.paragraphs[0].notes[0].note.name, note);
+    let page = served(&place, &[]);
+    let html = page.at(&format!("claims/{target}")).body;
+    let statement = paragraph(&html, 0);
+    assert!(statement.contains(&note), "{statement}");
+    assert!(statement.contains("Say which record."), "{statement}");
+    assert!(statement.contains(" · open"), "{statement}");
 }
 
 #[test]

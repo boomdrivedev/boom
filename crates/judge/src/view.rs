@@ -2,14 +2,21 @@
 //! parts come from the level that each narrative binds and whose order
 //! comes from the outline of the view `book`. Nothing stores a view:
 //! each is computed from the views of the store for each read
-//! (`views-computed-from-the-ledger`).
+//! (`views-computed-from-the-ledger`). The judge reads the design book
+//! back from the table `book`, and gives the book of another outline
+//! from the tables, for `boom show`, `boom page` and the WebAssembly
+//! module alike
+//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 
 use crate::claim::{self, Kind};
+use crate::db::Db;
 use crate::judge::{Claim, State, Status, Version};
+use crate::tables;
+use crate::Failure;
 
 /// The outline a book is computed from: its name, the version shown, its
 /// status, its title and the fingerprint of its body.
@@ -329,6 +336,54 @@ fn first_held(entries: &[Entry], positions: &BTreeMap<String, usize>) -> Option<
 fn in_order<T>(mut groups: Vec<(Option<usize>, T)>, name: impl Fn(&T) -> &String) -> Vec<T> {
     groups.sort_by_key(|(a, x)| group_key(*a, name(x)));
     groups.into_iter().map(|(_, group)| group).collect()
+}
+
+/// The design book as the table `book` of `db` keeps it.
+pub fn kept(db: &dyn Db) -> Result<Book, Failure> {
+    let rows = db.rows(
+        "SELECT part, chapter, section, name, version, title, status, open_notes, held, body \
+         FROM book ORDER BY position",
+        &[],
+    )?;
+    let mut placed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let status: String = row.get(6)?;
+        placed.push(Placed {
+            part: row.get(0)?,
+            chapter: row.get(1)?,
+            section: row.get(2)?,
+            name: row.get(3)?,
+            version: row.get(4)?,
+            title: row.get(5)?,
+            status: Status::from_name(&status)
+                .ok_or_else(|| Failure::not_run(format!("the book holds no status {status}")))?
+                .as_str(),
+            open_notes: usize::try_from(row.get::<u64>(7)?).unwrap_or(0),
+            held: row.get(8)?,
+            body: row.get(9)?,
+        });
+    }
+    Ok(Book::of_rows(placed))
+}
+
+/// The design book of the tables of `db`, from the outline `outline`:
+/// the book that the table `book` keeps where no outline is named or the
+/// named one is its own; else the book of that outline, computed from the
+/// tables. None where the tables hold no outline of that name.
+pub fn book_of(db: &dyn Db, outline: Option<&str>) -> Result<Option<Book>, Failure> {
+    let kept = kept(db)?;
+    let Some(name) = outline else {
+        return Ok(Some(kept));
+    };
+    if kept.outline.as_ref().is_some_and(|head| head.name == name) {
+        return Ok(Some(kept));
+    }
+    let state = tables::view_state(db)?;
+    let is_outline = state
+        .named(name)
+        .iter()
+        .any(|claim| claim.kind == Kind::Outline);
+    Ok(is_outline.then(|| book(&state, Some(name))))
 }
 
 /// A row of the design book as the store's table `book` keeps it: the
