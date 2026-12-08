@@ -3306,3 +3306,109 @@ fn selected_words_in_a_notes_box() {
         "{second}"
     );
 }
+
+// A note written on a claim's page
+
+impl Served {
+    /// The answer to a `POST` of a note on the claim's page of `target`,
+    /// `<name>@<version>`, from `origin`.
+    fn post_on_claim(&self, target: &str, origin: &str, body: &str) -> Response {
+        self.send(
+            "POST",
+            &format!("/{}/claims/{target}/note", self.token),
+            &[("Host", &self.host()), ("Origin", origin)],
+            body,
+        )
+    }
+}
+
+#[test]
+fn a_note_sent_on_an_invariants_statement() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    place.settings_key(&place.key_of("chuck"));
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let page = served(&place, &[]);
+    let target = format!("{STATUS}@{v1}");
+    let html = page.at(&format!("claims/{target}")).body;
+    assert!(
+        paragraph(&html, 0).contains(&format!("action=\"{}/claims/{target}/note\"", page.base())),
+        "{html}"
+    );
+    let origin = format!("http://{}", page.host());
+    let response = page.post_on_claim(&target, &origin, "paragraph=0&words=Say+which+record.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("{}/claims/{target}#p0", page.base()).as_str())
+    );
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], true, "{last}");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["name"], STATUS);
+    assert_eq!(signed["paragraph"], 0);
+    // A form from another site writes nothing.
+    let before = place.log();
+    let response = page.post_on_claim(&target, "https://example.com", "paragraph=0&words=Hello");
+    assert_eq!(response.status, 403);
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn a_note_sent_on_a_decisions_paragraph() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let body = place.file(
+        "decision.md",
+        "## Context\n\nWe weigh the other option and take this one.\n",
+    );
+    let v1 = version(&place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        "The shop takes one way.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]));
+    let page = served(&place, &[]);
+    let target = format!("one-way@{v1}");
+    let origin = format!("http://{}", page.host());
+    let response = page.post_on_claim(
+        &target,
+        &origin,
+        "paragraph=2&selected=the+other+option&words=Name+it.",
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("{}/claims/{target}#p2", page.base()).as_str())
+    );
+    let signed: Value =
+        serde_json::from_str(place.log().last().unwrap()["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["paragraph"], 2);
+    assert_eq!(signed["selected"]["words"], "the other option");
+    let html = page.at(&format!("claims/{target}")).body;
+    let second = paragraph(&html, 2);
+    assert!(second.contains("Name it."), "{second}");
+    assert!(second.contains("<mark>the other option</mark>"), "{second}");
+    assert!(!paragraph(&html, 1).contains("Name it."));
+}
+
+#[test]
+fn a_claims_page_with_no_key() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let page = served(&place, &[]);
+    let html = page.at(&format!("claims/{STATUS}@{v1}")).body;
+    assert!(!html.contains("<form method=\"post\""), "{html}");
+    assert!(
+        html.contains("Boom&#39;s settings name the key that signs a note")
+            || html.contains("Boom's settings name the key that signs a note"),
+        "{html}"
+    );
+}

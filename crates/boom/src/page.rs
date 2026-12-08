@@ -297,6 +297,28 @@ fn no_key_words(context: &Context) -> String {
     }
 }
 
+/// Why the page gives no note form, as a hint, where it gives none: it
+/// knows no person, or Boom's settings name no key of theirs; else
+/// nothing.
+fn no_form_hint(context: &Context, name: &str) -> String {
+    if context.person.is_none() {
+        format!(
+            "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>\n",
+            escape(name)
+        )
+    } else if !signs(context) {
+        format!("<p class=\"hint\">{}</p>\n", escape(&no_key_words(context)))
+    } else {
+        String::new()
+    }
+}
+
+/// The person who writes the page's notes, where its key of Boom's
+/// settings signs them.
+fn note_writer(context: &Context) -> Option<&str> {
+    context.person.as_deref().filter(|_| signs(context))
+}
+
 /// Where the page's paths start and who writes its notes.
 #[derive(Debug, Clone, Default)]
 pub struct Context {
@@ -721,7 +743,7 @@ pub fn narrative_page(
         "<section class=\"title\" id=\"p0\"><h1>{}</h1>",
         escape(&shown.proposal.statement)
     );
-    if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
+    if let Some(person) = note_writer(context) {
         main.push_str(&note_form(&action, 0, person));
     }
     for note in notes.iter().filter(|note| note.paragraph == 0) {
@@ -765,19 +787,7 @@ pub fn narrative_page(
         .collect();
     main.push_str(&links.join(" · "));
     main.push_str("</p>\n");
-    if context.person.is_none() {
-        let _ = writeln!(
-            main,
-            "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>",
-            escape(name)
-        );
-    } else if !signs(context) {
-        let _ = writeln!(
-            main,
-            "<p class=\"hint\">{}</p>",
-            escape(&no_key_words(context))
-        );
-    }
+    main.push_str(&no_form_hint(context, name));
 
     main.push_str("<article>\n");
     // The statement, paragraph 0, is the page's title.
@@ -792,7 +802,7 @@ pub fn narrative_page(
             "<section class=\"p\" id=\"p{n}\"><a class=\"n\" href=\"#p{n}\">¶{n}</a><div class=\"text\">{}</div>",
             paragraph.html
         );
-        if let Some(person) = context.person.as_ref().filter(|_| signs(context)) {
+        if let Some(person) = note_writer(context) {
             main.push_str(&note_form(&action, n, person));
         }
         for included in &paragraph.claims {
@@ -1810,6 +1820,17 @@ impl Server {
                 };
                 self.read(|conn, context| narrative_page(conn, name, version, context))
             }
+            ("POST", None)
+                if rest.starts_with("claims/")
+                    && rest.ends_with("/note")
+                    && !rest["claims/".len()..rest.len() - "/note".len()].contains('/') =>
+            {
+                if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
+                    return Reply::words(403, "A note is sent from this page alone.");
+                }
+                let target = &rest["claims/".len()..rest.len() - "/note".len()];
+                self.note(target, "claims", body, keys)
+            }
             ("POST", None) if rest == waiting::ACT => {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
                     return Reply::words(403, "An act is sent from this page alone.");
@@ -1823,7 +1844,7 @@ impl Server {
                 let Some(target) = target.strip_suffix("/note") else {
                     return Reply::words(404, "Not found.");
                 };
-                self.note(target, body, keys)
+                self.note(target, "n", body, keys)
             }
             _ => Reply::words(404, "Not found."),
         }
@@ -1985,7 +2006,12 @@ impl Server {
         }
     }
 
-    fn note(&self, target: &str, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
+    /// The note that a form of the page sends on `target`,
+    /// `<name>@<version>`, signed by the key of Boom's settings; it sends
+    /// the browser back to the paragraph on the page that the form is on,
+    /// `<base>/<page>/<target>#p<n>`, `n` a narrative's page and `claims`
+    /// a claim's.
+    fn note(&self, target: &str, page: &str, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
         let Some(person) = self.context.person.as_deref() else {
             return Reply::words(
                 403,
@@ -2036,7 +2062,7 @@ impl Server {
             Ok(_) => Reply {
                 status: 303,
                 location: Some(format!(
-                    "{}/n/{name}@{version}#p{paragraph}",
+                    "{}/{page}/{name}@{version}#p{paragraph}",
                     self.context.base
                 )),
                 ..Reply::page(String::new())
