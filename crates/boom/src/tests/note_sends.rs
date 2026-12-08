@@ -285,7 +285,7 @@ fn a_note_on_an_accepted_version() {
     let place = Place::new();
     let (_, v1, note) = one_note_on_an_accepted_version(&place);
     let answer = sent(&place, &[]);
-    assert_eq!(names(&answer), [note.clone()]);
+    assert_eq!(names(&answer), [note]);
     assert_eq!(answer["notes"][0]["claim"], STATUS);
     assert_eq!(answer["notes"][0]["version"], v1.as_str());
     assert_eq!(answer["notes"][0]["paragraph"], 0);
