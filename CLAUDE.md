@@ -158,6 +158,26 @@ version answers it with `--answers <note>=<words>`, and boom refuses a version t
 open. A note's elaboration is the one its version names as its origin,
 and `boom query --elaboration <repository>/<name>` gives the open notes
 of that elaboration. No tool of `boom mcp` writes a note or serves a page.
+A person ends a round on a waiting batch in one of three acts, each in
+one entry that their key signs one time: accept, send back with the open
+notes, or drop
+(`a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop`).
+`boom reject --send-back` names each note of the claims that it rejects
+that no version answers once the reject counts, and `--drop` names none;
+a send back that names a note, and a drop, need no `--reason`. Rule set
+4 lets a reject say `send_back` or `drop`. `boom page` gives Accept,
+Send back and Drop under each batch of "Waiting on you", and on the page
+of a proposed narrative that heads one, signed with the key of Boom's
+settings, or the command of each where the settings name no key.
+`boom wait <name>@<version>` and `boom wait --origin <origin>` read the
+log until the round on that version, or on each version of that origin,
+ends, which the judge crate computes from the store's tables, and give
+each act with each note that a send back names: exit 0 on an accept, 3
+on a send back, 4 on a drop, a reject or a withdrawal, and 5 when
+`--timeout` ends first
+(`boom-wait-returns-when-the-persons-round-ends`). It writes nothing,
+the tool that runs the work waits with it, and no tool of `boom mcp`
+waits.
 A narrative binds one level: the whole system, one repository or one
 context. An outline is a claim of the kind `outline` that holds the
 order of a view, `--view book`, with `--narrative`, each at the version

@@ -431,8 +431,8 @@ claims that hold.
   keeps a kind, a status, a repository, a level or words. A claim's page
   gives its versions, its history, the claims that it rests on and that
   name it, its origin, and the narratives that include it with their
-  notes. The page accepts and rejects nothing: it gives the command, and
-  a person runs it with the key.
+  notes. A view of the claims accepts and rejects nothing: it gives the
+  command, and a person runs it with the key.
 - **A person accepts a batch with one sign.** Boom computes from the
   log's links what waits on a person, and no agent makes it: a narrative
   with the proposed claims that it includes, a revision with its cause,
@@ -449,6 +449,29 @@ claims that hold.
   for every batch, and the person picks batches with a box on each to
   get one command for those. `boom accept` takes `--cause` more than
   one time.
+- **A person ends a round on a batch in one of three acts.** The person
+  accepts the batch, sends it back with its open notes, or drops it, in
+  one entry that their key signs one time. `boom reject
+  <name>@<version>... --send-back` names each note of the claims that it
+  rejects that no version answers once the reject counts, and lists each
+  note before the key signs. A note whose answer it rejects is open again.
+  `boom reject ... --drop` names no note. A send back that names a note,
+  and a drop, need no `--reason`. Under each batch of "Waiting on you",
+  `boom page` gives Accept, where boom takes the batch, Send back with
+  the number of its open notes, and Drop, with a field for the reason,
+  and signs the act with the key of Boom's settings. With no key there,
+  it gives the command of each. The page of a proposed narrative that
+  heads a batch gives the same acts. Rule set 4 lets a reject say
+  `send_back` or `drop`.
+- **boom wait returns when the round ends.** `boom wait
+  <name>@<version>` reads the log until the person's round on that
+  version, or on the newest draft of its line, ends. `boom wait --origin
+  <origin>` waits until no version of that origin waits, and gives the
+  last round that ended. It prints each act with each note that a send
+  back names, and exits 0 on an accept, 3 on a send back, 4 on a drop, a
+  reject or a withdrawal, and 5 when `--timeout` ends first. `--json`
+  gives `boom-wait/1`. It writes nothing, and holds the store only while
+  it reads. The tool that runs the work waits with it, not the agent.
 - **Boom's settings name the person's key.** One line in
   `~/.config/boom/config.toml` names the private key file and the
   program that gives its passphrase:
@@ -456,7 +479,8 @@ claims that hold.
   `boom accept`, `reject`, `approve`, `register` and `repo` then sign
   with that key when no `--key` is given, and `ssh-keygen` gets the
   passphrase from the program as `SSH_ASKPASS`. The page gives each
-  command with no `--key`. Boom never reads the passphrase, and the
+  command with no `--key`, and signs a note and the acts of a round with
+  that key. Boom never reads the passphrase, and the
   log holds none of the file.
 - **A proposal warns of a plan word.** A claim says what the system is
   and does, and never the plan. `boom propose` warns of each plan word
@@ -489,6 +513,8 @@ boom propose narrative shop-end-to-end "The shop, end to end" --body design.md \
   --repository shop --provenance run-4
 boom page shop-end-to-end
 boom note shop-end-to-end@<version> --paragraph 3 "Say what a refund is."
+boom reject shop-end-to-end@<version> --send-back
+boom wait --origin elaboration:shop/the-refunds --timeout 9m
 boom query --elaboration shop/the-refunds
 boom propose narrative shop-end-to-end "The shop, end to end" --body design.md \
   --amends <version> --answers "<note>=Paragraph 4 says it now." --provenance run-5
