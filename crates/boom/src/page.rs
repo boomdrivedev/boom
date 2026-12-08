@@ -26,6 +26,7 @@ use crate::cli::Env;
 use crate::entry::{Act, Actor, Entry};
 use crate::judge::{self, Claim, Proof, State, Verdict, Version};
 use crate::narrative::{self, Paragraph};
+use crate::notes::Shown;
 use crate::settings::{self, Signing};
 use crate::store::{self, Scope, Store};
 use crate::view::Book;
@@ -766,14 +767,10 @@ pub fn narrative_page(
     let mut main = String::new();
 
     // The head: the title, the version, its status, its proposer, its
-    // base, what it binds, and each version as a link.
-    let notes: Vec<&judge::Note> = state
-        .notes_of(name)
-        .into_iter()
-        .filter(|note| note.version == version)
-        .collect();
-    // The title is the statement, paragraph 0, with the notes on it and
-    // its form (a-note-is-on-a-paragraph-of-any-claims-version).
+    // base, what it binds, and each version as a link. The title is the
+    // statement, paragraph 0, with its form and the notes that the
+    // judge's page gives on it
+    // (a-note-is-on-a-paragraph-of-any-claims-version).
     let action = format!("{base}/n/{at}/note");
     let _ = write!(
         main,
@@ -783,8 +780,14 @@ pub fn narrative_page(
     if let Some(person) = note_writer(context) {
         main.push_str(&note_form(&action, 0, person));
     }
-    for note in notes.iter().filter(|note| note.paragraph == 0) {
-        main.push_str(&note_box(&state, note, None));
+    for paragraph in page
+        .paragraphs
+        .iter()
+        .filter(|paragraph| paragraph.number == 0)
+    {
+        for note in &paragraph.notes {
+            main.push_str(&note_box(note, None));
+        }
     }
     main.push_str("</section>\n");
     let _ = write!(
@@ -851,8 +854,8 @@ pub fn narrative_page(
                 &included.version,
             )?);
         }
-        for note in notes.iter().filter(|note| note.paragraph == n) {
-            main.push_str(&note_box(&state, note, None));
+        for note in &paragraph.notes {
+            main.push_str(&note_box(note, None));
         }
         main.push_str("</section>\n");
     }
@@ -872,28 +875,10 @@ pub fn narrative_page(
             )?);
         }
     }
-    let earlier: Vec<&judge::Note> = state
-        .notes_of(name)
-        .into_iter()
-        .filter(|note| note.version != version)
-        .collect();
-    if !earlier.is_empty() {
+    if !page.others.is_empty() {
         main.push_str("<h2>Notes on the other versions, and their answers</h2>\n");
-        for note in earlier {
-            let words = claim
-                .version(&note.version)
-                .map(|other| {
-                    body_text(conn, other.proposal.body.as_deref())
-                        .map(|body| (other.proposal.statement.clone(), body))
-                })
-                .transpose()?
-                .and_then(|(statement, body)| {
-                    narrative::numbered(&statement, &body)
-                        .into_iter()
-                        .find(|paragraph| paragraph.number == note.paragraph)
-                        .map(|paragraph| paragraph.words)
-                });
-            main.push_str(&note_box(&state, note, words.as_deref()));
+        for other in &page.others {
+            main.push_str(&note_box(&other.shown, Some(&other.paragraph_words)));
         }
     }
     if shown.status == judge::Status::Proposed {
@@ -1156,15 +1141,15 @@ fn claim_box(
     Ok(html)
 }
 
-/// The box of a note: its name, its person, its time, its words, and
-/// `open` or its answer; for a note on another version, its version, its
-/// paragraph and that paragraph's words.
-fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> String {
-    let answer = state.answer_of(note);
-    let class = if answer.is_some() {
-        "box note answered"
-    } else {
+/// The box of a note as the judge shows it: its name, its person, its
+/// time, its words, and `open` or its answer; for a note on another
+/// version, its version, its paragraph and that paragraph's words.
+fn note_box(shown: &Shown, paragraph: Option<&str>) -> String {
+    let note = &shown.note;
+    let class = if shown.open() {
         "box note"
+    } else {
+        "box note answered"
     };
     let mut html = format!(
         "<div class=\"{class}\" id=\"note-{}\"><div class=\"head\">note {} · {} · {}",
@@ -1176,7 +1161,7 @@ fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> Strin
     if paragraph.is_some() {
         let _ = write!(html, " · on ¶{} of {}", note.paragraph, note.version);
     }
-    match answer {
+    match &shown.answer {
         Some(_) => html.push_str(" · answered</div>"),
         None => html.push_str(" · open</div>"),
     }
@@ -1195,12 +1180,12 @@ fn note_box(state: &State, note: &judge::Note, paragraph: Option<&str>) -> Strin
         let _ = write!(html, "<p class=\"quote\">{}</p>", escape(words));
     }
     let _ = write!(html, "<p>{}</p>", escape(&note.words).replace('\n', "<br>"));
-    if let Some((by, words)) = answer {
+    if let Some(answer) = &shown.answer {
         let _ = write!(
             html,
             "<p><strong>answered by {}:</strong> {}</p>",
-            by.proposal.version,
-            escape(words)
+            answer.version,
+            escape(&answer.words)
         );
     }
     html.push_str("</div>\n");

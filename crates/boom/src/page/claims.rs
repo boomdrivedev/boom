@@ -833,19 +833,19 @@ pub fn claim_page(
     let version = &shown.proposal.version;
     let page = boom_judge::page::page(conn, name, version, &format!("{base}/{IMAGES}"))?
         .ok_or_else(|| Failure::refused(format!("the claim {name} has no version {version}")))?;
-    let notes: Vec<&crate::judge::Note> = state
-        .notes_of(name)
-        .into_iter()
-        .filter(|note| &note.version == version)
-        .collect();
     let action = format!("{base}/claims/{name}@{version}/note");
     let notes_on = |n: u64| -> String {
         let mut html = String::new();
         if let Some(person) = note_writer(context) {
             html.push_str(&note_form(&action, n, person));
         }
-        for note in notes.iter().filter(|note| note.paragraph == n) {
-            html.push_str(&note_box(&state, note, None));
+        let notes = page
+            .paragraphs
+            .iter()
+            .filter(|paragraph| paragraph.number == n)
+            .flat_map(|paragraph| &paragraph.notes);
+        for note in notes {
+            html.push_str(&note_box(note, None));
         }
         html
     };
@@ -920,6 +920,14 @@ pub fn claim_page(
             );
         }
         main.push_str("</div>\n");
+    }
+    // The notes on the claim's other versions, with the words of their
+    // paragraphs there, as the judge's page gives them.
+    if !page.others.is_empty() {
+        main.push_str("<h2>Notes on the other versions, and their answers</h2>\n");
+        for other in &page.others {
+            main.push_str(&note_box(&other.shown, Some(&other.paragraph_words)));
+        }
     }
     if !shown.proposal.replaces.is_empty() {
         let words: Vec<String> = shown
@@ -1147,7 +1155,7 @@ fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result
                     html,
                     "<li class=\"note-of\"><a href=\"{base}/n/{narrative}#p{n}\">¶{n} of {}</a>{}</li>",
                     escape(&entry.title),
-                    note_box(state, note, None)
+                    note_box(&crate::notes::Shown::of(state, note), None)
                 );
             }
         }
