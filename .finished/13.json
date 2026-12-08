@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 13,
+  "branch": "bolt/booms-judge-takes-a-passkeys-signature",
+  "head": "9e8d206cab36f91a84d7977be3d6752a903d7315",
+  "from": {
+    "agent": "change/booms-judge-takes-a-passkeys-signature",
+    "worktree": "change/booms-judge-takes-a-passkeys-signature",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-takes-a-passkeys-signature",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T20:21:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "aba7adb160ec924a6f7a45ba0bec1269b2df692c",
+    "on": "ba94391751d9c69603b07ac308be4118a588dacd",
+    "submissions": [
+      13
+    ]
+  },
+  "result": "passed",
+  "landed_as": "213b6bee0a928778b41ea8a380564801d6476830",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 81000
+}

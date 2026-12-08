@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-judge-takes-a-passkeys-signature",
+  "log": "sluice/log@1",
+  "base": "213b6bee0a928778b41ea8a380564801d6476830",
+  "verified": true,
+  "covered_by": {
+    "at": "213b6bee0a928778b41ea8a380564801d6476830",
+    "result": "passed",
+    "ran": 16,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "213b6bee0a928778b41ea8a380564801d6476830",
+  "kept": "2026-12-08T20:29:16Z"
+}
