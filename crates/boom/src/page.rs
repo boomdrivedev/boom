@@ -694,8 +694,8 @@ pub fn narrative_page(
     let shown = claim.version(&version).expect("the version was found");
     let base = &context.base;
     // The paragraphs and the claims after each, as the judge gives them
-    // (booms-judge-crate-gives-a-narratives-page).
-    let page = boom_judge::page::narrative(conn, name, &version, &format!("{base}/{IMAGES}"))?
+    // (booms-judge-crate-gives-the-page-of-a-version-of-any-claim).
+    let page = boom_judge::page::page(conn, name, &version, &format!("{base}/{IMAGES}"))?
         .ok_or_else(|| {
             Failure::refused(format!("the narrative {name} has no version {version}"))
         })?;
@@ -763,7 +763,12 @@ pub fn narrative_page(
         .collect();
 
     main.push_str("<article>\n");
-    for paragraph in &page.paragraphs {
+    // The statement, paragraph 0, is the page's title.
+    for paragraph in page
+        .paragraphs
+        .iter()
+        .filter(|paragraph| paragraph.number > 0)
+    {
         let n = paragraph.number;
         let _ = write!(
             main,

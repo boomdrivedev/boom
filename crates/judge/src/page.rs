@@ -1,10 +1,12 @@
-//! A narrative's page, from the store's tables alone
-//! (booms-judge-crate-gives-a-narratives-page): each paragraph of a
-//! version's body with its number, its kind, its fingerprint and its
-//! HTML, and after each paragraph the claims that the version includes
-//! and that it is the first to name, each at the version that the
-//! narrative includes. `boom page` draws a narrative from it, and the
-//! cloud's page from the WebAssembly module's.
+//! The page of a version of any claim, from the store's tables alone
+//! (booms-judge-crate-gives-the-page-of-a-version-of-any-claim): its
+//! statement as paragraph 0, then each paragraph of its body, each with
+//! its number, its kind, its fingerprint, its words and its HTML, and,
+//! for a narrative, after each paragraph of the body the claims that the
+//! version includes and that it is the first to name, each at the
+//! version that the narrative includes. `boom page` draws a narrative and
+//! a claim from it, and the cloud's page from the WebAssembly module's,
+//! which finds a note's selected words in a paragraph's words.
 
 use serde_json::{json, Value};
 
@@ -16,30 +18,37 @@ use crate::narrative;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
-/// A narrative's version as its page.
+/// A claim's version as its page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
-    /// The narrative's name.
+    /// The claim's name.
     pub claim: String,
+    /// The claim's kind.
+    pub kind: Kind,
     /// The version of the page.
     pub version: String,
-    /// Each paragraph of its body, in order.
+    /// Its statement as paragraph 0, then each paragraph of its body, in
+    /// order.
     pub paragraphs: Vec<Paragraph>,
     /// Each included claim that no paragraph names, in the order of the
-    /// version's includes.
+    /// version's includes; none for a claim that is no narrative.
     pub unnamed: Vec<Included>,
 }
 
 /// One paragraph of a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paragraph {
-    /// Its number, from 1.
+    /// Its number: 0 for the statement, then from 1.
     pub number: u64,
-    /// Its kind, by Boom's rule of paragraphs.
+    /// Its kind: `statement`, or by Boom's rule of paragraphs.
     pub kind: &'static str,
     /// The first 12 hexadecimal characters of the SHA-256 of its bytes.
     pub fingerprint: String,
-    /// Its HTML, by [`html::paragraph`].
+    /// Its words as a person reads them, each run of white space one
+    /// space, in which a note's selected words are found.
+    pub words: String,
+    /// Its HTML: by [`html::paragraph`], or the statement as text in one
+    /// `<p>`.
     pub html: String,
     /// Each included claim that this paragraph is the first to name, in
     /// the order of the version's includes.
@@ -82,6 +91,7 @@ impl Page {
     pub fn json(&self) -> Value {
         json!({
             "claim": self.claim,
+            "kind": self.kind.as_str(),
             "version": self.version,
             "paragraphs": self
                 .paragraphs
@@ -90,6 +100,7 @@ impl Page {
                     "number": paragraph.number,
                     "kind": paragraph.kind,
                     "fingerprint": paragraph.fingerprint,
+                    "words": paragraph.words,
                     "html": paragraph.html,
                     "claims": paragraph.claims.iter().map(Included::json).collect::<Vec<_>>(),
                 }))
@@ -99,12 +110,12 @@ impl Page {
     }
 }
 
-/// The page of the version `version` of the narrative `claim`, read
-/// through `db`, each image that the version names at `address` and its
-/// fingerprint; none where `claim` is no narrative or has no version
+/// The page of the version `version` of the claim `claim`, of any kind,
+/// read through `db`, each image that the version names at `address` and
+/// its fingerprint; none where no claim `claim` has the version
 /// `version`. Not run where the tables lack its body, or a version that
 /// it includes.
-pub fn narrative(
+pub fn page(
     db: &dyn Db,
     claim: &str,
     version: &str,
@@ -112,9 +123,7 @@ pub fn narrative(
 ) -> Result<Option<Page>, Failure> {
     let first = tables::load_state_for(db, &Scope::names([claim]))?;
     let Some(includes) = first
-        .named(claim)
-        .into_iter()
-        .find(|found| found.kind == Kind::Narrative)
+        .holding(claim, version)
         .and_then(|found| found.version(version))
         .map(|shown| shown.proposal.includes.clone())
     else {
@@ -127,25 +136,36 @@ pub fn narrative(
         .collect();
     let names = std::iter::once(claim).chain(includes.iter().map(|(name, _)| *name));
     let state = tables::load_state_for(db, &Scope::names(names))?;
-    let shown = state
+    let (kind, shown) = state
         .holding(claim, version)
-        .and_then(|found| found.version(version))
+        .and_then(|found| Some((found.kind, found.version(version)?)))
         .ok_or_else(|| Failure::not_run(format!("the tables no longer hold {claim}@{version}")))?;
     let body = match shown.proposal.body.as_deref() {
         Some(fingerprint) => String::from_utf8(tables::blob(db, fingerprint)?)
             .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))?,
         None => String::new(),
     };
-    let found = narrative::paragraphs(&body);
-    let mut paragraphs: Vec<Paragraph> = found
+    let statement = &shown.proposal.statement;
+    let numbered = narrative::numbered(statement, &body);
+    let mut paragraphs: Vec<Paragraph> = numbered
         .iter()
         .map(|paragraph| Paragraph {
             number: paragraph.number,
             kind: paragraph.kind,
             fingerprint: paragraph.fingerprint.clone(),
-            html: html::paragraph(&paragraph.events, &shown.proposal.images, address),
+            words: paragraph.words.clone(),
+            html: match &paragraph.paragraph {
+                Some(found) => html::paragraph(&found.events, &shown.proposal.images, address),
+                None => format!("<p>{}</p>", html::escape(statement)),
+            },
             claims: Vec::new(),
         })
+        .collect();
+    // The paragraphs of the body, which name the claims it includes: the
+    // statement names none.
+    let found: Vec<&narrative::Paragraph> = numbered
+        .iter()
+        .filter_map(|paragraph| paragraph.paragraph.as_ref())
         .collect();
     let mut unnamed = Vec::new();
     for (name, meant) in includes {
@@ -168,12 +188,13 @@ pub fn narrative(
             .iter()
             .position(|paragraph| paragraph.names(&body, name))
         {
-            Some(at) => paragraphs[at].claims.push(included),
+            Some(at) => paragraphs[at + 1].claims.push(included),
             None => unnamed.push(included),
         }
     }
     Ok(Some(Page {
         claim: claim.to_owned(),
+        kind,
         version: version.to_owned(),
         paragraphs,
         unnamed,
