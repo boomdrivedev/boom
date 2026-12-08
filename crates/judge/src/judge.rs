@@ -867,6 +867,7 @@ fn check_form(act: &Act) -> Result<(), String> {
             paragraph,
             fingerprint,
             words,
+            ..
         } => {
             claim::edge(&format!("{name}@{version}")).map_err(|_| {
                 format!("a note names a version, <name>@<version>: {name}@{version} is not one")
@@ -1278,6 +1279,7 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             paragraph,
             fingerprint,
             words,
+            ..
         } => {
             let person = actor_name(&entry.actor).unwrap_or_default();
             let meant = Meant {
@@ -2443,6 +2445,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             paragraph,
             fingerprint,
             words,
+            ..
         } => {
             let person = actor.unwrap_or_default();
             let note = crate::narrative::note_name(name, version, *paragraph, words, &person, None);

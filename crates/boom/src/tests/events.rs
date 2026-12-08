@@ -1184,6 +1184,7 @@ impl Seeded {
                 paragraph: 1 + self.below(40),
                 fingerprint: self.hex(12),
                 words: self.words(),
+                selected: None,
             },
             7 => Act::Approved {
                 plan: self.hex(64),

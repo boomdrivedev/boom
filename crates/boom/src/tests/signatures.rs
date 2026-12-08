@@ -188,6 +188,7 @@ fn an_unsigned_note_of_rule_set_1_counts() {
             paragraph: 2,
             fingerprint: paragraph,
             words: "Say what a claim is.".to_owned(),
+            selected: None,
         },
     };
     place.append_by_hand(&entry, None);

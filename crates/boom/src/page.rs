@@ -217,6 +217,7 @@ pub fn write_note(
             paragraph,
             fingerprint: fingerprint.clone(),
             words: words.clone(),
+            selected: None,
         },
     };
     let signed = entry.signed_part();
