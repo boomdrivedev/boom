@@ -172,3 +172,126 @@ fn two_persons_and_no_person() {
     let bos = served(&place, &["--person", "bo"]);
     counts(&bos, &bos.at(""), "1 note not yet sent", "/");
 }
+
+// A send from the page
+
+impl Served {
+    /// The bar's Send, its `back` given, from the page's own form.
+    fn sent(&self, back: &str) -> Response {
+        let origin = format!("http://{}", self.host());
+        self.sent_from(&origin, back)
+    }
+
+    /// The bar's Send, its `back` given, with the header `Origin: origin`.
+    fn sent_from(&self, origin: &str, back: &str) -> Response {
+        let body = format!("back={}", back.replace('/', "%2F"));
+        self.send(
+            "POST",
+            &format!("/{}/send", self.token),
+            &[("Host", &self.host()), ("Origin", origin)],
+            &body,
+        )
+    }
+}
+
+#[test]
+fn a_send_from_the_book() {
+    let place = Place::new();
+    two_notes(&place);
+    let notes: Vec<String> = place.show(STATUS)["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(place.show(MONEY)["notes"].as_array().unwrap())
+        .map(|note| note["note"].as_str().unwrap().to_owned())
+        .collect();
+    let entries = place.log().len();
+    let page = served(&place, &[]);
+    let response = page.sent("/");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/", page.token).as_str())
+    );
+    let log = place.log();
+    assert_eq!(log.len(), entries + 1);
+    let last = log.last().unwrap();
+    assert_eq!(last["act"], "sent");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    assert_eq!(last["signature"], Value::Null);
+    assert_eq!(last["counted"], true, "{last}");
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["notes"], serde_json::json!(notes));
+    counts_none(&page.at(""));
+}
+
+#[test]
+fn a_send_from_a_claims_page() {
+    let place = Place::new();
+    let (_, v1) = one_note(&place);
+    let page = served(&place, &[]);
+    let back = format!("/claims/{STATUS}@{v1}");
+    let response = page.sent(&back);
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}{back}", page.token).as_str())
+    );
+}
+
+#[test]
+fn a_send_with_nothing_to_send() {
+    let place = Place::new();
+    one_note(&place);
+    place.json(&["send"]);
+    let before = place.log();
+    let page = served(&place, &[]);
+    let response = page.sent("/rules");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/rules", page.token).as_str())
+    );
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn a_back_that_leaves_the_page() {
+    let place = Place::new();
+    one_note(&place);
+    let page = served(&place, &[]);
+    let response = page.sent("//example.com/");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/", page.token).as_str())
+    );
+}
+
+#[test]
+fn a_send_where_the_page_knows_no_person() {
+    let place = Place::new();
+    let ada = place.made();
+    place.registered(&ada, "bo", 2);
+    let before = place.log();
+    let page = served(&place, &[]);
+    let response = page.sent("/");
+    assert_eq!(response.status, 400, "{}", response.body);
+    assert!(
+        response.body.contains("boom page --person &lt;name&gt;"),
+        "{}",
+        response.body
+    );
+    assert_eq!(place.log(), before);
+}
+
+#[test]
+fn a_send_from_another_site() {
+    let place = Place::new();
+    one_note(&place);
+    let before = place.log();
+    let page = served(&place, &[]);
+    let response = page.sent_from("https://example.com", "/");
+    assert_eq!(response.status, 403, "{}", response.body);
+    assert_eq!(place.log(), before);
+}

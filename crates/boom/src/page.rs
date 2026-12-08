@@ -1885,6 +1885,12 @@ impl Server {
                 let target = &rest["claims/".len()..rest.len() - "/note".len()];
                 self.note(target, "claims", body, keys)
             }
+            ("POST", None) if rest == SEND => {
+                if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
+                    return Reply::words(403, "A send is sent from this page alone.");
+                }
+                self.send(body)
+            }
             ("POST", None) if rest == waiting::ACT => {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
                     return Reply::words(403, "An act is sent from this page alone.");
@@ -2077,6 +2083,46 @@ impl Server {
         }
     }
 
+    /// The send of every note of the page's person not yet sent, which the
+    /// bar's form sends, through what `boom send` runs, with no key; it
+    /// sends the browser back to the page that the form is on, `<base>`
+    /// and the form's `back`, or to the book where `back` is not a path of
+    /// the page (the-person-sends-the-notes-written-outside-a-round-in-one-act).
+    fn send(&self, body: &[u8]) -> Reply {
+        let Some(person) = self.context.person.as_deref() else {
+            return Reply::words(
+                400,
+                "boom knows no person of this page: boom page --person <name> names the person who sends",
+            );
+        };
+        let fields = form(&String::from_utf8_lossy(body));
+        let back = fields
+            .iter()
+            .find(|(name, _)| name == "back")
+            .map(|(_, back)| back.as_str())
+            .filter(|back| {
+                back.starts_with('/')
+                    && !back.starts_with("//")
+                    && !back.chars().any(|c| c.is_control() || c == '\\')
+            })
+            .unwrap_or(BOOK.path);
+        let sent = Store::open(&self.path)
+            .and_then(|mut store| crate::cli::send(&mut store, Some(person), self.env.clock.now()));
+        match sent {
+            Ok(_) => Reply {
+                status: 303,
+                location: Some(format!("{}{back}", self.context.base)),
+                ..Reply::page(String::new())
+            },
+            Err(Failure::Refused(why)) => {
+                Reply::words(400, &format!("The notes were not sent: {why}"))
+            }
+            Err(Failure::NotRun(why)) => {
+                Reply::words(500, &format!("The notes were not sent: {why}"))
+            }
+        }
+    }
+
     /// The note that a form of the page sends on `target`,
     /// `<name>@<version>`, signed by the key of Boom's settings; it sends
     /// the browser back to the paragraph on the page that the form is on,
@@ -2147,6 +2193,9 @@ impl Server {
         }
     }
 }
+
+/// The path under the token that the bar's Send sends to.
+const SEND: &str = "send";
 
 /// The path of an image under the token, before the SHA-256 of its
 /// bytes: `images/sha256-<hex>`.
