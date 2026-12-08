@@ -22,7 +22,8 @@ finds a claim violated or unclear, and 2 when it refuses.
 |---|---|
 | [`boom propose`](#boom-propose) | Proposes a claim, or a narrative, context, relationship or term. |
 | [`boom accept`](#boom-accept) | Accepts proposed versions in one sign: a narrative with its claims, a cause with its revision, or what waits. A person's. |
-| [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason. A person's. |
+| [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason; sends them back with their open notes, or drops them. A person's. |
+| [`boom wait`](#boom-wait) | Waits until the person's round on a version, or on each version of an origin, ends, and gives each act with each note. |
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
@@ -112,10 +113,22 @@ status-read-from-events@914dd32ed8dd is accepted, accepted by ada, by entry 12
 
 ```text
 boom reject <name>@<version>... --reason <text> --key <key>
+boom reject <name>@<version>... --send-back [--reason <text>] --key <key>
+boom reject <name>@<version>... --drop [--reason <text>] --key <key>
 ```
 
 A person rejects one or more versions with one reason, in one entry
 that the key signs one time. Boom rejects each version, or none.
+
+`--send-back` and `--drop` end the person's round on a batch. A send
+back names each note of the claims that it rejects that no version
+answers once the reject counts, and Boom lists each note before the key
+signs. A note whose answer it rejects is open again, and the next
+version answers it. A drop names no note. A send back that names a note,
+and a drop, need no `--reason`; a send back that names no note gives
+one. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
+of `boom page` gives the same acts under each batch, as Accept, Send back
+and Drop, and signs each with the key of Boom's settings.
 
 ```console
 $ boom reject card-payments-only@0b77e3d1a2b3 cash-only@5c6d7e8f9a0b \
@@ -124,6 +137,87 @@ card-payments-only@0b77e3d1a2b3 is rejected
 cash-only@5c6d7e8f9a0b is rejected
 rejected by ada: We take bank transfers too., by entry 14
 ```
+
+```console
+$ boom reject boom-end-to-end@a541548cc582 --send-back --key ~/.ssh/id_ed25519_sk
+The send back takes 1 version and 2 notes:
+  1a2b3c4d5e6f boom-end-to-end@a541548cc582 paragraph 2: Name the claim.
+  0f0f0f0f0f0f boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+boom-end-to-end@a541548cc582 is rejected
+sent back by ada with 2 notes, by entry 16
+  1a2b3c4d5e6f boom-end-to-end@a541548cc582 paragraph 2: Name the claim.
+  0f0f0f0f0f0f boom-end-to-end@a541548cc582 paragraph 3: Say what a drive is.
+```
+
+With `--json`, the answer is `boom-reject/4`: the versions under
+`rejected`, `by`, `reason`, null where the reject gives none, `entry`,
+`round`, `send_back`, `drop` or null, and `notes`, each with `note`,
+`claim`, `version`, `paragraph` and `words`.
+
+## `boom wait`
+
+```text
+boom wait <name>@<version> [--timeout <time>]
+boom wait --origin <origin> [--timeout <time>]
+```
+
+Reads the log until the person's round ends, and gives each act that
+ended it. On a version, the round is the version and each newer draft of
+its line, and it ends when a person accepts, sends back or drops the
+newest draft, or its author withdraws it. On an origin,
+`elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`,
+the round starts when one of its versions is proposed while none waits,
+and ends when none waits. Boom gives the last round that ended. The
+round ended in a send back where one of its acts sends back, else in an
+accept where one accepts, else in a drop.
+
+`--timeout` is a whole number with `s`, `m` or `h`, as `30s`, `9m` or
+`1h`. With none, Boom waits until the round ends. Boom reads the store
+every 2 seconds, holds it only while it reads, and writes nothing. The
+tool that runs the work waits with it, not the agent.
+
+| Exit | What ended |
+|---|---|
+| 0 | the round, in an accept |
+| 3 | the round, in a send back; or, at its first read, a run that cannot run, whose answer is `boom-not-run/1` |
+| 4 | the round, in a drop, a reject that says neither, or a withdrawal |
+| 5 | the time of `--timeout`, while the round goes on |
+
+```console
+$ boom wait boom-end-to-end@a541548cc582
+Boom: the round on boom-end-to-end@a541548cc582 ended: sent back.
+sent back by ada in entry 16: boom-end-to-end@a541548cc582
+  note 1a2b3c4d5e6f on boom-end-to-end@a541548cc582, paragraph 2: Name the claim.
+  note 0f0f0f0f0f0f on boom-end-to-end@a541548cc582, paragraph 3: Say what a drive is.
+$ echo $?
+3
+```
+
+```json
+{
+  "format": "boom-wait/1",
+  "version": "boom-end-to-end@a541548cc582",
+  "origin": null,
+  "ended": "sent_back",
+  "acts": [{
+    "act": "sent_back", "entry": 16, "person": "ada",
+    "at": 1765190000, "reason": null,
+    "versions": ["boom-end-to-end@a541548cc582"],
+    "notes": [
+      {"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
+       "paragraph": 2, "words": "Name the claim."},
+      {"note": "0f0f0f0f0f0f", "claim": "boom-end-to-end", "version": "a541548cc582",
+       "paragraph": 3, "words": "Say what a drive is."}
+    ]
+  }],
+  "waiting": []
+}
+```
+
+An act is `accepted`, `sent_back`, `dropped`, `rejected`, `withdrawn`,
+or `superseded`, where a newer draft of another origin took the place of
+a version. At the timeout, `ended` is null, `acts` is empty, and
+`waiting` names each version that waits.
 
 ## `boom withdraw`
 
