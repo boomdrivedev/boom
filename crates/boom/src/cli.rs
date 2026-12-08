@@ -361,14 +361,23 @@ enum Command {
     },
     /// Reject one or more versions, with one reason, as a person, in one
     /// entry that their security key signs one time: every version, or
-    /// none.
+    /// none. `--send-back` ends the round with the notes the reject leaves
+    /// open, `--drop` ends it with none.
     Reject {
         /// The versions, each `<name>@<version>`.
         #[arg(value_name = "TARGET", required = true)]
         targets: Vec<String>,
-        /// Why they are rejected.
+        /// Why they are rejected; a send back that names a note, and a
+        /// drop, may give none.
         #[arg(long)]
         reason: Option<String>,
+        /// Send the versions back with each note of their claims that the
+        /// reject leaves open, which the reject names.
+        #[arg(long, conflicts_with = "drop")]
+        send_back: bool,
+        /// Drop the versions: the reject names no note.
+        #[arg(long)]
+        drop: bool,
         /// The rejecting person's security key; by default the key of Boom's settings.
         #[arg(long)]
         key: Option<PathBuf>,
@@ -791,6 +800,17 @@ where
                     stdout: text,
                     stderr: String::new(),
                 },
+                ErrorKind::ArgumentConflict
+                    if text.contains("--send-back") && text.contains("--drop") =>
+                {
+                    failed(
+                        json,
+                        Failure::Refused(format!(
+                            "a reject drops or sends back, not both: {}",
+                            text.trim_end()
+                        )),
+                    )
+                }
                 _ => failed(json, Failure::Refused(text.trim_end().to_owned())),
             };
         }
@@ -1242,11 +1262,14 @@ fn execute(
         Command::Reject {
             targets,
             reason,
+            send_back,
+            drop,
             key,
         } => reject(
             &path?,
             &targets,
             reason,
+            Ending::of(send_back, drop),
             person_key(key.as_deref(), env)?.as_ref(),
             keys,
             env,
@@ -1441,8 +1464,23 @@ fn write(
     blobs: &[&[u8]],
     build: impl FnOnce(&State) -> Result<Entry, Failure>,
 ) -> Result<(Written, State), Failure> {
+    write_told(store, scope, signer, blobs, |state| {
+        build(state).map(|entry| (entry, String::new()))
+    })
+}
+
+/// [`write`], where `build` gives with the entry the words that the
+/// signer tells the person once the judge takes the entry and before the
+/// key signs it.
+fn write_told(
+    store: &mut Store,
+    scope: &Scope,
+    signer: Option<&dyn Signer>,
+    blobs: &[&[u8]],
+    build: impl FnOnce(&State) -> Result<(Entry, String), Failure>,
+) -> Result<(Written, State), Failure> {
     let mut state = store.state_for(scope)?;
-    let mut entry = build(&state)?;
+    let (mut entry, told) = build(&state)?;
     if signer.is_some() {
         read_now(store, &mut state, &mut entry)?;
     }
@@ -1458,7 +1496,12 @@ fn write(
     // A body larger than a body holds is refused before a key signs.
     store::bodies_fit(&entry, blobs)?;
     let signature = match signer {
-        Some(signer) => Some(signer.sign(signed.as_bytes())?),
+        Some(signer) => {
+            if !told.is_empty() {
+                signer.tell(&told);
+            }
+            Some(signer.sign(signed.as_bytes())?)
+        }
         None => None,
     };
     match (store.append(&signed, signature.as_deref(), blobs), signer) {
@@ -3288,12 +3331,48 @@ fn naming(name: &str, version: &str, why: String) -> String {
     }
 }
 
+/// How a reject ends the person's round: a send back, a drop, or
+/// neither (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    /// A reject that says neither, as each before rule set 4.
+    Neither,
+    /// A send back with the notes the reject leaves open.
+    SendBack,
+    /// A drop, with no note.
+    Drop,
+}
+
+impl Ending {
+    /// The ending that `--send-back` and `--drop` give.
+    pub fn of(send_back: bool, drop: bool) -> Ending {
+        match (send_back, drop) {
+            (true, _) => Ending::SendBack,
+            (false, true) => Ending::Drop,
+            (false, false) => Ending::Neither,
+        }
+    }
+}
+
+/// A reject that a person's key signed: the entry that holds it, the
+/// state after it, and the notes of a send back.
+pub struct Rejected {
+    /// The entry appended, or the one it repeats.
+    pub written: Written,
+    /// The state after it, which holds each version it rejects.
+    pub state: State,
+    /// The notes it names, in the order written.
+    pub notes: Vec<judge::Note>,
+}
+
 /// `boom reject`: one or more versions rejected by a person, with one
-/// reason, in one entry that the key signs one time.
+/// reason, in one entry that the key signs one time; a send back names
+/// each note that it leaves open, and a drop none.
 fn reject(
     path: &Location,
     targets: &[String],
     reason: Option<String>,
+    ending: Ending,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -3304,31 +3383,153 @@ fn reject(
             "only a person rejects: boom reject takes the person's --key, or the key in Boom's settings",
         ));
     };
-    let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) else {
+    let reason = reason.filter(|reason| !reason.trim().is_empty());
+    if ending == Ending::Neither && reason.is_none() {
         return Err(Failure::refused("a reject gives its reason, with --reason"));
-    };
+    }
     let mut store = Store::open_to_write(path)?;
     let signer = keys.signer(key)?;
-    let (written, state) = write(
+    let rejected = reject_versions(
         &mut store,
+        signer.as_ref(),
+        key,
+        &versions,
+        ending,
+        reason.unwrap_or_default(),
+        env.clock.now(),
+    )?;
+    Ok(rejected_answer(&versions, ending, &rejected))
+}
+
+/// Rejects `versions` as the person whose key `signer` holds, at `now`,
+/// in one entry that the key signs one time: with `Ending::SendBack`,
+/// naming each note that the reject leaves open, which the person is
+/// told of before the key signs
+/// (a-send-back-names-each-note-that-its-reject-leaves-open). `boom
+/// reject` and the page's Send back and Drop write through it.
+pub fn reject_versions(
+    store: &mut Store,
+    signer: &dyn Signer,
+    key: &Key,
+    versions: &[Named],
+    ending: Ending,
+    reason: String,
+    now: u64,
+) -> Result<Rejected, Failure> {
+    let mut notes: Vec<judge::Note> = Vec::new();
+    let (written, state) = write_told(
+        store,
         &Scope::names(versions.iter().map(|named| named.name.clone())),
-        Some(signer.as_ref()),
+        Some(signer),
         &[],
         |state| {
-            Ok(Entry {
-                at: env.clock.now(),
+            let round = match ending {
+                Ending::Neither => None,
+                Ending::Drop => Some(crate::entry::Round::Drop),
+                Ending::SendBack => {
+                    notes = state.left_open(versions).into_iter().cloned().collect();
+                    Some(crate::entry::Round::SendBack {
+                        notes: notes.iter().map(|note| note.name.clone()).collect(),
+                    })
+                }
+            };
+            let mut told = String::new();
+            if ending == Ending::SendBack {
+                told.push_str(&format!(
+                    "The send back takes {} and {}:\n",
+                    plural(versions.len(), "version", "versions"),
+                    plural(notes.len(), "note", "notes")
+                ));
+                for note in &notes {
+                    told.push_str(&format!("  {}\n", note_words(note)));
+                }
+            }
+            let entry = Entry {
+                at: now,
                 rules: crate::judge::RULES,
                 read: None,
-                actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
+                actor: Actor::Person(person_of(state, signer, key)?),
                 act: Act::Rejected {
-                    versions: versions.clone(),
+                    versions: versions.to_vec(),
                     reason,
-                    round: None,
+                    round,
                 },
-            })
+            };
+            Ok((entry, told))
         },
     )?;
-    Ok(closed_answer("reject", &versions, &state, written.seq()))
+    Ok(Rejected {
+        written,
+        state,
+        notes,
+    })
+}
+
+/// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`.
+pub fn note_words(note: &judge::Note) -> String {
+    format!(
+        "{} {}@{} paragraph {}: {}",
+        note.name, note.narrative, note.version, note.paragraph, note.words
+    )
+}
+
+/// A note as an answer gives it: `note`, `claim`, `version`, `paragraph`
+/// and `words`.
+pub fn note_json(note: &judge::Note) -> Value {
+    json!({
+        "note": note.name,
+        "claim": note.narrative,
+        "version": note.version,
+        "paragraph": note.paragraph,
+        "words": note.words,
+    })
+}
+
+/// The answer of a reject, `boom-reject/4`: the answer of a reject
+/// before, its reason null where it gives none, with `round` and `notes`.
+fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> Answer {
+    let mut answer = closed_answer("reject", versions, &rejected.state, rejected.written.seq());
+    let round = match ending {
+        Ending::Neither => None,
+        Ending::SendBack => Some("send_back"),
+        Ending::Drop => Some("drop"),
+    };
+    answer.json["format"] = json!("boom-reject/4");
+    if answer.json["reason"] == json!("") {
+        answer.json["reason"] = Value::Null;
+    }
+    answer.json["round"] = json!(round);
+    answer.json["notes"] = Value::Array(rejected.notes.iter().map(note_json).collect());
+    if ending != Ending::Neither {
+        let by = answer.json["by"].as_str().unwrap_or_default().to_owned();
+        let mut words: String = answer
+            .words
+            .lines()
+            .filter(|line| !line.starts_with("rejected by "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let act = if ending == Ending::SendBack {
+            format!(
+                "sent back by {by} with {}",
+                plural(rejected.notes.len(), "note", "notes")
+            )
+        } else {
+            format!("dropped by {by}")
+        };
+        let reason = answer.json["reason"]
+            .as_str()
+            .map(|reason| format!(": {reason}"))
+            .unwrap_or_default();
+        words.push_str(&format!(
+            "{act}{reason}, by entry {}\n",
+            rejected.written.seq()
+        ));
+        for note in &rejected.notes {
+            words.push_str(&format!("  {}\n", note_words(note)));
+        }
+        answer.words = words;
+    }
+    answer
 }
 
 /// `boom withdraw`: one or more proposed versions withdrawn by their
@@ -3484,7 +3685,11 @@ fn version_json(view: &store::VersionView) -> serde_json::Map<String, Value> {
         json!(view.decided_by.as_ref().filter(|_| rejected)),
     );
     object.insert("decided_in".into(), json!(view.decided_in));
-    object.insert("reason".into(), json!(view.reason));
+    // A send back that names a note, and a drop, may give no reason.
+    object.insert(
+        "reason".into(),
+        json!(view.reason.as_deref().filter(|reason| !reason.is_empty())),
+    );
     object
 }
 
@@ -3511,7 +3716,7 @@ fn version_words(view: &store::VersionView) -> String {
         };
         words.push_str(&format!("; {act} by {by} in entry {seq}"));
     }
-    if let Some(reason) = &view.reason {
+    if let Some(reason) = view.reason.as_deref().filter(|reason| !reason.is_empty()) {
         words.push_str(&format!(": {reason}"));
     }
     words

@@ -165,3 +165,190 @@ fn a_note_answered_by_a_version_that_stands() {
     );
     assert_eq!(place.status(NAME, &v3), "proposed");
 }
+
+/// The signed part of the log's last entry, read as JSON.
+fn last_signed(place: &Place) -> Value {
+    let log = place.log();
+    let last = log.last().unwrap();
+    assert_eq!(last["counted"], true, "{last}");
+    serde_json::from_str(last["signed"].as_str().unwrap()).unwrap()
+}
+
+/// A store whose narrative `boom-end-to-end` has chuck's notes on its
+/// paragraphs 2 and 3, giving chuck's key, its version and the notes.
+fn two_open_notes(place: &Place) -> (String, String, [String; 2]) {
+    let (chuck, v) = one_narrative(place);
+    let target = format!("{NAME}@{v}");
+    let first = noted(place, &target, 2, "Name the claim.");
+    let second = noted(place, &target, 3, DRIVE);
+    (chuck, v, [first, second])
+}
+
+#[test]
+fn a_narrative_with_two_open_notes() {
+    let place = Place::new();
+    let (chuck, v, [first, second]) = two_open_notes(&place);
+    let signatures = place.keys.signatures();
+    let entries = place.log().len();
+    let answer = place.json(&[
+        "reject",
+        &format!("{NAME}@{v}"),
+        "--send-back",
+        "--key",
+        &chuck,
+    ]);
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    assert_eq!(place.log().len(), entries + 1);
+    let signed = last_signed(&place);
+    assert_eq!(signed["act"], "rejected");
+    assert_eq!(signed["round"], "send_back");
+    assert_eq!(signed["notes"], serde_json::json!([first, second]));
+    assert_eq!(place.status(NAME, &v), "rejected");
+    assert_eq!(answer["format"], "boom-reject/4");
+    assert_eq!(answer["round"], "send_back");
+    assert_eq!(answer["reason"], Value::Null);
+    assert_eq!(
+        answer["notes"],
+        serde_json::json!([
+            {"note": first, "claim": NAME, "version": v, "paragraph": 2, "words": "Name the claim."},
+            {"note": second, "claim": NAME, "version": v, "paragraph": 3, "words": DRIVE},
+        ])
+    );
+}
+
+#[test]
+fn a_note_whose_answer_is_sent_back() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let note = noted(&place, &format!("{NAME}@{v1}"), 3, DRIVE);
+    let answers = format!("{note}=Section 10 says it.");
+    let v2 = amended(&place, &v1, "A drive is a store.", &["--answers", &answers]);
+    assert_eq!(place.show(NAME)["notes"][0]["status"], "answered");
+    let answer = place.json(&[
+        "reject",
+        &format!("{NAME}@{v2}"),
+        "--send-back",
+        "--key",
+        &chuck,
+    ]);
+    assert_eq!(answer["notes"][0]["note"], note.as_str());
+    assert_eq!(answer["notes"][0]["version"], v1.as_str());
+    assert_eq!(last_signed(&place)["notes"], serde_json::json!([note]));
+    let shown = place.show(NAME);
+    assert_eq!(shown["notes"][0]["note"], note.as_str());
+    assert_eq!(shown["notes"][0]["status"], "open");
+}
+
+#[test]
+fn the_notes_before_the_key() {
+    let place = Place::new();
+    let (chuck, v, [first, second]) = two_open_notes(&place);
+    let told = place.keys.told().len();
+    let outcome = place.run(&[
+        "reject",
+        &format!("{NAME}@{v}"),
+        "--send-back",
+        "--key",
+        &chuck,
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let told = place.keys.told()[told..].to_owned();
+    assert_eq!(
+        told,
+        format!(
+            "The send back takes 1 version and 2 notes:\n  {first} {NAME}@{v} paragraph 2: Name the claim.\n  {second} {NAME}@{v} paragraph 3: {DRIVE}\n"
+        )
+    );
+}
+
+#[test]
+fn no_note_and_no_reason() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let v = place.proposed("money-has-currency", "Every amount names its currency.");
+    let signatures = place.keys.signatures();
+    place.refused(
+        &["reject", &format!("money-has-currency@{v}"), "--send-back"],
+        "a send back names an open note or gives its reason",
+    );
+    assert_eq!(place.keys.signatures(), signatures);
+}
+
+#[test]
+fn no_note_and_a_reason() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let v = place.proposed("money-has-currency", "Every amount names its currency.");
+    let answer = place.json(&[
+        "reject",
+        &format!("money-has-currency@{v}"),
+        "--send-back",
+        "--reason",
+        "Name the currency's code.",
+    ]);
+    assert_eq!(answer["round"], "send_back");
+    assert_eq!(answer["notes"], serde_json::json!([]));
+    let signed = last_signed(&place);
+    assert_eq!(signed["round"], "send_back");
+    assert_eq!(signed.get("notes"), None);
+    assert_eq!(signed["reason"], "Name the currency's code.");
+}
+
+#[test]
+fn a_drop_with_no_reason() {
+    let place = Place::new();
+    let (chuck, v) = one_narrative(&place);
+    noted(&place, &format!("{NAME}@{v}"), 2, DRIVE);
+    place.settings_key(&chuck);
+    let answer = place.json(&["reject", &format!("{NAME}@{v}"), "--drop"]);
+    assert_eq!(answer["format"], "boom-reject/4");
+    assert_eq!(answer["round"], "drop");
+    assert_eq!(answer["reason"], Value::Null);
+    assert_eq!(answer["notes"], serde_json::json!([]));
+    let signed = last_signed(&place);
+    assert_eq!(signed["round"], "drop");
+    assert_eq!(signed.get("notes"), None);
+    assert_eq!(signed["reason"], "");
+    assert_eq!(place.status(NAME, &v), "rejected");
+    assert_eq!(place.show(&format!("{NAME}@{v}"))["reason"], Value::Null);
+}
+
+#[test]
+fn a_drop_and_a_send_back() {
+    let place = Place::new();
+    let (chuck, v) = one_narrative(&place);
+    place.refused(
+        &[
+            "reject",
+            &format!("{NAME}@{v}"),
+            "--drop",
+            "--send-back",
+            "--key",
+            &chuck,
+        ],
+        "a reject drops or sends back, not both",
+    );
+}
+
+#[test]
+fn a_reject_that_says_neither() {
+    let place = Place::new();
+    let (chuck, v) = one_narrative(&place);
+    let answer = place.json(&[
+        "reject",
+        &format!("{NAME}@{v}"),
+        "--reason",
+        "stray",
+        "--key",
+        &chuck,
+    ]);
+    assert_eq!(answer["format"], "boom-reject/4");
+    assert_eq!(answer["round"], Value::Null);
+    assert_eq!(answer["notes"], serde_json::json!([]));
+    assert_eq!(answer["reason"], "stray");
+    let signed = last_signed(&place);
+    assert_eq!(signed.get("round"), None);
+    assert_eq!(signed.get("notes"), None);
+}
