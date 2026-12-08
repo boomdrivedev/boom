@@ -3494,7 +3494,6 @@ fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> A
         Ending::SendBack => Some("send_back"),
         Ending::Drop => Some("drop"),
     };
-    answer.json["format"] = json!("boom-reject/4");
     if answer.json["reason"] == json!("") {
         answer.json["reason"] = Value::Null;
     }
@@ -3607,7 +3606,7 @@ fn closed_answer(command: &str, versions: &[Named], state: &State, seq: u64) -> 
     let reason = first.reason.clone().unwrap_or_default();
     let (format, key, by) = match command {
         "reject" => (
-            "boom-reject/3",
+            "boom-reject/4",
             "rejected",
             first.decided_by.clone().unwrap_or_default(),
         ),
