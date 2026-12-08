@@ -298,6 +298,14 @@ in
   env.BOOM_FLAKE_NIX = "${flakeNix}/bin/nix";
   env.BOOM_FLAKE_INPUTS = builtins.toJSON (import ./nix/inputs.nix { }).paths;
 
+  # OpenSSH's ssh-keygen, which the test of a passkey's signature holds
+  # boom's reading of the form to (crates/boom/tests/end_to_end/signatures.rs;
+  # a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key): the
+  # release of this shell's nixpkgs, pinned by devenv.lock, which reads the
+  # security key forms. Given by its path and not in `packages`, so the
+  # shell's ssh and ssh-keygen stay the host's.
+  env.BOOM_SSH_KEYGEN = "${pkgs.openssh}/bin/ssh-keygen";
+
   # The site's packages, given to site:install by their store path
   # (site/scripts/install.sh;
   # the-sites-packages-are-installed-with-no-network-by-flumes-packages-nix).

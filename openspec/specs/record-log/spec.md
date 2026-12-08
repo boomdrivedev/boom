@@ -153,11 +153,11 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 #### Scenario: A new entry names its rule set
 
 - **WHEN** a store is made and an agent proposes a claim
-- **THEN** `boom log --json` gives `rules` 3 for each entry, and each signed part holds `"rules":3` before `actor`
+- **THEN** `boom log --json` gives `rules` 7 for each entry, and each signed part holds `"rules":7` before `actor`
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** an entry of rule set 4 is committed to the store
+- **WHEN** an entry of rule set 8 is committed to the store
 - **THEN** it counts for nothing, and `boom log --json` says that a newer boom judges it
 
 ### Requirement: An entry is judged by the rules it was written under

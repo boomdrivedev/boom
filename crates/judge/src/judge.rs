@@ -30,7 +30,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 6;
+pub const RULES: u32 = 7;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -68,6 +68,16 @@ pub const ANY_CLAIM: u32 = 5;
 /// (the-person-sends-the-notes-written-outside-a-round-in-one-act). Before
 /// it, no entry sends a note.
 pub const SENDS: u32 = 6;
+
+/// The rule set from which a person's act is signed by a passkey too, in
+/// OpenSSH's form `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, by the
+/// key the store registered to them
+/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key). A
+/// signature of either form is the field `signature` that every entry
+/// has, so the rule for it is a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, an
+/// entry that a passkey signs counts for nothing.
+pub const PASSKEYS: u32 = 7;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -1207,6 +1217,7 @@ fn check_person(
         Proof::ToBeSigned(signer) if signer.key_data() == key.key_data() => Ok(()),
         Proof::ToBeSigned(_) => Err(format!("the key is not the one registered to {name}")),
         Proof::Signed(signature) => {
+            passkey_in_its_rule_set(entry, signature)?;
             sign::verify(&key, signed.as_bytes(), signature).map_err(|why| {
                 if why != "its signature is by another key" {
                     return why;
@@ -1247,9 +1258,21 @@ pub fn signed_by(
             _ => return None,
         },
     };
+    passkey_in_its_rule_set(entry, signature).ok()?;
     sign::verify(&key, signed.as_bytes(), signature)
         .ok()
         .map(|()| name.clone())
+}
+
+/// Refuses a passkey's signature on an entry of a rule set before
+/// [`PASSKEYS`], read from the signature's form before it is verified.
+fn passkey_in_its_rule_set(entry: &Entry, signature: &str) -> Result<(), String> {
+    if entry.rules < PASSKEYS && sign::form(signature) == sign::Form::Passkey {
+        return Err(format!(
+            "a passkey's signature comes with rule set {PASSKEYS}"
+        ));
+    }
+    Ok(())
 }
 
 /// An agent's entry: unsigned, a proposal, naming its provenance.

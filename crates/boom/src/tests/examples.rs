@@ -648,12 +648,12 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, and a proposal of rule set 5.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, and a signed accept of rule set 6.",
         run: older_forms,
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, and another tool's entry that links an entry that the log does not hold.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, and an accept of rule set 6 that a person's registered passkey signs.",
         run: refused,
     },
     Scenario {
@@ -675,6 +675,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "pages",
         description: "A narrative whose body holds a paragraph of each kind, a diagram, raw HTML and an image beside it, which includes an invariant that two of its paragraphs name and one that no paragraph names.",
         run: pages,
+    },
+    Scenario {
+        name: "passkeys",
+        description: "A person registered with a passkey's key, who accepts a ruling with the passkey's signature.",
+        run: passkeys,
     }]
 }
 
@@ -1785,6 +1790,26 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         None,
     );
+    // ada's signed accept of rule set 6, the rule set before a passkey
+    // signs, of an agent's proposal of rule set 6.
+    let names = old_proposal(
+        "currencies-are-named-by-iso-code",
+        "A currency is named by its ISO 4217 code.",
+        &[],
+        6,
+    );
+    place.append_by_hand(&names, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted(
+                "currencies-are-named-by-iso-code",
+                &proposed_version(&names),
+            ),
+            6,
+        ),
+        Some(key),
+    );
     "ada"
 }
 
@@ -1914,9 +1939,11 @@ fn rounds(place: &Place) -> &'static str {
 fn refused(place: &Place) -> &'static str {
     use boom::entry::{Act, Actor, Entry, Event};
     let ada = place.made();
-    let bo = place.key("bo", 2);
+    // bo, registered with a passkey's key.
+    let passkey = place.registered_passkey(&ada, "bo", 3);
+    let bo = place.key("bo-security-key", 2);
     let money = place.proposed("money-has-currency", "Every amount names its currency.");
-    // An accept by bo, whose key the store does not register.
+    // An accept by bo, signed by a key that the store does not register.
     place.append_by_hand(
         &persons(
             "bo",
@@ -1974,7 +2001,29 @@ fn refused(place: &Place) -> &'static str {
         },
         None,
     );
+    // bo's accept of rule set 6, signed by bo's registered passkey with bo
+    // present: a passkey's signature comes with rule set 7.
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("money-has-currency", &money),
+            boom::judge::PASSKEYS - 1,
+        ),
+        Some(Path::new(&passkey)),
+    );
     "ada"
+}
+
+/// The example `passkeys`: ada makes the store and registers bo with a
+/// passkey's key, an agent proposes an invariant, and bo accepts it with
+/// the passkey's signature
+/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+fn passkeys(place: &Place) -> &'static str {
+    let ada = place.made();
+    let bo = place.registered_passkey(&ada, "bo", 2);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &money, &bo);
+    "bo"
 }
 
 /// The body of the example `pages`: a heading, a paragraph that names
@@ -2067,7 +2116,8 @@ fn pages(place: &Place) -> &'static str {
 
 /// What none of `examples` holds, each in words: an event of the store
 /// schema, an entry of a rule set from 0 to the newest, an entry that
-/// counts for nothing, a row of a table of the store, a batch of a shape,
+/// counts for nothing, a person's act of rule set 7 or later signed by a
+/// passkey that counts, a row of a table of the store, a batch of a shape,
 /// a batch whose accept Boom refuses, a closed batch of a shape, a
 /// batch that an accept closed and one that a reject closed, a send back
 /// that names a note and a drop, a send and a note not yet sent, and on a
@@ -2131,7 +2181,15 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut unsent = false;
     let mut batch_noted = false;
     let mut other_noted = false;
+    let mut passkey_act = false;
     for (_, example) in examples {
+        let counted: BTreeSet<u64> = example["tables"]["judgments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|judgment| judgment["counted"] == 1)
+            .filter_map(|judgment| judgment["seq"].as_u64())
+            .collect();
         sent |= example["sends"]
             .as_array()
             .is_some_and(|sends| !sends.is_empty());
@@ -2142,6 +2200,17 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
             let signed = signed_of(event);
             rule_sets.insert(signed["rules"].as_u64().unwrap_or(0));
+            passkey_act |= signed["rules"]
+                .as_u64()
+                .is_some_and(|rules| rules >= u64::from(boom::judge::PASSKEYS))
+                && event["args"]["signature"]
+                    .as_str()
+                    .is_some_and(|signature| {
+                        boom::sign::form(signature) == boom::sign::Form::Passkey
+                    })
+                && event["number"]
+                    .as_u64()
+                    .is_some_and(|number| counted.contains(&number));
             if signed["act"] == "noted" {
                 noted_on_another_kind |= on_another_kind(&kinds_of_claims, &signed);
                 noted_on_a_statement |= signed["paragraph"] == 0;
@@ -2257,6 +2326,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         (unsent, "a note not yet sent"),
         (batch_noted, "a batch that waits with a note"),
         (other_noted, "a page with a note of another version"),
+        (passkey_act, "a person's act signed by a passkey"),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -2283,7 +2353,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 }
 
 /// Together, the examples hold each of the eleven events, an entry of each
-/// rule set from 0 to 6, an entry that counts for nothing, a row of each
+/// rule set from 0 to 7, a person's act signed by a passkey, an entry
+/// that counts for nothing, a row of each
 /// table, a batch of each shape, with a refused batch, a closed batch of
 /// each shape, with a batch that an accept closed and a batch that a
 /// reject closed, a send back that names a note and a drop, a send and a
@@ -2297,13 +2368,31 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 #[test]
 fn what_the_examples_hold() {
     assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
-    assert_eq!(boom::judge::RULES, 6);
+    assert_eq!(boom::judge::RULES, 7);
     let missing = not_held(&examples());
     assert!(
         missing.is_empty(),
         "no example holds {}",
         missing.join(", ")
     );
+}
+
+/// With each event whose signature is a passkey's taken out of every
+/// example, the check of what the examples hold names a person's act
+/// signed by a passkey.
+#[test]
+fn a_passkeys_signature_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                event["args"]["signature"].as_str().is_none_or(|signature| {
+                    boom::sign::form(signature) != boom::sign::Form::Passkey
+                })
+            });
+        }
+    }
+    assert_eq!(not_held(&examples), ["a person's act signed by a passkey"]);
 }
 
 /// With the rows of the table `notes` taken out of every example, the check of what the
