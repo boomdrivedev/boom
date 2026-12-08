@@ -2129,6 +2129,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut answered_by_another_kind = false;
     let mut sent = false;
     let mut unsent = false;
+    let mut batch_noted = false;
+    let mut other_noted = false;
     for (_, example) in examples {
         sent |= example["sends"]
             .as_array()
@@ -2174,6 +2176,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         for batch in example["waiting"].as_array().into_iter().flatten() {
             shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
             refused |= !batch["refused"].is_null();
+            batch_noted |= batch["notes"]
+                .as_array()
+                .is_some_and(|notes| !notes.is_empty());
         }
         for batch in example["closed"].as_array().into_iter().flatten() {
             closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
@@ -2192,6 +2197,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             unnamed |= page["unnamed"]
                 .as_array()
                 .is_some_and(|claims| !claims.is_empty());
+            other_noted |= page["others"]
+                .as_array()
+                .is_some_and(|notes| !notes.is_empty());
         }
     }
     let mut missing = Vec::new();
@@ -2247,6 +2255,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         ),
         (sent, "a send"),
         (unsent, "a note not yet sent"),
+        (batch_noted, "a batch that waits with a note"),
+        (other_noted, "a page with a note of another version"),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -2277,7 +2287,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// table, a batch of each shape, with a refused batch, a closed batch of
 /// each shape, with a batch that an accept closed and a batch that a
 /// reject closed, a send back that names a note and a drop, a send and a
-/// note not yet sent; a note on a
+/// note not yet sent, a batch that waits with a note and a page with a
+/// note of another version; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
 /// that answers a note; and pages with a paragraph of each of the eight
@@ -2332,6 +2343,35 @@ fn a_note_not_yet_sent_that_no_example_holds() {
         example["unsent"] = Value::Array(Vec::new());
     }
     assert_eq!(not_held(&examples), ["a note not yet sent"]);
+}
+
+/// With the `notes` of each batch that waits emptied in every example, the
+/// check of what the examples hold names a batch that waits with a note.
+#[test]
+fn a_waiting_batchs_note_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for batch in example["waiting"].as_array_mut().into_iter().flatten() {
+            batch["notes"] = Value::Array(Vec::new());
+        }
+    }
+    assert_eq!(not_held(&examples), ["a batch that waits with a note"]);
+}
+
+/// With the `others` of each page emptied in every example, the check of
+/// what the examples hold names a page with a note of another version.
+#[test]
+fn a_note_of_another_version_that_no_page_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for page in example["pages"].as_array_mut().into_iter().flatten() {
+            page["others"] = Value::Array(Vec::new());
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a page with a note of another version"]
+    );
 }
 
 /// With each paragraph of the kind `table` taken out of every example's
