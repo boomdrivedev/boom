@@ -125,6 +125,8 @@ pub struct Written {
     pub person: String,
     /// The fingerprint of its paragraph.
     pub fingerprint: String,
+    /// The words selected in its paragraph, where it holds some.
+    pub selected: Option<crate::entry::Selected>,
     /// The entry that holds it, or the one it repeats.
     pub entry: u64,
 }
@@ -147,9 +149,12 @@ fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
     }
 }
 
-/// Writes a person's note on paragraph `paragraph` of `name@version`, the
-/// entry that `boom note` and the page append, signed by `signer`, the
-/// person's key, with the person present.
+/// Writes a person's note on paragraph `paragraph` of `name@version`, a
+/// version of any claim, its statement as paragraph 0, the entry that
+/// `boom note` and the page append, signed by `signer`, the person's key,
+/// with the person present. Where `selected` gives words, the note holds
+/// them, found in the paragraph's words
+/// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[allow(clippy::too_many_arguments)]
 pub fn write_note(
     store: &mut Store,
@@ -157,6 +162,7 @@ pub fn write_note(
     version: &str,
     paragraph: u64,
     words: &str,
+    selected: Option<&str>,
     person: Option<&str>,
     signer: &dyn crate::sign::Signer,
     env: &Env,
@@ -165,48 +171,53 @@ pub fn write_note(
     let person = person_of(&state, person)?;
     let read = store.reading(&person)?;
     store::held_to(&mut state, &person, &read);
-    let Some(claim) = state.holding(name, version) else {
+    let Some(found) = state
+        .holding(name, version)
+        .and_then(|claim| claim.version(version))
+    else {
         return Err(Failure::refused(if state.named(name).is_empty() {
-            format!("no claim has the name {name}")
+            format!("the store holds no version {name}@{version}: no claim has the name {name}")
         } else {
-            format!("the claim {name} has no version {version}")
+            format!("the store holds no version {name}@{version}: the claim {name} has no version {version}")
         }));
     };
-    if claim.kind != Kind::Narrative {
-        return Err(Failure::refused(format!(
-            "a note is on a narrative: {name} is {} {}",
-            crate::claim::article(claim.kind),
-            claim.kind.as_str()
-        )));
-    }
-    let body = claim
-        .version(version)
-        .and_then(|found| found.proposal.body.clone())
-        .unwrap_or_default();
-    let paragraphs = state.paragraphs.get(&body).ok_or_else(|| {
-        Failure::not_run(format!(
-            "the store does not hold the body of {name}@{version}"
-        ))
-    })?;
-    if paragraph == 0 {
-        return Err(Failure::refused(
-            "a note names a paragraph by its number, from 1",
-        ));
-    }
-    let Some(fingerprint) = usize::try_from(paragraph - 1)
-        .ok()
-        .and_then(|at| paragraphs.get(at))
-        .map(|held| &held.fingerprint)
-    else {
-        return Err(Failure::refused(format!(
-            "{name}@{version} has {}: it has no paragraph {paragraph}",
-            judge::paragraphs_words(paragraphs.len())
-        )));
+    let (fingerprint, paragraph_words) = if paragraph == 0 {
+        let statement = &found.proposal.statement;
+        (
+            narrative::statement_fingerprint(statement),
+            narrative::one_space(statement),
+        )
+    } else {
+        let held: &[narrative::Held] = match &found.proposal.body {
+            None => &[],
+            Some(body) => state.paragraphs.get(body).ok_or_else(|| {
+                Failure::not_run(format!(
+                    "the store does not hold the body of {name}@{version}"
+                ))
+            })?,
+        };
+        let Some(held) = usize::try_from(paragraph - 1)
+            .ok()
+            .and_then(|at| held.get(at))
+        else {
+            return Err(Failure::refused(format!(
+                "{name}@{version} has {}: it has no paragraph {paragraph}",
+                judge::version_paragraphs_words(held.len())
+            )));
+        };
+        (held.fingerprint.clone(), held.words.clone())
     };
     let words = words.replace("\r\n", "\n");
     if words.trim().is_empty() {
         return Err(Failure::refused("a note holds words: this one is empty"));
     }
+    let selected = selected
+        .map(|given| {
+            narrative::select(&paragraph_words, given).map_err(|why| {
+                Failure::refused(format!("paragraph {paragraph} of {name}@{version} {why}"))
+            })
+        })
+        .transpose()?;
     let entry = Entry {
         at: env.clock.now(),
         rules: crate::judge::RULES,
@@ -218,15 +229,16 @@ pub fn write_note(
             paragraph,
             fingerprint: fingerprint.clone(),
             words: words.clone(),
-            selected: None,
+            selected: selected.clone(),
         },
     };
     let signed = entry.signed_part();
-    let note = narrative::note_name(name, version, paragraph, &words, &person, None);
+    let note = narrative::note_name(name, version, paragraph, &words, &person, selected.as_ref());
     let written = Written {
         note,
         person,
-        fingerprint: fingerprint.clone(),
+        fingerprint,
+        selected,
         entry: 0,
     };
     match judge::judge(
@@ -1971,6 +1983,7 @@ impl Server {
                 version,
                 paragraph,
                 words,
+                None,
                 Some(person),
                 signer.as_ref(),
                 &self.env,

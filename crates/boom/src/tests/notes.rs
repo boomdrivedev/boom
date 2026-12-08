@@ -70,6 +70,7 @@ fn a_note_written() {
     assert_eq!(signed["version"], v1);
     assert_eq!(signed["paragraph"], 3);
     assert_eq!(signed["words"], DRIVE);
+    assert!(signed.get("selected").is_none(), "{signed}");
 }
 
 /// A note signed with `--key`: the key of `--key` signs, and Boom's
@@ -142,48 +143,6 @@ fn a_person_not_registered() {
             &chuck,
         ],
         "cy is not registered",
-    );
-}
-
-#[test]
-fn a_note_on_an_invariant() {
-    let place = Place::new();
-    let chuck = place.made_by("chuck");
-    let status = place.proposed(
-        "status-read-from-events",
-        "A record never holds its status.",
-    );
-    place.refused(
-        &[
-            "note",
-            &format!("status-read-from-events@{status}"),
-            "--paragraph",
-            "1",
-            DRIVE,
-            "--key",
-            &chuck,
-        ],
-        "a note is on a narrative",
-    );
-}
-
-#[test]
-fn a_paragraph_the_version_does_not_have() {
-    let place = Place::new();
-    let chuck = place.made_by("chuck");
-    let body: String = (1..=12).map(|n| format!("Paragraph {n}.\n\n")).collect();
-    let v1 = version(&place.narrative(NAME, TITLE, &body, &[]));
-    place.refused(
-        &[
-            "note",
-            &format!("{NAME}@{v1}"),
-            "--paragraph",
-            "40",
-            DRIVE,
-            "--key",
-            &chuck,
-        ],
-        "has 12 paragraphs",
     );
 }
 
@@ -534,7 +493,9 @@ fn a_note_answered_as_json() {
     let place = Place::new();
     let (_, v1) = one_narrative(&place);
     let answer = place.noted(&format!("{NAME}@{v1}"), 1, DRIVE);
-    assert_eq!(answer["format"], "boom-note/1");
+    assert_eq!(answer["format"], "boom-note/2");
+    assert_eq!(answer["claim"], NAME);
+    assert_eq!(answer["selected"], Value::Null);
     assert_eq!(answer["note"].as_str().unwrap().len(), 12);
     assert_eq!(
         answer["note"],
@@ -963,4 +924,223 @@ fn a_version_of_rule_set_4_of_an_invariant_with_a_note_open() {
         .map(|open| open.name.as_str())
         .collect();
     assert_eq!(open, [note.as_str()]);
+}
+
+// A note on any claim's paragraph, and the words selected in it
+
+/// A decision's body of four paragraphs, whose paragraph 2 holds `the
+/// log` two times.
+const LOG_BODY: &str = "## Context\n\nBoom keeps every claim in the log, and the log is *never* changed.\n\nName the other option.\n\nWe take this one.\n";
+
+const LOGGED: &str = "boom-keeps-its-log";
+
+/// A store whose one person is chuck, the key of Boom's settings, with
+/// the decision `boom-keeps-its-log` proposed with [`LOG_BODY`], giving
+/// its version.
+fn one_decision(place: &Place) -> String {
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let body = place.file("log.md", LOG_BODY);
+    place.json(&[
+        "propose",
+        "decision",
+        LOGGED,
+        "Boom keeps its log.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-3",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The signed part of the last entry of the log.
+fn last_signed(place: &Place) -> Value {
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["counted"], true, "{last}");
+    serde_json::from_str(last["signed"].as_str().unwrap()).unwrap()
+}
+
+#[test]
+fn a_note_on_an_invariants_statement() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    place.settings_key(&chuck);
+    let target = format!("{STATUS}@{v1}");
+    let answer = place.json(&["note", &target, "--paragraph", "0", "Say which record."]);
+    assert_eq!(answer["paragraph"], 0, "{answer}");
+    let signed = last_signed(&place);
+    assert_eq!(signed["act"], "noted");
+    assert_eq!(signed["actor"], json!({"person": "chuck"}));
+    assert_eq!(signed["paragraph"], 0);
+    assert_eq!(signed["fingerprint"], statement_fingerprint(RECORD));
+}
+
+#[test]
+fn a_note_on_a_paragraph_of_a_decisions_body() {
+    let place = Place::new();
+    let v1 = one_decision(&place);
+    let target = format!("{LOGGED}@{v1}");
+    place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "2",
+        "Name the other option.",
+    ]);
+    let signed = last_signed(&place);
+    assert_eq!(signed["paragraph"], 2);
+    assert_eq!(
+        signed["fingerprint"],
+        boom::narrative::fingerprints(LOG_BODY)[1]
+    );
+}
+
+#[test]
+fn words_selected_in_a_paragraph() {
+    let place = Place::new();
+    let v1 = one_decision(&place);
+    let target = format!("{LOGGED}@{v1}");
+    let answer = place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "2",
+        "--selected",
+        "never changed",
+        "Say who could change it.",
+    ]);
+    let selected = json!({
+        "words": "never changed",
+        "before": "in the log, and the log is ",
+        "after": ".",
+    });
+    assert_eq!(answer["selected"], selected, "{answer}");
+    assert_eq!(last_signed(&place)["selected"], selected);
+}
+
+#[test]
+fn words_selected_in_a_statement() {
+    let place = Place::new();
+    let (chuck, v1) = one_invariant(&place);
+    place.settings_key(&chuck);
+    let target = format!("{STATUS}@{v1}");
+    place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "0",
+        "--selected",
+        "status",
+        "Which status?",
+    ]);
+    assert_eq!(
+        last_signed(&place)["selected"],
+        json!({
+            "words": "status",
+            "before": "A record never holds its ",
+            "after": ".",
+        })
+    );
+}
+
+#[test]
+fn the_same_words_on_other_selected_words() {
+    let place = Place::new();
+    let v1 = one_decision(&place);
+    let target = format!("{LOGGED}@{v1}");
+    let note = |selected: &str| {
+        place.json(&[
+            "note",
+            &target,
+            "--paragraph",
+            "2",
+            "--selected",
+            selected,
+            "Say who.",
+        ])["note"]
+            .clone()
+    };
+    assert_ne!(note("never changed"), note("every claim"));
+    assert_eq!(place.acts().iter().filter(|act| *act == "noted").count(), 2);
+}
+
+#[test]
+fn a_note_with_no_selected_words_keeps_its_name() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let fingerprint = boom::narrative::fingerprints(NARRATIVE)[2].clone();
+    let logged = noted_by_hand(&place, &chuck, 4, (NAME, &v1), (3, &fingerprint), None);
+    assert_eq!(logged["counted"], true, "{logged}");
+    let content = json!([NAME, v1, 3, "Say which record.", "chuck"]).to_string();
+    let named_under_4 = boom::sha256_hex(content.as_bytes())[..12].to_owned();
+    assert_eq!(place.show(NAME)["notes"][0]["note"], named_under_4);
+}
+
+/// One case for each refusal of `boom note`'s input, each answer
+/// compared whole (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_boom_notes_input() {
+    let place = Place::new();
+    let decision = one_decision(&place);
+    let status = place.proposed(STATUS, RECORD);
+    let body: String = (1..=12).map(|n| format!("Paragraph {n}.\n\n")).collect();
+    let narrative = version(&place.narrative(NAME, TITLE, &body, &[]));
+    let logged = format!("{LOGGED}@{decision}");
+    let invariant = format!("{STATUS}@{status}");
+    let twelve = format!("{NAME}@{narrative}");
+    let cases: Vec<(&str, Vec<&str>, String)> = vec![
+        (
+            "a version that the store does not hold",
+            vec!["status-read-from-events@000000000000", "--paragraph", "0", DRIVE],
+            "boom: refused: the store holds no version status-read-from-events@000000000000: the claim status-read-from-events has no version 000000000000\n".to_owned(),
+        ),
+        (
+            "a paragraph the version does not have",
+            vec![&twelve, "--paragraph", "40", DRIVE],
+            format!("boom: refused: {twelve} has its statement, paragraph 0, and 12 paragraphs: it has no paragraph 40\n"),
+        ),
+        (
+            "a paragraph of a claim with no body",
+            vec![&invariant, "--paragraph", "1", DRIVE],
+            format!("boom: refused: {invariant} has its statement, paragraph 0, alone: it has no paragraph 1\n"),
+        ),
+        (
+            "empty words",
+            vec![&logged, "--paragraph", "2", "  "],
+            "boom: refused: a note holds words: this one is empty\n".to_owned(),
+        ),
+        (
+            "empty selected words",
+            vec![&logged, "--paragraph", "2", "--selected", " ", DRIVE],
+            format!("boom: refused: paragraph 2 of {logged} holds no empty words: select one word or more\n"),
+        ),
+        (
+            "words the paragraph does not hold",
+            vec![&logged, "--paragraph", "2", "--selected", "always changed", DRIVE],
+            format!("boom: refused: paragraph 2 of {logged} does not hold \"always changed\"\n"),
+        ),
+        (
+            "words the paragraph holds twice",
+            vec![&logged, "--paragraph", "2", "--selected", "the log", DRIVE],
+            format!("boom: refused: paragraph 2 of {logged} holds \"the log\" 2 times: select more words, so that the paragraph holds them one time\n"),
+        ),
+    ];
+    let before = place.log();
+    let mut failures = Vec::new();
+    for (what, args, says) in cases {
+        let mut args = args;
+        args.insert(0, "note");
+        let outcome = place.run(&args);
+        if outcome.code != 2 || outcome.stderr != says {
+            failures.push(format!(
+                "{what}: exit {} saying {:?}, not exit 2 saying {says:?}",
+                outcome.code, outcome.stderr
+            ));
+        }
+    }
+    assert_eq!(place.log(), before);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

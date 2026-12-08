@@ -261,16 +261,22 @@ enum Command {
         #[arg(long, value_name = "CLAIM")]
         cause: Option<String>,
     },
-    /// Write a person's note on one paragraph of a version of a
-    /// narrative: an entry of the person's, signed by their key.
+    /// Write a person's note on one paragraph of a version of any claim,
+    /// its statement as paragraph 0: an entry of the person's, signed by
+    /// their key.
     Note {
         /// The version, `<name>@<version>`.
         target: String,
-        /// The paragraph's number, as `boom show <name>@<version>` gives it.
+        /// The paragraph's number, as `boom show <name>@<version>
+        /// --paragraphs` gives it: 0 for the statement.
         #[arg(long, value_name = "N")]
         paragraph: u64,
         /// The note's words.
         words: String,
+        /// The words of the paragraph that the note is about, as the
+        /// paragraph writes them, which it holds one time.
+        #[arg(long, value_name = "WORDS")]
+        selected: Option<String>,
         /// The person who writes it; by default the one person the store
         /// registers.
         #[arg(long, value_name = "NAME")]
@@ -1509,6 +1515,7 @@ fn execute(
             target,
             paragraph,
             words,
+            selected,
             person,
             key,
             provenance,
@@ -1527,7 +1534,7 @@ fn execute(
             note(
                 &path?,
                 &target,
-                paragraph,
+                (paragraph, selected.as_deref()),
                 &words,
                 person.as_deref(),
                 signer.as_ref(),
@@ -3086,12 +3093,13 @@ fn plan_word_warnings(json: &Value) -> String {
         .collect()
 }
 
-/// `boom note`: a person's note on one paragraph of a version of a
-/// narrative, signed by the person's key.
+/// `boom note`: a person's note on one paragraph of a version of any
+/// claim, its statement as paragraph 0, with the words selected in it
+/// where `selected` gives them, signed by the person's key.
 fn note(
     path: &Location,
     target: &str,
-    paragraph: u64,
+    (paragraph, selected): (u64, Option<&str>),
     words: &str,
     person: Option<&str>,
     signer: &dyn Signer,
@@ -3100,26 +3108,51 @@ fn note(
     let (name, version) = version_target("note", target)?;
     let mut store = Store::open_to_write(path)?;
     let written = crate::page::write_note(
-        &mut store, name, version, paragraph, words, person, signer, env,
+        &mut store, name, version, paragraph, words, selected, person, signer, env,
     )?;
     let mut lines = format!(
         "note {} on paragraph {paragraph} of {name}@{version}, by {}, by entry {}\n",
         written.note, written.person, written.entry
     );
-    lines.push_str("It stays open until a version of the narrative answers it.\n");
+    if let Some(selected) = &written.selected {
+        lines.push_str(&selected_line(selected));
+    }
+    lines.push_str("It stays open until a version of the claim answers it.\n");
     Ok(Answer {
         json: json!({
-            "format": "boom-note/1",
+            "format": "boom-note/2",
             "note": written.note,
-            "narrative": name,
+            "claim": name,
             "version": version,
             "paragraph": paragraph,
             "fingerprint": written.fingerprint,
+            "selected": selected_json(written.selected.as_ref()),
             "person": written.person,
             "words": words,
             "entry": written.entry,
         }),
         words: lines,
+    })
+}
+
+/// The line under a note that gives the words selected in its paragraph,
+/// marked between the words before and after them.
+fn selected_line(selected: &crate::entry::Selected) -> String {
+    format!(
+        "  selected: {}[{}]{}\n",
+        selected.before, selected.words, selected.after
+    )
+}
+
+/// A note's selected words as JSON: `words`, `before` and `after`, or
+/// null where it holds none.
+fn selected_json(selected: Option<&crate::entry::Selected>) -> Value {
+    selected.map_or(Value::Null, |selected| {
+        json!({
+            "words": selected.words,
+            "before": selected.before,
+            "after": selected.after,
+        })
     })
 }
 
