@@ -134,6 +134,16 @@ pub struct Written {
 /// The person who writes a note: `given`, registered, or the one person
 /// the store registers.
 fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
+    person_who(state, given, "writes the note")
+}
+
+/// The person who `does` an act with no key, as a note or a send names
+/// them: `given`, registered, or the one person the store registers.
+pub(crate) fn person_who(
+    state: &State,
+    given: Option<&str>,
+    does: &str,
+) -> Result<String, Failure> {
     match given {
         Some(name) if state.persons.contains_key(name) => Ok(name.to_owned()),
         Some(name) => Err(Failure::refused(format!(
@@ -142,7 +152,7 @@ fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
         None => match state.persons.keys().collect::<Vec<_>>().as_slice() {
             [one] => Ok((*one).clone()),
             all => Err(Failure::refused(format!(
-                "the store registers {} persons: --person names the person who writes the note",
+                "the store registers {} persons: --person names the person who {does}",
                 all.len()
             ))),
         },
