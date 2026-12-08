@@ -1,6 +1,8 @@
 //! The tests' keys: security keys made in software from seeds a test
 //! names, signing as an authenticator does with the flags the test
-//! chooses, and plain `ssh-ed25519` keys for the refusals.
+//! chooses, passkeys signing as a browser's passkey does, in OpenSSH's
+//! form `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, and plain
+//! `ssh-ed25519` keys for the refusals.
 //! No key is committed; each is made when its test runs
 //! (no-credential-in-the-repository).
 //! No one test file uses all of it.
@@ -10,11 +12,13 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use base64::Engine as _;
 use boom::sign::{Key, Keys, Signer};
 use boom::Failure;
 use ed25519_dalek::Signer as _;
+use p256::ecdsa::signature::Signer as _;
 use sha2::{Digest, Sha256};
-use ssh_key::public::{Ed25519PublicKey, KeyData, SkEd25519};
+use ssh_key::public::{Ed25519PublicKey, KeyData, SkEcdsaSha2NistP256, SkEd25519};
 use ssh_key::{Algorithm, HashAlg, LineEnding, PublicKey, Signature, SshSig};
 
 /// The flags of a signature made with its person present.
@@ -25,10 +29,108 @@ pub const ABSENT: u8 = 0x00;
 /// The application a security key made by `ssh-keygen -t ed25519-sk` names.
 const APPLICATION: &str = "ssh:";
 
+/// The relying party's id, the application of the tests' passkeys.
+pub const RELYING_PARTY: &str = "boom.example";
+
+/// The algorithm of a passkey's signature in OpenSSH's form.
+pub const WEBAUTHN: &str = "webauthn-sk-ecdsa-sha2-nistp256@openssh.com";
+
+/// What a key made in software signs as.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Made {
+    /// A plain `ssh-ed25519` key.
+    Plain,
+    /// A security key, `sk-ssh-ed25519@openssh.com`.
+    SecurityKey,
+    /// A passkey, `sk-ecdsa-sha2-nistp256@openssh.com`, signing in
+    /// OpenSSH's webauthn form.
+    Passkey,
+}
+
+/// Each field that a passkey's signature carries, which a test sets to
+/// make any signature of the form. Its default is what a browser's
+/// passkey signs: the namespace `boom` and SHA-512, the client data of
+/// `webauthn.get` whose challenge is the signed data and whose origin is
+/// the relying party's, the person present, the counter 1, no
+/// extensions, and the ECDSA signature with its `s` low.
+#[derive(Clone, Debug)]
+pub struct PasskeyAssertion {
+    /// The namespace of the SSH signature.
+    pub namespace: String,
+    /// The hash of the message in the signed data.
+    pub hash: HashAlg,
+    /// The client data's type.
+    pub kind: String,
+    /// The bytes the client data's challenge encodes, the signed data
+    /// where `None`.
+    pub challenge: Option<Vec<u8>>,
+    /// The origin, in the signature and in the client data.
+    pub origin: String,
+    /// The authenticator's flags.
+    pub flags: u8,
+    /// The signature counter.
+    pub counter: u32,
+    /// The authenticator's extensions, CBOR that boom never reads.
+    pub extensions: Vec<u8>,
+    /// Whether the ECDSA signature's `s` is the high one of the two.
+    pub high_s: bool,
+    /// Bytes written after the signature's last field.
+    pub trailing: Vec<u8>,
+}
+
+impl Default for PasskeyAssertion {
+    fn default() -> Self {
+        PasskeyAssertion {
+            namespace: boom::sign::NAMESPACE.to_owned(),
+            hash: HashAlg::Sha512,
+            kind: "webauthn.get".to_owned(),
+            challenge: None,
+            origin: format!("https://{RELYING_PARTY}"),
+            flags: PRESENT,
+            counter: 1,
+            extensions: Vec::new(),
+            high_s: false,
+            trailing: Vec::new(),
+        }
+    }
+}
+
+/// Appends `bytes` to `out` as an SSH string: its length, then itself.
+fn put_string(out: &mut Vec<u8>, bytes: &[u8]) {
+    out.extend_from_slice(&u32::try_from(bytes.len()).unwrap().to_be_bytes());
+    out.extend_from_slice(bytes);
+}
+
+/// Appends a scalar's 32 big-endian bytes to `out` as an SSH mpint.
+fn put_mpint(out: &mut Vec<u8>, scalar: &[u8]) {
+    let start = scalar
+        .iter()
+        .position(|byte| *byte != 0)
+        .unwrap_or(scalar.len());
+    let mut bytes = Vec::new();
+    if scalar.get(start).is_some_and(|byte| byte & 0x80 != 0) {
+        bytes.push(0);
+    }
+    bytes.extend_from_slice(&scalar[start..]);
+    put_string(out, &bytes);
+}
+
+/// An SSH signature's blob armored as `ssh-keygen -Y sign` writes it.
+fn armor(blob: &[u8]) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(blob);
+    let mut text = String::from("-----BEGIN SSH SIGNATURE-----\n");
+    for line in encoded.as_bytes().chunks(70) {
+        text.push_str(std::str::from_utf8(line).unwrap());
+        text.push('\n');
+    }
+    text.push_str("-----END SSH SIGNATURE-----\n");
+    text
+}
+
 #[derive(Clone)]
 struct SoftKey {
     secret: [u8; 32],
-    security: bool,
+    made: Made,
     flags: u8,
 }
 
@@ -37,19 +139,40 @@ impl SoftKey {
         ed25519_dalek::SigningKey::from_bytes(&self.secret)
     }
 
+    /// A passkey's private key: its seed's 32 bytes as a scalar, below
+    /// the curve's order for every seed but `0xff`.
+    fn passkey_key(&self) -> p256::ecdsa::SigningKey {
+        p256::ecdsa::SigningKey::from_bytes(&self.secret.into()).unwrap()
+    }
+
     fn public_key(&self) -> PublicKey {
-        let point = Ed25519PublicKey(self.signing_key().verifying_key().to_bytes());
-        let data = if self.security {
-            KeyData::SkEd25519(SkEd25519::new(point, APPLICATION))
-        } else {
-            KeyData::Ed25519(point)
+        let data = match self.made {
+            Made::Plain => KeyData::Ed25519(Ed25519PublicKey(
+                self.signing_key().verifying_key().to_bytes(),
+            )),
+            Made::SecurityKey => KeyData::SkEd25519(SkEd25519::new(
+                Ed25519PublicKey(self.signing_key().verifying_key().to_bytes()),
+                APPLICATION,
+            )),
+            Made::Passkey => KeyData::SkEcdsaSha2NistP256(SkEcdsaSha2NistP256::new(
+                self.passkey_key().verifying_key().to_encoded_point(false),
+                RELYING_PARTY,
+            )),
         };
         PublicKey::new(data, "")
     }
 
     fn sign(&self, namespace: &str, message: &[u8]) -> String {
+        if self.made == Made::Passkey {
+            let assertion = PasskeyAssertion {
+                namespace: namespace.to_owned(),
+                flags: self.flags,
+                ..PasskeyAssertion::default()
+            };
+            return self.sign_as_passkey(&assertion, message);
+        }
         let signed_data = SshSig::signed_data(namespace, HashAlg::Sha512, message).unwrap();
-        let signature = if self.security {
+        let signature = if self.made == Made::SecurityKey {
             // What an authenticator signs: the application's hash, the
             // flags, the counter and the message's hash.
             let counter: u32 = 1;
@@ -75,6 +198,55 @@ impl SoftKey {
         .unwrap()
         .to_pem(LineEnding::LF)
         .unwrap()
+    }
+
+    /// The armored SSH signature of `message` that a browser's passkey
+    /// makes with `assertion`'s fields, in OpenSSH's webauthn form
+    /// (PROTOCOL.sshsig, PROTOCOL.u2f).
+    fn sign_as_passkey(&self, assertion: &PasskeyAssertion, message: &[u8]) -> String {
+        let signed_data =
+            SshSig::signed_data(&assertion.namespace, assertion.hash, message).unwrap();
+        let challenge = assertion.challenge.as_deref().unwrap_or(&signed_data);
+        let client_data = format!(
+            r#"{{"type":"{}","challenge":"{}","origin":"{}","crossOrigin":false}}"#,
+            assertion.kind,
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(challenge),
+            assertion.origin
+        );
+        // What the authenticator signs: the application's hash, the
+        // flags, the counter, the extensions and the client data's hash.
+        let mut data = Vec::new();
+        data.extend_from_slice(&Sha256::digest(RELYING_PARTY.as_bytes()));
+        data.push(assertion.flags);
+        data.extend_from_slice(&assertion.counter.to_be_bytes());
+        data.extend_from_slice(&assertion.extensions);
+        data.extend_from_slice(&Sha256::digest(client_data.as_bytes()));
+        let signature: p256::ecdsa::Signature = self.passkey_key().sign(&data);
+        let low = signature.normalize_s().unwrap_or(signature);
+        let (r, s) = low.split_scalars();
+        let s = if assertion.high_s { -s } else { s };
+        let mut ecdsa = Vec::new();
+        put_mpint(&mut ecdsa, &p256::FieldBytes::from(r));
+        put_mpint(&mut ecdsa, &p256::FieldBytes::from(s));
+
+        let mut inner = Vec::new();
+        put_string(&mut inner, WEBAUTHN.as_bytes());
+        put_string(&mut inner, &ecdsa);
+        inner.push(assertion.flags);
+        inner.extend_from_slice(&assertion.counter.to_be_bytes());
+        put_string(&mut inner, assertion.origin.as_bytes());
+        put_string(&mut inner, client_data.as_bytes());
+        put_string(&mut inner, &assertion.extensions);
+        inner.extend_from_slice(&assertion.trailing);
+
+        let mut blob = b"SSHSIG".to_vec();
+        blob.extend_from_slice(&1u32.to_be_bytes());
+        put_string(&mut blob, &self.public_key().to_bytes().unwrap());
+        put_string(&mut blob, assertion.namespace.as_bytes());
+        put_string(&mut blob, b"");
+        put_string(&mut blob, assertion.hash.as_str().as_bytes());
+        put_string(&mut blob, &inner);
+        armor(&blob)
     }
 }
 
@@ -121,10 +293,10 @@ impl SoftKeys {
         self.signatures.set(self.signatures.get() + 1);
     }
 
-    fn make(&self, name: &str, seed: u8, security: bool) -> PathBuf {
+    fn make(&self, name: &str, seed: u8, made: Made) -> PathBuf {
         let key = SoftKey {
             secret: [seed; 32],
-            security,
+            made,
             flags: PRESENT,
         };
         let path = self.dir.join(name);
@@ -138,15 +310,25 @@ impl SoftKeys {
     /// A security key, `sk-ssh-ed25519@openssh.com`, from `seed`,
     /// signing with its person present until a test sets its flags.
     pub fn security_key(&self, name: &str, seed: u8) -> PathBuf {
-        self.make(name, seed, true)
+        self.make(name, seed, Made::SecurityKey)
+    }
+
+    /// A passkey from `seed`, below `0xff`: its public key is an
+    /// `sk-ecdsa-sha2-nistp256@openssh.com` key whose application is the
+    /// relying party's id, `boom.example`, and it signs as a browser's
+    /// passkey does, with its person present until a test sets its
+    /// flags.
+    pub fn passkey(&self, name: &str, seed: u8) -> PathBuf {
+        self.make(name, seed, Made::Passkey)
     }
 
     /// A plain key, `ssh-ed25519`, from `seed`.
     pub fn plain_key(&self, name: &str, seed: u8) -> PathBuf {
-        self.make(name, seed, false)
+        self.make(name, seed, Made::Plain)
     }
 
-    /// Sets the flags the key at `key` signs with.
+    /// Sets the flags the key at `key` signs with: a security key's, or a
+    /// passkey's.
     pub fn set_flags(&self, key: &Path, flags: u8) {
         self.keys.borrow_mut().get_mut(key).unwrap().flags = flags;
     }
@@ -165,6 +347,24 @@ impl SoftKeys {
     pub fn sign_with(&self, key: &Path, namespace: &str, message: &[u8]) -> String {
         self.counted();
         self.keys.borrow()[key].sign(namespace, message)
+    }
+
+    /// The signature of `message` that the passkey at `key` makes with
+    /// each field of `assertion`.
+    pub fn sign_as_passkey(
+        &self,
+        key: &Path,
+        assertion: &PasskeyAssertion,
+        message: &[u8],
+    ) -> String {
+        self.counted();
+        let soft = &self.keys.borrow()[key];
+        assert!(
+            soft.made == Made::Passkey,
+            "{} is not a passkey",
+            key.display()
+        );
+        soft.sign_as_passkey(assertion, message)
     }
 }
 
