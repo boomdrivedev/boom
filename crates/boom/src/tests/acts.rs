@@ -6,11 +6,12 @@
 //! a-signed-act-links-only-what-is-fixed-when-it-is-signed).
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use boom_judge::act::{self, Asked, Ending, Written};
 use serde_json::{json, Value};
 
-use super::support::{Place, NARRATIVE};
+use super::support::{PasskeyAssertion, Place, NARRATIVE};
 
 const NAME: &str = "boom-end-to-end";
 const TITLE: &str = "Boom, end to end";
@@ -363,4 +364,111 @@ fn each_refusal_of_an_act() {
         }
         assert_eq!(place.log(), before, "{}", refusal.name);
     }
+}
+
+/// Commits the entry that holds `written`'s signed part as written, with
+/// `signature`, as another program would, and holds that it counts.
+fn committed(place: &Place, written: &Written, signature: &str) {
+    place.commit_by_hand(&[boom::entry::Event::of(
+        &written.signed,
+        Some(signature),
+        &[],
+    )]);
+    let log = place.log();
+    let entry = log.last().unwrap();
+    assert_eq!(entry["signed"], written.signed.as_str());
+    assert_eq!(entry["counted"], true, "{entry}");
+}
+
+#[test]
+fn a_security_key_signs_the_judges_accept() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let written = written(
+        &place,
+        &asked(Ending::Accept, MONEY, &money, "chuck", last(&place)),
+    )
+    .unwrap();
+    let signature = place
+        .keys
+        .sign_with(Path::new(&chuck), "boom", written.signed.as_bytes());
+    committed(&place, &written, &signature);
+    assert_eq!(place.status(MONEY, &money), "accepted");
+    let batches = place.json(&["accept", "--waiting"])["batches"].clone();
+    assert!(
+        !batches
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|batch| batch["claim"] == MONEY),
+        "{batches}"
+    );
+}
+
+#[test]
+fn a_passkey_signs_the_judges_send_back() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let bo = place.registered_passkey(&chuck, "bo", 2);
+    place.proposed(STATUS, "A record never holds its status.");
+    let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS]));
+    place.json(&[
+        "note",
+        &format!("{NAME}@{story}"),
+        "--paragraph",
+        "2",
+        "Name the claim.",
+        "--person",
+        "bo",
+        "--key",
+        &bo,
+    ]);
+    let written = written(
+        &place,
+        &asked(Ending::SendBack, NAME, &story, "bo", last(&place)),
+    )
+    .unwrap();
+    assert_eq!(written.notes.len(), 1);
+    let signature = place
+        .keys
+        .sign_with(Path::new(&bo), "boom", written.signed.as_bytes());
+    assert_eq!(boom::sign::form(&signature), boom::sign::Form::Passkey);
+    committed(&place, &written, &signature);
+    assert_eq!(place.status(NAME, &story), "rejected");
+}
+
+#[test]
+fn a_passkey_signs_the_judges_bytes() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let bo = place.registered_passkey(&chuck, "bo", 2);
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let written = written(
+        &place,
+        &asked(Ending::Accept, MONEY, &money, "bo", last(&place)),
+    )
+    .unwrap();
+    assert_eq!(
+        written.signed_data,
+        boom::sign::signed_data(written.signed.as_bytes())
+    );
+    let assertion = PasskeyAssertion {
+        challenge: Some(written.signed_data.clone()),
+        ..PasskeyAssertion::default()
+    };
+    let signature =
+        place
+            .keys
+            .sign_as_passkey(Path::new(&bo), &assertion, written.signed.as_bytes());
+    assert_eq!(
+        boom::sign::verify(
+            &place.keys.public_key(Path::new(&bo)),
+            written.signed.as_bytes(),
+            &signature
+        ),
+        Ok(())
+    );
+    committed(&place, &written, &signature);
+    assert_eq!(place.status(MONEY, &money), "accepted");
 }
