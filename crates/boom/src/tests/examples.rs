@@ -648,12 +648,12 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, and a signed accept of rule set 6.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, and a signed accept of rule set 7.",
         run: older_forms,
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, and an accept of rule set 6 that a person's registered passkey signs.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
         run: refused,
     },
     Scenario {
@@ -680,6 +680,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "passkeys",
         description: "A person registered with a passkey's key, who accepts a ruling with the passkey's signature.",
         run: passkeys,
+    },
+    Scenario {
+        name: "keys",
+        description: "A person who holds a security key and a passkey and signs with each, until an owner removes the security key and its signature counts for nothing.",
+        run: keys,
     }]
 }
 
@@ -1810,6 +1815,23 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // ada's signed accept of rule set 7, the rule set before an owner adds
+    // or removes a key, of an agent's proposal of rule set 7.
+    let codes = old_proposal(
+        "currency-codes-are-upper-case",
+        "A currency's code is written in upper case.",
+        &[],
+        7,
+    );
+    place.append_by_hand(&codes, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("currency-codes-are-upper-case", &proposed_version(&codes)),
+            7,
+        ),
+        Some(key),
+    );
     "ada"
 }
 
@@ -2011,6 +2033,20 @@ fn refused(place: &Place) -> &'static str {
         ),
         Some(Path::new(&passkey)),
     );
+    // ada's add of bo's security key to bo under rule set 7: adding a key
+    // comes with rule set 8.
+    let bo_key = boom::sign::read_public_key(Path::new(&format!("{bo}.pub"))).unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::KeyAdded {
+                person: "bo".to_owned(),
+                key: boom::sign::key_line(&bo_key),
+            },
+            boom::judge::KEYS - 1,
+        ),
+        Some(Path::new(&ada)),
+    );
     "ada"
 }
 
@@ -2023,6 +2059,45 @@ fn passkeys(place: &Place) -> &'static str {
     let bo = place.registered_passkey(&ada, "bo", 2);
     let money = place.proposed("money-has-currency", "Every amount names its currency.");
     place.accepted("money-has-currency", &money, &bo);
+    "bo"
+}
+
+/// The example `keys`: ada makes the store and registers bo with bo's
+/// security key; an agent proposes three invariants; bo accepts the first
+/// with the security key; ada adds bo's passkey's key, and bo accepts the
+/// second with the passkey; ada removes bo's security key, and bo's accept
+/// of the third, signed by the removed security key with bo present and
+/// committed by another program, counts for nothing, so the third waits
+/// (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
+fn keys(place: &Place) -> &'static str {
+    use boom::entry::Act;
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let passkey = place.passkey("bo-passkey", 3);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    let cents = place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    let codes = place.proposed(
+        "currency-codes-are-upper-case",
+        "A currency's code is written in upper case.",
+    );
+    place.accepted("money-has-currency", &money, &bo);
+    ran(
+        place,
+        &["key", "add", "bo", &format!("{passkey}.pub"), "--key", &ada],
+    );
+    place.accepted("amounts-in-cents", &cents, &passkey);
+    ran(
+        place,
+        &["key", "remove", "bo", &format!("{bo}.pub"), "--key", &ada],
+    );
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("currency-codes-are-upper-case", &codes),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&bo)),
+    );
     "bo"
 }
 
