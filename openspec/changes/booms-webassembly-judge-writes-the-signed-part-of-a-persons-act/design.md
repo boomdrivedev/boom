@@ -148,9 +148,12 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure>
    `state.left_open(&batch.proposed())` by name, or `Round::Drop`;
 6. loads the judge's `State` for the claims of the batch
    (`tables::load_state_for`), gives it the read with `held_to`, and
-   judges the entry as the act of the key that the store registers to
-   `person`, `Proof::ToBeSigned`, as `boom accept` judges an act before
-   the key signs; a `Refused` refuses it with the judge's words.
+   judges the entry as the act of the first key that `person` holds,
+   `Proof::ToBeSigned`, as `boom accept` judges an act before
+   the key signs; a `Refused` refuses it with the judge's words. The
+   signed part names no key, so each key that the person holds gives
+   it one verdict, and a person holds one key at least
+   (`a-persons-act-counts-only-by-a-key-they-held-at-its-place`).
 
 The entry's `at` is `asked.at`, its `rules` `judge::RULES`, its actor
 `Actor::Person(person)`.

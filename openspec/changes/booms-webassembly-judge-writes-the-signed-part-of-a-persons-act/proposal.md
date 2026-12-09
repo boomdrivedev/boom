@@ -24,8 +24,8 @@ whose every difference voids the person's signature.
   host's store had fixed. The entry names `read_up_to`, that event with
   the tree's head there, and `signers_last_act`, the person's last
   signed act (`a-signed-act-links-only-what-is-fixed-when-it-is-signed`).
-  The judge judges the entry as the act of the key that the store
-  registers to the person, and refuses it, saying why, where it would
+  The judge judges the entry as the act of a key that the person
+  holds, and refuses it, saying why, where it would
   count for nothing.
 - The judge gives, beside the signed part, the bytes that OpenSSH's
   signature format signs over it in the namespace `boom`: the challenge

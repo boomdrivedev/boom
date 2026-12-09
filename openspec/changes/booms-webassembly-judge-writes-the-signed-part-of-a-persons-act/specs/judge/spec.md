@@ -40,7 +40,7 @@ The signed part that the judge writes for a person's act SHALL name `read_up_to`
 
 ### Requirement: The judge's signed part counts once its person signs it
 
-The judge SHALL judge the signed part that it writes as the act of the key that the store registers to the person. An entry that holds that signed part as written, signed by that key with the person present, SHALL count, and SHALL close the batch.
+The judge SHALL judge the signed part that it writes as the act of a key that the person holds. An entry that holds that signed part as written, signed by a key that the person holds with the person present, SHALL count, and SHALL close the batch.
 
 #### Scenario: A security key signs the judge's accept
 
@@ -51,6 +51,11 @@ The judge SHALL judge the signed part that it writes as the act of the key that 
 
 - **WHEN** bo is registered with a passkey's key, and boom's test asks the judge for bo's send back of a narrative's batch, and commits an entry that holds the signed part as written, signed by bo's passkey
 - **THEN** the entry counts, and the narrative's version is `rejected`
+
+#### Scenario: A key that an owner added signs the judge's accept
+
+- **WHEN** bo is registered with a security key, chuck added bo's passkey's key to bo and removed bo's security key, and boom's test asks the judge for bo's accept of a ruling and commits an entry that holds the signed part as written, signed by bo's passkey
+- **THEN** the entry counts, and the ruling's version is `accepted`
 
 ### Requirement: The judge refuses an act that would count for nothing
 
