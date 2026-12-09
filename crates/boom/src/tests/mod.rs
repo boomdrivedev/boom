@@ -13,6 +13,7 @@ mod support;
 mod acts;
 mod approvals;
 mod attachments;
+mod authors;
 mod batches;
 mod changes;
 mod claims;
