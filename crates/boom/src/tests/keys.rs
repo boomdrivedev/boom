@@ -1,0 +1,266 @@
+//! A person's keys: an owner adds a key to a person and removes one,
+//! each by a signed act of rule set 8, and a person's act counts by a key
+//! that they held at its place
+//! (an-owner-adds-or-removes-a-persons-key-by-a-signed-act,
+//! a-persons-act-counts-only-by-a-key-they-held-at-its-place).
+
+use std::path::Path;
+
+use super::support;
+
+use support::Place;
+
+/// An owner's add of `key` to `person`, or its removal, by `actor` under
+/// rule set `rules`, naming no read: [`Place::append_by_hand`] gives it
+/// the read that boom would.
+fn key_act(actor: &str, added: bool, person: &str, key: &str, rules: u32) -> boom::entry::Entry {
+    let person = person.to_owned();
+    let key = key.to_owned();
+    boom::entry::Entry {
+        at: 1_763_424_600,
+        rules,
+        read: None,
+        actor: boom::entry::Actor::Person(actor.to_owned()),
+        act: if added {
+            boom::entry::Act::KeyAdded { person, key }
+        } else {
+            boom::entry::Act::KeyRemoved { person, key }
+        },
+    }
+}
+
+/// The public key of the key at `key`, as an OpenSSH line with no comment.
+fn line(place: &Place, key: &str) -> String {
+    boom::sign::key_line(&place.keys.public_key(Path::new(key)))
+}
+
+/// The keys that `person` holds now, each as an OpenSSH line, read from
+/// the store's tables.
+fn held(place: &Place, person: &str) -> Vec<String> {
+    let state = place
+        .opened()
+        .state_for(&boom::store::Scope::default())
+        .unwrap();
+    state.persons[person]
+        .held()
+        .map(|held| boom::sign::key_line(&held.key))
+        .collect()
+}
+
+/// A store of ada, an owner, bo and cy, each registered with a security
+/// key, where ada added bo's passkey's key to bo, entry 4, and removed bo's
+/// security key, entry 5: ada's key, bo's security key, bo's passkey and
+/// cy's key.
+struct Keys {
+    ada: String,
+    bo: String,
+    bo_passkey: String,
+    cy: String,
+}
+
+fn bo_with_a_passkey(place: &Place) -> Keys {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let cy = place.registered(&ada, "cy", 3);
+    let bo_passkey = place.passkey("bo-passkey", 4);
+    let rules = boom::judge::RULES;
+    let ada_key = Some(Path::new(&ada));
+    place.append_by_hand(
+        &key_act("ada", true, "bo", &line(place, &bo_passkey), rules),
+        ada_key,
+    );
+    place.append_by_hand(
+        &key_act("ada", false, "bo", &line(place, &bo), rules),
+        ada_key,
+    );
+    let log = place.log();
+    assert_eq!(log.len(), 5);
+    assert!(log.iter().all(|entry| entry["counted"] == true), "{log:?}");
+    Keys {
+        ada,
+        bo,
+        bo_passkey,
+        cy,
+    }
+}
+
+/// One case for each refusal of an add or a removal of a key, in the order
+/// that the judge holds them, each committed as another program would and
+/// each reason that `boom log --json` gives compared whole
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_a_keys_act() {
+    let place = Place::new();
+    let keys = bo_with_a_passkey(&place);
+    let new = place.key("dan", 9);
+    let plain = support::path_arg(&place.keys.plain_key("plain", 10));
+    let (new, plain) = (line(&place, &new), line(&place, &plain));
+    let (bo, bo_passkey, cy) = (
+        line(&place, &keys.bo),
+        line(&place, &keys.bo_passkey),
+        line(&place, &keys.cy),
+    );
+    let rules = boom::judge::RULES;
+    let cases: Vec<(&str, &str, bool, &str, &str, u32, String)> = vec![
+        (
+            "a key of a type that boom does not register",
+            "ada",
+            true,
+            "bo",
+            &plain,
+            rules,
+            "a key of type ssh-ed25519 signs without showing its person present; boom registers sk-ssh-ed25519@openssh.com and sk-ecdsa-sha2-nistp256@openssh.com".to_owned(),
+        ),
+        (
+            "an add of rule set 7",
+            "ada",
+            true,
+            "bo",
+            &new,
+            7,
+            "adding a key comes with rule set 8: this one is of rule set 7".to_owned(),
+        ),
+        (
+            "a removal of rule set 7",
+            "ada",
+            false,
+            "bo",
+            &bo_passkey,
+            7,
+            "removing a key comes with rule set 8: this one is of rule set 7".to_owned(),
+        ),
+        (
+            "an add by someone not an owner",
+            "cy",
+            true,
+            "cy",
+            &new,
+            rules,
+            "only an owner adds a key to a person".to_owned(),
+        ),
+        (
+            "a removal by someone not an owner",
+            "cy",
+            false,
+            "bo",
+            &bo_passkey,
+            rules,
+            "only an owner removes a person's key".to_owned(),
+        ),
+        (
+            "an add to a person that the store does not register",
+            "ada",
+            true,
+            "dan",
+            &new,
+            rules,
+            "no person dan is registered".to_owned(),
+        ),
+        (
+            "a removal from a person that the store does not register",
+            "ada",
+            false,
+            "dan",
+            &new,
+            rules,
+            "no person dan is registered".to_owned(),
+        ),
+        (
+            "a key that the person holds",
+            "ada",
+            true,
+            "bo",
+            &bo_passkey,
+            rules,
+            "repeats entry 4".to_owned(),
+        ),
+        (
+            "a key that another person holds",
+            "ada",
+            true,
+            "bo",
+            &cy,
+            rules,
+            "that key is registered to cy".to_owned(),
+        ),
+        (
+            "a key that an entry removed",
+            "ada",
+            true,
+            "cy",
+            &bo,
+            rules,
+            "that key was removed from bo by entry 5, and boom never registers a removed key again"
+                .to_owned(),
+        ),
+        (
+            "a key removed from the person already",
+            "ada",
+            false,
+            "bo",
+            &bo,
+            rules,
+            "repeats entry 5".to_owned(),
+        ),
+        (
+            "a key that the person never held",
+            "ada",
+            false,
+            "bo",
+            &cy,
+            rules,
+            "bo holds no such key".to_owned(),
+        ),
+        (
+            "the person's last key",
+            "ada",
+            false,
+            "cy",
+            &cy,
+            rules,
+            "cy holds no other key, and a person holds one key at least".to_owned(),
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (what, actor, added, person, key, rules, says) in cases {
+        let signer = if actor == "ada" { &keys.ada } else { &keys.cy };
+        place.append_by_hand(
+            &key_act(actor, added, person, key, rules),
+            Some(Path::new(signer)),
+        );
+        let logged = place.log().pop().unwrap();
+        let reason = logged["reason"].as_str().unwrap_or_default();
+        if logged["counted"] != false || reason != says {
+            failures.push(format!(
+                "{what}: counted {} for {reason:?}, not refused for {says:?}",
+                logged["counted"]
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(held(&place, "bo"), [bo_passkey]);
+    assert_eq!(held(&place, "cy"), [cy]);
+}
+
+/// Another program's `key_added` of rule set 7, signed by ada, an owner,
+/// that adds bo's passkey's key to bo, counts for nothing.
+#[test]
+fn a_key_added_under_rule_set_7() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let passkey = place.passkey("bo-passkey", 4);
+    place.append_by_hand(
+        &key_act("ada", true, "bo", &line(&place, &passkey), 7),
+        Some(Path::new(&ada)),
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "key_added");
+    assert_eq!(logged["rules"], 7);
+    assert_eq!(logged["counted"], false);
+    assert_eq!(
+        logged["reason"],
+        "adding a key comes with rule set 8: this one is of rule set 7"
+    );
+    assert_eq!(held(&place, "bo"), [line(&place, &bo)]);
+}
