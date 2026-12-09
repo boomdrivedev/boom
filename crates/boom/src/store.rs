@@ -113,6 +113,20 @@ pub fn start_host(folder: &Path, _accounts: Option<&Path>) -> Result<(), Failure
     crate::host::start_process(folder)
 }
 
+/// The versions of boom's store that each store opens speaking, against
+/// which weir checks each event before it commits it: [`ledger::SPOKEN`],
+/// the versions that the cloud's pin of boom's store marks spoken, unless
+/// a test gives others, as one that commits an event of a version that
+/// the pin does not mark yet.
+#[derive(Debug, Clone, Copy)]
+pub struct Speaks(pub weir_resident::check::Spoken);
+
+impl Default for Speaks {
+    fn default() -> Speaks {
+        Speaks(ledger::SPOKEN)
+    }
+}
+
 /// How long a command waits for a store that another process holds:
 /// [`WAIT`], unless a test names less.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,6 +155,8 @@ pub struct Location {
     /// How long a command waits for the store while another process
     /// holds it.
     pub wait: Wait,
+    /// The versions that the store opens speaking.
+    pub speaks: Speaks,
 }
 
 impl Location {
@@ -153,6 +169,7 @@ impl Location {
             accounts: None,
             start: Starter::default(),
             wait: Wait::default(),
+            speaks: Speaks::default(),
         }
     }
 
@@ -261,6 +278,7 @@ pub fn resolve(
         accounts: crate::host::accounts_folder(env.xdg_config_home.as_deref(), home),
         start: env.start_host,
         wait: env.store_wait,
+        speaks: env.store_speaks,
     })
 }
 
@@ -326,7 +344,7 @@ impl Alone {
                 STORE,
                 &location.drive,
                 schema.clone(),
-                ledger::SPOKEN,
+                location.speaks.0,
             );
             let opened = runtime.block_on(weir_resident::store::open(
                 opening,

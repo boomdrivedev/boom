@@ -554,7 +554,7 @@ A person SHALL hold the key that registered them and each key that an owner adde
 
 ### Requirement: An owner adds a key to a person
 
-`boom key add <person> <public-key-file> --key <key>` SHALL append a `key_added` entry that adds the key to the person, signed by a key that an owner holds. Boom SHALL refuse an add not signed by an owner, to a person that the store does not register, or of a key that another person holds, and SHALL append nothing then. An add of a key that the person holds SHALL append nothing.
+`boom key add <person> <public-key-file> --key <key>` SHALL append a `key_added` entry that adds the key to the person, signed by a key that an owner holds. Boom SHALL append it, as `v2.KeyAdded`, only to a store that speaks version 2. Boom SHALL refuse an add not signed by an owner, to a person that the store does not register, or of a key that another person holds, and SHALL append nothing then. An add of a key that the person holds SHALL append nothing.
 
 #### Scenario: A passkey's key added
 
@@ -581,9 +581,14 @@ A person SHALL hold the key that registered them and each key that an owner adde
 - **WHEN** ada adds bo's passkey's key to bo, and then runs the same add again
 - **THEN** the second run exits 0 answering as the first did, and the log holds one `key_added` entry for that key
 
+#### Scenario: A key added to a store that speaks version 1 alone
+
+- **WHEN** the store speaks version 1 alone, and ada runs `boom key add bo <bo's passkey's public key> --key <ada's key>`
+- **THEN** boom refuses, naming version 2, and nothing is appended
+
 ### Requirement: An owner removes a person's key
 
-`boom key remove <person> <key> --key <key>`, the key named by its public key file or its fingerprint `SHA256:<base64>`, SHALL append a `key_removed` entry, signed by a key that an owner holds. Boom SHALL refuse a removal not signed by an owner, of a key that the person never held, or of the person's last key, and SHALL append nothing then. A removal of a key removed from that person before SHALL append nothing.
+`boom key remove <person> <key> --key <key>`, the key named by its public key file or its fingerprint `SHA256:<base64>`, SHALL append a `key_removed` entry, signed by a key that an owner holds. Boom SHALL append it, as `v2.KeyRemoved`, only to a store that speaks version 2. Boom SHALL refuse a removal not signed by an owner, of a key that the person never held, or of the person's last key, and SHALL append nothing then. A removal of a key removed from that person before SHALL append nothing.
 
 #### Scenario: A security key removed by its fingerprint
 
@@ -614,6 +619,11 @@ A person SHALL hold the key that registered them and each key that an owner adde
 
 - **WHEN** bo, not an owner, runs `boom key remove bo <bo's security key> --key <bo's passkey>`
 - **THEN** it exits 2 saying only an owner removes a person's key, and nothing is appended
+
+#### Scenario: A key removed from a store that speaks version 1 alone
+
+- **WHEN** the store speaks version 1 alone, bo holds two keys, and ada runs `boom key remove bo <bo's security key> --key <ada's key>`
+- **THEN** boom refuses, naming version 2, and nothing is appended
 
 ### Requirement: A person's act counts by a key held at its place
 

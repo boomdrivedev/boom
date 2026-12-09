@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "What version 2's events share: an entry's signed part as boom wrote it, its signature, the bodies that it names first, the files that it names first, and the signed part of a key's add and of its removal. Version 2 holds the events of a key's add and removal, which version 1 does not hold.",
+  "$defs": {
+    "signed": {
+      "description": "The entry's signed part, one JSON object as one string, exactly as boom wrote it: a signature covers these bytes. It holds no number of the log and no hash of another event. The definition named for each event, in snake case with `_entry`, describes what its signed part holds: `key_added_entry` for `v2.KeyAdded`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "signature": {
+      "description": "The entry's armored SSH signature over its signed part, in the namespace boom, or null for an entry that a person or an agent makes with no signature.",
+      "type": ["string", "null"]
+    },
+    "blobs": {
+      "description": "The body of each version that the entry names and that no event before it carries, each once. An event of an older boom, with no files, carries each blob that its entry names first here, a body or a file.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/blob"
+      }
+    },
+    "blob": {
+      "description": "A blob that an event carries: a body, or a file that an older boom's event carried, named by its fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "bytes"],
+      "properties": {
+        "fingerprint": {
+          "description": "The SHA-256 of the blob's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "description": "The blob's bytes in base64.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        }
+      }
+    },
+    "files": {
+      "description": "Each file that the entry names and that no event before it names, each once: a file of an origin, a narrative's image or a file of a change record. Its bytes are not in the event: they lie beside the store, by their fingerprint.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "file": {
+      "description": "A file that an entry names, by its fingerprint, and its size.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "size"],
+      "properties": {
+        "fingerprint": {
+          "description": "The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "description": "The file's size in bytes.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "actor": {
+      "description": "Who made an entry: a person, by their name, whose act is signed, or an agent, by its provenance. It names one of `person` and `agent`, and never both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "person": {
+          "description": "The person, by the name the store registers, kebab case.",
+          "type": "string"
+        },
+        "agent": {
+          "description": "An agent, by the session or run that it names.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provenance"],
+          "properties": {
+            "provenance": {
+              "description": "The session or run.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "read_up_to": {
+      "description": "How far a signer had read the log: the number of the newest event that the store had fixed, and the tree's head there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "head"],
+      "properties": {
+        "number": {
+          "description": "The event's number, 0 for a log of no event.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "head": {
+          "description": "The tree's head at that event.",
+          "type": "string"
+        }
+      }
+    },
+    "key_added_entry": {
+      "description": "The signed part of a `v2.KeyAdded` event: a key added to a registered person, by an owner's act signed by their key. It counts from rule set 8.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "person",
+        "key"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "key_added"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. A key's add counts from rule set 8.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: an owner.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none.",
+          "type": ["string", "null"]
+        },
+        "person": {
+          "description": "The name of the person whose key it adds, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "key": {
+          "description": "The key, an OpenSSH public key line with no comment.",
+          "type": "string"
+        }
+      }
+    },
+    "key_removed_entry": {
+      "description": "The signed part of a `v2.KeyRemoved` event: a key removed from a person, by an owner's act signed by their key. It counts from rule set 8.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "person",
+        "key"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "key_removed"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. A key's removal counts from rule set 8.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: an owner.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none.",
+          "type": ["string", "null"]
+        },
+        "person": {
+          "description": "The name of the person whose key it removes, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "key": {
+          "description": "The key, an OpenSSH public key line with no comment.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

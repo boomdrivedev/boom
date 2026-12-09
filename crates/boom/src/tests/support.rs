@@ -436,6 +436,7 @@ impl Place {
             boom_drive: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
+            store_speaks: SPEAKS_1_AND_2,
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
         };
@@ -550,7 +551,10 @@ impl Place {
 
     /// Where the store of the drive `local` is.
     pub fn location(&self) -> boom::store::Location {
-        boom::store::Location::new(&self.store, boom::store::LOCAL)
+        boom::store::Location {
+            speaks: self.env.store_speaks,
+            ..boom::store::Location::new(&self.store, boom::store::LOCAL)
+        }
     }
 
     /// The folder of the store of the drive `local`.
@@ -682,6 +686,17 @@ impl Place {
         boom::files::Files::at(&self.store_folder())
     }
 }
+
+/// boom's store speaking versions 1 and 2, as each place's commands open
+/// it, so that a test commits a key's add and its removal, the events of
+/// version 2, which [`boom::ledger::SPOKEN`] does not name until the
+/// cloud's pin on main marks version 2 spoken
+/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+pub const SPEAKS_1_AND_2: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
+    versions: &[1, 2],
+    check: boom::events::check,
+    makers: &[],
+});
 
 /// boom's store as an older boom's weir spoke it, which checked no event
 /// of a commit.

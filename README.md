@@ -30,10 +30,14 @@ claims that hold.
   first, of 256 KiB or less, and the list of the files that it names
   first, each by its fingerprint and size. boom never changes or removes
   an event.
-- **A schema that each reader reads.** The store's schema, in
-  `schema/v1/`, gives each event, and describes the signed part of each
-  event's entry in a definition named for its event: `proposed_entry`
-  for `v1.Proposed`. The cloud and the page read an entry with the
+- **A schema that each reader reads.** The store's schema, one folder
+  for each version, `schema/v1/` and `schema/v2/`, gives each event,
+  and describes the signed part of each event's entry in a definition
+  named for its event: `proposed_entry` for `v1.Proposed`. Version 2
+  holds a key's add and its removal, and version 1 keeps the tree that
+  the cloud speaks. boom offers the cloud only the versions that the
+  cloud's pin of boom's store on main marks spoken, version 1 alone, so
+  boom refuses a key's add or removal until that pin marks version 2. The cloud and the page read an entry with the
   schema alone. The signed part stays one string, since a signature
   covers its bytes. Each whole number gives the maximum
   9007199254740991, the largest integer that JavaScript holds exactly,
@@ -739,7 +743,7 @@ tag.
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, and the signed part of a person's act on a batch that waits with the bytes that its signature signs, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
-| `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
+| `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book and the acts that end the round on each batch that waits, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |

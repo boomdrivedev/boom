@@ -1288,14 +1288,16 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
-/// The name of the event of each act, `v1.<Name>`, by the act's name as
-/// an entry writes it, one event for each act; another tool's act is
-/// `v1.Appended`.
+/// The name of the event of each act, `v<N>.<Name>`, by the act's name
+/// as an entry writes it, one event for each act; another tool's act is
+/// `v1.Appended`. A key's add and its removal are events of version 2,
+/// which version 1 does not hold; each other act's event is of version 1
+/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
 pub fn event_name(act: &str) -> &'static str {
     match act {
         "registered" => "v1.Registered",
-        "key_added" => "v1.KeyAdded",
-        "key_removed" => "v1.KeyRemoved",
+        "key_added" => "v2.KeyAdded",
+        "key_removed" => "v2.KeyRemoved",
         "proposed" => "v1.Proposed",
         "accepted" => "v1.Accepted",
         "repository" => "v1.RepositorySet",
@@ -1312,8 +1314,8 @@ pub fn event_name(act: &str) -> &'static str {
 /// The name of each event of boom's store, in the order of the acts.
 pub const EVENT_NAMES: [&str; 13] = [
     "v1.Registered",
-    "v1.KeyAdded",
-    "v1.KeyRemoved",
+    "v2.KeyAdded",
+    "v2.KeyRemoved",
     "v1.Proposed",
     "v1.Accepted",
     "v1.RepositorySet",
@@ -1352,14 +1354,6 @@ const SCHEMA_V1: &[(&str, &str)] = &[
     (
         "Registered",
         include_str!("../../../schema/v1/Registered.schema.json"),
-    ),
-    (
-        "KeyAdded",
-        include_str!("../../../schema/v1/KeyAdded.schema.json"),
-    ),
-    (
-        "KeyRemoved",
-        include_str!("../../../schema/v1/KeyRemoved.schema.json"),
     ),
     (
         "Proposed",
@@ -1401,27 +1395,66 @@ const SCHEMA_V1: &[(&str, &str)] = &[
 ];
 const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
 
-/// A validator for each event of version 1, by its name, built once.
+/// Version 2 of the store's schema as the crate holds it: the events of a
+/// key's add and its removal, and the definitions they share.
+const SCHEMA_V2: &[(&str, &str)] = &[
+    (
+        "KeyAdded",
+        include_str!("../../../schema/v2/KeyAdded.schema.json"),
+    ),
+    (
+        "KeyRemoved",
+        include_str!("../../../schema/v2/KeyRemoved.schema.json"),
+    ),
+];
+const SHARED_V2: &str = include_str!("../../../schema/v2/shared.schema.json");
+
+/// A version's events' files, each by its event's name.
+type Files = &'static [(&'static str, &'static str)];
+
+/// Each version of the store's schema as the crate holds it: its number,
+/// its events' files and its shared definitions.
+const VERSIONS: &[(u32, Files, &str)] = &[(1, SCHEMA_V1, SHARED_V1), (2, SCHEMA_V2, SHARED_V2)];
+
+/// The registry of each version's shared definitions, each at
+/// `json-schema:///v<N>/shared.schema.json`.
+fn registry() -> jsonschema::Registry<'static> {
+    jsonschema::Registry::new()
+        .extend(VERSIONS.iter().map(|(version, _, shared)| {
+            (
+                format!("json-schema:///v{version}/shared.schema.json"),
+                parse(shared),
+            )
+        }))
+        .and_then(|registry| registry.prepare())
+        .expect("the crate's schema resolves")
+}
+
+/// A file of the crate's schema, read as JSON.
+fn parse(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).expect("the crate's schema reads")
+}
+
+/// A validator for each event of each version, by its name, built once.
 fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
     static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
         std::sync::OnceLock::new();
     VALIDATORS.get_or_init(|| {
-        let parse = |text: &str| -> serde_json::Value {
-            serde_json::from_str(text).expect("the crate's schema of version 1 reads")
-        };
-        let registry = jsonschema::Registry::new()
-            .add("json-schema:///v1/shared.schema.json", parse(SHARED_V1))
-            .and_then(|registry| registry.prepare())
-            .expect("the crate's schema of version 1 resolves");
-        SCHEMA_V1
+        let registry = registry();
+        VERSIONS
             .iter()
-            .map(|(name, text)| {
+            .flat_map(|(version, events, _)| {
+                events
+                    .iter()
+                    .map(move |(name, text)| (*version, *name, *text))
+            })
+            .map(|(version, name, text)| {
                 let validator = jsonschema::options()
                     .with_registry(&registry)
-                    .with_base_uri(format!("json-schema:///v1/{name}.schema.json"))
+                    .with_base_uri(format!("json-schema:///v{version}/{name}.schema.json"))
                     .build(&parse(text))
-                    .expect("the crate's schema of version 1 builds");
-                (format!("v1.{name}"), validator)
+                    .expect("the crate's schema builds");
+                (format!("v{version}.{name}"), validator)
             })
             .collect()
     })
@@ -1470,14 +1503,15 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
     ))
 }
 
-/// The definition in `shared.schema.json` of the signed part of the
-/// event `name`'s entry, named for the event: `proposed_entry` for
-/// `v1.Proposed`.
+/// The definition in its version's `shared.schema.json` of the signed
+/// part of the event `name`'s entry, named for the event:
+/// `proposed_entry` for `v1.Proposed`, `key_added_entry` for
+/// `v2.KeyAdded`.
 pub fn definition_of(name: &str) -> Option<&'static str> {
     Some(match name {
         "v1.Registered" => "registered_entry",
-        "v1.KeyAdded" => "key_added_entry",
-        "v1.KeyRemoved" => "key_removed_entry",
+        "v2.KeyAdded" => "key_added_entry",
+        "v2.KeyRemoved" => "key_removed_entry",
         "v1.Proposed" => "proposed_entry",
         "v1.Accepted" => "accepted_entry",
         "v1.RepositorySet" => "repository_set_entry",
@@ -1492,32 +1526,31 @@ pub fn definition_of(name: &str) -> Option<&'static str> {
     })
 }
 
-/// A validator for the entry of each event of version 1, by the event's
-/// name, built once from a reference to its definition.
+/// A validator for the entry of each event, by the event's name, built
+/// once from a reference to its definition in its version's shared
+/// definitions.
 fn definition_validators() -> &'static BTreeMap<String, jsonschema::Validator> {
     static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
         std::sync::OnceLock::new();
     VALIDATORS.get_or_init(|| {
-        let shared: serde_json::Value =
-            serde_json::from_str(SHARED_V1).expect("the crate's schema of version 1 reads");
-        let registry = jsonschema::Registry::new()
-            .add("json-schema:///v1/shared.schema.json", shared)
-            .and_then(|registry| registry.prepare())
-            .expect("the crate's schema of version 1 resolves");
+        let registry = registry();
         EVENT_NAMES
             .iter()
             .map(|name| {
                 let definition =
                     definition_of(name).expect("each event has its entry's definition");
+                let version = name
+                    .split_once('.')
+                    .map_or("v1", |(version, _)| version);
                 let reference = serde_json::json!({
                     "$schema": "https://json-schema.org/draft/2020-12/schema",
-                    "$ref": format!("json-schema:///v1/shared.schema.json#/$defs/{definition}"),
+                    "$ref": format!("json-schema:///{version}/shared.schema.json#/$defs/{definition}"),
                 });
                 let validator = jsonschema::options()
                     .with_registry(&registry)
-                    .with_base_uri("json-schema:///v1/entry.schema.json".to_owned())
+                    .with_base_uri(format!("json-schema:///{version}/entry.schema.json"))
                     .build(&reference)
-                    .expect("the crate's schema of version 1 builds");
+                    .expect("the crate's schema builds");
                 ((*name).to_owned(), validator)
             })
             .collect()
@@ -1577,7 +1610,7 @@ impl File {
     }
 }
 
-/// An entry's event: its name, `v1.<Name>` for its act, the entry's
+/// An entry's event: its name, `v<N>.<Name>` for its act, the entry's
 /// signed part exactly as boom wrote it, its signature, the bodies it
 /// carries and the files it lists
 /// (booms-event-holds-the-signed-part-as-written-and-its-new-blobs). It
@@ -1683,7 +1716,7 @@ impl Event {
     /// writes from the schema: refused, saying why, where it does not
     /// hold to its schema.
     pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
-        use crate::events::v1;
+        use crate::events::{v1, v2};
         let args = self.args();
         held_to_schema(&self.name, &args)?;
         fn typed<E: livestore_schema::Event>(
@@ -1697,8 +1730,8 @@ impl Event {
         }
         match self.name.as_str() {
             "v1.Registered" => typed::<v1::Registered>(args),
-            "v1.KeyAdded" => typed::<v1::KeyAdded>(args),
-            "v1.KeyRemoved" => typed::<v1::KeyRemoved>(args),
+            "v2.KeyAdded" => typed::<v2::KeyAdded>(args),
+            "v2.KeyRemoved" => typed::<v2::KeyRemoved>(args),
             "v1.Proposed" => typed::<v1::Proposed>(args),
             "v1.Accepted" => typed::<v1::Accepted>(args),
             "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
@@ -1718,7 +1751,7 @@ impl Event {
     /// why, where the event is not one of the schema's, or does not hold
     /// to it.
     pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        use crate::events::v1;
+        use crate::events::{v1, v2};
         fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
             serde_json::from_value::<E>(args.clone())
                 .map(|_| ())
@@ -1729,8 +1762,8 @@ impl Event {
         held_to_schema(name, args)?;
         match name {
             "v1.Registered" => held::<v1::Registered>(args),
-            "v1.KeyAdded" => held::<v1::KeyAdded>(args),
-            "v1.KeyRemoved" => held::<v1::KeyRemoved>(args),
+            "v2.KeyAdded" => held::<v2::KeyAdded>(args),
+            "v2.KeyRemoved" => held::<v2::KeyRemoved>(args),
             "v1.Proposed" => held::<v1::Proposed>(args),
             "v1.Accepted" => held::<v1::Accepted>(args),
             "v1.RepositorySet" => held::<v1::RepositorySet>(args),
@@ -2373,8 +2406,8 @@ mod tests {
     #[test]
     fn a_keys_add_and_its_removal_read_back_from_their_signed_part() {
         for (added, name, event) in [
-            (true, "key_added", "v1.KeyAdded"),
-            (false, "key_removed", "v1.KeyRemoved"),
+            (true, "key_added", "v2.KeyAdded"),
+            (false, "key_removed", "v2.KeyRemoved"),
         ] {
             let entry = key_act(added);
             let signed = entry.signed_part();

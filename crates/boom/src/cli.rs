@@ -51,6 +51,8 @@ pub struct Env {
     pub start_host: store::Starter,
     /// How long a command waits for a store that another process holds.
     pub store_wait: store::Wait,
+    /// The versions of boom's store that a command opens it speaking.
+    pub store_speaks: store::Speaks,
     /// The clock.
     pub clock: Clock,
     /// How long `boom wait` sleeps between two reads of the store.
@@ -94,6 +96,7 @@ impl Env {
             boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
+            store_speaks: store::Speaks::default(),
             clock: Clock::System,
             wait_poll: WAIT_POLL,
         }
