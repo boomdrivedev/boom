@@ -264,3 +264,26 @@ fn a_key_added_under_rule_set_7() {
     );
     assert_eq!(held(&place, "bo"), [line(&place, &bo)]);
 }
+
+/// Another program commits ada's add of bo's passkey's key, her removal of
+/// bo's security key, and then bo's accept signed by the removed security
+/// key with bo present: the accept counts for nothing, and the version
+/// stays proposed.
+#[test]
+fn a_removed_keys_act_committed_by_another_program() {
+    let place = Place::new();
+    let keys = bo_with_a_passkey(&place);
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.append_by_hand(
+        &support::accept_entry("bo", "money-has-currency", &version),
+        Some(Path::new(&keys.bo)),
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "accepted");
+    assert_eq!(logged["counted"], false);
+    assert_eq!(
+        logged["reason"],
+        "it is signed by a key removed from bo by entry 5"
+    );
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
