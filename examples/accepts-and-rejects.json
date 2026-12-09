@@ -1261,7 +1261,22 @@
         "reason": ""
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"2d7f27aeaba3b805d3a72d4c1f21dc56cb660c8da3b3617b4f5acef5896990f4\"},\"signers_last_act\":\"cdb7d32702abd8b16a2fba99cafac15cbfa2efc875c919e547a7e43e595205a4\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA643bjPZXHsVp4N5SpSM6V1JqnmIZ-Bk63u-htsylHSEG0JFtFcu2Z_tpQFu9w8UHu4J1Prcxppbn_Sq3cytt3"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA643bjPZXHsVp4N5SpSM6V1JqnmIZ-Bk63u-htsylHSEG0JFtFcu2Z_tpQFu9w8UHu4J1Prcxppbn_Sq3cytt3",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "invoices-never-change",
+            "version": "c35cec766bc4",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     },
     {
       "asked": {
@@ -1274,7 +1289,22 @@
         "reason": "Not now."
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"2d7f27aeaba3b805d3a72d4c1f21dc56cb660c8da3b3617b4f5acef5896990f4\"},\"signers_last_act\":\"cdb7d32702abd8b16a2fba99cafac15cbfa2efc875c919e547a7e43e595205a4\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEC3LIkmXu7mWNJFYE5t_arpmGhmy-GHStCJoy49O2PaqQoLl6V60irdSzxe9cR2F6EXX5ZirzVuXB5HTwJ7cY6d"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEC3LIkmXu7mWNJFYE5t_arpmGhmy-GHStCJoy49O2PaqQoLl6V60irdSzxe9cR2F6EXX5ZirzVuXB5HTwJ7cY6d",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "invoices-never-change",
+            "version": "c35cec766bc4",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     },
     {
       "asked": {
@@ -1287,7 +1317,22 @@
         "reason": "Not now."
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"2d7f27aeaba3b805d3a72d4c1f21dc56cb660c8da3b3617b4f5acef5896990f4\"},\"signers_last_act\":\"cdb7d32702abd8b16a2fba99cafac15cbfa2efc875c919e547a7e43e595205a4\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAhtBeUSA_8uPWOVR90yB_4kTQww-qWUyxovt2-K1WFR5Plf0DYey2NEnXorVdPOmCI9SBBXMfHnpD9A0Mi07DR"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAhtBeUSA_8uPWOVR90yB_4kTQww-qWUyxovt2-K1WFR5Plf0DYey2NEnXorVdPOmCI9SBBXMfHnpD9A0Mi07DR",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "invoices-never-change",
+            "version": "c35cec766bc4",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     }
   ]
 }

@@ -1288,11 +1288,14 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
-/// The name of the event of each act, `v<N>.<Name>`, by the act's name
-/// as an entry writes it, one event for each act; another tool's act is
+/// The name of the event that boom writes for each act, `v<N>.<Name>`,
+/// by the act's name as an entry writes it; another tool's act is
 /// `v1.Appended`. A key's add and its removal are events of version 2,
 /// which version 1 does not hold; each other act's event is of version 1
 /// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+/// boom writes a person's accept and reject as version 1, which their
+/// host reports; the cloud writes a member's as version 2, which
+/// [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
     match act {
         "registered" => "v1.Registered",
@@ -1311,15 +1314,42 @@ pub fn event_name(act: &str) -> &'static str {
     }
 }
 
+/// The events that an entry of the act `act` may be, the one that boom
+/// writes first: an accept is `v1.Accepted` or `v2.Accepted`, a reject
+/// `v1.Rejected` or `v2.Rejected`, one act in two events, and each other
+/// act is the one event of [`event_name`]. Version 2's accept and reject
+/// are a member's act that the cloud writes under the member's own
+/// permission
+/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
+pub fn events_of(act: &str) -> &'static [&'static str] {
+    match act {
+        "accepted" => &["v1.Accepted", "v2.Accepted"],
+        "rejected" => &["v1.Rejected", "v2.Rejected"],
+        "registered" => &["v1.Registered"],
+        "key_added" => &["v2.KeyAdded"],
+        "key_removed" => &["v2.KeyRemoved"],
+        "proposed" => &["v1.Proposed"],
+        "repository" => &["v1.RepositorySet"],
+        "withdrawn" => &["v1.Withdrawn"],
+        "noted" => &["v1.Noted"],
+        "sent" => &["v1.Sent"],
+        "approved" => &["v1.Approved"],
+        "recorded" => &["v1.Recorded"],
+        _ => &["v1.Appended"],
+    }
+}
+
 /// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 13] = [
+pub const EVENT_NAMES: [&str; 15] = [
     "v1.Registered",
     "v2.KeyAdded",
     "v2.KeyRemoved",
     "v1.Proposed",
     "v1.Accepted",
+    "v2.Accepted",
     "v1.RepositorySet",
     "v1.Rejected",
+    "v2.Rejected",
     "v1.Withdrawn",
     "v1.Noted",
     "v1.Sent",
@@ -1396,7 +1426,8 @@ const SCHEMA_V1: &[(&str, &str)] = &[
 const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
 
 /// Version 2 of the store's schema as the crate holds it: the events of a
-/// key's add and its removal, and the definitions they share.
+/// key's add and its removal, and of a member's accept and reject, and
+/// the definitions they share.
 const SCHEMA_V2: &[(&str, &str)] = &[
     (
         "KeyAdded",
@@ -1405,6 +1436,14 @@ const SCHEMA_V2: &[(&str, &str)] = &[
     (
         "KeyRemoved",
         include_str!("../../../schema/v2/KeyRemoved.schema.json"),
+    ),
+    (
+        "Accepted",
+        include_str!("../../../schema/v2/Accepted.schema.json"),
+    ),
+    (
+        "Rejected",
+        include_str!("../../../schema/v2/Rejected.schema.json"),
     ),
 ];
 const SHARED_V2: &str = include_str!("../../../schema/v2/shared.schema.json");
@@ -1513,9 +1552,9 @@ pub fn definition_of(name: &str) -> Option<&'static str> {
         "v2.KeyAdded" => "key_added_entry",
         "v2.KeyRemoved" => "key_removed_entry",
         "v1.Proposed" => "proposed_entry",
-        "v1.Accepted" => "accepted_entry",
+        "v1.Accepted" | "v2.Accepted" => "accepted_entry",
         "v1.RepositorySet" => "repository_set_entry",
-        "v1.Rejected" => "rejected_entry",
+        "v1.Rejected" | "v2.Rejected" => "rejected_entry",
         "v1.Withdrawn" => "withdrawn_entry",
         "v1.Noted" => "noted_entry",
         "v1.Sent" => "sent_entry",
@@ -1734,8 +1773,10 @@ impl Event {
             "v2.KeyRemoved" => typed::<v2::KeyRemoved>(args),
             "v1.Proposed" => typed::<v1::Proposed>(args),
             "v1.Accepted" => typed::<v1::Accepted>(args),
+            "v2.Accepted" => typed::<v2::Accepted>(args),
             "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
             "v1.Rejected" => typed::<v1::Rejected>(args),
+            "v2.Rejected" => typed::<v2::Rejected>(args),
             "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
             "v1.Noted" => typed::<v1::Noted>(args),
             "v1.Sent" => typed::<v1::Sent>(args),
@@ -1766,8 +1807,10 @@ impl Event {
             "v2.KeyRemoved" => held::<v2::KeyRemoved>(args),
             "v1.Proposed" => held::<v1::Proposed>(args),
             "v1.Accepted" => held::<v1::Accepted>(args),
+            "v2.Accepted" => held::<v2::Accepted>(args),
             "v1.RepositorySet" => held::<v1::RepositorySet>(args),
             "v1.Rejected" => held::<v1::Rejected>(args),
+            "v2.Rejected" => held::<v2::Rejected>(args),
             "v1.Withdrawn" => held::<v1::Withdrawn>(args),
             "v1.Noted" => held::<v1::Noted>(args),
             "v1.Sent" => held::<v1::Sent>(args),
@@ -1822,18 +1865,19 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is the one of the entry's act, each blob it carries hashes to
+    /// name is one of the entry's act's, each blob it carries hashes to
     /// its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
     /// file it lists is one its entry names, listed once. An event that
     /// fails any of these counts for nothing.
     pub fn check(&self, entry: &Entry) -> Result<(), String> {
-        let named = event_name(entry.act.name());
-        if self.name != named {
+        let named = events_of(entry.act.name());
+        if !named.contains(&self.name.as_str()) {
             return Err(format!(
-                "its event's name, {}, is not its act's: the act {} is the event {named}",
+                "its event's name, {}, is not its act's: the act {} is the event {}",
                 self.name,
-                entry.act.name()
+                entry.act.name(),
+                named.join(" or ")
             ));
         }
         for blob in &self.blobs {
@@ -2436,6 +2480,70 @@ mod tests {
             assert_eq!(event_name(name), event);
             assert!(entry.act.targets().is_empty());
             assert!(entry.act.links().is_empty());
+        }
+    }
+
+    /// Each act's events: boom writes an accept and a reject as version
+    /// 1, the cloud writes a member's as version 2, and an entry of
+    /// either counts as its act, while an event of another act's name
+    /// counts for nothing.
+    #[test]
+    fn each_acts_event_is_one_of_its_events() {
+        assert_eq!(EVENT_NAMES.len(), 15);
+        for (act, written, events, definition) in [
+            (
+                "accepted",
+                "v1.Accepted",
+                ["v1.Accepted", "v2.Accepted"],
+                "accepted_entry",
+            ),
+            (
+                "rejected",
+                "v1.Rejected",
+                ["v1.Rejected", "v2.Rejected"],
+                "rejected_entry",
+            ),
+        ] {
+            assert_eq!(event_name(act), written);
+            assert_eq!(events_of(act), events);
+            for event in events {
+                assert!(EVENT_NAMES.contains(&event), "{event}");
+                assert_eq!(definition_of(event), Some(definition));
+            }
+        }
+        for act in ["registered", "key_added", "proposed", "noted", "sent"] {
+            assert_eq!(events_of(act), [event_name(act)]);
+        }
+        assert_eq!(events_of("sluice.landed"), ["v1.Appended"]);
+
+        let accept = Entry {
+            at: 1_763_424_200,
+            rules: 1,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::Accepted {
+                versions: named(&["a"]),
+            },
+        };
+        let event = Event::of(&accept.signed_part(), None, &[]);
+        assert_eq!(event.name, "v1.Accepted");
+        for name in ["v1.Accepted", "v2.Accepted"] {
+            let event = Event {
+                name: name.to_owned(),
+                ..event.clone()
+            };
+            assert_eq!(event.check(&accept), Ok(()), "{name}");
+        }
+        for name in ["v1.Rejected", "v2.Rejected", "v2.KeyAdded"] {
+            let event = Event {
+                name: name.to_owned(),
+                ..event.clone()
+            };
+            let refused = event.check(&accept).unwrap_err();
+            assert_eq!(
+                refused,
+                format!("its event's name, {name}, is not its act's: the act accepted is the event v1.Accepted or v2.Accepted")
+            );
         }
     }
 

@@ -3,13 +3,14 @@
 //! table's rows, the batches that wait on a person, each with its open
 //! notes, the batches that each accept or reject closed, a person's notes
 //! not yet sent, the sends after a position, the page of a version of any
-//! claim, with its notes, the design book, and the signed part of a
-//! person's accept, send back or drop of a batch that waits with the bytes
-//! that its signature signs, each the code that the machine runs, in JSON
-//! text
+//! claim, with its notes, the design book, the signed part of a person's
+//! accept, send back or drop of a batch that waits with the bytes that its
+//! signature signs, and the author of each version that a person's accept
+//! or reject names, each the code that the machine runs, in JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
 //! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch,
-//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch). Each
+//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch,
+//! a-boom-record-is-accepted-only-by-a-member-who-may-accept-it). Each
 //! export that reads the tables takes the host's `read`, a function of a
 //! statement's SQL and its binds as JSON text that gives its rows as JSON
 //! text, which the host runs on its own SQLite.
@@ -129,6 +130,23 @@ pub fn book(outline: &str, read: &Function) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn act(asked: &str, read: &Function) -> Result<String, JsError> {
     host::act(asked, &reads(read)).map_err(thrown)
+}
+
+/// The authors of a person's accept or reject, read through `read`:
+/// `signed` is its signed part as written, as the person's key signed it.
+/// Gives JSON text of `person`, the person who acts, `versions`, each
+/// version that the act names in its order with its `claim`, its
+/// `version` and its `author`, a person or an agent in the form of an
+/// entry's actor, and `by_author`, true where the person proposed one of
+/// them, so the cloud's typed method refuses an act on the person's own
+/// proposal with no copy of the judge. Throws an `Error` with the judge's
+/// words where `signed` is not an entry that boom reads, is of an act that
+/// is neither an accept nor a reject, names an actor that is no person or
+/// a version that the tables do not hold, or where `read` throws or gives
+/// no rows.
+#[wasm_bindgen]
+pub fn authors(signed: &str, read: &Function) -> Result<String, JsError> {
+    host::authors(signed, &reads(read)).map_err(thrown)
 }
 
 /// The tables read through the host's `read`.

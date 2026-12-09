@@ -572,7 +572,22 @@
         "reason": ""
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"e5b52064aacd9ff6bb083bd2b430e73f9e0f09bb30fe4020e540309b72aa6f99\"},\"signers_last_act\":\"095f91b9513f7c17cb0c0b0acc8a3f394d113742105ce43374658ef284171609\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDB0Ml-ya77vWWhED2529zMdemRSL_zt60z9fuhuCLKyaboZv5Zp-6eTkdKb9OuyYbq0UHeaoDSoeUQuvc3sOGP"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDB0Ml-ya77vWWhED2529zMdemRSL_zt60z9fuhuCLKyaboZv5Zp-6eTkdKb9OuyYbq0UHeaoDSoeUQuvc3sOGP",
+      "authors": {
+        "person": "bo",
+        "versions": [
+          {
+            "claim": "currency-codes-are-upper-case",
+            "version": "8c45a086ba2f",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     },
     {
       "asked": {
@@ -585,7 +600,22 @@
         "reason": "Not now."
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"e5b52064aacd9ff6bb083bd2b430e73f9e0f09bb30fe4020e540309b72aa6f99\"},\"signers_last_act\":\"095f91b9513f7c17cb0c0b0acc8a3f394d113742105ce43374658ef284171609\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBXKEGE7sXpA90NloapIkyMA8Ah77b4rg0C1Y75P1-AeXXn67NmwGsjzHZPFvndmwBFM0teNglH3nW94Qmnrvlj"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBXKEGE7sXpA90NloapIkyMA8Ah77b4rg0C1Y75P1-AeXXn67NmwGsjzHZPFvndmwBFM0teNglH3nW94Qmnrvlj",
+      "authors": {
+        "person": "bo",
+        "versions": [
+          {
+            "claim": "currency-codes-are-upper-case",
+            "version": "8c45a086ba2f",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     },
     {
       "asked": {
@@ -598,7 +628,22 @@
         "reason": "Not now."
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"e5b52064aacd9ff6bb083bd2b430e73f9e0f09bb30fe4020e540309b72aa6f99\"},\"signers_last_act\":\"095f91b9513f7c17cb0c0b0acc8a3f394d113742105ce43374658ef284171609\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBxEwknP7XaAWQ9RRj2s9eLkV9FelotGyxYm88lKpaLlOrttxm7c2iOlcyMYMzrLtY27EMgz27ZBGxp-ZKhKG8B"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBxEwknP7XaAWQ9RRj2s9eLkV9FelotGyxYm88lKpaLlOrttxm7c2iOlcyMYMzrLtY27EMgz27ZBGxp-ZKhKG8B",
+      "authors": {
+        "person": "bo",
+        "versions": [
+          {
+            "claim": "currency-codes-are-upper-case",
+            "version": "8c45a086ba2f",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     }
   ]
 }

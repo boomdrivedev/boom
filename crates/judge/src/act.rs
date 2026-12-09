@@ -5,7 +5,11 @@
 //! The machine and the page write one signed part for one act through it,
 //! so no other language holds a copy of what a person signs
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
-//! a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
+//! a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop). It gives
+//! too the author of each version that a person's accept or reject names,
+//! so the cloud's typed method refuses a member's act on their own
+//! proposal with no copy of the judge
+//! (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it).
 
 use crate::batch::{self, Named};
 use crate::binds;
@@ -179,5 +183,89 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
         signed_data,
         takes: batch.takes.versions,
         notes,
+    })
+}
+
+/// A version that a person's act names, with its author.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Authored {
+    /// The claim's name.
+    pub claim: String,
+    /// The version.
+    pub version: String,
+    /// Who proposed it, a person or an agent, in the form of an entry's
+    /// actor.
+    pub author: Actor,
+}
+
+/// The authors of a person's accept or reject: the person who acts, each
+/// version that it names with its author, and whether the person is the
+/// author of any of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Authors {
+    /// The person who acts.
+    pub person: String,
+    /// Each version that the act names, in its order, with its author.
+    pub versions: Vec<Authored>,
+    /// Whether the person proposed a version that the act names.
+    pub by_author: bool,
+}
+
+/// The authors of the person's accept or reject whose signed part, as
+/// written, is `signed`, from the tables on `db`: the person, each
+/// version that it names, by `name` and `version` or in `versions`, in
+/// its order, with the actor of the entry that proposed it, and
+/// `by_author`, true where the person proposed one of them. The cloud's
+/// typed method refuses a member's act on their own proposal by it,
+/// holding no copy of the judge
+/// (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it).
+/// Refused, saying why, where `signed` is not an entry that boom reads,
+/// is of an act that is neither an accept nor a reject, names an actor
+/// that is no person, or names a version that the tables do not hold.
+pub fn authors(db: &dyn Db, signed: &str) -> Result<Authors, Failure> {
+    let entry = Entry::parse(signed).map_err(|why| {
+        Failure::refused(format!(
+            "the signed part is not an entry that boom reads: {why}"
+        ))
+    })?;
+    let versions = match &entry.act {
+        Act::Accepted { versions } | Act::Rejected { versions, .. } => versions,
+        other => {
+            return Err(Failure::refused(format!(
+            "only an accept or a reject names the versions that it answers: the act {} names none",
+            other.name()
+        )))
+        }
+    };
+    let Actor::Person(person) = &entry.actor else {
+        return Err(Failure::refused(
+            "an accept or a reject is a person's act: its actor is an agent".to_owned(),
+        ));
+    };
+    let state = tables::load_state_for(
+        db,
+        &Scope::names(versions.iter().map(|named| named.name.clone())),
+    )?;
+    let mut authored = Vec::with_capacity(versions.len());
+    for named in versions {
+        let version = state
+            .holding(&named.name, &named.version)
+            .and_then(|claim| claim.version(&named.version))
+            .ok_or_else(|| {
+                Failure::refused(format!("the log holds no {}@{}", named.name, named.version))
+            })?;
+        authored.push(Authored {
+            claim: named.name.clone(),
+            version: named.version.clone(),
+            author: version.proposer.clone(),
+        });
+    }
+    let by_author = authored
+        .iter()
+        .any(|version| version.author == Actor::Person(person.clone()));
+    Ok(Authors {
+        person: person.clone(),
+        versions: authored,
+        by_author,
     })
 }
