@@ -233,6 +233,16 @@ fn scalar(mpint: &[u8], what: &str) -> Result<p256::FieldBytes, String> {
     Ok(bytes)
 }
 
+/// The bytes that SSH's signature format signs over `signed` in the
+/// namespace `boom` with SHA-512 (PROTOCOL.sshsig): `SSHSIG`, the
+/// namespace, the reserved field, `sha512` and the SHA-512 of `signed`.
+/// They are the challenge of a passkey's signature of `signed`, which
+/// [`verify`] holds its client data to.
+pub fn signed_data(signed: &[u8]) -> Vec<u8> {
+    SshSig::signed_data(NAMESPACE, HashAlg::Sha512, signed)
+        .expect("the namespace boom and SHA-512 write the signed data of any bytes")
+}
+
 /// Refuses a key of any type but the two security key types, naming its
 /// type and the two boom registers.
 pub fn check_key_type(key: &PublicKey) -> Result<(), String> {
@@ -347,10 +357,8 @@ fn verify_passkey(public_key: &PublicKey, signed: &[u8], signature: &str) -> Res
     if passkey.origin.contains(&b'"') {
         return Err("its passkey's origin holds a quote".to_owned());
     }
-    let signed_data = SshSig::signed_data(NAMESPACE, HashAlg::Sha512, signed)
-        .map_err(|error| format!("its signed data cannot be written: {error}"))?;
     let mut expected = br#"{"type":"webauthn.get","challenge":""#.to_vec();
-    expected.extend_from_slice(URL_SAFE_NO_PAD.encode(&signed_data).as_bytes());
+    expected.extend_from_slice(URL_SAFE_NO_PAD.encode(signed_data(signed)).as_bytes());
     expected.extend_from_slice(br#"","origin":""#);
     expected.extend_from_slice(passkey.origin);
     expected.push(b'"');
@@ -389,6 +397,12 @@ fn verify_passkey(public_key: &PublicKey, signed: &[u8], signature: &str) -> Res
         );
     }
     Ok(())
+}
+
+/// A public key's fingerprint, `SHA256:<base64>`, as `ssh-keygen -l`
+/// gives it, which names a key to a person.
+pub fn fingerprint(key: &PublicKey) -> String {
+    key.fingerprint(ssh_key::HashAlg::Sha256).to_string()
 }
 
 /// A public key as one OpenSSH line, its type and its key, with no

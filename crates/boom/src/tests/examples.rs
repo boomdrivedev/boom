@@ -4,19 +4,21 @@
 //! wait on a person, the batches that each accept or reject closed,
 //! the page of each version of a narrative and of each version of another
 //! claim that a note is on, the notes of its person not yet sent, its
-//! sends and its design book.
+//! sends, its design book and the acts that end the round on each batch
+//! that waits, as the judge writes them.
 //! Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows, batches, pages,
-//! notes, sends and book that boom makes of them are compared with the
-//! example's (boom-publishes-example-ledgers-that-its-tests-replay).
+//! notes, sends, book and acts that boom makes of them are compared with
+//! the example's (boom-publishes-example-ledgers-that-its-tests-replay;
+//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 //!
 //! The writer, [`write_examples`], runs only by hand, where a person or an
 //! agent changes the examples:
 //! `devenv shell -- moon run boom:test-files -- tests::examples::write_examples -- --ignored`.
 //! It writes an example that has no file from its scenario, and for one
 //! whose file stands, it keeps the events and writes the rows, both
-//! lists of batches, the pages, the notes not yet sent, the sends and the
-//! book again from the replay: events are appended and never changed
+//! lists of batches, the pages, the notes not yet sent, the sends, the
+//! book and the acts again from the replay: events are appended and never changed
 //! (events-are-appended-never-changed).
 
 use std::path::{Path, PathBuf};
@@ -28,7 +30,7 @@ use livestore_sync::testing::{
 };
 use livestore_sync::{OnSyncError, SyncOptions};
 use serde::ser::{Serialize, SerializeMap, Serializer};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::support::Place;
 
@@ -72,7 +74,8 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// command; the batches that each accept or reject closed; the page of
 /// each version of a narrative and of each version of another claim that
 /// a note is on; the notes of the `accepter` not yet sent; the sends after
-/// entry 0; and the design book.
+/// entry 0; the design book; and the acts that end the round on each batch
+/// that waits.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -92,6 +95,9 @@ pub struct Made {
     pub sends: Vec<Value>,
     /// The judge's design book, of the view `book`.
     pub book: Value,
+    /// The acts that end the round on each batch that waits, as
+    /// [`acts_of`] gives them.
+    pub acts: Vec<Value>,
 }
 
 /// The image address of an example's pages: each image of a page is
@@ -150,12 +156,65 @@ fn paged_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The acts that end the round on each batch of `waiting`, in its order,
+/// as the judge writes them through the host's interface, as the
+/// WebAssembly module writes them: the accept of `accepter` where the
+/// batch's `refused` is null, then the send back, with the reason
+/// `Not now.` where the batch gives no note, which a send back with no
+/// note needs, then the drop with the reason `Not now.`, each at the time
+/// of the log's last entry and read up to its last event. Each is its
+/// `asked`, the act as the module's `act` takes it, `signed` and
+/// `signed_data`. A refusal of one fails, naming the example `name` and
+/// the act.
+fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value]) -> Vec<Value> {
+    let (fixed, _) = boom::store::head_entry(db).unwrap();
+    let at = boom::store::signed_at(db, fixed)
+        .unwrap()
+        .map(|signed| boom::entry::Entry::parse(&signed).unwrap().at)
+        .unwrap_or_default();
+    let mut acts = Vec::new();
+    for batch in waiting {
+        let noted = batch["notes"]
+            .as_array()
+            .is_some_and(|notes| !notes.is_empty());
+        let mut endings = Vec::new();
+        if batch["refused"].is_null() {
+            endings.push(("accept", ""));
+        }
+        endings.push(("send_back", if noted { "" } else { "Not now." }));
+        endings.push(("drop", "Not now."));
+        for (act, reason) in endings {
+            let asked = json!({
+                "act": act,
+                "claim": batch["claim"],
+                "version": batch["version"],
+                "person": accepter,
+                "at": at,
+                "fixed": fixed,
+                "reason": reason,
+            });
+            let given = boom_judge::host::act(&asked.to_string(), db).unwrap_or_else(|failure| {
+                panic!("the example {name}: the judge refuses the act {asked}: {failure:?}")
+            });
+            let given: Value = serde_json::from_str(&given).expect("an act is JSON");
+            acts.push(json!({
+                "asked": asked,
+                "signed": given["signed"],
+                "signed_data": given["signed_data"],
+            }));
+        }
+    }
+    acts
+}
+
 /// Each table's rows that `db` holds, as objects of their columns, the
 /// batches that wait, judged as `accepter`'s accept, the batches that
 /// each accept or reject closed, the page of each version of a narrative
 /// and of each version of another claim that a note is on, `accepter`'s
-/// notes not yet sent, the sends after entry 0 and the design book.
-fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
+/// notes not yet sent, the sends after entry 0, the design book and the
+/// acts that end the round on each batch that waits, of the example
+/// `name`.
+fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
     let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
         .map(|table| {
@@ -179,8 +238,9 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
         .collect();
     // Through the host's interface, as the WebAssembly module reads them,
     // so both builds hold one function to the examples.
-    let waiting = serde_json::from_str(&boom_judge::host::waiting(accepter, db).unwrap())
-        .expect("the batches that wait are a JSON array");
+    let waiting: Vec<Value> =
+        serde_json::from_str(&boom_judge::host::waiting(accepter, db).unwrap())
+            .expect("the batches that wait are a JSON array");
     let closed = serde_json::from_str(&boom_judge::host::closed(db).unwrap())
         .expect("the closed batches are a JSON array");
     let pages = paged_versions(&tables)
@@ -196,6 +256,7 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
         .expect("the sends are a JSON array");
     let book =
         serde_json::from_str(&boom_judge::host::book("", db).unwrap()).expect("the book is JSON");
+    let acts = acts_of(db, name, accepter, &waiting);
     Made {
         tables,
         waiting,
@@ -204,14 +265,16 @@ fn made_of(db: &dyn boom::db::Db, accepter: &str) -> Made {
         unsent,
         sends,
         book,
+        acts,
     }
 }
 
 /// Brings `events`, each as a log holds it, into a new store as the sync
 /// brings another copy's events, each at its number with its parent, its
 /// client and its session, and gives what boom makes of them, the batches
-/// judged as `accepter`'s accept.
-pub fn replayed(events: &[Value], accepter: &str) -> Made {
+/// judged as `accepter`'s accept, a refusal of an act naming the example
+/// `name`.
+pub fn replayed(name: &str, events: &[Value], accepter: &str) -> Made {
     let events: Vec<boom::ledger::Logged> = events
         .iter()
         .map(|event| {
@@ -223,10 +286,10 @@ pub fn replayed(events: &[Value], accepter: &str) -> Made {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(synced(events, accepter.to_owned()))
+        .block_on(synced(name, events, accepter.to_owned()))
 }
 
-async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
+async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
     let backend = MockSyncBackend::new(MockSyncBackendOptions::default());
     let adapter = InMemoryAdapter {
         client_id: "examples-replay".to_owned(),
@@ -271,16 +334,16 @@ async fn synced(events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
     }
     let made = store
         .sqlite_db_wrapper()
-        .with_conn(|conn| made_of(&boom::db::Sqlite(conn), &accepter));
+        .with_conn(|conn| made_of(&boom::db::Sqlite(conn), name, &accepter));
     store.shutdown(None).await;
     made
 }
 
 /// The first place where the example `name` differs from what boom makes
 /// of its events, naming the example, the table, `waiting`, `closed`,
-/// `pages`, `unsent`, `sends` or `book`, and the first row, batch, page,
-/// note or send that differs, or the book; none where they are the same,
-/// as JSON values.
+/// `pages`, `unsent`, `sends`, `book` or `acts`, and the first row, batch,
+/// page, note, send or act that differs, or the book; none where they are
+/// the same, as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -324,7 +387,19 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     if let Some(found) = first_differing(&written, &made.sends, "send") {
         return Some(format!("the example {name}, sends: {found}"));
     }
-    book_difference(name, example, made)
+    if let Some(found) = book_difference(name, example, made) {
+        return Some(found);
+    }
+    acts_difference(name, example, made)
+}
+
+/// Where the example `name`'s `acts` differ from the acts that the judge
+/// writes, the first act that differs in words, naming the example and
+/// `acts`.
+fn acts_difference(name: &str, example: &Value, made: &Made) -> Option<String> {
+    let written = example["acts"].as_array().cloned().unwrap_or_default();
+    first_differing(&written, &made.acts, "act")
+        .map(|found| format!("the example {name}, acts: {found}"))
 }
 
 /// Where the example `name`'s `book` differs from the book that boom
@@ -375,8 +450,9 @@ fn first_differing(written: &[Value], made: &[Value], what: &str) -> Option<Stri
 
 /// The rows of each of the store's tables, after each example's events are
 /// brought into a new store as the sync brings them, are the example's rows of that table,
-/// and the native judge's notes not yet sent of the example's `accepter`
-/// and its sends after entry 0 are the example's `unsent` and `sends`.
+/// and the native judge's notes not yet sent of the example's `accepter`,
+/// its sends after entry 0 and its acts that end each round are the
+/// example's `unsent`, `sends` and `acts`.
 #[test]
 fn an_example_replayed() {
     let examples = examples();
@@ -384,7 +460,7 @@ fn an_example_replayed() {
     let mut differences = Vec::new();
     for (name, example) in &examples {
         let accepter = example["accepter"].as_str().unwrap_or_default();
-        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
         let only_tables = Made {
             tables: made.tables,
             waiting: example["waiting"].as_array().cloned().unwrap_or_default(),
@@ -393,6 +469,7 @@ fn an_example_replayed() {
             unsent: made.unsent,
             sends: made.sends,
             book: example["book"].clone(),
+            acts: made.acts,
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -408,7 +485,7 @@ fn the_batches_of_an_example_replayed() {
     let mut differences = Vec::new();
     for (name, example) in &examples {
         let accepter = example["accepter"].as_str().unwrap_or_default();
-        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
         let written = example["waiting"].as_array().cloned().unwrap_or_default();
         differences.extend(
             first_difference(&written, &made.waiting)
@@ -427,7 +504,7 @@ fn the_closed_batches_of_an_example_replayed() {
     let mut differences = Vec::new();
     for (name, example) in &examples {
         let accepter = example["accepter"].as_str().unwrap_or_default();
-        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
         let written = example["closed"].as_array().cloned().unwrap_or_default();
         differences.extend(
             first_difference(&written, &made.closed)
@@ -447,7 +524,7 @@ fn the_pages_of_an_example_replayed() {
     let mut differences = Vec::new();
     for (name, example) in &examples {
         let accepter = example["accepter"].as_str().unwrap_or_default();
-        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
         let written = example["pages"].as_array().cloned().unwrap_or_default();
         differences.extend(
             first_differing(&written, &made.pages, "page")
@@ -466,10 +543,67 @@ fn the_book_of_an_example_replayed() {
     let mut differences = Vec::new();
     for (name, example) in &examples {
         let accepter = example["accepter"].as_str().unwrap_or_default();
-        let made = replayed(example["events"].as_array().unwrap(), accepter);
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
         differences.extend(book_difference(name, example, &made));
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// The acts that the native judge writes for each batch that waits after
+/// each example's events, each asked as its `asked` gives it, are the
+/// example's `acts`, each with its `signed` and its `signed_data`, in its
+/// order.
+#[test]
+fn the_acts_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
+        differences.extend(acts_difference(name, example, &made));
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// The example `narratives` gives the send back and the drop of the batch
+/// of `pricing`, whose accept Boom refuses, and no accept of it.
+#[test]
+fn the_acts_of_a_refused_batch() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "narratives")
+        .unwrap();
+    let batch = example["waiting"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|batch| batch["claim"] == "pricing")
+        .expect("the batch of pricing waits");
+    assert!(batch["refused"].is_string(), "{batch}");
+    let acts: Vec<&Value> = example["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|act| act["asked"]["claim"] == "pricing")
+        .collect();
+    let endings: Vec<&Value> = acts.iter().map(|act| &act["asked"]["act"]).collect();
+    assert_eq!(endings, [&json!("send_back"), &json!("drop")]);
+    for act in acts {
+        let signed: Value = serde_json::from_str(act["signed"].as_str().unwrap()).unwrap();
+        assert_eq!(signed["act"], "rejected", "{signed}");
+    }
+}
+
+/// The example `lineage`, whose `waiting` is empty, gives `acts` empty.
+#[test]
+fn an_example_with_no_batch_that_waits() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "lineage")
+        .unwrap();
+    assert_eq!(example["waiting"], json!([]));
+    assert_eq!(example["acts"], json!([]));
 }
 
 /// A copy of `narratives` whose book gives a narrative another count of
@@ -482,7 +616,7 @@ fn a_book_that_boom_does_not_make() {
         .find(|(name, _)| name == "narratives")
         .unwrap();
     let accepter = example["accepter"].as_str().unwrap_or_default().to_owned();
-    let made = replayed(example["events"].as_array().unwrap(), &accepter);
+    let made = replayed(&name, example["events"].as_array().unwrap(), &accepter);
     assert_eq!(book_difference(&name, &example, &made), None);
     let entry = &mut example["book"]["system"]["narratives"][0]["open_notes"];
     *entry = Value::from(entry.as_u64().unwrap() + 1);
@@ -550,7 +684,7 @@ fn an_example_with_no_outline() {
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
 /// batches that wait, its closed batches, its pages, its notes not yet
-/// sent, its sends and its book.
+/// sent, its sends, its book and its acts.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -603,7 +737,7 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(10))?;
+        let mut map = serializer.serialize_map(Some(11))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
@@ -614,6 +748,7 @@ impl Serialize for File<'_> {
         map.serialize_entry("unsent", &self.made.unsent)?;
         map.serialize_entry("sends", &self.made.sends)?;
         map.serialize_entry("book", &self.made.book)?;
+        map.serialize_entry("acts", &self.made.acts)?;
         map.end()
     }
 }
@@ -648,12 +783,12 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, and a signed accept of rule set 6.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, and a signed accept of rule set 7.",
         run: older_forms,
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, and an accept of rule set 6 that a person's registered passkey signs.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
         run: refused,
     },
     Scenario {
@@ -680,6 +815,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "passkeys",
         description: "A person registered with a passkey's key, who accepts a ruling with the passkey's signature.",
         run: passkeys,
+    },
+    Scenario {
+        name: "keys",
+        description: "A person who holds a security key and a passkey and signs with each, until an owner removes the security key and its signature counts for nothing.",
+        run: keys,
     }]
 }
 
@@ -709,8 +849,11 @@ fn write_examples() {
                 .map(|event| serde_json::to_value(event).unwrap())
                 .collect();
             // The place's own tables are what the replay makes.
-            let own = place.opened().read(|db| Ok(made_of(db, accepter))).unwrap();
-            let made = replayed(&events, accepter);
+            let own = place
+                .opened()
+                .read(|db| Ok(made_of(db, scenario.name, accepter)))
+                .unwrap();
+            let made = replayed(scenario.name, &events, accepter);
             assert_eq!(
                 own, made,
                 "the place's tables are not what the replay of {} makes",
@@ -718,7 +861,7 @@ fn write_examples() {
             );
             (scenario.description.to_owned(), accepter.to_owned(), events)
         };
-        let made = replayed(&events, &accepter);
+        let made = replayed(scenario.name, &events, &accepter);
         let file = File {
             description: &description,
             accepter: &accepter,
@@ -1138,7 +1281,7 @@ fn kebab(name: &str) -> bool {
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
 /// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
-/// `closed`, `pages`, `unsent`, `sends` and `book`.
+/// `closed`, `pages`, `unsent`, `sends`, `book` and `acts`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -1169,6 +1312,7 @@ fn the_examples_folder() {
         if keys
             != [
                 "accepter",
+                "acts",
                 "book",
                 "closed",
                 "description",
@@ -1191,7 +1335,8 @@ fn the_examples_folder() {
             && example["pages"].is_array()
             && example["unsent"].is_array()
             && example["sends"].is_array()
-            && example["book"].is_object();
+            && example["book"].is_object()
+            && example["acts"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
         }
@@ -1243,6 +1388,7 @@ fn a_row_that_boom_does_not_make() {
         .find(|(name, _)| name == "claims")
         .expect("examples/ holds claims");
     let made = replayed(
+        "claims",
         example["events"].as_array().unwrap(),
         example["accepter"].as_str().unwrap(),
     );
@@ -1810,6 +1956,23 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // ada's signed accept of rule set 7, the rule set before an owner adds
+    // or removes a key, of an agent's proposal of rule set 7.
+    let codes = old_proposal(
+        "currency-codes-are-upper-case",
+        "A currency's code is written in upper case.",
+        &[],
+        7,
+    );
+    place.append_by_hand(&codes, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("currency-codes-are-upper-case", &proposed_version(&codes)),
+            7,
+        ),
+        Some(key),
+    );
     "ada"
 }
 
@@ -2011,6 +2174,20 @@ fn refused(place: &Place) -> &'static str {
         ),
         Some(Path::new(&passkey)),
     );
+    // ada's add of bo's security key to bo under rule set 7: adding a key
+    // comes with rule set 8.
+    let bo_key = boom::sign::read_public_key(Path::new(&format!("{bo}.pub"))).unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::KeyAdded {
+                person: "bo".to_owned(),
+                key: boom::sign::key_line(&bo_key),
+            },
+            boom::judge::KEYS - 1,
+        ),
+        Some(Path::new(&ada)),
+    );
     "ada"
 }
 
@@ -2023,6 +2200,45 @@ fn passkeys(place: &Place) -> &'static str {
     let bo = place.registered_passkey(&ada, "bo", 2);
     let money = place.proposed("money-has-currency", "Every amount names its currency.");
     place.accepted("money-has-currency", &money, &bo);
+    "bo"
+}
+
+/// The example `keys`: ada makes the store and registers bo with bo's
+/// security key; an agent proposes three invariants; bo accepts the first
+/// with the security key; ada adds bo's passkey's key, and bo accepts the
+/// second with the passkey; ada removes bo's security key, and bo's accept
+/// of the third, signed by the removed security key with bo present and
+/// committed by another program, counts for nothing, so the third waits
+/// (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
+fn keys(place: &Place) -> &'static str {
+    use boom::entry::Act;
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let passkey = place.passkey("bo-passkey", 3);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    let cents = place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    let codes = place.proposed(
+        "currency-codes-are-upper-case",
+        "A currency's code is written in upper case.",
+    );
+    place.accepted("money-has-currency", &money, &bo);
+    ran(
+        place,
+        &["key", "add", "bo", &format!("{passkey}.pub"), "--key", &ada],
+    );
+    place.accepted("amounts-in-cents", &cents, &passkey);
+    ran(
+        place,
+        &["key", "remove", "bo", &format!("{bo}.pub"), "--key", &ada],
+    );
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("currency-codes-are-upper-case", &codes),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&bo)),
+    );
     "bo"
 }
 
@@ -2155,6 +2371,69 @@ fn on_another_kind(kinds: &std::collections::BTreeMap<String, String>, signed: &
             .is_some_and(|kind| kind != "narrative")
 }
 
+/// A key as an OpenSSH line with no comment, where `key` reads as one.
+fn key_line_of(key: &str) -> Option<String> {
+    ssh_key::PublicKey::from_openssh(key)
+        .ok()
+        .map(|key| boom::sign::key_line(&key))
+}
+
+/// The numbers of the events of `example` signed by a key after a counted
+/// `key_added` entry that added it, and of those signed by a key after a
+/// counted `key_removed` entry that removed it, whether they count or not.
+fn keys_acts(
+    example: &Value,
+) -> (
+    std::collections::BTreeSet<u64>,
+    std::collections::BTreeSet<u64>,
+) {
+    use std::collections::BTreeSet;
+    let counted = counted_of(example);
+    let (mut added, mut removed) = (BTreeSet::new(), BTreeSet::new());
+    let (mut by_added, mut by_removed) = (BTreeSet::new(), BTreeSet::new());
+    for event in example["events"].as_array().into_iter().flatten() {
+        let number = event["number"].as_u64().unwrap_or_default();
+        let signer = event["args"]["signature"]
+            .as_str()
+            .and_then(boom::sign::signing_key)
+            .map(|key| boom::sign::key_line(&key));
+        if let Some(signer) = &signer {
+            if added.contains(signer) {
+                by_added.insert(number);
+            }
+            if removed.contains(signer) {
+                by_removed.insert(number);
+            }
+        }
+        let signed = signed_of(event);
+        if !counted.contains(&number) {
+            continue;
+        }
+        let key = signed["key"].as_str().and_then(key_line_of);
+        match (signed["act"].as_str(), key) {
+            (Some("key_added"), Some(key)) => {
+                added.insert(key);
+            }
+            (Some("key_removed"), Some(key)) => {
+                removed.insert(key);
+            }
+            _ => {}
+        }
+    }
+    (by_added, by_removed)
+}
+
+/// The numbers of the entries of `example` that count.
+fn counted_of(example: &Value) -> std::collections::BTreeSet<u64> {
+    example["tables"]["judgments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|judgment| judgment["counted"] == 1)
+        .filter_map(|judgment| judgment["seq"].as_u64())
+        .collect()
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -2182,14 +2461,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut batch_noted = false;
     let mut other_noted = false;
     let mut passkey_act = false;
+    let mut added_key_act = false;
+    let mut removed_key_act = false;
     for (_, example) in examples {
-        let counted: BTreeSet<u64> = example["tables"]["judgments"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|judgment| judgment["counted"] == 1)
-            .filter_map(|judgment| judgment["seq"].as_u64())
-            .collect();
+        let counted = counted_of(example);
+        let (by_added, by_removed) = keys_acts(example);
+        added_key_act |= by_added.iter().any(|number| counted.contains(number));
+        removed_key_act |= by_removed.iter().any(|number| !counted.contains(number));
         sent |= example["sends"]
             .as_array()
             .is_some_and(|sends| !sends.is_empty());
@@ -2327,6 +2605,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         (batch_noted, "a batch that waits with a note"),
         (other_noted, "a page with a note of another version"),
         (passkey_act, "a person's act signed by a passkey"),
+        (
+            added_key_act,
+            "a person's act signed by a key that an owner added",
+        ),
+        (removed_key_act, "a person's act signed by a removed key"),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -2352,9 +2635,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the eleven events, an entry of each
-/// rule set from 0 to 7, a person's act signed by a passkey, an entry
-/// that counts for nothing, a row of each
+/// Together, the examples hold each of the thirteen events, an entry of
+/// each rule set from 0 to 8, a person's act signed by a passkey, a
+/// person's act that counts signed by a key that an owner added, a
+/// person's act signed by a key after its removal, which counts for
+/// nothing, an entry that counts for nothing, a row of each
 /// table, a batch of each shape, with a refused batch, a closed batch of
 /// each shape, with a batch that an accept closed and a batch that a
 /// reject closed, a send back that names a note and a drop, a send and a
@@ -2367,8 +2652,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
-    assert_eq!(boom::judge::RULES, 7);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 13);
+    assert_eq!(boom::judge::RULES, 8);
     let missing = not_held(&examples());
     assert!(
         missing.is_empty(),
@@ -2379,7 +2664,8 @@ fn what_the_examples_hold() {
 
 /// With each event whose signature is a passkey's taken out of every
 /// example, the check of what the examples hold names a person's act
-/// signed by a passkey.
+/// signed by a passkey, and the act of the passkey's key that an owner
+/// added.
 #[test]
 fn a_passkeys_signature_that_no_example_holds() {
     let mut examples = examples();
@@ -2392,7 +2678,54 @@ fn a_passkeys_signature_that_no_example_holds() {
             });
         }
     }
-    assert_eq!(not_held(&examples), ["a person's act signed by a passkey"]);
+    // The one key that an owner added in the examples is a passkey's, so
+    // its act goes with the passkeys' signatures.
+    assert_eq!(
+        not_held(&examples),
+        [
+            "a person's act signed by a passkey",
+            "a person's act signed by a key that an owner added"
+        ]
+    );
+}
+
+/// With each event signed by a key after a `key_added` entry that added it
+/// taken out of every example, the check of what the examples hold names
+/// a person's act signed by a key that an owner added.
+#[test]
+fn an_added_keys_act_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let (by_added, _) = keys_acts(example);
+        if let Some(events) = example["events"].as_array_mut() {
+            events
+                .retain(|event| !by_added.contains(&event["number"].as_u64().unwrap_or_default()));
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a person's act signed by a key that an owner added"]
+    );
+}
+
+/// With each event signed by a key after the `key_removed` entry that
+/// removed it taken out of every example, the check of what the examples
+/// hold names a person's act signed by a removed key.
+#[test]
+fn a_removed_keys_act_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let (_, by_removed) = keys_acts(example);
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                !by_removed.contains(&event["number"].as_u64().unwrap_or_default())
+            });
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a person's act signed by a removed key"]
+    );
 }
 
 /// With the rows of the table `notes` taken out of every example, the check of what the

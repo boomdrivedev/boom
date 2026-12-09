@@ -1974,9 +1974,12 @@ impl Server {
     }
 
     /// The act that ends the round on a batch that waits, which the form
-    /// of the batch sends: its accept, through what `boom accept` runs, or
-    /// a send back or a drop of each proposed version of the batch, through
-    /// what `boom reject` runs, each signed by the key of Boom's settings
+    /// of the batch sends: its accept, or a send back or a drop of each
+    /// proposed version of the batch, each the signed part that boom's
+    /// judge writes for that act of the person of the settings' key on
+    /// that batch, read up to the event that the store had fixed
+    /// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch),
+    /// and signed by the key of Boom's settings
     /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
     fn act(&self, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
         let key = match settings::key(&self.env) {
@@ -1995,62 +1998,53 @@ impl Server {
             return Reply::words(400, "An act names its batch, <shape>-<name>.");
         };
         let ending = match field("act") {
-            Some("accept") => None,
-            Some("send-back") => Some(crate::cli::Ending::SendBack),
-            Some("drop") => Some(crate::cli::Ending::Drop),
+            Some("accept") => crate::act::Ending::Accept,
+            Some("send-back") => crate::act::Ending::SendBack,
+            Some("drop") => crate::act::Ending::Drop,
             _ => return Reply::words(400, "An act is accept, send-back or drop."),
         };
-        let reason = field("reason")
-            .unwrap_or_default()
-            .replace("\r\n", "\n")
-            .trim()
-            .to_owned();
+        // An accept gives no reason.
+        let reason = match ending {
+            crate::act::Ending::Accept => String::new(),
+            crate::act::Ending::SendBack | crate::act::Ending::Drop => field("reason")
+                .unwrap_or_default()
+                .replace("\r\n", "\n")
+                .trim()
+                .to_owned(),
+        };
         let done = Store::open(&self.path).and_then(|mut store| {
-            let found = store.read(|conn| {
+            let (found, person) = store.read(|conn| {
                 let context = self.now(conn)?;
-                let waiting = crate::batch::waiting(conn, context.signing.person())?;
-                Ok(waiting
+                let person = context.signing.person().map(str::to_owned);
+                let waiting = crate::batch::waiting(conn, person.as_deref())?;
+                let found = waiting
                     .batches
                     .into_iter()
-                    .find(|batch| waiting::anchor(batch) == wanted))
+                    .find(|batch| waiting::anchor(batch) == wanted);
+                Ok((found, person))
             })?;
             let Some(batch) = found else {
                 return Err(Failure::refused(format!(
                     "the batch {wanted} waits no more"
                 )));
             };
-            match ending {
-                None => {
-                    if let Some(why) = &batch.refusal {
-                        return Err(Failure::refused(format!("Boom refuses this accept: {why}")));
-                    }
-                    let head = [(batch.head.name.as_str(), batch.head.version.as_str())];
-                    let none: &[(&str, &str)] = &[];
-                    let (targets, causes) = match batch.shape {
-                        crate::batch::Shape::Revision => (none, &head[..]),
-                        crate::batch::Shape::Narrative | crate::batch::Shape::Ruling => {
-                            (&head[..], none)
-                        }
-                    };
-                    let taken =
-                        store.read(|conn| crate::cli::accept_takes(conn, targets, causes))?;
-                    crate::cli::accept_versions(&mut store, &taken, &key, keys, &self.env)
-                        .map(|_| ())
-                }
-                Some(ending) => {
-                    let signer = keys.signer(&key)?;
-                    crate::cli::reject_versions(
-                        &mut store,
-                        signer.as_ref(),
-                        &key,
-                        &batch.proposed(),
-                        ending,
-                        reason,
-                        self.env.clock.now(),
-                    )
-                    .map(|_| ())
-                }
-            }
+            let signer = keys.signer(&key)?;
+            let Some(person) = person else {
+                return Err(Failure::refused(format!(
+                    "the key {} is not registered in this store",
+                    key.path.display()
+                )));
+            };
+            let asked = crate::act::Asked {
+                ending,
+                claim: batch.head.name,
+                version: batch.head.version,
+                person,
+                at: self.env.clock.now(),
+                fixed: store.fixed()?,
+                reason,
+            };
+            crate::cli::write_act(&mut store, signer.as_ref(), &asked).map(|_| ())
         });
         match done {
             Ok(()) => Reply {

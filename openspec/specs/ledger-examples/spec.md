@@ -7,12 +7,12 @@ The example ledgers that Boom publishes for each reader of its store: a ledger's
 
 ### Requirement: Boom publishes its examples beside its schema
 
-Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends` and `book`.
+Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends`, `book` and `acts`.
 
 #### Scenario: The examples' folder
 
 - **WHEN** boom's tests read `examples/`
-- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends` and `book`
+- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends`, `book` and `acts`
 
 ### Requirement: An example's events are a log's, in order
 
@@ -53,7 +53,7 @@ Together, Boom's examples SHALL hold each event of boom's store schema, an entry
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each of the eleven events, an entry of each rule set from 0 to 7, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each of the thirteen events, an entry of each rule set from 0 to 8, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -177,3 +177,41 @@ Together, Boom's examples SHALL hold a person's act of rule set 7 or later, sign
 
 - **WHEN** the check of what the examples hold reads every example with each event whose signature is a passkey's taken out
 - **THEN** it fails, naming a person's act signed by a passkey
+
+### Requirement: The examples hold a person who holds several keys
+
+Together, Boom's examples SHALL hold a person's act that counts, signed by a key that an owner added to that person, and a person's act signed by a key after an owner removed it, which counts for nothing.
+
+#### Scenario: Several keys among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a person's act that counts, signed by a key that a counted `key_added` entry before it added, and a person's act after a counted `key_removed` entry, signed by the key that it removed, that counts for nothing
+
+#### Scenario: An added key's act that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each event signed by a key that a `key_added` entry added taken out
+- **THEN** it fails, naming a person's act signed by a key that an owner added
+
+#### Scenario: A removed key's act that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each event signed by a key after its `key_removed` entry taken out
+- **THEN** it fails, naming a person's act signed by a removed key
+
+### Requirement: An example's acts end the round on each batch that waits
+
+An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the example's last event at the time of its last entry: `asked`, the act as the module's `act` takes it, with `signed` and `signed_data` as the judge gives them.
+
+#### Scenario: The acts of an example replayed
+
+- **WHEN** boom's test replays an example and asks the judge for the acts that end the round on each of its batches that wait
+- **THEN** each act's `asked`, `signed` and `signed_data` are the example's `acts`, in its order
+
+#### Scenario: The acts of a refused batch
+
+- **WHEN** boom's tests read the example `narratives`, whose batch of `pricing` gives a `refused` that is not null
+- **THEN** its `acts` gives the send back and the drop of that batch, and no accept of it
+
+#### Scenario: An example with no batch that waits
+
+- **WHEN** boom's tests read the example `lineage`, whose `waiting` is empty
+- **THEN** its `acts` is empty

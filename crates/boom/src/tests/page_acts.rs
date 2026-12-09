@@ -2,7 +2,9 @@
 //! that waits, Accept, Send back with its open notes and Drop, which the
 //! page signs with the key of Boom's settings, or their commands where
 //! the settings name no key
-//! (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
+//! (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings),
+//! each the signed part that boom's judge writes for that act
+//! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 
 use super::page::{served, Response, Served};
 use super::support;
@@ -208,6 +210,65 @@ fn accept_from_the_page() {
     assert_eq!(signed["act"], "accepted");
     assert_eq!(signed["name"], MONEY);
     assert_eq!(signed["version"], money.as_str());
+}
+
+/// What boom's judge writes for chuck's act `ending` on the batch headed
+/// by `claim@version`, at the clock's time, read up to the log's last
+/// entry, with no reason.
+fn judges(
+    place: &Place,
+    ending: boom_judge::act::Ending,
+    claim: &str,
+    version: &str,
+) -> boom_judge::act::Written {
+    let mut store = place.opened();
+    let asked = boom_judge::act::Asked {
+        ending,
+        claim: claim.to_owned(),
+        version: version.to_owned(),
+        person: "chuck".to_owned(),
+        at: place.env.clock.now(),
+        fixed: store.last().unwrap(),
+        reason: String::new(),
+    };
+    store
+        .read(|db| boom_judge::act::written(db, &asked))
+        .unwrap()
+}
+
+/// The log's last entry, which holds `written`'s signed part as written
+/// and counts.
+fn holds_the_judges(place: &Place, written: &boom_judge::act::Written) {
+    let log = place.log();
+    let last = log.last().unwrap();
+    assert_eq!(last["signed"], written.signed.as_str(), "{last}");
+    assert_eq!(last["counted"], true, "{last}");
+}
+
+#[test]
+fn an_accept_from_the_page_is_the_judges() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let written = judges(&place, boom_judge::act::Ending::Accept, MONEY, &money);
+    let response = page.act(&format!("batch=ruling-{MONEY}&act=accept&reason="));
+    assert_eq!(response.status, 303, "{}", response.body);
+    holds_the_judges(&place, &written);
+}
+
+#[test]
+fn a_send_back_from_the_page_is_the_judges() {
+    let place = Place::new();
+    let (chuck, _, story) = narrative_with_two_notes(&place);
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let written = judges(&place, boom_judge::act::Ending::SendBack, NAME, &story);
+    assert_eq!(written.notes.len(), 2);
+    let response = page.act(&format!("batch=narrative-{NAME}&act=send-back&reason="));
+    assert_eq!(response.status, 303, "{}", response.body);
+    holds_the_judges(&place, &written);
 }
 
 #[test]

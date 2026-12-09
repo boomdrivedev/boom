@@ -50,6 +50,18 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "registering a person is an owner's act, signed with their security key",
     ),
     (
+        "key add",
+        "adding a key to a person is an owner's act, signed with their security key",
+    ),
+    (
+        "key remove",
+        "removing a person's key is an owner's act, signed with their security key",
+    ),
+    (
+        "key show",
+        "a person reads a store's keys from the command line in this release",
+    ),
+    (
         "accept",
         "only a person accepts, in their own terminal, signing with their security key",
     ),

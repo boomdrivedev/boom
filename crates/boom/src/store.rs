@@ -34,7 +34,7 @@ pub use boom_judge::context::accepted_globs;
 // The judge's reads and writes of the store's tables, at their paths in
 // boom.
 pub use boom_judge::tables::{
-    blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob,
+    blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob, held_to,
     last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
     notes_state, proposed_names, read_body_of, repositories, rows_read, versions_read, view_state,
     Scope,
@@ -624,7 +624,7 @@ impl Store {
 
     /// The number of the newest event that the store's orderer had fixed:
     /// the log's last with no backend.
-    fn fixed(&self) -> Result<u64, Failure> {
+    pub fn fixed(&self) -> Result<u64, Failure> {
         match &self.access {
             Access::Alone(_) => self.last(),
             Access::Host(hosted) => hosted.fixed(),
@@ -1446,24 +1446,6 @@ pub fn naming_cause(
     .into_iter()
     .map(|row| Ok((row.get(0)?, row.get(1)?)))
     .collect()
-}
-
-/// Gives `state` what `read`, the read of `person`'s act, is held to:
-/// the tree's head that it names, `person`'s last signed act, and the
-/// number its entry takes.
-pub fn held_to(state: &mut State, person: &str, read: &entry::Read) {
-    state
-        .heads
-        .insert(read.read_up_to.number, read.read_up_to.head.clone());
-    match &read.signers_last_act {
-        Some(act) => {
-            state.signed_last.insert(person.to_owned(), act.clone());
-        }
-        None => {
-            state.signed_last.remove(person);
-        }
-    }
-    state.next = read.read_up_to.number + 1;
 }
 
 /// What a signed act of `person` names of the log now: the log's last

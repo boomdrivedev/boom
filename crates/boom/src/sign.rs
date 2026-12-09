@@ -5,7 +5,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 pub use boom_judge::sign::{
-    check_key_type, form, key_line, signing_key, verify, Form, NAMESPACE, TYPES,
+    check_key_type, fingerprint, form, key_line, signed_data, signing_key, verify, Form, NAMESPACE,
+    TYPES,
 };
 use ssh_key::PublicKey;
 
