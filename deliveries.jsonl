@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "change/a-person-holds-several-keys", "known_at": "2026-12-09T01:28:27Z"}
+{"format": "weir-known/1", "reader": "change/booms-webassembly-judge-writes-the-signed-part-of-a-persons-act", "known_at": "2026-12-09T01:35:45Z"}
+{"format": "weir-delivery/1", "key": "31:landed", "readers": ["change/booms-webassembly-judge-writes-the-signed-part-of-a-persons-act"], "message": "[sluice] #31 landed on bolt/a-person-signs-booms-acts-with-a-passkey as ee55c7e.", "recorded_at": "2026-12-09T02:05:38Z", "expires_at": "2026-12-16T02:05:38Z"}
+{"format": "weir-handover/1", "key": "31:landed", "reader": "change/booms-webassembly-judge-writes-the-signed-part-of-a-persons-act", "by": "inbox", "at": "2026-12-09T02:05:45Z"}
+{"format": "weir-confirmation/1", "key": "31:landed", "reader": "change/booms-webassembly-judge-writes-the-signed-part-of-a-persons-act", "at": "2026-12-09T02:05:56Z"}

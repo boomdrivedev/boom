@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-person-signs-booms-acts-with-a-passkey",
+  "log": "sluice/log@1",
+  "base": "ee55c7ead229818a6a0ebf31350aff8d103b3cc0",
+  "verified": true,
+  "covered_by": {
+    "at": "ee55c7ead229818a6a0ebf31350aff8d103b3cc0",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "ee55c7ead229818a6a0ebf31350aff8d103b3cc0",
+  "kept": "2026-12-09T02:05:56Z"
+}

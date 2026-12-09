@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 14,
+  "branch": "bolt/a-person-signs-booms-acts-with-a-passkey",
+  "head": "fa463fb85368f79944cbac91243d6b0a3e50ad81",
+  "from": {
+    "agent": "change/a-person-holds-several-keys",
+    "worktree": "change/a-person-holds-several-keys",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--a-person-holds-several-keys",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-09T01:25:42Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "48de4d541a1b7841065d44e3099a65b0afd06aa7",
+    "on": "f5a3dc308d1b37e00fe41bd7bcc957a34db1f82a",
+    "submissions": [
+      14
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2c515d2e1d5f1a0ce8faa82a7605018c705539f5",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 67000
+}

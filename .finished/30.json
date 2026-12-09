@@ -1,0 +1,30 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 30,
+  "branch": "bolt/a-person-signs-booms-acts-with-a-passkey",
+  "head": "89384b958493e2d925bdef71dde78282b6cdc685",
+  "from": {
+    "agent": "change/booms-webassembly-judge-writes-the-signed-part-of-a-persons-act",
+    "worktree": "change/booms-webassembly-judge-writes-the-signed-part-of-a-persons-act",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-webassembly-judge-writes-the-signed-part-of-a-persons-act",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-09T01:34:36Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "README.md",
+      "crates/boom/src/sign.rs",
+      "openspec/specs/ledger-examples/spec.md"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-09T02:04:02Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1"
+}
