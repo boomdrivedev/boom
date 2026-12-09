@@ -36,6 +36,7 @@ mod lineage;
 mod links;
 mod log;
 mod mcp;
+mod member_acts;
 mod narratives;
 mod note_sends;
 mod notes;
