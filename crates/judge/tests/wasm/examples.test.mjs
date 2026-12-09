@@ -22,6 +22,7 @@
 
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -221,7 +222,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page and the design book", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book and a person's act", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -242,6 +243,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.unsent).toBe("function");
     expect(typeof judge.sends).toBe("function");
     expect(typeof judge.book).toBe("function");
+    expect(typeof judge.act).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -440,6 +442,108 @@ describe("the WebAssembly judge", () => {
       JSON.parse(judge.narrative("status-read-from-events", "000000000000", address, reader(db))),
     ).toBeNull();
     db.close();
+  });
+
+  test("gives the bytes that a signature signs over the signed part of an act", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const last = example.events.at(-1);
+    const [batch] = example.waiting;
+    const db = loaded(example.events);
+    const given = JSON.parse(
+      judge.act(
+        JSON.stringify({
+          act: "accept",
+          claim: batch.claim,
+          version: batch.version,
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+        }),
+        reader(db),
+      ),
+    );
+    db.close();
+    expect(Object.keys(given).sort()).toEqual(["signed", "signed_data"]);
+    expect(given.signed_data).toMatch(/^[A-Za-z0-9_-]+$/);
+    const signedData = Buffer.from(given.signed_data, "base64url");
+    const hash = createHash("sha512").update(given.signed).digest();
+    expect(signedData.subarray(0, 6)).toEqual(Buffer.from("SSHSIG"));
+    expect(signedData.subarray(signedData.length - hash.length)).toEqual(hash);
+  });
+
+  test("refuses an act that it does not read, or that the judge refuses, saying why", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const last = example.events.at(-1);
+    const ruling = example.waiting.find((batch) => batch.shape === "ruling");
+    const refused = example.waiting.find((batch) => batch.refused !== null);
+    const [closed] = example.closed;
+    const asked = {
+      act: "accept",
+      claim: ruling.claim,
+      version: ruling.version,
+      person: example.accepter,
+      at: JSON.parse(last.args.signed).at,
+      fixed: last.number,
+    };
+    const without = (field) => {
+      const { [field]: _, ...rest } = asked;
+      return JSON.stringify(rest);
+    };
+    const changed = (fields) => JSON.stringify({ ...asked, ...fields });
+    const cases = {
+      "not JSON": "an act",
+      "not an object": "[]",
+      "no act": without("act"),
+      "no claim": without("claim"),
+      "no version": without("version"),
+      "no person": without("person"),
+      "no at": without("at"),
+      "no fixed": without("fixed"),
+      "another act": changed({ act: "reject" }),
+      "a time that is not a whole number": changed({ at: 1.5 }),
+      "an entry that is not a whole number": changed({ fixed: -1 }),
+      "a field of another form": changed({ claim: 3 }),
+      "a field that it does not read": changed({ key: "ada" }),
+      "a reason with an accept": changed({ reason: "Because." }),
+      "a batch that waits no more": changed({ claim: closed.claim, version: closed.version }),
+      "the accept of a refused batch": changed({ claim: refused.claim, version: refused.version }),
+      "an unregistered person": changed({ person: "zed" }),
+      "an entry with no head": changed({ fixed: last.number + 1 }),
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, text]) => {
+        try {
+          judge.act(text, reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    expect(answers).toMatchInlineSnapshot(`
+      {
+        "a batch that waits no more": "Error: the batch of prices-are-final@f6f9d030f4ae waits no more",
+        "a field of another form": "Error: the act is not as boom reads it: invalid type: integer \`3\`, expected a string",
+        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
+        "a reason with an accept": "Error: an accept gives no reason",
+        "a time that is not a whole number": "Error: at is a time in seconds, a whole number of 0 or more: 1.5 is not",
+        "an entry that is not a whole number": "Error: fixed is the number of an entry, a whole number of 0 or more: -1 is not",
+        "an entry with no head": "Error: the store's tree holds no head at entry 16",
+        "an unregistered person": "Error: no person zed is registered",
+        "another act": "Error: an act is accept, send_back or drop: reject is not",
+        "no act": "Error: the act has no act",
+        "no at": "Error: the act has no at",
+        "no claim": "Error: the act has no claim",
+        "no fixed": "Error: the act has no fixed",
+        "no person": "Error: the act has no person",
+        "no version": "Error: the act has no version",
+        "not JSON": "Error: the act is not JSON: expected value at line 1 column 1",
+        "not an object": "Error: the act is not a JSON object: []",
+        "the accept of a refused batch": "Error: Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
+      }
+    `);
   });
 
   test("refuses text that is no event, saying why", () => {
