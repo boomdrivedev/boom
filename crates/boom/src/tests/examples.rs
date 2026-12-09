@@ -783,12 +783,12 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, and a signed accept of rule set 6.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, and a signed accept of rule set 7.",
         run: older_forms,
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, and an accept of rule set 6 that a person's registered passkey signs.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
         run: refused,
     },
     Scenario {
@@ -815,6 +815,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "passkeys",
         description: "A person registered with a passkey's key, who accepts a ruling with the passkey's signature.",
         run: passkeys,
+    },
+    Scenario {
+        name: "keys",
+        description: "A person who holds a security key and a passkey and signs with each, until an owner removes the security key and its signature counts for nothing.",
+        run: keys,
     }]
 }
 
@@ -1951,6 +1956,23 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // ada's signed accept of rule set 7, the rule set before an owner adds
+    // or removes a key, of an agent's proposal of rule set 7.
+    let codes = old_proposal(
+        "currency-codes-are-upper-case",
+        "A currency's code is written in upper case.",
+        &[],
+        7,
+    );
+    place.append_by_hand(&codes, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted("currency-codes-are-upper-case", &proposed_version(&codes)),
+            7,
+        ),
+        Some(key),
+    );
     "ada"
 }
 
@@ -2152,6 +2174,20 @@ fn refused(place: &Place) -> &'static str {
         ),
         Some(Path::new(&passkey)),
     );
+    // ada's add of bo's security key to bo under rule set 7: adding a key
+    // comes with rule set 8.
+    let bo_key = boom::sign::read_public_key(Path::new(&format!("{bo}.pub"))).unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::KeyAdded {
+                person: "bo".to_owned(),
+                key: boom::sign::key_line(&bo_key),
+            },
+            boom::judge::KEYS - 1,
+        ),
+        Some(Path::new(&ada)),
+    );
     "ada"
 }
 
@@ -2164,6 +2200,45 @@ fn passkeys(place: &Place) -> &'static str {
     let bo = place.registered_passkey(&ada, "bo", 2);
     let money = place.proposed("money-has-currency", "Every amount names its currency.");
     place.accepted("money-has-currency", &money, &bo);
+    "bo"
+}
+
+/// The example `keys`: ada makes the store and registers bo with bo's
+/// security key; an agent proposes three invariants; bo accepts the first
+/// with the security key; ada adds bo's passkey's key, and bo accepts the
+/// second with the passkey; ada removes bo's security key, and bo's accept
+/// of the third, signed by the removed security key with bo present and
+/// committed by another program, counts for nothing, so the third waits
+/// (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
+fn keys(place: &Place) -> &'static str {
+    use boom::entry::Act;
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let passkey = place.passkey("bo-passkey", 3);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    let cents = place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    let codes = place.proposed(
+        "currency-codes-are-upper-case",
+        "A currency's code is written in upper case.",
+    );
+    place.accepted("money-has-currency", &money, &bo);
+    ran(
+        place,
+        &["key", "add", "bo", &format!("{passkey}.pub"), "--key", &ada],
+    );
+    place.accepted("amounts-in-cents", &cents, &passkey);
+    ran(
+        place,
+        &["key", "remove", "bo", &format!("{bo}.pub"), "--key", &ada],
+    );
+    place.append_by_hand(
+        &persons(
+            "bo",
+            Act::accepted("currency-codes-are-upper-case", &codes),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&bo)),
+    );
     "bo"
 }
 
@@ -2296,6 +2371,69 @@ fn on_another_kind(kinds: &std::collections::BTreeMap<String, String>, signed: &
             .is_some_and(|kind| kind != "narrative")
 }
 
+/// A key as an OpenSSH line with no comment, where `key` reads as one.
+fn key_line_of(key: &str) -> Option<String> {
+    ssh_key::PublicKey::from_openssh(key)
+        .ok()
+        .map(|key| boom::sign::key_line(&key))
+}
+
+/// The numbers of the events of `example` signed by a key after a counted
+/// `key_added` entry that added it, and of those signed by a key after a
+/// counted `key_removed` entry that removed it, whether they count or not.
+fn keys_acts(
+    example: &Value,
+) -> (
+    std::collections::BTreeSet<u64>,
+    std::collections::BTreeSet<u64>,
+) {
+    use std::collections::BTreeSet;
+    let counted = counted_of(example);
+    let (mut added, mut removed) = (BTreeSet::new(), BTreeSet::new());
+    let (mut by_added, mut by_removed) = (BTreeSet::new(), BTreeSet::new());
+    for event in example["events"].as_array().into_iter().flatten() {
+        let number = event["number"].as_u64().unwrap_or_default();
+        let signer = event["args"]["signature"]
+            .as_str()
+            .and_then(boom::sign::signing_key)
+            .map(|key| boom::sign::key_line(&key));
+        if let Some(signer) = &signer {
+            if added.contains(signer) {
+                by_added.insert(number);
+            }
+            if removed.contains(signer) {
+                by_removed.insert(number);
+            }
+        }
+        let signed = signed_of(event);
+        if !counted.contains(&number) {
+            continue;
+        }
+        let key = signed["key"].as_str().and_then(key_line_of);
+        match (signed["act"].as_str(), key) {
+            (Some("key_added"), Some(key)) => {
+                added.insert(key);
+            }
+            (Some("key_removed"), Some(key)) => {
+                removed.insert(key);
+            }
+            _ => {}
+        }
+    }
+    (by_added, by_removed)
+}
+
+/// The numbers of the entries of `example` that count.
+fn counted_of(example: &Value) -> std::collections::BTreeSet<u64> {
+    example["tables"]["judgments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|judgment| judgment["counted"] == 1)
+        .filter_map(|judgment| judgment["seq"].as_u64())
+        .collect()
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -2323,14 +2461,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut batch_noted = false;
     let mut other_noted = false;
     let mut passkey_act = false;
+    let mut added_key_act = false;
+    let mut removed_key_act = false;
     for (_, example) in examples {
-        let counted: BTreeSet<u64> = example["tables"]["judgments"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|judgment| judgment["counted"] == 1)
-            .filter_map(|judgment| judgment["seq"].as_u64())
-            .collect();
+        let counted = counted_of(example);
+        let (by_added, by_removed) = keys_acts(example);
+        added_key_act |= by_added.iter().any(|number| counted.contains(number));
+        removed_key_act |= by_removed.iter().any(|number| !counted.contains(number));
         sent |= example["sends"]
             .as_array()
             .is_some_and(|sends| !sends.is_empty());
@@ -2468,6 +2605,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         (batch_noted, "a batch that waits with a note"),
         (other_noted, "a page with a note of another version"),
         (passkey_act, "a person's act signed by a passkey"),
+        (
+            added_key_act,
+            "a person's act signed by a key that an owner added",
+        ),
+        (removed_key_act, "a person's act signed by a removed key"),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -2493,9 +2635,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the eleven events, an entry of each
-/// rule set from 0 to 7, a person's act signed by a passkey, an entry
-/// that counts for nothing, a row of each
+/// Together, the examples hold each of the thirteen events, an entry of
+/// each rule set from 0 to 8, a person's act signed by a passkey, a
+/// person's act that counts signed by a key that an owner added, a
+/// person's act signed by a key after its removal, which counts for
+/// nothing, an entry that counts for nothing, a row of each
 /// table, a batch of each shape, with a refused batch, a closed batch of
 /// each shape, with a batch that an accept closed and a batch that a
 /// reject closed, a send back that names a note and a drop, a send and a
@@ -2508,8 +2652,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// that no paragraph names.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
-    assert_eq!(boom::judge::RULES, 7);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 13);
+    assert_eq!(boom::judge::RULES, 8);
     let missing = not_held(&examples());
     assert!(
         missing.is_empty(),
@@ -2520,7 +2664,8 @@ fn what_the_examples_hold() {
 
 /// With each event whose signature is a passkey's taken out of every
 /// example, the check of what the examples hold names a person's act
-/// signed by a passkey.
+/// signed by a passkey, and the act of the passkey's key that an owner
+/// added.
 #[test]
 fn a_passkeys_signature_that_no_example_holds() {
     let mut examples = examples();
@@ -2533,7 +2678,54 @@ fn a_passkeys_signature_that_no_example_holds() {
             });
         }
     }
-    assert_eq!(not_held(&examples), ["a person's act signed by a passkey"]);
+    // The one key that an owner added in the examples is a passkey's, so
+    // its act goes with the passkeys' signatures.
+    assert_eq!(
+        not_held(&examples),
+        [
+            "a person's act signed by a passkey",
+            "a person's act signed by a key that an owner added"
+        ]
+    );
+}
+
+/// With each event signed by a key after a `key_added` entry that added it
+/// taken out of every example, the check of what the examples hold names
+/// a person's act signed by a key that an owner added.
+#[test]
+fn an_added_keys_act_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let (by_added, _) = keys_acts(example);
+        if let Some(events) = example["events"].as_array_mut() {
+            events
+                .retain(|event| !by_added.contains(&event["number"].as_u64().unwrap_or_default()));
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a person's act signed by a key that an owner added"]
+    );
+}
+
+/// With each event signed by a key after the `key_removed` entry that
+/// removed it taken out of every example, the check of what the examples
+/// hold names a person's act signed by a removed key.
+#[test]
+fn a_removed_keys_act_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let (_, by_removed) = keys_acts(example);
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| {
+                !by_removed.contains(&event["number"].as_u64().unwrap_or_default())
+            });
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a person's act signed by a removed key"]
+    );
 }
 
 /// With the rows of the table `notes` taken out of every example, the check of what the

@@ -300,8 +300,8 @@ fn the_commands() {
     let place = Place::new();
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
-        "init", "register", "propose", "accept", "reject", "show", "log", "verify", "import",
-        "repo", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
+        "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
+        "import", "repo", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -316,6 +316,14 @@ fn the_commands() {
             .any(|line| line.trim_start().starts_with("ledger ")),
         "{import}"
     );
+    let key = place.run_bare(&["key", "--help"]).stdout;
+    for command in ["add", "remove", "show"] {
+        assert!(
+            key.lines()
+                .any(|line| line.trim_start().starts_with(&format!("{command} "))),
+            "{command}: {key}"
+        );
+    }
     place.made();
     place.refused(&["page", "--json"], "boom page takes no --json");
     place.refused(&["host", "--json"], "boom host takes no --json");
@@ -469,4 +477,70 @@ fn boom_wait_on_a_send_back() {
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(answer["format"], "boom-wait/1");
     assert_eq!(answer["ended"], "sent_back");
+}
+
+/// The one JSON object that `args` answers with, exiting 0.
+fn one_json_object(place: &Place, args: &[&str]) -> serde_json::Value {
+    let outcome = place.run(args);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    serde_json::from_str(&outcome.stdout).unwrap()
+}
+
+/// A store where ada registered bo with bo's security key: ada's key,
+/// bo's security key and bo's passkey.
+fn bo_and_a_passkey(place: &Place) -> (String, String, String) {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    (ada, bo, place.passkey("bo-passkey", 4))
+}
+
+#[test]
+fn a_key_added_answered_as_json() {
+    let place = Place::new();
+    let (ada, _, passkey) = bo_and_a_passkey(&place);
+    let public = format!("{passkey}.pub");
+    let answer = one_json_object(
+        &place,
+        &["key", "add", "bo", &public, "--key", &ada, "--json"],
+    );
+    let key = place.keys.public_key(std::path::Path::new(&passkey));
+    assert_eq!(answer["format"], "boom-key/1");
+    assert_eq!(answer["person"], "bo");
+    assert_eq!(answer["act"], "added");
+    assert_eq!(answer["key"], boom::sign::key_line(&key));
+    assert_eq!(answer["fingerprint"], boom::sign::fingerprint(&key));
+    assert_eq!(answer["entry"], place.log().len());
+}
+
+#[test]
+fn a_key_removed_answered_as_json() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_and_a_passkey(&place);
+    place.json(&["key", "add", "bo", &format!("{passkey}.pub"), "--key", &ada]);
+    let key = place.keys.public_key(std::path::Path::new(&bo));
+    let fingerprint = boom::sign::fingerprint(&key);
+    let answer = one_json_object(
+        &place,
+        &["key", "remove", "bo", &fingerprint, "--key", &ada, "--json"],
+    );
+    assert_eq!(answer["format"], "boom-key/1");
+    assert_eq!(answer["person"], "bo");
+    assert_eq!(answer["act"], "removed");
+    assert_eq!(answer["key"], boom::sign::key_line(&key));
+    assert_eq!(answer["fingerprint"], fingerprint);
+    assert_eq!(answer["entry"], place.log().len());
+}
+
+#[test]
+fn the_keys_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let answer = one_json_object(&place, &["key", "show", "--json"]);
+    let key = place.keys.public_key(std::path::Path::new(&ada));
+    assert_eq!(answer["format"], "boom-keys/1");
+    let persons = answer["persons"].as_array().unwrap();
+    assert_eq!(persons.len(), 1, "{answer}");
+    assert_eq!(persons[0]["person"], "ada");
+    assert_eq!(persons[0]["keys"][0]["key"], boom::sign::key_line(&key));
 }

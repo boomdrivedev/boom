@@ -66,7 +66,12 @@ An agent proposes, a person accepts or rejects with a security key, and
 from rule set 7 with a passkey too, whose key the store registers as a
 security key and whose signature, in OpenSSH's form
 `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, boom's judge verifies as
-`ssh-keygen -Y verify` does; every answer is computed from the log:
+`ssh-keygen -Y verify` does. A person holds one key or more: from rule
+set 8 an owner adds a key to a person with `boom key add` and removes
+one with `boom key remove`, each an act that the owner's key signs, and
+`boom key show` gives the persons' keys. Boom takes a person's act
+signed by any key that the person held at the act's place, and never
+registers or adds a removed key again. Every answer is computed from the log:
 the views are the store's tables, which LiveStore's materializers make with boom's judge, the design book,
 the words of a search and what waits on a person among them. Each act
 that a person signs names `read_up_to`, the newest event that the store

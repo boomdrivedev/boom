@@ -112,6 +112,8 @@ fn each_example_reads_and_writes_back() {
             "Accepted",
             "Appended",
             "Approved",
+            "KeyAdded",
+            "KeyRemoved",
             "Noted",
             "Proposed",
             "Recorded",
@@ -132,6 +134,8 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v1::Accepted>("Accepted");
     reads_and_writes_back::<v1::Appended>("Appended");
     reads_and_writes_back::<v1::Approved>("Approved");
+    reads_and_writes_back::<v1::KeyAdded>("KeyAdded");
+    reads_and_writes_back::<v1::KeyRemoved>("KeyRemoved");
     reads_and_writes_back::<v1::Noted>("Noted");
     reads_and_writes_back::<v1::Proposed>("Proposed");
     reads_and_writes_back::<v1::Recorded>("Recorded");
@@ -221,9 +225,9 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the eleven events' files names in its description the
+/// Each of the thirteen events' files names in its description the
 /// definition named for its event, and `shared.schema.json` defines each of
-/// the eleven.
+/// the thirteen.
 #[test]
 fn a_definition_for_each_event() {
     let shared = file("shared");
@@ -244,7 +248,7 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 11);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 13);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -1228,6 +1232,14 @@ impl Seeded {
             9 => Act::Sent {
                 notes: (0..1 + self.below(3)).map(|_| self.hex(12)).collect(),
             },
+            10 => Act::KeyAdded {
+                person: self.kebab(),
+                key: format!("sk-ssh-ed25519@openssh.com AAAA{}", self.hex(20)),
+            },
+            11 => Act::KeyRemoved {
+                person: self.kebab(),
+                key: format!("sk-ecdsa-sha2-nistp256@openssh.com AAAA{}", self.hex(20)),
+            },
             _ => {
                 let mut content = serde_json::Map::new();
                 for _ in 0..self.below(4) {
@@ -1262,8 +1274,22 @@ impl Seeded {
         });
         let act = self.act(which);
         // A send names its rule set, and names no read: no key signs it.
+        // A key's add or removal names its rule set and its read: an
+        // owner's key signs it.
         let (rules, read) = match act {
             boom::entry::Act::Sent { .. } => (rules.max(1), None),
+            boom::entry::Act::KeyAdded { .. } | boom::entry::Act::KeyRemoved { .. } => (
+                rules.max(1),
+                read.or_else(|| {
+                    Some(boom::entry::Read {
+                        read_up_to: boom::entry::ReadUpTo {
+                            number: self.below(10_000),
+                            head: self.hex(64),
+                        },
+                        signers_last_act: self.some(|s| s.hex(64)),
+                    })
+                }),
+            ),
             _ => (rules, read),
         };
         boom::entry::Entry {
@@ -1327,7 +1353,7 @@ fn every_entry_that_boom_writes() {
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut entries = 0;
-    for which in 0..11 {
+    for which in 0..13 {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
@@ -1416,7 +1442,7 @@ fn every_entry_that_boom_writes() {
         }
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
-    assert_eq!(entries, 2200);
+    assert_eq!(entries, 2600);
 }
 
 /// The signed part of an accept as a boom wrote it before entries named their rule set, with no
@@ -1525,6 +1551,22 @@ fn a_send_of_rule_set_6() {
     assert_eq!(boom::entry::event_name(entry.act.name()), "v1.Sent");
 }
 
+/// The signed part of ada's removal of bo's key under rule set 8, as
+/// another program writes it, one JSON object.
+fn key_removal() -> Value {
+    json!({
+        "format": "boom-entry/1",
+        "act": "key_removed",
+        "at": 1_763_424_900,
+        "rules": 8,
+        "actor": { "person": "ada" },
+        "read_up_to": { "number": 1, "head": "0".repeat(64) },
+        "signers_last_act": null,
+        "person": "bo",
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqKFKLWXjWnLjbnfDrgZD7Vl5tYAI2CHLMRP+M3Ty7AAAAABHNzaDo=",
+    })
+}
+
 /// The signed part of an agent's withdrawal of `versions`, as another
 /// program writes it, one JSON object.
 fn withdrawal(versions: &[(&str, &str)]) -> Value {
@@ -1575,7 +1617,7 @@ fn a_field_that_the_entry_does_not_name() {
 
 /// One case for each kind of signed part that boom refuses for its form, each committed by
 /// another program, each a withdrawal or, for a round, a reject of rule
-/// set 4 made from one; boom counts each entry for nothing, and each signed
+/// set 4 made from one, or a note, a send or a key's removal; boom counts each entry for nothing, and each signed
 /// part fails its entry's definition at the places and by the keywords
 /// that the row gives. A withdrawal of the same versions in its own form,
 /// committed after them, counts.
@@ -1660,6 +1702,16 @@ fn each_refusal_of_a_signed_parts_form() {
             },
             boom_says: "unknown variant `later`",
             definition_says: "/round fails `enum`",
+        },
+        Case {
+            what: "a key's removal with a field that it does not hold",
+            event: "v1.KeyRemoved",
+            change: |signed| {
+                *signed = key_removal();
+                signed["reason"] = Value::String("lost".to_owned());
+            },
+            boom_says: "unknown field `reason`",
+            definition_says: "its root fails `additionalProperties`",
         },
     ];
     let place = super::support::Place::new();

@@ -30,6 +30,7 @@ mod images;
 mod import;
 mod import_ledger;
 mod judge_notes;
+mod keys;
 mod ledger;
 mod lineage;
 mod links;

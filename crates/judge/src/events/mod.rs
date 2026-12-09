@@ -9,6 +9,8 @@ pub const NAMES: &[&str] = &[
     "v1.Accepted",
     "v1.Appended",
     "v1.Approved",
+    "v1.KeyAdded",
+    "v1.KeyRemoved",
     "v1.Noted",
     "v1.Proposed",
     "v1.Recorded",
@@ -36,6 +38,8 @@ pub enum Event {
     Accepted(v1::Accepted),
     Appended(v1::Appended),
     Approved(v1::Approved),
+    KeyAdded(v1::KeyAdded),
+    KeyRemoved(v1::KeyRemoved),
     Noted(v1::Noted),
     Proposed(v1::Proposed),
     Recorded(v1::Recorded),
@@ -58,6 +62,16 @@ impl ::std::convert::From<v1::Appended> for Event {
 impl ::std::convert::From<v1::Approved> for Event {
     fn from(event: v1::Approved) -> Self {
         Event::Approved(event)
+    }
+}
+impl ::std::convert::From<v1::KeyAdded> for Event {
+    fn from(event: v1::KeyAdded) -> Self {
+        Event::KeyAdded(event)
+    }
+}
+impl ::std::convert::From<v1::KeyRemoved> for Event {
+    fn from(event: v1::KeyRemoved) -> Self {
+        Event::KeyRemoved(event)
     }
 }
 impl ::std::convert::From<v1::Noted> for Event {
@@ -110,6 +124,8 @@ impl Event {
             Event::Accepted(_) => "v1.Accepted",
             Event::Appended(_) => "v1.Appended",
             Event::Approved(_) => "v1.Approved",
+            Event::KeyAdded(_) => "v1.KeyAdded",
+            Event::KeyRemoved(_) => "v1.KeyRemoved",
             Event::Noted(_) => "v1.Noted",
             Event::Proposed(_) => "v1.Proposed",
             Event::Recorded(_) => "v1.Recorded",
@@ -126,6 +142,8 @@ impl Event {
             Event::Accepted(_) => 1,
             Event::Appended(_) => 1,
             Event::Approved(_) => 1,
+            Event::KeyAdded(_) => 1,
+            Event::KeyRemoved(_) => 1,
             Event::Noted(_) => 1,
             Event::Proposed(_) => 1,
             Event::Recorded(_) => 1,
@@ -143,6 +161,8 @@ impl Event {
             Event::Accepted(event) => ::serde_json::to_value(event),
             Event::Appended(event) => ::serde_json::to_value(event),
             Event::Approved(event) => ::serde_json::to_value(event),
+            Event::KeyAdded(event) => ::serde_json::to_value(event),
+            Event::KeyRemoved(event) => ::serde_json::to_value(event),
             Event::Noted(event) => ::serde_json::to_value(event),
             Event::Proposed(event) => ::serde_json::to_value(event),
             Event::Recorded(event) => ::serde_json::to_value(event),
@@ -178,6 +198,14 @@ impl Event {
             }
             "v1.Approved" => {
                 ::serde_json::from_value(args).map(Event::Approved).map_err(|_| unread())
+            }
+            "v1.KeyAdded" => {
+                ::serde_json::from_value(args).map(Event::KeyAdded).map_err(|_| unread())
+            }
+            "v1.KeyRemoved" => {
+                ::serde_json::from_value(args)
+                    .map(Event::KeyRemoved)
+                    .map_err(|_| unread())
             }
             "v1.Noted" => {
                 ::serde_json::from_value(args).map(Event::Noted).map_err(|_| unread())
@@ -233,6 +261,12 @@ impl Event {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::Approved(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::KeyAdded(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::KeyRemoved(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::Noted(event) => {

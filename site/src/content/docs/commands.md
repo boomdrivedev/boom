@@ -29,6 +29,9 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
 | [`boom send`](#boom-send) | Sends every note of the person not yet sent, in one act with no key that changes no claim. A person's. |
 | [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last entry. |
+| [`boom key add`](#boom-key-add) | Adds a security key to a registered person. An owner's, signed with their key. |
+| [`boom key remove`](#boom-key-remove) | Removes a key from a person who holds another, by its public key file or its fingerprint. An owner's, signed with their key. |
+| [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
@@ -473,6 +476,116 @@ With `--json`, the answer is `boom-sends/1`:
     {"entry": 21, "person": "ada", "at": 1765184400,
      "notes": [{"note": "6a7b8c9d0e1f", "claim": "status-read-from-events", "...": "..."},
                {"note": "2b3c4d5e6f7a", "claim": "boom-end-to-end", "...": "..."}]}
+  ]
+}
+```
+
+## `boom key add`
+
+```text
+boom key add <person> <public-key-file> [--key <key>]
+```
+
+A person holds one key or more: the key of their registration and each
+key that an owner adds to them. An owner adds a key to a registered
+person with this act, signed by the owner's key: the key of `--key`,
+else the key of Boom's settings. Boom adds only a security key or a
+passkey's key, of the types `sk-ssh-ed25519@openssh.com` and
+`sk-ecdsa-sha2-nistp256@openssh.com`. It refuses a key that another
+person holds, and a key that an owner removed from any person: Boom
+never registers or adds a removed key again. An add of a key that the
+person holds appends nothing and answers as the first did. From the
+entry that adds it, Boom takes the person's act signed by either key.
+
+A key is named by its fingerprint, `SHA256:<base64>`, as
+`ssh-keygen -l` gives it.
+
+```console
+$ boom key add bo bo-passkey.pub
+bo holds the key SHA256:Vb2Nc8Kq5Zr1Lm7Yt4Xs9Pw3Hd6Jf0Ga2Ue8Ri5To1E, added by entry 14
+```
+
+With `--json`, the answer is `boom-key/1`:
+
+```json
+{
+  "format": "boom-key/1",
+  "store": "/home/ada/.local/share/boom",
+  "person": "bo",
+  "act": "added",
+  "key": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFkat3...",
+  "fingerprint": "SHA256:Vb2Nc8Kq5Zr1Lm7Yt4Xs9Pw3Hd6Jf0Ga2Ue8Ri5To1E",
+  "entry": 14
+}
+```
+
+## `boom key remove`
+
+```text
+boom key remove <person> <key> [--key <key>]
+```
+
+An owner removes a person's key with this act, signed by the owner's
+key, as `boom key add` signs. `<key>` is the key's public key file, or
+its fingerprint, which `boom key show` gives. Boom refuses to remove a
+person's last key, so a person holds one key at least. From the entry
+that removes it, the key signs nothing for the person; each act that it
+signed before stands. A removal of a key removed from that person
+already appends nothing and answers as the first did.
+
+```console
+$ boom key remove bo SHA256:3hVq9Ld0n2mWb8yKc5TfR1pZx7GjU4sEaN6oQwHiYrM
+bo no longer holds the key SHA256:3hVq9Ld0n2mWb8yKc5TfR1pZx7GjU4sEaN6oQwHiYrM, removed by entry 15
+```
+
+With `--json`, the answer is `boom-key/1`, its `act` `removed`:
+
+```json
+{
+  "format": "boom-key/1",
+  "store": "/home/ada/.local/share/boom",
+  "person": "bo",
+  "act": "removed",
+  "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqKFKLW...",
+  "fingerprint": "SHA256:3hVq9Ld0n2mWb8yKc5TfR1pZx7GjU4sEaN6oQwHiYrM",
+  "entry": 15
+}
+```
+
+## `boom key show`
+
+```text
+boom key show [<person>]
+```
+
+Gives each person that the store registers, or the one named, whether
+they are an owner, and each key that they hold or held: its type, its
+fingerprint, the entry that registered or added it, and the entry that
+removed it. It appends nothing.
+
+```console
+$ boom key show
+ada, an owner
+  sk-ssh-ed25519@openssh.com SHA256:Ka9Pz3Wn6Rt0Yv2Bq8Lm5Hx1Cs7Df4Gj6Ue0Ni3Oy9Q, registered by entry 1
+bo
+  sk-ssh-ed25519@openssh.com SHA256:3hVq9Ld0n2mWb8yKc5TfR1pZx7GjU4sEaN6oQwHiYrM, registered by entry 2, removed by entry 15
+  sk-ecdsa-sha2-nistp256@openssh.com SHA256:Vb2Nc8Kq5Zr1Lm7Yt4Xs9Pw3Hd6Jf0Ga2Ue8Ri5To1E, added by entry 14
+```
+
+With `--json`, the answer is `boom-keys/1`:
+
+```json
+{
+  "format": "boom-keys/1",
+  "persons": [
+    {"person": "ada", "owner": true,
+     "keys": [{"key": "sk-ssh-ed25519@openssh.com AAAA...", "type": "sk-ssh-ed25519@openssh.com",
+               "fingerprint": "SHA256:Ka9Pz3Wn6Rt0Yv2Bq8Lm5Hx1Cs7Df4Gj6Ue0Ni3Oy9Q", "added_in": 1, "removed_in": null}]},
+    {"person": "bo", "owner": false,
+     "keys": [{"key": "sk-ssh-ed25519@openssh.com AAAA...", "type": "sk-ssh-ed25519@openssh.com",
+               "fingerprint": "SHA256:3hVq9Ld0n2mWb8yKc5TfR1pZx7GjU4sEaN6oQwHiYrM", "added_in": 2, "removed_in": 15},
+              {"key": "sk-ecdsa-sha2-nistp256@openssh.com AAAA...", "type": "sk-ecdsa-sha2-nistp256@openssh.com",
+               "fingerprint": "SHA256:Vb2Nc8Kq5Zr1Lm7Yt4Xs9Pw3Hd6Jf0Ga2Ue8Ri5To1E", "added_in": 14, "removed_in": null}]}
   ]
 }
 ```
