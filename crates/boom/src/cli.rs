@@ -22,7 +22,7 @@ use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
-use crate::{batch, context, repository, settings, Failure};
+use crate::{act, batch, context, repository, settings, Failure};
 
 /// What a command reads from its process: the folders a store's path
 /// is resolved under, the working folder a repository is declared from,
@@ -3442,24 +3442,7 @@ pub(crate) fn accept_versions(
     let state = if waiting.is_empty() {
         store.state_for(&scope)?
     } else {
-        let mut told = format!(
-            "This accept takes {} in one entry:\n",
-            plural(waiting.len(), "version", "versions")
-        );
-        for named in &waiting {
-            let held = state.holding(&named.name, &named.version);
-            let kind = held.map_or("claim", |claim| claim.kind.as_str());
-            told.push_str(&format!("  {kind} {}@{}", named.name, named.version));
-            // What the accept takes out of force, which the person reads
-            // before the key signs.
-            if let Some(supersession) = held
-                .and_then(|claim| claim.version(&named.version))
-                .and_then(|version| version.proposal.supersedes.as_ref())
-            {
-                told.push_str(&format!(", which supersedes {}", supersession.claim));
-            }
-            told.push('\n');
-        }
+        let told = accept_told(&state, &waiting);
         let entry = Entry {
             at: now,
             rules: crate::judge::RULES,
@@ -3525,6 +3508,44 @@ pub(crate) fn accept_versions(
         words.push('\n');
     }
     Ok((accepted, words))
+}
+
+/// What an accept of `versions` takes, which the person reads before the
+/// key signs: each version with its kind, and what it takes out of force.
+fn accept_told(state: &State, versions: &[Named]) -> String {
+    let mut told = format!(
+        "This accept takes {} in one entry:\n",
+        plural(versions.len(), "version", "versions")
+    );
+    for named in versions {
+        let held = state.holding(&named.name, &named.version);
+        let kind = held.map_or("claim", |claim| claim.kind.as_str());
+        told.push_str(&format!("  {kind} {}@{}", named.name, named.version));
+        // What the accept takes out of force, which the person reads
+        // before the key signs.
+        if let Some(supersession) = held
+            .and_then(|claim| claim.version(&named.version))
+            .and_then(|version| version.proposal.supersedes.as_ref())
+        {
+            told.push_str(&format!(", which supersedes {}", supersession.claim));
+        }
+        told.push('\n');
+    }
+    told
+}
+
+/// What a send back of `versions` versions takes, which the person reads
+/// before the key signs: each note that it names.
+fn send_back_told(versions: usize, notes: &[judge::Note]) -> String {
+    let mut told = format!(
+        "The send back takes {} and {}:\n",
+        plural(versions, "version", "versions"),
+        plural(notes.len(), "note", "notes")
+    );
+    for note in notes {
+        told.push_str(&format!("  {}\n", note_words(note)));
+    }
+    told
 }
 
 /// `n` and its noun, of one or of many.
@@ -3777,7 +3798,7 @@ fn reject(
 /// naming each note that the reject leaves open, which the person is
 /// told of before the key signs
 /// (a-send-back-names-each-note-that-its-reject-leaves-open). `boom
-/// reject` and the page's Send back and Drop write through it.
+/// reject` writes through it.
 pub fn reject_versions(
     store: &mut Store,
     signer: &dyn Signer,
@@ -3804,17 +3825,11 @@ pub fn reject_versions(
                     })
                 }
             };
-            let mut told = String::new();
-            if ending == Ending::SendBack {
-                told.push_str(&format!(
-                    "The send back takes {} and {}:\n",
-                    plural(versions.len(), "version", "versions"),
-                    plural(notes.len(), "note", "notes")
-                ));
-                for note in &notes {
-                    told.push_str(&format!("  {}\n", note_words(note)));
-                }
-            }
+            let told = if ending == Ending::SendBack {
+                send_back_told(versions.len(), &notes)
+            } else {
+                String::new()
+            };
             let entry = Entry {
                 at: now,
                 rules: crate::judge::RULES,
@@ -3834,6 +3849,49 @@ pub fn reject_versions(
         state,
         notes,
     })
+}
+
+/// Writes `asked`, a person's act on a batch that waits, as boom's judge
+/// writes it (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch):
+/// tells the person what it takes, in the words of `boom accept` and
+/// `boom reject --send-back`, has `signer`'s key sign its signed part as
+/// written, and appends it. Where the append is refused because the
+/// person signed another act meanwhile, it asks the judge again, read up
+/// to the event that the store had fixed now, and the key signs again
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). The page's
+/// Accept, Send back and Drop write through it.
+pub fn write_act(
+    store: &mut Store,
+    signer: &dyn Signer,
+    asked: &act::Asked,
+) -> Result<(Written, State), Failure> {
+    let written = store.read(|db| act::written(db, asked))?;
+    let told = match (asked.ending, &written.entry.act) {
+        (act::Ending::Accept, Act::Accepted { versions }) => {
+            let state = store.state_for(&Scope::names(
+                versions.iter().map(|named| named.name.clone()),
+            ))?;
+            accept_told(&state, versions)
+        }
+        (act::Ending::SendBack, _) => send_back_told(written.takes.len(), &written.notes),
+        _ => String::new(),
+    };
+    if !told.is_empty() {
+        signer.tell(&told);
+    }
+    let signature = signer.sign(written.signed.as_bytes())?;
+    match store.append(&written.signed, Some(&signature), &[]) {
+        Err(Failure::Refused(why)) if why.contains("signers_last_act") => {
+            let again = act::Asked {
+                fixed: store.fixed()?,
+                ..asked.clone()
+            };
+            let written = store.read(|db| act::written(db, &again))?;
+            let signature = signer.sign(written.signed.as_bytes())?;
+            store.append(&written.signed, Some(&signature), &[])
+        }
+        appended => appended,
+    }
 }
 
 /// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`,

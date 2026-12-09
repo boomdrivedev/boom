@@ -624,7 +624,7 @@ impl Store {
 
     /// The number of the newest event that the store's orderer had fixed:
     /// the log's last with no backend.
-    fn fixed(&self) -> Result<u64, Failure> {
+    pub fn fixed(&self) -> Result<u64, Failure> {
         match &self.access {
             Access::Alone(_) => self.last(),
             Access::Host(hosted) => hosted.fixed(),
