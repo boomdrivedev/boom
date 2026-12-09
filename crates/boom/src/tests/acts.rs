@@ -1,7 +1,7 @@
 //! The signed part of a person's accept, send back or drop of a batch
 //! that waits, which boom's judge writes from the store's tables alone,
-//! naming how far its person had read, and judges as the act of the key
-//! that the store registers to them
+//! naming how far its person had read, and judges as the act of a key
+//! that they hold
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
 //! a-signed-act-links-only-what-is-fixed-when-it-is-signed).
 
@@ -469,6 +469,27 @@ fn a_passkey_signs_the_judges_bytes() {
         ),
         Ok(())
     );
+    committed(&place, &written, &signature);
+    assert_eq!(place.status(MONEY, &money), "accepted");
+}
+
+#[test]
+fn a_key_that_an_owner_added_signs_the_judges_accept() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let bo = place.registered(&chuck, "bo", 2);
+    let added = place.passkey("bo-passkey", 4);
+    place.json(&["key", "add", "bo", &format!("{added}.pub"), "--key", &chuck]);
+    place.json(&["key", "remove", "bo", &format!("{bo}.pub"), "--key", &chuck]);
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let written = written(
+        &place,
+        &asked(Ending::Accept, MONEY, &money, "bo", last(&place)),
+    )
+    .unwrap();
+    let signature = place
+        .keys
+        .sign_with(Path::new(&added), "boom", written.signed.as_bytes());
     committed(&place, &written, &signature);
     assert_eq!(place.status(MONEY, &money), "accepted");
 }

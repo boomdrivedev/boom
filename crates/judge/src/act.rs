@@ -1,10 +1,9 @@
 //! The signed part of a person's act on a batch that waits: their accept,
 //! their send back with the notes that it leaves open, or their drop,
-//! written from the store's tables alone, judged as the act of the key
-//! that the store registers to the person, with the bytes that their
-//! signature signs over it. The machine and the page write one signed
-//! part for one act through it, so no other language holds a copy of what
-//! a person signs
+//! written from the store's tables alone, judged as the act of a key that
+//! the person holds, with the bytes that their signature signs over it.
+//! The machine and the page write one signed part for one act through it,
+//! so no other language holds a copy of what a person signs
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
 //! a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop).
 
@@ -81,11 +80,11 @@ pub struct Written {
 
 /// The act `asked` of its person on the batch that waits headed by its
 /// `claim@version`, written from the tables on `db` and judged as the act
-/// of the key that the store registers to the person, before any key
-/// signs it. Refused, saying why, where the store registers no such
-/// person, no batch that waits is headed by that version, Boom refuses
-/// the accept of the batch, the store's tree holds no head at `fixed`, or
-/// the judge refuses the entry.
+/// of a key that the person holds, before any key signs it. Refused,
+/// saying why, where the store registers no such person, no batch that
+/// waits is headed by that version, Boom refuses the accept of the batch,
+/// the store's tree holds no head at `fixed`, or the judge refuses the
+/// entry.
 pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     let person = asked.person.as_str();
     let registered = db
@@ -159,8 +158,11 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     let key = state
         .persons
         .get(person)
-        .map(|registered| registered.key.clone())
-        .ok_or_else(|| Failure::refused(format!("no person {person} is registered")))?;
+        .ok_or_else(|| Failure::refused(format!("no person {person} is registered")))?
+        .held()
+        .next()
+        .map(|held| held.key.clone())
+        .ok_or_else(|| Failure::refused(format!("{person} holds no key")))?;
     match judge::judge(&state, &entry, &signed, Proof::ToBeSigned(&key)) {
         Verdict::Counts => {}
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
