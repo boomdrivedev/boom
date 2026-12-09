@@ -99,7 +99,8 @@ impl Scope {
                 scope.signers.insert(person.clone());
             }
             match &entry.act {
-                Act::Registered { .. } => {}
+                // Every person and every key is read for each entry.
+                Act::Registered { .. } | Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
                 Act::Other { .. } => {
                     scope.acts.insert(entry::act_hash(&entry.signed_part()));
                 }
@@ -380,6 +381,7 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             }
         }
         Act::Registered { person, .. } => write_person(writes, &state.persons[person]),
+        Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
         Act::Proposed { claim, .. } => {
             write_claim(writes, holding(state, &claim.name, &claim.version));
         }

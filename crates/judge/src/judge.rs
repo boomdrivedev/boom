@@ -874,10 +874,14 @@ pub fn check_other_type(act: &str) -> Result<(), String> {
 /// An act's form: what holds of it whatever the store holds.
 fn check_form(act: &Act) -> Result<(), String> {
     match act {
-        Act::Registered { person, key, .. } => {
+        Act::Registered { person, key, .. } | Act::KeyAdded { person, key } => {
             claim::check_name(person)?;
             let key = registered_key(key)?;
             sign::check_key_type(&key)
+        }
+        Act::KeyRemoved { person, key } => {
+            claim::check_name(person)?;
+            registered_key(key).map(|_| ())
         }
         Act::Proposed { claim, attach, .. } => {
             check_attach(attach.as_ref())?;
@@ -1301,6 +1305,18 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
                 "only an owner sets a repository: a person's act needs their signature".to_owned(),
             )
         }
+        Act::KeyAdded { .. } => {
+            return Err(
+                "only an owner adds a key to a person: a person's act needs their signature"
+                    .to_owned(),
+            )
+        }
+        Act::KeyRemoved { .. } => {
+            return Err(
+                "only an owner removes a person's key: a person's act needs their signature"
+                    .to_owned(),
+            )
+        }
         Act::Noted { .. } => return Err("only a person writes a note".to_owned()),
         Act::Sent { .. } => return Err("only a person sends notes".to_owned()),
         Act::Approved { .. } => {
@@ -1330,6 +1346,14 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
         Act::Registered { person, key, owner } => {
             check_registration(state, &entry.actor, person, key, *owner)
         }
+        Act::KeyAdded { .. } => Err(format!(
+            "adding a key comes with rule set 8: this one is of rule set {}",
+            entry.rules
+        )),
+        Act::KeyRemoved { .. } => Err(format!(
+            "removing a key comes with rule set 8: this one is of rule set {}",
+            entry.rules
+        )),
         Act::Proposed {
             claim,
             imported,
@@ -2544,6 +2568,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             act: entry.act.name().to_owned(),
         });
     match &entry.act {
+        Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
         Act::Other { act, links, .. } => {
             if act == LANDED {
                 for link in links {

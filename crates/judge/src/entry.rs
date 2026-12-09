@@ -127,6 +127,23 @@ pub enum Act {
         /// Whether they are an owner.
         owner: bool,
     },
+    /// A key added to a registered person by an owner, from rule set 8
+    /// (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
+    KeyAdded {
+        /// The person's name.
+        person: String,
+        /// The key, an OpenSSH public key line with no comment.
+        key: String,
+    },
+    /// A key removed from a person by an owner, from rule set 8, named
+    /// whole so the entry says which key it removes without the store
+    /// (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
+    KeyRemoved {
+        /// The person's name.
+        person: String,
+        /// The key, an OpenSSH public key line with no comment.
+        key: String,
+    },
     /// A version of a claim proposed.
     Proposed {
         /// The claim's version, boxed so a proposal with its edges is no
@@ -257,6 +274,8 @@ impl Act {
             Act::Approved { .. } => "approved",
             Act::Recorded { .. } => "recorded",
             Act::Registered { .. } => "registered",
+            Act::KeyAdded { .. } => "key_added",
+            Act::KeyRemoved { .. } => "key_removed",
             Act::Proposed { .. } => "proposed",
             Act::Accepted { .. } => "accepted",
             Act::Rejected { .. } => "rejected",
@@ -269,11 +288,13 @@ impl Act {
 
     /// The versions the act names, each as its claim's name and its
     /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration or a send, which
-    /// names notes.
+    /// withdrawal's each, and none for a registration, a key's add or
+    /// removal, or a send, which names notes.
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
+            | Act::KeyAdded { .. }
+            | Act::KeyRemoved { .. }
             | Act::Repository { .. }
             | Act::Other { .. }
             | Act::Approved { .. }
@@ -535,6 +556,29 @@ struct RegisteredPart {
     person: String,
     key: String,
     owner: bool,
+}
+
+/// A key's add or removal: the person and the key, after the fields of
+/// each signed act.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KeyPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    person: String,
+    key: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -841,6 +885,19 @@ impl Entry {
                 key: key.clone(),
                 owner: *owner,
             }),
+            Act::KeyAdded { person, key } | Act::KeyRemoved { person, key } => {
+                serde_json::to_string(&KeyPart {
+                    format,
+                    act,
+                    at,
+                    rules,
+                    actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
+                    person: person.clone(),
+                    key: key.clone(),
+                })
+            }
             Act::Proposed {
                 claim,
                 imported,
@@ -1045,6 +1102,21 @@ impl Entry {
                     },
                 })
             }
+            Some(act @ ("key_added" | "key_removed")) => {
+                let part: KeyPart = serde_json::from_str(signed).map_err(form)?;
+                let (person, key) = (part.person, part.key);
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: if act == "key_added" {
+                        Act::KeyAdded { person, key }
+                    } else {
+                        Act::KeyRemoved { person, key }
+                    },
+                })
+            }
             Some("proposed") => {
                 let part: ProposedPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
@@ -1183,7 +1255,7 @@ impl Entry {
                 })
             }
             Some(other) => Err(format!(
-                "its act is {other}, none of registered, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved and recorded, nor another tool's <tool>.<type>"
+                "its act is {other}, none of registered, key_added, key_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved and recorded, nor another tool's <tool>.<type>"
             )),
             None => Err("it names no act".to_owned()),
         }
@@ -1222,6 +1294,8 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 pub fn event_name(act: &str) -> &'static str {
     match act {
         "registered" => "v1.Registered",
+        "key_added" => "v1.KeyAdded",
+        "key_removed" => "v1.KeyRemoved",
         "proposed" => "v1.Proposed",
         "accepted" => "v1.Accepted",
         "repository" => "v1.RepositorySet",
@@ -1236,8 +1310,10 @@ pub fn event_name(act: &str) -> &'static str {
 }
 
 /// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 11] = [
+pub const EVENT_NAMES: [&str; 13] = [
     "v1.Registered",
+    "v1.KeyAdded",
+    "v1.KeyRemoved",
     "v1.Proposed",
     "v1.Accepted",
     "v1.RepositorySet",
@@ -1276,6 +1352,14 @@ const SCHEMA_V1: &[(&str, &str)] = &[
     (
         "Registered",
         include_str!("../../../schema/v1/Registered.schema.json"),
+    ),
+    (
+        "KeyAdded",
+        include_str!("../../../schema/v1/KeyAdded.schema.json"),
+    ),
+    (
+        "KeyRemoved",
+        include_str!("../../../schema/v1/KeyRemoved.schema.json"),
     ),
     (
         "Proposed",
@@ -1392,6 +1476,8 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
 pub fn definition_of(name: &str) -> Option<&'static str> {
     Some(match name {
         "v1.Registered" => "registered_entry",
+        "v1.KeyAdded" => "key_added_entry",
+        "v1.KeyRemoved" => "key_removed_entry",
         "v1.Proposed" => "proposed_entry",
         "v1.Accepted" => "accepted_entry",
         "v1.RepositorySet" => "repository_set_entry",
@@ -1611,6 +1697,8 @@ impl Event {
         }
         match self.name.as_str() {
             "v1.Registered" => typed::<v1::Registered>(args),
+            "v1.KeyAdded" => typed::<v1::KeyAdded>(args),
+            "v1.KeyRemoved" => typed::<v1::KeyRemoved>(args),
             "v1.Proposed" => typed::<v1::Proposed>(args),
             "v1.Accepted" => typed::<v1::Accepted>(args),
             "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
@@ -1641,6 +1729,8 @@ impl Event {
         held_to_schema(name, args)?;
         match name {
             "v1.Registered" => held::<v1::Registered>(args),
+            "v1.KeyAdded" => held::<v1::KeyAdded>(args),
+            "v1.KeyRemoved" => held::<v1::KeyRemoved>(args),
             "v1.Proposed" => held::<v1::Proposed>(args),
             "v1.Accepted" => held::<v1::Accepted>(args),
             "v1.RepositorySet" => held::<v1::RepositorySet>(args),
@@ -2252,6 +2342,75 @@ mod tests {
         let signed = sent()
             .signed_part()
             .replace(r#""notes":"#, r#""reason":"done reading","notes":"#);
+        let refused = Entry::parse(&signed).unwrap_err();
+        assert!(refused.contains("unknown field `reason`"), "{refused}");
+    }
+
+    /// Ada's add of bo's passkey's key, or its removal, signed after she
+    /// read entry 3.
+    fn key_act(added: bool) -> Entry {
+        let person = "bo".to_owned();
+        let key = "sk-ecdsa-sha2-nistp256@openssh.com AAAA".to_owned();
+        Entry {
+            at: 1_763_424_600,
+            rules: crate::judge::RULES,
+            read: Some(Read {
+                read_up_to: ReadUpTo {
+                    number: 3,
+                    head: GENESIS.to_owned(),
+                },
+                signers_last_act: Some(GENESIS.to_owned()),
+            }),
+            actor: Actor::Person("ada".to_owned()),
+            act: if added {
+                Act::KeyAdded { person, key }
+            } else {
+                Act::KeyRemoved { person, key }
+            },
+        }
+    }
+
+    #[test]
+    fn a_keys_add_and_its_removal_read_back_from_their_signed_part() {
+        for (added, name, event) in [
+            (true, "key_added", "v1.KeyAdded"),
+            (false, "key_removed", "v1.KeyRemoved"),
+        ] {
+            let entry = key_act(added);
+            let signed = entry.signed_part();
+            assert_eq!(
+                keys(&signed),
+                [
+                    "format",
+                    "act",
+                    "at",
+                    "rules",
+                    "actor",
+                    "read_up_to",
+                    "signers_last_act",
+                    "person",
+                    "key"
+                ],
+                "{signed}"
+            );
+            assert!(
+                signed.starts_with(&format!(r#"{{"format":"boom-entry/1","act":"{name}","#)),
+                "{signed}"
+            );
+            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
+            assert_eq!(Entry::parse(&signed).unwrap().signed_part(), signed);
+            assert_eq!(entry.act.name(), name);
+            assert_eq!(event_name(name), event);
+            assert!(entry.act.targets().is_empty());
+            assert!(entry.act.links().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_keys_removal_with_a_reason_is_refused() {
+        let signed = key_act(false)
+            .signed_part()
+            .replace(r#""person":"bo""#, r#""reason":"lost","person":"bo""#);
         let refused = Entry::parse(&signed).unwrap_err();
         assert!(refused.contains("unknown field `reason`"), "{refused}");
     }

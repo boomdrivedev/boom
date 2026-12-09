@@ -5574,6 +5574,13 @@ fn append(
     })
 }
 
+/// A key as `boom log` names it: its fingerprint, or the line as written
+/// where it reads as no key.
+fn key_words(key: &str) -> String {
+    ssh_key::PublicKey::from_openssh(key)
+        .map_or_else(|_| key.to_owned(), |key| sign::fingerprint(&key))
+}
+
 fn log(path: &Location) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
 
@@ -5652,6 +5659,12 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 }) = &parsed
                 {
                     format!(" {}", judge::notes_words(notes.len()))
+                } else if let Ok(Entry {
+                    act: Act::KeyAdded { person, key } | Act::KeyRemoved { person, key },
+                    ..
+                }) = &parsed
+                {
+                    format!(" {person} {}", key_words(key))
                 } else if !targets.is_empty() {
                     format!(" {}", targets.join(", "))
                 } else if !links.is_empty() {
