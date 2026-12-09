@@ -8,8 +8,8 @@
 // page of each version of a narrative and of each version of another
 // claim that a note is on, each with its notes, of the notes of the
 // example's accepter not yet sent, of the sends after entry 0, of the
-// design book and of the act of each `asked` of the example's acts
-// compared with the example's rows, its `waiting`, its `closed`, its
+// design book and of the act of each `asked` of the example's acts, with
+// the authors of its signed part, compared with the example's rows, its `waiting`, its `closed`, its
 // `pages`, its `unsent`, its `sends`, its `book` and its `acts`, and the
 // module's authors of a person's act held to the judge's words
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
@@ -144,8 +144,8 @@ function pagedVersions(made) {
  * that `pages` names, at the image address `blob:sha256-`, each version
  * that gets a page by its tables `claims`, `versions` and `notes`, the
  * notes of `accepter` not yet sent, the sends after entry 0, the design
- * book, and the act of each `asked` of `acts`, with its `signed` and its
- * `signed_data`.
+ * book, and the act of each `asked` of `acts`, with its `signed`, its
+ * `signed_data` and the module's `authors` of its `signed`.
  */
 function replay(events, accepter, pages, acts) {
   const db = loaded(events);
@@ -164,10 +164,10 @@ function replay(events, accepter, pages, acts) {
     unsent: JSON.parse(judge.unsent(accepter, read)),
     sends: JSON.parse(judge.sends(0, read)),
     book: JSON.parse(judge.book("", read)),
-    acts: acts.map(({ asked }) => ({
-      asked,
-      ...JSON.parse(judge.act(JSON.stringify(asked), read)),
-    })),
+    acts: acts.map(({ asked }) => {
+      const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
+    }),
   };
   db.close();
   return made;
@@ -367,6 +367,21 @@ describe("the WebAssembly judge", () => {
     );
     expect(found).toStartWith("sends: unsent differs at its note 0: ");
     expect(found).toContain(JSON.stringify(note));
+  });
+
+  test("names the example, acts and the act where an act's authors are not the judge's", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const altered = structuredClone(example);
+    const act = altered.acts[0];
+    expect(act.authors.by_author).toBe(false);
+    act.authors.by_author = true;
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages, example.acts),
+    );
+    expect(found).toStartWith("claims: acts differs at its act 0: ");
+    expect(found).toContain(JSON.stringify(act));
   });
 
   test("names the example, acts and the act where an act is not the judge's", () => {
