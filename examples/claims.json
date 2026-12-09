@@ -1413,8 +1413,8 @@
         "fixed": 20,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1fa1d3ad7eb20396faa75bbdc1de9f61b223005007ea01732fa7f9add2276b4\"},\"signers_last_act\":\"1f14b525c334560956c7ebb01601f2590aee16c6ebfaf2b091c7a5f922ff6716\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECDDd6houpA5M6H0tXyPkIiNenQayp6E4B5dD2XEVQHzygzvwbNdLdZoRlGoeaI8WmKSajmxawrJR022kI5Ul_G"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"56edeeb0860a38bdf15aa00a024c9299a03a84ec1025c55e1796946b9f152ee8\"},\"signers_last_act\":\"3f88923f2edee87b4bd402cf728fc27a23ddcf4d70248b2ba49653a22d7846ca\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDyJZsSPr_Cy9iqq-vwo74hCW2c6iskuoy2ZOy-07PpvUBHb2ZkgpVu5HciOWaccbjmTGMKJ0ZWvIAXfd36-8EM"
     },
     {
       "asked": {
@@ -1426,8 +1426,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1fa1d3ad7eb20396faa75bbdc1de9f61b223005007ea01732fa7f9add2276b4\"},\"signers_last_act\":\"1f14b525c334560956c7ebb01601f2590aee16c6ebfaf2b091c7a5f922ff6716\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECsxVkMADNPm1RyLVGDuVjQ-Brs9pgfUnKpajh8JxHvHzi1FN9OgXCf5Eqahf8ihaCcsIC2l3kJ09Y5cftWH16P"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"56edeeb0860a38bdf15aa00a024c9299a03a84ec1025c55e1796946b9f152ee8\"},\"signers_last_act\":\"3f88923f2edee87b4bd402cf728fc27a23ddcf4d70248b2ba49653a22d7846ca\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECXX7WHq8MVpdHQXFfTuLCIntFDxUFHew9qxLhRCcSXQJ-jy2W-EHDEqILmsFvO2PsLwacsVwYV9ZlF38U8nkQb"
     },
     {
       "asked": {
@@ -1439,8 +1439,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1fa1d3ad7eb20396faa75bbdc1de9f61b223005007ea01732fa7f9add2276b4\"},\"signers_last_act\":\"1f14b525c334560956c7ebb01601f2590aee16c6ebfaf2b091c7a5f922ff6716\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEADIEslccBagL1-0vVVIzLUit4w0kOGT8-nnAnHti8G2lfglEEcuNwsj1m_pabL8TjLyzMNU-iS9-QRiBgYBAZh"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"56edeeb0860a38bdf15aa00a024c9299a03a84ec1025c55e1796946b9f152ee8\"},\"signers_last_act\":\"3f88923f2edee87b4bd402cf728fc27a23ddcf4d70248b2ba49653a22d7846ca\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBFr7H224-dC23E2qxAlM4lEP55hgl1RHvD_AjhoTxpuB-4qfRUWNn6VTDFEfv0CHy_i_1ym8KvAJv7wrK_ugxK"
     },
     {
       "asked": {
@@ -1452,8 +1452,8 @@
         "fixed": 20,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1fa1d3ad7eb20396faa75bbdc1de9f61b223005007ea01732fa7f9add2276b4\"},\"signers_last_act\":\"1f14b525c334560956c7ebb01601f2590aee16c6ebfaf2b091c7a5f922ff6716\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}]}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBJ4ub-tH42yV8olE2UnO-ujiv4y-UO946yZ1eyVc7ab9JpQA9cHOtQasV4H9ON29_QPd0cf9_Zc9qtQxgk5AgQ"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"56edeeb0860a38bdf15aa00a024c9299a03a84ec1025c55e1796946b9f152ee8\"},\"signers_last_act\":\"3f88923f2edee87b4bd402cf728fc27a23ddcf4d70248b2ba49653a22d7846ca\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB0MbtcUN39MiqNR-BUCbsfXpRHTsUFPL2yh0LIFcQQI5NAxr8QzkSsRPSsD5k9ve0MYWFRjWn_bKq7DyeEDaUz"
     },
     {
       "asked": {
@@ -1465,8 +1465,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1fa1d3ad7eb20396faa75bbdc1de9f61b223005007ea01732fa7f9add2276b4\"},\"signers_last_act\":\"1f14b525c334560956c7ebb01601f2590aee16c6ebfaf2b091c7a5f922ff6716\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAeiGY1B_0cllyM6kTkpKuDbZNTqDkdq8shBBEKK93Iivnuiete0iAW_HP4JhQu2mKb4G6HSnfauUNjT9Bm-2ZG"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"56edeeb0860a38bdf15aa00a024c9299a03a84ec1025c55e1796946b9f152ee8\"},\"signers_last_act\":\"3f88923f2edee87b4bd402cf728fc27a23ddcf4d70248b2ba49653a22d7846ca\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDlVEvVkZPW26kt-u5wsdBVSDur0vR5EZde8I-zSDK08nA0eJeVLim55XjBiaO15R6aIyzXCnmoSbiWULJyHOuB"
     },
     {
       "asked": {
@@ -1478,8 +1478,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1fa1d3ad7eb20396faa75bbdc1de9f61b223005007ea01732fa7f9add2276b4\"},\"signers_last_act\":\"1f14b525c334560956c7ebb01601f2590aee16c6ebfaf2b091c7a5f922ff6716\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBDUVCSuJMaTi_PjpU41J1i5vu1ySQMnstHcfYsNo_7b9kd7xbTlMEBV5l2y56XshwDXckIub14V_8ylHC1Pwqf"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"56edeeb0860a38bdf15aa00a024c9299a03a84ec1025c55e1796946b9f152ee8\"},\"signers_last_act\":\"3f88923f2edee87b4bd402cf728fc27a23ddcf4d70248b2ba49653a22d7846ca\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDEBGQvESHtzkcCWzE_fPfjwCRivTK_7J4NzYF96O_ZzhKB0c3x4bWuP9zF82qGjykH_apgzLj_FhQbzSNnCVdM"
     }
   ]
 }

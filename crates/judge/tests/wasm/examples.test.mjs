@@ -371,7 +371,7 @@ describe("the WebAssembly judge", () => {
     const example = examples.find((one) => one.name === "claims");
     const altered = structuredClone(example);
     const act = altered.acts[0];
-    act.signed = act.signed.replace('"rules":7', '"rules":6');
+    act.signed = act.signed.replace(/"rules":(\d+)/, (_, rules) => `"rules":${Number(rules) - 1}`);
     expect(act.signed).not.toBe(example.acts[0].signed);
     const found = difference(
       example.name,
