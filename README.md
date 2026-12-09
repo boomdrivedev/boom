@@ -143,6 +143,18 @@ claims that hold.
   form `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, which boom's judge
   verifies as `ssh-keygen -Y verify` does. A person rejects several
   versions with one reason and one touch of the key.
+- **A person holds one key or more.** A person's registration gives
+  them their first key. From rule set 8 an owner adds a key to a person
+  with `boom key add <person> <public-key-file>`, such as the key of the
+  person's passkey beside their security key, and removes one with
+  `boom key remove <person> <key>`, the key named by its public key file
+  or its fingerprint. Each is an act that the owner's key signs. Boom
+  takes a person's act signed by any key that the person held at the
+  act's place in the log, and a removal never changes an act before it.
+  Boom never registers or adds a removed key again, and refuses to
+  remove a person's last key. `boom key show [<person>]` gives the
+  persons' keys, held and removed, each with its fingerprint and the
+  entries that added and removed it.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
@@ -521,7 +533,7 @@ claims that hold.
   `~/.config/boom/config.toml` names the private key file and the
   program that gives its passphrase:
   `key = { path = "~/.ssh/id_ed25519_sk", askpass = "~/bin/boom-askpass" }`.
-  `boom accept`, `reject`, `approve`, `register` and `repo` then sign
+  `boom accept`, `reject`, `approve`, `register`, `key` and `repo` then sign
   with that key when no `--key` is given, and `ssh-keygen` gets the
   passphrase from the program as `SSH_ASKPASS`. The page gives each
   command with no `--key`, and signs a note and the acts of a round with
@@ -714,7 +726,7 @@ tag.
 
 | path | what |
 |---|---|
-| `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes and the design book, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/v1/` | the store's schema, from which weir writes the events' Rust and TypeScript: a file for each event, and the definitions they share, the signed part of each event's entry among them |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends and the design book, which boom's tests replay |
