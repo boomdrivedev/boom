@@ -39,9 +39,15 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
             .column(text("name").primary_key())
-            .column(text("key"))
             .column(int("owner"))
             .column(int("registered_in")),
+        // Each key that the store registered or added to a person, with
+        // the entry that removed it, where one did.
+        Table::new("keys")
+            .column(text("key").primary_key())
+            .column(text("person"))
+            .column(int("added_in"))
+            .column(int("removed_in").nullable()),
         Table::new("claims")
             .column(text("name").primary_key())
             .column(text("term").primary_key())

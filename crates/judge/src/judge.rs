@@ -90,12 +90,60 @@ const ONE_DRAFT_LINE: u32 = 1;
 pub struct Person {
     /// Their name, kebab case.
     pub name: String,
-    /// Their security key's public half.
-    pub key: PublicKey,
+    /// Each key that they hold or held, in the order that the log added
+    /// them: the key of their registration first.
+    pub keys: Vec<HeldKey>,
     /// Whether they are an owner, who registers persons.
     pub owner: bool,
     /// The entry that registered them.
     pub registered_in: u64,
+}
+
+/// A key that a person holds or held: the entry that registered or added
+/// it, and the entry that removed it, where one did.
+#[derive(Debug, Clone)]
+pub struct HeldKey {
+    /// The key's public half.
+    pub key: PublicKey,
+    /// The entry that registered or added it.
+    pub added_in: u64,
+    /// The entry that removed it, or none while the person holds it.
+    pub removed_in: Option<u64>,
+}
+
+impl HeldKey {
+    /// Whether it is the key `key`, by its key data.
+    pub fn is(&self, key: &PublicKey) -> bool {
+        self.key.key_data() == key.key_data()
+    }
+}
+
+impl Person {
+    /// Whether they hold `key` now: one of their keys, which no entry
+    /// removed.
+    pub fn holds(&self, key: &PublicKey) -> bool {
+        self.keys
+            .iter()
+            .any(|held| held.is(key) && held.removed_in.is_none())
+    }
+
+    /// Their key `key`, held or removed.
+    pub fn key_of(&self, key: &PublicKey) -> Option<&HeldKey> {
+        self.keys.iter().find(|held| held.is(key))
+    }
+
+    /// The keys that they hold now, in the order added.
+    pub fn held(&self) -> impl Iterator<Item = &HeldKey> {
+        self.keys.iter().filter(|held| held.removed_in.is_none())
+    }
+
+    /// The key of their registration.
+    pub fn registration_key(&self) -> &HeldKey {
+        self.keys
+            .iter()
+            .find(|held| held.added_in == self.registered_in)
+            .unwrap_or(&self.keys[0])
+    }
 }
 
 /// A repository a store registers, with its settings, as the newest
@@ -578,11 +626,18 @@ impl State {
         notes
     }
 
-    /// The person `key` is registered to.
+    /// The person who holds `key` now: none for a key that an entry
+    /// removed.
     pub fn person_by_key(&self, key: &PublicKey) -> Option<&Person> {
+        self.persons.values().find(|person| person.holds(key))
+    }
+
+    /// The person whom the store registered or added `key` to, with the
+    /// key, held or removed.
+    pub fn key_holder(&self, key: &PublicKey) -> Option<(&Person, &HeldKey)> {
         self.persons
             .values()
-            .find(|person| person.key.key_data() == key.key_data())
+            .find_map(|person| person.key_of(key).map(|held| (person, held)))
     }
 
     /// The claims named `name`: one, or for a term one in each
@@ -1163,8 +1218,10 @@ fn registered_key(key: &str) -> Result<PublicKey, String> {
         .map_err(|error| format!("its key is not an OpenSSH public key: {error}"))
 }
 
-/// A person's entry: signed by the key the store registered to them
-/// before it, or, for the store's first entry, by the key it registers.
+/// A person's entry: signed by a key that they hold at its place, one
+/// that a counted entry before it registered or added to them and none
+/// removed, or, for the store's first entry, by the key it registers
+/// (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
 fn check_person(
     state: &State,
     entry: &Entry,
@@ -1200,10 +1257,10 @@ fn check_person(
             _ => Err(format!("{act} carries the person's name and no signature")),
         };
     }
-    let key = if state.persons.is_empty() {
+    let keys = if state.persons.is_empty() {
         match &entry.act {
             Act::Registered { person, key, owner } if person == name && *owner => {
-                registered_key(key)?
+                vec![registered_key(key)?]
             }
             _ => return Err(
                 "a store's first entry registers its first owner, signed by the key it registers"
@@ -1212,36 +1269,54 @@ fn check_person(
         }
     } else {
         match state.persons.get(name) {
-            Some(person) => person.key.clone(),
+            Some(person) => person.held().map(|held| held.key.clone()).collect(),
             None => return Err(format!("no person {name} is registered")),
         }
     };
     match proof {
         Proof::Unsigned => Err("a person's act needs their signature".to_owned()),
-        Proof::ToBeSigned(signer) if signer.key_data() == key.key_data() => Ok(()),
+        Proof::ToBeSigned(signer) if keys.iter().any(|key| key.key_data() == signer.key_data()) => {
+            Ok(())
+        }
         Proof::ToBeSigned(_) => Err(format!("the key is not the one registered to {name}")),
         Proof::Signed(signature) => {
             passkey_in_its_rule_set(entry, signature)?;
-            sign::verify(&key, signed.as_bytes(), signature).map_err(|why| {
-                if why != "its signature is by another key" {
-                    return why;
-                }
-                match sign::signing_key(signature)
-                    .as_ref()
-                    .and_then(|signer| state.person_by_key(signer))
-                {
-                    Some(other) => format!("it is signed by {}'s key, not {name}'s", other.name),
-                    None => "its key is not registered".to_owned(),
-                }
-            })
+            let signer = sign::signing_key(signature);
+            let held = signer
+                .as_ref()
+                .and_then(|signer| keys.iter().find(|key| key.key_data() == signer.key_data()));
+            match (held, signer) {
+                (Some(key), _) => sign::verify(key, signed.as_bytes(), signature),
+                (None, Some(signer)) => Err(not_held_words(state, name, &signer)),
+                // No key reads from the signature: the words of its check.
+                (None, None) => sign::verify(&keys[0], signed.as_bytes(), signature),
+            }
         }
     }
 }
 
+/// Why `signer`'s signature of `name`'s act counts for nothing, where
+/// `name` does not hold `signer` at the act's place: removed from them,
+/// another person's, or registered to no one.
+fn not_held_words(state: &State, name: &str, signer: &PublicKey) -> String {
+    let removed = state
+        .persons
+        .get(name)
+        .and_then(|person| person.key_of(signer))
+        .and_then(|held| held.removed_in);
+    if let Some(removed) = removed {
+        return format!("it is signed by a key removed from {name} by entry {removed}");
+    }
+    match state.key_holder(signer) {
+        Some((other, _)) => format!("it is signed by {}'s key, not {name}'s", other.name),
+        None => "its key is not registered".to_owned(),
+    }
+}
+
 /// The person whose key signed `entry`, where its actor is a person and
-/// `signature` verifies over `signed` by the key the store registered to
-/// them before it, or, for the store's first entry, by the key it
-/// registers: whether or not the entry counts.
+/// `signature` verifies over `signed` by a key that they hold before it,
+/// or, for the store's first entry, by the key it registers: whether or
+/// not the entry counts.
 pub fn signed_by(
     state: &State,
     entry: &Entry,
@@ -1252,7 +1327,10 @@ pub fn signed_by(
         return None;
     };
     let key = match state.persons.get(name) {
-        Some(person) => person.key.clone(),
+        Some(person) => {
+            let signer = sign::signing_key(signature)?;
+            person.held().find(|held| held.is(&signer))?.key.clone()
+        }
         None => match &entry.act {
             Act::Registered { person, key, owner }
                 if state.persons.is_empty() && person == name && *owner =>
@@ -1764,18 +1842,42 @@ fn check_registration(
         return Err("only an owner registers a person".to_owned());
     }
     if let Some(registered) = state.persons.get(person) {
-        if registered.key.key_data() == key.key_data() && registered.owner == owner {
-            return Ok(Verdict::Repeats(registered.registered_in));
+        // A repeat registers them with the key of their registration,
+        // which they still hold.
+        let first = registered.registration_key();
+        if first.is(&key) && first.removed_in.is_none() {
+            if registered.owner == owner {
+                return Ok(Verdict::Repeats(registered.registered_in));
+            }
+            return Err(format!(
+                "{person} is registered already, by entry {}",
+                registered.registered_in
+            ));
         }
         return Err(format!(
-            "{person} is registered already, by entry {}",
+            "{person} is registered already, by entry {}; boom key add adds a key to them",
             registered.registered_in
         ));
     }
-    if let Some(other) = state.person_by_key(&key) {
-        return Err(format!("that key is registered to {}", other.name));
-    }
+    check_key_free(state, &key)?;
     Ok(Verdict::Counts)
+}
+
+/// A key that no person holds, and that no entry removed from a person: a
+/// removed key is one that a person lost, or that someone else may hold
+/// (a-removed-key-is-never-registered-again).
+fn check_key_free(state: &State, key: &PublicKey) -> Result<(), String> {
+    match state.key_holder(key) {
+        Some((other, HeldKey {
+            removed_in: Some(removed),
+            ..
+        })) => Err(format!(
+            "that key was removed from {} by entry {removed}, and boom never registers a removed key again",
+            other.name
+        )),
+        Some((other, _)) => Err(format!("that key is registered to {}", other.name)),
+        None => Ok(()),
+    }
 }
 
 fn check_proposal(
@@ -2625,7 +2727,11 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 person.clone(),
                 Person {
                     name: person.clone(),
-                    key,
+                    keys: vec![HeldKey {
+                        key,
+                        added_in: seq,
+                        removed_in: None,
+                    }],
                     owner: *owner,
                     registered_in: seq,
                 },

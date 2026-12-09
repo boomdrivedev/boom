@@ -790,14 +790,26 @@ pub fn repositories(db: &dyn Db) -> Result<Vec<judge::Repository>, Failure> {
     .collect()
 }
 
+/// Writes the person's row, and the row of each of their keys.
 fn write_person(writes: &mut Writes, person: &Person) {
     writes.exec(
-        "INSERT OR REPLACE INTO persons (name, key, owner, registered_in) VALUES (?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO persons (name, owner, registered_in) VALUES (?, ?, ?)",
+        binds![&person.name, person.owner, person.registered_in],
+    );
+    for held in &person.keys {
+        write_key(writes, &person.name, held);
+    }
+}
+
+/// Writes the row of the key `held` of `person`.
+fn write_key(writes: &mut Writes, person: &str, held: &judge::HeldKey) {
+    writes.exec(
+        "INSERT OR REPLACE INTO keys (key, person, added_in, removed_in) VALUES (?, ?, ?, ?)",
         binds![
-            &person.name,
-            crate::sign::key_line(&person.key),
-            person.owner,
-            person.registered_in
+            crate::sign::key_line(&held.key),
+            person,
+            held.added_in,
+            held.removed_in
         ],
     );
 }
@@ -1303,15 +1315,12 @@ pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
 
 fn load_persons(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
-    let rows = db.rows("SELECT name, key, owner, registered_in FROM persons", &[])?;
+    let rows = db.rows("SELECT name, owner, registered_in FROM persons", &[])?;
     let mut first: Option<(u64, String)> = None;
     for row in rows {
         let name: String = row.get(0)?;
-        let key: String = row.get(1)?;
-        let owner: bool = row.get(2)?;
-        let registered_in: u64 = row.get(3)?;
-        let key = ssh_key::PublicKey::from_openssh(&key)
-            .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?;
+        let owner: bool = row.get(1)?;
+        let registered_in: u64 = row.get(2)?;
         if first.as_ref().is_none_or(|(seq, _)| registered_in < *seq) {
             first = Some((registered_in, name.clone()));
         }
@@ -1319,13 +1328,31 @@ fn load_persons(db: &dyn Db) -> Result<State, Failure> {
             name.clone(),
             Person {
                 name,
-                key,
+                keys: Vec::new(),
                 owner,
                 registered_in,
             },
         );
     }
     state.first_owner = first.map(|(_, name)| name);
+    let keys = db.rows(
+        "SELECT key, person, added_in, removed_in FROM keys ORDER BY added_in",
+        &[],
+    )?;
+    for row in keys {
+        let key: String = row.get(0)?;
+        let person: String = row.get(1)?;
+        let key = ssh_key::PublicKey::from_openssh(&key)
+            .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?;
+        let held = judge::HeldKey {
+            key,
+            added_in: row.get(2)?,
+            removed_in: row.get(3)?,
+        };
+        if let Some(person) = state.persons.get_mut(&person) {
+            person.keys.push(held);
+        }
+    }
     for repository in repositories(db)? {
         state
             .repositories

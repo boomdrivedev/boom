@@ -1981,7 +1981,7 @@ fn registration_answer(
             "store": path.display().to_string(),
             "person": person,
             "owner": registered.owner,
-            "key": sign::key_line(&registered.key),
+            "key": sign::key_line(&registered.registration_key().key),
             "entry": seq,
         }),
         words,
@@ -2004,17 +2004,10 @@ fn init(
             .as_deref()
             .map(|name| &state.persons[name])
         {
-            Some(owner)
-                if owner.name == person && owner.key.key_data() == public_key.key_data() =>
-            {
-                Ok(registration_answer(
-                    "boom-init/1",
-                    path,
-                    &state,
-                    person,
-                    owner.registered_in,
-                ))
-            }
+            // Any key that the first owner holds answers as the first did.
+            Some(owner) if owner.name == person && owner.holds(public_key) => Ok(
+                registration_answer("boom-init/1", path, &state, person, owner.registered_in),
+            ),
             Some(owner) => Err(Failure::refused(format!(
                 "the store at {} exists; its first owner is {}",
                 path.display(),
