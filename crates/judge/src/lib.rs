@@ -10,12 +10,16 @@
 //! that it names (booms-judge-crate-gives-a-narratives-page), and the
 //! design book, with each note of a page and each open note of a waiting
 //! batch in one form
-//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch),
+//! and the signed part of a person's accept, send back or drop of a batch
+//! that waits, with the bytes that their signature signs over it
+//! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 //!
 //! The crate holds no SQLite, no runtime and no network, so it builds
 //! for the machine, where boom runs it, and as a WebAssembly module for
 //! a JavaScript host, from the same source.
 
+pub mod act;
 pub mod batch;
 pub mod claim;
 pub mod context;
