@@ -13,7 +13,7 @@ Boom SHALL publish its examples in `examples/` of its repository, one file `<nam
 
 ### Requirement: An example's acts end the round on each batch that waits
 
-An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, then the drop with the reason `Not now.`, each read up to the example's last event at the time of its last entry: `asked`, the act as the module's `act` takes it, with `signed` and `signed_data` as the judge gives them.
+An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the example's last event at the time of its last entry: `asked`, the act as the module's `act` takes it, with `signed` and `signed_data` as the judge gives them.
 
 #### Scenario: The acts of an example replayed
 

@@ -296,9 +296,11 @@ writers of one act, held equal only where a test looks.
 through `boom_judge::host::act`, as it makes `waiting` through
 `host::waiting`, so both builds hold one function to the examples:
 for each batch of `waiting`, in order, the accept by `accepter` where
-its `refused` is null, then the send back, then the drop with the
-reason `Not now.`, each with `at` the `at` of the example's last entry
-and `fixed` the number of its last event. Each is
+its `refused` is null, then the send back, with the reason `Not now.`
+where the batch gives no note, since the judge refuses a send back that
+names no note and gives no reason, then the drop with the reason
+`Not now.`, each with `at` the `at` of the example's last entry and
+`fixed` the number of its last event. Each is
 `{ "asked": {...}, "signed": "...", "signed_data": "..." }`, and the
 writer writes it after `book`. A refusal of one of them fails the
 writer, naming the example and the act.

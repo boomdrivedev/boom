@@ -510,5 +510,46 @@
       "sections": []
     },
     "repositories": []
-  }
+  },
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 4,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"9f28bbe165b7cbd0f2d310b94c43ccb42cd297d50e875c0bf70754b72bff5fbe\"},\"signers_last_act\":\"c1f6777a6de988c9d9242385457745234d9e0765fd4e38fa1310984f31db27f2\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAMpfvulSpwSbZwKyOvvYCbCwO7luyFI7UJ3yR7w7jss_xZ2xE16dybtbjgSSBInXfMr-cdsRXdMfN_e4SX6Kfo"
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 4,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"9f28bbe165b7cbd0f2d310b94c43ccb42cd297d50e875c0bf70754b72bff5fbe\"},\"signers_last_act\":\"c1f6777a6de988c9d9242385457745234d9e0765fd4e38fa1310984f31db27f2\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBffRi79jn1LbRs4sRMOnmRlCNmG06DhkX8DYro3WOcwFwQUe9yN1yyxnlrsdlyWQKLNsWxq4_aK7i3n1i8Wzcx"
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 4,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"9f28bbe165b7cbd0f2d310b94c43ccb42cd297d50e875c0bf70754b72bff5fbe\"},\"signers_last_act\":\"c1f6777a6de988c9d9242385457745234d9e0765fd4e38fa1310984f31db27f2\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBlN-taa0m17ErYfG98DSCLZ7l2rfRWPcbtWUzIc9I030DDhVCL2d6Js0-OLGyjfGUeSl-8FdG7y7KW8nZolC3S"
+    }
+  ]
 }
