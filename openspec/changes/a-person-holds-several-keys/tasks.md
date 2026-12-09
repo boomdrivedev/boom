@@ -32,7 +32,7 @@ check that its task names, run as written. Each check runs in the shell,
 
 ## 4. No tool adds or removes a key
 
-- [ ] 4.1 `crates/boom/src/mcp.rs`: `ABSENT` names `key add`, `key remove` and `key show`, each with the words of design decision 9. `crates/boom/src/tests/mcp.rs` proves agent-tools "No person's act listed" and "A key's add asked of the server", and `each_command_served_or_absent` passes. `devenv shell -- moon run boom:test-files -- mcp::` passes
+- [x] 4.1 `crates/boom/src/mcp.rs`: `ABSENT` names `key add`, `key remove` and `key show`, each with the words of design decision 9. `crates/boom/src/tests/mcp.rs` proves agent-tools "No person's act listed" and "A key's add asked of the server", and `each_command_served_or_absent` passes. `devenv shell -- moon run boom:test-files -- mcp::` passes
 - [ ] 4.2 `plugins/claude-code/skills/using-boom/SKILL.md` names `boom key add` and `boom key remove` among the acts that are an owner's, signed with their key, and says that an agent never adds or removes a person's key. `devenv shell -- moon run claude-code:typecheck` passes
 
 ## 5. The examples
