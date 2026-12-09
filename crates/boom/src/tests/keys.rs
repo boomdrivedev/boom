@@ -506,8 +506,8 @@ fn event_names(place: &Place) -> Vec<String> {
         .collect()
 }
 
-/// An add and a removal commit the events `v1.KeyAdded` and
-/// `v1.KeyRemoved`, whose entries count.
+/// An add and a removal commit the events `v2.KeyAdded` and
+/// `v2.KeyRemoved`, of version 2 of boom's store, whose entries count.
 #[test]
 fn a_keys_events() {
     let place = Place::new();
@@ -517,13 +517,44 @@ fn a_keys_events() {
     place.json(&["key", "remove", "bo", &public(&bo), "--key", &ada]);
     assert_eq!(
         event_names(&place)[before..],
-        ["v1.KeyAdded", "v1.KeyRemoved"]
+        ["v2.KeyAdded", "v2.KeyRemoved"]
     );
     let log = place.log();
     for (entry, act) in log[before..].iter().zip(["key_added", "key_removed"]) {
         assert_eq!(entry["act"], act);
         assert_eq!(entry["counted"], true, "{entry}");
     }
+}
+
+/// A key's add and its removal, where the store speaks version 1 alone, as
+/// every build of boom opens it until the cloud's pin on main marks version
+/// 2 spoken, are each refused naming version 2, and append nothing
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+#[test]
+fn a_keys_events_where_the_store_speaks_version_1_alone() {
+    let mut place = Place::new();
+    let (ada, bo, passkey) = bo_registered(&place);
+    place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    let another = place.passkey("bo-passkey-2", 5);
+    place.env.store_speaks = boom::store::Speaks::default();
+    for args in [
+        ["key", "add", "bo", &public(&another), "--key", &ada],
+        ["key", "remove", "bo", &public(&bo), "--key", &ada],
+    ] {
+        let before = place.log();
+        let outcome = place.run(&args);
+        assert_ne!(outcome.code, 0, "{args:?}: {outcome:?}");
+        assert!(
+            outcome.stderr.contains("version 2"),
+            "{args:?}: {outcome:?}"
+        );
+        assert_eq!(place.log(), before, "{args:?}");
+    }
+    assert_eq!(
+        held(&place, "bo"),
+        [line(&place, &bo), line(&place, &passkey)]
+    );
 }
 
 /// The signed part of ada's add names ada, bo and the passkey's key with no

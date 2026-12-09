@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use boom::events::v1;
+use boom::events::{v1, v2};
 use livestore_schema::Event;
 use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
@@ -66,17 +66,61 @@ fn rust_that_weir_did_not_write_is_found() {
     assert!(!differences.is_empty(), "the edit was not found");
 }
 
-/// An event's file of version 1, read as JSON.
-fn file(event: &str) -> Value {
-    let path = schema().join(format!("v1/{event}.schema.json"));
+/// The file `<name>.schema.json` of the version `version`, `v1` or `v2`,
+/// read as JSON.
+fn file(version: &str, name: &str) -> Value {
+    let path = schema().join(format!("{version}/{name}.schema.json"));
     serde_json::from_slice(&std::fs::read(&path).unwrap())
         .unwrap_or_else(|error| panic!("{} is no JSON: {error}", path.display()))
 }
 
-/// The examples of `event`'s file, each read through `T` and written back
-/// as it was.
-fn reads_and_writes_back<T: Event>(event: &str) -> Vec<Value> {
-    let examples = file(event)["examples"]
+/// The version and the name of the event `v<N>.<Name>`: `("v2", "KeyAdded")`
+/// for `v2.KeyAdded`.
+fn version_and_name(event: &str) -> (&str, &str) {
+    event
+        .split_once('.')
+        .unwrap_or_else(|| panic!("{event} is no v<N>.<Name>"))
+}
+
+/// The file of the event `v<N>.<Name>`, read as JSON.
+fn event_file(event: &str) -> Value {
+    let (version, name) = version_and_name(event);
+    file(version, name)
+}
+
+/// The shared definitions of the version of the event `v<N>.<Name>`,
+/// read as JSON.
+fn shared_of(event: &str) -> Value {
+    file(version_and_name(event).0, "shared")
+}
+
+/// The events of each version's folder, `v<N>.<Name>`, in the order of
+/// their versions and then their names.
+fn event_files() -> Vec<String> {
+    let mut versions: Vec<String> = std::fs::read_dir(schema())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    versions.sort();
+    let mut events = Vec::new();
+    for version in versions {
+        let mut names: Vec<String> = std::fs::read_dir(schema().join(&version))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter_map(|name| name.strip_suffix(".schema.json").map(str::to_owned))
+            .filter(|name| name != "shared")
+            .collect();
+        names.sort();
+        events.extend(names.into_iter().map(|name| format!("{version}.{name}")));
+    }
+    events
+}
+
+/// The examples of the file of `T`'s event, each read through `T` and
+/// written back as it was.
+fn reads_and_writes_back<T: Event>() -> Vec<Value> {
+    let event = T::NAME;
+    let examples = event_file(event)["examples"]
         .as_array()
         .cloned()
         .unwrap_or_default();
@@ -94,56 +138,65 @@ fn reads_and_writes_back<T: Event>(event: &str) -> Vec<Value> {
     examples
 }
 
-/// Each event of version 1 is one of an act, each of its examples reads
-/// through its Rust and writes back as it was, and each names the
-/// permission `boomdrive.host.report`.
+/// Each event of each version is one of an act: version 1 holds eleven,
+/// and version 2 a key's add and its removal, which version 1 does not
+/// hold, since the cloud speaks version 1 at its tree
+/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+/// Each example reads through its Rust and writes back as it was, and
+/// each event names the permission `boomdrive.host.report`.
 #[test]
 fn each_example_reads_and_writes_back() {
-    let mut files: Vec<String> = std::fs::read_dir(schema().join("v1"))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter_map(|name| name.strip_suffix(".schema.json").map(str::to_owned))
-        .filter(|name| name != "shared")
-        .collect();
-    files.sort();
+    let files = event_files();
     assert_eq!(
         files,
         [
-            "Accepted",
-            "Appended",
-            "Approved",
-            "KeyAdded",
-            "KeyRemoved",
-            "Noted",
-            "Proposed",
-            "Recorded",
-            "Registered",
-            "Rejected",
-            "RepositorySet",
-            "Sent",
-            "Withdrawn"
+            "v1.Accepted",
+            "v1.Appended",
+            "v1.Approved",
+            "v1.Noted",
+            "v1.Proposed",
+            "v1.Recorded",
+            "v1.Registered",
+            "v1.Rejected",
+            "v1.RepositorySet",
+            "v1.Sent",
+            "v1.Withdrawn",
+            "v2.KeyAdded",
+            "v2.KeyRemoved",
         ]
     );
     for event in &files {
         assert_eq!(
-            file(event)["x-permission"],
+            event_file(event)["x-permission"],
             "boomdrive.host.report",
             "{event}"
         );
     }
-    reads_and_writes_back::<v1::Accepted>("Accepted");
-    reads_and_writes_back::<v1::Appended>("Appended");
-    reads_and_writes_back::<v1::Approved>("Approved");
-    reads_and_writes_back::<v1::KeyAdded>("KeyAdded");
-    reads_and_writes_back::<v1::KeyRemoved>("KeyRemoved");
-    reads_and_writes_back::<v1::Noted>("Noted");
-    reads_and_writes_back::<v1::Proposed>("Proposed");
-    reads_and_writes_back::<v1::Recorded>("Recorded");
-    reads_and_writes_back::<v1::Registered>("Registered");
-    reads_and_writes_back::<v1::Rejected>("Rejected");
-    reads_and_writes_back::<v1::RepositorySet>("RepositorySet");
-    reads_and_writes_back::<v1::Sent>("Sent");
-    reads_and_writes_back::<v1::Withdrawn>("Withdrawn");
+    reads_and_writes_back::<v1::Accepted>();
+    reads_and_writes_back::<v1::Appended>();
+    reads_and_writes_back::<v1::Approved>();
+    reads_and_writes_back::<v1::Noted>();
+    reads_and_writes_back::<v1::Proposed>();
+    reads_and_writes_back::<v1::Recorded>();
+    reads_and_writes_back::<v1::Registered>();
+    reads_and_writes_back::<v1::Rejected>();
+    reads_and_writes_back::<v1::RepositorySet>();
+    reads_and_writes_back::<v1::Sent>();
+    reads_and_writes_back::<v1::Withdrawn>();
+    reads_and_writes_back::<v2::KeyAdded>();
+    reads_and_writes_back::<v2::KeyRemoved>();
+}
+
+/// boom's schema holds versions 1 and 2, and boom offers the cloud version
+/// 1 alone: version 2 waits until the cloud's pin of boom's store on main
+/// marks it spoken (each-tool-offers-only-schema-versions-the-cloud-speaks;
+/// the-cloud-leads-each-stores-schema).
+#[test]
+fn boom_offers_version_1_alone() {
+    assert_eq!(boom::events::VERSIONS, [1, 2]);
+    assert_eq!(boom::ledger::SPOKEN.versions, [1]);
+    assert_eq!(boom::store::Speaks::default().0.versions, [1]);
+    assert_eq!(boom::cli::Env::from_process().store_speaks.0.versions, [1]);
 }
 
 /// Each event of the store's log, `(number, name, arguments)`, as the
@@ -175,12 +228,12 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
 /// `v1/Proposed.schema.json` names it.
 #[test]
 fn the_schema_read_by_weir() {
-    let shared = file("shared");
+    let shared = file("v1", "shared");
     assert!(
         shared["$defs"]["proposed_entry"].is_object(),
         "shared.schema.json defines no proposed_entry"
     );
-    let described = file("Proposed")["description"]
+    let described = file("v1", "Proposed")["description"]
         .as_str()
         .unwrap_or_default()
         .to_owned();
@@ -211,10 +264,10 @@ fn the_schema_read_by_weir() {
     }
 }
 
-/// The definition of the entry of the event `v1.<Name>`: its name in snake
-/// case with `_entry`, `repository_set_entry` for `v1.RepositorySet`.
+/// The definition of the entry of the event `v<N>.<Name>`: its name in
+/// snake case with `_entry`, `repository_set_entry` for `v1.RepositorySet`.
 fn definition_of(event: &str) -> String {
-    let name = event.strip_prefix("v1.").unwrap_or(event);
+    let name = version_and_name(event).1;
     let mut snake = String::new();
     for (at, c) in name.chars().enumerate() {
         if c.is_ascii_uppercase() && at > 0 {
@@ -226,25 +279,26 @@ fn definition_of(event: &str) -> String {
 }
 
 /// Each of the thirteen events' files names in its description the
-/// definition named for its event, and `shared.schema.json` defines each of
-/// the thirteen.
+/// definition named for its event, and the `shared.schema.json` of its
+/// version defines it.
 #[test]
 fn a_definition_for_each_event() {
-    let shared = file("shared");
     let mut missing = Vec::new();
     for event in boom::entry::EVENT_NAMES {
+        let (version, name) = version_and_name(event);
         let definition = definition_of(event);
-        if !shared["$defs"][&definition].is_object() {
-            missing.push(format!("shared.schema.json defines no {definition}"));
+        if !shared_of(event)["$defs"][&definition].is_object() {
+            missing.push(format!(
+                "{version}/shared.schema.json defines no {definition}"
+            ));
         }
-        let name = event.strip_prefix("v1.").unwrap();
-        let described = file(name)["description"]
+        let described = event_file(event)["description"]
             .as_str()
             .unwrap_or_default()
             .to_owned();
         if !described.contains(&format!("shared.schema.json#/$defs/{definition}")) {
             missing.push(format!(
-                "the description of v1/{name}.schema.json names no {definition}"
+                "the description of {version}/{name}.schema.json names no {definition}"
             ));
         }
     }
@@ -899,18 +953,28 @@ fn whole_numbers(value: &Value, at: &str, found: &mut Vec<(String, Option<Value>
     }
 }
 
-/// Each whole number of each file of `schema/v1/` gives the maximum
-/// 9007199254740991.
+/// Each whole number of each file of each version's folder, `schema/v1/`
+/// and `schema/v2/`, gives the maximum 9007199254740991.
 #[test]
 fn each_whole_number_gives_its_maximum() {
     let mut found = Vec::new();
-    for entry in std::fs::read_dir(schema().join("v1")).unwrap() {
-        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-        if let Some(event) = name.strip_suffix(".schema.json") {
-            whole_numbers(&file(event), &format!("v1/{name}#"), &mut found);
+    for version in ["v1", "v2"] {
+        let before = found.len();
+        for entry in std::fs::read_dir(schema().join(version)).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            if let Some(event) = name.strip_suffix(".schema.json") {
+                whole_numbers(
+                    &file(version, event),
+                    &format!("{version}/{name}#"),
+                    &mut found,
+                );
+            }
         }
+        assert!(
+            found.len() > before,
+            "schema/{version}/ gives no whole number"
+        );
     }
-    assert!(!found.is_empty(), "schema/v1/ gives no whole number");
     let wrong: Vec<String> = found
         .iter()
         .filter(|(_, maximum)| {
@@ -1388,7 +1452,6 @@ fn every_entry_that_boom_writes() {
     // does not require is left out of some entry that writes the object
     // that holds it: of the entry itself, of its actor, its claim and the
     // parts of either.
-    let shared = file("shared");
     let mut missed = Vec::new();
     let mut objects: Vec<(&str, String, &str)> = Vec::new();
     for event in boom::entry::EVENT_NAMES {
@@ -1421,6 +1484,7 @@ fn every_entry_that_boom_writes() {
         } else {
             written.get(&format!("{event} {path}")).unwrap_or(&empty)
         };
+        let shared = shared_of(event);
         let properties = shared["$defs"][definition]["properties"]
             .as_object()
             .unwrap();
@@ -1469,8 +1533,7 @@ fn an_accept_of_rule_set_0() {
 fn each_events_example() {
     let mut held = 0;
     for event in boom::entry::EVENT_NAMES {
-        let name = event.strip_prefix("v1.").unwrap();
-        let examples = file(name)["examples"]
+        let examples = event_file(event)["examples"]
             .as_array()
             .cloned()
             .unwrap_or_default();
@@ -1705,7 +1768,7 @@ fn each_refusal_of_a_signed_parts_form() {
         },
         Case {
             what: "a key's removal with a field that it does not hold",
-            event: "v1.KeyRemoved",
+            event: "v2.KeyRemoved",
             change: |signed| {
                 *signed = key_removal();
                 signed["reason"] = Value::String("lost".to_owned());

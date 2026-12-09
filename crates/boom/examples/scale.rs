@@ -103,6 +103,7 @@ fn env(dir: &Path) -> boom::cli::Env {
         boom_drive: None,
         start_host: boom::store::Starter::default(),
         store_wait: boom::store::Wait::default(),
+        store_speaks: boom::store::Speaks::default(),
         xdg_data_home: Some(dir.join("data")),
         xdg_config_home: Some(dir.join("config")),
         xdg_state_home: Some(dir.join("state")),

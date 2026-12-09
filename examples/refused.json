@@ -122,7 +122,7 @@
     {
       "number": 10,
       "parent": 9,
-      "name": "v1.KeyAdded",
+      "name": "v2.KeyAdded",
       "client": "d401fd60806657c7b14f20108882b1d7",
       "session": "resident",
       "args": {
@@ -403,14 +403,14 @@
       },
       {
         "number": 10,
-        "leaf": "80a633428a706a398961a0097d86c1502d606ac543f55ca513526334cee4b757",
-        "head": "b79aecabfb75d9f162f7c8082ab6c5db7ca7cff33c83e13173a58574fad4f432"
+        "leaf": "050caf6951445cbb635f11a83de9be4285d0938426f905d888835b8375fceea8",
+        "head": "e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c"
       }
     ],
     "tree_edge": [
       {
         "level": 1,
-        "hash": "e5bdad0ce7996f325e882d1eb1490e2afd573fd59975b1c5bd0b2ae0d4bd91bf"
+        "hash": "a5f7e3cec9eabc0f2557de5482af81e57f01e3709d97d815e8f90562b3f17eb9"
       },
       {
         "level": 3,
@@ -469,8 +469,8 @@
         "fixed": 10,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"b79aecabfb75d9f162f7c8082ab6c5db7ca7cff33c83e13173a58574fad4f432\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDqhPlNsnt0FepN_-aIfsRwc8FYjdL9-l8IHcoZW7uDjmx4tyd825M31dK9c1P_I1V1Iv9r0WpZZT5cFKUSfLvP"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAnuuu0mKi0QiSA6eQlq7rQdxSjsl8BoNvbWnpZSqc9IhwpRlJd2VkBauw9w7zItK3mc3WFRodls2MNkNzeVu5U"
     },
     {
       "asked": {
@@ -482,8 +482,8 @@
         "fixed": 10,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"b79aecabfb75d9f162f7c8082ab6c5db7ca7cff33c83e13173a58574fad4f432\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDo5PnN4PN7aylrMR_2kZq2_X1NCJYERZa_wtKTTYllo6I_uhdqYpbN4MzPPhoKfqsqTv4cVBX3PKQgQZy5GhI-"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDusM3VG2oYDnq5vv8Co3Wlsmi2m8uE_xdXug6yNopievzNFgU84ckFAaAbhrj4TyEpLvyXT6itKjUuRKvQ8S9n"
     },
     {
       "asked": {
@@ -495,8 +495,8 @@
         "fixed": 10,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"b79aecabfb75d9f162f7c8082ab6c5db7ca7cff33c83e13173a58574fad4f432\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA52iDqU182TLgbYwJlhpr_KcX59nq8KPSOgkjLEVMkW2bIyznolkJ8Sr0GlQGP7fK6TmuUDxP9-xtjezFv4ADz"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAygNZ3tmcSdNkkWKPjLodPLzZQ_Jj59MnMTKaYzcSRQ67Cf_ixrsYDRdyD4y0X70RGH5VTwL3nSE81vXT0HT_V"
     }
   ]
 }

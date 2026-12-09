@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::db::{Db, Writes};
-use crate::events::v1;
+use crate::events::{v1, v2};
 use crate::Failure;
 
 fn text(name: &str) -> Column {
@@ -329,8 +329,8 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
 pub fn names() -> [&'static str; 13] {
     [
         v1::Registered::NAME,
-        v1::KeyAdded::NAME,
-        v1::KeyRemoved::NAME,
+        v2::KeyAdded::NAME,
+        v2::KeyRemoved::NAME,
         v1::Proposed::NAME,
         v1::Accepted::NAME,
         v1::RepositorySet::NAME,

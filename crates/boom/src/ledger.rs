@@ -21,7 +21,7 @@ use serde_json::Value;
 use weir_resident::check::Spoken;
 
 use crate::db::{self, Query};
-use crate::events::v1;
+use crate::events::{v1, v2};
 use crate::Failure;
 
 /// The event that a materializer is given, as the log holds it.
@@ -83,8 +83,8 @@ macro_rules! raw_event {
 }
 
 raw_event!(Registered, v1::Registered);
-raw_event!(KeyAdded, v1::KeyAdded);
-raw_event!(KeyRemoved, v1::KeyRemoved);
+raw_event!(KeyAdded, v2::KeyAdded);
+raw_event!(KeyRemoved, v2::KeyRemoved);
 raw_event!(Proposed, v1::Proposed);
 raw_event!(Accepted, v1::Accepted);
 raw_event!(RepositorySet, v1::RepositorySet);
@@ -102,8 +102,8 @@ raw_event!(Appended, v1::Appended);
 pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
     Some(match name {
         "v1.Registered" => Registered(args).into(),
-        "v1.KeyAdded" => KeyAdded(args).into(),
-        "v1.KeyRemoved" => KeyRemoved(args).into(),
+        "v2.KeyAdded" => KeyAdded(args).into(),
+        "v2.KeyRemoved" => KeyRemoved(args).into(),
         "v1.Proposed" => Proposed(args).into(),
         "v1.Accepted" => Accepted(args).into(),
         "v1.RepositorySet" => RepositorySet(args).into(),
@@ -122,9 +122,15 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// gives beside [`schema`], so that weir checks each event of a commit as
 /// the cloud would check its push. Its versions are those that the cloud's
 /// pin of boom's schema, `stores/boom/pin.json` of boomdrive-cloud, marks
-/// spoken, and not the generated `VERSIONS`, since the schema may hold a
-/// version that the cloud does not speak yet. Its check is the one that
-/// weir writes from `schema/`. No event of boom's names its maker, as the
+/// spoken, and no other, and not the generated `VERSIONS`, since the schema
+/// may hold a version that the cloud does not speak yet
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+/// Version 2, the events of a key's add and its removal, is in the schema
+/// and its Rust, and weir refuses each of its events, so no store records
+/// a key's add or removal, until the cloud's pin on main marks it spoken
+/// and a change of boom's names it here. Its check is the one that weir
+/// writes from `schema/`. No event of boom's names its maker, as the
 /// cloud's definition of boom's store names none: a person's authority is
 /// the signature in `signed`.
 pub const SPOKEN: Spoken = Spoken {
