@@ -5,7 +5,8 @@
 //! the page of each version of a narrative and of each version of another
 //! claim that a note is on, the notes of its person not yet sent, its
 //! sends, its design book and the acts that end the round on each batch
-//! that waits, as the judge writes them.
+//! that waits, as the judge writes them, each with the authors of the
+//! versions that it names.
 //! Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows, batches, pages,
 //! notes, sends, book and acts that boom makes of them are compared with
@@ -32,7 +33,7 @@ use livestore_sync::{OnSyncError, SyncOptions};
 use serde::ser::{Serialize, SerializeMap, Serializer};
 use serde_json::{json, Value};
 
-use super::support::Place;
+use super::support::{PasskeyAssertion, Place};
 
 /// The folder of the examples, `examples/` at the root of the repository,
 /// beside `schema/`.
@@ -164,8 +165,10 @@ fn paged_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
 /// note needs, then the drop with the reason `Not now.`, each at the time
 /// of the log's last entry and read up to its last event. Each is its
 /// `asked`, the act as the module's `act` takes it, `signed` and
-/// `signed_data`. A refusal of one fails, naming the example `name` and
-/// the act.
+/// `signed_data`, and `authors`, the judge's authors of `signed` as the
+/// module's `authors` gives them
+/// (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it). A
+/// refusal of one fails, naming the example `name` and the act.
 fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value]) -> Vec<Value> {
     let (fixed, _) = boom::store::head_entry(db).unwrap();
     let at = boom::store::signed_at(db, fixed)
@@ -197,10 +200,16 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
                 panic!("the example {name}: the judge refuses the act {asked}: {failure:?}")
             });
             let given: Value = serde_json::from_str(&given).expect("an act is JSON");
+            let signed = given["signed"].as_str().unwrap_or_default();
+            let authors = boom_judge::host::authors(signed, db).unwrap_or_else(|failure| {
+                panic!("the example {name}: the judge gives no authors of {signed}: {failure:?}")
+            });
+            let authors: Value = serde_json::from_str(&authors).expect("authors are JSON");
             acts.push(json!({
                 "asked": asked,
                 "signed": given["signed"],
                 "signed_data": given["signed_data"],
+                "authors": authors,
             }));
         }
     }
@@ -394,8 +403,8 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
 }
 
 /// Where the example `name`'s `acts` differ from the acts that the judge
-/// writes, the first act that differs in words, naming the example and
-/// `acts`.
+/// writes, with the authors that it gives of each, the first act that
+/// differs in words, naming the example and `acts`.
 fn acts_difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let written = example["acts"].as_array().cloned().unwrap_or_default();
     first_differing(&written, &made.acts, "act")
@@ -551,8 +560,8 @@ fn the_book_of_an_example_replayed() {
 
 /// The acts that the native judge writes for each batch that waits after
 /// each example's events, each asked as its `asked` gives it, are the
-/// example's `acts`, each with its `signed` and its `signed_data`, in its
-/// order.
+/// example's `acts`, each with its `signed`, its `signed_data` and the
+/// judge's `authors` of its `signed`, in its order.
 #[test]
 fn the_acts_of_an_example_replayed() {
     let examples = examples();
@@ -820,6 +829,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "keys",
         description: "A person who holds a security key and a passkey and signs with each, until an owner removes the security key and its signature counts for nothing.",
         run: keys,
+    },
+    Scenario {
+        name: "cloud-acts",
+        description: "A member's accept, send back and drop as the cloud writes them, each the judge's signed part signed by the member's passkey in a version 2 event, and a person's accept of their own ruling as the cloud writes it, which counts for nothing, so the ruling waits on another person.",
+        run: cloud_acts,
     }]
 }
 
@@ -2242,6 +2256,137 @@ fn keys(place: &Place) -> &'static str {
     "bo"
 }
 
+/// The signed part of `person`'s act that ends the round on the batch
+/// headed by `claim@version`, as the judge writes it for the cloud, at
+/// the time of the log's last entry and read up to it.
+fn cloud_written(
+    place: &Place,
+    ending: boom_judge::act::Ending,
+    claim: &str,
+    version: &str,
+    person: &str,
+) -> boom_judge::act::Written {
+    place
+        .opened()
+        .read(|db| {
+            let (fixed, _) = boom::store::head_entry(db)?;
+            let at = boom::store::signed_at(db, fixed)?
+                .map(|signed| boom::entry::Entry::parse(&signed).unwrap().at)
+                .unwrap_or_default();
+            boom_judge::act::written(
+                db,
+                &boom_judge::act::Asked {
+                    ending,
+                    claim: claim.to_owned(),
+                    version: version.to_owned(),
+                    person: person.to_owned(),
+                    at,
+                    fixed,
+                    reason: String::new(),
+                },
+            )
+        })
+        .unwrap()
+}
+
+/// The example `cloud-acts`: ada makes the store and registers bo with a
+/// passkey's key; an agent proposes two rulings and a narrative; bo writes
+/// a note on the narrative; the cloud writes bo's accept of one ruling,
+/// bo's send back of the narrative and bo's drop of the other ruling, each
+/// the signed part that the judge writes, signed by bo's passkey as a
+/// browser signs, in a `v2.Accepted` or `v2.Rejected` event. ada then
+/// proposes a ruling with her key, and the cloud writes ada's accept of
+/// it as `v2.Accepted`, which counts for nothing, so the ruling waits on
+/// another person, and its acts are ada's send back and drop, by its
+/// author. The place's store speaks versions 1 and 2, and the version 2
+/// events are committed by hand, as the cloud's typed method writes them
+/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
+fn cloud_acts(place: &Place) -> &'static str {
+    use boom::entry::{Act, Entry, Event};
+    use boom_judge::act::Ending;
+    let ada = place.made();
+    let bo = place.registered_passkey(&ada, "bo", 2);
+    let money = place.proposed("money-has-currency", "Every amount names its currency.");
+    let cents = place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    let story = version(&place.narrative(
+        "money-in-boom",
+        "Money in Boom",
+        "# Money in Boom\n\nAn amount names its currency and is kept in cents.\n",
+        &[],
+    ));
+    ran(
+        place,
+        &[
+            "note",
+            &format!("money-in-boom@{story}"),
+            "--paragraph",
+            "2",
+            "Say which currencies.",
+            "--person",
+            "bo",
+            "--key",
+            &bo,
+        ],
+    );
+    for (ending, claim, version, event) in [
+        (Ending::Accept, "money-has-currency", &money, "v2.Accepted"),
+        (Ending::SendBack, "money-in-boom", &story, "v2.Rejected"),
+        (Ending::Drop, "amounts-in-cents", &cents, "v2.Rejected"),
+    ] {
+        let written = cloud_written(place, ending, claim, version, "bo");
+        let assertion = PasskeyAssertion {
+            challenge: Some(written.signed_data.clone()),
+            ..PasskeyAssertion::default()
+        };
+        let signature =
+            place
+                .keys
+                .sign_as_passkey(Path::new(&bo), &assertion, written.signed.as_bytes());
+        place.commit_by_hand(&[Event {
+            name: event.to_owned(),
+            ..Event::of(&written.signed, Some(&signature), &[])
+        }]);
+    }
+    let codes = version(&ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "currency-codes-are-upper-case",
+            "A currency's code is written in upper case.",
+            "--key",
+            &ada,
+        ],
+    ));
+    // The judge writes no accept of a batch that waits on another person,
+    // so ada's accept is the entry of her drop with the act of an accept.
+    let dropped = cloud_written(
+        place,
+        Ending::Drop,
+        "currency-codes-are-upper-case",
+        &codes,
+        "ada",
+    );
+    let Act::Rejected { versions, .. } = &dropped.entry.act else {
+        panic!("a drop is a reject");
+    };
+    let accept = Entry {
+        act: Act::Accepted {
+            versions: versions.clone(),
+        },
+        ..dropped.entry.clone()
+    }
+    .signed_part();
+    let signature = place
+        .keys
+        .sign_with(Path::new(&ada), "boom", accept.as_bytes());
+    place.commit_by_hand(&[Event {
+        name: "v2.Accepted".to_owned(),
+        ..Event::of(&accept, Some(&signature), &[])
+    }]);
+    "ada"
+}
+
 /// The body of the example `pages`: a heading, a paragraph that names
 /// `status-read-from-events`, an image beside the body, a fenced
 /// `mermaid` block, a block quote, a table, a `<script>` block, a list of
@@ -2635,7 +2780,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the thirteen events, an entry of
+/// Together, the examples hold each of the fifteen events, an entry of
 /// each rule set from 0 to 8, a person's act signed by a passkey, a
 /// person's act that counts signed by a key that an owner added, a
 /// person's act signed by a key after its removal, which counts for
@@ -2650,22 +2795,131 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// that answers a note; and pages with a paragraph of each of the eight
 /// kinds, a diagram, an image, a claim after its paragraph and a claim
 /// that no paragraph names.
+///
+/// With each `v2.Rejected` event taken out of every example, the check
+/// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 13);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 15);
     assert_eq!(boom::judge::RULES, 8);
-    let missing = not_held(&examples());
+    let mut examples = examples();
+    let missing = not_held(&examples);
     assert!(
         missing.is_empty(),
         "no example holds {}",
         missing.join(", ")
     );
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| event["name"] != "v2.Rejected");
+        }
+    }
+    assert_eq!(not_held(&examples), ["the event v2.Rejected"]);
+}
+
+/// The example `cloud-acts` holds a member's accept, send back that names
+/// a note and drop, as `v2.Accepted` and `v2.Rejected` events signed by
+/// bo's passkey, which count, and ada's accept of her own ruling as a
+/// `v2.Accepted` event, which counts for nothing: it waits on another
+/// person.
+#[test]
+fn a_members_acts_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "cloud-acts")
+        .expect("examples/ holds cloud-acts");
+    let counted = counted_of(&example);
+    let found: Vec<Value> = example["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["name"] == "v2.Accepted" || event["name"] == "v2.Rejected")
+        .map(|event| {
+            let signed = signed_of(event);
+            let number = event["number"].as_u64().unwrap();
+            json!({
+                "event": event["name"],
+                "person": signed["actor"]["person"],
+                "round": signed["round"],
+                "notes": signed["notes"].as_array().map_or(0, Vec::len),
+                "passkey": event["args"]["signature"]
+                    .as_str()
+                    .is_some_and(|signature| boom::sign::form(signature) == boom::sign::Form::Passkey),
+                "counted": counted.contains(&number),
+            })
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            json!({"event": "v2.Accepted", "person": "bo", "round": null, "notes": 0, "passkey": true, "counted": true}),
+            json!({"event": "v2.Rejected", "person": "bo", "round": "send_back", "notes": 1, "passkey": true, "counted": true}),
+            json!({"event": "v2.Rejected", "person": "bo", "round": "drop", "notes": 0, "passkey": true, "counted": true}),
+            json!({"event": "v2.Accepted", "person": "ada", "round": null, "notes": 0, "passkey": false, "counted": false}),
+        ]
+    );
+    let last = example["events"].as_array().unwrap().last().unwrap();
+    let judgment = example["tables"]["judgments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|judgment| judgment["seq"] == last["number"])
+        .unwrap();
+    assert!(
+        judgment["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("waits on another person")),
+        "{judgment}"
+    );
+}
+
+/// The example `cloud-acts`, whose `accepter` ada proposed the ruling
+/// that waits, gives the send back and the drop of its batch, and no
+/// accept of it, each with `authors` that say `by_author` true.
+#[test]
+fn the_acts_of_an_authors_own_batch() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "cloud-acts")
+        .expect("examples/ holds cloud-acts");
+    assert_eq!(example["accepter"], "ada");
+    let batch = example["waiting"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|batch| batch["proposer"] == json!({"person": "ada"}))
+        .expect("ada's ruling waits");
+    assert!(batch["refused"].is_string(), "{batch}");
+    let acts: Vec<&Value> = example["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|act| act["asked"]["claim"] == batch["claim"])
+        .collect();
+    let endings: Vec<&Value> = acts.iter().map(|act| &act["asked"]["act"]).collect();
+    assert_eq!(endings, [&json!("send_back"), &json!("drop")]);
+    for act in acts {
+        assert_eq!(
+            act["authors"],
+            json!({
+                "person": "ada",
+                "versions": [{
+                    "claim": batch["claim"],
+                    "version": batch["version"],
+                    "author": {"person": "ada"},
+                }],
+                "by_author": true,
+            }),
+            "{act}"
+        );
+    }
 }
 
 /// With each event whose signature is a passkey's taken out of every
-/// example, the check of what the examples hold names a person's act
-/// signed by a passkey, and the act of the passkey's key that an owner
-/// added.
+/// example, the check of what the examples hold names the event
+/// `v2.Rejected`, which only a member's passkey signs in the examples, a
+/// person's act signed by a passkey, and the act of the passkey's key
+/// that an owner added.
 #[test]
 fn a_passkeys_signature_that_no_example_holds() {
     let mut examples = examples();
@@ -2683,6 +2937,7 @@ fn a_passkeys_signature_that_no_example_holds() {
     assert_eq!(
         not_held(&examples),
         [
+            "the event v2.Rejected",
             "a person's act signed by a passkey",
             "a person's act signed by a key that an owner added"
         ]
