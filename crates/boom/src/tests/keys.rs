@@ -695,3 +695,52 @@ fn tables_of_the_older_shape() {
     let (ada, bo) = (line(&place, &ada), line(&place, &bo));
     assert_eq!(keys, [("ada", ada.as_str()), ("bo", bo.as_str())]);
 }
+
+/// One case for each refusal of the input of `boom key add`, `boom key
+/// remove` and `boom key show`, each answer compared whole
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_boom_keys_input() {
+    let place = Place::new();
+    let (ada, _, _) = bo_with_two_keys(&place);
+    let not_a_key = place.file("not-a-key.pub", "not a key\n");
+    let plain = public(&support::path_arg(&place.keys.plain_key("plain", 10)));
+    let unknown = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
+    let cases: Vec<(&str, Vec<&str>, String)> = vec![
+        (
+            "a file that is not a public key",
+            vec!["add", "bo", &not_a_key, "--key", &ada],
+            format!("boom: refused: {not_a_key} is not an OpenSSH public key: Base64 encoding error: invalid Base64 encoding\n"),
+        ),
+        (
+            "a fingerprint that none of the person's keys has",
+            vec!["remove", "bo", unknown, "--key", &ada],
+            format!("boom: refused: bo holds no key {unknown}\n"),
+        ),
+        (
+            "a person that the store does not register",
+            vec!["show", "cy"],
+            "boom: refused: no person cy is registered\n".to_owned(),
+        ),
+        (
+            "a key whose type boom does not register",
+            vec!["add", "bo", &plain, "--key", &ada],
+            "boom: refused: a key of type ssh-ed25519 signs without showing its person present; boom registers sk-ssh-ed25519@openssh.com and sk-ecdsa-sha2-nistp256@openssh.com\n".to_owned(),
+        ),
+    ];
+    let before = place.log();
+    let mut failures = Vec::new();
+    for (what, args, says) in cases {
+        let mut args = args;
+        args.insert(0, "key");
+        let outcome = place.run(&args);
+        if outcome.code != 2 || outcome.stderr != says {
+            failures.push(format!(
+                "{what}: exit {} saying {:?}, not exit 2 saying {says:?}",
+                outcome.code, outcome.stderr
+            ));
+        }
+    }
+    assert_eq!(place.log(), before);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
