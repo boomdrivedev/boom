@@ -18,8 +18,10 @@ pub const NAMES: &[&str] = &[
     "v1.RepositorySet",
     "v1.Sent",
     "v1.Withdrawn",
+    "v2.Accepted",
     "v2.KeyAdded",
     "v2.KeyRemoved",
+    "v2.Rejected",
 ];
 /// The text of each version's files.
 const SCHEMA: &[::weir_instance::Version<'static>] = &[v1::SCHEMA, v2::SCHEMA];
@@ -47,8 +49,10 @@ pub enum Event {
     RepositorySet(v1::RepositorySet),
     Sent(v1::Sent),
     Withdrawn(v1::Withdrawn),
+    V2Accepted(v2::Accepted),
     KeyAdded(v2::KeyAdded),
     KeyRemoved(v2::KeyRemoved),
+    V2Rejected(v2::Rejected),
 }
 impl ::std::convert::From<v1::Accepted> for Event {
     fn from(event: v1::Accepted) -> Self {
@@ -105,6 +109,11 @@ impl ::std::convert::From<v1::Withdrawn> for Event {
         Event::Withdrawn(event)
     }
 }
+impl ::std::convert::From<v2::Accepted> for Event {
+    fn from(event: v2::Accepted) -> Self {
+        Event::V2Accepted(event)
+    }
+}
 impl ::std::convert::From<v2::KeyAdded> for Event {
     fn from(event: v2::KeyAdded) -> Self {
         Event::KeyAdded(event)
@@ -113,6 +122,11 @@ impl ::std::convert::From<v2::KeyAdded> for Event {
 impl ::std::convert::From<v2::KeyRemoved> for Event {
     fn from(event: v2::KeyRemoved) -> Self {
         Event::KeyRemoved(event)
+    }
+}
+impl ::std::convert::From<v2::Rejected> for Event {
+    fn from(event: v2::Rejected) -> Self {
+        Event::V2Rejected(event)
     }
 }
 impl Event {
@@ -133,8 +147,10 @@ impl Event {
             Event::RepositorySet(_) => "v1.RepositorySet",
             Event::Sent(_) => "v1.Sent",
             Event::Withdrawn(_) => "v1.Withdrawn",
+            Event::V2Accepted(_) => "v2.Accepted",
             Event::KeyAdded(_) => "v2.KeyAdded",
             Event::KeyRemoved(_) => "v2.KeyRemoved",
+            Event::V2Rejected(_) => "v2.Rejected",
         }
     }
     /// The number of the event's version.
@@ -151,8 +167,10 @@ impl Event {
             Event::RepositorySet(_) => 1,
             Event::Sent(_) => 1,
             Event::Withdrawn(_) => 1,
+            Event::V2Accepted(_) => 2,
             Event::KeyAdded(_) => 2,
             Event::KeyRemoved(_) => 2,
+            Event::V2Rejected(_) => 2,
         }
     }
     /// The event's arguments, the JSON its type writes: null where
@@ -170,8 +188,10 @@ impl Event {
             Event::RepositorySet(event) => ::serde_json::to_value(event),
             Event::Sent(event) => ::serde_json::to_value(event),
             Event::Withdrawn(event) => ::serde_json::to_value(event),
+            Event::V2Accepted(event) => ::serde_json::to_value(event),
             Event::KeyAdded(event) => ::serde_json::to_value(event),
             Event::KeyRemoved(event) => ::serde_json::to_value(event),
+            Event::V2Rejected(event) => ::serde_json::to_value(event),
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
@@ -230,12 +250,22 @@ impl Event {
                     .map(Event::Withdrawn)
                     .map_err(|_| unread())
             }
+            "v2.Accepted" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V2Accepted)
+                    .map_err(|_| unread())
+            }
             "v2.KeyAdded" => {
                 ::serde_json::from_value(args).map(Event::KeyAdded).map_err(|_| unread())
             }
             "v2.KeyRemoved" => {
                 ::serde_json::from_value(args)
                     .map(Event::KeyRemoved)
+                    .map_err(|_| unread())
+            }
+            "v2.Rejected" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V2Rejected)
                     .map_err(|_| unread())
             }
             _ => {
@@ -286,10 +316,16 @@ impl Event {
                 Event::Withdrawn(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
+                Event::V2Accepted(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
                 Event::KeyAdded(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::KeyRemoved(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::V2Rejected(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
             },
