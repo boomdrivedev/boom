@@ -83,6 +83,8 @@ macro_rules! raw_event {
 }
 
 raw_event!(Registered, v1::Registered);
+raw_event!(KeyAdded, v1::KeyAdded);
+raw_event!(KeyRemoved, v1::KeyRemoved);
 raw_event!(Proposed, v1::Proposed);
 raw_event!(Accepted, v1::Accepted);
 raw_event!(RepositorySet, v1::RepositorySet);
@@ -100,6 +102,8 @@ raw_event!(Appended, v1::Appended);
 pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
     Some(match name {
         "v1.Registered" => Registered(args).into(),
+        "v1.KeyAdded" => KeyAdded(args).into(),
+        "v1.KeyRemoved" => KeyRemoved(args).into(),
         "v1.Proposed" => Proposed(args).into(),
         "v1.Accepted" => Accepted(args).into(),
         "v1.RepositorySet" => RepositorySet(args).into(),
@@ -138,6 +142,8 @@ pub fn schema() -> Arc<Schema> {
     }
     builder
         .materialize::<Registered, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<KeyAdded, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<KeyRemoved, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Accepted, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<RepositorySet, _>(|raw, context| materialize_in(raw.0, context))

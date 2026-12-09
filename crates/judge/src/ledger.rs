@@ -39,9 +39,15 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
             .column(text("name").primary_key())
-            .column(text("key"))
             .column(int("owner"))
             .column(int("registered_in")),
+        // Each key that the store registered or added to a person, with
+        // the entry that removed it, where one did.
+        Table::new("keys")
+            .column(text("key").primary_key())
+            .column(text("person"))
+            .column(int("added_in"))
+            .column(int("removed_in").nullable()),
         Table::new("claims")
             .column(text("name").primary_key())
             .column(text("term").primary_key())
@@ -320,9 +326,11 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
 }
 
 /// Each typed event of the schema, for the tests to name.
-pub fn names() -> [&'static str; 11] {
+pub fn names() -> [&'static str; 13] {
     [
         v1::Registered::NAME,
+        v1::KeyAdded::NAME,
+        v1::KeyRemoved::NAME,
         v1::Proposed::NAME,
         v1::Accepted::NAME,
         v1::RepositorySet::NAME,

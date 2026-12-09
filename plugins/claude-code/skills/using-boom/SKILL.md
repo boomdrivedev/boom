@@ -91,6 +91,9 @@ written in the person's name:
   key signs a send.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
   an owner sets up the store, its persons and its repositories.
+- `boom key add` and `boom key remove`: an owner adds a key to a
+  person, such as the key of their passkey, or removes one, signed with
+  the owner's key. You never add or remove a person's key.
 - any command with `--key`.
 
 When a version waits on a person, tell the person its name and its

@@ -172,6 +172,12 @@ enum Command {
         #[arg(long)]
         key: Option<PathBuf>,
     },
+    /// Add a key to a person or remove one, as an owner, signed with
+    /// their security key, or show the persons' keys.
+    Key {
+        #[command(subcommand)]
+        what: KeyCommand,
+    },
     /// Propose a version of a claim: an agent's, naming its provenance,
     /// or a person's, signed with their key.
     Propose {
@@ -768,6 +774,41 @@ enum RepoCommand {
     Show {
         /// The repository's name; every one where none is given.
         name: Option<String>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum KeyCommand {
+    /// Add a security key to a registered person, as an owner, signed
+    /// with their security key.
+    Add {
+        /// The person's name.
+        person: String,
+        /// The public key file of the key added.
+        public_key_file: PathBuf,
+        /// The owner's security key, a private key file; by default the
+        /// key of Boom's settings.
+        #[arg(long, value_name = "KEY")]
+        key: Option<PathBuf>,
+    },
+    /// Remove a key from a person who holds another, as an owner, signed
+    /// with their security key.
+    Remove {
+        /// The person's name.
+        person: String,
+        /// The key removed: its public key file, or its fingerprint,
+        /// `SHA256:<base64>`, as `boom key show` gives it.
+        #[arg(value_name = "KEY")]
+        removed: String,
+        /// The owner's security key, a private key file; by default the
+        /// key of Boom's settings.
+        #[arg(long, value_name = "KEY")]
+        key: Option<PathBuf>,
+    },
+    /// Show each person's keys, held and removed, or one person's.
+    Show {
+        /// The person's name; every person where none is given.
+        person: Option<String>,
     },
 }
 
@@ -1472,6 +1513,33 @@ fn execute(
             keys,
             env,
         ),
+        Command::Key { what } => match what {
+            KeyCommand::Add {
+                person,
+                public_key_file,
+                key,
+            } => key_add(
+                &path?,
+                &person,
+                &public_key_file,
+                person_key(key.as_deref(), env)?.as_ref(),
+                keys,
+                env,
+            ),
+            KeyCommand::Remove {
+                person,
+                removed,
+                key,
+            } => key_remove(
+                &path?,
+                &person,
+                &removed,
+                person_key(key.as_deref(), env)?.as_ref(),
+                keys,
+                env,
+            ),
+            KeyCommand::Show { person } => key_show(&path?, person.as_deref()),
+        },
         Command::Propose {
             kind,
             name,
@@ -1946,16 +2014,32 @@ fn given_key(path: &Path, env: &Env) -> Key {
     }
 }
 
+/// The person who holds the key that `signer` signs with: refused where
+/// an entry removed it from them, or where the store registers it to no
+/// one (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
 fn person_of(state: &State, signer: &dyn Signer, key: &Key) -> Result<String, Failure> {
-    state
-        .person_by_key(signer.public_key())
-        .map(|person| person.name.clone())
-        .ok_or_else(|| {
-            Failure::refused(format!(
-                "the key {} is not registered in this store",
-                key.path.display()
-            ))
-        })
+    let public_key = signer.public_key();
+    if let Some(person) = state.person_by_key(public_key) {
+        return Ok(person.name.clone());
+    }
+    if let Some((
+        person,
+        judge::HeldKey {
+            removed_in: Some(removed),
+            ..
+        },
+    )) = state.key_holder(public_key)
+    {
+        return Err(Failure::refused(format!(
+            "the key {} was removed from {} by entry {removed}",
+            key.path.display(),
+            person.name
+        )));
+    }
+    Err(Failure::refused(format!(
+        "the key {} is not registered in this store",
+        key.path.display()
+    )))
 }
 
 fn registration_answer(
@@ -1981,7 +2065,7 @@ fn registration_answer(
             "store": path.display().to_string(),
             "person": person,
             "owner": registered.owner,
-            "key": sign::key_line(&registered.key),
+            "key": sign::key_line(&registered.registration_key().key),
             "entry": seq,
         }),
         words,
@@ -2004,17 +2088,10 @@ fn init(
             .as_deref()
             .map(|name| &state.persons[name])
         {
-            Some(owner)
-                if owner.name == person && owner.key.key_data() == public_key.key_data() =>
-            {
-                Ok(registration_answer(
-                    "boom-init/1",
-                    path,
-                    &state,
-                    person,
-                    owner.registered_in,
-                ))
-            }
+            // Any key that the first owner holds answers as the first did.
+            Some(owner) if owner.name == person && owner.holds(public_key) => Ok(
+                registration_answer("boom-init/1", path, &state, person, owner.registered_in),
+            ),
             Some(owner) => Err(Failure::refused(format!(
                 "the store at {} exists; its first owner is {}",
                 path.display(),
@@ -2114,6 +2191,191 @@ fn register(
         person,
         written.seq(),
     ))
+}
+
+/// An owner's add of the key in `public_key_file` to `person`, signed by
+/// the owner's key (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
+fn key_add(
+    path: &Location,
+    person: &str,
+    public_key_file: &Path,
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let Some(key) = key else {
+        return Err(Failure::refused(
+            "only an owner adds a key to a person: boom key add takes the owner's --key, or the key in Boom's settings",
+        ));
+    };
+    let mut store = Store::open_to_write(path)?;
+    let added = sign::read_public_key(public_key_file)?;
+    let signer = keys.signer(key)?;
+    let (written, _) = write(
+        &mut store,
+        &Scope::default(),
+        Some(signer.as_ref()),
+        &[],
+        |state| {
+            Ok(Entry {
+                at: env.clock.now(),
+                rules: crate::judge::RULES,
+                read: None,
+                actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
+                act: Act::KeyAdded {
+                    person: person.to_owned(),
+                    key: sign::key_line(&added),
+                },
+            })
+        },
+    )?;
+    Ok(key_answer(path, person, true, &added, written.seq()))
+}
+
+/// An owner's removal of `person`'s key `removed`, a public key file or a
+/// fingerprint, signed by the owner's key
+/// (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
+fn key_remove(
+    path: &Location,
+    person: &str,
+    removed: &str,
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let Some(key) = key else {
+        return Err(Failure::refused(
+            "only an owner removes a person's key: boom key remove takes the owner's --key, or the key in Boom's settings",
+        ));
+    };
+    let mut store = Store::open_to_write(path)?;
+    let signer = keys.signer(key)?;
+    let mut named = None;
+    let (written, _) = write(
+        &mut store,
+        &Scope::default(),
+        Some(signer.as_ref()),
+        &[],
+        |state| {
+            let found = named_key(state, person, removed)?;
+            let entry = Entry {
+                at: env.clock.now(),
+                rules: crate::judge::RULES,
+                read: None,
+                actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
+                act: Act::KeyRemoved {
+                    person: person.to_owned(),
+                    key: sign::key_line(&found),
+                },
+            };
+            named = Some(found);
+            Ok(entry)
+        },
+    )?;
+    let named = named.expect("a written removal names its key");
+    Ok(key_answer(path, person, false, &named, written.seq()))
+}
+
+/// The key that `named` names among `person`'s keys: a fingerprint,
+/// `SHA256:<base64>`, of a key that they hold or held, or else a public
+/// key file.
+fn named_key(state: &State, person: &str, named: &str) -> Result<ssh_key::PublicKey, Failure> {
+    if !named.starts_with("SHA256:") {
+        return sign::read_public_key(Path::new(named));
+    }
+    let Some(registered) = state.persons.get(person) else {
+        return Err(Failure::refused(format!(
+            "no person {person} is registered"
+        )));
+    };
+    registered
+        .keys
+        .iter()
+        .find(|held| sign::fingerprint(&held.key) == named)
+        .map(|held| held.key.clone())
+        .ok_or_else(|| Failure::refused(format!("{person} holds no key {named}")))
+}
+
+/// The answer of a key's add or removal, `boom-key/1`: the person, the
+/// act, the key, its fingerprint and the entry that holds the act.
+fn key_answer(
+    path: &Location,
+    person: &str,
+    added: bool,
+    key: &ssh_key::PublicKey,
+    seq: u64,
+) -> Answer {
+    let fingerprint = sign::fingerprint(key);
+    let words = if added {
+        format!("{person} holds the key {fingerprint}, added by entry {seq}\n")
+    } else {
+        format!("{person} no longer holds the key {fingerprint}, removed by entry {seq}\n")
+    };
+    Answer {
+        json: json!({
+            "format": "boom-key/1",
+            "store": path.display().to_string(),
+            "person": person,
+            "act": if added { "added" } else { "removed" },
+            "key": sign::key_line(key),
+            "fingerprint": fingerprint,
+            "entry": seq,
+        }),
+        words,
+    }
+}
+
+/// Each person's keys, or `person`'s, held and removed, from the store's
+/// tables, appending nothing: `boom-keys/1`.
+fn key_show(path: &Location, person: Option<&str>) -> Result<Answer, Failure> {
+    let state = Store::open(path)?.state_for(&Scope::default())?;
+    let mut persons: Vec<&judge::Person> = match person {
+        Some(name) => vec![state
+            .persons
+            .get(name)
+            .ok_or_else(|| Failure::refused(format!("no person {name} is registered")))?],
+        None => state.persons.values().collect(),
+    };
+    persons.sort_by_key(|person| person.registered_in);
+    let mut words = String::new();
+    let mut listed = Vec::with_capacity(persons.len());
+    for person in persons {
+        let owner = if person.owner { ", an owner" } else { "" };
+        words.push_str(&format!("{}{owner}\n", person.name));
+        let mut held = Vec::with_capacity(person.keys.len());
+        for key in &person.keys {
+            let kind = key.key.algorithm().as_str().to_owned();
+            let fingerprint = sign::fingerprint(&key.key);
+            let how = if key.added_in == person.registered_in {
+                "registered"
+            } else {
+                "added"
+            };
+            words.push_str(&format!(
+                "  {kind} {fingerprint}, {how} by entry {}{}\n",
+                key.added_in,
+                key.removed_in.map_or(String::new(), |removed| format!(
+                    ", removed by entry {removed}"
+                ))
+            ));
+            held.push(json!({
+                "key": sign::key_line(&key.key),
+                "type": kind,
+                "fingerprint": fingerprint,
+                "added_in": key.added_in,
+                "removed_in": key.removed_in,
+            }));
+        }
+        listed.push(json!({
+            "person": person.name,
+            "owner": person.owner,
+            "keys": held,
+        }));
+    }
+    Ok(Answer {
+        json: json!({"format": "boom-keys/1", "persons": listed}),
+        words,
+    })
 }
 
 /// A proposal's arguments.
@@ -5574,6 +5836,13 @@ fn append(
     })
 }
 
+/// A key as `boom log` names it: its fingerprint, or the line as written
+/// where it reads as no key.
+fn key_words(key: &str) -> String {
+    ssh_key::PublicKey::from_openssh(key)
+        .map_or_else(|_| key.to_owned(), |key| sign::fingerprint(&key))
+}
+
 fn log(path: &Location) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
 
@@ -5652,6 +5921,12 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 }) = &parsed
                 {
                     format!(" {}", judge::notes_words(notes.len()))
+                } else if let Ok(Entry {
+                    act: Act::KeyAdded { person, key } | Act::KeyRemoved { person, key },
+                    ..
+                }) = &parsed
+                {
+                    format!(" {person} {}", key_words(key))
                 } else if !targets.is_empty() {
                     format!(" {}", targets.join(", "))
                 } else if !links.is_empty() {

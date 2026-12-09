@@ -146,6 +146,33 @@ fn the_tools_listed() {
     }
 }
 
+/// No tool is a person's act: none is named for one, and none takes a
+/// `key`.
+#[test]
+fn no_persons_act_listed() {
+    let place = Place::new();
+    for tool in tools(&place) {
+        let name = tool["name"].as_str().unwrap();
+        assert!(
+            ![
+                "init",
+                "register",
+                "key_add",
+                "key_remove",
+                "accept",
+                "reject",
+                "mcp"
+            ]
+            .contains(&name),
+            "{name}"
+        );
+        assert!(
+            tool["inputSchema"]["properties"].get("key").is_none(),
+            "{tool}"
+        );
+    }
+}
+
 #[test]
 fn a_tools_arguments_are_its_commands() {
     let place = Place::new();
@@ -888,4 +915,32 @@ fn a_drive_given() {
     let reason = refusal(&result);
     assert!(reason.contains("argument drive"), "{reason}");
     assert!(!place.store.join("stores/boom_another").exists());
+}
+
+#[test]
+fn a_keys_add_asked_of_the_server() {
+    let place = Place::new();
+    let ada = place.made();
+    place.registered(&ada, "bo", 2);
+    let passkey = place.passkey("bo-passkey", 4);
+    let before = place.log();
+    let answers = place.mcp(&[
+        initialize(1),
+        request(
+            2,
+            "tools/call",
+            json!({"name": "key_add", "arguments": {
+                "person": "bo",
+                "public_key_file": format!("{passkey}.pub"),
+            }}),
+        ),
+    ]);
+    assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+    let message = answers[1]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no tool is named key_add"), "{message}");
+    assert!(
+        message.contains("adding a key to a person is an owner's act"),
+        "{message}"
+    );
+    assert_eq!(place.log(), before);
 }

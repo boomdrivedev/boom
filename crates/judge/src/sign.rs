@@ -391,6 +391,12 @@ fn verify_passkey(public_key: &PublicKey, signed: &[u8], signature: &str) -> Res
     Ok(())
 }
 
+/// A public key's fingerprint, `SHA256:<base64>`, as `ssh-keygen -l`
+/// gives it, which names a key to a person.
+pub fn fingerprint(key: &PublicKey) -> String {
+    key.fingerprint(ssh_key::HashAlg::Sha256).to_string()
+}
+
 /// A public key as one OpenSSH line, its type and its key, with no
 /// comment.
 pub fn key_line(key: &PublicKey) -> String {
