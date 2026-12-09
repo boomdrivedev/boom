@@ -10,7 +10,8 @@
 // example's accepter not yet sent, of the sends after entry 0, of the
 // design book and of the act of each `asked` of the example's acts
 // compared with the example's rows, its `waiting`, its `closed`, its
-// `pages`, its `unsent`, its `sends`, its `book` and its `acts`
+// `pages`, its `unsent`, its `sends`, its `book` and its `acts`, and the
+// module's authors of a person's act held to the judge's words
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
@@ -235,7 +236,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book and a person's act", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, a person's act and its authors", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -257,6 +258,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.sends).toBe("function");
     expect(typeof judge.book).toBe("function");
     expect(typeof judge.act).toBe("function");
+    expect(typeof judge.authors).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -574,6 +576,63 @@ describe("the WebAssembly judge", () => {
         "not JSON": "Error: the act is not JSON: expected value at line 1 column 1",
         "not an object": "Error: the act is not a JSON object: []",
         "the accept of a refused batch": "Error: Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
+      }
+    `);
+  });
+
+  test("gives the authors of an act: its person, each version with its author, and whether the person proposed one", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const [act] = example.acts;
+    const batch = example.waiting.find(
+      (one) => one.claim === act.asked.claim && one.version === act.asked.version,
+    );
+    const db = loaded(example.events);
+    const given = JSON.parse(judge.authors(act.signed, reader(db)));
+    db.close();
+    expect(given).toEqual({
+      person: example.accepter,
+      versions: [{ claim: batch.claim, version: batch.version, author: batch.proposer }],
+      by_author: false,
+    });
+    expect(batch.proposer.agent).toBeDefined();
+  });
+
+  test("refuses the authors of a signed part that it does not give them for, saying why", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const [act] = example.acts;
+    const note = examples
+      .find((one) => one.name === "narratives")
+      .events.find((event) => event.name === "v1.Noted").args.signed;
+    const cases = {
+      "text that is not an entry": "an act",
+      "a note's signed part": note,
+      "a signed part whose actor is an agent": act.signed.replace(
+        '"actor":{"person":"ada"}',
+        '"actor":{"agent":{"provenance":"run-1"}}',
+      ),
+      "an accept of a version that the tables do not hold": act.signed.replace(
+        `"version":"${act.asked.version}"`,
+        '"version":"000000000000"',
+      ),
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, text]) => {
+        try {
+          judge.authors(text, reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    expect(answers).toMatchInlineSnapshot(`
+      {
+        "a note's signed part": "Error: only an accept or a reject names the versions that it answers: the act noted names none",
+        "a signed part whose actor is an agent": "Error: an accept or a reject is a person's act: its actor is an agent",
+        "an accept of a version that the tables do not hold": "Error: the log holds no amounts-fit-in-128-bits@000000000000",
+        "text that is not an entry": "Error: the signed part is not an entry that boom reads: its signed part is not JSON: expected value at line 1 column 1",
       }
     `);
   });
