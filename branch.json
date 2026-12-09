@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-store-takes-a-persons-act-in-version-2",
+  "log": "sluice/log@1",
+  "base": "a5080c2e177ac6126b514a0476f4459063bd2b3e",
+  "verified": true,
+  "covered_by": {
+    "at": "a5080c2e177ac6126b514a0476f4459063bd2b3e",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 8
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "a5080c2e177ac6126b514a0476f4459063bd2b3e",
+  "kept": "2026-12-09T22:28:33Z"
+}

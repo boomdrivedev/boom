@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 15,
+  "branch": "bolt/booms-store-takes-a-persons-act-in-version-2",
+  "head": "a512f53ee0263c0306d81a249c704c52f8c8de6a",
+  "from": {
+    "agent": "change/booms-version-2-takes-a-persons-act-under-its-own-permission",
+    "worktree": "change/booms-version-2-takes-a-persons-act-under-its-own-permission",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-version-2-takes-a-persons-act-under-its-own-permission",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-09T22:26:02Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "7b7e09061354e32587f210895f3467e587055146",
+    "on": "4ad5fa018afc66af8c418bb648371cb3e7a63742",
+    "submissions": [
+      15
+    ]
+  },
+  "result": "passed",
+  "landed_as": "a5080c2e177ac6126b514a0476f4459063bd2b3e",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 83000
+}
