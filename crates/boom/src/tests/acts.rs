@@ -268,3 +268,99 @@ fn an_accept_read_up_to_an_earlier_entry() {
         ),
     );
 }
+
+/// One case of the refusals of an act: what it makes of a new place, the
+/// act that it then asks for and the words that the judge refuses it
+/// with.
+struct Refusal {
+    name: &'static str,
+    case: fn(&Place) -> (Asked, String),
+}
+
+/// chuck accepted `money-has-currency@<v>` alone, and asks for the drop of
+/// its batch.
+fn waits_no_more(place: &Place) -> (Asked, String) {
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &money, &chuck);
+    (
+        asked(Ending::Drop, MONEY, &money, "chuck", last(place)),
+        format!("the batch of {MONEY}@{money} waits no more"),
+    )
+}
+
+/// A narrative includes `status-read-from-events@<s>`, which chuck
+/// rejected, and chuck asks for the accept of its batch.
+fn refused_batch(place: &Place) -> (Asked, String) {
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS]));
+    place.json(&[
+        "reject",
+        &format!("{STATUS}@{status}"),
+        "--reason",
+        "Not yet.",
+        "--key",
+        &chuck,
+    ]);
+    (
+        asked(Ending::Accept, NAME, &story, "chuck", last(place)),
+        format!(
+            "Boom refuses this accept: {STATUS}@{status} is rejected; its author proposes a new version that names the current one"
+        ),
+    )
+}
+
+/// bo, whom the store does not register, asks for the accept of a ruling.
+fn unregistered(place: &Place) -> (Asked, String) {
+    place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    (
+        asked(Ending::Accept, MONEY, &money, "bo", last(place)),
+        "no person bo is registered".to_owned(),
+    )
+}
+
+/// The store holds four entries, and chuck asks for the accept of a
+/// ruling read up to entry 9.
+fn no_head(place: &Place) -> (Asked, String) {
+    let money = four_entries(place);
+    (
+        asked(Ending::Accept, MONEY, &money, "chuck", 9),
+        "the store's tree holds no head at entry 9".to_owned(),
+    )
+}
+
+/// The judge refuses each act that would count for nothing, saying why
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_an_act() {
+    let cases = [
+        Refusal {
+            name: "a batch that waits no more",
+            case: waits_no_more,
+        },
+        Refusal {
+            name: "the accept of a refused batch",
+            case: refused_batch,
+        },
+        Refusal {
+            name: "a person that the store does not register",
+            case: unregistered,
+        },
+        Refusal {
+            name: "an entry at which the tree holds no head",
+            case: no_head,
+        },
+    ];
+    for refusal in cases {
+        let place = Place::new();
+        let (asked, words) = (refusal.case)(&place);
+        let before = place.log();
+        match written(&place, &asked) {
+            Err(boom::Failure::Refused(why)) => assert_eq!(why, words, "{}", refusal.name),
+            other => panic!("{}: {other:?}", refusal.name),
+        }
+        assert_eq!(place.log(), before, "{}", refusal.name);
+    }
+}
