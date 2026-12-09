@@ -31,4 +31,4 @@ run as written.
 
 ## 5. The pages
 
-- [ ] 5.1 `README.md`, where it says what the module gives and in its table's line of `crates/judge`, and where it lists what the examples hold and what both builds compare, and `CLAUDE.md`, where it lists what the module gives and what `examples/` holds, say in Plain that the judge writes the signed part of a person's accept, send back or drop of a batch, and the bytes that a signature signs over it, which the module gives as JSON text, and that each example holds `acts`. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass
+- [x] 5.1 `README.md`, where it says what the module gives and in its table's line of `crates/judge`, and where it lists what the examples hold and what both builds compare, and `CLAUDE.md`, where it lists what the module gives and what `examples/` holds, say in Plain that the judge writes the signed part of a person's accept, send back or drop of a batch, and the bytes that a signature signs over it, which the module gives as JSON text, and that each example holds `acts`. `devenv shell -- moon run root:terms` and `devenv shell -- moon run root:format` pass

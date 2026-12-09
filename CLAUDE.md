@@ -19,8 +19,10 @@ wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
 narrative that its tables hold and of each version of another claim
 that a note is on, `unsent`, the notes of its person not yet sent,
-`sends`, its sends, and `book`, the design book of its tables, which
-boom's tests replay.
+`sends`, its sends, `book`, the design book of its tables, and `acts`,
+the accept, the send back and the drop of each batch that waits by its
+person, each with the signed part that the judge writes and the bytes
+that a signature signs over it, which boom's tests replay.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -40,16 +42,21 @@ paragraph there. Each batch that waits gives the notes that its send
 back names, and each note has one form wherever boom shows it. The
 judge gives the design book: the book that the table `book` keeps, or
 the book of another outline, computed from the tables, which `boom
-show <outline>` and `boom page` show. It builds for the
+show <outline>` and `boom page` show. The judge writes the signed part
+of a person's accept, send back or drop of a batch that waits, from the
+tables alone, and the bytes that a signature signs over it, which a
+passkey signs as its challenge, and `boom page` writes its acts through
+it. It builds for the
 machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, the closed batches, the notes not
-yet sent, the sends, the page of a claim's version and the design book
-beside them as JSON text, and reads the tables through
+yet sent, the sends, the page of a claim's version, the design book and
+the signed part of a person's act with the bytes that its signature
+signs beside them as JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
-`waiting`, its `closed`, its `pages`, its `unsent`, its `sends` and its
-`book`:
+`waiting`, its `closed`, its `pages`, its `unsent`, its `sends`, its
+`book` and its `acts`:
 boom's own suite the
 machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
