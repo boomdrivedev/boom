@@ -2014,16 +2014,32 @@ fn given_key(path: &Path, env: &Env) -> Key {
     }
 }
 
+/// The person who holds the key that `signer` signs with: refused where
+/// an entry removed it from them, or where the store registers it to no
+/// one (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
 fn person_of(state: &State, signer: &dyn Signer, key: &Key) -> Result<String, Failure> {
-    state
-        .person_by_key(signer.public_key())
-        .map(|person| person.name.clone())
-        .ok_or_else(|| {
-            Failure::refused(format!(
-                "the key {} is not registered in this store",
-                key.path.display()
-            ))
-        })
+    let public_key = signer.public_key();
+    if let Some(person) = state.person_by_key(public_key) {
+        return Ok(person.name.clone());
+    }
+    if let Some((
+        person,
+        judge::HeldKey {
+            removed_in: Some(removed),
+            ..
+        },
+    )) = state.key_holder(public_key)
+    {
+        return Err(Failure::refused(format!(
+            "the key {} was removed from {} by entry {removed}",
+            key.path.display(),
+            person.name
+        )));
+    }
+    Err(Failure::refused(format!(
+        "the key {} is not registered in this store",
+        key.path.display()
+    )))
 }
 
 fn registration_answer(

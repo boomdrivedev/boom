@@ -744,3 +744,98 @@ fn each_refusal_of_boom_keys_input() {
     assert_eq!(place.log(), before);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+// A person's act counts by a key held at its place
+
+#[test]
+fn signed_at_the_machine_and_with_a_passkey() {
+    let place = Place::new();
+    let (_, bo, passkey) = bo_with_two_keys(&place);
+    let first = place.proposed("money-has-currency", "Every amount names its currency.");
+    let second = place.proposed("amounts-in-cents", "Every amount is kept in cents.");
+    place.accepted("money-has-currency", &first, &bo);
+    place.accepted("amounts-in-cents", &second, &passkey);
+    let log = place.log();
+    for entry in &log[log.len() - 2..] {
+        assert_eq!(entry["act"], "accepted");
+        assert_eq!(entry["actor"], serde_json::json!({ "person": "bo" }));
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+    assert_eq!(place.status("money-has-currency", &first), "accepted");
+    assert_eq!(place.status("amounts-in-cents", &second), "accepted");
+    assert_eq!(place.run(&["verify"]).code, 0);
+}
+
+#[test]
+fn signed_by_a_removed_key() {
+    let place = Place::new();
+    let (_, bo, _) = bo_with_a_removed_key(&place);
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let target = format!("money-has-currency@{version}");
+    place.refused(
+        &["accept", &target, "--key", &bo],
+        &format!("the key {bo} was removed from bo by entry 4"),
+    );
+}
+
+#[test]
+fn an_act_before_the_removal() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_with_two_keys(&place);
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &bo);
+    let accept = place.log().len() - 1;
+    place.json(&["key", "remove", "bo", &public(&bo), "--key", &ada]);
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+    assert_eq!(place.log()[accept]["counted"], true);
+    assert_eq!(place.run(&["verify"]).code, 0);
+}
+
+// A removed key is never registered again
+
+#[test]
+fn a_removed_key_added_again() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_with_a_removed_key(&place);
+    place.refused(
+        &["key", "add", "bo", &public(&bo), "--key", &ada],
+        "that key was removed from bo by entry 4",
+    );
+}
+
+#[test]
+fn a_removed_key_registered_to_another_person() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_with_a_removed_key(&place);
+    place.refused(
+        &["register", "cy", &public(&bo), "--key", &ada],
+        "that key was removed from bo by entry 4",
+    );
+}
+
+/// A registration of bo, registered already, with a key that bo does not
+/// hold says that `boom key add` adds a key.
+#[test]
+fn a_person_registered_again_with_another_key() {
+    let place = Place::new();
+    let (ada, _, passkey) = bo_registered(&place);
+    place.refused(
+        &["register", "bo", &public(&passkey), "--key", &ada],
+        "bo is registered already, by entry 2; boom key add adds a key to them",
+    );
+}
+
+/// `boom init` run again with a key that an owner added to ada, the first
+/// owner, answers as the first did.
+#[test]
+fn made_again_with_a_key_added_to_the_first_owner() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = place.json(&["init", "--person", "ada", "--key", &ada]);
+    let second = place.key("ada-second", 5);
+    place.json(&["key", "add", "ada", &public(&second), "--key", &ada]);
+    let before = place.log();
+    let again = place.json(&["init", "--person", "ada", "--key", &second]);
+    assert_eq!(again, first);
+    assert_eq!(place.log(), before);
+}
