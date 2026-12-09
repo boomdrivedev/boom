@@ -7,16 +7,18 @@
 // open notes, of the batches that each accept or reject closed, of the
 // page of each version of a narrative and of each version of another
 // claim that a note is on, each with its notes, of the notes of the
-// example's accepter not yet sent, of the sends after entry 0 and of the
-// design book compared with the example's rows, its `waiting`, its
-// `closed`, its `pages`, its `unsent`, its `sends` and its `book`
+// example's accepter not yet sent, of the sends after entry 0, of the
+// design book and of the act of each `asked` of the example's acts
+// compared with the example's rows, its `waiting`, its `closed`, its
+// `pages`, its `unsent`, its `sends`, its `book` and its `acts`
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
 // booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;
-// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch;
+// booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 // boom's own test holds the machine's build to the same rows, batches,
-// pages, notes, sends and book (tests::examples).
+// pages, notes, sends, book and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
 // BOOM_JUDGE_WASM.
 
@@ -140,10 +142,11 @@ function pagedVersions(made) {
  * batches that each accept or reject closed, the page of each version
  * that `pages` names, at the image address `blob:sha256-`, each version
  * that gets a page by its tables `claims`, `versions` and `notes`, the
- * notes of `accepter` not yet sent, the sends after entry 0 and the
- * design book.
+ * notes of `accepter` not yet sent, the sends after entry 0, the design
+ * book, and the act of each `asked` of `acts`, with its `signed` and its
+ * `signed_data`.
  */
-function replay(events, accepter, pages) {
+function replay(events, accepter, pages, acts) {
   const db = loaded(events);
   const read = reader(db);
   const rows = Object.fromEntries(
@@ -160,6 +163,10 @@ function replay(events, accepter, pages) {
     unsent: JSON.parse(judge.unsent(accepter, read)),
     sends: JSON.parse(judge.sends(0, read)),
     book: JSON.parse(judge.book("", read)),
+    acts: acts.map(({ asked }) => ({
+      asked,
+      ...JSON.parse(judge.act(JSON.stringify(asked), read)),
+    })),
   };
   db.close();
   return made;
@@ -173,7 +180,8 @@ function replay(events, accepter, pages) {
  * notes not yet sent, naming `unsent` and the note, then of the sends,
  * naming `sends` and the send, then of the pages, naming `pages` and the
  * page, then each version that gets a page whose page `pages` lacks, then
- * of the book, naming `book`; else null.
+ * of the book, naming `book`, then of the acts, naming `acts` and the act;
+ * else null.
  */
 function difference(name, example, made) {
   for (const [table, rows] of Object.entries(example.tables)) {
@@ -217,6 +225,11 @@ function difference(name, example, made) {
   }
   if (!Bun.deepEquals(example.book, made.book)) {
     return `${name}: book differs: the example gives ${JSON.stringify(example.book)}, the judge makes ${JSON.stringify(made.book)}`;
+  }
+  for (let at = 0; at < Math.max(example.acts.length, made.acts.length); at++) {
+    if (!Bun.deepEquals(example.acts[at], made.acts[at])) {
+      return `${name}: acts differs at its act ${at}: the example gives ${JSON.stringify(example.acts[at] ?? null)}, the judge makes ${JSON.stringify(made.acts[at] ?? null)}`;
+    }
   }
   return null;
 }
@@ -273,9 +286,13 @@ describe("the WebAssembly judge", () => {
   });
 
   for (const example of examples) {
-    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes and the book of the example ${example.name}`, () => {
+    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book and the acts of the example ${example.name}`, () => {
       expect(
-        difference(example.name, example, replay(example.events, example.accepter, example.pages)),
+        difference(
+          example.name,
+          example,
+          replay(example.events, example.accepter, example.pages, example.acts),
+        ),
       ).toBeNull();
     });
   }
@@ -288,7 +305,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("claims: the table claims differs at its row ");
     expect(found).toContain(JSON.stringify(row));
@@ -302,7 +319,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("claims: waiting differs at its batch 0: ");
     expect(found).toContain(JSON.stringify(batch));
@@ -316,7 +333,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("claims: closed differs at its batch 0: ");
     expect(found).toContain(JSON.stringify(batch));
@@ -330,7 +347,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("sends: sends differs at its send 0: ");
     expect(found).toContain(JSON.stringify(send));
@@ -344,10 +361,25 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("sends: unsent differs at its note 0: ");
     expect(found).toContain(JSON.stringify(note));
+  });
+
+  test("names the example, acts and the act where an act is not the judge's", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const altered = structuredClone(example);
+    const act = altered.acts[0];
+    act.signed = act.signed.replace('"rules":7', '"rules":6');
+    expect(act.signed).not.toBe(example.acts[0].signed);
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages, example.acts),
+    );
+    expect(found).toStartWith("claims: acts differs at its act 0: ");
+    expect(found).toContain(JSON.stringify(act));
   });
 
   test("refuses a position that is not a whole number, saying why", () => {
@@ -367,7 +399,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("narratives: pages differs at its page 0: ");
     expect(found).toContain(JSON.stringify(page));
@@ -380,7 +412,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, altered.pages),
+      replay(example.events, example.accepter, altered.pages, example.acts),
     );
     expect(found).toBe(`narratives: pages lacks the page of ${first.claim}@${first.version}`);
   });
@@ -393,7 +425,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, altered.pages),
+      replay(example.events, example.accepter, altered.pages, example.acts),
     );
     expect(found).toBe(`narratives: pages lacks the page of ${noted.claim}@${noted.version}`);
   });
@@ -406,7 +438,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("narratives: book differs: ");
     expect(found).toContain(JSON.stringify(altered.book));
