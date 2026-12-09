@@ -15,7 +15,12 @@ The store's schema, one folder for each version, `schema/v1/` and
 `schema/v2/`, describes the signed part of each event's entry in a
 definition named for its event, `proposed_entry` for `v1.Proposed`.
 Version 2 holds a key's add and its removal, `v2.KeyAdded` and
-`v2.KeyRemoved`, and version 1 keeps the tree that the cloud speaks.
+`v2.KeyRemoved`, and a member's accept and reject, `v2.Accepted` and
+`v2.Rejected` under `boomdrive.record.accept`, which the cloud writes,
+and version 1 keeps the tree that the cloud speaks. An accept is a
+`v1.Accepted` or a `v2.Accepted` event, a reject a `v1.Rejected` or a
+`v2.Rejected`, one act judged by the same rules: boom writes a person's
+act on a machine as version 1, which its host reports, and reads both.
 Boom opens each store speaking version 1 alone, `ledger::SPOKEN`, and
 offers version 2 once boomdrive-cloud's pin of boom's store on main
 marks it spoken
@@ -28,8 +33,10 @@ narrative that its tables hold and of each version of another claim
 that a note is on, `unsent`, the notes of its person not yet sent,
 `sends`, its sends, `book`, the design book of its tables, and `acts`,
 the accept, the send back and the drop of each batch that waits by its
-person, each with the signed part that the judge writes and the bytes
-that a signature signs over it, which boom's tests replay.
+person, each with the signed part that the judge writes, the bytes
+that a signature signs over it and the authors of the versions that it
+names, which boom's tests replay; `cloud-acts` holds a member's acts as
+the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -53,13 +60,18 @@ show <outline>` and `boom page` show. The judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It builds for the
+it. It gives the authors of a person's accept or reject: the person,
+each version that it names with the actor of the entry that proposed
+it, and `by_author`, whether the person proposed one, so the cloud's
+typed method refuses an act by the version's author with no copy of the
+judge. It builds for the
 machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, the closed batches, the notes not
-yet sent, the sends, the page of a claim's version, the design book and
+yet sent, the sends, the page of a claim's version, the design book,
 the signed part of a person's act with the bytes that its signature
-signs beside them as JSON text, and reads the tables through
+signs beside them and, as `authors`, the authors of a person's act, as
+JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
 `waiting`, its `closed`, its `pages`, its `unsent`, its `sends`, its

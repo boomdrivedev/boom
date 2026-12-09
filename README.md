@@ -34,8 +34,14 @@ claims that hold.
   for each version, `schema/v1/` and `schema/v2/`, gives each event,
   and describes the signed part of each event's entry in a definition
   named for its event: `proposed_entry` for `v1.Proposed`. Version 2
-  holds a key's add and its removal, and version 1 keeps the tree that
-  the cloud speaks. boom offers the cloud only the versions that the
+  holds a key's add and its removal, and a member's accept and reject,
+  `v2.Accepted` and `v2.Rejected` under the permission
+  `boomdrive.record.accept`, which the cloud writes; version 1 keeps
+  the tree that the cloud speaks. An accept is a `v1.Accepted` or a
+  `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
+  each with the same signed part, judged by the same rules: boom writes
+  a person's act on a machine as version 1, which their host reports,
+  and reads both. boom offers the cloud only the versions that the
   cloud's pin of boom's store on main marks spoken, version 1 alone, so
   boom refuses a key's add or removal until that pin marks version 2. The cloud and the page read an entry with the
   schema alone. The signed part stays one string, since a signature
@@ -54,8 +60,10 @@ claims that hold.
   book of its tables. `acts` gives the acts that end the round on each
   batch that waits: the accept of its person where Boom takes it, the
   send back and the drop. Each act gives what was asked, the signed
-  part that boom's judge writes, and the bytes that a signature signs
-  over it. Each image of a page keeps the address that its body
+  part that boom's judge writes, the bytes that a signature signs
+  over it, and the authors of the versions that it names. The example
+  `cloud-acts` holds a member's accept, send back and drop as the cloud
+  writes them, in `v2.Accepted` and `v2.Rejected`. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
   book and its acts, so a reader that makes boom's tables holds itself
@@ -248,13 +256,18 @@ claims that hold.
   waits, from the tables alone, and the bytes that a signature signs over
   it, which a passkey signs as its challenge. `boom page` writes its
   acts through it, so the machine and a page sign one signed part for
-  one act. It takes no SQLite, no runtime and no network. It builds for
+  one act. It gives the authors of a person's accept or reject: the
+  person, each version that it names with the actor of the entry that
+  proposed it, and whether the person proposed one of them, so the
+  cloud refuses a member's act on their own proposal with no copy of
+  the judge. It takes no SQLite, no runtime and no network. It builds for
   the machine, where boom runs it, and as a WebAssembly module for a
   JavaScript host, from the same source. The module gives the store's tables, the statements that
   change them for each event, the rows of a table, the batches that
   wait, and the closed batches, the page of a claim's version, the
-  design book and the signed part of a person's act with the bytes that
-  its signature signs beside them, as JSON text, and reads the tables
+  design book, the signed part of a person's act with the bytes that
+  its signature signs beside them, and, as `authors`, the authors of a
+  person's act, as JSON text, and reads the tables
   through a function that its host gives, so a page or a cloud object
   makes boom's tables and shows what waits, what a person closed, a
   narrative with its notes and the book, and writes a person's act, with
@@ -742,8 +755,8 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, and the signed part of a person's act on a batch that waits with the bytes that its signature signs, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
-| `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them; `v2/` holds a key's add and removal and a member's accept and reject, which the cloud writes under `boomdrive.record.accept` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book and the acts that end the round on each batch that waits, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |

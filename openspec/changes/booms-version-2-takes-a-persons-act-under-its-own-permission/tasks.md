@@ -29,4 +29,4 @@ proved by the check that its task names, run as written.
 
 ## 5. The pages
 
-- [ ] 5.1 `README.md`, where it says what version 2 holds and in its list of what the module gives and its table of paths, and `CLAUDE.md`, where it names version 2 and what the module gives, say that version 2 holds a member's accept and reject, `v2.Accepted` and `v2.Rejected` under `boomdrive.record.accept`, which the cloud writes; that boom writes a person's act as version 1 and reads both; and that the judge gives the authors of a person's act, which the module exports as `authors`. `devenv shell -- moon run root:terms` passes
+- [x] 5.1 `README.md`, where it says what version 2 holds and in its list of what the module gives and its table of paths, and `CLAUDE.md`, where it names version 2 and what the module gives, say that version 2 holds a member's accept and reject, `v2.Accepted` and `v2.Rejected` under `boomdrive.record.accept`, which the cloud writes; that boom writes a person's act as version 1 and reads both; and that the judge gives the authors of a person's act, which the module exports as `authors`. `devenv shell -- moon run root:terms` passes
