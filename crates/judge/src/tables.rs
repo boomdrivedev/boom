@@ -381,7 +381,14 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             }
         }
         Act::Registered { person, .. } => write_person(writes, &state.persons[person]),
-        Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
+        Act::KeyAdded { person, key } | Act::KeyRemoved { person, key } => {
+            let key = ssh_key::PublicKey::from_openssh(key).map_err(|error| {
+                Failure::not_run(format!("a counted key does not read: {error}"))
+            })?;
+            if let Some(held) = state.persons[person].key_of(&key) {
+                write_key(writes, person, held);
+            }
+        }
         Act::Proposed { claim, .. } => {
             write_claim(writes, holding(state, &claim.name, &claim.version));
         }

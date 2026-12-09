@@ -30,7 +30,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 7;
+pub const RULES: u32 = 8;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -78,6 +78,16 @@ pub const SENDS: u32 = 6;
 /// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, an
 /// entry that a passkey signs counts for nothing.
 pub const PASSKEYS: u32 = 7;
+
+/// The rule set from which an owner adds a key to a person, or removes
+/// one, by a signed act, `key_added` or `key_removed`, so a person holds
+/// several keys, a security key and a passkey among them
+/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key,
+/// an-owner-adds-or-removes-a-persons-key-by-a-signed-act). They are new
+/// acts, so their rules are a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
+/// counts for nothing.
+pub const KEYS: u32 = 8;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -1424,14 +1434,8 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
         Act::Registered { person, key, owner } => {
             check_registration(state, &entry.actor, person, key, *owner)
         }
-        Act::KeyAdded { .. } => Err(format!(
-            "adding a key comes with rule set 8: this one is of rule set {}",
-            entry.rules
-        )),
-        Act::KeyRemoved { .. } => Err(format!(
-            "removing a key comes with rule set 8: this one is of rule set {}",
-            entry.rules
-        )),
+        Act::KeyAdded { person, key } => check_key_added(state, entry, person, key),
+        Act::KeyRemoved { person, key } => check_key_removed(state, entry, person, key),
         Act::Proposed {
             claim,
             imported,
@@ -1821,6 +1825,80 @@ fn check_repository(
         if set.remote == remote && set.session == session {
             return Ok(Verdict::Repeats(set.set_in));
         }
+    }
+    Ok(Verdict::Counts)
+}
+
+/// An owner's add of `key` to `person`, from rule set [`KEYS`]: a person
+/// that the store registers, and a key that no one holds and no entry
+/// removed; the key they hold already, a repeat
+/// (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
+fn check_key_added(
+    state: &State,
+    entry: &Entry,
+    person: &str,
+    key: &str,
+) -> Result<Verdict, String> {
+    if entry.rules < KEYS {
+        return Err(format!(
+            "adding a key comes with rule set {KEYS}: this one is of rule set {}",
+            entry.rules
+        ));
+    }
+    let key = registered_key(key)?;
+    let owner = actor_name(&entry.actor).and_then(|name| state.persons.get(name));
+    if !owner.is_some_and(|owner| owner.owner) {
+        return Err("only an owner adds a key to a person".to_owned());
+    }
+    let Some(registered) = state.persons.get(person) else {
+        return Err(format!("no person {person} is registered"));
+    };
+    if let Some(held) = registered
+        .key_of(&key)
+        .filter(|held| held.removed_in.is_none())
+    {
+        return Ok(Verdict::Repeats(held.added_in));
+    }
+    check_key_free(state, &key)?;
+    Ok(Verdict::Counts)
+}
+
+/// An owner's removal of `person`'s `key`, from rule set [`KEYS`]: a key
+/// that the person holds, and another that they hold beside it; a key
+/// removed from them already, a repeat
+/// (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
+fn check_key_removed(
+    state: &State,
+    entry: &Entry,
+    person: &str,
+    key: &str,
+) -> Result<Verdict, String> {
+    if entry.rules < KEYS {
+        return Err(format!(
+            "removing a key comes with rule set {KEYS}: this one is of rule set {}",
+            entry.rules
+        ));
+    }
+    let key = registered_key(key)?;
+    let owner = actor_name(&entry.actor).and_then(|name| state.persons.get(name));
+    if !owner.is_some_and(|owner| owner.owner) {
+        return Err("only an owner removes a person's key".to_owned());
+    }
+    let Some(registered) = state.persons.get(person) else {
+        return Err(format!("no person {person} is registered"));
+    };
+    match registered.key_of(&key) {
+        Some(HeldKey {
+            removed_in: Some(removed),
+            ..
+        }) => return Ok(Verdict::Repeats(*removed)),
+        Some(_) => {}
+        None => return Err(format!("{person} holds no such key")),
+    }
+    if !registered.held().any(|held| !held.is(&key)) {
+        return Err(format!(
+            "{person} holds no other key, and a person holds one key at least"
+        ));
     }
     Ok(Verdict::Counts)
 }
@@ -2670,7 +2748,26 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             act: entry.act.name().to_owned(),
         });
     match &entry.act {
-        Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
+        Act::KeyAdded { person, key } => {
+            let key = registered_key(key).expect("a counted add's key reads");
+            if let Some(person) = state.persons.get_mut(person) {
+                person.keys.push(HeldKey {
+                    key,
+                    added_in: seq,
+                    removed_in: None,
+                });
+            }
+        }
+        Act::KeyRemoved { person, key } => {
+            let key = registered_key(key).expect("a counted removal's key reads");
+            if let Some(held) = state
+                .persons
+                .get_mut(person)
+                .and_then(|person| person.keys.iter_mut().find(|held| held.is(&key)))
+            {
+                held.removed_in = Some(seq);
+            }
+        }
         Act::Other { act, links, .. } => {
             if act == LANDED {
                 for link in links {
