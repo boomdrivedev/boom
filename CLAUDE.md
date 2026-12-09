@@ -11,9 +11,16 @@ through `weir-resident`. The drive is `--drive <id>`, else
 `BOOM_DRIVE`, else `local`. Each entry is an event that holds its
 signed part as written, its signature and the blobs it names first, and
 a hash tree of Certificate Transparency over the events proves the log.
-The store's schema, `schema/v1/`, describes the signed part of each
-event's entry in a definition named for its event, `proposed_entry` for
-`v1.Proposed`, and `examples/` holds the example ledgers, each a
+The store's schema, one folder for each version, `schema/v1/` and
+`schema/v2/`, describes the signed part of each event's entry in a
+definition named for its event, `proposed_entry` for `v1.Proposed`.
+Version 2 holds a key's add and its removal, `v2.KeyAdded` and
+`v2.KeyRemoved`, and version 1 keeps the tree that the cloud speaks.
+Boom opens each store speaking version 1 alone, `ledger::SPOKEN`, and
+offers version 2 once boomdrive-cloud's pin of boom's store on main
+marks it spoken
+(`a-keys-add-and-removal-are-events-of-version-2-of-booms-store`), so
+weir refuses a key's add or removal until then. `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
