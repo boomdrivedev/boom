@@ -1943,7 +1943,7 @@ fn check_registration(
 
 /// A key that no person holds, and that no entry removed from a person: a
 /// removed key is one that a person lost, or that someone else may hold
-/// (a-removed-key-is-never-registered-again).
+/// (an-owner-adds-or-removes-a-persons-key-by-a-signed-act).
 fn check_key_free(state: &State, key: &PublicKey) -> Result<(), String> {
     match state.key_holder(key) {
         Some((other, HeldKey {
