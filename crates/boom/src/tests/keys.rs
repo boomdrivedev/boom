@@ -287,3 +287,264 @@ fn a_removed_keys_act_committed_by_another_program() {
     );
     assert_eq!(place.status("money-has-currency", &version), "proposed");
 }
+
+// An owner adds a key to a person
+
+/// A store of ada, an owner, and bo, registered with bo's security key,
+/// with bo's passkey made: ada's key, bo's security key and bo's passkey.
+fn bo_registered(place: &Place) -> (String, String, String) {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let passkey = place.passkey("bo-passkey", 4);
+    (ada, bo, passkey)
+}
+
+/// The public key file of the key at `key`, as an argument.
+fn public(key: &str) -> String {
+    format!("{key}.pub")
+}
+
+#[test]
+fn a_passkeys_key_added() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_registered(&place);
+    place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "key_added");
+    assert_eq!(logged["counted"], true);
+    assert_eq!(logged["actor"], serde_json::json!({ "person": "ada" }));
+    let signed: serde_json::Value =
+        serde_json::from_str(logged["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["person"], "bo");
+    assert_eq!(signed["key"], line(&place, &passkey));
+    assert_eq!(
+        held(&place, "bo"),
+        [line(&place, &bo), line(&place, &passkey)]
+    );
+}
+
+#[test]
+fn a_key_added_by_someone_not_an_owner() {
+    let place = Place::new();
+    let (_, bo, passkey) = bo_registered(&place);
+    place.refused(
+        &["key", "add", "bo", &public(&passkey), "--key", &bo],
+        "only an owner adds a key to a person",
+    );
+}
+
+#[test]
+fn a_key_added_to_a_person_that_the_store_does_not_register() {
+    let place = Place::new();
+    let (ada, _, _) = bo_registered(&place);
+    let cy = place.key("cy", 3);
+    place.refused(
+        &["key", "add", "cy", &public(&cy), "--key", &ada],
+        "no person cy is registered",
+    );
+}
+
+#[test]
+fn a_key_added_that_another_person_holds() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_registered(&place);
+    place.registered(&ada, "cy", 3);
+    place.refused(
+        &["key", "add", "cy", &public(&bo), "--key", &ada],
+        "that key is registered to bo",
+    );
+}
+
+#[test]
+fn a_key_added_again() {
+    let place = Place::new();
+    let (ada, _, passkey) = bo_registered(&place);
+    let first = place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    let again = place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    assert_eq!(again, first);
+    assert_eq!(
+        place
+            .acts()
+            .iter()
+            .filter(|act| *act == "key_added")
+            .count(),
+        1
+    );
+}
+
+// An owner removes a person's key
+
+/// [`bo_registered`], with bo's passkey's key added to bo by ada.
+fn bo_with_two_keys(place: &Place) -> (String, String, String) {
+    let (ada, bo, passkey) = bo_registered(place);
+    place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    (ada, bo, passkey)
+}
+
+#[test]
+fn a_security_key_removed_by_its_fingerprint() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_with_two_keys(&place);
+    let fingerprint = boom::sign::fingerprint(&place.keys.public_key(Path::new(&bo)));
+    place.json(&["key", "remove", "bo", &fingerprint, "--key", &ada]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "key_removed");
+    assert_eq!(logged["counted"], true);
+    assert_eq!(logged["actor"], serde_json::json!({ "person": "ada" }));
+    let signed: serde_json::Value =
+        serde_json::from_str(logged["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["person"], "bo");
+    assert_eq!(signed["key"], line(&place, &bo));
+    assert_eq!(held(&place, "bo"), [line(&place, &passkey)]);
+}
+
+#[test]
+fn a_key_removed_by_its_public_key_file() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_with_two_keys(&place);
+    place.json(&["key", "remove", "bo", &public(&passkey), "--key", &ada]);
+    let signed: serde_json::Value =
+        serde_json::from_str(place.log().pop().unwrap()["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["act"], "key_removed");
+    assert_eq!(signed["key"], line(&place, &passkey));
+    assert_eq!(held(&place, "bo"), [line(&place, &bo)]);
+}
+
+#[test]
+fn the_persons_last_key() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_registered(&place);
+    place.refused(
+        &["key", "remove", "bo", &public(&bo), "--key", &ada],
+        "bo holds no other key, and a person holds one key at least",
+    );
+}
+
+#[test]
+fn a_key_that_the_person_never_held() {
+    let place = Place::new();
+    let (ada, _, _) = bo_with_two_keys(&place);
+    let cy = place.key("cy", 3);
+    place.refused(
+        &["key", "remove", "bo", &public(&cy), "--key", &ada],
+        "bo holds no such key",
+    );
+}
+
+#[test]
+fn a_key_removed_again() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_with_two_keys(&place);
+    let first = place.json(&["key", "remove", "bo", &public(&bo), "--key", &ada]);
+    let again = place.json(&["key", "remove", "bo", &public(&bo), "--key", &ada]);
+    assert_eq!(again, first);
+    assert_eq!(
+        place
+            .acts()
+            .iter()
+            .filter(|act| *act == "key_removed")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn a_key_removed_by_someone_not_an_owner() {
+    let place = Place::new();
+    let (_, bo, passkey) = bo_with_two_keys(&place);
+    place.refused(
+        &["key", "remove", "bo", &public(&bo), "--key", &passkey],
+        "only an owner removes a person's key",
+    );
+}
+
+/// With Boom's settings naming ada's key, `boom key add` with no `--key`
+/// signs with it, one time.
+#[test]
+fn a_key_added_with_no_key() {
+    let place = Place::new();
+    let (ada, _, passkey) = bo_registered(&place);
+    place.settings_key(&ada);
+    let before = place.keys.signatures();
+    place.json(&["key", "add", "bo", &public(&passkey)]);
+    assert_eq!(place.keys.signatures(), before + 1);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "key_added");
+    assert_eq!(logged["actor"], serde_json::json!({ "person": "ada" }));
+    assert_eq!(logged["counted"], true);
+}
+
+/// `boom key add` refuses a plain key, naming its type and the types that
+/// boom registers.
+#[test]
+fn a_plain_key_file_added() {
+    let place = Place::new();
+    let (ada, _, _) = bo_registered(&place);
+    let plain = support::path_arg(&place.keys.plain_key("plain", 10));
+    let refused = place.refused(
+        &["key", "add", "bo", &public(&plain), "--key", &ada],
+        "a key of type ssh-ed25519",
+    );
+    assert!(
+        refused.stderr.contains(
+            "boom registers sk-ssh-ed25519@openssh.com and sk-ecdsa-sha2-nistp256@openssh.com"
+        ),
+        "{refused:?}"
+    );
+}
+
+/// The names of the store's events, in order.
+fn event_names(place: &Place) -> Vec<String> {
+    let conn = place.eventlog();
+    let mut statement = conn
+        .prepare("SELECT name FROM eventlog ORDER BY seqNumGlobal")
+        .unwrap();
+    statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+/// An add and a removal commit the events `v1.KeyAdded` and
+/// `v1.KeyRemoved`, whose entries count.
+#[test]
+fn a_keys_events() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_registered(&place);
+    let before = event_names(&place).len();
+    place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    place.json(&["key", "remove", "bo", &public(&bo), "--key", &ada]);
+    assert_eq!(
+        event_names(&place)[before..],
+        ["v1.KeyAdded", "v1.KeyRemoved"]
+    );
+    let log = place.log();
+    for (entry, act) in log[before..].iter().zip(["key_added", "key_removed"]) {
+        assert_eq!(entry["act"], act);
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+}
+
+/// The signed part of ada's add names ada, bo and the passkey's key with no
+/// comment, and its signature verifies by ada's key.
+#[test]
+fn a_keys_add_read_back() {
+    let place = Place::new();
+    let (ada, _, passkey) = bo_registered(&place);
+    place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
+    let logged = place.log().pop().unwrap();
+    let signed = logged["signed"].as_str().unwrap();
+    assert!(signed.contains(r#""actor":{"person":"ada"}"#), "{signed}");
+    assert!(signed.contains(r#""person":"bo""#), "{signed}");
+    let key = line(&place, &passkey);
+    assert_eq!(key.split(' ').count(), 2, "{key}");
+    assert!(signed.contains(&format!(r#""key":"{key}""#)), "{signed}");
+    let ada_key = place.keys.public_key(Path::new(&ada));
+    boom::sign::verify(
+        &ada_key,
+        signed.as_bytes(),
+        logged["signature"].as_str().unwrap(),
+    )
+    .unwrap();
+}
