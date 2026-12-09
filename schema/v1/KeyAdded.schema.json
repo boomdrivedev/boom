@@ -22,8 +22,8 @@
   },
   "examples": [
     {
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":2,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqKFKLWXjWnLjbnfDrgZD7Vl5tYAI2CHLMRP+M3Ty7AAAAABHNzaDo=\",\"owner\":true}",
-      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgioo\nUotZeNacuNud8OuBkPtWXm1gAjYIcsxE/4zdPLsAAAAEc3NoOgAAAARib29tAAAAAAAA\nAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK4m0Vd5\nbOMJyTHNjQGcDqBkn2k9qDkkqlpm8JX1N5WvnV5O4bc6sQzT2YB7Uq+UdhdTkvTn3hMd\nMWvYJbWOrwgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424600,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"9a3f6c1e2b4d5a6f7e8d9c0b1a2f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f\"},\"signers_last_act\":\"7675f05da282bc0eb3cc35a3f4cb158dd10d8d138ebf1991c17f286c7a8fb043\",\"person\":\"bo\",\"key\":\"sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFkat3HrvP1tnLkJTRBlKK3Rpp1EwsH2J/CJ7Fi5xhrfn05qvw0EXAxpOjxorXyXynK+ZN70om/s0mPdmKkngPAAAAAMYm9vbS5leGFtcGxl\"}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGHRViqyV8Ev3o\ng2bfJCDlinaA/AR05xVrpW3RYT2Sc4+h4KBxmhTWUPBuF6hECV0Z4BGAGLusfX7ViTHiW1\n7AIBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
       "blobs": [],
       "files": []
     }
