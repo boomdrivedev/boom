@@ -1218,6 +1218,24 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     Ok(state)
 }
 
+/// Gives `state` what `read`, the read of `person`'s act, is held to:
+/// the tree's head that it names, `person`'s last signed act, and the
+/// number its entry takes.
+pub fn held_to(state: &mut State, person: &str, read: &entry::Read) {
+    state
+        .heads
+        .insert(read.read_up_to.number, read.read_up_to.head.clone());
+    match &read.signers_last_act {
+        Some(act) => {
+            state.signed_last.insert(person.to_owned(), act.clone());
+        }
+        None => {
+            state.signed_last.remove(person);
+        }
+    }
+    state.next = read.read_up_to.number + 1;
+}
+
 /// The act hash of `person`'s last signed act in the log, counted or
 /// not, where they signed one, which their next signed act names.
 pub fn last_signed(db: &dyn Db, person: &str) -> Result<Option<String>, Failure> {

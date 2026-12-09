@@ -559,5 +559,46 @@
       "sections": []
     },
     "repositories": []
-  }
+  },
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "person": "bo",
+        "at": 1763424200,
+        "fixed": 10,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"22ece65406eb51d04dc2509797407bf658eb9529cf3a8bb0829dc5ec2a9e8409\"},\"signers_last_act\":\"4a7b994caa2153699418cfb12493eb0c6d95374031552b47ab9fbe1251f8c211\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAJG7cXvzdkC5eTQwD1LRA_o_2YzXlKlnVZydICPU9ncW98ED31n_AxFoz177UVEm_5pz21xtHkRv7bdh-WPYVx"
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "person": "bo",
+        "at": 1763424200,
+        "fixed": 10,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"22ece65406eb51d04dc2509797407bf658eb9529cf3a8bb0829dc5ec2a9e8409\"},\"signers_last_act\":\"4a7b994caa2153699418cfb12493eb0c6d95374031552b47ab9fbe1251f8c211\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEApYWG-hXEHQEk3h-HXDVmgleOwOf4_dAPC5Xgb7lInJCYCeJaKsQMGPdvEEEwA9hlugUiVr-0UmgC3SP86XUr6"
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "person": "bo",
+        "at": 1763424200,
+        "fixed": 10,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"22ece65406eb51d04dc2509797407bf658eb9529cf3a8bb0829dc5ec2a9e8409\"},\"signers_last_act\":\"4a7b994caa2153699418cfb12493eb0c6d95374031552b47ab9fbe1251f8c211\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBGk3CdxRBsccB1RxFT9lVUUORYLgpGL2XkniOkSafOFaFp4irwxhekTnMJ0kdUBzVM1Oh5EJOtI1KKQpHojxgg"
+    }
+  ]
 }

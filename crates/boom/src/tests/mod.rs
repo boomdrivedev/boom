@@ -10,6 +10,7 @@
 mod cloud;
 mod support;
 
+mod acts;
 mod approvals;
 mod attachments;
 mod batches;

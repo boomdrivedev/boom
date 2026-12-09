@@ -7,21 +7,24 @@
 // open notes, of the batches that each accept or reject closed, of the
 // page of each version of a narrative and of each version of another
 // claim that a note is on, each with its notes, of the notes of the
-// example's accepter not yet sent, of the sends after entry 0 and of the
-// design book compared with the example's rows, its `waiting`, its
-// `closed`, its `pages`, its `unsent`, its `sends` and its `book`
+// example's accepter not yet sent, of the sends after entry 0, of the
+// design book and of the act of each `asked` of the example's acts
+// compared with the example's rows, its `waiting`, its `closed`, its
+// `pages`, its `unsent`, its `sends`, its `book` and its `acts`
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
 // booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;
-// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch;
+// booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 // boom's own test holds the machine's build to the same rows, batches,
-// pages, notes, sends and book (tests::examples).
+// pages, notes, sends, book and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
 // BOOM_JUDGE_WASM.
 
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -139,10 +142,11 @@ function pagedVersions(made) {
  * batches that each accept or reject closed, the page of each version
  * that `pages` names, at the image address `blob:sha256-`, each version
  * that gets a page by its tables `claims`, `versions` and `notes`, the
- * notes of `accepter` not yet sent, the sends after entry 0 and the
- * design book.
+ * notes of `accepter` not yet sent, the sends after entry 0, the design
+ * book, and the act of each `asked` of `acts`, with its `signed` and its
+ * `signed_data`.
  */
-function replay(events, accepter, pages) {
+function replay(events, accepter, pages, acts) {
   const db = loaded(events);
   const read = reader(db);
   const rows = Object.fromEntries(
@@ -159,6 +163,10 @@ function replay(events, accepter, pages) {
     unsent: JSON.parse(judge.unsent(accepter, read)),
     sends: JSON.parse(judge.sends(0, read)),
     book: JSON.parse(judge.book("", read)),
+    acts: acts.map(({ asked }) => ({
+      asked,
+      ...JSON.parse(judge.act(JSON.stringify(asked), read)),
+    })),
   };
   db.close();
   return made;
@@ -172,7 +180,8 @@ function replay(events, accepter, pages) {
  * notes not yet sent, naming `unsent` and the note, then of the sends,
  * naming `sends` and the send, then of the pages, naming `pages` and the
  * page, then each version that gets a page whose page `pages` lacks, then
- * of the book, naming `book`; else null.
+ * of the book, naming `book`, then of the acts, naming `acts` and the act;
+ * else null.
  */
 function difference(name, example, made) {
   for (const [table, rows] of Object.entries(example.tables)) {
@@ -217,11 +226,16 @@ function difference(name, example, made) {
   if (!Bun.deepEquals(example.book, made.book)) {
     return `${name}: book differs: the example gives ${JSON.stringify(example.book)}, the judge makes ${JSON.stringify(made.book)}`;
   }
+  for (let at = 0; at < Math.max(example.acts.length, made.acts.length); at++) {
+    if (!Bun.deepEquals(example.acts[at], made.acts[at])) {
+      return `${name}: acts differs at its act ${at}: the example gives ${JSON.stringify(example.acts[at] ?? null)}, the judge makes ${JSON.stringify(made.acts[at] ?? null)}`;
+    }
+  }
   return null;
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page and the design book", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book and a person's act", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -242,6 +256,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.unsent).toBe("function");
     expect(typeof judge.sends).toBe("function");
     expect(typeof judge.book).toBe("function");
+    expect(typeof judge.act).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -271,9 +286,13 @@ describe("the WebAssembly judge", () => {
   });
 
   for (const example of examples) {
-    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes and the book of the example ${example.name}`, () => {
+    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book and the acts of the example ${example.name}`, () => {
       expect(
-        difference(example.name, example, replay(example.events, example.accepter, example.pages)),
+        difference(
+          example.name,
+          example,
+          replay(example.events, example.accepter, example.pages, example.acts),
+        ),
       ).toBeNull();
     });
   }
@@ -286,7 +305,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("claims: the table claims differs at its row ");
     expect(found).toContain(JSON.stringify(row));
@@ -300,7 +319,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("claims: waiting differs at its batch 0: ");
     expect(found).toContain(JSON.stringify(batch));
@@ -314,7 +333,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("claims: closed differs at its batch 0: ");
     expect(found).toContain(JSON.stringify(batch));
@@ -328,7 +347,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("sends: sends differs at its send 0: ");
     expect(found).toContain(JSON.stringify(send));
@@ -342,10 +361,25 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("sends: unsent differs at its note 0: ");
     expect(found).toContain(JSON.stringify(note));
+  });
+
+  test("names the example, acts and the act where an act is not the judge's", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const altered = structuredClone(example);
+    const act = altered.acts[0];
+    act.signed = act.signed.replace(/"rules":(\d+)/, (_, rules) => `"rules":${Number(rules) - 1}`);
+    expect(act.signed).not.toBe(example.acts[0].signed);
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages, example.acts),
+    );
+    expect(found).toStartWith("claims: acts differs at its act 0: ");
+    expect(found).toContain(JSON.stringify(act));
   });
 
   test("refuses a position that is not a whole number, saying why", () => {
@@ -365,7 +399,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("narratives: pages differs at its page 0: ");
     expect(found).toContain(JSON.stringify(page));
@@ -378,7 +412,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, altered.pages),
+      replay(example.events, example.accepter, altered.pages, example.acts),
     );
     expect(found).toBe(`narratives: pages lacks the page of ${first.claim}@${first.version}`);
   });
@@ -391,7 +425,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, altered.pages),
+      replay(example.events, example.accepter, altered.pages, example.acts),
     );
     expect(found).toBe(`narratives: pages lacks the page of ${noted.claim}@${noted.version}`);
   });
@@ -404,7 +438,7 @@ describe("the WebAssembly judge", () => {
     const found = difference(
       example.name,
       altered,
-      replay(example.events, example.accepter, example.pages),
+      replay(example.events, example.accepter, example.pages, example.acts),
     );
     expect(found).toStartWith("narratives: book differs: ");
     expect(found).toContain(JSON.stringify(altered.book));
@@ -440,6 +474,108 @@ describe("the WebAssembly judge", () => {
       JSON.parse(judge.narrative("status-read-from-events", "000000000000", address, reader(db))),
     ).toBeNull();
     db.close();
+  });
+
+  test("gives the bytes that a signature signs over the signed part of an act", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const last = example.events.at(-1);
+    const [batch] = example.waiting;
+    const db = loaded(example.events);
+    const given = JSON.parse(
+      judge.act(
+        JSON.stringify({
+          act: "accept",
+          claim: batch.claim,
+          version: batch.version,
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+        }),
+        reader(db),
+      ),
+    );
+    db.close();
+    expect(Object.keys(given).sort()).toEqual(["signed", "signed_data"]);
+    expect(given.signed_data).toMatch(/^[A-Za-z0-9_-]+$/);
+    const signedData = Buffer.from(given.signed_data, "base64url");
+    const hash = createHash("sha512").update(given.signed).digest();
+    expect(signedData.subarray(0, 6)).toEqual(Buffer.from("SSHSIG"));
+    expect(signedData.subarray(signedData.length - hash.length)).toEqual(hash);
+  });
+
+  test("refuses an act that it does not read, or that the judge refuses, saying why", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const last = example.events.at(-1);
+    const ruling = example.waiting.find((batch) => batch.shape === "ruling");
+    const refused = example.waiting.find((batch) => batch.refused !== null);
+    const [closed] = example.closed;
+    const asked = {
+      act: "accept",
+      claim: ruling.claim,
+      version: ruling.version,
+      person: example.accepter,
+      at: JSON.parse(last.args.signed).at,
+      fixed: last.number,
+    };
+    const without = (field) => {
+      const { [field]: _, ...rest } = asked;
+      return JSON.stringify(rest);
+    };
+    const changed = (fields) => JSON.stringify({ ...asked, ...fields });
+    const cases = {
+      "not JSON": "an act",
+      "not an object": "[]",
+      "no act": without("act"),
+      "no claim": without("claim"),
+      "no version": without("version"),
+      "no person": without("person"),
+      "no at": without("at"),
+      "no fixed": without("fixed"),
+      "another act": changed({ act: "reject" }),
+      "a time that is not a whole number": changed({ at: 1.5 }),
+      "an entry that is not a whole number": changed({ fixed: -1 }),
+      "a field of another form": changed({ claim: 3 }),
+      "a field that it does not read": changed({ key: "ada" }),
+      "a reason with an accept": changed({ reason: "Because." }),
+      "a batch that waits no more": changed({ claim: closed.claim, version: closed.version }),
+      "the accept of a refused batch": changed({ claim: refused.claim, version: refused.version }),
+      "an unregistered person": changed({ person: "zed" }),
+      "an entry with no head": changed({ fixed: last.number + 1 }),
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, text]) => {
+        try {
+          judge.act(text, reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    expect(answers).toMatchInlineSnapshot(`
+      {
+        "a batch that waits no more": "Error: the batch of prices-are-final@f6f9d030f4ae waits no more",
+        "a field of another form": "Error: the act is not as boom reads it: invalid type: integer \`3\`, expected a string",
+        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
+        "a reason with an accept": "Error: an accept gives no reason",
+        "a time that is not a whole number": "Error: at is a time in seconds, a whole number of 0 or more: 1.5 is not",
+        "an entry that is not a whole number": "Error: fixed is the number of an entry, a whole number of 0 or more: -1 is not",
+        "an entry with no head": "Error: the store's tree holds no head at entry 16",
+        "an unregistered person": "Error: no person zed is registered",
+        "another act": "Error: an act is accept, send_back or drop: reject is not",
+        "no act": "Error: the act has no act",
+        "no at": "Error: the act has no at",
+        "no claim": "Error: the act has no claim",
+        "no fixed": "Error: the act has no fixed",
+        "no person": "Error: the act has no person",
+        "no version": "Error: the act has no version",
+        "not JSON": "Error: the act is not JSON: expected value at line 1 column 1",
+        "not an object": "Error: the act is not a JSON object: []",
+        "the accept of a refused batch": "Error: Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
+      }
+    `);
   });
 
   test("refuses text that is no event, saying why", () => {

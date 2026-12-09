@@ -4,15 +4,22 @@
 //! wait on a person, each with its open notes, the batches that each
 //! accept or reject closed, a person's notes not yet sent, the sends
 //! after a position, the page of a version of any claim, with its notes,
-//! and the design book, each given as JSON; and the reads of the tables
-//! through a function of the host's, which takes a statement's SQL and its
-//! binds as JSON and gives its rows as JSON
+//! the design book, and the signed part of a person's accept, send back
+//! or drop of a batch that waits with the bytes that its signature signs,
+//! each given as JSON; and the reads of the tables through a function of
+//! the host's, which takes a statement's SQL and its binds as JSON and
+//! gives its rows as JSON
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
-//! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch,
+//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 //! It builds on every target, and the WebAssembly module exports it.
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine as _;
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
+use crate::act::{self, Asked, Ending};
 use crate::batch::{self, Batch, Closed};
 use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
@@ -228,6 +235,122 @@ pub fn book(outline: &str, db: &dyn Db) -> Result<String, Failure> {
     let book = view::book_of(db, outline)?;
     serde_json::to_string(&book)
         .map_err(|error| Failure::not_run(format!("the book is not JSON: {error}")))
+}
+
+/// The fields of the act that a host asks for, in the order a refusal
+/// looks for them; `reason` may be left out.
+const ACT_FIELDS: [&str; 6] = ["act", "claim", "version", "person", "at", "fixed"];
+
+/// The greatest whole number that a JavaScript number holds exactly,
+/// 2^53 - 1.
+const SAFE: f64 = 9_007_199_254_740_991.0;
+
+/// The act as a host gives it, its whole numbers read before it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActFields {
+    act: String,
+    claim: String,
+    version: String,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(rename = "fixed")]
+    _fixed: Value,
+    #[serde(default)]
+    reason: Option<String>,
+}
+
+/// `value` as a whole number from 0 to 2^53 - 1, where it is one.
+fn whole(value: &Value) -> Option<u64> {
+    let number = value.as_f64()?;
+    if !(number.is_finite() && number.fract() == 0.0 && (0.0..=SAFE).contains(&number)) {
+        return None;
+    }
+    // A whole number of 0 to 2^53 - 1 converts to u64 exactly.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Some(number as u64)
+}
+
+/// The ending that `word`, the words of a reject's `round`, names.
+fn ending_of(word: &str) -> Result<Ending, String> {
+    match word {
+        "accept" => Ok(Ending::Accept),
+        "send_back" => Ok(Ending::SendBack),
+        "drop" => Ok(Ending::Drop),
+        other => Err(format!(
+            "an act is accept, send_back or drop: {other} is not"
+        )),
+    }
+}
+
+/// The signed part of the act that `text` asks for, read through `db`,
+/// with the bytes that a signature signs over it, as JSON text of
+/// `signed`, the signed part as written, and `signed_data`, the base64url
+/// of the bytes with no padding, the challenge of a passkey's signature
+/// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
+/// `text` is a JSON object of `act`, `accept`, `send_back` or `drop`,
+/// `claim` and `version` of the batch's head, `person`, `at`, the time in
+/// seconds, `fixed`, the newest event that the host's store had fixed,
+/// and `reason`, which may be left out. Refused, saying why, where the
+/// text is not JSON, is not an object, lacks a field, names another act,
+/// gives a time or an entry that is not a whole number from 0 to
+/// 2^53 - 1, holds a field of another form or one that it does not read,
+/// or gives a reason with an accept, and with the judge's words where the
+/// judge refuses the act ([`act::written`]).
+pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
+    let refused = |why: String| Failure::Refused(why);
+    let value: Value = serde_json::from_str(text)
+        .map_err(|error| refused(format!("the act is not JSON: {error}")))?;
+    let Value::Object(fields) = &value else {
+        return Err(refused(format!("the act is not a JSON object: {value}")));
+    };
+    if let Some(missing) = ACT_FIELDS
+        .iter()
+        .find(|field| !fields.contains_key(**field))
+    {
+        return Err(refused(format!("the act has no {missing}")));
+    }
+    // An act of another form is refused with the other fields' forms.
+    if let Some(word) = fields["act"].as_str() {
+        ending_of(word).map_err(refused)?;
+    }
+    let at = whole(&fields["at"]).ok_or_else(|| {
+        refused(format!(
+            "at is a time in seconds, a whole number of 0 or more: {} is not",
+            fields["at"]
+        ))
+    })?;
+    let fixed = whole(&fields["fixed"]).ok_or_else(|| {
+        refused(format!(
+            "fixed is the number of an entry, a whole number of 0 or more: {} is not",
+            fields["fixed"]
+        ))
+    })?;
+    let read: ActFields = serde_json::from_value(value)
+        .map_err(|error| refused(format!("the act is not as boom reads it: {error}")))?;
+    let ending = ending_of(&read.act).map_err(refused)?;
+    let reason = read.reason.unwrap_or_default();
+    if ending == Ending::Accept && !reason.is_empty() {
+        return Err(refused("an accept gives no reason".to_owned()));
+    }
+    let written = act::written(
+        db,
+        &Asked {
+            ending,
+            claim: read.claim,
+            version: read.version,
+            person: read.person,
+            at,
+            fixed,
+            reason,
+        },
+    )?;
+    Ok(json!({
+        "signed": written.signed,
+        "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
+    })
+    .to_string())
 }
 
 #[cfg(test)]
