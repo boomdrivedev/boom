@@ -548,3 +548,150 @@ fn a_keys_add_read_back() {
     )
     .unwrap();
 }
+
+// boom key show gives the persons' keys
+
+/// `boom key show bo --json` of a store where ada registered bo with bo's
+/// security key and added bo's passkey's key gives both, each held.
+#[test]
+fn a_person_with_two_keys() {
+    let place = Place::new();
+    let (_, bo, passkey) = bo_with_two_keys(&place);
+    let answer = place.json(&["key", "show", "bo"]);
+    assert_eq!(answer["format"], "boom-keys/1");
+    let persons = answer["persons"].as_array().unwrap();
+    assert_eq!(persons.len(), 1, "{answer}");
+    assert_eq!(persons[0]["person"], "bo");
+    let keys: Vec<(&str, &serde_json::Value)> = persons[0]["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|key| (key["key"].as_str().unwrap(), &key["removed_in"]))
+        .collect();
+    let (bo, passkey) = (line(&place, &bo), line(&place, &passkey));
+    assert_eq!(
+        keys,
+        [
+            (bo.as_str(), &serde_json::Value::Null),
+            (passkey.as_str(), &serde_json::Value::Null)
+        ]
+    );
+}
+
+/// [`bo_with_two_keys`], with bo's security key removed by ada.
+fn bo_with_a_removed_key(place: &Place) -> (String, String, String) {
+    let (ada, bo, passkey) = bo_with_two_keys(place);
+    place.json(&["key", "remove", "bo", &public(&bo), "--key", &ada]);
+    (ada, bo, passkey)
+}
+
+#[test]
+fn the_keys_of_a_person() {
+    let place = Place::new();
+    let (_, bo, passkey) = bo_with_a_removed_key(&place);
+    let before = place.log();
+    let answer = place.json(&["key", "show", "bo"]);
+    assert_eq!(place.log(), before);
+    let bo_key = place.keys.public_key(Path::new(&bo));
+    let passkey_key = place.keys.public_key(Path::new(&passkey));
+    assert_eq!(
+        answer,
+        serde_json::json!({
+            "format": "boom-keys/1",
+            "persons": [{
+                "person": "bo",
+                "owner": false,
+                "keys": [
+                    {
+                        "key": boom::sign::key_line(&bo_key),
+                        "type": "sk-ssh-ed25519@openssh.com",
+                        "fingerprint": boom::sign::fingerprint(&bo_key),
+                        "added_in": 2,
+                        "removed_in": 4,
+                    },
+                    {
+                        "key": boom::sign::key_line(&passkey_key),
+                        "type": "sk-ecdsa-sha2-nistp256@openssh.com",
+                        "fingerprint": boom::sign::fingerprint(&passkey_key),
+                        "added_in": 3,
+                        "removed_in": null,
+                    },
+                ],
+            }],
+        })
+    );
+    let said = place.run(&["key", "show"]);
+    assert_eq!(said.code, 0, "{said:?}");
+    assert_eq!(
+        said.stdout,
+        format!(
+            "ada, an owner\n  sk-ssh-ed25519@openssh.com {}, registered by entry 1\nbo\n  sk-ssh-ed25519@openssh.com {}, registered by entry 2, removed by entry 4\n  sk-ecdsa-sha2-nistp256@openssh.com {}, added by entry 3\n",
+            boom::sign::fingerprint(&place.keys.public_key(Path::new(&place.key_of("ada")))),
+            boom::sign::fingerprint(&bo_key),
+            boom::sign::fingerprint(&passkey_key),
+        )
+    );
+}
+
+#[test]
+fn the_keys_of_a_person_that_the_store_does_not_register() {
+    let place = Place::new();
+    bo_registered(&place);
+    place.refused(&["key", "show", "cy"], "no person cy is registered");
+}
+
+/// The rows of the table `table` of the store's tables of this shape.
+fn rows(place: &Place, table: &str) -> Vec<serde_json::Value> {
+    boom::ledger::rows_of(&place.sqlite(), table).unwrap()
+}
+
+#[test]
+fn a_key_added_and_a_key_removed_in_the_tables() {
+    let place = Place::new();
+    let (_, bo, passkey) = bo_with_a_removed_key(&place);
+    let persons = rows(&place, "persons");
+    assert!(
+        persons.contains(&serde_json::json!(["bo", 0, 2])),
+        "{persons:?}"
+    );
+    let keys: Vec<serde_json::Value> = rows(&place, "keys")
+        .into_iter()
+        .filter(|row| row[1] == "bo")
+        .collect();
+    let mut expected = vec![
+        serde_json::json!([line(&place, &bo), "bo", 2, 4]),
+        serde_json::json!([line(&place, &passkey), "bo", 3, null]),
+    ];
+    expected.sort_by_key(|row| row[0].as_str().unwrap().to_owned());
+    assert_eq!(keys, expected);
+}
+
+/// Tables that a boom made whose `persons` held each person's key are
+/// built again from the whole log, and `keys` holds the key of each
+/// registration.
+#[test]
+fn tables_of_the_older_shape() {
+    let place = Place::new();
+    let (ada, bo, _) = bo_registered(&place);
+    place
+        .sqlite()
+        .execute_batch("DROP TABLE keys; ALTER TABLE persons ADD COLUMN key TEXT;")
+        .unwrap();
+    place.older_form();
+    let answer = place.json(&["key", "show"]);
+    let keys: Vec<(&str, &str)> = answer["persons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|person| {
+            person["keys"].as_array().unwrap().iter().map(move |key| {
+                (
+                    person["person"].as_str().unwrap(),
+                    key["key"].as_str().unwrap(),
+                )
+            })
+        })
+        .collect();
+    let (ada, bo) = (line(&place, &ada), line(&place, &bo));
+    assert_eq!(keys, [("ada", ada.as_str()), ("bo", bo.as_str())]);
+}
