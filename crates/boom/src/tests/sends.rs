@@ -101,6 +101,11 @@ impl Machine {
         self.dir.path().join("boom")
     }
 
+    /// The folder of the machine's accounts, each with its `host.toml`.
+    pub(super) fn accounts(&self) -> PathBuf {
+        self.dir.path().join("accounts")
+    }
+
     /// A `boom host` of the machine, with `waits`.
     pub(super) fn host(&self, waits: Waits) -> Host {
         let mut host = Host::new(

@@ -220,6 +220,50 @@ impl Accounts {
             })
     }
 
+    /// What attaches `drive`'s store as the files stand now: the
+    /// `host.toml` that names it, the first of the accounts in the order of
+    /// their folders that reads and names it, and the backend that the file
+    /// gives the store; none of either for the drive `local`, or where no
+    /// file names it. Where none that reads names it and a `host.toml` does
+    /// not read, as one that an attach is writing, it gives the words that
+    /// name the file, and the store stays as it is
+    /// (a-drives-store-syncs-through-the-first-accounts-host-toml-that-names-it).
+    pub fn attaching(&self, drive: &str) -> Result<(Option<PathBuf>, Backend), String> {
+        if drive == crate::store::LOCAL {
+            return Ok((None, Backend::None));
+        }
+        let mut folders: Vec<PathBuf> = std::fs::read_dir(&self.folder)
+            .map_err(|error| {
+                format!(
+                    "the accounts folder {} cannot be read: {error}",
+                    self.folder.display()
+                )
+            })?
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| path.is_dir())
+            .collect();
+        folders.sort();
+        let mut unread = Vec::new();
+        for path in folders.into_iter().map(|folder| folder.join(HOST_TOML)) {
+            match read_attachment(&path) {
+                Ok(Some(attachment)) if attachment.drives.iter().any(|named| named.id == drive) => {
+                    let backend = Backend::Cloud {
+                        origin: attachment.cloud_origin,
+                        host: attachment.host_id,
+                    };
+                    return Ok((Some(path), backend));
+                }
+                Ok(_) => {}
+                Err(error) => unread.push(format!("{}: {error}", path.display())),
+            }
+        }
+        if unread.is_empty() {
+            Ok((None, Backend::None))
+        } else {
+            Err(unread.join("; "))
+        }
+    }
+
     /// What attaches `drive`'s store, where a `host.toml` names it.
     fn attached(&self, drive: &str) -> Option<Attached> {
         let host_toml = self.naming(drive)?;
@@ -263,6 +307,12 @@ pub struct Host {
     stop: CancellationToken,
     say: Say,
     heard: Heard,
+    /// The `host.toml` that each store opened with, none where none named
+    /// its drive.
+    host_tomls: HashMap<String, Option<PathBuf>>,
+    /// Each drive whose store boom host shut to follow its attachment and
+    /// did not open again yet.
+    reopening: std::collections::BTreeSet<String>,
 }
 
 impl Host {
@@ -284,6 +334,57 @@ impl Host {
             stop: stop.clone(),
             say: crate::host_log::nowhere(),
             heard: Heard::default(),
+            host_tomls: HashMap::new(),
+            reopening: std::collections::BTreeSet::new(),
+        }
+    }
+
+    /// Brings each store that the host holds into line with the host's
+    /// attachments as they stand, as flume host brings its own
+    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    /// Where the `host.toml` that names a store's drive, or the backend
+    /// that it gives, is not the one the store opened with, as when the
+    /// host is attached again to a cloud at another address, it shuts the
+    /// store and opens it again with the files' own. The store then syncs
+    /// with the cloud that the files name, and its events that wait to
+    /// push go there. A store that does not open again is opened at each
+    /// look until it does. Where a `host.toml` does not read, every store
+    /// stays as it is.
+    pub async fn follow_attachments(&mut self) {
+        let Some(accounts) = self.accounts.clone() else {
+            return;
+        };
+        let drives: std::collections::BTreeSet<String> = self
+            .stores
+            .keys()
+            .chain(self.reopening.iter())
+            .cloned()
+            .collect();
+        for drive in drives {
+            let Ok((host_toml, backend)) = accounts.attaching(&drive) else {
+                continue;
+            };
+            if let Some(open) = self.stores.get(&drive) {
+                if self.host_tomls.get(&drive) == Some(&host_toml) && *open.backend() == backend {
+                    continue;
+                }
+                let before = synced(open.backend());
+                let open = self.stores.remove(&drive).expect("the store is held");
+                self.clouds.remove(&drive);
+                self.host_tomls.remove(&drive);
+                self.reopening.insert(drive.clone());
+                (self.say)(&format!(
+                    "the attachment of the drive {drive} is not the one its store opened with, where it {before}; boom host opens the store again"
+                ));
+                if let Err(error) = open.shut().await {
+                    (self.say)(&format!(
+                        "the store of the drive {drive} did not shut: {error}"
+                    ));
+                }
+            }
+            if self.store(&drive).await.is_ok() {
+                self.reopening.remove(&drive);
+            }
         }
     }
 
@@ -344,20 +445,24 @@ impl Host {
             let open = weir_resident::store::open(opening, &self.tasks, self.stop.child_token())
                 .await
                 .map_err(|error| {
-                    (self.say)(&format!(
-                        "the store of the drive {drive} did not open: {error}"
-                    ));
-                    Failure::not_run(error.to_string())
+                    let now = tokio::time::Instant::now();
+                    let words = error.to_string();
+                    if let Some(line) =
+                        self.heard
+                            .failed(drive, "opening of the store", &words, now)
+                    {
+                        (self.say)(&line);
+                    }
+                    Failure::not_run(words)
                 })?;
-            (self.say)(&match open.backend() {
-                Backend::Cloud { origin, host } => format!(
-                    "the store of the drive {drive} opened, synced with the cloud at {} as {host}",
-                    origin.as_str()
-                ),
-                Backend::None => format!(
-                    "the store of the drive {drive} opened with no backend: nothing of it leaves this machine"
-                ),
-            });
+            self.host_tomls.insert(
+                drive.to_owned(),
+                attached.as_ref().map(|attached| attached.host_toml.clone()),
+            );
+            (self.say)(&format!(
+                "the store of the drive {drive} opened: it {}",
+                synced(open.backend())
+            ));
             if let (Backend::Cloud { .. }, Some(attached)) = (open.backend(), attached) {
                 let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
                 self.clouds.insert(
@@ -845,6 +950,17 @@ impl Cloud {
     }
 }
 
+/// What a store with the backend `backend` does, in words: it syncs with
+/// the cloud at its origin as the host, or it has no backend.
+fn synced(backend: &Backend) -> String {
+    match backend {
+        Backend::Cloud { origin, host } => {
+            format!("syncs with the cloud at {} as {host}", origin.as_str())
+        }
+        Backend::None => "has no backend, so nothing of it leaves this machine".to_owned(),
+    }
+}
+
 /// Whether the cloud refused the call that `error` ended.
 fn refused(error: &CallError) -> bool {
     matches!(error.failure(), Some(weir_attach::Failure::Refused { .. }))
@@ -975,6 +1091,7 @@ pub async fn serve_while(
                 // commit while it sends: this look then starts no send and
                 // no fetch.
                 if let Ok(mut host) = host.try_lock() {
+                    host.follow_attachments().await;
                     host.send_waiting();
                     host.fetch_lacking();
                     host.say_what_changed();
