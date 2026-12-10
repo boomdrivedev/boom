@@ -29,11 +29,12 @@ in
 stdenv.mkDerivation {
   pname = "boom-judge-wasm";
   inherit version src;
-  # Cargo.lock's crates, each git package by its hash (cargo-hashes.nix),
-  # vendored so that cargo builds offline.
+  # Cargo.lock's crates, each git package at the revision the lock names by
+  # the hash git-crates.nix holds beside it, vendored so that cargo builds
+  # offline (a-tools-flake-takes-each-git-dependency-from-its-lock).
   cargoDeps = platform.importCargoLock {
     inherit lockFile;
-    outputHashes = import ./cargo-hashes.nix;
+    outputHashes = lib.mapAttrs (_: crate: crate.hash) (import ./git-crates.nix);
   };
   nativeBuildInputs = [
     rust

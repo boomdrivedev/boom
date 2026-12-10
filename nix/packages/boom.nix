@@ -23,11 +23,12 @@ in
 platform.buildRustPackage {
   pname = "boom";
   inherit version src;
-  # Each git package of Cargo.lock by its hash (cargo-hashes.nix), which
-  # boom-judge-wasm builds from too.
+  # Each git package of Cargo.lock at the revision the lock names, by the
+  # hash git-crates.nix holds beside that revision, which boom-judge-wasm
+  # builds from too (a-tools-flake-takes-each-git-dependency-from-its-lock).
   cargoLock = {
     inherit lockFile;
-    outputHashes = import ./cargo-hashes.nix;
+    outputHashes = lib.mapAttrs (_: crate: crate.hash) (import ./git-crates.nix);
   };
   # bindgen's libclang and C headers, on Linux alone: LiveStore's crates
   # turn on rusqlite's `session` feature, which turns on libsqlite3-sys's

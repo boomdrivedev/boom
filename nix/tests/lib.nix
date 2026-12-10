@@ -1,10 +1,17 @@
 # What every case reads: flake.nix imported as an attribute set, and its
 # outputs called with the lock's inputs and `self` as this tree, as
 # flake-compat calls them
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version);
+# and Cargo.lock's git crates, the trees of their sources where the devenv
+# shell fetched them, and sluice's check of their hashes against those
+# trees (a-tools-flake-takes-each-git-dependency-from-its-lock).
 # timber's nix/tests/lib.nix at boomdrivedev/timber d76c28e8, for boom's
 # flake, whose module needs no user, so its systems name none.
-{ paths }:
+{
+  paths,
+  trees,
+  gitCratesCheck,
+}:
 let
   inherit ((import ../inputs.nix { inherit paths; })) inputs;
   flake = import ../../flake.nix;
@@ -56,6 +63,15 @@ in
     self
     ;
   inherit (inputs.nixpkgs) lib;
+
+  # Cargo.lock, the git crates the packages fetch by their hashes, and the
+  # trees of the git sources by source, as the devenv shell fetched them.
+  cargoLock = builtins.fromTOML (builtins.readFile ../../Cargo.lock);
+  gitCrates = import ../packages/git-crates.nix;
+  inherit trees;
+  # sluice's check, called with this nixpkgs' lib: the file of hashes'
+  # name, the lock, the crates and the trees to the list of what fails.
+  checkGitCrates = import gitCratesCheck { inherit (inputs.nixpkgs) lib; };
 
   # The systems the flake gives: nixpkgs refuses x86_64-darwin since
   # 26.11.

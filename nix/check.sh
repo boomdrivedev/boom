@@ -6,10 +6,14 @@
 # host's. So it computes every path and writes none, reads the flake's
 # inputs where the devenv shell fetched them (BOOM_FLAKE_INPUTS) as plain
 # files, and needs neither the network nor the nix daemon, which the gate's
-# sandbox denies. Its configuration, caches and state are a scratch
-# folder's, never the host's or the home's. The test also runs the module's
-# shell lines' cases, nix/tests/plugin-dirs.sh, by sh in scratch folders,
-# after the evaluated ones. Each failure is one line, nix: <case>: <what>.
+# sandbox denies. It reads the trees of Cargo.lock's git sources where the
+# shell fetched them too (BOOM_GIT_TREES), whose hashes the type check holds
+# to the git crates' by sluice's check (BOOM_GIT_CRATES_CHECK;
+# a-tools-flake-takes-each-git-dependency-from-its-lock). Its configuration,
+# caches and state are a scratch folder's, never the host's or the home's.
+# The test also runs the module's shell lines' cases,
+# nix/tests/plugin-dirs.sh, by sh in scratch folders, after the evaluated
+# ones. Each failure is one line, nix: <case>: <what>.
 #
 # timber's nix/check.sh at boomdrivedev/timber 1adfecc7, for boom's
 # inputs, nix and store, and for the shell lines' cases in place of
@@ -30,6 +34,14 @@ if [ -z "${BOOM_FLAKE_NIX:-}" ]; then
 fi
 if [ -z "${BOOM_FLAKE_INPUTS:-}" ]; then
   echo "nix: $check: BOOM_FLAKE_INPUTS is not set: the devenv shell sets it" >&2
+  exit 1
+fi
+if [ -z "${BOOM_GIT_TREES:-}" ]; then
+  echo "nix: $check: BOOM_GIT_TREES is not set: the devenv shell sets it" >&2
+  exit 1
+fi
+if [ -z "${BOOM_GIT_CRATES_CHECK:-}" ]; then
+  echo "nix: $check: BOOM_GIT_CRATES_CHECK is not set: the devenv shell sets it" >&2
   exit 1
 fi
 

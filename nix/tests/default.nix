@@ -1,13 +1,19 @@
 # The nix project's cases, which nix/check.sh evaluates against no store
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
 # `typecheck` and `test`, one for each task, read the flake's inputs from
-# BOOM_FLAKE_INPUTS, the devenv shell's JSON of their store paths. Each case
+# BOOM_FLAKE_INPUTS, the devenv shell's JSON of their store paths, the trees
+# of Cargo.lock's git sources from BOOM_GIT_TREES, its JSON of theirs, and
+# sluice's check of the git crates from BOOM_GIT_CRATES_CHECK. Each case
 # is a list of what fails, empty where it holds, so one failing case never
 # stops the rest. A check's result is one line for each failure,
 # `nix: <case>: <what>`. timber's nix/tests/default.nix at
 # boomdrivedev/timber 1adfecc7, for boom's cases.
 let
-  t = import ./lib.nix { paths = builtins.fromJSON (builtins.getEnv "BOOM_FLAKE_INPUTS"); };
+  t = import ./lib.nix {
+    paths = builtins.fromJSON (builtins.getEnv "BOOM_FLAKE_INPUTS");
+    trees = builtins.fromJSON (builtins.getEnv "BOOM_GIT_TREES");
+    gitCratesCheck = builtins.getEnv "BOOM_GIT_CRATES_CHECK";
+  };
   inherit (t.lib)
     concatLists
     concatMap
