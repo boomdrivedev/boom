@@ -297,6 +297,20 @@ in
   # a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
   env.BOOM_FLAKE_NIX = "${flakeNix}/bin/nix";
   env.BOOM_FLAKE_INPUTS = builtins.toJSON (import ./nix/inputs.nix { }).paths;
+  # And each git source of Cargo.lock at the revision it names, by its
+  # tree's store path, fetched by sluice's nix/git-trees.nix at the release
+  # devenv.yaml's input `sluice` names, with sluice's check of the git
+  # crates' hashes against those trees, which nix:typecheck calls on
+  # nix/packages/git-crates.nix
+  # (a-tools-flake-takes-each-git-dependency-from-its-lock). A release
+  # that changes either one's arguments fails nix:typecheck in the change
+  # that moves it.
+  env.BOOM_GIT_TREES = builtins.toJSON (
+    import "${inputs.sluice}/nix/git-trees.nix" {
+      lock = builtins.fromTOML (builtins.readFile ./Cargo.lock);
+    }
+  );
+  env.BOOM_GIT_CRATES_CHECK = "${inputs.sluice}/nix/tests/git-crates.nix";
 
   # OpenSSH's ssh-keygen, which the test of a passkey's signature holds
   # boom's reading of the form to (crates/boom/tests/end_to_end/signatures.rs;
