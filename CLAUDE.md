@@ -99,10 +99,7 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive a `host.toml` names; a command asks it
 first on `host.sock`, else opens the store alone, and only a write to a
-drive that a `host.toml` names starts it. boom host follows the host's
-attachments: where the `host.toml` that names a drive, or the cloud it
-names, is not the one the store opened with, it opens the store again
-with the files' own. boom host says its work, its
+drive that a `host.toml` names starts it. boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
 words once an hour, and a command that starts it gives it `host.log` in

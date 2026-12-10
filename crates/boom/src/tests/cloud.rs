@@ -7,8 +7,8 @@
 //! answers 404, so each event waits to push. It answers each body in the
 //! form of weir's schema of calls, as weir's own stand-in of the Worker
 //! does, answers each ask as the test sets it, and records each ask for
-//! uploads or downloads, each put, each get and each upgrade of `/sync`.
-//! It is the one network that the crate's own tests touch.
+//! uploads or downloads, each put and each get. It is the one network
+//! that the crate's own tests touch.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -105,7 +105,6 @@ struct Shared {
     gets: Vec<String>,
     look: Option<Look>,
     unanswered: Vec<TcpStream>,
-    syncs: Vec<String>,
 }
 
 /// The stand-in, serving until the test ends.
@@ -142,7 +141,6 @@ impl Cloud {
             gets: Vec::new(),
             look: None,
             unanswered: Vec::new(),
-            syncs: Vec::new(),
         }));
         let (serving, at) = (shared.clone(), origin.clone());
         std::thread::spawn(move || {
@@ -243,12 +241,6 @@ impl Cloud {
     /// The fingerprint of each get, in the order it came.
     pub fn gets(&self) -> Vec<String> {
         self.shared().gets.clone()
-    }
-
-    /// The `authorization` of each upgrade of a store's `/sync`, in the
-    /// order it came, each answered 404.
-    pub fn syncs(&self) -> Vec<String> {
-        self.shared().syncs.clone()
     }
 
     /// Writes the `host.toml` of the account `account` in `accounts`,
@@ -513,16 +505,6 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 seen,
             });
             answer(stream, status, None);
-        }
-        ("GET", "/sync") => {
-            let authorization = request
-                .headers
-                .iter()
-                .find(|(name, _)| name == "authorization")
-                .map(|(_, value)| value.clone())
-                .unwrap_or_default();
-            shared.syncs.push(authorization);
-            answer(stream, 404, None);
         }
         _ => answer(stream, 404, None),
     }

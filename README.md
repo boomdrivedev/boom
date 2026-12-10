@@ -302,13 +302,7 @@ claims that hold.
   and after a fetch that leaves a file lacking, it fetches nothing for
   that drive for a minute. Where the cloud refuses its token, it sends
   and fetches nothing for that drive for an hour. `boom host` ends once
-  no command has asked for ten minutes and no event waits to sync. It
-  follows the host's attachments: once a second it reads which
-  `host.toml` names each drive it holds, and where that file or the
-  cloud it names is not the one the store opened with, as when the host
-  is attached again to a cloud at another address, it opens the store
-  again with the files' own, so the events that wait go to the cloud the
-  files name.
+  no command has asked for ten minutes and no event waits to sync.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each

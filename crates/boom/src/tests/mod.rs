@@ -13,7 +13,6 @@ mod support;
 mod acts;
 mod approvals;
 mod attachments;
-mod attachments_followed;
 mod authors;
 mod batches;
 mod changes;
