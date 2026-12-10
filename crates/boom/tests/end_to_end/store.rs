@@ -81,4 +81,32 @@ fn boom_host_started_as_its_own_process() {
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+    // It said its start and its end in its log in the folder.
+    let log = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 2, "{log}");
+    assert!(
+        lines[0].ends_with(&format!(
+            " boom host: boom host {} leads the stores of {}",
+            env!("CARGO_PKG_VERSION"),
+            place.store.display()
+        )),
+        "{log}"
+    );
+    assert!(
+        lines[1].ends_with(" boom host: boom host ends: a command asked it to end"),
+        "{log}"
+    );
+    // A second boom host keeps the first one's log as host.log.1.
+    boom::host::start_process_of(
+        std::path::Path::new(env!("CARGO_BIN_EXE_boom")),
+        &place.store,
+    )
+    .unwrap();
+    let mut client = boom::host::Client::connect(&place.store).expect("boom host answers");
+    client.end(&place.store);
+    assert_eq!(
+        std::fs::read_to_string(place.store.join(boom::host_log::PREVIOUS_LOG)).unwrap(),
+        log
+    );
 }

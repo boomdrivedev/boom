@@ -76,6 +76,7 @@ use weir_resident::sync::{Attached, AttachedTokens, Backend};
 
 use crate::db::{Db, Row, SqlValue};
 use crate::files::Files;
+use crate::host_log::{Heard, Say};
 use crate::store::STORE;
 use crate::Failure;
 
@@ -260,6 +261,8 @@ pub struct Host {
     waits: Waits,
     tasks: TaskTracker,
     stop: CancellationToken,
+    say: Say,
+    heard: Heard,
 }
 
 impl Host {
@@ -279,6 +282,35 @@ impl Host {
             waits: Waits::default(),
             tasks: tasks.clone(),
             stop: stop.clone(),
+            say: crate::host_log::nowhere(),
+            heard: Heard::default(),
+        }
+    }
+
+    /// Says each line of the host's work through `say`, in place of
+    /// nowhere.
+    pub fn set_say(&mut self, say: Say) {
+        self.say = say;
+    }
+
+    /// Says what changed in the sync of each store since the last look,
+    /// and each failure of a drive's sends and fetches since then.
+    pub fn say_what_changed(&mut self) {
+        let now = tokio::time::Instant::now();
+        let mut lines = Vec::new();
+        for (drive, open) in &self.stores {
+            lines.extend(self.heard.sync(drive, &open.health(), now));
+        }
+        for (drive, cloud) in &self.clouds {
+            let unsaid = std::mem::take(&mut cloud.kept().unsaid);
+            lines.extend(
+                unsaid
+                    .into_iter()
+                    .filter_map(|(what, words)| self.heard.failed(drive, what, &words, now)),
+            );
+        }
+        for line in lines {
+            (self.say)(&line);
         }
     }
 
@@ -311,7 +343,21 @@ impl Host {
             opening.attached = attached.clone();
             let open = weir_resident::store::open(opening, &self.tasks, self.stop.child_token())
                 .await
-                .map_err(|error| Failure::not_run(error.to_string()))?;
+                .map_err(|error| {
+                    (self.say)(&format!(
+                        "the store of the drive {drive} did not open: {error}"
+                    ));
+                    Failure::not_run(error.to_string())
+                })?;
+            (self.say)(&match open.backend() {
+                Backend::Cloud { origin, host } => format!(
+                    "the store of the drive {drive} opened, synced with the cloud at {} as {host}",
+                    origin.as_str()
+                ),
+                Backend::None => format!(
+                    "the store of the drive {drive} opened with no backend: nothing of it leaves this machine"
+                ),
+            });
             if let (Backend::Cloud { .. }, Some(attached)) = (open.backend(), attached) {
                 let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
                 self.clouds.insert(
@@ -573,6 +619,9 @@ struct Kept {
     /// drive lacks. A fetch that leaves a file lacking forgets it, so the
     /// look after the wait reads the table again.
     looked: Option<u64>,
+    /// Each failure of a send or a fetch since boom host last said what
+    /// changed, what failed and its words.
+    unsaid: Vec<(&'static str, String)>,
 }
 
 impl Cloud {
@@ -605,7 +654,11 @@ impl Cloud {
     /// Records how a send of the drive ended: the time of a failure, and
     /// none after a send that sent each of its files.
     fn ended(&self, sent: &Result<(), String>) {
-        self.kept().failed = sent.as_ref().err().map(|_| tokio::time::Instant::now());
+        let mut kept = self.kept();
+        kept.failed = sent.as_ref().err().map(|_| tokio::time::Instant::now());
+        if let Err(words) = sent {
+            kept.unsaid.push(("send of files", words.clone()));
+        }
     }
 
     /// Marks a send of the events that wait to push as running: false
@@ -670,6 +723,9 @@ impl Cloud {
             Some(Ok(false) | Err(_)) => {
                 kept.lacked = Some(tokio::time::Instant::now());
                 kept.looked = None;
+                if let Some(Err(words)) = fetched {
+                    kept.unsaid.push(("fetch of files", words.clone()));
+                }
             }
             None => kept.looked = None,
         }
@@ -918,16 +974,30 @@ pub async fn serve_while(
                 // A command holds the host while it reads or commits, and a
                 // commit while it sends: this look then starts no send and
                 // no fetch.
-                if let Ok(host) = host.try_lock() {
+                if let Ok(mut host) = host.try_lock() {
                     host.send_waiting();
                     host.fetch_lacking();
+                    host.say_what_changed();
                 }
                 let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
                 if since >= idle && !waits(&*host.lock().await) {
+                    let host = host.lock().await;
+                    (host.say)(&format!(
+                        "boom host ends: no ask came for {} seconds, and no event waits to sync",
+                        idle.as_secs()
+                    ));
                     break;
                 }
             }
         }
+    }
+    if ended.is_cancelled() {
+        let host = host.lock().await;
+        (host.say)(if stop.is_cancelled() {
+            "boom host ends: it was stopped"
+        } else {
+            "boom host ends: a command asked it to end"
+        });
     }
     ended.cancel();
     connections.close();
@@ -1060,8 +1130,14 @@ pub fn run_with_waits(
             stopping.cancel();
         });
         let listener = bind(folder)?;
+        let say = crate::host_log::on_stderr();
+        say(&format!(
+            "boom host {VERSION} leads the stores of {}",
+            folder.display()
+        ));
         let mut host = Host::new(folder, accounts, &tasks, &stop);
         host.set_waits(waits);
+        host.set_say(say);
         let served = serve(host, listener, IDLE, stop.clone()).await;
         stop.cancel();
         tasks.close();
@@ -1259,15 +1335,21 @@ pub fn start_process(folder: &Path) -> Result<(), Failure> {
 }
 
 /// Starts `boom host --store <folder>` as its own process, from the
-/// program `program`, and returns once it answers.
+/// program `program`, and returns once it answers. Its output goes to its
+/// log in the folder, `host.log`, and the log of the `boom host` before it
+/// is kept as `host.log.1` ([`crate::host_log::take`]).
 pub fn start_process_of(program: &Path, folder: &Path) -> Result<(), Failure> {
+    let log = crate::host_log::take(folder)?;
+    let output = log.try_clone().map_err(|error| {
+        Failure::not_run(format!("boom host's log could not be shared: {error}"))
+    })?;
     std::process::Command::new(program)
         .arg("host")
         .arg("--store")
         .arg(folder)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stdout(output)
+        .stderr(log)
         .spawn()
         .map_err(|error| Failure::not_run(format!("boom host could not start: {error}")))?;
     answers(folder)

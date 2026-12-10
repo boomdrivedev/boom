@@ -77,6 +77,9 @@ tokio = { version = "=1.53.2", features = [
   "signal",
 ] }
 tokio-util = { version = "=0.7.20", features = ["rt"] }
+# The times of the lines of boom host's log, in UTC, as weir's
+# workspace takes the crate.
+time = { version = "=0.3.55", features = ["formatting"] }
 serde_json_canonicalizer.workspace = true
 base64.workspace = true
 
