@@ -138,12 +138,25 @@ fn reads_and_writes_back<T: Event>() -> Vec<Value> {
     examples
 }
 
+/// The permission that the file of the event `v<N>.<Name>` names: a
+/// member's accept and reject of version 2, which the cloud writes,
+/// `boomdrive.record.accept`, and each other event
+/// `boomdrive.host.report`
+/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
+fn permission_of(event: &str) -> &'static str {
+    match event {
+        "v2.Accepted" | "v2.Rejected" => "boomdrive.record.accept",
+        _ => "boomdrive.host.report",
+    }
+}
+
 /// Each event of each version is one of an act: version 1 holds eleven,
 /// and version 2 a key's add and its removal, which version 1 does not
-/// hold, since the cloud speaks version 1 at its tree
+/// hold, and a member's accept and reject, since the cloud speaks
+/// version 1 at its tree
 /// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
 /// Each example reads through its Rust and writes back as it was, and
-/// each event names the permission `boomdrive.host.report`.
+/// each event names its permission.
 #[test]
 fn each_example_reads_and_writes_back() {
     let files = event_files();
@@ -161,14 +174,16 @@ fn each_example_reads_and_writes_back() {
             "v1.RepositorySet",
             "v1.Sent",
             "v1.Withdrawn",
+            "v2.Accepted",
             "v2.KeyAdded",
             "v2.KeyRemoved",
+            "v2.Rejected",
         ]
     );
     for event in &files {
         assert_eq!(
             event_file(event)["x-permission"],
-            "boomdrive.host.report",
+            permission_of(event),
             "{event}"
         );
     }
@@ -183,8 +198,10 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v1::RepositorySet>();
     reads_and_writes_back::<v1::Sent>();
     reads_and_writes_back::<v1::Withdrawn>();
+    reads_and_writes_back::<v2::Accepted>();
     reads_and_writes_back::<v2::KeyAdded>();
     reads_and_writes_back::<v2::KeyRemoved>();
+    reads_and_writes_back::<v2::Rejected>();
 }
 
 /// boom's schema holds versions 1 and 2, and boom offers the cloud version
@@ -222,10 +239,12 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
         .collect()
 }
 
-/// weir's reader takes the schema with no finding, one event for each
-/// act, each with the permission `boomdrive.host.report`;
-/// `shared.schema.json` defines `proposed_entry`, and the description of
-/// `v1/Proposed.schema.json` names it.
+/// weir's reader takes the schema with no finding, the events of each
+/// act, `v2.Accepted` and `v2.Rejected` with the permission
+/// `boomdrive.record.accept` and each other event with
+/// `boomdrive.host.report`; `shared.schema.json` defines
+/// `proposed_entry`, and the description of `v1/Proposed.schema.json`
+/// names it.
 #[test]
 fn the_schema_read_by_weir() {
     let shared = file("v1", "shared");
@@ -256,11 +275,7 @@ fn the_schema_read_by_weir() {
     acts.sort_unstable();
     assert_eq!(names, acts);
     for (name, permission) in &events {
-        assert_eq!(
-            permission.as_deref(),
-            Some("boomdrive.host.report"),
-            "{name}"
-        );
+        assert_eq!(permission.as_deref(), Some(permission_of(name)), "{name}");
     }
 }
 
@@ -278,7 +293,7 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the thirteen events' files names in its description the
+/// Each of the fifteen events' files names in its description the
 /// definition named for its event, and the `shared.schema.json` of its
 /// version defines it.
 #[test]
@@ -302,7 +317,7 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 13);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 15);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -321,21 +336,48 @@ fn a_proposals_event() {
     assert_eq!(entry["counted"], true);
 }
 
-/// An event whose name is not its act's, a proposal under
-/// `v1.Accepted`, counts for nothing.
+/// An event whose name is not its act's counts for nothing: a proposal
+/// under `v1.Accepted`, and, where the store speaks versions 1 and 2, a
+/// reject under `v2.Accepted`.
 #[test]
 fn an_event_that_names_another_act() {
     let place = super::support::Place::new();
     place.made();
-    place.proposed("money-has-currency", "Every amount names its currency.");
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
     let proposal = place.log()[1]["signed"].as_str().unwrap().to_owned();
-    let mut event = boom::entry::Event::of(&proposal, None, &[]);
-    event.name = "v1.Accepted".to_owned();
-    place.commit_by_hand(&[event]);
-    let entry = place.log().pop().unwrap();
-    assert_eq!(entry["counted"], false);
-    let reason = entry["reason"].as_str().unwrap();
-    assert!(reason.contains("is not its act's"), "{reason}");
+    let reject = boom::entry::Entry {
+        at: 1_763_424_200,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Person("ada".to_owned()),
+        act: boom::entry::Act::Rejected {
+            versions: vec![boom::entry::Named {
+                name: "money-has-currency".to_owned(),
+                version: version.clone(),
+            }],
+            reason: "Not now.".to_owned(),
+            round: None,
+        },
+    }
+    .signed_part();
+    assert_eq!(place.location().speaks.0.versions, [1, 2]);
+    for (signed, name, act) in [
+        (&proposal, "v1.Accepted", "proposed"),
+        (&reject, "v2.Accepted", "rejected"),
+    ] {
+        let mut event = boom::entry::Event::of(signed, None, &[]);
+        event.name = name.to_owned();
+        place.commit_by_hand(&[event]);
+        let entry = place.log().pop().unwrap();
+        assert_eq!(entry["act"], act, "{name}");
+        assert_eq!(entry["counted"], false, "{name}");
+        let reason = entry["reason"].as_str().unwrap();
+        assert!(
+            reason.contains(&format!("its event's name, {name}, is not its act's")),
+            "{reason}"
+        );
+    }
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
 }
 
 /// The signed part reads back from the event byte for byte, and its
@@ -1408,7 +1450,10 @@ fn without_nulls(value: &mut Value) {
 
 /// Entries of each act, written by boom's own writer from a seed, each
 /// field that may be left out both written and left out, each form of actor, origin and accept,
-/// and each signed part holds to the definition of its event's entry.
+/// and each signed part holds to the definition of the entry of each of
+/// its act's events: an accept to `accepted_entry` of version 1 and of
+/// version 2, which the cloud writes, and a reject to `rejected_entry` of
+/// each.
 #[test]
 fn every_entry_that_boom_writes() {
     let mut seeded = Seeded(0x0b00_6e17);
@@ -1421,7 +1466,7 @@ fn every_entry_that_boom_writes() {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
-            let name = boom::entry::event_name(entry.act.name());
+            let names = boom::entry::events_of(entry.act.name());
             // Boom writes a field that may be null as null, and reads it
             // left out as it reads it null: the same signed part with each
             // null left out, but `signers_last_act`, is read as the same
@@ -1435,14 +1480,16 @@ fn every_entry_that_boom_writes() {
                 "{left_out}"
             );
             for signed in [signed, left_out] {
-                boom::entry::held_to_definition(name, &signed)
-                    .unwrap_or_else(|why| panic!("{why}: {signed}"));
-                all.entry(name).or_default().insert(signed.clone());
-                let value: Value = serde_json::from_str(&signed).unwrap();
-                let mut seen = std::collections::BTreeSet::new();
-                fields(name, "", &value, &mut seen);
-                for field in seen {
-                    written.entry(field).or_default().insert(signed.clone());
+                for name in names {
+                    boom::entry::held_to_definition(name, &signed)
+                        .unwrap_or_else(|why| panic!("{name}: {why}: {signed}"));
+                    all.entry(name).or_default().insert(signed.clone());
+                    let value: Value = serde_json::from_str(&signed).unwrap();
+                    let mut seen = std::collections::BTreeSet::new();
+                    fields(name, "", &value, &mut seen);
+                    for field in seen {
+                        written.entry(field).or_default().insert(signed.clone());
+                    }
                 }
             }
             entries += 1;
@@ -1472,6 +1519,7 @@ fn every_entry_that_boom_writes() {
         ("v1.Proposed", "/imported", "imported"),
         ("v1.Proposed", "/attach", "attach"),
         ("v1.Accepted", "/versions", "named"),
+        ("v2.Accepted", "/versions", "named"),
         ("v1.Recorded", "/change", "change"),
         ("v1.Recorded", "/change/files", "change_file"),
     ] {

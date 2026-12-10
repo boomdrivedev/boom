@@ -470,7 +470,22 @@
         "reason": ""
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAnuuu0mKi0QiSA6eQlq7rQdxSjsl8BoNvbWnpZSqc9IhwpRlJd2VkBauw9w7zItK3mc3WFRodls2MNkNzeVu5U"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAnuuu0mKi0QiSA6eQlq7rQdxSjsl8BoNvbWnpZSqc9IhwpRlJd2VkBauw9w7zItK3mc3WFRodls2MNkNzeVu5U",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "money-has-currency",
+            "version": "c9eb54c4520d",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     },
     {
       "asked": {
@@ -483,7 +498,22 @@
         "reason": "Not now."
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDusM3VG2oYDnq5vv8Co3Wlsmi2m8uE_xdXug6yNopievzNFgU84ckFAaAbhrj4TyEpLvyXT6itKjUuRKvQ8S9n"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDusM3VG2oYDnq5vv8Co3Wlsmi2m8uE_xdXug6yNopievzNFgU84ckFAaAbhrj4TyEpLvyXT6itKjUuRKvQ8S9n",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "money-has-currency",
+            "version": "c9eb54c4520d",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     },
     {
       "asked": {
@@ -496,7 +526,22 @@
         "reason": "Not now."
       },
       "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAygNZ3tmcSdNkkWKPjLodPLzZQ_Jj59MnMTKaYzcSRQ67Cf_ixrsYDRdyD4y0X70RGH5VTwL3nSE81vXT0HT_V"
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAygNZ3tmcSdNkkWKPjLodPLzZQ_Jj59MnMTKaYzcSRQ67Cf_ixrsYDRdyD4y0X70RGH5VTwL3nSE81vXT0HT_V",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "money-has-currency",
+            "version": "c9eb54c4520d",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
     }
   ]
 }

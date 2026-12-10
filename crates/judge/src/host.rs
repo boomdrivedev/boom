@@ -4,9 +4,10 @@
 //! wait on a person, each with its open notes, the batches that each
 //! accept or reject closed, a person's notes not yet sent, the sends
 //! after a position, the page of a version of any claim, with its notes,
-//! the design book, and the signed part of a person's accept, send back
-//! or drop of a batch that waits with the bytes that its signature signs,
-//! each given as JSON; and the reads of the tables through a function of
+//! the design book, the signed part of a person's accept, send back or
+//! drop of a batch that waits with the bytes that its signature signs,
+//! and the authors of the versions that a person's accept or reject
+//! names, each given as JSON; and the reads of the tables through a function of
 //! the host's, which takes a statement's SQL and its binds as JSON and
 //! gives its rows as JSON
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
@@ -351,6 +352,34 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
         "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
     })
     .to_string())
+}
+
+/// The authors of the person's accept or reject whose signed part, as
+/// written, is `signed`, read through `db`, as JSON text of `person`,
+/// `versions`, each with its `claim`, its `version` and its `author` in
+/// the form of an entry's actor, and `by_author`, true where the person
+/// proposed a version that the act names; refused with the judge's words
+/// where it refuses ([`act::authors`]).
+pub fn authors(signed: &str, db: &dyn Db) -> Result<String, Failure> {
+    let authors = act::authors(db, signed)?;
+    Ok(authors_json(&authors).to_string())
+}
+
+/// The authors of a person's act as JSON.
+pub fn authors_json(authors: &act::Authors) -> Value {
+    json!({
+        "person": authors.person,
+        "versions": authors
+            .versions
+            .iter()
+            .map(|version| json!({
+                "claim": version.claim,
+                "version": version.version,
+                "author": version.author,
+            }))
+            .collect::<Vec<_>>(),
+        "by_author": authors.by_author,
+    })
 }
 
 #[cfg(test)]

@@ -87,8 +87,10 @@ raw_event!(KeyAdded, v2::KeyAdded);
 raw_event!(KeyRemoved, v2::KeyRemoved);
 raw_event!(Proposed, v1::Proposed);
 raw_event!(Accepted, v1::Accepted);
+raw_event!(V2Accepted, v2::Accepted);
 raw_event!(RepositorySet, v1::RepositorySet);
 raw_event!(Rejected, v1::Rejected);
+raw_event!(V2Rejected, v2::Rejected);
 raw_event!(Withdrawn, v1::Withdrawn);
 raw_event!(Noted, v1::Noted);
 raw_event!(Sent, v1::Sent);
@@ -106,8 +108,10 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         "v2.KeyRemoved" => KeyRemoved(args).into(),
         "v1.Proposed" => Proposed(args).into(),
         "v1.Accepted" => Accepted(args).into(),
+        "v2.Accepted" => V2Accepted(args).into(),
         "v1.RepositorySet" => RepositorySet(args).into(),
         "v1.Rejected" => Rejected(args).into(),
+        "v2.Rejected" => V2Rejected(args).into(),
         "v1.Withdrawn" => Withdrawn(args).into(),
         "v1.Noted" => Noted(args).into(),
         "v1.Sent" => Sent(args).into(),
@@ -126,10 +130,15 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// may hold a version that the cloud does not speak yet
 /// (each-tool-offers-only-schema-versions-the-cloud-speaks,
 /// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
-/// Version 2, the events of a key's add and its removal, is in the schema
-/// and its Rust, and weir refuses each of its events, so no store records
-/// a key's add or removal, until the cloud's pin on main marks it spoken
-/// and a change of boom's names it here. Its check is the one that weir
+/// Version 2, the events of a key's add and its removal, and of a
+/// member's accept and reject, which the cloud writes under the member's
+/// own permission, is in the schema and its Rust, and weir refuses each
+/// of its events, so no commit of boom's records a key's add or removal,
+/// or a member's act as version 2, until the cloud's pin on main marks it
+/// spoken and a change of boom's names it here. boom materializes a
+/// version 2 accept and reject that sync to it all the same, since weir
+/// checks a commit and never a pull
+/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission). Its check is the one that weir
 /// writes from `schema/`. No event of boom's names its maker, as the
 /// cloud's definition of boom's store names none: a person's authority is
 /// the signature in `signed`.
@@ -152,8 +161,10 @@ pub fn schema() -> Arc<Schema> {
         .materialize::<KeyRemoved, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Accepted, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V2Accepted, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<RepositorySet, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Rejected, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V2Rejected, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Withdrawn, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Noted, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Sent, _>(|raw, context| materialize_in(raw.0, context))
