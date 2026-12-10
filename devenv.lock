@@ -113,7 +113,25 @@
         "flume": "flume",
         "git-hooks": "git-hooks",
         "nixpkgs": "nixpkgs",
+        "sluice": "sluice",
         "treefmt-nix": "treefmt-nix"
+      }
+    },
+    "sluice": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796862742,
+        "narHash": "sha256-zvb6wZlBgYmDH0lh60/Biii0gQRz39Di0P5+/RQFpFU=",
+        "owner": "boomdrivedev",
+        "repo": "sluice",
+        "rev": "7c0c2c8c6bf58732a2f213d9ea1d54b4b6bf3709",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boomdrivedev",
+        "ref": "v0.122.0",
+        "repo": "sluice",
+        "type": "github"
       }
     },
     "treefmt-nix": {

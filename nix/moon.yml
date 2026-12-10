@@ -18,8 +18,12 @@ tasks:
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Every system's boom, boom-claude-plugin and boom-judge-wasm evaluates to a
-  # derivation, and each module in a system of its platform, against no store
-  # (nix/check.sh).
+  # derivation, each module in a system of its platform, and each git crate's
+  # hash in nix/packages/git-crates.nix is its tree's at the revision
+  # Cargo.lock names, as the devenv shell fetched it (BOOM_GIT_TREES), by
+  # sluice's check, against no store (nix/check.sh;
+  # a-tools-flake-takes-each-git-dependency-from-its-lock). The gate runs
+  # nothing else of the flake, so a hash a weir bump left behind fails here.
   typecheck:
     command: 'sh nix/check.sh typecheck'
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*', '/crates/**/*']

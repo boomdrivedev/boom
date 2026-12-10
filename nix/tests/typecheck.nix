@@ -1,7 +1,10 @@
 # nix:typecheck: everything the flake gives evaluates, each system's boom,
 # boom-claude-plugin and boom-judge-wasm to a derivation, and each module in a system of its
 # platform
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version);
+# and each git crate the packages fetch is fetched at the revision
+# Cargo.lock names by its tree's hash, by sluice's check
+# (a-tools-flake-takes-each-git-dependency-from-its-lock).
 t:
 let
   inherit (t) lib outputs systems;
@@ -30,6 +33,14 @@ in
       else
         [ "packages gives no ${system}" ]
     ) systems;
+
+  # Each git package of Cargo.lock has the hash nix/packages/git-crates.nix
+  # holds for it, taken at the revision Cargo.lock names, and the hash is
+  # its tree's there: a package whose hash is not builds nowhere, and this
+  # evaluation fetches nothing that would show it otherwise.
+  "Each git crate's hash is its tree's" =
+    t.checkGitCrates "nix/packages/git-crates.nix" t.cargoLock t.gitCrates
+      t.trees;
 
   # The nix-darwin module in a minimal system of its platform, whose
   # derivation throws on a failed assertion.
