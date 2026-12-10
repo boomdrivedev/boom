@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 16,
+  "branch": "bolt/boom-builds-from-its-lock",
+  "head": "db0ec59475bf3c6914e5a807c8ecae58860d602a",
+  "from": {
+    "agent": "chore/boom-takes-its-git-dependencies-from-its-lock",
+    "worktree": "chore/boom-takes-its-git-dependencies-from-its-lock",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-takes-its-git-dependencies-from-its-lock",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-10T18:28:30Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "2792502ca402634a63cc0df133832e78053d96ae",
+    "on": "174443da9618747c0d23439e160bd5ff46f3aa63",
+    "submissions": [
+      16
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5c3b8ebdc0231c19a79c64e9584d563351febc2a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 94000
+}
