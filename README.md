@@ -303,6 +303,14 @@ claims that hold.
   that drive for a minute. Where the cloud refuses its token, it sends
   and fetches nothing for that drive for an hour. `boom host` ends once
   no command has asked for ten minutes and no event waits to sync.
+- **boom host's log.** `boom host` says its work on its standard error,
+  one line at a time, each starting with its time in UTC and
+  `boom host:`: its start, each store it opens with its backend, each
+  change of a store's sync with the cloud, with each failure in its own
+  words, each failed send or fetch of a drive's files, and its end. A
+  failure in the same words is said once an hour. A command that starts
+  `boom host` gives it `host.log` in the folder of boom's stores, and
+  keeps the log of the one before it as `host.log.1`.
 - **An old ledger moves once.** boom kept its ledger in one SQLite file
   before, `boom/boom.sqlite`. `boom import ledger <file>` moves it whole
   into the drive's store: each entry in order, at its number, with its
