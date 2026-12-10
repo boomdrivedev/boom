@@ -27,6 +27,7 @@ pub mod fetch;
 pub mod files;
 pub mod hook;
 pub mod host;
+pub mod host_log;
 pub mod image;
 pub mod import;
 pub mod ledger;

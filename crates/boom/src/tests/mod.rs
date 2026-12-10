@@ -27,6 +27,7 @@ mod fetches;
 mod hooks;
 mod hooks_store;
 mod host;
+mod host_log;
 mod images;
 mod import;
 mod import_ledger;
