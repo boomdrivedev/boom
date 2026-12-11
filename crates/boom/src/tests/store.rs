@@ -709,3 +709,31 @@ fn a_read_waits_for_a_holder_of_another_version() {
     assert_eq!(shown["claim"], "money-has-currency", "{shown}");
     assert_eq!(asked, [["hello"]]);
 }
+
+/// A command that opened the store to read through its holder, and then
+/// writes, opens the store as a write opens it once the holder lets it
+/// go, and commits at the base that it then reads.
+#[test]
+fn a_write_after_a_read_through_a_holder_commits_once_the_store_is_free() {
+    let place = Place::new();
+    place.made();
+    let location = place.location();
+    let holding = support::Holding::with(&place, |location| {
+        boom::store::Store::open(location).unwrap()
+    });
+    let mut store = boom::store::Store::open(&location).unwrap();
+    // Read through the holder, it holds no store of its own.
+    assert_eq!(store.backend(), None);
+    assert_eq!(store.last().unwrap(), 1);
+    holding.release();
+    store
+        .append(&proposal("money-has-currency").signed_part(), None, &[])
+        .unwrap();
+    assert_eq!(
+        store.backend(),
+        Some(weir_resident::sync::Backend::None),
+        "the write holds the store alone"
+    );
+    drop(store);
+    assert_eq!(place.acts(), ["registered", "proposed"]);
+}

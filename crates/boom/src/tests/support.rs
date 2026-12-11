@@ -719,6 +719,60 @@ impl Place {
     }
 }
 
+/// The wait for a store that another process holds, in the tests that
+/// hold it.
+pub const SHORT_WAIT: boom::store::Wait = boom::store::Wait(std::time::Duration::from_millis(300));
+
+/// The store of the place's drive, held by `open` on a thread of the
+/// test, as another command holds it, until the test lets it go.
+pub struct Holding {
+    done: Option<std::sync::mpsc::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Holding {
+    /// Holds the place's store with `open`, and returns once it holds it.
+    pub fn with<T: 'static>(
+        place: &Place,
+        open: impl FnOnce(&boom::store::Location) -> T + Send + 'static,
+    ) -> Holding {
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+        let location = place.location();
+        let thread = std::thread::spawn(move || {
+            let held = open(&location);
+            held_tx.send(()).unwrap();
+            let _ = done_rx.recv();
+            drop(held);
+        });
+        held_rx.recv().unwrap();
+        Holding {
+            done: Some(done_tx),
+            thread: Some(thread),
+        }
+    }
+
+    /// Lets the store go, and returns once it is free.
+    pub fn release(mut self) {
+        self.let_go();
+    }
+
+    fn let_go(&mut self) {
+        if let Some(done) = self.done.take() {
+            let _ = done.send(());
+        }
+        if let Some(thread) = self.thread.take() {
+            thread.join().unwrap();
+        }
+    }
+}
+
+impl Drop for Holding {
+    fn drop(&mut self) {
+        self.let_go();
+    }
+}
+
 /// A store held by a raw opening of weir, which serves no `reads.sock`:
 /// as LiveStore holds a store while it opens it, or a command of another
 /// boom. It lets the store go when it is dropped.
