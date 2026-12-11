@@ -361,7 +361,9 @@ fn check_launcher(env: &Env) -> Result<(), Failure> {
 /// `SessionStart` event, or none. It deletes the record of the session
 /// where `source` is `clear` or `compact`, and each record that no hook
 /// changed in 30 days. It gives the session layer and the menu of the
-/// repository of the session, found from the `cwd` of the event.
+/// repository of the session, found from the `cwd` of the event. Where it
+/// cannot read the store, it answers with the cause, and exits 0
+/// (boom-hook-session-start-never-fails-because-of-the-store).
 pub fn session_start(
     path: Result<crate::store::Location, Failure>,
     env: &Env,
@@ -383,7 +385,7 @@ pub fn session_start(
     let cwd = field(event, "cwd")
         .map(PathBuf::from)
         .or_else(|| env.cwd.clone());
-    store::read_only(&path, Wanted::Accepted, |_, read| {
+    let given = store::read_only(&path, Wanted::Accepted, |_, read| {
         let Some(repository) = repository::find(
             None,
             env.boom_repository.as_deref(),
@@ -416,6 +418,27 @@ pub fn session_start(
                 "additionalContext": text,
             },
         })))
+    });
+    match given {
+        Err(Failure::NotRun(cause)) => Ok(Some(no_claims_given(&cause))),
+        given => given,
+    }
+}
+
+/// The answer of session start where boom cannot read the store: the
+/// person's one line with the cause (each-hook-shows-the-person-one-line),
+/// and the agent's text with the cause and where it gets its claims.
+fn no_claims_given(cause: &str) -> Value {
+    let cause = cause.trim().replace("\r\n", " ").replace(['\n', '\r'], " ");
+    let sentence = cause.trim_end_matches('.');
+    json!({
+        "systemMessage": format!("Boom: no claims given: {cause}"),
+        "hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": format!(
+                "Boom gave no claims at this session's start: {sentence}. `boom query` gives the claims of this repository."
+            ),
+        },
     })
 }
 

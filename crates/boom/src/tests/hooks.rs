@@ -602,11 +602,8 @@ fn a_file_in_no_registered_repository() {
 
 // A hook names what it cannot read
 
-#[test]
-fn a_store_that_cannot_be_read() {
-    let place = Place::new();
-    let (_, folder) = sluice(&place);
-    // The store's tables are not a database: the store does not open.
+/// The store's tables are not a database, so the store does not open.
+fn unreadable(place: &Place) {
     place.tables_deleted();
     std::fs::write(
         place
@@ -615,19 +612,57 @@ fn a_store_that_cannot_be_read() {
         b"not a database, of any SQLite",
     )
     .unwrap();
-    for outcome in [
-        hook(&place, "pre-tool-use", &edit("s-1", &folder, FORGE, "x")),
-        hook(&place, "session-start", &started("s-1", &folder, "startup")),
-    ] {
-        assert_eq!(outcome.code, 3, "{outcome:?}");
-        assert!(
-            outcome
-                .stderr
-                .contains(&support::path_arg(&place.store_folder())),
-            "{outcome:?}"
-        );
-        assert_eq!(outcome.stdout, "");
-    }
+}
+
+#[test]
+fn a_store_that_cannot_be_read() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    unreadable(&place);
+    let outcome = hook(&place, "pre-tool-use", &edit("s-1", &folder, FORGE, "x"));
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains(&support::path_arg(&place.store_folder())),
+        "{outcome:?}"
+    );
+    assert_eq!(outcome.stdout, "");
+}
+
+/// Asserts that session start answered as where it cannot read the store:
+/// exit 0, one line for the person that names the store, and for the
+/// agent the cause and `boom query`. It gives the cause.
+fn no_claims_given(place: &Place, outcome: &boom::cli::Outcome) -> String {
+    let answer = answer(outcome);
+    let line = answer["systemMessage"].as_str().unwrap();
+    assert!(!line.contains('\n'), "{line}");
+    let cause = line
+        .strip_prefix("Boom: no claims given: ")
+        .unwrap_or_else(|| panic!("{line}"));
+    assert!(
+        cause.contains(&support::path_arg(&place.store_folder())),
+        "{line}"
+    );
+    assert_eq!(
+        answer["hookSpecificOutput"]["hookEventName"],
+        "SessionStart"
+    );
+    let text = answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(text.contains(cause.trim_end_matches('.')), "{text}");
+    assert!(text.contains("`boom query`"), "{text}");
+    cause.to_owned()
+}
+
+#[test]
+fn a_session_starts_on_a_store_that_cannot_be_read() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    unreadable(&place);
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    no_claims_given(&place, &outcome);
 }
 
 // A session starts while another process holds the store
