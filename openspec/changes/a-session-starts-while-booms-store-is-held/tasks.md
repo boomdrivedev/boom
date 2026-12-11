@@ -29,4 +29,4 @@ through boom's `test-files`, as the task writes it.
 
 ## 5. The pages
 
-- [ ] 5.1 `README.md`, where it says how a command reaches `boom host` or opens the store alone, and `CLAUDE.md`, where it says the same, say that a command that holds the store alone answers the reads of each other command of its version on `reads.sock` in the store's folder, and that session start exits 0 with one line where it cannot read the store. `devenv shell -- sluice exec main -- moon run root:terms` passes
+- [x] 5.1 `README.md`, where it says how a command reaches `boom host` or opens the store alone, and `CLAUDE.md`, where it says the same, say that a command that holds the store alone answers the reads of each other command of its version on `reads.sock` in the store's folder, and that session start exits 0 with one line where it cannot read the store. `devenv shell -- sluice exec main -- moon run root:terms` passes
