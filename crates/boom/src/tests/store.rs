@@ -737,3 +737,31 @@ fn a_write_after_a_read_through_a_holder_commits_once_the_store_is_free() {
     drop(store);
     assert_eq!(place.acts(), ["registered", "proposed"]);
 }
+
+/// The holder lets the store go while a read goes through it: the read's
+/// next ask finds the connection lost, and the read opens the store again
+/// and reads on there.
+#[test]
+fn a_read_goes_on_once_the_holder_lets_go() {
+    let place = Place::new();
+    place.made();
+    let location = place.location();
+    let holding = support::Holding::with(&place, |location| {
+        let mut store = boom::store::Store::open(location).unwrap();
+        store
+            .append(&proposal("money-has-currency").signed_part(), None, &[])
+            .unwrap();
+        store
+    });
+    let mut store = boom::store::Store::open(&location).unwrap();
+    assert_eq!(store.backend(), None, "it reads through the holder");
+    assert_eq!(store.last().unwrap(), 2);
+    holding.release();
+    let claims = store
+        .read(|db| boom::store::claim_views(db, "money-has-currency"))
+        .unwrap();
+    assert_eq!(claims.len(), 1);
+    assert_eq!(claims[0].kind, "invariant");
+    assert_eq!(store.fixed().unwrap(), 2);
+    assert_eq!(boom::store::waits_on(&location), 0);
+}
