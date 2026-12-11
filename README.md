@@ -290,7 +290,10 @@ claims that hold.
   object in the cloud. A command asks it first, on `host.sock` in the
   folder of boom's stores, and reads and commits through it. Where none
   answers, a command opens the store alone, with no backend, for its own
-  length, and waits up to 30 seconds while another command holds it. A
+  length. While it holds the store alone, it answers the reads of each
+  other command of its version on `reads.sock` in the store's folder,
+  and refuses each other ask. A read that finds the store held reads
+  through it, and a write waits up to 30 seconds for the store. A
   write to a drive that a `host.toml` names starts `boom host`, so its
   events sync. A read starts none. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
@@ -641,7 +644,10 @@ standard input and answers with the JSON of Claude Code, or nothing.
   line each, with its statement. The decisions, the assumptions and the
   contexts come as a count and their names. A menu names `boom show`,
   `boom query --path` and `boom search`. A claim that binds only a
-  context does not come, and no narrative or outline comes.
+  context does not come, and no narrative or outline comes. Where it
+  cannot read the store, it exits 0 with one line,
+  `Boom: no claims given: <cause>`, and tells the agent the cause and
+  that `boom query` gives the claims.
 - Before an edit, `boom hook pre-tool-use` reads the `Write`, `Edit` or
   `MultiEdit`. It stops a write that holds an old word of an accepted
   term, and the agent reads the term to write in its place. At the

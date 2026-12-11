@@ -17,6 +17,9 @@
 //! A command opens the drive's store alone, with no backend, for its own
 //! length, and waits while another holds it
 //! (boom-host-leads-booms-store-and-a-command-opens-it-alone-where-none-answers).
+//! While it holds the store, it answers the reads of the other commands
+//! of its version on `reads.sock` in the store's folder, from a thread of
+//! its own (a-command-that-holds-booms-store-alone-answers-its-reads).
 //! Its write judges its entries against the tables before it commits
 //! them, at the base it read, as the materializers will judge them.
 
@@ -316,20 +319,25 @@ impl Written {
 }
 
 /// The drive's store held alone by this process, with no backend: the
-/// runtime its LiveStore store runs on, its tasks, and the store until
-/// its end.
+/// runtime its LiveStore store runs on, its tasks, the store until its
+/// end, and the thread that answers the reads of other commands while it
+/// holds the store.
 struct Alone {
     runtime: tokio::runtime::Runtime,
     tasks: TaskTracker,
     stop: CancellationToken,
     open: Option<OpenStore>,
+    answering: Option<Answering>,
 }
 
 impl Alone {
     /// Opens the store at `location` alone, waiting up to [`WAIT`] while
     /// another process holds it; where that process is `boom host`, it
-    /// answers instead.
-    fn open(location: &Location) -> Result<Way, Failure> {
+    /// answers instead. Where the command reads and does not write
+    /// (`writes` false), the command that holds the store alone answers
+    /// instead where it is of this boom's version; one of another version
+    /// is asked nothing more.
+    fn open(location: &Location, writes: bool) -> Result<Way, Failure> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -338,6 +346,8 @@ impl Alone {
         let stop = CancellationToken::new();
         let schema = ledger::schema();
         let until = Instant::now() + location.wait.0;
+        let reads = location.store().join(crate::host::READS);
+        let mut ask_holder = !writes;
         loop {
             let opening = Opening::new(
                 &location.folder,
@@ -353,16 +363,31 @@ impl Alone {
             ));
             match opened {
                 Ok(open) => {
+                    let answering = open
+                        .leader()
+                        .and_then(|leader| Answering::start(location, leader, stop.child_token()));
                     return Ok(Way::Alone(Box::new(Alone {
                         runtime,
                         tasks,
                         stop,
                         open: Some(open),
-                    })))
+                        answering,
+                    })));
                 }
                 Err(OpenError::Held(_)) if Instant::now() < until => {
-                    if let Some(client) = crate::host::Client::connect(&location.folder) {
+                    if let Some(client) =
+                        crate::host::Client::connect(&crate::host::socket(&location.folder))
+                    {
                         return Ok(Way::Host(client));
+                    }
+                    if ask_holder {
+                        match crate::host::Client::greet(&reads) {
+                            crate::host::Greeted::Answers(client) => {
+                                return Ok(Way::Holder(client))
+                            }
+                            crate::host::Greeted::Another(_) => ask_holder = false,
+                            crate::host::Greeted::Silent => {}
+                        }
                     }
                     waited_on(location);
                     std::thread::sleep(LOOK_EVERY);
@@ -416,9 +441,11 @@ pub(crate) fn commit_failure(error: CommitError) -> Failure {
 }
 
 impl Drop for Alone {
-    /// Shuts the store and waits for its tasks, so its locks are free
-    /// once the command lets it go.
+    /// Stops the answers to other commands' reads first, then shuts the
+    /// store and waits for its tasks, so its locks are free once the
+    /// command lets it go.
     fn drop(&mut self) {
+        drop(self.answering.take());
         if let Some(open) = self.open.take() {
             let _ = self.runtime.block_on(open.shut());
             drop(open);
@@ -429,6 +456,159 @@ impl Drop for Alone {
     }
 }
 
+/// The thread that answers the reads of other commands on `reads.sock`
+/// while this process holds the store alone: its stop, and the socket
+/// that it removes when it ends.
+struct Answering {
+    stop: CancellationToken,
+    thread: Option<std::thread::JoinHandle<()>>,
+    socket: PathBuf,
+}
+
+impl Answering {
+    /// Binds `reads.sock` in the folder of the store at `location`, in
+    /// place of one that a holder before left, and starts the thread that
+    /// answers on it from the tables of `leader` until `stop`. None where
+    /// the socket cannot be bound: the command then answers no read, and
+    /// a reader waits for the store as it would without it.
+    fn start(
+        location: &Location,
+        leader: livestore_sync::Leader,
+        stop: CancellationToken,
+    ) -> Option<Answering> {
+        let socket = location.store().join(crate::host::READS);
+        // This process holds the store's lock, so no live holder owns a
+        // socket left here.
+        let _ = std::fs::remove_file(&socket);
+        let listener = std::os::unix::net::UnixListener::bind(&socket).ok()?;
+        listener.set_nonblocking(true).ok()?;
+        let drive = location.drive.clone();
+        let stopping = stop.clone();
+        let thread = std::thread::Builder::new()
+            .name("boom-reads".to_owned())
+            .spawn(move || answer_reads(listener, leader, drive, stopping));
+        match thread {
+            Ok(thread) => Some(Answering {
+                stop,
+                thread: Some(thread),
+                socket,
+            }),
+            Err(_) => {
+                let _ = std::fs::remove_file(&socket);
+                None
+            }
+        }
+    }
+}
+
+impl Drop for Answering {
+    /// Stops the thread, waits for it, and removes the socket, so the
+    /// thread's hold on the store's leader is gone before the store shuts.
+    fn drop(&mut self) {
+        self.stop.cancel();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+        let _ = std::fs::remove_file(&self.socket);
+    }
+}
+
+/// The thread that answers on `listener`: a runtime of its own, with a
+/// task for each connection, until `stop`.
+fn answer_reads(
+    listener: std::os::unix::net::UnixListener,
+    leader: livestore_sync::Leader,
+    drive: String,
+    stop: CancellationToken,
+) {
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return;
+    };
+    runtime.block_on(async move {
+        let Ok(listener) = tokio::net::UnixListener::from_std(listener) else {
+            return;
+        };
+        let connections = TaskTracker::new();
+        loop {
+            tokio::select! {
+                () = stop.cancelled() => break,
+                accepted = listener.accept() => {
+                    if let Ok((stream, _)) = accepted {
+                        connections.spawn(reads_connection(
+                            stream,
+                            leader.clone(),
+                            drive.clone(),
+                            stop.clone(),
+                        ));
+                    }
+                }
+            }
+        }
+        connections.close();
+        connections.wait().await;
+    });
+}
+
+/// Answers the asks of one connection to `reads.sock`, one line each,
+/// until it closes or `stop`.
+async fn reads_connection(
+    stream: tokio::net::UnixStream,
+    leader: livestore_sync::Leader,
+    drive: String,
+    stop: CancellationToken,
+) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+    let (read, mut write) = stream.into_split();
+    let mut lines = tokio::io::BufReader::new(read).lines();
+    loop {
+        let line = tokio::select! {
+            () = stop.cancelled() => return,
+            line = lines.next_line() => line,
+        };
+        let Ok(Some(line)) = line else {
+            return;
+        };
+        let mut text = holders_answer(&leader, &drive, &line).await.to_string();
+        text.push('\n');
+        if write.write_all(text.as_bytes()).await.is_err() {
+            return;
+        }
+    }
+}
+
+/// The answer of the command that holds the store of `drive` alone to the
+/// ask `line`: a `hello`, and a `read` of `drive`'s tables, as `boom host`
+/// answers them, with the log's last event as the newest fixed, for a
+/// store held alone has no backend. Every other ask is refused, as is a
+/// read of another drive: the holder commits only its own entries.
+async fn holders_answer(
+    leader: &livestore_sync::Leader,
+    drive: &str,
+    line: &str,
+) -> serde_json::Value {
+    let Ok(ask) = serde_json::from_str::<serde_json::Value>(line) else {
+        return crate::host::failed(Failure::refused("an ask is one JSON object"));
+    };
+    let read = |asked: String, sql: String, binds: Vec<crate::db::SqlValue>| async move {
+        if asked != drive {
+            return Err(Failure::refused(format!(
+                "the command that holds the store of the drive {drive} reads no other drive, and this read names {asked}"
+            )));
+        }
+        crate::host::read_tables(leader, &sql, &binds)
+    };
+    crate::host::hello_or_read(&ask, read)
+        .await
+        .unwrap_or_else(|| {
+            crate::host::failed(Failure::refused(
+                "the command that holds the store answers hello and read, and no other ask",
+            ))
+        })
+}
+
 thread_local! {
     /// The stores this thread holds alone, by their folders: a command
     /// that opens its store again while it holds it shares the one it
@@ -437,44 +617,77 @@ thread_local! {
         std::cell::RefCell::default();
 }
 
-/// How a command reaches its store: alone, or through `boom host`.
+/// How a command reaches its store: alone, through `boom host`, or
+/// through the command that holds it alone.
 enum Way {
     Alone(Box<Alone>),
     Host(crate::host::Client),
+    Holder(crate::host::Client),
 }
 
 /// How a command holds its store: alone, shared by each opening of this
-/// thread, or through `boom host`.
+/// thread, through `boom host`, or, to read it, through the command that
+/// holds it alone, which no other opening shares.
 #[derive(Clone)]
 enum Access {
     Alone(std::rc::Rc<Alone>),
     Host(std::rc::Rc<crate::host::Hosted>),
+    Holder(std::rc::Rc<Holder>),
+}
+
+impl Access {
+    /// The store's reads.
+    fn reads(&self) -> Result<Reads<'_>, Failure> {
+        Ok(match self {
+            Access::Alone(alone) => Reads::Leading(Leading(alone.leader()?)),
+            Access::Host(hosted) => Reads::Hosted(hosted),
+            Access::Holder(holder) => Reads::Holder(holder),
+        })
+    }
+
+    /// The number of the newest event that the store's orderer had fixed:
+    /// the log's last with no backend.
+    fn fixed(&self) -> Result<u64, Failure> {
+        match self {
+            Access::Alone(_) => Ok(head_entry(&self.reads()?)?.0),
+            Access::Host(hosted) => hosted.fixed(),
+            Access::Holder(holder) => holder.fixed(),
+        }
+    }
+}
+
+/// The store at `location` that this thread holds alone already, where
+/// it holds it.
+fn kept(location: &Location) -> Option<Access> {
+    let folder = location.store();
+    HELD.with(|held| held.borrow().get(&folder).and_then(std::rc::Weak::upgrade))
+        .map(Access::Alone)
 }
 
 /// The store at `location`: the one this thread holds alone already, else
 /// the one that `boom host` leads where it answers, else the store
-/// opened alone. For a write to a drive that a `host.toml` names, where no
+/// opened alone, or for a read, read through the command that holds it
+/// alone. For a write to a drive that a `host.toml` names, where no
 /// `boom host` answers, it starts one. Nothing else starts `boom host`.
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
-    let folder = location.store();
-    let kept = HELD.with(|held| held.borrow().get(&folder).and_then(std::rc::Weak::upgrade));
-    if let Some(alone) = kept {
-        return Ok(Access::Alone(alone));
+    if let Some(kept) = kept(location) {
+        return Ok(kept);
     }
-    if let Some(client) = crate::host::Client::connect(&location.folder) {
+    if let Some(client) = crate::host::Client::connect(&crate::host::socket(&location.folder)) {
         return Ok(hosted(client, location));
     }
     if writes && location.attached() {
         (location.start.0)(&location.folder, location.accounts.as_deref())?;
-        let client = crate::host::Client::connect(&location.folder).ok_or_else(|| {
-            Failure::not_run(format!(
-                "boom host did not answer at {}",
-                location.folder.display()
-            ))
-        })?;
+        let client = crate::host::Client::connect(&crate::host::socket(&location.folder))
+            .ok_or_else(|| {
+                Failure::not_run(format!(
+                    "boom host did not answer at {}",
+                    location.folder.display()
+                ))
+            })?;
         return Ok(hosted(client, location));
     }
-    alone(location)
+    alone(location, writes)
 }
 
 fn hosted(client: crate::host::Client, location: &Location) -> Access {
@@ -485,11 +698,17 @@ fn hosted(client: crate::host::Client, location: &Location) -> Access {
 }
 
 /// The store at `location` opened alone, or through `boom host` where one
-/// answers while it waits.
-fn alone(location: &Location) -> Result<Access, Failure> {
+/// answers while it waits, or for a read that does not write, through the
+/// command that holds it alone.
+fn alone(location: &Location, writes: bool) -> Result<Access, Failure> {
     let folder = location.store();
-    match Alone::open(location)? {
+    match Alone::open(location, writes)? {
         Way::Host(client) => Ok(hosted(client, location)),
+        Way::Holder(client) => Ok(Access::Holder(std::rc::Rc::new(Holder {
+            location: location.clone(),
+            hosted: crate::host::Hosted::new(client, &location.drive),
+            again: std::cell::RefCell::new(None),
+        }))),
         Way::Alone(alone) => {
             let alone = std::rc::Rc::<Alone>::from(alone);
             HELD.with(|held| {
@@ -502,18 +721,82 @@ fn alone(location: &Location) -> Result<Access, Failure> {
     }
 }
 
-/// The store's reads, alone or through `boom host`.
+/// The reads of a store through the command that holds it alone. Where
+/// that command lets the store go while this one reads, the next read
+/// opens the store again, as a read opens it, and reads there from then
+/// on, as a read that waited for the store would.
+struct Holder {
+    location: Location,
+    hosted: crate::host::Hosted,
+    again: std::cell::RefCell<Option<Access>>,
+}
+
+impl Holder {
+    /// The store opened again after the holder let it go: the one opened
+    /// already, else one opened now where the holder's connection was
+    /// lost; none while the holder answers.
+    fn again(&self) -> Result<Option<Access>, Failure> {
+        if let Some(again) = self.again.borrow().as_ref() {
+            return Ok(Some(again.clone()));
+        }
+        if !self.hosted.lost() {
+            return Ok(None);
+        }
+        let again = held(&self.location, false)?;
+        *self.again.borrow_mut() = Some(again.clone());
+        Ok(Some(again))
+    }
+
+    /// The number of the newest event that the store's orderer had fixed.
+    fn fixed(&self) -> Result<u64, Failure> {
+        if self.again()?.is_none() {
+            let fixed = self.hosted.fixed();
+            if !self.hosted.lost() {
+                return fixed;
+            }
+        }
+        self.again()?
+            .expect("the store is opened again once the holder is lost")
+            .fixed()
+    }
+
+    fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
+        if self.again()?.is_none() {
+            let rows = self.hosted.rows(sql, binds);
+            if !self.hosted.lost() {
+                return rows;
+            }
+        }
+        let again = self
+            .again()?
+            .expect("the store is opened again once the holder is lost");
+        let rows = again.reads()?.uncounted(sql, binds);
+        rows
+    }
+}
+
+/// The store's reads, alone, through `boom host`, or through the command
+/// that holds it alone.
 enum Reads<'a> {
     Leading(Leading),
     Hosted(&'a crate::host::Hosted),
+    Holder(&'a Holder),
+}
+
+impl Reads<'_> {
+    /// The rows of `sql`, not counted.
+    fn uncounted(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
+        match self {
+            Reads::Leading(leading) => leading.rows(sql, binds),
+            Reads::Hosted(hosted) => hosted.rows(sql, binds),
+            Reads::Holder(holder) => holder.rows(sql, binds),
+        }
+    }
 }
 
 impl Db for Reads<'_> {
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
-        let rows = match self {
-            Reads::Leading(leading) => leading.rows(sql, binds),
-            Reads::Hosted(hosted) => hosted.rows(sql, binds),
-        }?;
+        let rows = self.uncounted(sql, binds)?;
         count_rows(rows.len());
         Ok(rows)
     }
@@ -599,11 +882,18 @@ impl Store {
 
     /// The store held alone: where `boom host` leads it, the host is asked
     /// to end first, for a command that reads the log's events or builds
-    /// the tables again.
+    /// the tables again. Where the command read through the command that
+    /// holds the store alone, it waits for the store as a write waits.
     fn alone(&mut self) -> Result<std::rc::Rc<Alone>, Failure> {
+        if let Access::Holder(_) = &self.access {
+            self.access = match kept(&self.location) {
+                Some(kept) => kept,
+                None => alone(&self.location, true)?,
+            };
+        }
         if let Access::Host(hosted) = &self.access {
             hosted.end(&self.location.folder);
-            self.access = alone(&self.location)?;
+            self.access = alone(&self.location, true)?;
             if let Access::Host(_) = self.access {
                 return Err(Failure::not_run(format!(
                     "boom host of {} did not end",
@@ -613,8 +903,18 @@ impl Store {
         }
         match &self.access {
             Access::Alone(alone) => Ok(alone.clone()),
-            Access::Host(_) => unreachable!("the store is held alone"),
+            Access::Host(_) | Access::Holder(_) => unreachable!("the store is held alone"),
         }
+    }
+
+    /// The store opened as a write opens it, where the command read it
+    /// through the command that holds it alone: a write waits for the
+    /// store, and judges its entries at the base that it then reads.
+    fn writable(&mut self) -> Result<(), Failure> {
+        if let Access::Holder(_) = &self.access {
+            self.access = held(&self.location, true)?;
+        }
+        Ok(())
     }
 
     /// The backend of the store where this process holds it alone: none,
@@ -623,7 +923,7 @@ impl Store {
     pub fn backend(&self) -> Option<weir_resident::sync::Backend> {
         match &self.access {
             Access::Alone(alone) => Some(alone.store().backend().clone()),
-            Access::Host(_) => None,
+            Access::Host(_) | Access::Holder(_) => None,
         }
     }
 
@@ -634,19 +934,13 @@ impl Store {
 
     /// The store's reads.
     fn db(&self) -> Result<Reads<'_>, Failure> {
-        Ok(match &self.access {
-            Access::Alone(alone) => Reads::Leading(Leading(alone.leader()?)),
-            Access::Host(hosted) => Reads::Hosted(hosted),
-        })
+        self.access.reads()
     }
 
     /// The number of the newest event that the store's orderer had fixed:
     /// the log's last with no backend.
     pub fn fixed(&self) -> Result<u64, Failure> {
-        match &self.access {
-            Access::Alone(_) => self.last(),
-            Access::Host(hosted) => hosted.fixed(),
-        }
+        self.access.fixed()
     }
 
     /// The number of the log's last event, 0 for an empty log.
@@ -758,6 +1052,7 @@ impl Store {
             .iter()
             .map(|append| Entry::parse(append.signed).map_err(Failure::Refused))
             .collect::<Result<Vec<_>, _>>()?;
+        self.writable()?;
         for _ in 0..TRIES {
             if let Some(appended) = self.append_at_base(entries, &parsed)? {
                 return Ok(appended);
@@ -869,6 +1164,7 @@ impl Store {
                         return Ok(None);
                     }
                 }
+                Access::Holder(_) => unreachable!("a write opens the store as a write opens it"),
             }
             self.check_counted(base, seq)?;
         }
@@ -898,6 +1194,7 @@ impl Store {
     /// materializers, as another program commits them: for a move of an
     /// old ledger, and for a test.
     pub fn commit_events(&mut self, events: &[Event]) -> Result<(), Failure> {
+        self.writable()?;
         match &self.access {
             Access::Alone(alone) => {
                 self.files().hold_each(events)?;
@@ -913,12 +1210,14 @@ impl Store {
                 }
                 Err(Failure::not_run("the store moved under each commit"))
             }
+            Access::Holder(_) => unreachable!("a write opens the store as a write opens it"),
         }
     }
 
     /// Commits `events` as they are where the store's last event is still
     /// `base`: not run where it moved, and nothing committed.
     pub fn commit_at(&mut self, base: u64, events: &[Event]) -> Result<(), Failure> {
+        self.writable()?;
         let moved = |last: u64| {
             Failure::not_run(format!(
                 "the store at {} moved: its last entry is {last}, not {base}",
@@ -938,6 +1237,7 @@ impl Store {
                 crate::host::Committed::Committed(_) => Ok(()),
                 crate::host::Committed::Moved(last) => Err(moved(last)),
             },
+            Access::Holder(_) => unreachable!("a write opens the store as a write opens it"),
         }
     }
 

@@ -14,7 +14,7 @@ use super::support;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
-use support::{path_arg, Place};
+use support::{path_arg, Holding, Place, SHORT_WAIT};
 
 const READER: &str = "sluice-reader";
 const SITE: &str = "sluice-site";
@@ -602,11 +602,8 @@ fn a_file_in_no_registered_repository() {
 
 // A hook names what it cannot read
 
-#[test]
-fn a_store_that_cannot_be_read() {
-    let place = Place::new();
-    let (_, folder) = sluice(&place);
-    // The store's tables are not a database: the store does not open.
+/// The store's tables are not a database, so the store does not open.
+fn unreadable(place: &Place) {
     place.tables_deleted();
     std::fs::write(
         place
@@ -615,19 +612,109 @@ fn a_store_that_cannot_be_read() {
         b"not a database, of any SQLite",
     )
     .unwrap();
-    for outcome in [
-        hook(&place, "pre-tool-use", &edit("s-1", &folder, FORGE, "x")),
-        hook(&place, "session-start", &started("s-1", &folder, "startup")),
+}
+
+#[test]
+fn a_store_that_cannot_be_read() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    unreadable(&place);
+    let outcome = hook(&place, "pre-tool-use", &edit("s-1", &folder, FORGE, "x"));
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains(&support::path_arg(&place.store_folder())),
+        "{outcome:?}"
+    );
+    assert_eq!(outcome.stdout, "");
+}
+
+/// Asserts that session start answered as where it cannot read the store:
+/// exit 0, one line for the person that names the store, and for the
+/// agent the cause and `boom query`. It gives the cause.
+fn no_claims_given(place: &Place, outcome: &boom::cli::Outcome) -> String {
+    let answer = answer(outcome);
+    let line = answer["systemMessage"].as_str().unwrap();
+    assert!(!line.contains('\n'), "{line}");
+    let cause = line
+        .strip_prefix("Boom: no claims given: ")
+        .unwrap_or_else(|| panic!("{line}"));
+    assert!(
+        cause.contains(&support::path_arg(&place.store_folder())),
+        "{line}"
+    );
+    assert_eq!(
+        answer["hookSpecificOutput"]["hookEventName"],
+        "SessionStart"
+    );
+    let text = answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(text.contains(cause.trim_end_matches('.')), "{text}");
+    assert!(text.contains("`boom query`"), "{text}");
+    cause.to_owned()
+}
+
+#[test]
+fn a_session_starts_on_a_store_that_cannot_be_read() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    unreadable(&place);
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    no_claims_given(&place, &outcome);
+}
+
+// A session starts while another process holds the store
+
+/// The forced order of 2026-12-11: another boom command holds the store
+/// alone, and a session starts in a worktree of `sluice`. The hook reads
+/// the store through that command, while it still holds it.
+#[test]
+fn a_session_starts_while_a_command_holds_the_store() {
+    let mut place = Place::new();
+    let (_, folder) = sluice(&place);
+    let entry = head(&place);
+    let queue = place.show(QUEUE)["accepted"].as_str().unwrap().to_owned();
+    let run_log = place.show("run-log")["accepted"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.env.store_wait = SHORT_WAIT;
+    let holding = Holding::with(&place, |location| {
+        boom::store::Store::open(location).unwrap()
+    });
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    holding.release();
+    let answer = answer(&outcome);
+    assert_eq!(
+        answer["systemMessage"],
+        format!("Boom: 4 claims for sluice, at entry {entry}")
+    );
+    let text = answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    for rule in [
+        format!("invariant {QUEUE}@{queue}: {QUEUE_WORDS}\n"),
+        format!("term run-log@{run_log}: The log of a run.\n"),
     ] {
-        assert_eq!(outcome.code, 3, "{outcome:?}");
-        assert!(
-            outcome
-                .stderr
-                .contains(&support::path_arg(&place.store_folder())),
-            "{outcome:?}"
-        );
-        assert_eq!(outcome.stdout, "");
+        assert!(text.contains(&rule), "{rule}: {text}");
     }
+}
+
+/// A process that answers no read holds the store past the wait, as
+/// LiveStore holds it while it opens the store, and a session starts in
+/// a worktree of `sluice`: the hook exits 0 with the cause.
+#[test]
+fn a_session_starts_while_the_store_is_held_past_the_wait() {
+    let mut place = Place::new();
+    let (_, folder) = sluice(&place);
+    place.env.store_wait = SHORT_WAIT;
+    let held = place.held_raw();
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    drop(held);
+    let cause = no_claims_given(&place, &outcome);
+    assert!(cause.contains("is held by another process"), "{cause}");
 }
 
 #[test]
