@@ -702,6 +702,21 @@ fn a_session_starts_while_a_command_holds_the_store() {
     }
 }
 
+/// A process that answers no read holds the store past the wait, as
+/// LiveStore holds it while it opens the store, and a session starts in
+/// a worktree of `sluice`: the hook exits 0 with the cause.
+#[test]
+fn a_session_starts_while_the_store_is_held_past_the_wait() {
+    let mut place = Place::new();
+    let (_, folder) = sluice(&place);
+    place.env.store_wait = SHORT_WAIT;
+    let held = place.held_raw();
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    drop(held);
+    let cause = no_claims_given(&place, &outcome);
+    assert!(cause.contains("is held by another process"), "{cause}");
+}
+
 #[test]
 fn an_event_that_is_not_json() {
     let place = Place::new();
