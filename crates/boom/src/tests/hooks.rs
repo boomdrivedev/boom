@@ -630,6 +630,97 @@ fn a_store_that_cannot_be_read() {
     }
 }
 
+// A session starts while another process holds the store
+
+/// The wait for a store that another process holds, in the tests that
+/// hold it.
+const SHORT_WAIT: boom::store::Wait = boom::store::Wait(std::time::Duration::from_millis(300));
+
+/// The store of the place's drive, held by `open` on a thread of the
+/// test, as another command holds it, until the test lets it go.
+struct Holding {
+    done: Option<std::sync::mpsc::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Holding {
+    /// Holds the place's store with `open`, and returns once it holds it.
+    fn with<T: 'static>(
+        place: &Place,
+        open: impl FnOnce(&boom::store::Location) -> T + Send + 'static,
+    ) -> Holding {
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+        let location = place.location();
+        let thread = std::thread::spawn(move || {
+            let held = open(&location);
+            held_tx.send(()).unwrap();
+            let _ = done_rx.recv();
+            drop(held);
+        });
+        held_rx.recv().unwrap();
+        Holding {
+            done: Some(done_tx),
+            thread: Some(thread),
+        }
+    }
+
+    /// Lets the store go, and returns once it is free.
+    fn release(mut self) {
+        self.let_go();
+    }
+
+    fn let_go(&mut self) {
+        if let Some(done) = self.done.take() {
+            let _ = done.send(());
+        }
+        if let Some(thread) = self.thread.take() {
+            thread.join().unwrap();
+        }
+    }
+}
+
+impl Drop for Holding {
+    fn drop(&mut self) {
+        self.let_go();
+    }
+}
+
+/// The forced order of 2026-12-11: another boom command holds the store
+/// alone, and a session starts in a worktree of `sluice`. The hook reads
+/// the store through that command, while it still holds it.
+#[test]
+fn a_session_starts_while_a_command_holds_the_store() {
+    let mut place = Place::new();
+    let (_, folder) = sluice(&place);
+    let entry = head(&place);
+    let queue = place.show(QUEUE)["accepted"].as_str().unwrap().to_owned();
+    let run_log = place.show("run-log")["accepted"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.env.store_wait = SHORT_WAIT;
+    let holding = Holding::with(&place, |location| {
+        boom::store::Store::open(location).unwrap()
+    });
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    holding.release();
+    let answer = answer(&outcome);
+    assert_eq!(
+        answer["systemMessage"],
+        format!("Boom: 4 claims for sluice, at entry {entry}")
+    );
+    let text = answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    for rule in [
+        format!("invariant {QUEUE}@{queue}: {QUEUE_WORDS}\n"),
+        format!("term run-log@{run_log}: The log of a run.\n"),
+    ] {
+        assert!(text.contains(&rule), "{rule}: {text}");
+    }
+}
+
 #[test]
 fn an_event_that_is_not_json() {
     let place = Place::new();
