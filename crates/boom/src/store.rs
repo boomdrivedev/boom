@@ -17,6 +17,9 @@
 //! A command opens the drive's store alone, with no backend, for its own
 //! length, and waits while another holds it
 //! (boom-host-leads-booms-store-and-a-command-opens-it-alone-where-none-answers).
+//! While it holds the store, it answers the reads of the other commands
+//! of its version on `reads.sock` in the store's folder, from a thread of
+//! its own (a-command-that-holds-booms-store-alone-answers-its-reads).
 //! Its write judges its entries against the tables before it commits
 //! them, at the base it read, as the materializers will judge them.
 
@@ -316,13 +319,15 @@ impl Written {
 }
 
 /// The drive's store held alone by this process, with no backend: the
-/// runtime its LiveStore store runs on, its tasks, and the store until
-/// its end.
+/// runtime its LiveStore store runs on, its tasks, the store until its
+/// end, and the thread that answers the reads of other commands while it
+/// holds the store.
 struct Alone {
     runtime: tokio::runtime::Runtime,
     tasks: TaskTracker,
     stop: CancellationToken,
     open: Option<OpenStore>,
+    answering: Option<Answering>,
 }
 
 impl Alone {
@@ -353,12 +358,16 @@ impl Alone {
             ));
             match opened {
                 Ok(open) => {
+                    let answering = open
+                        .leader()
+                        .and_then(|leader| Answering::start(location, leader, stop.child_token()));
                     return Ok(Way::Alone(Box::new(Alone {
                         runtime,
                         tasks,
                         stop,
                         open: Some(open),
-                    })))
+                        answering,
+                    })));
                 }
                 Err(OpenError::Held(_)) if Instant::now() < until => {
                     if let Some(client) =
@@ -418,9 +427,11 @@ pub(crate) fn commit_failure(error: CommitError) -> Failure {
 }
 
 impl Drop for Alone {
-    /// Shuts the store and waits for its tasks, so its locks are free
-    /// once the command lets it go.
+    /// Stops the answers to other commands' reads first, then shuts the
+    /// store and waits for its tasks, so its locks are free once the
+    /// command lets it go.
     fn drop(&mut self) {
+        drop(self.answering.take());
         if let Some(open) = self.open.take() {
             let _ = self.runtime.block_on(open.shut());
             drop(open);
@@ -429,6 +440,159 @@ impl Drop for Alone {
         self.tasks.close();
         self.runtime.block_on(self.tasks.wait());
     }
+}
+
+/// The thread that answers the reads of other commands on `reads.sock`
+/// while this process holds the store alone: its stop, and the socket
+/// that it removes when it ends.
+struct Answering {
+    stop: CancellationToken,
+    thread: Option<std::thread::JoinHandle<()>>,
+    socket: PathBuf,
+}
+
+impl Answering {
+    /// Binds `reads.sock` in the folder of the store at `location`, in
+    /// place of one that a holder before left, and starts the thread that
+    /// answers on it from the tables of `leader` until `stop`. None where
+    /// the socket cannot be bound: the command then answers no read, and
+    /// a reader waits for the store as it would without it.
+    fn start(
+        location: &Location,
+        leader: livestore_sync::Leader,
+        stop: CancellationToken,
+    ) -> Option<Answering> {
+        let socket = location.store().join(crate::host::READS);
+        // This process holds the store's lock, so no live holder owns a
+        // socket left here.
+        let _ = std::fs::remove_file(&socket);
+        let listener = std::os::unix::net::UnixListener::bind(&socket).ok()?;
+        listener.set_nonblocking(true).ok()?;
+        let drive = location.drive.clone();
+        let stopping = stop.clone();
+        let thread = std::thread::Builder::new()
+            .name("boom-reads".to_owned())
+            .spawn(move || answer_reads(listener, leader, drive, stopping));
+        match thread {
+            Ok(thread) => Some(Answering {
+                stop,
+                thread: Some(thread),
+                socket,
+            }),
+            Err(_) => {
+                let _ = std::fs::remove_file(&socket);
+                None
+            }
+        }
+    }
+}
+
+impl Drop for Answering {
+    /// Stops the thread, waits for it, and removes the socket, so the
+    /// thread's hold on the store's leader is gone before the store shuts.
+    fn drop(&mut self) {
+        self.stop.cancel();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+        let _ = std::fs::remove_file(&self.socket);
+    }
+}
+
+/// The thread that answers on `listener`: a runtime of its own, with a
+/// task for each connection, until `stop`.
+fn answer_reads(
+    listener: std::os::unix::net::UnixListener,
+    leader: livestore_sync::Leader,
+    drive: String,
+    stop: CancellationToken,
+) {
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return;
+    };
+    runtime.block_on(async move {
+        let Ok(listener) = tokio::net::UnixListener::from_std(listener) else {
+            return;
+        };
+        let connections = TaskTracker::new();
+        loop {
+            tokio::select! {
+                () = stop.cancelled() => break,
+                accepted = listener.accept() => {
+                    if let Ok((stream, _)) = accepted {
+                        connections.spawn(reads_connection(
+                            stream,
+                            leader.clone(),
+                            drive.clone(),
+                            stop.clone(),
+                        ));
+                    }
+                }
+            }
+        }
+        connections.close();
+        connections.wait().await;
+    });
+}
+
+/// Answers the asks of one connection to `reads.sock`, one line each,
+/// until it closes or `stop`.
+async fn reads_connection(
+    stream: tokio::net::UnixStream,
+    leader: livestore_sync::Leader,
+    drive: String,
+    stop: CancellationToken,
+) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+    let (read, mut write) = stream.into_split();
+    let mut lines = tokio::io::BufReader::new(read).lines();
+    loop {
+        let line = tokio::select! {
+            () = stop.cancelled() => return,
+            line = lines.next_line() => line,
+        };
+        let Ok(Some(line)) = line else {
+            return;
+        };
+        let mut text = holders_answer(&leader, &drive, &line).await.to_string();
+        text.push('\n');
+        if write.write_all(text.as_bytes()).await.is_err() {
+            return;
+        }
+    }
+}
+
+/// The answer of the command that holds the store of `drive` alone to the
+/// ask `line`: a `hello`, and a `read` of `drive`'s tables, as `boom host`
+/// answers them, with the log's last event as the newest fixed, for a
+/// store held alone has no backend. Every other ask is refused, as is a
+/// read of another drive: the holder commits only its own entries.
+async fn holders_answer(
+    leader: &livestore_sync::Leader,
+    drive: &str,
+    line: &str,
+) -> serde_json::Value {
+    let Ok(ask) = serde_json::from_str::<serde_json::Value>(line) else {
+        return crate::host::failed(Failure::refused("an ask is one JSON object"));
+    };
+    let read = |asked: String, sql: String, binds: Vec<crate::db::SqlValue>| async move {
+        if asked != drive {
+            return Err(Failure::refused(format!(
+                "the command that holds the store of the drive {drive} reads no other drive, and this read names {asked}"
+            )));
+        }
+        crate::host::read_tables(leader, &sql, &binds)
+    };
+    crate::host::hello_or_read(&ask, read)
+        .await
+        .unwrap_or_else(|| {
+            crate::host::failed(Failure::refused(
+                "the command that holds the store answers hello and read, and no other ask",
+            ))
+        })
 }
 
 thread_local! {

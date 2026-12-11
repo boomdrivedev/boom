@@ -535,3 +535,89 @@ fn a_read_during_a_write_waits_for_the_store() {
     let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
     assert_eq!(shown["claim"], "money-has-currency", "{shown}");
 }
+
+// A command that holds the store alone answers the reads of others
+
+/// An agent's proposal of the invariant `name`, as the event of its entry.
+fn proposal_event(name: &str) -> boom::entry::Event {
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                "Every amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    };
+    boom::entry::Event::of(&entry.signed_part(), None, &[])
+}
+
+/// The answer on `socket` to each of `asks`, asked in order on one
+/// connection.
+fn asked(socket: &std::path::Path, asks: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    use std::io::{BufRead, BufReader, Write};
+    let stream = std::os::unix::net::UnixStream::connect(socket).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+    asks.iter()
+        .map(|ask| {
+            writer.write_all(format!("{ask}\n").as_bytes()).unwrap();
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            serde_json::from_str(&line).unwrap()
+        })
+        .collect()
+}
+
+/// A command that holds the store alone answers a `hello` and a `read`
+/// of its drive on `reads.sock`, and refuses a `commit`, an `end` and a
+/// read of another drive. The log holds the same events.
+#[test]
+fn a_holder_refuses_a_commit() {
+    use serde_json::json;
+    let place = Place::new();
+    place.made();
+    let before = place.rows();
+    let held = boom::store::Store::open(&place.location()).unwrap();
+    let event = proposal_event("money-has-currency");
+    let answers = asked(
+        &place.store_folder().join(boom::host::READS),
+        &[
+            json!({"ask": "hello", "version": boom::host::VERSION}),
+            json!({
+                "ask": "commit",
+                "drive": "local",
+                "base": 1,
+                "events": [{"name": event.name, "args": event.args()}],
+            }),
+            json!({"ask": "end"}),
+            json!({"ask": "read", "drive": "d-2", "sql": "SELECT 1", "binds": []}),
+            json!({"ask": "read", "drive": "local", "sql": "SELECT count(*) FROM acts", "binds": []}),
+        ],
+    );
+    assert_eq!(
+        answers[0],
+        json!({"answer": "hello", "version": boom::host::VERSION})
+    );
+    for refused in &answers[1..4] {
+        assert_eq!(refused["answer"], "refused", "{refused}");
+    }
+    assert_eq!(
+        answers[4],
+        json!({"answer": "rows", "rows": [[1]], "fixed": 1})
+    );
+    drop(held);
+    assert_eq!(place.rows(), before);
+}
