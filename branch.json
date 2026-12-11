@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-session-starts-while-booms-store-is-held",
+  "log": "sluice/log@1",
+  "base": "dd445dee45ce3ce1e6a2f0ebd2e746ba6476d25b",
+  "verified": true,
+  "covered_by": {
+    "at": "dd445dee45ce3ce1e6a2f0ebd2e746ba6476d25b",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 11
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "dd445dee45ce3ce1e6a2f0ebd2e746ba6476d25b",
+  "kept": "2026-12-11T02:26:11Z"
+}

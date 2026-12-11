@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 17,
+  "branch": "bolt/a-session-starts-while-booms-store-is-held",
+  "head": "7d3a4762a7ff9d8dd3199485c061d3ede69db290",
+  "from": {
+    "agent": "change/a-session-starts-while-booms-store-is-held",
+    "worktree": "change/a-session-starts-while-booms-store-is-held",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--a-session-starts-while-booms-store-is-held",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-11T02:23:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "1cce54194c321f07d14a4b80248d5ed8622aaafd",
+    "on": "77c8677b65849f56cce49103c58822d91ce9257f",
+    "submissions": [
+      17
+    ]
+  },
+  "result": "passed",
+  "landed_as": "dd445dee45ce3ce1e6a2f0ebd2e746ba6476d25b",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 107000
+}
