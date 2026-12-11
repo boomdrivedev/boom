@@ -621,3 +621,31 @@ fn a_holder_refuses_a_commit() {
     drop(held);
     assert_eq!(place.rows(), before);
 }
+
+/// A command that held the store alone removes `reads.sock` as it lets
+/// the store go, and a holder binds the socket where one that a holder
+/// before it left lies.
+#[test]
+fn a_holders_socket_goes_with_the_store() {
+    use serde_json::json;
+    let place = Place::new();
+    place.made();
+    let socket = place.store_folder().join(boom::host::READS);
+    // A holder that ended without its end left its socket.
+    drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+    assert!(socket.exists());
+    let held = boom::store::Store::open(&place.location()).unwrap();
+    assert_eq!(
+        asked(
+            &socket,
+            &[json!({"ask": "hello", "version": boom::host::VERSION})]
+        ),
+        [json!({"answer": "hello", "version": boom::host::VERSION})]
+    );
+    drop(held);
+    assert!(!socket.exists());
+    // A command run whole leaves none either.
+    let log = place.run(&["log"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    assert!(!socket.exists());
+}
