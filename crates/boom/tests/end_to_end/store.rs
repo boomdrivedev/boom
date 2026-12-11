@@ -69,9 +69,10 @@ fn boom_host_started_as_its_own_process() {
         &place.store,
     )
     .unwrap();
-    let mut client = boom::host::Client::connect(&place.store).expect("boom host answers");
+    let mut client =
+        boom::host::Client::connect(&boom::host::socket(&place.store)).expect("boom host answers");
     client.end(&place.store);
-    assert!(boom::host::Client::connect(&place.store).is_none());
+    assert!(boom::host::Client::connect(&boom::host::socket(&place.store)).is_none());
     // The process ends and lets its folder go.
     let since = std::time::Instant::now();
     while boom::host::lock(&place.store).is_err() {
@@ -103,7 +104,8 @@ fn boom_host_started_as_its_own_process() {
         &place.store,
     )
     .unwrap();
-    let mut client = boom::host::Client::connect(&place.store).expect("boom host answers");
+    let mut client =
+        boom::host::Client::connect(&boom::host::socket(&place.store)).expect("boom host answers");
     client.end(&place.store);
     assert_eq!(
         std::fs::read_to_string(place.store.join(boom::host_log::PREVIOUS_LOG)).unwrap(),

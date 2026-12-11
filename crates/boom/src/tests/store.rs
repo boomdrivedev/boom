@@ -463,47 +463,220 @@ fn two_proposals_at_once_both_land() {
     assert_eq!(proposed, ["first-claim", "second-claim"]);
 }
 
+/// Another command holds the store alone after it commits a proposal: a
+/// read answers through it, while it still holds the store, and never
+/// waits.
 #[test]
-fn a_read_during_a_write_waits_for_the_store() {
+fn a_read_while_a_command_holds_the_store() {
     let place = Place::new();
     place.made();
     let (held_tx, held_rx) = std::sync::mpsc::channel();
     let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
     let location = place.location();
+    std::thread::scope(|scope| {
+        let location = &location;
+        let holder = scope.spawn(move || {
+            let mut store = boom::store::Store::open(location).unwrap();
+            store
+                .append(&proposal("money-has-currency").signed_part(), None, &[])
+                .unwrap();
+            held_tx.send(()).unwrap();
+            let _ = go_rx.recv();
+            drop(store);
+        });
+        held_rx.recv().unwrap();
+        let shown = place.run(&["show", "money-has-currency", "--json"]);
+        let waited = boom::store::waits_on(location);
+        go_tx.send(()).unwrap();
+        holder.join().unwrap();
+        assert_eq!(shown.code, 0, "{shown:?}");
+        let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
+        assert_eq!(shown["claim"], "money-has-currency", "{shown}");
+        assert_eq!(waited, 0, "the read waited for the store");
+    });
+}
+
+// A command that holds the store alone answers the reads of others
+
+/// An agent's proposal of the invariant `name`.
+fn proposal(name: &str) -> boom::entry::Entry {
+    boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                "Every amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    }
+}
+
+/// An agent's proposal of the invariant `name`, as the event of its entry.
+fn proposal_event(name: &str) -> boom::entry::Event {
+    boom::entry::Event::of(&proposal(name).signed_part(), None, &[])
+}
+
+/// The answer on `socket` to each of `asks`, asked in order on one
+/// connection.
+fn asked(socket: &std::path::Path, asks: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    use std::io::{BufRead, BufReader, Write};
+    let stream = std::os::unix::net::UnixStream::connect(socket).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+    asks.iter()
+        .map(|ask| {
+            writer.write_all(format!("{ask}\n").as_bytes()).unwrap();
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            serde_json::from_str(&line).unwrap()
+        })
+        .collect()
+}
+
+/// A command that holds the store alone answers a `hello` and a `read`
+/// of its drive on `reads.sock`, and refuses a `commit`, an `end` and a
+/// read of another drive. The log holds the same events.
+#[test]
+fn a_holder_refuses_a_commit() {
+    use serde_json::json;
+    let place = Place::new();
+    place.made();
+    let before = place.rows();
+    let held = boom::store::Store::open(&place.location()).unwrap();
+    let event = proposal_event("money-has-currency");
+    let answers = asked(
+        &place.store_folder().join(boom::host::READS),
+        &[
+            json!({"ask": "hello", "version": boom::host::VERSION}),
+            json!({
+                "ask": "commit",
+                "drive": "local",
+                "base": 1,
+                "events": [{"name": event.name, "args": event.args()}],
+            }),
+            json!({"ask": "end"}),
+            json!({"ask": "read", "drive": "d-2", "sql": "SELECT 1", "binds": []}),
+            json!({"ask": "read", "drive": "local", "sql": "SELECT count(*) FROM acts", "binds": []}),
+        ],
+    );
+    assert_eq!(
+        answers[0],
+        json!({"answer": "hello", "version": boom::host::VERSION})
+    );
+    for refused in &answers[1..4] {
+        assert_eq!(refused["answer"], "refused", "{refused}");
+    }
+    assert_eq!(
+        answers[4],
+        json!({"answer": "rows", "rows": [[1]], "fixed": 1})
+    );
+    drop(held);
+    assert_eq!(place.rows(), before);
+}
+
+/// A command that held the store alone removes `reads.sock` as it lets
+/// the store go, and a holder binds the socket where one that a holder
+/// before it left lies.
+#[test]
+fn a_holders_socket_goes_with_the_store() {
+    use serde_json::json;
+    let place = Place::new();
+    place.made();
+    let socket = place.store_folder().join(boom::host::READS);
+    // A holder that ended without its end left its socket.
+    drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+    assert!(socket.exists());
+    let held = boom::store::Store::open(&place.location()).unwrap();
+    assert_eq!(
+        asked(
+            &socket,
+            &[json!({"ask": "hello", "version": boom::host::VERSION})]
+        ),
+        [json!({"answer": "hello", "version": boom::host::VERSION})]
+    );
+    drop(held);
+    assert!(!socket.exists());
+    // A command run whole leaves none either.
+    let log = place.run(&["log"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    assert!(!socket.exists());
+}
+
+/// A process of another boom on `reads.sock` at `socket`: it answers a
+/// `hello` with another version, and keeps each ask of each connection,
+/// in order, until `ended`.
+fn another_version_on(
+    socket: &std::path::Path,
+    ended: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> std::thread::JoinHandle<Vec<Vec<String>>> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::sync::atomic::Ordering;
+    let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    std::thread::spawn(move || {
+        let mut connections = Vec::new();
+        while !ended.load(Ordering::SeqCst) {
+            let Ok((stream, _)) = listener.accept() else {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                continue;
+            };
+            stream.set_nonblocking(false).unwrap();
+            connections.push(std::thread::spawn(move || {
+                let mut writer = stream.try_clone().unwrap();
+                let mut asks = Vec::new();
+                for line in BufReader::new(stream).lines() {
+                    let Ok(line) = line else { break };
+                    let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    asks.push(ask["ask"].as_str().unwrap_or_default().to_owned());
+                    let answer = match ask["ask"].as_str() {
+                        Some("hello") => {
+                            serde_json::json!({"answer": "hello", "version": "0.0.0-another"})
+                        }
+                        _ => serde_json::json!({"answer": "refused", "reason": "another"}),
+                    };
+                    if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
+                        break;
+                    }
+                }
+                asks
+            }));
+        }
+        connections
+            .into_iter()
+            .map(|connection| connection.join().unwrap())
+            .collect()
+    })
+}
+
+/// The process that holds the store answers `hello` on `reads.sock` with
+/// another version: a read asks it nothing more, never asks it to end,
+/// waits for the store, and answers once the store is free.
+#[test]
+fn a_read_waits_for_a_holder_of_another_version() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let place = Place::new();
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    let location = place.location();
+    let held = place.held_raw();
+    let ended = std::sync::Arc::new(AtomicBool::new(false));
+    let other = another_version_on(&place.store_folder().join(boom::host::READS), ended.clone());
     let store_arg = place.store_arg();
     let env = place.env.clone();
     let dir = place.dir.path().join("keys");
     let shown = std::thread::scope(|scope| {
-        let location = &location;
-        let holder = scope.spawn(move || {
-            // Another command holds the store alone while it proposes.
-            let mut store = boom::store::Store::open(location).unwrap();
-            held_tx.send(()).unwrap();
-            go_rx.recv().unwrap();
-            let entry = boom::entry::Entry {
-                at: 1_763_424_600,
-                rules: boom::judge::RULES,
-                read: None,
-                actor: boom::entry::Actor::Agent {
-                    provenance: "run-1".to_owned(),
-                },
-                act: boom::entry::Act::Proposed {
-                    claim: Box::new(boom::claim::Proposal::new(
-                        boom::claim::Kind::Invariant,
-                        "money-has-currency",
-                        "Every amount names its currency.",
-                        Vec::new(),
-                        None,
-                        None,
-                        None,
-                    )),
-                    imported: None,
-                    attach: None,
-                },
-            };
-            store.append(&entry.signed_part(), None, &[]).unwrap();
-        });
-        held_rx.recv().unwrap();
         let reader = scope.spawn(|| {
             let keys = support::SoftKeys::new(&dir);
             boom::cli::run(
@@ -518,20 +691,77 @@ fn a_read_during_a_write_waits_for_the_store() {
                 &env,
             )
         });
-        // The reader waits on the store; the holder writes and lets it go.
         let since = std::time::Instant::now();
-        while boom::store::waits_on(location) == 0 {
+        while boom::store::waits_on(&location) == 0 {
             assert!(
                 since.elapsed() < std::time::Duration::from_secs(20),
-                "the reader never waited for the store"
+                "the read never waited for the store"
             );
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        go_tx.send(()).unwrap();
-        holder.join().unwrap();
+        drop(held);
         reader.join().unwrap()
     });
+    ended.store(true, Ordering::SeqCst);
+    let asked = other.join().unwrap();
     assert_eq!(shown.code, 0, "{shown:?}");
     let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
     assert_eq!(shown["claim"], "money-has-currency", "{shown}");
+    assert_eq!(asked, [["hello"]]);
+}
+
+/// A command that opened the store to read through its holder, and then
+/// writes, opens the store as a write opens it once the holder lets it
+/// go, and commits at the base that it then reads.
+#[test]
+fn a_write_after_a_read_through_a_holder_commits_once_the_store_is_free() {
+    let place = Place::new();
+    place.made();
+    let location = place.location();
+    let holding = support::Holding::with(&place, |location| {
+        boom::store::Store::open(location).unwrap()
+    });
+    let mut store = boom::store::Store::open(&location).unwrap();
+    // Read through the holder, it holds no store of its own.
+    assert_eq!(store.backend(), None);
+    assert_eq!(store.last().unwrap(), 1);
+    holding.release();
+    store
+        .append(&proposal("money-has-currency").signed_part(), None, &[])
+        .unwrap();
+    assert_eq!(
+        store.backend(),
+        Some(weir_resident::sync::Backend::None),
+        "the write holds the store alone"
+    );
+    drop(store);
+    assert_eq!(place.acts(), ["registered", "proposed"]);
+}
+
+/// The holder lets the store go while a read goes through it: the read's
+/// next ask finds the connection lost, and the read opens the store again
+/// and reads on there.
+#[test]
+fn a_read_goes_on_once_the_holder_lets_go() {
+    let place = Place::new();
+    place.made();
+    let location = place.location();
+    let holding = support::Holding::with(&place, |location| {
+        let mut store = boom::store::Store::open(location).unwrap();
+        store
+            .append(&proposal("money-has-currency").signed_part(), None, &[])
+            .unwrap();
+        store
+    });
+    let mut store = boom::store::Store::open(&location).unwrap();
+    assert_eq!(store.backend(), None, "it reads through the holder");
+    assert_eq!(store.last().unwrap(), 2);
+    holding.release();
+    let claims = store
+        .read(|db| boom::store::claim_views(db, "money-has-currency"))
+        .unwrap();
+    assert_eq!(claims.len(), 1);
+    assert_eq!(claims[0].kind, "invariant");
+    assert_eq!(store.fixed().unwrap(), 2);
+    assert_eq!(boom::store::waits_on(&location), 0);
 }

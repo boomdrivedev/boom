@@ -99,7 +99,10 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive a `host.toml` names; a command asks it
 first on `host.sock`, else opens the store alone, and only a write to a
-drive that a `host.toml` names starts it. boom host says its work, its
+drive that a `host.toml` names starts it. A command that holds the store
+alone answers the reads of each other command of its version on
+`reads.sock` in the store's folder, so a read never waits for it, and a
+write waits for the store. boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
 words once an hour, and a command that starts it gives it `host.log` in
@@ -161,7 +164,8 @@ one context.
 The Claude Code plugin gives an agent's session its claims in layers.
 `boom hook session-start` gives the rules of the repository of the
 session in full, the decisions, the assumptions and the contexts by
-name, and a menu. `boom hook pre-tool-use` stops the first edit of a
+name, and a menu; where it cannot read the store, it exits 0 with one
+line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
 file in a context in a session, gives the rules of that context with
 their bodies, and the agent makes the edit again. Each hook shows the
 person one line. Its skills `using-boom`, `proposing-claims` and

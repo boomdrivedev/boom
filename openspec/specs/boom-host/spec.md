@@ -52,7 +52,7 @@ Each command SHALL first ask `boom host` on the socket `host.sock` in the folder
 
 ### Requirement: A command opens the store alone where no boom host answers
 
-Where no `boom host` answers, a command SHALL open the drive's store itself, with no backend, for its own length, and shut it before it exits. Where another process holds the store, it SHALL ask that process if it is `boom host`, or else wait for the store. After 30 seconds it SHALL exit 3 and name the store.
+Where no `boom host` answers, a command SHALL open the drive's store itself, with no backend, for its own length, and shut it before it exits. Where another process holds the store, a command SHALL ask it if it is `boom host`. A read SHALL then ask it on `reads.sock`, and read through it where it answers with boom's version. Otherwise a command SHALL wait for the store, and after 30 seconds exit 3 and name the store.
 
 #### Scenario: A read with no boom host
 
@@ -63,6 +63,11 @@ Where no `boom host` answers, a command SHALL open the drive's store itself, wit
 
 - **WHEN** another process holds the store for more than 30 seconds, it is not `boom host`, and `boom propose` runs
 - **THEN** boom exits 3, names the store, and commits nothing
+
+#### Scenario: A read while a command holds the store
+
+- **WHEN** another boom command holds the store alone, and `boom show <name> --json` runs
+- **THEN** it exits 0 and answers from the store's tables through that command, while that command still holds the store
 
 ### Requirement: Only a write to a drive that host.toml names starts boom host
 
@@ -242,3 +247,22 @@ Where the cloud refuses the ask for a sync token of a drive's store, for a send 
 
 - **WHEN** the cloud refuses the ask for a sync token of the drive `<id>`'s store, and the store lists a file that `files.sqlite` does not keep, over the next hour
 - **THEN** `boom host` makes no ask for downloads of that drive in that hour, and asks again after the hour
+
+### Requirement: A command that holds the store alone answers its reads
+
+While a command holds a drive's store alone, it SHALL answer on `reads.sock` in the store's folder as `boom host` answers: a `hello` with boom's version, and each `read` from the store's tables. It SHALL refuse every other ask. It SHALL remove the socket before it lets the store go. A command SHALL NOT read through a holder of another version, and SHALL ask it nothing more.
+
+#### Scenario: A holder refuses a commit
+
+- **WHEN** a command holds the store alone, and a `commit` is asked on its `reads.sock`
+- **THEN** the answer is refused, and the store's log holds the same events
+
+#### Scenario: The socket goes with the store
+
+- **WHEN** a command that held the store alone lets the store go
+- **THEN** the store's folder holds no `reads.sock`
+
+#### Scenario: A holder of another version
+
+- **WHEN** the process that holds the store answers on `reads.sock` with a `hello` of another version, and `boom show <name> --json` runs
+- **THEN** boom asks that process nothing more, waits for the store, and answers once the store is free
