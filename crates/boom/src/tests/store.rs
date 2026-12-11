@@ -613,3 +613,99 @@ fn a_holders_socket_goes_with_the_store() {
     assert_eq!(log.code, 0, "{log:?}");
     assert!(!socket.exists());
 }
+
+/// A process of another boom on `reads.sock` at `socket`: it answers a
+/// `hello` with another version, and keeps each ask of each connection,
+/// in order, until `ended`.
+fn another_version_on(
+    socket: &std::path::Path,
+    ended: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> std::thread::JoinHandle<Vec<Vec<String>>> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::sync::atomic::Ordering;
+    let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    std::thread::spawn(move || {
+        let mut connections = Vec::new();
+        while !ended.load(Ordering::SeqCst) {
+            let Ok((stream, _)) = listener.accept() else {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                continue;
+            };
+            stream.set_nonblocking(false).unwrap();
+            connections.push(std::thread::spawn(move || {
+                let mut writer = stream.try_clone().unwrap();
+                let mut asks = Vec::new();
+                for line in BufReader::new(stream).lines() {
+                    let Ok(line) = line else { break };
+                    let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    asks.push(ask["ask"].as_str().unwrap_or_default().to_owned());
+                    let answer = match ask["ask"].as_str() {
+                        Some("hello") => {
+                            serde_json::json!({"answer": "hello", "version": "0.0.0-another"})
+                        }
+                        _ => serde_json::json!({"answer": "refused", "reason": "another"}),
+                    };
+                    if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
+                        break;
+                    }
+                }
+                asks
+            }));
+        }
+        connections
+            .into_iter()
+            .map(|connection| connection.join().unwrap())
+            .collect()
+    })
+}
+
+/// The process that holds the store answers `hello` on `reads.sock` with
+/// another version: a read asks it nothing more, never asks it to end,
+/// waits for the store, and answers once the store is free.
+#[test]
+fn a_read_waits_for_a_holder_of_another_version() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let place = Place::new();
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    let location = place.location();
+    let held = place.held_raw();
+    let ended = std::sync::Arc::new(AtomicBool::new(false));
+    let other = another_version_on(&place.store_folder().join(boom::host::READS), ended.clone());
+    let store_arg = place.store_arg();
+    let env = place.env.clone();
+    let dir = place.dir.path().join("keys");
+    let shown = std::thread::scope(|scope| {
+        let reader = scope.spawn(|| {
+            let keys = support::SoftKeys::new(&dir);
+            boom::cli::run(
+                [
+                    "show",
+                    "money-has-currency",
+                    "--json",
+                    "--store",
+                    &store_arg,
+                ],
+                &keys,
+                &env,
+            )
+        });
+        let since = std::time::Instant::now();
+        while boom::store::waits_on(&location) == 0 {
+            assert!(
+                since.elapsed() < std::time::Duration::from_secs(20),
+                "the read never waited for the store"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        drop(held);
+        reader.join().unwrap()
+    });
+    ended.store(true, Ordering::SeqCst);
+    let asked = other.join().unwrap();
+    assert_eq!(shown.code, 0, "{shown:?}");
+    let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
+    assert_eq!(shown["claim"], "money-has-currency", "{shown}");
+    assert_eq!(asked, [["hello"]]);
+}

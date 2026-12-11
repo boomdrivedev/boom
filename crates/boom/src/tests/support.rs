@@ -685,6 +685,59 @@ impl Place {
     pub fn files(&self) -> boom::files::Files {
         boom::files::Files::at(&self.store_folder())
     }
+
+    /// The store of the drive `local`, held by a raw opening of weir that
+    /// answers no read, until it is dropped.
+    pub fn held_raw(&self) -> RawHold {
+        let location = self.location();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let tasks = tokio_util::task::TaskTracker::new();
+        let stop = tokio_util::sync::CancellationToken::new();
+        let opening = weir_resident::store::Opening::new(
+            &location.folder,
+            boom::store::STORE,
+            &location.drive,
+            boom::ledger::schema(),
+            location.speaks.0,
+        );
+        let open = runtime
+            .block_on(weir_resident::store::open(
+                opening,
+                &tasks,
+                stop.child_token(),
+            ))
+            .unwrap();
+        RawHold {
+            runtime,
+            tasks,
+            stop,
+            open: Some(open),
+        }
+    }
+}
+
+/// A store held by a raw opening of weir, which serves no `reads.sock`:
+/// as LiveStore holds a store while it opens it, or a command of another
+/// boom. It lets the store go when it is dropped.
+pub struct RawHold {
+    runtime: tokio::runtime::Runtime,
+    tasks: tokio_util::task::TaskTracker,
+    stop: tokio_util::sync::CancellationToken,
+    open: Option<weir_resident::store::OpenStore>,
+}
+
+impl Drop for RawHold {
+    fn drop(&mut self) {
+        if let Some(open) = self.open.take() {
+            let _ = self.runtime.block_on(open.shut());
+        }
+        self.stop.cancel();
+        self.tasks.close();
+        self.runtime.block_on(self.tasks.wait());
+    }
 }
 
 /// boom's store speaking versions 1 and 2, as each place's commands open
