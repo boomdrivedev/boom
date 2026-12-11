@@ -83,6 +83,16 @@ use crate::Failure;
 /// The socket that `boom host` listens on, in the folder of boom's stores.
 pub const SOCKET: &str = "host.sock";
 
+/// The socket that a command that holds a drive's store alone answers
+/// the reads of other commands on, in the store's folder
+/// (a-command-that-holds-booms-store-alone-answers-its-reads).
+pub const READS: &str = "reads.sock";
+
+/// The socket of `boom host` for the folder of boom's stores `folder`.
+pub fn socket(folder: &Path) -> PathBuf {
+    folder.join(SOCKET)
+}
+
 /// The lock that one `boom host` holds in the folder of boom's stores.
 pub const LOCK: &str = "host.lock";
 
@@ -394,21 +404,7 @@ impl Host {
     ) -> Result<(Vec<Row>, u64), Failure> {
         let backend = self.store(drive).await?.backend().clone();
         let leader = self.leader(drive).await?;
-        let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-        let conn = db.state_conn();
-        let readonly = conn
-            .prepare(sql)
-            .map_err(|error| {
-                Failure::refused(format!("boom host reads no such statement: {error}"))
-            })?
-            .readonly();
-        if !readonly {
-            return Err(Failure::refused(
-                "boom host answers a read with a statement that reads, and this one writes",
-            ));
-        }
-        let rows = crate::db::Sqlite(conn).rows(sql, binds)?;
-        let last = crate::store::head_entry(&crate::db::Sqlite(conn))?.0;
+        let (rows, last) = read_tables(&leader, sql, binds)?;
         let fixed = match backend {
             Backend::None => last,
             Backend::Cloud { .. } => {
@@ -857,6 +853,73 @@ fn matches(file: &StoreFile, bytes: &[u8]) -> bool {
         && crate::sha256_hex(bytes) == file.fingerprint()
 }
 
+/// The rows that `sql`, a statement that reads, gives on the tables of
+/// `leader`, with the number of the log's last event: refused where the
+/// statement writes. It holds the leader's database while it reads, so it
+/// reads each transaction whole.
+pub(crate) fn read_tables(
+    leader: &livestore_sync::Leader,
+    sql: &str,
+    binds: &[SqlValue],
+) -> Result<(Vec<Row>, u64), Failure> {
+    let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
+    let conn = db.state_conn();
+    let readonly = conn
+        .prepare(sql)
+        .map_err(|error| Failure::refused(format!("no such statement reads: {error}")))?
+        .readonly();
+    if !readonly {
+        return Err(Failure::refused(
+            "a read takes a statement that reads, and this one writes",
+        ));
+    }
+    let rows = crate::db::Sqlite(conn).rows(sql, binds)?;
+    let last = crate::store::head_entry(&crate::db::Sqlite(conn))?.0;
+    Ok((rows, last))
+}
+
+/// The answer to `ask` where it is a `hello` or a `read`, as `boom host`
+/// and a command that holds a store alone both give it: a `hello` with
+/// boom's version, and for a `read` the rows and the newest fixed event
+/// that `read` gives for the ask's drive, statement and binds. None for
+/// any other ask.
+pub(crate) async fn hello_or_read<Read, Fut>(ask: &Value, read: Read) -> Option<Value>
+where
+    Read: FnOnce(String, String, Vec<SqlValue>) -> Fut,
+    Fut: std::future::Future<Output = Result<(Vec<Row>, u64), Failure>>,
+{
+    match ask["ask"].as_str() {
+        Some("hello") => Some(json!({"answer": "hello", "version": VERSION})),
+        Some("read") => {
+            let drive = ask["drive"]
+                .as_str()
+                .unwrap_or(crate::store::LOCAL)
+                .to_owned();
+            let sql = ask["sql"].as_str().unwrap_or_default().to_owned();
+            let binds: Vec<SqlValue> =
+                serde_json::from_value(ask["binds"].clone()).unwrap_or_default();
+            Some(match read(drive, sql, binds).await {
+                Ok((rows, fixed)) => json!({
+                    "answer": "rows",
+                    "rows": rows.into_iter().map(|row| Value::Array(row.0)).collect::<Vec<_>>(),
+                    "fixed": fixed,
+                }),
+                Err(failure) => failed(failure),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The answer that gives `failure`: refused, or failed where the ask was
+/// not run.
+pub(crate) fn failed(failure: Failure) -> Value {
+    match failure {
+        Failure::Refused(why) => json!({"answer": "refused", "reason": why}),
+        Failure::NotRun(why) => json!({"answer": "failed", "reason": why}),
+    }
+}
+
 /// Each file that the store's table `files` lists, by its fingerprint and
 /// its size.
 fn listed_in(tables: &dyn Db) -> Result<Vec<StoreFile>, Failure> {
@@ -1040,37 +1103,21 @@ async fn connection(
 
 /// The answer to the ask `line`, and whether the host ends.
 async fn answer(host: &tokio::sync::Mutex<Host>, line: &str) -> (Value, bool) {
-    let failed = |failure: Failure| match failure {
-        Failure::Refused(why) => json!({"answer": "refused", "reason": why}),
-        Failure::NotRun(why) => json!({"answer": "failed", "reason": why}),
-    };
     let Ok(ask) = serde_json::from_str::<Value>(line) else {
         return (failed(Failure::refused("an ask is one JSON object")), false);
     };
+    let read = |drive: String, sql: String, binds: Vec<SqlValue>| async move {
+        host.lock().await.read(&drive, &sql, &binds).await
+    };
+    if let Some(answer) = hello_or_read(&ask, read).await {
+        return (answer, false);
+    }
     let drive = ask["drive"]
         .as_str()
         .unwrap_or(crate::store::LOCAL)
         .to_owned();
     match ask["ask"].as_str() {
-        Some("hello") => (json!({"answer": "hello", "version": VERSION}), false),
         Some("end") => (json!({"answer": "ending"}), true),
-        Some("read") => {
-            let sql = ask["sql"].as_str().unwrap_or_default();
-            let binds: Vec<SqlValue> =
-                serde_json::from_value(ask["binds"].clone()).unwrap_or_default();
-            let read = host.lock().await.read(&drive, sql, &binds).await;
-            match read {
-                Ok((rows, fixed)) => (
-                    json!({
-                        "answer": "rows",
-                        "rows": rows.into_iter().map(|row| Value::Array(row.0)).collect::<Vec<_>>(),
-                        "fixed": fixed,
-                    }),
-                    false,
-                ),
-                Err(failure) => (failed(failure), false),
-            }
-        }
         Some("commit") => {
             let base = ask["base"].as_u64().unwrap_or(0);
             let events: Vec<(String, Value)> = ask["events"]
@@ -1144,7 +1191,7 @@ pub fn run_with_waits(
         tasks.wait().await;
         served
     });
-    let _ = std::fs::remove_file(folder.join(SOCKET));
+    let _ = std::fs::remove_file(socket(folder));
     let _ = lock.unlock();
     drop(lock);
     answered
@@ -1164,55 +1211,68 @@ async fn stopped() {
     }
 }
 
-/// A command's connection to `boom host`.
+/// A command's connection to `boom host`, or to the command that holds a
+/// store alone.
 pub struct Client {
     reader: BufReader<std::os::unix::net::UnixStream>,
     writer: std::os::unix::net::UnixStream,
+    /// Who answers: `boom host`, or the command that holds the store.
+    answerer: &'static str,
 }
 
 impl Client {
-    /// The `boom host` of the folder `folder`, where one answers its
-    /// socket with a `hello` of this boom's version. One of another
-    /// version is asked to end, and none answers then.
-    pub fn connect(folder: &Path) -> Option<Client> {
-        let mut client = Client::reach(folder)?;
+    /// The process that answers the socket `socket` with a `hello` of this
+    /// boom's version: `boom host` on `host.sock`, or the command that
+    /// holds a store alone on its `reads.sock`. A `boom host` of another
+    /// version is asked to end, and none answers then. A holder of another
+    /// version is a command and no resident, so it is asked nothing more.
+    pub fn connect(socket: &Path) -> Option<Client> {
+        let mut client = Client::reach(socket)?;
         let hello = client
             .ask(&json!({"ask": "hello", "version": VERSION}))
             .ok()?;
         if hello["version"] == VERSION {
             return Some(client);
         }
-        let _ = client.ask(&json!({"ask": "end"}));
-        drop(client);
-        gone(folder);
+        if let (Some(folder), true) = (socket.parent(), is_hosts(socket)) {
+            let _ = client.ask(&json!({"ask": "end"}));
+            drop(client);
+            gone(folder);
+        }
         None
     }
 
-    /// The socket of the folder `folder`, where something answers it.
-    fn reach(folder: &Path) -> Option<Client> {
-        let stream = std::os::unix::net::UnixStream::connect(folder.join(SOCKET)).ok()?;
+    /// The socket `socket`, where something answers it.
+    fn reach(socket: &Path) -> Option<Client> {
+        let stream = std::os::unix::net::UnixStream::connect(socket).ok()?;
         stream.set_read_timeout(Some(WAIT)).ok()?;
         let reader = BufReader::new(stream.try_clone().ok()?);
         Some(Client {
             reader,
             writer: stream,
+            answerer: if is_hosts(socket) {
+                "boom host"
+            } else {
+                "the command that holds the store"
+            },
         })
     }
 
-    /// The answer of `boom host` to `ask`.
+    /// The answer to `ask`.
     fn ask(&mut self, ask: &Value) -> Result<Value, Failure> {
+        let answerer = self.answerer;
         let lost =
-            |error: std::io::Error| Failure::not_run(format!("boom host did not answer: {error}"));
+            |error: std::io::Error| Failure::not_run(format!("{answerer} did not answer: {error}"));
         let mut text = ask.to_string();
         text.push('\n');
         self.writer.write_all(text.as_bytes()).map_err(lost)?;
         let mut line = String::new();
         let read = self.reader.read_line(&mut line).map_err(lost)?;
         if read == 0 {
-            return Err(Failure::not_run("boom host closed its socket"));
+            return Err(Failure::not_run(format!("{answerer} closed its socket")));
         }
         let answer: Value = serde_json::from_str(&line).map_err(|error| {
-            Failure::not_run(format!("boom host's answer is not JSON: {error}"))
+            Failure::not_run(format!("{answerer}'s answer is not JSON: {error}"))
         })?;
         match answer["answer"].as_str() {
             Some("refused") => Err(Failure::refused(
@@ -1283,7 +1343,8 @@ impl Client {
             Some("committed") => Ok(Committed::Committed(last)),
             Some("moved") => Ok(Committed::Moved(last)),
             _ => Err(Failure::not_run(format!(
-                "boom host gave no answer to a commit: {answer}"
+                "{} gave no answer to a commit: {answer}",
+                self.answerer
             ))),
         }
     }
@@ -1297,13 +1358,17 @@ impl Client {
     }
 }
 
+/// Whether `socket` is the socket of `boom host`, `host.sock`.
+fn is_hosts(socket: &Path) -> bool {
+    socket.file_name() == Some(std::ffi::OsStr::new(SOCKET))
+}
+
 /// Returns once no `boom host` of the folder `folder` answers its
 /// socket, or after [`WAIT`].
 fn gone(folder: &Path) {
     let until = std::time::Instant::now() + WAIT;
     while std::time::Instant::now() < until {
-        if std::os::unix::net::UnixStream::connect(folder.join(SOCKET)).is_err()
-            && lock_is_free(folder)
+        if std::os::unix::net::UnixStream::connect(socket(folder)).is_err() && lock_is_free(folder)
         {
             return;
         }
@@ -1360,19 +1425,20 @@ pub fn start_process_of(program: &Path, folder: &Path) -> Result<(), Failure> {
 pub fn answers(folder: &Path) -> Result<(), Failure> {
     let until = std::time::Instant::now() + WAIT;
     while std::time::Instant::now() < until {
-        if std::os::unix::net::UnixStream::connect(folder.join(SOCKET)).is_ok() {
+        if std::os::unix::net::UnixStream::connect(socket(folder)).is_ok() {
             return Ok(());
         }
         std::thread::sleep(LOOK_AGAIN);
     }
     Err(Failure::not_run(format!(
         "boom host did not answer at {} within {} seconds",
-        folder.join(SOCKET).display(),
+        socket(folder).display(),
         WAIT.as_secs()
     )))
 }
 
-/// The reads of a drive's store through `boom host`.
+/// The reads of a drive's store through `boom host`, or through the
+/// command that holds it alone.
 pub struct Hosted {
     client: std::cell::RefCell<Client>,
     drive: String,

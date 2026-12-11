@@ -361,7 +361,9 @@ impl Alone {
                     })))
                 }
                 Err(OpenError::Held(_)) if Instant::now() < until => {
-                    if let Some(client) = crate::host::Client::connect(&location.folder) {
+                    if let Some(client) =
+                        crate::host::Client::connect(&crate::host::socket(&location.folder))
+                    {
                         return Ok(Way::Host(client));
                     }
                     waited_on(location);
@@ -461,17 +463,18 @@ fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(alone) = kept {
         return Ok(Access::Alone(alone));
     }
-    if let Some(client) = crate::host::Client::connect(&location.folder) {
+    if let Some(client) = crate::host::Client::connect(&crate::host::socket(&location.folder)) {
         return Ok(hosted(client, location));
     }
     if writes && location.attached() {
         (location.start.0)(&location.folder, location.accounts.as_deref())?;
-        let client = crate::host::Client::connect(&location.folder).ok_or_else(|| {
-            Failure::not_run(format!(
-                "boom host did not answer at {}",
-                location.folder.display()
-            ))
-        })?;
+        let client = crate::host::Client::connect(&crate::host::socket(&location.folder))
+            .ok_or_else(|| {
+                Failure::not_run(format!(
+                    "boom host did not answer at {}",
+                    location.folder.display()
+                ))
+            })?;
         return Ok(hosted(client, location));
     }
     alone(location)

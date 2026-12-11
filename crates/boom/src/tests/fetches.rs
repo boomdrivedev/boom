@@ -101,7 +101,7 @@ async fn committed_through_the_socket(
     let (folder, drive) = (machine.folder(), drive.to_owned());
     let (name, args) = listing(name, files);
     tokio::task::spawn_blocking(move || {
-        host::Client::connect(&folder)
+        host::Client::connect(&host::socket(&folder))
             .expect("boom host answers")
             .commit_raw(&drive, base, vec![json!({"name": name, "args": args})])
             .unwrap()
@@ -546,7 +546,8 @@ mod apart {
         let serving =
             std::thread::spawn(move || host::run_with_waits(&folder, Some(attached), BRIEF));
         host::answers(&place.store).unwrap();
-        let mut client = host::Client::connect(&place.store).expect("boom host answers");
+        let mut client =
+            host::Client::connect(&host::socket(&place.store)).expect("boom host answers");
         // The read opens the store, and the next look starts its fetch.
         client.read("d-1", "SELECT 1", &[]).unwrap();
         let until = Instant::now() + Duration::from_secs(10);
