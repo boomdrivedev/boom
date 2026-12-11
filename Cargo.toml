@@ -6,7 +6,7 @@ resolver = "2"
 members = ["crates/boom", "crates/judge"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.43.0"
 edition = "2021"
 
 # What both crates take, each at one version, so a build never holds two
