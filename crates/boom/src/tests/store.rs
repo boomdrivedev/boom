@@ -463,84 +463,44 @@ fn two_proposals_at_once_both_land() {
     assert_eq!(proposed, ["first-claim", "second-claim"]);
 }
 
+/// Another command holds the store alone after it commits a proposal: a
+/// read answers through it, while it still holds the store, and never
+/// waits.
 #[test]
-fn a_read_during_a_write_waits_for_the_store() {
+fn a_read_while_a_command_holds_the_store() {
     let place = Place::new();
     place.made();
     let (held_tx, held_rx) = std::sync::mpsc::channel();
     let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
     let location = place.location();
-    let store_arg = place.store_arg();
-    let env = place.env.clone();
-    let dir = place.dir.path().join("keys");
-    let shown = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         let location = &location;
         let holder = scope.spawn(move || {
-            // Another command holds the store alone while it proposes.
             let mut store = boom::store::Store::open(location).unwrap();
+            store
+                .append(&proposal("money-has-currency").signed_part(), None, &[])
+                .unwrap();
             held_tx.send(()).unwrap();
-            go_rx.recv().unwrap();
-            let entry = boom::entry::Entry {
-                at: 1_763_424_600,
-                rules: boom::judge::RULES,
-                read: None,
-                actor: boom::entry::Actor::Agent {
-                    provenance: "run-1".to_owned(),
-                },
-                act: boom::entry::Act::Proposed {
-                    claim: Box::new(boom::claim::Proposal::new(
-                        boom::claim::Kind::Invariant,
-                        "money-has-currency",
-                        "Every amount names its currency.",
-                        Vec::new(),
-                        None,
-                        None,
-                        None,
-                    )),
-                    imported: None,
-                    attach: None,
-                },
-            };
-            store.append(&entry.signed_part(), None, &[]).unwrap();
+            let _ = go_rx.recv();
+            drop(store);
         });
         held_rx.recv().unwrap();
-        let reader = scope.spawn(|| {
-            let keys = support::SoftKeys::new(&dir);
-            boom::cli::run(
-                [
-                    "show",
-                    "money-has-currency",
-                    "--json",
-                    "--store",
-                    &store_arg,
-                ],
-                &keys,
-                &env,
-            )
-        });
-        // The reader waits on the store; the holder writes and lets it go.
-        let since = std::time::Instant::now();
-        while boom::store::waits_on(location) == 0 {
-            assert!(
-                since.elapsed() < std::time::Duration::from_secs(20),
-                "the reader never waited for the store"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        let shown = place.run(&["show", "money-has-currency", "--json"]);
+        let waited = boom::store::waits_on(location);
         go_tx.send(()).unwrap();
         holder.join().unwrap();
-        reader.join().unwrap()
+        assert_eq!(shown.code, 0, "{shown:?}");
+        let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
+        assert_eq!(shown["claim"], "money-has-currency", "{shown}");
+        assert_eq!(waited, 0, "the read waited for the store");
     });
-    assert_eq!(shown.code, 0, "{shown:?}");
-    let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
-    assert_eq!(shown["claim"], "money-has-currency", "{shown}");
 }
 
 // A command that holds the store alone answers the reads of others
 
-/// An agent's proposal of the invariant `name`, as the event of its entry.
-fn proposal_event(name: &str) -> boom::entry::Event {
-    let entry = boom::entry::Entry {
+/// An agent's proposal of the invariant `name`.
+fn proposal(name: &str) -> boom::entry::Entry {
+    boom::entry::Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
         read: None,
@@ -560,8 +520,12 @@ fn proposal_event(name: &str) -> boom::entry::Event {
             imported: None,
             attach: None,
         },
-    };
-    boom::entry::Event::of(&entry.signed_part(), None, &[])
+    }
+}
+
+/// An agent's proposal of the invariant `name`, as the event of its entry.
+fn proposal_event(name: &str) -> boom::entry::Event {
+    boom::entry::Event::of(&proposal(name).signed_part(), None, &[])
 }
 
 /// The answer on `socket` to each of `asks`, asked in order on one

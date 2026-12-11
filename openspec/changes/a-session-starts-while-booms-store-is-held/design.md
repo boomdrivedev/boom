@@ -145,6 +145,12 @@ differs, the reader closes the connection, asks nothing more, and never
 asks the holder to end: the holder is a command, not a resident. Where
 no process answers, the reader waits as before.
 
+Where the holder lets the store go while a reader reads through it, the
+reader's next ask finds the connection lost. The reader then opens the
+store again as a read opens it and reads on there, as a read that waited
+for the store would, so a holder's end never fails a read that went
+through it.
+
 `host::Client::connect` takes the socket's path, so one client speaks to
 `host.sock` and to `reads.sock`. Only a client of `host.sock` asks a
 `boom host` of another version to end.

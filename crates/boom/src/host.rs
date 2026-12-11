@@ -1218,6 +1218,19 @@ pub struct Client {
     writer: std::os::unix::net::UnixStream,
     /// Who answers: `boom host`, or the command that holds the store.
     answerer: &'static str,
+    /// Whether the connection was lost: an ask that could not be written,
+    /// or whose answer did not come.
+    lost: bool,
+}
+
+/// What a socket answered to a `hello`.
+pub enum Greeted {
+    /// A process of this boom's version, on this connection.
+    Answers(Client),
+    /// A process of another version.
+    Another(Client),
+    /// No process answered.
+    Silent,
 }
 
 impl Client {
@@ -1227,19 +1240,37 @@ impl Client {
     /// version is asked to end, and none answers then. A holder of another
     /// version is a command and no resident, so it is asked nothing more.
     pub fn connect(socket: &Path) -> Option<Client> {
-        let mut client = Client::reach(socket)?;
-        let hello = client
-            .ask(&json!({"ask": "hello", "version": VERSION}))
-            .ok()?;
-        if hello["version"] == VERSION {
-            return Some(client);
+        match Client::greet(socket) {
+            Greeted::Answers(client) => Some(client),
+            Greeted::Another(mut client) => {
+                if let (Some(folder), true) = (socket.parent(), is_hosts(socket)) {
+                    let _ = client.ask(&json!({"ask": "end"}));
+                    drop(client);
+                    gone(folder);
+                }
+                None
+            }
+            Greeted::Silent => None,
         }
-        if let (Some(folder), true) = (socket.parent(), is_hosts(socket)) {
-            let _ = client.ask(&json!({"ask": "end"}));
-            drop(client);
-            gone(folder);
+    }
+
+    /// What the process at `socket` answers to a `hello` of this boom's
+    /// version, with nothing more asked of it.
+    pub fn greet(socket: &Path) -> Greeted {
+        let Some(mut client) = Client::reach(socket) else {
+            return Greeted::Silent;
+        };
+        match client.ask(&json!({"ask": "hello", "version": VERSION})) {
+            Ok(hello) if hello["version"] == VERSION => Greeted::Answers(client),
+            Ok(_) => Greeted::Another(client),
+            Err(_) => Greeted::Silent,
         }
-        None
+    }
+
+    /// Whether the connection was lost, as where the process that answered
+    /// it ended.
+    pub fn lost(&self) -> bool {
+        self.lost
     }
 
     /// The socket `socket`, where something answers it.
@@ -1255,6 +1286,7 @@ impl Client {
             } else {
                 "the command that holds the store"
             },
+            lost: false,
         })
     }
 
@@ -1265,10 +1297,20 @@ impl Client {
             |error: std::io::Error| Failure::not_run(format!("{answerer} did not answer: {error}"));
         let mut text = ask.to_string();
         text.push('\n');
-        self.writer.write_all(text.as_bytes()).map_err(lost)?;
         let mut line = String::new();
-        let read = self.reader.read_line(&mut line).map_err(lost)?;
+        let read = self
+            .writer
+            .write_all(text.as_bytes())
+            .and_then(|()| self.reader.read_line(&mut line));
+        let read = match read {
+            Ok(read) => read,
+            Err(error) => {
+                self.lost = true;
+                return Err(lost(error));
+            }
+        };
         if read == 0 {
+            self.lost = true;
             return Err(Failure::not_run(format!("{answerer} closed its socket")));
         }
         let answer: Value = serde_json::from_str(&line).map_err(|error| {
@@ -1478,6 +1520,12 @@ impl Hosted {
     /// Asks `boom host` to end, and returns once it has gone.
     pub fn end(&self, folder: &Path) {
         self.client.borrow_mut().end(folder);
+    }
+
+    /// Whether the connection was lost, as where the process that answered
+    /// it ended.
+    pub fn lost(&self) -> bool {
+        self.client.borrow().lost()
     }
 }
 
