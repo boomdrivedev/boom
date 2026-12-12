@@ -944,3 +944,46 @@ fn a_keys_add_asked_of_the_server() {
     );
     assert_eq!(place.log(), before);
 }
+
+/// No tool adds a name to the drive's private list or removes one
+/// (boom-refuses-a-version-that-names-a-private-name).
+#[test]
+fn no_act_of_the_list_listed() {
+    let place = Place::new();
+    for tool in tools(&place) {
+        let name = tool["name"].as_str().unwrap();
+        assert!(
+            !["private-names_add", "private-names_remove"].contains(&name),
+            "{name}"
+        );
+        assert!(!name.contains("private"), "{name}");
+    }
+}
+
+#[test]
+fn a_private_names_add_asked_of_the_server() {
+    let place = Place::new();
+    place.made();
+    let before = place.log();
+    let answers = place.mcp(&[
+        initialize(1),
+        request(
+            2,
+            "tools/call",
+            json!({"name": "private-names_add", "arguments": {
+                "name": "Example Client",
+            }}),
+        ),
+    ]);
+    assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+    let message = answers[1]["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("no tool is named private-names_add"),
+        "{message}"
+    );
+    assert!(
+        message.contains("adding a name to the drive's private list is an owner's act"),
+        "{message}"
+    );
+    assert_eq!(place.log(), before);
+}

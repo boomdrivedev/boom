@@ -21,6 +21,8 @@ pub const NAMES: &[&str] = &[
     "v2.Accepted",
     "v2.KeyAdded",
     "v2.KeyRemoved",
+    "v2.PrivateNameAdded",
+    "v2.PrivateNameRemoved",
     "v2.Rejected",
 ];
 /// The text of each version's files.
@@ -52,6 +54,8 @@ pub enum Event {
     V2Accepted(v2::Accepted),
     KeyAdded(v2::KeyAdded),
     KeyRemoved(v2::KeyRemoved),
+    PrivateNameAdded(v2::PrivateNameAdded),
+    PrivateNameRemoved(v2::PrivateNameRemoved),
     V2Rejected(v2::Rejected),
 }
 impl ::std::convert::From<v1::Accepted> for Event {
@@ -124,6 +128,16 @@ impl ::std::convert::From<v2::KeyRemoved> for Event {
         Event::KeyRemoved(event)
     }
 }
+impl ::std::convert::From<v2::PrivateNameAdded> for Event {
+    fn from(event: v2::PrivateNameAdded) -> Self {
+        Event::PrivateNameAdded(event)
+    }
+}
+impl ::std::convert::From<v2::PrivateNameRemoved> for Event {
+    fn from(event: v2::PrivateNameRemoved) -> Self {
+        Event::PrivateNameRemoved(event)
+    }
+}
 impl ::std::convert::From<v2::Rejected> for Event {
     fn from(event: v2::Rejected) -> Self {
         Event::V2Rejected(event)
@@ -150,6 +164,8 @@ impl Event {
             Event::V2Accepted(_) => "v2.Accepted",
             Event::KeyAdded(_) => "v2.KeyAdded",
             Event::KeyRemoved(_) => "v2.KeyRemoved",
+            Event::PrivateNameAdded(_) => "v2.PrivateNameAdded",
+            Event::PrivateNameRemoved(_) => "v2.PrivateNameRemoved",
             Event::V2Rejected(_) => "v2.Rejected",
         }
     }
@@ -170,6 +186,8 @@ impl Event {
             Event::V2Accepted(_) => 2,
             Event::KeyAdded(_) => 2,
             Event::KeyRemoved(_) => 2,
+            Event::PrivateNameAdded(_) => 2,
+            Event::PrivateNameRemoved(_) => 2,
             Event::V2Rejected(_) => 2,
         }
     }
@@ -191,6 +209,8 @@ impl Event {
             Event::V2Accepted(event) => ::serde_json::to_value(event),
             Event::KeyAdded(event) => ::serde_json::to_value(event),
             Event::KeyRemoved(event) => ::serde_json::to_value(event),
+            Event::PrivateNameAdded(event) => ::serde_json::to_value(event),
+            Event::PrivateNameRemoved(event) => ::serde_json::to_value(event),
             Event::V2Rejected(event) => ::serde_json::to_value(event),
         };
         written.unwrap_or(::serde_json::Value::Null)
@@ -263,6 +283,16 @@ impl Event {
                     .map(Event::KeyRemoved)
                     .map_err(|_| unread())
             }
+            "v2.PrivateNameAdded" => {
+                ::serde_json::from_value(args)
+                    .map(Event::PrivateNameAdded)
+                    .map_err(|_| unread())
+            }
+            "v2.PrivateNameRemoved" => {
+                ::serde_json::from_value(args)
+                    .map(Event::PrivateNameRemoved)
+                    .map_err(|_| unread())
+            }
             "v2.Rejected" => {
                 ::serde_json::from_value(args)
                     .map(Event::V2Rejected)
@@ -323,6 +353,12 @@ impl Event {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::KeyRemoved(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::PrivateNameAdded(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::PrivateNameRemoved(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::V2Rejected(event) => {

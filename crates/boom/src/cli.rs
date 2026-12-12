@@ -181,6 +181,13 @@ enum Command {
         #[command(subcommand)]
         what: KeyCommand,
     },
+    /// Add a name to the drive's private list of clients, their machines
+    /// and private people, or remove one, as an owner, signed with their
+    /// security key. No command shows the list.
+    PrivateNames {
+        #[command(subcommand)]
+        what: PrivateNamesCommand,
+    },
     /// Propose a version of a claim: an agent's, naming its provenance,
     /// or a person's, signed with their key.
     Propose {
@@ -812,6 +819,31 @@ enum KeyCommand {
     Show {
         /// The person's name; every person where none is given.
         person: Option<String>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum PrivateNamesCommand {
+    /// Add a name to the drive's private list, as an owner, signed with
+    /// their security key.
+    Add {
+        /// The name: a client's, a client's machine's or a private
+        /// person's.
+        name: String,
+        /// The owner's security key, a private key file; by default the
+        /// key of Boom's settings.
+        #[arg(long, value_name = "KEY")]
+        key: Option<PathBuf>,
+    },
+    /// Remove a name from the drive's private list, as an owner, signed
+    /// with their security key.
+    Remove {
+        /// The name.
+        name: String,
+        /// The owner's security key, a private key file; by default the
+        /// key of Boom's settings.
+        #[arg(long, value_name = "KEY")]
+        key: Option<PathBuf>,
     },
 }
 
@@ -1543,6 +1575,20 @@ fn execute(
             ),
             KeyCommand::Show { person } => key_show(&path?, person.as_deref()),
         },
+        Command::PrivateNames { what } => {
+            let (added, name, key) = match what {
+                PrivateNamesCommand::Add { name, key } => (true, name, key),
+                PrivateNamesCommand::Remove { name, key } => (false, name, key),
+            };
+            private_name_act(
+                &path?,
+                added,
+                &name,
+                person_key(key.as_deref(), env)?.as_ref(),
+                keys,
+                env,
+            )
+        }
         Command::Propose {
             kind,
             name,
@@ -2279,6 +2325,71 @@ fn key_remove(
     Ok(key_answer(path, person, false, &named, written.seq()))
 }
 
+/// An owner's add of `name` to the drive's private list, or its removal,
+/// signed by the owner's key. Neither its answer nor a refusal gives the
+/// name (boom-refuses-a-version-that-names-a-private-name).
+fn private_name_act(
+    path: &Location,
+    added: bool,
+    name: &str,
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let Some(key) = key else {
+        return Err(Failure::refused(if added {
+            "only an owner adds a name to the drive's private list: boom private-names add takes the owner's --key, or the key in Boom's settings"
+        } else {
+            "only an owner removes a name from the drive's private list: boom private-names remove takes the owner's --key, or the key in Boom's settings"
+        }));
+    };
+    let mut store = Store::open_to_write(path)?;
+    let signer = keys.signer(key)?;
+    let (written, state) = write(
+        &mut store,
+        &Scope::default(),
+        Some(signer.as_ref()),
+        &[],
+        |state| {
+            let name = name.to_owned();
+            Ok(Entry {
+                at: env.clock.now(),
+                rules: crate::judge::RULES,
+                read: None,
+                actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
+                act: if added {
+                    Act::PrivateNameAdded { name }
+                } else {
+                    Act::PrivateNameRemoved { name }
+                },
+            })
+        },
+    )?;
+    let seq = written.seq();
+    let held = state.private_list().len();
+    let words = if added {
+        format!(
+            "the drive's private list holds the name, by entry {seq}; it holds {}\n",
+            plural(held, "name", "names")
+        )
+    } else {
+        format!(
+            "the drive's private list no longer holds the name, by entry {seq}; it holds {}\n",
+            plural(held, "name", "names")
+        )
+    };
+    Ok(Answer {
+        json: json!({
+            "format": "boom-private-names/1",
+            "store": path.display().to_string(),
+            "act": if added { "added" } else { "removed" },
+            "entry": seq,
+            "held": held,
+        }),
+        words,
+    })
+}
+
 /// The key that `named` names among `person`'s keys: a fingerprint,
 /// `SHA256:<base64>`, of a key that they hold or held, or else a public
 /// key file.
@@ -2670,6 +2781,14 @@ fn propose(
         }
         None => None,
     };
+    // The body as its file writes it, or as the store keeps the body that
+    // boom supersede copies, which the check of the drive's private list
+    // reads (boom-refuses-a-version-that-names-a-private-name).
+    let written_body = match (&body, &proposed.kept_body) {
+        (Some(bytes), _) => Some(String::from_utf8_lossy(bytes).into_owned()),
+        (None, Some(kept)) => store.read(|conn| body_text(conn, Some(kept)))?,
+        (None, None) => None,
+    };
     // A narrative's images are read beside its body, and the body that
     // boom keeps names each by its blob
     // (a-narratives-images-are-blobs-signed-with-its-body).
@@ -2792,6 +2911,25 @@ fn propose(
         .map(|given| crate::claim::Answer::parse(given).map_err(Failure::Refused))
         .collect::<Result<Vec<_>, _>>()?;
     let (origin, files) = origins(&proposed.origin)?;
+    let answered: Vec<(String, String)> = answers
+        .iter()
+        .map(|answer| (answer.note.clone(), answer.words.clone()))
+        .collect();
+    let texts = crate::private_names::texts_of(&crate::private_names::Version {
+        name: &proposed.name,
+        statement: &proposed.statement,
+        body: written_body.as_deref(),
+        images: kept.as_ref().map_or(&[], |kept| kept.named.as_slice()),
+        provenance: proposed.provenance.as_deref().filter(|_| key.is_none()),
+        old_words: &proposed.replaces,
+        paths: &proposed.paths,
+        origins: &proposed.origin,
+        answers: &answered,
+        reason: proposed
+            .supersedes
+            .as_ref()
+            .and_then(|supersession| supersession.reason.as_deref()),
+    });
     let signer = key.map(|key| keys.signer(key)).transpose()?;
     // The claims the edges and the contexts name are read with the
     // claim, for the judge to find the versions they mean. An amendment
@@ -2903,6 +3041,10 @@ fn propose(
     };
     let mut made = None;
     let (written, state) = write(&mut store, &scope, signer.as_deref(), &blobs, |state| {
+        // Each text of the version is held to the drive's private list
+        // that the write read, before the judge and before any key signs
+        // (boom-refuses-a-version-that-names-a-private-name).
+        crate::private_names::check(&state.private_list(), &texts)?;
         let actor = match (&signer, key) {
             (Some(signer), Some(key)) => Actor::Person(person_of(state, signer.as_ref(), key)?),
             _ => Actor::Agent {
@@ -3043,6 +3185,11 @@ struct KeptImages {
     images: Vec<String>,
     /// Each image that a path named, one time, as boom read it.
     read: Vec<ImageRead>,
+    /// Each image that the body names, one time, by its address as the
+    /// body writes it, with its bytes, read from beside the body or from
+    /// the store, for the check of the drive's private list
+    /// (boom-refuses-a-version-that-names-a-private-name).
+    named: Vec<(String, Vec<u8>)>,
 }
 
 /// An image that a path of a body named, as boom read it.
@@ -3069,6 +3216,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
         })?;
     let mut images: Vec<String> = Vec::new();
     let mut read: Vec<ImageRead> = Vec::new();
+    let mut named_images: Vec<(String, Vec<u8>)> = Vec::new();
     let mut written: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     for image in named {
         let address = image.address.as_str();
@@ -3101,6 +3249,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
         if images.contains(&fingerprint) {
             continue;
         }
+        named_images.push((address.to_owned(), bytes.clone()));
         if from_path {
             read.push(ImageRead { bytes });
         }
@@ -3110,6 +3259,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
         body: crate::image::rewritten(text, &written),
         images,
         read,
+        named: named_images,
     })
 }
 
@@ -5940,6 +6090,14 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 .as_ref()
                 .map(|entry| entry.act.links().to_vec())
                 .unwrap_or_default();
+            // A private name's entry is given by its act and its owner,
+            // with no signed part and no signature, which hold the name:
+            // its leaf and its act hash still let a reader check the tree
+            // (boom-refuses-a-version-that-names-a-private-name).
+            let private = matches!(
+                field("act").as_str(),
+                Some("private_name_added" | "private_name_removed")
+            );
             entries.push(json!({
                 "number": row.seq,
                 "target": target,
@@ -5952,8 +6110,8 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 "actor": field("actor"),
                 "at": field("at"),
                 "rules": parsed.as_ref().ok().map(|entry| entry.rules),
-                "signed": row.signed,
-                "signature": row.signature,
+                "signed": if private { None } else { Some(&row.signed) },
+                "signature": if private { None } else { row.signature.as_ref() },
                 "counted": found.counted,
                 "reason": found.reason,
             }));
@@ -6626,6 +6784,20 @@ fn import(
         import::read_drafts(drafts)?.apply(&mut read)?;
     }
     if options.dry_run {
+        // A dry run holds the records to the list of the drive's store
+        // too, where one is made, and reads nothing else of it.
+        let listed: Vec<String> = if path.made() {
+            Store::open(path)?
+                .state_for(&Scope::default())?
+                .private_list()
+                .into_iter()
+                .map(str::to_owned)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let list: Vec<&str> = listed.iter().map(String::as_str).collect();
+        check_records(&list, form, target, &read.records, provenance.as_deref())?;
         return Ok(import_answer(&repository, &read, None));
     }
     let needing: Vec<String> = read
@@ -6653,6 +6825,16 @@ fn import(
         ..Scope::default()
     };
     let mut judged = store.state_for(&scope)?;
+    // Each record's texts are held to the drive's private list before the
+    // first is judged, and one that holds a name refuses the import whole
+    // (boom-refuses-a-version-that-names-a-private-name).
+    check_records(
+        &judged.private_list(),
+        form,
+        target,
+        &read.records,
+        Some(&provenance),
+    )?;
     let mut entries = Vec::new();
     for record in &read.records {
         let entry = Entry {
@@ -6704,6 +6886,80 @@ fn import(
         store.append_all(&appends)?.1
     };
     Ok(import_answer(&repository, &read, Some(&state)))
+}
+
+/// Refuses an import of `records`, read from `target` in the form `form`,
+/// where a record's texts hold a name of `list`: its claim's name, its
+/// statement, its body, the import's provenance, its decision-makers and
+/// a rule's section. The refusal names each place after its record's
+/// file, or `record <n>` where the file's name holds a name of the list,
+/// and the line of a body as its file numbers it; it never gives the name
+/// (boom-refuses-a-version-that-names-a-private-name).
+fn check_records(
+    list: &[&str],
+    form: Form,
+    target: &Path,
+    records: &[Record],
+    provenance: Option<&str>,
+) -> Result<(), Failure> {
+    if list.is_empty() {
+        return Ok(());
+    }
+    let mut found: Vec<(String, crate::private_names::Found)> = Vec::new();
+    for (at, record) in records.iter().enumerate() {
+        let mut texts = crate::private_names::texts_of(&crate::private_names::Version {
+            name: record.name.as_deref().unwrap_or_default(),
+            statement: &record.statement,
+            body: record.body.as_deref(),
+            provenance,
+            ..crate::private_names::Version::default()
+        });
+        texts.extend(crate::private_names::imported_texts(&record.imported));
+        let file = if crate::private_names::holds_a_name(list, &record.imported.from)? {
+            format!("record {}", at + 1)
+        } else {
+            record.imported.from.clone()
+        };
+        let before = record.body.as_deref().map_or(0, |body| {
+            lines_before(form, target, &record.imported.from, body)
+        });
+        for mut place in crate::private_names::find(list, &texts)? {
+            if place.place == crate::private_names::Place::Body {
+                place.line += before;
+            }
+            found.push((file.clone(), place));
+        }
+    }
+    if found.is_empty() {
+        return Ok(());
+    }
+    let found: Vec<(Option<&str>, crate::private_names::Found)> = found
+        .iter()
+        .map(|(file, place)| (Some(file.as_str()), place.clone()))
+        .collect();
+    Err(crate::private_names::refusal(&found))
+}
+
+/// The lines of the file of a record before its body `body`, so a line of
+/// the body is named as its file numbers it: the file `from` of the
+/// folder `target` of an ADR import, or the page `target` of a rules
+/// import; 0 where the file does not hold the body's lines as they are.
+fn lines_before(form: Form, target: &Path, from: &str, body: &str) -> usize {
+    let file = match form {
+        Form::Madr => target.join(from),
+        Form::Rules => target.to_owned(),
+    };
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return 0;
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    let held: Vec<&str> = body.lines().collect();
+    if held.is_empty() || held.len() > lines.len() {
+        return 0;
+    }
+    (0..=lines.len() - held.len())
+        .find(|&at| lines[at..at + held.len()] == held[..])
+        .unwrap_or(0)
 }
 
 /// An import's answer: each record, as read or as proposed, the files
