@@ -8,72 +8,6 @@ anywhere and whose flake gives boom and its plugin at one revision
 
 ## Requirements
 
-### Requirement: main's tree names no release
-
-Every file of the tree that carries boom's version SHALL give `0.0.0`: the workspace's version in `Cargo.toml`, the lock's entry for `boom`, and the Claude Code plugin's manifest. Every plugin manifest under `plugins/` SHALL be among them, and the marketplace SHALL name no version for a plugin, so each plugin's version is said once.
-
-#### Scenario: main's files
-
-- **WHEN** the versions check runs on main's tree
-- **THEN** it passes, each of the three files giving `0.0.0`
-
-#### Scenario: A file that gives another version
-
-- **WHEN** the plugin's manifest gives `0.1.0` while the workspace gives `0.0.0`
-- **THEN** the versions check fails naming the manifest, what it gives and the workspace's version
-
-#### Scenario: A version in the marketplace
-
-- **WHEN** the marketplace names a version for the plugin `boom`
-- **THEN** the versions check fails naming the marketplace
-
-### Requirement: One writer writes a release's version, all or none
-
-`set-version.sh <major.minor.patch>` SHALL write the version into every file that carries boom's version and change nothing else, and `set-version.sh --files` SHALL list those files. It SHALL refuse a version that is not `major.minor.patch`, and a file in which it finds no version, naming it, and on a refusal SHALL leave every file as it was.
-
-#### Scenario: A version written
-
-- **WHEN** `set-version.sh 98.76.54` runs on a copy of the tree
-- **THEN** each file `--files` lists gives `98.76.54`, and differs from the tree's only in the lines that give the version
-
-#### Scenario: Not a version
-
-- **WHEN** `set-version.sh 0.98` runs on a copy of the tree
-- **THEN** it exits non-zero saying `0.98` is not a version, and no file is changed and no scratch file is left
-
-#### Scenario: A file with no version
-
-- **WHEN** `set-version.sh 98.76.54` runs on a copy whose plugin manifest holds no `version`
-- **THEN** it exits non-zero naming the manifest, and no file is changed and no scratch file is left
-
-### Requirement: A landing with a new version is released
-
-Each push to main that is a sluice landing SHALL be released when git-cliff finds a version that no tag names. The landing has `Sluice-Tested` on its head. git-cliff reads the Conventional Commits after the newest `v*` tag by version. The first version is `v0.1.0`. Each run SHALL reckon its tag only after the run before it ends. A push that no landing made, or a landing with no new version, SHALL release nothing. A later landing SHALL release its commits.
-
-#### Scenario: Only a landing
-
-- **WHEN** `root:release` checks the release workflow
-- **THEN** the version job runs only where it reads the `Sluice-Tested` trailer of the head. It reckons the tag with `git-cliff --unreleased --bumped-version`, and it hands on no tag that exists
-
-#### Scenario: One run at a time
-
-- **WHEN** `root:release` checks the release workflow
-- **THEN** the workflow has the concurrency group `release` at its top level, with `cancel-in-progress: false`, and no job has a concurrency group of its own
-
-#### Scenario: Two landings close together
-
-- **WHEN** sluice lands two changes on main less than five minutes apart, and each has a new version
-- **THEN** the run of the second landing reckons its tag after the run of the first landing pushes its tag. The two runs push two different tags
-
-### Requirement: A release's tag names a release commit off main
-
-A release SHALL be the tag `v<x.y.z>` on a commit whose one parent is the landing released and whose only change is the files the writer lists, written with the release's version and committed by path as `chore(release): v<x.y.z>`. The tag SHALL be pushed alone and the GitHub release published verified against it; nothing SHALL be committed to main or pushed to a branch.
-
-#### Scenario: The release job
-
-- **WHEN** the release workflow is checked
-- **THEN** its release job runs the writer with the release's version, commits the files `--files` lists by path as `chore(release): <tag>`, tags that commit, pushes `refs/tags/<tag>` alone and publishes with `gh release create --verify-tag`, and the workflow pushes no branch
-
 ### Requirement: A build takes its version from its tree alone
 
 boom's version SHALL come from the tree it is built from and nothing else: no environment variable, argument or impure evaluation names it. A build of main says `0.0.0`, and a build of a release's tag says the release's version, by cargo and by boom's flake alike.
@@ -87,15 +21,6 @@ boom's version SHALL come from the tree it is built from and nothing else: no en
 
 - **WHEN** the release workflow is checked
 - **THEN** it holds no `--impure` and no `BOOM_VERSION`
-
-### Requirement: A release's binaries run with no Nix
-
-A release's binaries SHALL be built by cargo, `--locked`, with the Rust the tree pins, from the landing with the release's version written: x86_64 and aarch64 Linux static against musl, and aarch64 macOS. Each SHALL be run where it was built, on a runner holding no Nix, and SHALL say `boom <x.y.z>` before the tag is pushed.
-
-#### Scenario: The binaries job
-
-- **WHEN** the release workflow is checked
-- **THEN** its binaries job names only `-linux-musl` Linux targets, runs the writer before `cargo build --release --locked -p boom --target`, runs the built binary's `--version` against the tag, and installs no Nix and runs no `nix` command
 
 ### Requirement: The flake takes each git crate from the lock's revision
 

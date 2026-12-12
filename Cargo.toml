@@ -5,8 +5,10 @@
 resolver = "2"
 members = ["crates/boom", "crates/judge"]
 
+# No manifest names boom's version, and cargo records 0.0.0 in Cargo.lock
+# for a crate that names none: no one sets it, and nothing reads it as
+# boom's version (no-file-of-a-tree-carries-a-version).
 [workspace.package]
-version = "0.0.0"
 edition = "2021"
 # Each user takes boom under one of the two licenses, LICENSE-MIT or
 # LICENSE-APACHE (each-tool-is-licensed-mit-or-apache-2-0).
