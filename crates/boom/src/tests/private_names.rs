@@ -658,3 +658,141 @@ fn a_name_removed_answered_as_json() {
         })
     );
 }
+
+// How a name matches
+
+/// A generator of texts from a seed, the same each run.
+struct Seeded(u64);
+
+impl Seeded {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        usize::try_from(self.next() % n as u64).unwrap()
+    }
+
+    /// A few words that hold no word of the name.
+    fn words(&mut self) -> String {
+        const POOL: [&str; 12] = [
+            "amount",
+            "the",
+            "currency",
+            "names",
+            "a",
+            "store",
+            "counterexample",
+            "clientele",
+            "box",
+            "never",
+            "and",
+            "40.00",
+        ];
+        (0..self.below(5))
+            .map(|_| POOL[self.below(POOL.len())])
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// A text of the generated words `seeded` gives, on `lines` lines, with
+/// `form` written from the start of line `at`, between words.
+fn with_name(seeded: &mut Seeded, lines: usize, at: usize, form: &str) -> String {
+    let mut text = String::new();
+    for line in 1..=lines {
+        let before = seeded.words();
+        let after = seeded.words();
+        if line == at {
+            text.push_str(&format!("{before} {form} {after}\n"));
+        } else {
+            text.push_str(&format!("{before}\n"));
+        }
+    }
+    text
+}
+
+/// The places that the check finds in `text` as a body, while the list
+/// holds `Example Client`.
+fn found_in_body(text: &str) -> Vec<boom::private_names::Found> {
+    let texts = [boom::private_names::Text {
+        place: boom::private_names::Place::Body,
+        text: text.to_owned(),
+    }];
+    boom::private_names::find(&["example client"], &texts).unwrap()
+}
+
+/// Texts among generated words that hold `Example Client` in another case,
+/// with an accent, in the plural, split across two lines, or as a name of
+/// code joined by a change of case, a hyphen or an underscore, each at a
+/// generated line: the check names the line of the name's first word
+/// (a-rule-over-every-input-is-one-property-test).
+#[test]
+fn every_form_of_a_name() {
+    const FORMS: [&str; 11] = [
+        "Example Client",
+        "EXAMPLE CLIENT",
+        "example client",
+        "Example CLIENT",
+        "Exämple Cliént",
+        "Example Clients",
+        "Example\nClient",
+        "ExampleClient",
+        "example-client",
+        "example_client",
+        "EXAMPLE_CLIENT",
+    ];
+    let mut seeded = Seeded(0x0b00_9e17);
+    let mut failures = Vec::new();
+    for _ in 0..400 {
+        let form = FORMS[seeded.below(FORMS.len())];
+        let lines = 1 + seeded.below(30);
+        let at = 1 + seeded.below(lines);
+        let text = with_name(&mut seeded, lines, at, form);
+        let found = found_in_body(&text);
+        let expected = [boom::private_names::Found {
+            place: boom::private_names::Place::Body,
+            line: at,
+        }];
+        if found != expected {
+            failures.push(format!("{form:?} at line {at} of {text:?}: {found:?}"));
+        }
+        let lines_only = text.replace(form, "");
+        if !found_in_body(&lines_only).is_empty() {
+            failures.push(format!("the words alone of {text:?} name a place"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The list holds `Example Client`, and a body's line reads `a
+/// counterexample of clientele`: the check names no place, and the
+/// proposal counts.
+#[test]
+fn a_name_inside_a_longer_word() {
+    let place = Place::new();
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let text = support::DECISION.replace(
+        "This way.\n\n## Consequences",
+        "a counterexample of clientele\n\n## Consequences",
+    );
+    assert!(found_in_body(&text).is_empty());
+    let body = place.file("decision.md", &text);
+    let answer = place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        "The shop takes one way.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(answer["status"], "proposed", "{answer}");
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+}
