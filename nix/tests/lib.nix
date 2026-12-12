@@ -15,13 +15,25 @@
 let
   inherit ((import ../inputs.nix { inherit paths; })) inputs;
   flake = import ../../flake.nix;
-  outputs = flake.outputs (inputs // { inherit self; });
-  # The tree by its path, never copied: the checks write nothing.
-  self = outputs // {
-    outPath = toString ../..;
-    inherit inputs outputs;
-    _type = "flake";
-  };
+  # The flake as `self`, carrying `attrs` too, such as `rev` or `dirtyRev`,
+  # and its outputs called with the lock's inputs and that `self`.
+  selfAt =
+    attrs:
+    let
+      outputs = flake.outputs (inputs // { inherit self; });
+      # The tree by its path, never copied: the checks write nothing.
+      self =
+        outputs
+        // {
+          outPath = toString ../..;
+          inherit inputs outputs;
+          _type = "flake";
+        }
+        // attrs;
+    in
+    self;
+  self = selfAt { };
+  inherit (self) outputs;
 
   # A minimal nix-darwin system of aarch64-darwin, and the modules
   # `modules`.
@@ -87,6 +99,9 @@ in
     "boom-claude-plugin"
     "boom-judge-wasm"
   ];
+
+  # The flake's outputs called with a `self` that also carries `attrs`.
+  outputsAt = attrs: (selfAt attrs).outputs;
 
   # A failure where `holds` is false, as a list of what fails.
   expect = holds: what: if holds then [ ] else [ what ];

@@ -23,6 +23,7 @@ stdenvNoCC.mkDerivation {
     chmod -R u+w "$out"
     runHook postInstall
   '';
+  passthru = { inherit (boom) revision; };
   meta = {
     description = "boom's Claude Code plugin: every session in a declared repository starts with its claims";
     homepage = "https://github.com/boomdrivedev/boom";

@@ -67,11 +67,15 @@
         );
       rustVersion = (builtins.fromTOML (builtins.readFile ./.prototools)).rust;
       inherit ((builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package) version;
+      # The commit the flake is evaluated at, the dirty revision of a tree
+      # with changes, or `unknown` for a tree that git does not hold, as
+      # timber's flake computes its own.
+      revision = self.rev or self.dirtyRev or "unknown";
       packages = forAll (
         pkgs:
         let
           boom = pkgs.callPackage ./nix/packages/boom.nix {
-            inherit version;
+            inherit version revision;
             rust = pkgs.rust-bin.stable.${rustVersion}.minimal;
             src = self;
             lockFile = ./Cargo.lock;
@@ -86,6 +90,7 @@
           };
           boom-judge-wasm = pkgs.callPackage ./nix/packages/boom-judge-wasm.nix {
             inherit version;
+            inherit (boom) revision;
             rust = pkgs.rust-bin.stable.${rustVersion}.minimal.override {
               targets = [ "wasm32-unknown-unknown" ];
             };

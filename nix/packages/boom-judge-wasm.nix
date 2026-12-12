@@ -19,6 +19,7 @@
   src,
   lockFile,
   version,
+  revision,
 }:
 let
   platform = makeRustPlatform {
@@ -66,6 +67,8 @@ stdenv.mkDerivation {
   passthru.wasmBindgen = wasm-bindgen-cli_0_2_127;
   # The binaryen that it builds with, whose version nix:test reads.
   passthru.wasmOpt = binaryen;
+  # The boom package's revision.
+  passthru.revision = revision;
   meta = {
     description = "boom's judge as a WebAssembly module, with its bindings for a JavaScript host";
     homepage = "https://github.com/boomdrivedev/boom";

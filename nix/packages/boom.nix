@@ -13,6 +13,7 @@
   src,
   lockFile,
   version,
+  revision,
 }:
 let
   platform = makeRustPlatform {
@@ -51,6 +52,9 @@ platform.buildRustPackage {
   ];
   # The tests run in the devenv shell, through moon, in the gate.
   doCheck = false;
+  # The flake's revision, which the binary's build reads.
+  env.BOOM_REVISION = revision;
+  passthru = { inherit revision; };
   meta = {
     description = "A ledger of what a project has claimed about itself";
     homepage = "https://github.com/boomdrivedev/boom";
