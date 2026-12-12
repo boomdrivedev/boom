@@ -840,3 +840,439 @@ fn a_figures_text() {
     );
     assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
 }
+
+// Boom refuses a version that holds a name of the list
+
+/// The words of the refusal of a version whose `places` hold a name of the
+/// list, as boom says them on its standard error.
+fn refused_words(places: &[&str]) -> String {
+    let places: Vec<String> = places
+        .iter()
+        .map(|place| format!("{place} holds a name from the drive's private list"))
+        .collect();
+    format!(
+        "boom: refused: {}: a public design names no client, machine or private person (public-design-names-no-client)\n",
+        places.join("; ")
+    )
+}
+
+/// [`support::DECISION`] with each line of `lines`, `(number, words)`,
+/// written in its place: a decision's body of sixteen lines.
+fn decision_with(lines: &[(usize, &str)]) -> String {
+    let mut written: Vec<String> = support::DECISION.lines().map(str::to_owned).collect();
+    assert_eq!(written.len(), 16);
+    for (number, words) in lines {
+        written[number - 1] = (*words).to_owned();
+    }
+    written.join("\n") + "\n"
+}
+
+/// A store of ada, an owner, whose list holds `Example Client`: ada's key.
+fn listed_client(place: &Place) -> String {
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    ada
+}
+
+/// The arguments of an agent's proposal of the decision `one-way` with the
+/// statement `statement` and the body in `body`.
+fn decision_args<'a>(statement: &'a str, body: &'a str) -> Vec<&'a str> {
+    vec![
+        "propose",
+        "decision",
+        "one-way",
+        statement,
+        "--body",
+        body,
+        "--provenance",
+        "run-1",
+    ]
+}
+
+#[test]
+fn a_body_that_names_a_client() {
+    let place = Place::new();
+    listed_client(&place);
+    let body = place.file(
+        "decision.md",
+        &decision_with(&[(12, "We built this for Example Client.")]),
+    );
+    let outcome = place.refused(
+        &decision_args("The shop takes one way.", &body),
+        "line 12 of the body holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["line 12 of the body"]));
+}
+
+#[test]
+fn a_persons_proposal() {
+    let place = Place::new();
+    let ada = listed_client(&place);
+    let signed = place.keys.signatures();
+    let outcome = place.refused(
+        &[
+            "propose",
+            "invariant",
+            "money-has-currency",
+            "Every amount that example client pays names its currency.",
+            "--key",
+            &ada,
+        ],
+        "the statement holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["the statement"]));
+    assert_eq!(place.keys.signatures(), signed, "the key signed");
+    assert_eq!(place.keys.told(), "", "the key was asked to sign");
+}
+
+/// An accepted decision whose body names `Example Client` on line 4 is the
+/// claim to keep of a supersession: once ada lists the name, boom
+/// supersede, which copies its body, is refused at line 4 of the body.
+#[test]
+fn a_supersession_that_copies_the_body() {
+    let place = Place::new();
+    let ada = place.made();
+    let body = place.file(
+        "decision.md",
+        &decision_with(&[(4, "We built this for Example Client.")]),
+    );
+    let keep = place.json(&[
+        "propose",
+        "decision",
+        "one-way",
+        "The shop takes one way.",
+        "--body",
+        &body,
+        "--system",
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.accepted("one-way", &keep, &ada);
+    let other = place.decision_body();
+    let duplicate = place.json(&[
+        "propose",
+        "decision",
+        "a-single-way",
+        "The shop takes a single way.",
+        "--body",
+        &other,
+        "--system",
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.accepted("a-single-way", &duplicate, &ada);
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let outcome = place.refused(
+        &[
+            "supersede",
+            "a-single-way",
+            "one-way",
+            "--provenance",
+            "run-2",
+        ],
+        "line 4 of the body holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["line 4 of the body"]));
+}
+
+// The texts of a version that boom reads
+
+#[test]
+fn the_name_of_a_claim() {
+    let place = Place::new();
+    listed_client(&place);
+    let outcome = place.refused(
+        &[
+            "propose",
+            "invariant",
+            "example-client-pays-in-cents",
+            "Every amount is in cents.",
+            "--provenance",
+            "run-1",
+        ],
+        "the claim's name holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["the claim's name"]));
+}
+
+/// One case for each text of a version that holds `Example Client` while
+/// the list holds it, one for each place of `texts_of`: each is refused
+/// naming its place, and appends nothing, its words compared whole
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_text_of_a_version() {
+    let place = Place::new();
+    let ada = place.made();
+    let old = place.json(&[
+        "propose",
+        "invariant",
+        "amounts-in-cents",
+        "Every amount is in cents.",
+        "--system",
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.accepted("amounts-in-cents", &old, &ada);
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let body = place.file("body.md", "# Cents\n\nExample Client pays in cents.\n");
+    let folder = place.dir.path().join("figure");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("flow.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\">\n<title>The flow of Example Client</title>\n</svg>\n",
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("narrative.md"),
+        "# The flow\n\n![The flow](flow.svg)\n",
+    )
+    .unwrap();
+    let narrative = support::path_arg(&folder.join("narrative.md"));
+    let note = "0123456789ab=Example Client pays in cents now.".to_owned();
+    let cases: Vec<(&str, Vec<&str>, &str)> = vec![
+        (
+            "the claim's name",
+            vec![
+                "propose",
+                "invariant",
+                "example-client-cents",
+                "Every amount is in cents.",
+                "--provenance",
+                "run-1",
+            ],
+            "the claim's name",
+        ),
+        (
+            "the statement",
+            vec![
+                "propose",
+                "invariant",
+                "cents",
+                "Example Client pays in cents.",
+                "--provenance",
+                "run-1",
+            ],
+            "the statement",
+        ),
+        (
+            "the body",
+            vec![
+                "propose",
+                "invariant",
+                "cents",
+                "Every amount is in cents.",
+                "--body",
+                &body,
+                "--provenance",
+                "run-1",
+            ],
+            "line 3 of the body",
+        ),
+        (
+            "the text of an SVG image",
+            vec![
+                "propose",
+                "narrative",
+                "the-flow",
+                "The flow",
+                "--body",
+                &narrative,
+                "--provenance",
+                "run-1",
+            ],
+            "line 2 of the image flow.svg",
+        ),
+        (
+            "the provenance",
+            vec![
+                "propose",
+                "invariant",
+                "cents",
+                "Every amount is in cents.",
+                "--provenance",
+                "a run for Example Client",
+            ],
+            "the provenance",
+        ),
+        (
+            "a term's old words",
+            vec![
+                "propose",
+                "term",
+                "payer",
+                "The person who pays.",
+                "--replaces",
+                "example client",
+                "--system",
+                "--provenance",
+                "run-1",
+            ],
+            "the old words",
+        ),
+        (
+            "a context's paths",
+            vec![
+                "propose",
+                "context",
+                "billing",
+                "The billing of the shop.",
+                "--path",
+                "shop:example_client/**",
+                "--provenance",
+                "run-1",
+            ],
+            "the paths",
+        ),
+        (
+            "an origin as written",
+            vec![
+                "propose",
+                "invariant",
+                "cents",
+                "Every amount is in cents.",
+                "--origin",
+                "git:shop@0123456789abcdef0123456789abcdef01234567:docs/ExampleClient.md",
+                "--provenance",
+                "run-1",
+            ],
+            "origin 1",
+        ),
+        (
+            "the words of an answer",
+            vec![
+                "propose",
+                "invariant",
+                "cents",
+                "Every amount is in cents.",
+                "--answers",
+                &note,
+                "--provenance",
+                "run-1",
+            ],
+            "the answer to note 0123456789ab",
+        ),
+        (
+            "the reason of a supersession",
+            vec![
+                "supersede",
+                "amounts-in-cents",
+                "cents",
+                "Every amount is in cents.",
+                "--reason",
+                "Example Client asked for it",
+                "--provenance",
+                "run-1",
+            ],
+            "the reason",
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (what, args, place_words) in cases {
+        let before = place.log();
+        let outcome = place.run(&args);
+        let says = refused_words(&[place_words]);
+        if outcome.code != 2 || outcome.stderr != says {
+            failures.push(format!(
+                "{what}: exits {} saying {:?}, not 2 saying {says:?}",
+                outcome.code, outcome.stderr
+            ));
+        }
+        if place.log() != before {
+            failures.push(format!("{what}: appended"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// The refusal names each place and never the name
+
+#[test]
+fn several_places() {
+    let place = Place::new();
+    listed_client(&place);
+    let body = place.file(
+        "decision.md",
+        &decision_with(&[
+            (3, "The shop of Example Client needs one way."),
+            (9, "3. The way that example clients asked for."),
+        ]),
+    );
+    let outcome = place.refused(
+        &decision_args("Example Client takes one way.", &body),
+        "the statement holds a name",
+    );
+    assert_eq!(
+        outcome.stderr,
+        refused_words(&["the statement", "line 3 of the body", "line 9 of the body"])
+    );
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+}
+
+#[test]
+fn a_marker_allows_no_name() {
+    let place = Place::new();
+    listed_client(&place);
+    let body = place.file(
+        "decision.md",
+        &decision_with(&[(2, "boom: allow Example Client")]),
+    );
+    let outcome = place.refused(
+        &decision_args("The shop takes one way.", &body),
+        "line 2 of the body holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["line 2 of the body"]));
+}
+
+// The list binds only a version written after it
+
+/// An agent proposes a decision whose body names `Example Client` on line
+/// 12, then ada lists the name: gives ada's key, bo's key, the body and
+/// the version.
+fn proposed_before_listed(place: &Place) -> (String, String, String, String) {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let body = place.file(
+        "decision.md",
+        &decision_with(&[(12, "We built this for Example Client.")]),
+    );
+    let version = place.json(&decision_args("The shop takes one way.", &body))["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    (ada, bo, body, version)
+}
+
+#[test]
+fn a_version_proposed_before_its_name_was_listed() {
+    let place = Place::new();
+    let (_, bo, _, version) = proposed_before_listed(&place);
+    place.accepted("one-way", &version, &bo);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "accepted");
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(place.status("one-way", &version), "accepted");
+}
+
+#[test]
+fn a_new_version_that_keeps_the_name() {
+    let place = Place::new();
+    let (_, bo, body, version) = proposed_before_listed(&place);
+    place.accepted("one-way", &version, &bo);
+    let mut args = decision_args("The shop takes one way, and keeps it.", &body);
+    args.extend(["--amends", &version]);
+    let outcome = place.refused(
+        &args,
+        "line 12 of the body holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["line 12 of the body"]));
+}
