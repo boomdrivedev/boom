@@ -150,7 +150,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 5. boom releases nothing itself
 
-- [ ] 5.1 `.github/workflows/release.yml`, `set-version.sh`,
+- [x] 5.1 `.github/workflows/release.yml`, `set-version.sh`,
   `check-versions.sh` and `check-release.sh` are removed with `git rm`,
   and `moon.yml` loses the tasks `versions` and `release` and their
   comments (design decision 6; `versioning`'s "The tree makes no version
