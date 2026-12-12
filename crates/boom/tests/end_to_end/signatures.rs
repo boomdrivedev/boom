@@ -40,7 +40,7 @@ fn the_passphrase_program_of_the_settings_reaches_ssh_keygen() {
         path: ada.clone(),
         askpass: Some(askpass),
     };
-    match keygen.signer(&key).unwrap().sign(ENTRY) {
+    match boom::sign::sign(&*keygen.signer(&key).unwrap(), ENTRY) {
         Err(Failure::NotRun(why)) => {
             assert!(why.starts_with("the key's program did not sign"), "{why}")
         }
@@ -67,7 +67,7 @@ fn a_passkeys_signature_verifies_by_ssh_keygen() {
     let dir = tempfile::tempdir().unwrap();
     let keys = SoftKeys::new(dir.path());
     let bo = keys.passkey("bo", 2);
-    let signature = keys.signer(&Key::at(&bo)).unwrap().sign(ENTRY).unwrap();
+    let signature = boom::sign::sign(&*keys.signer(&Key::at(&bo)).unwrap(), ENTRY).unwrap();
     let public = keys.public_key(&bo);
     assert_eq!(boom::sign::form(&signature), boom::sign::Form::Passkey);
     assert_eq!(boom::sign::verify(&public, ENTRY, &signature), Ok(()));

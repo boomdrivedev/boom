@@ -50,7 +50,7 @@ use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
 use crate::judge::{self, Claim, Proof, State, Verdict, Version};
 use crate::ledger::{self, Logged};
-use crate::sign::Signer;
+use crate::sign::{self, Signer};
 use crate::Failure;
 
 /// The store's name: a drive's boom store is `boom_<drive>`.
@@ -920,11 +920,11 @@ impl Store {
     /// A command that holds the store alone holds it on.
     pub fn sign(&mut self, signer: &dyn Signer, message: &[u8]) -> Result<String, Failure> {
         match &self.access {
-            Access::Alone(_) => return signer.sign(message),
+            Access::Alone(_) => return sign::sign(signer, message),
             Access::Host(hosted) => hosted.let_go(),
             Access::Holder(holder) => holder.hosted.let_go(),
         }
-        let signature = signer.sign(message)?;
+        let signature = sign::sign(signer, message)?;
         self.access = held(&self.location, true)?;
         Ok(signature)
     }

@@ -2134,7 +2134,7 @@ fn init(
     {
         return Err(Failure::Refused(why));
     }
-    let signature = signer.sign(signed.as_bytes())?;
+    let signature = sign::sign(&*signer, signed.as_bytes())?;
     if let Verdict::Refused(why) = judge::judge(&empty, &entry, &signed, Proof::Signed(&signature))
     {
         return Err(Failure::Refused(why));

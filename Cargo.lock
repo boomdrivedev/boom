@@ -230,6 +230,7 @@ dependencies = [
  "weir-bounded",
  "weir-resident",
  "weir-schema",
+ "weir-sign",
  "yaml-rust2",
 ]
 
@@ -254,6 +255,7 @@ dependencies = [
  "ssh-key",
  "wasm-bindgen",
  "weir-instance",
+ "weir-sign",
 ]
 
 [[package]]
@@ -3492,7 +3494,7 @@ dependencies = [
 [[package]]
 name = "weir-attach"
 version = "0.0.0"
-source = "git+https://github.com/boomdrivedev/weir?rev=7660469906bc7b549767a5588cadc6bc7f32cb34#7660469906bc7b549767a5588cadc6bc7f32cb34"
+source = "git+https://github.com/boomdrivedev/weir?rev=966eb7f14525c12def9af3320b90912ef1aa7659#966eb7f14525c12def9af3320b90912ef1aa7659"
 dependencies = [
  "backon",
  "base64 0.22.1",
@@ -3517,7 +3519,7 @@ dependencies = [
 [[package]]
 name = "weir-bounded"
 version = "0.0.0"
-source = "git+https://github.com/boomdrivedev/weir?rev=7660469906bc7b549767a5588cadc6bc7f32cb34#7660469906bc7b549767a5588cadc6bc7f32cb34"
+source = "git+https://github.com/boomdrivedev/weir?rev=966eb7f14525c12def9af3320b90912ef1aa7659#966eb7f14525c12def9af3320b90912ef1aa7659"
 dependencies = [
  "libc",
  "tempfile",
@@ -3527,7 +3529,7 @@ dependencies = [
 [[package]]
 name = "weir-instance"
 version = "0.0.0"
-source = "git+https://github.com/boomdrivedev/weir?rev=7660469906bc7b549767a5588cadc6bc7f32cb34#7660469906bc7b549767a5588cadc6bc7f32cb34"
+source = "git+https://github.com/boomdrivedev/weir?rev=966eb7f14525c12def9af3320b90912ef1aa7659#966eb7f14525c12def9af3320b90912ef1aa7659"
 dependencies = [
  "jsonschema 0.60.2",
  "serde_json",
@@ -3536,7 +3538,7 @@ dependencies = [
 [[package]]
 name = "weir-resident"
 version = "0.0.0"
-source = "git+https://github.com/boomdrivedev/weir?rev=7660469906bc7b549767a5588cadc6bc7f32cb34#7660469906bc7b549767a5588cadc6bc7f32cb34"
+source = "git+https://github.com/boomdrivedev/weir?rev=966eb7f14525c12def9af3320b90912ef1aa7659#966eb7f14525c12def9af3320b90912ef1aa7659"
 dependencies = [
  "futures",
  "getrandom 0.3.4",
@@ -3564,7 +3566,7 @@ dependencies = [
 [[package]]
 name = "weir-schema"
 version = "0.0.0"
-source = "git+https://github.com/boomdrivedev/weir?rev=7660469906bc7b549767a5588cadc6bc7f32cb34#7660469906bc7b549767a5588cadc6bc7f32cb34"
+source = "git+https://github.com/boomdrivedev/weir?rev=966eb7f14525c12def9af3320b90912ef1aa7659#966eb7f14525c12def9af3320b90912ef1aa7659"
 dependencies = [
  "jsonschema 0.60.2",
  "prettyplease",
@@ -3575,6 +3577,14 @@ dependencies = [
  "syn 3.0.10",
  "tempfile",
  "typify",
+]
+
+[[package]]
+name = "weir-sign"
+version = "0.0.0"
+source = "git+https://github.com/boomdrivedev/weir?rev=966eb7f14525c12def9af3320b90912ef1aa7659#966eb7f14525c12def9af3320b90912ef1aa7659"
+dependencies = [
+ "ssh-key",
 ]
 
 [[package]]

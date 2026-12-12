@@ -886,9 +886,9 @@ impl boom::sign::Signer for SlowSigner<'_> {
         self.signer.public_key()
     }
 
-    fn sign(&self, message: &[u8]) -> Result<String, boom::Failure> {
+    fn sign(&self, namespace: &str, message: &[u8]) -> Result<String, boom::sign::SignError> {
         (self.touch)();
-        self.signer.sign(message)
+        self.signer.sign(namespace, message)
     }
 
     fn tell(&self, words: &str) {
