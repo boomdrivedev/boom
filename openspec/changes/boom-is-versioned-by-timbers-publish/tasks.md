@@ -206,7 +206,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 7. The words of the tree
 
-- [ ] 7.1 The README's Install section says, in its first paragraph,
+- [x] 7.1 The README's Install section says, in its first paragraph,
   that a version of boom is the name that git-cliff gives a landing of
   main in timber's publish, which tags the landed commit; that no file
   of the tree carries a version; and that `boom --version` names the
