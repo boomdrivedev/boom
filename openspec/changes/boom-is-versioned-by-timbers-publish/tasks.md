@@ -103,7 +103,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   of another version ends boom host while the key signs". True when
   `devenv shell -- moon run boom:test-files -- --lib tests::host::`
   passes.
-- [ ] 3.3 The tests in `crates/boom/src/tests/store.rs` hold
+- [x] 3.3 The tests in `crates/boom/src/tests/store.rs` hold
   `boom-host`'s "A holder of another version", with a holder answering
   `0.0.0-another`, and "A holder of another revision", with a holder
   answering the command's version and another revision: each read asks

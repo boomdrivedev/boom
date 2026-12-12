@@ -615,16 +615,24 @@ fn a_holders_socket_goes_with_the_store() {
 }
 
 /// A process of another boom on `reads.sock` at `socket`: it answers a
-/// `hello` with another version, and keeps each ask of each connection,
-/// in order, until `ended`.
-fn another_version_on(
+/// `hello` as a boom of `version` and `revision` does, and keeps each ask
+/// of each connection, in order, until `ended`.
+fn another_boom_on(
     socket: &std::path::Path,
     ended: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    version: &str,
+    revision: &str,
 ) -> std::thread::JoinHandle<Vec<Vec<String>>> {
     use std::io::{BufRead, BufReader, Write};
     use std::sync::atomic::Ordering;
     let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
     listener.set_nonblocking(true).unwrap();
+    let hello = serde_json::json!({
+        "answer": "hello",
+        "version": version,
+        "revision": revision,
+        "build": "rustc 1.0.0 (0000000 2015-05-15) for another boom",
+    });
     std::thread::spawn(move || {
         let mut connections = Vec::new();
         while !ended.load(Ordering::SeqCst) {
@@ -633,6 +641,7 @@ fn another_version_on(
                 continue;
             };
             stream.set_nonblocking(false).unwrap();
+            let hello = hello.clone();
             connections.push(std::thread::spawn(move || {
                 let mut writer = stream.try_clone().unwrap();
                 let mut asks = Vec::new();
@@ -641,9 +650,7 @@ fn another_version_on(
                     let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
                     asks.push(ask["ask"].as_str().unwrap_or_default().to_owned());
                     let answer = match ask["ask"].as_str() {
-                        Some("hello") => {
-                            serde_json::json!({"answer": "hello", "version": "0.0.0-another"})
-                        }
+                        Some("hello") => hello.clone(),
                         _ => serde_json::json!({"answer": "refused", "reason": "another"}),
                     };
                     if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
@@ -660,19 +667,23 @@ fn another_version_on(
     })
 }
 
-/// The process that holds the store answers `hello` on `reads.sock` with
-/// another version: a read asks it nothing more, never asks it to end,
-/// waits for the store, and answers once the store is free.
-#[test]
-fn a_read_waits_for_a_holder_of_another_version() {
+/// A read while a process of another boom holds the store, which answers
+/// `hello` on `reads.sock` as a boom of `version` and `revision` does: it
+/// asks that process nothing more, never asks it to end, waits for the
+/// store, and answers once the store is free.
+fn a_read_waits_for_a_holder_of(place: &Place, version: &str, revision: &str) {
     use std::sync::atomic::{AtomicBool, Ordering};
-    let place = Place::new();
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
     let location = place.location();
     let held = place.held_raw();
     let ended = std::sync::Arc::new(AtomicBool::new(false));
-    let other = another_version_on(&place.store_folder().join(boom::host::READS), ended.clone());
+    let other = another_boom_on(
+        &place.store_folder().join(boom::host::READS),
+        ended.clone(),
+        version,
+        revision,
+    );
     let store_arg = place.store_arg();
     let env = place.env.clone();
     let dir = place.dir.path().join("keys");
@@ -708,6 +719,24 @@ fn a_read_waits_for_a_holder_of_another_version() {
     let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
     assert_eq!(shown["claim"], "money-has-currency", "{shown}");
     assert_eq!(asked, [["hello"]]);
+}
+
+/// A holder of another version: the read waits for the store.
+#[test]
+fn a_read_waits_for_a_holder_of_another_version() {
+    a_read_waits_for_a_holder_of(&Place::new(), "0.0.0-another", boom::version::REVISION);
+}
+
+/// A holder of the command's version and another revision: the read
+/// waits for the store.
+#[test]
+fn a_read_waits_for_a_holder_of_another_revision() {
+    let mut place = Place::new();
+    place.env.identity = boom::host::Identity {
+        version: boom::version::Version::parse("0.44.0"),
+        ..boom::host::Identity::own()
+    };
+    a_read_waits_for_a_holder_of(&place, "0.44.0", "0123456789abcdef0123456789abcdef01234567");
 }
 
 /// A command that opened the store to read through its holder, and then
