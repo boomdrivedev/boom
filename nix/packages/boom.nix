@@ -1,10 +1,10 @@
 # boom's binary, built by cargo from the flake's own tree with the Rust
 # .prototools pins
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
-# Its version is the one the flake reads from Cargo.toml's
-# [workspace.package] and nothing else, so a build of a release's tag says
-# the release's version and a build of main says 0.0.0
-# (a-build-takes-its-version-from-its-tree; main-names-version-0-0-0).
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision).
+# It carries the flake's revision and no version, and its build takes
+# nothing from outside its tree but that revision, as BOOM_REVISION
+# (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree;
+# no-file-of-a-tree-carries-a-version).
 {
   lib,
   stdenv,
@@ -12,7 +12,6 @@
   rust,
   src,
   lockFile,
-  version,
   revision,
 }:
 let
@@ -22,8 +21,8 @@ let
   };
 in
 platform.buildRustPackage {
-  pname = "boom";
-  inherit version src;
+  name = "boom";
+  inherit src;
   # Each git package of Cargo.lock at the revision the lock names, by the
   # hash git-crates.nix holds beside that revision, which boom-judge-wasm
   # builds from too (a-tools-flake-takes-each-git-dependency-from-its-lock).

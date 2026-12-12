@@ -1,7 +1,9 @@
 # What every case reads: flake.nix imported as an attribute set, and its
 # outputs called with the lock's inputs and `self` as this tree, as
-# flake-compat calls them
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version);
+# flake-compat calls them, or as a tree that also carries a revision, whose
+# packages carry it and no version
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision;
+# a-build-names-its-revision-and-takes-nothing-from-outside-its-tree);
 # and Cargo.lock's git crates, the trees of their sources where the devenv
 # shell fetched them, and sluice's check of their hashes against those
 # trees (a-tools-flake-takes-each-git-dependency-from-its-lock).
