@@ -228,7 +228,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   drops "versions" and "release workflow" (design decision 8). True when
   `git grep -nE 'set-version|release commit|release workflow|0\.0\.0|release\.yml|a-release-tags-a-release-commit-off-main' -- CLAUDE.md`
   prints nothing.
-- [ ] 7.3 The site's roadmap shows `boom --version` printing `boom
+- [x] 7.3 The site's roadmap shows `boom --version` printing `boom
   revision <revision>, built by <compiler> for <target>`, and says that
   boom's binary names its revision (design decision 8). True when
   `git grep -n 'boom 0.0.0' -- site` prints nothing and
