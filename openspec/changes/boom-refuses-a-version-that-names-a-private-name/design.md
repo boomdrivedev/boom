@@ -255,15 +255,21 @@ A new module, `crates/boom/src/private_names.rs`, gives:
 
 - `Text { place: Place, text: String }`, where `Place` is one of
   `Name`, `Statement`, `Body`, `Image(address)`, `Provenance`,
-  `OldWords`, `Paths`, `Origin`, `Answer(note)` and `Reason`;
+  `OldWords`, `Paths`, `Origin(n)`, `Answer(note)`, `Reason`, and, for
+  an imported record, `Deciders` and `Section`;
 - `texts_of(...)`, the texts of a version in that order: the claim's
   name, its statement, its body, the text of each SVG image that it
   names, its provenance, a term's old words, a context's paths, each
   origin as written, the words of each answer, and the reason of a
   supersession;
+- `imported_texts(imported)`, an imported record's decision-makers and
+  a rule's section, which its version holds beside the texts above;
 - `find(list, texts) -> Vec<Found>`, each place and line that holds a
-  name of the list;
-- `refusal(found, file) -> Failure`, the words of decision 8.
+  name of the list. An image whose address holds a name is left out:
+  the line of the body that names the image holds the name, and naming
+  the image by its address would give it;
+- `refusal(found) -> Failure`, the words of decision 8, each place with
+  the record's file of an import where it has one.
 
 `cli::propose` gathers the texts once it has read the body and the
 images, the kept body that `boom supersede` copies among them, and
@@ -271,8 +277,11 @@ runs the check inside the build of `write_told`, against the list of
 the state that the write read, before the judge and before any key
 signs. `images_beside` gives each SVG image that the body names, read
 from beside the body or from the store, with the address as the body
-writes it. `cli::import_records` runs the check on each record before
-it judges the first, and refuses the import whole, `--dry-run` too.
+writes it. `cli::import_records` runs the check on each record's texts, its
+claim's name, its statement, its body, the import's provenance and
+`imported_texts`, before it judges the first, and refuses the import
+whole, `--dry-run` too, which reads the list of the drive's store where
+one is made.
 
 The judge holds no rule of the list. It counts a version whatever names
 it holds, so a name that the list takes changes no entry before it,
@@ -296,14 +305,17 @@ one time, joined by `; `:
 - `line <n> of the body`;
 - `line <n> of the image <address>`;
 - `the claim's name`, `the statement`, `the provenance`, `the old
-  words`, `the paths`, `origin <n>`, `the answer to note <note>` or
-  `the reason`;
+  words`, `the paths`, `origin <n>`, `the answer to note <note>`, `the
+  reason`, `the deciders` or `the section`;
 
 each followed by `holds a name from the drive's private list`, and the
 whole ended by `: a public design names no client, machine or private
 person (public-design-names-no-client)`. An import's refusal starts
-each place with its record's file: `0003-billing.md: line 5 of the
-body`.
+each place with its record's file, and names a line of a record's body
+as its file numbers it, so a person finds it there:
+`0003-billing.md: line 5 of the body`. Where the file's name holds a
+name of the list, the place starts with `record <n>`, the record's place
+among the import's records, from 1.
 
 ### 9. How a name matches
 

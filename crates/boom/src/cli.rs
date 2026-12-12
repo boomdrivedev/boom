@@ -6784,6 +6784,20 @@ fn import(
         import::read_drafts(drafts)?.apply(&mut read)?;
     }
     if options.dry_run {
+        // A dry run holds the records to the list of the drive's store
+        // too, where one is made, and reads nothing else of it.
+        let listed: Vec<String> = if path.made() {
+            Store::open(path)?
+                .state_for(&Scope::default())?
+                .private_list()
+                .into_iter()
+                .map(str::to_owned)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let list: Vec<&str> = listed.iter().map(String::as_str).collect();
+        check_records(&list, form, target, &read.records, provenance.as_deref())?;
         return Ok(import_answer(&repository, &read, None));
     }
     let needing: Vec<String> = read
@@ -6811,6 +6825,16 @@ fn import(
         ..Scope::default()
     };
     let mut judged = store.state_for(&scope)?;
+    // Each record's texts are held to the drive's private list before the
+    // first is judged, and one that holds a name refuses the import whole
+    // (boom-refuses-a-version-that-names-a-private-name).
+    check_records(
+        &judged.private_list(),
+        form,
+        target,
+        &read.records,
+        Some(&provenance),
+    )?;
     let mut entries = Vec::new();
     for record in &read.records {
         let entry = Entry {
@@ -6862,6 +6886,80 @@ fn import(
         store.append_all(&appends)?.1
     };
     Ok(import_answer(&repository, &read, Some(&state)))
+}
+
+/// Refuses an import of `records`, read from `target` in the form `form`,
+/// where a record's texts hold a name of `list`: its claim's name, its
+/// statement, its body, the import's provenance, its decision-makers and
+/// a rule's section. The refusal names each place after its record's
+/// file, or `record <n>` where the file's name holds a name of the list,
+/// and the line of a body as its file numbers it; it never gives the name
+/// (boom-refuses-a-version-that-names-a-private-name).
+fn check_records(
+    list: &[&str],
+    form: Form,
+    target: &Path,
+    records: &[Record],
+    provenance: Option<&str>,
+) -> Result<(), Failure> {
+    if list.is_empty() {
+        return Ok(());
+    }
+    let mut found: Vec<(String, crate::private_names::Found)> = Vec::new();
+    for (at, record) in records.iter().enumerate() {
+        let mut texts = crate::private_names::texts_of(&crate::private_names::Version {
+            name: record.name.as_deref().unwrap_or_default(),
+            statement: &record.statement,
+            body: record.body.as_deref(),
+            provenance,
+            ..crate::private_names::Version::default()
+        });
+        texts.extend(crate::private_names::imported_texts(&record.imported));
+        let file = if crate::private_names::holds_a_name(list, &record.imported.from)? {
+            format!("record {}", at + 1)
+        } else {
+            record.imported.from.clone()
+        };
+        let before = record.body.as_deref().map_or(0, |body| {
+            lines_before(form, target, &record.imported.from, body)
+        });
+        for mut place in crate::private_names::find(list, &texts)? {
+            if place.place == crate::private_names::Place::Body {
+                place.line += before;
+            }
+            found.push((file.clone(), place));
+        }
+    }
+    if found.is_empty() {
+        return Ok(());
+    }
+    let found: Vec<(Option<&str>, crate::private_names::Found)> = found
+        .iter()
+        .map(|(file, place)| (Some(file.as_str()), place.clone()))
+        .collect();
+    Err(crate::private_names::refusal(&found))
+}
+
+/// The lines of the file of a record before its body `body`, so a line of
+/// the body is named as its file numbers it: the file `from` of the
+/// folder `target` of an ADR import, or the page `target` of a rules
+/// import; 0 where the file does not hold the body's lines as they are.
+fn lines_before(form: Form, target: &Path, from: &str, body: &str) -> usize {
+    let file = match form {
+        Form::Madr => target.join(from),
+        Form::Rules => target.to_owned(),
+    };
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return 0;
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    let held: Vec<&str> = body.lines().collect();
+    if held.is_empty() || held.len() > lines.len() {
+        return 0;
+    }
+    (0..=lines.len() - held.len())
+        .find(|&at| lines[at..at + held.len()] == held[..])
+        .unwrap_or(0)
 }
 
 /// An import's answer: each record, as read or as proposed, the files

@@ -1276,3 +1276,38 @@ fn a_new_version_that_keeps_the_name() {
     );
     assert_eq!(outcome.stderr, refused_words(&["line 12 of the body"]));
 }
+
+/// The list holds `Example Client`, and an agent imports a folder of two
+/// records whose `0003-billing.md` names it on line 5: boom refuses the
+/// import whole, naming the record's file and the line as the file
+/// numbers it, and appends nothing; a dry run is refused the same.
+#[test]
+fn an_import_of_a_record_that_names_a_client() {
+    let place = Place::new();
+    listed_client(&place);
+    let dir = place.folder(
+        "adr",
+        &[
+            (
+                "0001-one-database.md",
+                "# One database\n\nThe shop keeps one database.\n",
+            ),
+            (
+                "0003-billing.md",
+                "# Billing is in cents\n\n## Context\n\nWe built billing for Example Client.\n\n## Decision\n\nEvery amount is an integer of cents.\n",
+            ),
+        ],
+    );
+    let says = refused_words(&["0003-billing.md: line 5 of the body"]);
+    for extra in [vec!["--provenance", "run-1"], vec!["--dry-run"]] {
+        let mut args = vec!["import", "adr", dir.as_str(), "--repository", "shop"];
+        args.extend(extra);
+        let outcome = place.refused(
+            &args,
+            "0003-billing.md: line 5 of the body holds a name from the drive's private list",
+        );
+        assert_eq!(outcome.stderr, says, "{args:?}");
+        assert!(!holds(&outcome.stdout, "Example Client"), "{outcome:?}");
+    }
+    assert!(!place.acts().contains(&"proposed".to_owned()));
+}

@@ -39,6 +39,10 @@ pub enum Place {
     Answer(String),
     /// The reason of a supersession.
     Reason,
+    /// The decision-makers of an imported record.
+    Deciders,
+    /// The section of an imported rule.
+    Section,
 }
 
 impl Place {
@@ -61,6 +65,8 @@ impl Place {
             Place::Origin(number) => format!("origin {number}"),
             Place::Answer(note) => format!("the answer to note {note}"),
             Place::Reason => "the reason".to_owned(),
+            Place::Deciders => "the deciders".to_owned(),
+            Place::Section => "the section".to_owned(),
         }
     }
 }
@@ -173,6 +179,35 @@ pub fn texts_of(version: &Version<'_>) -> Vec<Text> {
         });
     }
     texts
+}
+
+/// The texts of an imported record's origin that its version holds
+/// beside the texts of [`texts_of`]: its decision-makers, and a rule's
+/// section.
+pub fn imported_texts(imported: &crate::entry::Imported) -> Vec<Text> {
+    let mut texts = Vec::new();
+    if !imported.deciders.is_empty() {
+        texts.push(Text {
+            place: Place::Deciders,
+            text: imported.deciders.join("\n"),
+        });
+    }
+    if let Some(section) = &imported.section {
+        texts.push(Text {
+            place: Place::Section,
+            text: section.clone(),
+        });
+    }
+    texts
+}
+
+/// Whether `text` holds a name of `list`.
+pub fn holds_a_name(list: &[&str], text: &str) -> Result<bool, Failure> {
+    let texts = [Text {
+        place: Place::Name,
+        text: text.to_owned(),
+    }];
+    Ok(!find(list, &texts)?.is_empty())
 }
 
 /// The texts of the image at `address`, whose bytes are `bytes`: an SVG
@@ -308,16 +343,9 @@ fn named_addresses(list: &[&str], texts: &[Text]) -> Result<Vec<String>, Failure
     if addresses.is_empty() {
         return Ok(Vec::new());
     }
-    let as_texts: Vec<Text> = addresses
-        .iter()
-        .map(|address| Text {
-            place: Place::Name,
-            text: address.clone(),
-        })
-        .collect();
     let mut named = Vec::new();
-    for (address, text) in addresses.iter().zip(&as_texts) {
-        if !find(list, std::slice::from_ref(text))?.is_empty() {
+    for address in &addresses {
+        if holds_a_name(list, address)? {
             named.push(address.clone());
         }
     }
