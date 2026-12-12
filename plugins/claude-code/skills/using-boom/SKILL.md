@@ -94,6 +94,10 @@ written in the person's name:
 - `boom key add` and `boom key remove`: an owner adds a key to a
   person, such as the key of their passkey, or removes one, signed with
   the owner's key. You never add or remove a person's key.
+- `boom private-names add` and `boom private-names remove`: an owner
+  adds a name to the drive's private list of clients, their machines
+  and private people, or removes one, signed with the owner's key. You
+  never add or remove a private name, and no command shows the list.
 - any command with `--key`.
 
 When a version waits on a person, tell the person its name and its
