@@ -112,3 +112,549 @@ fn a_table_of_the_list_built_again() {
     );
     assert_eq!(listed(&place), ["example client"]);
 }
+
+/// The name and the arguments of each of the store's events, in order, as
+/// the event log holds them.
+fn events(place: &Place) -> Vec<(String, serde_json::Value)> {
+    let conn = place.eventlog();
+    let mut statement = conn
+        .prepare("SELECT name, argsJson FROM eventlog ORDER BY seqNumGlobal")
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .unwrap()
+        .map(|row| {
+            let (name, args) = row.unwrap();
+            (name, serde_json::from_str(&args).unwrap())
+        })
+        .collect()
+}
+
+/// The signed part of the store's last event, as the event log holds it,
+/// and its signature.
+fn last_signed(place: &Place) -> (String, String, String) {
+    let (name, args) = events(place).pop().unwrap();
+    (
+        name,
+        args["signed"].as_str().unwrap().to_owned(),
+        args["signature"].as_str().unwrap_or_default().to_owned(),
+    )
+}
+
+/// Whether `text` holds `name` in any case.
+fn holds(text: &str, name: &str) -> bool {
+    text.to_lowercase().contains(&name.to_lowercase())
+}
+
+/// A store of ada, an owner, and bo, who is not: ada's key and bo's.
+fn ada_and_bo(place: &Place) -> (String, String) {
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    (ada, bo)
+}
+
+// An owner adds a name to the drive's private list
+
+#[test]
+fn an_owner_adds_a_name() {
+    let place = Place::new();
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let (event, signed, signature) = last_signed(&place);
+    assert_eq!(event, "v2.PrivateNameAdded");
+    let ada_key = place.keys.public_key(Path::new(&ada));
+    boom::sign::verify(&ada_key, signed.as_bytes(), &signature).unwrap();
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "private_name_added");
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(listed(&place), ["example client"]);
+}
+
+#[test]
+fn a_name_added_by_a_person_who_is_not_an_owner() {
+    let place = Place::new();
+    let (_, bo) = ada_and_bo(&place);
+    place.refused(
+        &["private-names", "add", "Example Client", "--key", &bo],
+        "only an owner adds a name to the drive's private list",
+    );
+    assert!(listed(&place).is_empty());
+}
+
+#[test]
+fn a_name_added_again() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let again = place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    assert_eq!(again, first);
+    assert_eq!(
+        place
+            .acts()
+            .iter()
+            .filter(|act| *act == "private_name_added")
+            .count(),
+        1
+    );
+}
+
+// An owner removes a name from the drive's private list
+
+/// ada, an owner, adds `Example Client` and `Pat Example`: ada's key.
+fn two_names(place: &Place) -> String {
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    place.json(&["private-names", "add", "Pat Example", "--key", &ada]);
+    ada
+}
+
+#[test]
+fn an_owner_removes_a_name() {
+    let place = Place::new();
+    let ada = two_names(&place);
+    place.json(&["private-names", "remove", "Pat Example", "--key", &ada]);
+    let (event, signed, signature) = last_signed(&place);
+    assert_eq!(event, "v2.PrivateNameRemoved");
+    let ada_key = place.keys.public_key(Path::new(&ada));
+    boom::sign::verify(&ada_key, signed.as_bytes(), &signature).unwrap();
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "private_name_removed");
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(listed(&place), ["example client"]);
+}
+
+#[test]
+fn a_name_that_the_list_never_held() {
+    let place = Place::new();
+    let ada = place.made();
+    place.refused(
+        &["private-names", "remove", "Pat Example", "--key", &ada],
+        "the drive's private list holds no such name",
+    );
+}
+
+#[test]
+fn a_name_removed_again() {
+    let place = Place::new();
+    let ada = two_names(&place);
+    let first = place.json(&["private-names", "remove", "Pat Example", "--key", &ada]);
+    let again = place.json(&["private-names", "remove", "Pat Example", "--key", &ada]);
+    assert_eq!(again, first);
+    assert_eq!(
+        place
+            .acts()
+            .iter()
+            .filter(|act| *act == "private_name_removed")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn a_removed_name_added_again() {
+    let place = Place::new();
+    let ada = two_names(&place);
+    place.json(&["private-names", "remove", "Pat Example", "--key", &ada]);
+    let answer = place.json(&["private-names", "add", "Pat Example", "--key", &ada]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "private_name_added");
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(answer["entry"], logged["number"]);
+    assert_eq!(listed(&place), ["example client", "pat example"]);
+    assert_eq!(
+        rows(&place, "private_names"),
+        [
+            json!(["example client", 2, null]),
+            json!(["pat example", 5, null])
+        ]
+    );
+}
+
+// Boom compares names in one form
+
+#[test]
+fn two_forms_of_one_name() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let before = place.log();
+    let again = place.json(&["private-names", "add", "  example   CLIENT ", "--key", &ada]);
+    assert_eq!(again, first);
+    assert_eq!(place.log(), before);
+}
+
+/// One case for each refusal of an add and of a removal of a private
+/// name, in the order that the judge holds them, each committed as
+/// another program would, and each reason that `boom log --json` gives
+/// compared whole; no reason names a name
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_a_private_names_act() {
+    let place = Place::new();
+    let (ada, bo) = ada_and_bo(&place);
+    let rules = boom::judge::RULES;
+    place.append_by_hand(
+        &private_name_act("ada", true, "Example Client", rules),
+        Some(Path::new(&ada)),
+    );
+    let form = "a private name holds a letter or a digit and no control character, in 200 characters or less";
+    let long = format!("Example {}", "x".repeat(193));
+    assert_eq!(long.chars().count(), 201);
+    let cases: Vec<(&str, &str, bool, &str, u32, &str)> = vec![
+        (
+            "an add of rule set 8",
+            "ada",
+            true,
+            "Pat Example",
+            8,
+            "adding a private name comes with rule set 9: this one is of rule set 8",
+        ),
+        (
+            "a removal of rule set 8",
+            "ada",
+            false,
+            "Example Client",
+            8,
+            "removing a private name comes with rule set 9: this one is of rule set 8",
+        ),
+        (
+            "an add by a person who is not an owner",
+            "bo",
+            true,
+            "Pat Example",
+            rules,
+            "only an owner adds a name to the drive's private list",
+        ),
+        (
+            "a removal by a person who is not an owner",
+            "bo",
+            false,
+            "Example Client",
+            rules,
+            "only an owner removes a name from the drive's private list",
+        ),
+        (
+            "an add by an agent",
+            "agent",
+            true,
+            "Pat Example",
+            rules,
+            "only an owner adds a name to the drive's private list: a person's act needs their signature",
+        ),
+        (
+            "a removal by an agent",
+            "agent",
+            false,
+            "Example Client",
+            rules,
+            "only an owner removes a name from the drive's private list: a person's act needs their signature",
+        ),
+        (
+            "an add of a name with a line break",
+            "ada",
+            true,
+            "Pat\nExample",
+            rules,
+            form,
+        ),
+        (
+            "a removal of a name with a line break",
+            "ada",
+            false,
+            "Example\nClient",
+            rules,
+            form,
+        ),
+        (
+            "an add of a name with no letter or digit",
+            "ada",
+            true,
+            "-- __",
+            rules,
+            form,
+        ),
+        (
+            "a removal of a name with no letter or digit",
+            "ada",
+            false,
+            "-- __",
+            rules,
+            form,
+        ),
+        (
+            "an add of a name of 201 characters",
+            "ada",
+            true,
+            &long,
+            rules,
+            form,
+        ),
+        (
+            "a removal of a name of 201 characters",
+            "ada",
+            false,
+            &long,
+            rules,
+            form,
+        ),
+        (
+            "a removal of a name that the list never held",
+            "ada",
+            false,
+            "Pat Example",
+            rules,
+            "the drive's private list holds no such name",
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (what, actor, added, name, rules, says) in cases {
+        let (entry, key) = match actor {
+            "agent" => {
+                let mut entry = private_name_act("ada", added, name, rules);
+                entry.actor = boom::entry::Actor::Agent {
+                    provenance: "session:example".to_owned(),
+                };
+                (entry, None)
+            }
+            "bo" => (private_name_act(actor, added, name, rules), Some(&bo)),
+            _ => (private_name_act(actor, added, name, rules), Some(&ada)),
+        };
+        place.append_by_hand(&entry, key.map(|key| Path::new(key.as_str())));
+        let logged = place.log().pop().unwrap();
+        let reason = logged["reason"].as_str().unwrap_or_default();
+        if logged["counted"] != false || reason != says {
+            failures.push(format!(
+                "{what}: counted {} for {reason:?}, not refused for {says:?}",
+                logged["counted"]
+            ));
+        }
+        for name in ["Example", "Client", "Pat"] {
+            if holds(reason, name) {
+                failures.push(format!("{what}: its reason {reason:?} names {name}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(listed(&place), ["example client"]);
+}
+
+// A private name's act comes with rule set 9
+
+#[test]
+fn a_name_added_under_rule_set_8() {
+    let place = Place::new();
+    let ada = place.made();
+    place.append_by_hand(
+        &private_name_act("ada", true, "Example Client", 8),
+        Some(Path::new(&ada)),
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "private_name_added");
+    assert_eq!(logged["rules"], 8);
+    assert_eq!(logged["counted"], false);
+    assert_eq!(
+        logged["reason"],
+        "adding a private name comes with rule set 9: this one is of rule set 8"
+    );
+    assert!(listed(&place).is_empty());
+}
+
+// A private name's act needs a store that speaks version 2
+
+/// An add where the store speaks version 1 alone, as every build of boom
+/// opens it until the cloud's pin on main marks version 2 spoken, is
+/// refused naming version 2, and appends nothing
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+#[test]
+fn a_name_added_to_a_store_that_speaks_version_1_alone() {
+    let mut place = Place::new();
+    let ada = place.made();
+    place.env.store_speaks = boom::store::Speaks::default();
+    let before = place.log();
+    let outcome = place.run(&["private-names", "add", "Example Client", "--key", &ada]);
+    assert_ne!(outcome.code, 0, "{outcome:?}");
+    assert!(outcome.stderr.contains("version 2"), "{outcome:?}");
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+    assert_eq!(place.log(), before);
+    assert!(listed(&place).is_empty());
+}
+
+// No answer of boom gives a name of the list
+
+#[test]
+fn the_answer_of_an_add() {
+    let place = Place::new();
+    let ada = place.made();
+    let outcome = place.run(&[
+        "private-names",
+        "add",
+        "Example Client",
+        "--key",
+        &ada,
+        "--json",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-private-names/1");
+    assert_eq!(answer["act"], "added");
+    assert_eq!(answer["entry"], 2);
+    assert_eq!(answer["held"], 1);
+    assert!(!holds(&outcome.stdout, "Example Client"), "{outcome:?}");
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+    let words = place.run(&["private-names", "add", "Example Client", "--key", &ada]);
+    assert_eq!(
+        words.stdout,
+        "the drive's private list holds the name, by entry 2; it holds 1 name\n"
+    );
+    assert!(!holds(&words.stderr, "Example Client"), "{words:?}");
+}
+
+#[test]
+fn the_refusal_of_a_removal() {
+    let place = Place::new();
+    let ada = place.made();
+    let outcome = place.refused(
+        &["private-names", "remove", "Pat Example", "--key", &ada],
+        "the drive's private list holds no such name",
+    );
+    assert!(!holds(&outcome.stdout, "Pat Example"), "{outcome:?}");
+    assert!(!holds(&outcome.stderr, "Pat Example"), "{outcome:?}");
+}
+
+// A private name's entry names the name
+
+/// An add and a removal commit the events `v2.PrivateNameAdded` and
+/// `v2.PrivateNameRemoved`, of version 2 of boom's store, whose entries
+/// count.
+#[test]
+fn a_private_names_events() {
+    let place = Place::new();
+    let ada = place.made();
+    let before = events(&place).len();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    place.json(&["private-names", "remove", "Example Client", "--key", &ada]);
+    let names: Vec<String> = events(&place)[before..]
+        .iter()
+        .map(|(name, _)| name.clone())
+        .collect();
+    assert_eq!(names, ["v2.PrivateNameAdded", "v2.PrivateNameRemoved"]);
+    let log = place.log();
+    for (entry, act) in log[before..]
+        .iter()
+        .zip(["private_name_added", "private_name_removed"])
+    {
+        assert_eq!(entry["act"], act);
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+}
+
+/// The signed part of ada's add, as the store's event holds it, names ada
+/// and the name as she gave it, and its signature verifies by ada's key.
+#[test]
+fn a_private_names_add_read_back() {
+    let place = Place::new();
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let (_, signed, signature) = last_signed(&place);
+    assert!(signed.contains(r#""actor":{"person":"ada"}"#), "{signed}");
+    assert!(signed.contains(r#""name":"Example Client""#), "{signed}");
+    assert_eq!(
+        boom::entry::held_to_definition("v2.PrivateNameAdded", &signed),
+        Ok(())
+    );
+    let ada_key = place.keys.public_key(Path::new(&ada));
+    boom::sign::verify(&ada_key, signed.as_bytes(), &signature).unwrap();
+}
+
+/// Another program's `v2.PrivateNameRemoved` whose signed part holds a
+/// field `reason` counts for nothing, and its signed part fails
+/// `private_name_removed_entry` at its root by `additionalProperties`.
+#[test]
+fn a_private_names_removal_with_a_field_that_it_does_not_hold() {
+    let place = Place::new();
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let mut entry = private_name_act("ada", false, "Example Client", boom::judge::RULES);
+    entry.read = Some(place.opened().reading("ada").unwrap());
+    let signed = entry.signed_part().replace(
+        r#""name":"Example Client""#,
+        r#""reason":"settled","name":"Example Client""#,
+    );
+    let signature = place
+        .keys
+        .sign_with(Path::new(&ada), "boom", signed.as_bytes());
+    place.commit_by_hand(&[boom::entry::Event::of(&signed, Some(&signature), &[])]);
+    let (event, _, _) = last_signed(&place);
+    assert_eq!(event, "v2.PrivateNameRemoved");
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains("unknown field `reason`"), "{reason}");
+    assert_eq!(
+        boom::entry::held_to_definition("v2.PrivateNameRemoved", &signed),
+        Err(
+            "its signed part does not hold to private_name_removed_entry: its root fails `additionalProperties`"
+                .to_owned()
+        )
+    );
+    assert_eq!(listed(&place), ["example client"]);
+}
+
+// The commands of the drive's private list
+
+#[test]
+fn a_name_added_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let outcome = place.run(&[
+        "private-names",
+        "add",
+        "Example Client",
+        "--key",
+        &ada,
+        "--json",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(
+        answer,
+        json!({
+            "format": "boom-private-names/1",
+            "store": place.location().display().to_string(),
+            "act": "added",
+            "entry": 2,
+            "held": 1,
+        })
+    );
+}
+
+#[test]
+fn a_name_removed_answered_as_json() {
+    let place = Place::new();
+    let ada = two_names(&place);
+    let outcome = place.run(&[
+        "private-names",
+        "remove",
+        "Example Client",
+        "--key",
+        &ada,
+        "--json",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(
+        answer,
+        json!({
+            "format": "boom-private-names/1",
+            "store": place.location().display().to_string(),
+            "act": "removed",
+            "entry": 4,
+            "held": 1,
+        })
+    );
+}

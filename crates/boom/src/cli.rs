@@ -181,6 +181,13 @@ enum Command {
         #[command(subcommand)]
         what: KeyCommand,
     },
+    /// Add a name to the drive's private list of clients, their machines
+    /// and private people, or remove one, as an owner, signed with their
+    /// security key. No command shows the list.
+    PrivateNames {
+        #[command(subcommand)]
+        what: PrivateNamesCommand,
+    },
     /// Propose a version of a claim: an agent's, naming its provenance,
     /// or a person's, signed with their key.
     Propose {
@@ -812,6 +819,31 @@ enum KeyCommand {
     Show {
         /// The person's name; every person where none is given.
         person: Option<String>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum PrivateNamesCommand {
+    /// Add a name to the drive's private list, as an owner, signed with
+    /// their security key.
+    Add {
+        /// The name: a client's, a client's machine's or a private
+        /// person's.
+        name: String,
+        /// The owner's security key, a private key file; by default the
+        /// key of Boom's settings.
+        #[arg(long, value_name = "KEY")]
+        key: Option<PathBuf>,
+    },
+    /// Remove a name from the drive's private list, as an owner, signed
+    /// with their security key.
+    Remove {
+        /// The name.
+        name: String,
+        /// The owner's security key, a private key file; by default the
+        /// key of Boom's settings.
+        #[arg(long, value_name = "KEY")]
+        key: Option<PathBuf>,
     },
 }
 
@@ -1543,6 +1575,20 @@ fn execute(
             ),
             KeyCommand::Show { person } => key_show(&path?, person.as_deref()),
         },
+        Command::PrivateNames { what } => {
+            let (added, name, key) = match what {
+                PrivateNamesCommand::Add { name, key } => (true, name, key),
+                PrivateNamesCommand::Remove { name, key } => (false, name, key),
+            };
+            private_name_act(
+                &path?,
+                added,
+                &name,
+                person_key(key.as_deref(), env)?.as_ref(),
+                keys,
+                env,
+            )
+        }
         Command::Propose {
             kind,
             name,
@@ -2277,6 +2323,71 @@ fn key_remove(
     )?;
     let named = named.expect("a written removal names its key");
     Ok(key_answer(path, person, false, &named, written.seq()))
+}
+
+/// An owner's add of `name` to the drive's private list, or its removal,
+/// signed by the owner's key. Neither its answer nor a refusal gives the
+/// name (boom-refuses-a-version-that-names-a-private-name).
+fn private_name_act(
+    path: &Location,
+    added: bool,
+    name: &str,
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let Some(key) = key else {
+        return Err(Failure::refused(if added {
+            "only an owner adds a name to the drive's private list: boom private-names add takes the owner's --key, or the key in Boom's settings"
+        } else {
+            "only an owner removes a name from the drive's private list: boom private-names remove takes the owner's --key, or the key in Boom's settings"
+        }));
+    };
+    let mut store = Store::open_to_write(path)?;
+    let signer = keys.signer(key)?;
+    let (written, state) = write(
+        &mut store,
+        &Scope::default(),
+        Some(signer.as_ref()),
+        &[],
+        |state| {
+            let name = name.to_owned();
+            Ok(Entry {
+                at: env.clock.now(),
+                rules: crate::judge::RULES,
+                read: None,
+                actor: Actor::Person(person_of(state, signer.as_ref(), key)?),
+                act: if added {
+                    Act::PrivateNameAdded { name }
+                } else {
+                    Act::PrivateNameRemoved { name }
+                },
+            })
+        },
+    )?;
+    let seq = written.seq();
+    let held = state.private_list().len();
+    let words = if added {
+        format!(
+            "the drive's private list holds the name, by entry {seq}; it holds {}\n",
+            plural(held, "name", "names")
+        )
+    } else {
+        format!(
+            "the drive's private list no longer holds the name, by entry {seq}; it holds {}\n",
+            plural(held, "name", "names")
+        )
+    };
+    Ok(Answer {
+        json: json!({
+            "format": "boom-private-names/1",
+            "store": path.display().to_string(),
+            "act": if added { "added" } else { "removed" },
+            "entry": seq,
+            "held": held,
+        }),
+        words,
+    })
 }
 
 /// The key that `named` names among `person`'s keys: a fingerprint,
