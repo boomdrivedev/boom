@@ -294,6 +294,10 @@ claims that hold.
   other command of its version on `reads.sock` in the store's folder,
   and refuses each other ask. A read that finds the store held reads
   through it, and a write waits up to 30 seconds for the store. A
+  command closes its connection to `boom host`, or to the command that
+  holds the store, before a person's key signs, and opens the store
+  again once the key has signed, so `boom host` may end while the
+  person touches the key and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
   events sync. A read starts none. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,

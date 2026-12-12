@@ -855,3 +855,197 @@ fn an_event_whose_file_the_machine_does_not_keep_through_boom_host() {
     drop(serving);
     assert_eq!(place.rows(), rows);
 }
+
+/// A person's key that takes its time: before it signs, `touch` runs, as
+/// what the machine does while the person reads what the act takes and
+/// touches the key.
+struct SlowKeys<'a> {
+    keys: &'a super::support::SoftKeys,
+    touch: &'a dyn Fn(),
+}
+
+struct SlowSigner<'a> {
+    signer: Box<dyn boom::sign::Signer + 'a>,
+    touch: &'a dyn Fn(),
+}
+
+impl boom::sign::Keys for SlowKeys<'_> {
+    fn signer(
+        &self,
+        key: &boom::sign::Key,
+    ) -> Result<Box<dyn boom::sign::Signer + '_>, boom::Failure> {
+        Ok(Box::new(SlowSigner {
+            signer: self.keys.signer(key)?,
+            touch: self.touch,
+        }))
+    }
+}
+
+impl boom::sign::Signer for SlowSigner<'_> {
+    fn public_key(&self) -> &ssh_key::PublicKey {
+        self.signer.public_key()
+    }
+
+    fn sign(&self, namespace: &str, message: &[u8]) -> Result<String, boom::sign::SignError> {
+        (self.touch)();
+        self.signer.sign(namespace, message)
+    }
+
+    fn tell(&self, words: &str) {
+        self.signer.tell(words);
+    }
+}
+
+/// Returns once no `boom host` of the folder `folder` holds its lock, and
+/// fails the test after 30 seconds.
+fn host_gone(folder: &Path) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while host::lock(folder).is_err() {
+        assert!(
+            std::time::Instant::now() < until,
+            "boom host of {} runs on",
+            folder.display()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
+/// Asks the `boom host` of `folder` to end, as a command of another
+/// version does, its `hello` naming 0.37.0, and returns once it has gone.
+fn ended_by_another_version(folder: &Path) {
+    use std::io::{BufRead, BufReader, Write};
+    let stream = std::os::unix::net::UnixStream::connect(host::socket(folder)).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+    let mut answer = |ask: &str| {
+        writer.write_all(format!("{ask}\n").as_bytes()).unwrap();
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        serde_json::from_str::<serde_json::Value>(&line).unwrap()
+    };
+    let hello = answer(r#"{"ask":"hello","version":"0.37.0"}"#);
+    assert_eq!(hello["version"], host::VERSION);
+    assert_eq!(answer(r#"{"ask":"end"}"#)["answer"], "ending");
+    host_gone(folder);
+}
+
+/// A `boom host` of the folder `folder` on a thread of the test, which
+/// ends once no ask has come for `idle`.
+fn serving_idle(folder: &Path, idle: std::time::Duration) -> std::thread::JoinHandle<()> {
+    let at = folder.to_path_buf();
+    let thread = std::thread::spawn(move || {
+        let lock = host::lock(&at).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let tasks = tokio_util::task::TaskTracker::new();
+            let stop = tokio_util::sync::CancellationToken::new();
+            let listener = host::bind(&at).unwrap();
+            let host = Host::new(&at, None, &tasks, &stop);
+            host::serve(host, listener, idle, stop.clone())
+                .await
+                .unwrap();
+            stop.cancel();
+            tasks.close();
+            tasks.wait().await;
+        });
+        std::fs::remove_file(host::socket(&at)).unwrap();
+        drop(lock);
+    });
+    host::answers(folder).unwrap();
+    thread
+}
+
+/// Runs `act` of the person ada, whose key ends `boom host` while it
+/// signs by `end`, and asserts that the act answers and its entry
+/// counts: the store's last act is `last`.
+fn signed_while_boom_host_ends(place: &Place, act: &[&str], end: &dyn Fn(), last: &str) {
+    let ended = std::cell::Cell::new(false);
+    let touch = || {
+        end();
+        ended.set(true);
+    };
+    let keys = SlowKeys {
+        keys: &place.keys,
+        touch: &touch,
+    };
+    let outcome = place.run_with(&keys, act);
+    assert!(ended.get(), "the key signed nothing: {outcome:?}");
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let entry = place.log().last().unwrap().clone();
+    assert_eq!(entry["act"], last, "{entry}");
+    assert_eq!(entry["counted"], true, "{entry}");
+}
+
+/// The order of 2026-12-12 on deneb: `boom accept` reads through boom
+/// host, and while the person's key signs, a command of another version
+/// asks boom host to end. The accept commits, as it would had boom host
+/// run on.
+#[test]
+fn an_accept_commits_where_a_command_of_another_version_ends_boom_host_while_the_key_signs() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let _serving = Serving::of(&place.store, None);
+    let target = format!("money-has-currency@{version}");
+    signed_while_boom_host_ends(
+        &place,
+        &["accept", &target, "--key", &ada],
+        &|| ended_by_another_version(&place.store),
+        "accepted",
+    );
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+}
+
+/// `boom accept` reads through boom host, and the person's key takes
+/// longer than boom host waits for an ask. The accept commits.
+#[test]
+fn an_accept_commits_where_boom_host_ends_idle_while_the_key_signs() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let serving = serving_idle(&place.store, std::time::Duration::from_secs(1));
+    let target = format!("money-has-currency@{version}");
+    signed_while_boom_host_ends(
+        &place,
+        &["accept", &target, "--key", &ada],
+        &|| host_gone(&place.store),
+        "accepted",
+    );
+    serving.join().unwrap();
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+}
+
+/// Each other act that a person's key signs commits where boom host ends
+/// while the key signs: a reject, and a note.
+#[test]
+fn a_reject_and_a_note_commit_where_boom_host_ends_while_the_key_signs() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let target = format!("money-has-currency@{version}");
+    let _serving = Serving::of(&place.store, None);
+    signed_while_boom_host_ends(
+        &place,
+        &[
+            "note",
+            &target,
+            "--paragraph",
+            "0",
+            "Name the currency's code.",
+            "--key",
+            &ada,
+        ],
+        &|| ended_by_another_version(&place.store),
+        "noted",
+    );
+    let _serving = Serving::of(&place.store, None);
+    signed_while_boom_host_ends(
+        &place,
+        &["reject", &target, "--reason", "Not yet.", "--key", &ada],
+        &|| ended_by_another_version(&place.store),
+        "rejected",
+    );
+}

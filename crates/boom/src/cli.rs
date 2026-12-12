@@ -1923,7 +1923,7 @@ fn write_told(
             if !told.is_empty() {
                 signer.tell(&told);
             }
-            Some(sign::sign(signer, signed.as_bytes())?)
+            Some(store.sign(signer, signed.as_bytes())?)
         }
         None => None,
     };
@@ -1936,7 +1936,7 @@ fn write_told(
         (Err(Failure::Refused(why)), Some(signer)) if why.contains("signers_last_act") => {
             read_now(store, &mut state, &mut entry)?;
             let signed = entry.signed_part();
-            let signature = sign::sign(signer, signed.as_bytes())?;
+            let signature = store.sign(signer, signed.as_bytes())?;
             store.append(&signed, Some(&signature), blobs)
         }
         (appended, _) => appended,
@@ -3725,7 +3725,7 @@ pub(crate) fn accept_versions(
             return Err(Failure::Refused(why));
         }
         signer.tell(&told);
-        let signature = sign::sign(&*signer, signed.as_bytes())?;
+        let signature = store.sign(signer.as_ref(), signed.as_bytes())?;
         store.append_all(&[Append {
             signed: &signed,
             signature: Some(&signature),
@@ -4144,7 +4144,7 @@ pub fn write_act(
     if !told.is_empty() {
         signer.tell(&told);
     }
-    let signature = sign::sign(signer, written.signed.as_bytes())?;
+    let signature = store.sign(signer, written.signed.as_bytes())?;
     match store.append(&written.signed, Some(&signature), &[]) {
         Err(Failure::Refused(why)) if why.contains("signers_last_act") => {
             let again = act::Asked {
@@ -4152,7 +4152,7 @@ pub fn write_act(
                 ..asked.clone()
             };
             let written = store.read(|db| act::written(db, &again))?;
-            let signature = sign::sign(signer, written.signed.as_bytes())?;
+            let signature = store.sign(signer, written.signed.as_bytes())?;
             store.append(&written.signed, Some(&signature), &[])
         }
         appended => appended,
