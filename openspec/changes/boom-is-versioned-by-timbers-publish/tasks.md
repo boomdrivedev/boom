@@ -73,7 +73,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 3. The hello names the version, the revision and the build
 
-- [ ] 3.1 `host::Identity` holds a version, a revision and a build, and
+- [x] 3.1 `host::Identity` holds a version, a revision and a build, and
   `Identity::own()` gives the process's own from `version.rs`. `Env` in
   `cli.rs` gains `identity`, which `Env::from_process()` sets to
   `Identity::own()` and the tests' `Place` sets as each test needs, and

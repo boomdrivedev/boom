@@ -134,7 +134,9 @@ impl Serving {
 
 impl Drop for Serving {
     fn drop(&mut self) {
-        if let Some(mut client) = host::Client::connect(&host::socket(&self.folder)) {
+        if let Some(mut client) =
+            host::Client::connect(&host::socket(&self.folder), &boom::host::Identity::own())
+        {
             client.end(&self.folder);
         }
         if let Some(thread) = self.thread.take() {
@@ -265,7 +267,8 @@ fn two_proposals_at_once_through_boom_host() {
     assert_eq!(log.len(), 3);
     assert!(log.iter().all(|entry| entry["counted"] == true), "{log:?}");
     // A commit at a base the store moved past commits nothing.
-    let mut client = host::Client::connect(&host::socket(&place.store)).unwrap();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
     assert_eq!(
         client.commit_raw("local", 1, Vec::new()).unwrap(),
         host::Committed::Moved(3)
@@ -288,7 +291,9 @@ fn a_read_with_no_boom_host() {
     assert_eq!(shown["claim"], "money-has-currency", "{shown}");
     assert_eq!(shown["versions"][0]["version"], version.as_str(), "{shown}");
     assert!(!place.store.join(host::SOCKET).exists());
-    assert!(host::Client::connect(&host::socket(&place.store)).is_none());
+    assert!(
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
+    );
     assert!(!held(&place), "the store is free when the command exits");
 }
 
@@ -302,16 +307,18 @@ fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    host::Client::connect(&host::socket(&place.store))
+    host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
         .expect("boom host runs")
         .end(&place.store);
-    assert!(host::Client::connect(&host::socket(&place.store)).is_none());
+    assert!(
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
+    );
     let log = place.run(&["log", "--json", "--drive", "d-1"]);
     assert_eq!(log.code, 0, "{log:?}");
     let log: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
     assert_eq!(log["entries"][0]["act"], "registered", "{log}");
     assert!(
-        host::Client::connect(&host::socket(&place.store)).is_none(),
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none(),
         "a read starts none"
     );
     let location = boom::store::Location::new(&place.store, "d-1");
@@ -392,10 +399,12 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
     // `boom init` started one; it ends, so the proposal finds none.
-    host::Client::connect(&host::socket(&place.store))
+    host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
         .expect("boom host runs")
         .end(&place.store);
-    assert!(host::Client::connect(&host::socket(&place.store)).is_none());
+    assert!(
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
+    );
     let proposed = place.run(&[
         "propose",
         "invariant",
@@ -408,7 +417,8 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     ]);
     assert_eq!(proposed.code, 0, "{proposed:?}");
     let mut client =
-        host::Client::connect(&host::socket(&place.store)).expect("the proposal started boom host");
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
+            .expect("the proposal started boom host");
     let (rows, _) = client
         .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
         .unwrap();
@@ -432,7 +442,9 @@ fn a_read_starts_no_boom_host() {
     attached(&mut place, &["d-2"]);
     let query = place.run(&["query", "--drive", "d-2", "--repository", "shop"]);
     assert_eq!(query.code, 0, "{query:?}");
-    assert!(host::Client::connect(&host::socket(&place.store)).is_none());
+    assert!(
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
+    );
 }
 
 /// A write to the drive `local` starts no boom host.
@@ -443,7 +455,9 @@ fn a_write_to_the_drive_local_starts_no_boom_host() {
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
     assert_eq!(place.acts(), ["registered", "proposed"]);
-    assert!(host::Client::connect(&host::socket(&place.store)).is_none());
+    assert!(
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
+    );
     assert!(!held(&place));
 }
 
@@ -600,7 +614,7 @@ fn boom_host_ends_on_end() {
         let hello: serde_json::Value =
             serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
         assert_eq!(hello["answer"], "hello");
-        assert_eq!(hello["version"], host::VERSION);
+        assert_eq!(hello["version"], boom::version::word());
         let ending: serde_json::Value =
             serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
         assert_eq!(ending["answer"], "ending");
@@ -616,7 +630,8 @@ fn boom_host_refuses_an_event_that_breaks_its_schema() {
     place.made();
     let serving = Serving::of(&place.store, None);
     let rows = place.rows();
-    let mut client = host::Client::connect(&host::socket(&place.store)).unwrap();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
     let event = super::events::breaking_its_schema();
     let refused = client
         .commit_raw(
@@ -642,7 +657,8 @@ fn boom_host_refuses_an_event_that_the_cloud_would_refuse() {
     place.made();
     let serving = Serving::of(&place.store, None);
     let rows = place.rows();
-    let mut client = host::Client::connect(&host::socket(&place.store)).unwrap();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
     let event = super::events::past_the_cap();
     let refused = client
         .commit_raw(
@@ -724,7 +740,7 @@ fn moving_connection(
         let Ok(line) = line else { return };
         let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
         let answer = match ask["ask"].as_str().unwrap() {
-            "hello" => serde_json::json!({"answer": "hello", "version": host::VERSION}),
+            "hello" => host::Identity::own().hello(serde_json::json!({"answer": "hello"})),
             "read" => {
                 let binds: Vec<rusqlite::types::Value> = ask["binds"]
                     .as_array()
@@ -794,7 +810,7 @@ fn a_store_that_moves_under_each_commit() {
         "--provenance",
         "run-1",
     ]);
-    host::Client::connect(&host::socket(&place.store))
+    host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
         .unwrap()
         .end(&place.store);
     let commits = moving.join().unwrap();
@@ -836,7 +852,8 @@ fn an_event_whose_file_the_machine_does_not_keep_through_boom_host() {
     };
     let event = boom::entry::Event::of(&entry.signed_part(), None, &[])
         .listing(std::slice::from_ref(&file));
-    let mut client = host::Client::connect(&host::socket(&place.store)).unwrap();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
     let refused = client
         .commit_raw(
             "local",
@@ -924,7 +941,7 @@ fn ended_by_another_version(folder: &Path) {
         serde_json::from_str::<serde_json::Value>(&line).unwrap()
     };
     let hello = answer(r#"{"ask":"hello","version":"0.37.0"}"#);
-    assert_eq!(hello["version"], host::VERSION);
+    assert_eq!(hello["version"], boom::version::word());
     assert_eq!(answer(r#"{"ask":"end"}"#)["answer"], "ending");
     host_gone(folder);
 }

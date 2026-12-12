@@ -559,7 +559,7 @@ fn a_holder_refuses_a_commit() {
     let answers = asked(
         &place.store_folder().join(boom::host::READS),
         &[
-            json!({"ask": "hello", "version": boom::host::VERSION}),
+            boom::host::Identity::own().hello(json!({"ask": "hello"})),
             json!({
                 "ask": "commit",
                 "drive": "local",
@@ -573,7 +573,7 @@ fn a_holder_refuses_a_commit() {
     );
     assert_eq!(
         answers[0],
-        json!({"answer": "hello", "version": boom::host::VERSION})
+        boom::host::Identity::own().hello(json!({"answer": "hello"}))
     );
     for refused in &answers[1..4] {
         assert_eq!(refused["answer"], "refused", "{refused}");
@@ -602,9 +602,9 @@ fn a_holders_socket_goes_with_the_store() {
     assert_eq!(
         asked(
             &socket,
-            &[json!({"ask": "hello", "version": boom::host::VERSION})]
+            &[boom::host::Identity::own().hello(json!({"ask": "hello"}))]
         ),
-        [json!({"answer": "hello", "version": boom::host::VERSION})]
+        [boom::host::Identity::own().hello(json!({"answer": "hello"}))]
     );
     drop(held);
     assert!(!socket.exists());

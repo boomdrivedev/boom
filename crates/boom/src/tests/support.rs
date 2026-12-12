@@ -439,6 +439,7 @@ impl Place {
             store_speaks: SPEAKS_1_AND_2,
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
+            identity: boom::host::Identity::own(),
         };
         let store = dir.path().join("boom");
         Place {

@@ -147,8 +147,51 @@ impl Default for Waits {
     }
 }
 
-/// The version of boom that a `hello` names.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Who a boom is, as a `hello` names it: the version of the package that
+/// installed it, none where the package names none, the revision it was
+/// built from, and the build that made it
+/// (a-tool-reads-its-version-from-the-package-that-installed-it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Identity {
+    /// The package's version.
+    pub version: Option<crate::version::Version>,
+    /// The revision the binary was built from.
+    pub revision: String,
+    /// The build that made the binary.
+    pub build: String,
+}
+
+impl Identity {
+    /// This process's own: the version beside its executable, and the
+    /// revision and the build that its build gave it.
+    pub fn own() -> Identity {
+        Identity {
+            version: crate::version::own(),
+            revision: crate::version::REVISION.to_owned(),
+            build: crate::version::BUILD.to_owned(),
+        }
+    }
+
+    /// The version as a `hello` names it: the empty string for none.
+    pub fn word(&self) -> String {
+        self.version.map(|v| v.to_string()).unwrap_or_default()
+    }
+
+    /// The three as a `hello` and its answer name them, after `fields`.
+    pub fn hello(&self, fields: Value) -> Value {
+        let mut hello = fields;
+        hello["version"] = json!(self.word());
+        hello["revision"] = json!(self.revision);
+        hello["build"] = json!(self.build);
+        hello
+    }
+}
+
+impl Default for Identity {
+    fn default() -> Identity {
+        Identity::own()
+    }
+}
 
 /// The file of each account's folder that attaches the host to it, as
 /// flume writes it.
@@ -886,16 +929,16 @@ pub(crate) fn read_tables(
 
 /// The answer to `ask` where it is a `hello` or a `read`, as `boom host`
 /// and a command that holds a store alone both give it: a `hello` with
-/// boom's version, and for a `read` the rows and the newest fixed event
-/// that `read` gives for the ask's drive, statement and binds. None for
-/// any other ask.
+/// boom's version, its revision and its build, and for a `read` the rows
+/// and the newest fixed event that `read` gives for the ask's drive,
+/// statement and binds. None for any other ask.
 pub(crate) async fn hello_or_read<Read, Fut>(ask: &Value, read: Read) -> Option<Value>
 where
     Read: FnOnce(String, String, Vec<SqlValue>) -> Fut,
     Fut: std::future::Future<Output = Result<(Vec<Row>, u64), Failure>>,
 {
     match ask["ask"].as_str() {
-        Some("hello") => Some(json!({"answer": "hello", "version": VERSION})),
+        Some("hello") => Some(Identity::own().hello(json!({"answer": "hello"}))),
         Some("read") => {
             let drive = ask["drive"]
                 .as_str()
@@ -1184,10 +1227,7 @@ pub fn run_with_waits(
         });
         let listener = bind(folder)?;
         let say = crate::host_log::on_stderr();
-        say(&format!(
-            "boom host {VERSION} leads the stores of {}",
-            folder.display()
-        ));
+        say(&first_line(&Identity::own(), folder));
         let mut host = Host::new(folder, accounts, &tasks, &stop);
         host.set_waits(waits);
         host.set_say(say);
@@ -1217,6 +1257,19 @@ async fn stopped() {
     }
 }
 
+/// The first line of `boom host`'s log: its version, `of no version`
+/// where its package names none, its revision and its folder.
+pub fn first_line(identity: &Identity, folder: &Path) -> String {
+    let version = identity
+        .version
+        .map_or_else(|| "of no version".to_owned(), |v| v.to_string());
+    format!(
+        "boom host {version}, revision {}, leads the stores of {}",
+        identity.revision,
+        folder.display()
+    )
+}
+
 /// A command's connection to `boom host`, or to the command that holds a
 /// store alone.
 pub struct Client {
@@ -1231,24 +1284,34 @@ pub struct Client {
 
 /// What a socket answered to a `hello`.
 pub enum Greeted {
-    /// A process of this boom's version, on this connection.
+    /// A process of the command's version and revision, on this
+    /// connection.
     Answers(Client),
-    /// A process of another version.
+    /// A process of an older version than the command's: one of no
+    /// version where the command has one.
+    Older(Client),
+    /// A process of any other version or revision: a newer version, the
+    /// same version and another revision, or of no version as the command
+    /// is.
     Another(Client),
     /// No process answered.
     Silent,
 }
 
 impl Client {
-    /// The process that answers the socket `socket` with a `hello` of this
-    /// boom's version: `boom host` on `host.sock`, or the command that
-    /// holds a store alone on its `reads.sock`. A `boom host` of another
-    /// version is asked to end, and none answers then. A holder of another
-    /// version is a command and no resident, so it is asked nothing more.
-    pub fn connect(socket: &Path) -> Option<Client> {
-        match Client::greet(socket) {
+    /// The process that answers the socket `socket` to a command of
+    /// `identity`: `boom host` on `host.sock`, or the command that holds a
+    /// store alone on its `reads.sock`. Only an older `boom host` is asked
+    /// to end, and none answers then; a `boom host` of any other version
+    /// or revision answers as it is
+    /// (an-older-client-never-ends-a-newer-resident). A holder answers
+    /// only where it is of the command's version and revision, and is a
+    /// command and no resident, so it is asked nothing more otherwise.
+    pub fn connect(socket: &Path, identity: &Identity) -> Option<Client> {
+        match Client::greet(socket, identity) {
             Greeted::Answers(client) => Some(client),
-            Greeted::Another(mut client) => {
+            Greeted::Another(client) => is_hosts(socket).then_some(client),
+            Greeted::Older(mut client) => {
                 if let (Some(folder), true) = (socket.parent(), is_hosts(socket)) {
                     let _ = client.ask(&json!({"ask": "end"}));
                     drop(client);
@@ -1260,16 +1323,23 @@ impl Client {
         }
     }
 
-    /// What the process at `socket` answers to a `hello` of this boom's
-    /// version, with nothing more asked of it.
-    pub fn greet(socket: &Path) -> Greeted {
+    /// What the process at `socket` answers to a `hello` of `identity`,
+    /// with nothing more asked of it.
+    pub fn greet(socket: &Path, identity: &Identity) -> Greeted {
         let Some(mut client) = Client::reach(socket) else {
             return Greeted::Silent;
         };
-        match client.ask(&json!({"ask": "hello", "version": VERSION})) {
-            Ok(hello) if hello["version"] == VERSION => Greeted::Answers(client),
-            Ok(_) => Greeted::Another(client),
-            Err(_) => Greeted::Silent,
+        let hello = match client.ask(&identity.hello(json!({"ask": "hello"}))) {
+            Ok(hello) => hello,
+            Err(_) => return Greeted::Silent,
+        };
+        let word = hello["version"].as_str().unwrap_or_default();
+        if word == identity.word() && hello["revision"] == identity.revision.as_str() {
+            Greeted::Answers(client)
+        } else if crate::version::Version::parse(word) < identity.version {
+            Greeted::Older(client)
+        } else {
+            Greeted::Another(client)
         }
     }
 
