@@ -554,6 +554,7 @@ impl Place {
     pub fn location(&self) -> boom::store::Location {
         boom::store::Location {
             speaks: self.env.store_speaks,
+            identity: self.env.identity.clone(),
             ..boom::store::Location::new(&self.store, boom::store::LOCAL)
         }
     }

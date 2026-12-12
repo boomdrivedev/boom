@@ -88,7 +88,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   alone, and asks it nothing more otherwise. `host::VERSION` goes
   (design decision 3; `an-older-client-never-ends-a-newer-resident`).
   True when `devenv shell -- moon run boom:typecheck` passes.
-- [ ] 3.2 The tests in `crates/boom/src/tests/host.rs` hold `boom-host`'s
+- [x] 3.2 The tests in `crates/boom/src/tests/host.rs` hold `boom-host`'s
   scenarios against a stand-in `boom host` on `host.sock`, each command
   run with the identity that the scenario names: "The hello", the ask
   naming `0.44.0`, the command's revision and its build, and the answer

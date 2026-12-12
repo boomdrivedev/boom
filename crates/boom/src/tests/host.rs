@@ -188,43 +188,277 @@ fn a_read_through_boom_host() {
     assert!(!held(&place));
 }
 
-/// A boom host of another version is asked to end, and the command then
-/// opens the store alone.
+/// A command of `version`, none for no version, of this build's revision
+/// and build.
+fn command_of(version: Option<&str>) -> host::Identity {
+    host::Identity {
+        version: version.map(|v| boom::version::Version::parse(v).unwrap()),
+        ..host::Identity::own()
+    }
+}
+
+/// The revision that each stand-in of another boom names.
+const ANOTHER_REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// A stand-in `boom host` of the place's folder on `host.sock`: it
+/// answers a `hello` as a `boom host` of the version and the revision it
+/// is given does, passes each other ask to a `boom host` on a thread of
+/// the test that leads the place's store, and keeps each ask in order.
+/// It ends on `end`, as the one behind it does, or when the test lets it
+/// go.
+struct StandIn {
+    asks: Arc<Mutex<Vec<serde_json::Value>>>,
+    ended: Arc<std::sync::atomic::AtomicBool>,
+    stop: tokio_util::sync::CancellationToken,
+    front: Option<std::thread::JoinHandle<()>>,
+    behind: Option<std::thread::JoinHandle<()>>,
+}
+
+impl StandIn {
+    fn of(place: &Place, version: &str, revision: &str) -> StandIn {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = tokio_util::sync::CancellationToken::new();
+        let behind_folder = place.dir.path().join("behind");
+        std::fs::create_dir_all(&behind_folder).unwrap();
+        let behind = {
+            let (store, at, stop) = (place.store.clone(), behind_folder.clone(), stop.clone());
+            std::thread::spawn(move || {
+                let runtime = tokio::runtime::Builder::new_multi_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                runtime.block_on(async {
+                    let tasks = tokio_util::task::TaskTracker::new();
+                    let listener = host::bind(&at).unwrap();
+                    let host = Host::new(&store, None, &tasks, &stop);
+                    host::serve(host, listener, host::IDLE, stop.clone())
+                        .await
+                        .unwrap();
+                    stop.cancel();
+                    tasks.close();
+                    tasks.wait().await;
+                });
+            })
+        };
+        host::answers(&behind_folder).unwrap();
+        let hello = serde_json::json!({
+            "answer": "hello",
+            "version": version,
+            "revision": revision,
+            "build": "rustc 1.0.0 (0000000 2015-05-15) for a stand-in",
+        });
+        let asks: Arc<Mutex<Vec<serde_json::Value>>> = Arc::default();
+        let ended = Arc::new(AtomicBool::new(false));
+        let folder = place.store.clone();
+        let lock = host::lock(&folder).unwrap();
+        let listener = std::os::unix::net::UnixListener::bind(host::socket(&folder)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let front = {
+            let (asks, ended) = (asks.clone(), ended.clone());
+            let behind_socket = host::socket(&behind_folder);
+            std::thread::spawn(move || {
+                let mut serving = Vec::new();
+                while !ended.load(Ordering::SeqCst) {
+                    match listener.accept() {
+                        Ok((stream, _)) => {
+                            stream.set_nonblocking(false).unwrap();
+                            let (hello, asks, ended, behind) = (
+                                hello.clone(),
+                                asks.clone(),
+                                ended.clone(),
+                                behind_socket.clone(),
+                            );
+                            serving.push(std::thread::spawn(move || {
+                                stand_in_connection(stream, &hello, &behind, &asks, &ended);
+                            }));
+                        }
+                        Err(_) => std::thread::sleep(std::time::Duration::from_millis(5)),
+                    }
+                }
+                drop(listener);
+                std::fs::remove_file(host::socket(&folder)).unwrap();
+                drop(lock);
+                for thread in serving {
+                    let _ = thread.join();
+                }
+            })
+        };
+        host::answers(&place.store).unwrap();
+        StandIn {
+            asks,
+            ended,
+            stop,
+            front: Some(front),
+            behind: Some(behind),
+        }
+    }
+
+    /// The asks that came, by their names, in order.
+    fn asked(&self) -> Vec<String> {
+        self.asks
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|ask| ask["ask"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    /// The asks that came, whole, in order.
+    fn asks(&self) -> Vec<serde_json::Value> {
+        self.asks.lock().unwrap().clone()
+    }
+}
+
+impl Drop for StandIn {
+    fn drop(&mut self) {
+        self.ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.stop.cancel();
+        if let Some(front) = self.front.take() {
+            let _ = front.join();
+        }
+        if let Some(behind) = self.behind.take() {
+            let _ = behind.join();
+        }
+    }
+}
+
+/// One connection of a [`StandIn`]: it answers a `hello` with `hello`,
+/// and passes each other ask to the `boom host` on `behind`.
+fn stand_in_connection(
+    stream: std::os::unix::net::UnixStream,
+    hello: &serde_json::Value,
+    behind: &Path,
+    asks: &Mutex<Vec<serde_json::Value>>,
+    ended: &std::sync::atomic::AtomicBool,
+) {
+    use std::io::{BufRead, BufReader, Write};
+    let mut writer = stream.try_clone().unwrap();
+    let mut passed: Option<(
+        BufReader<std::os::unix::net::UnixStream>,
+        std::os::unix::net::UnixStream,
+    )> = None;
+    for line in BufReader::new(stream).lines() {
+        let Ok(line) = line else { return };
+        let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
+        asks.lock().unwrap().push(ask.clone());
+        let answer = if ask["ask"] == "hello" {
+            hello.to_string()
+        } else {
+            let (reader, writer) = passed.get_or_insert_with(|| {
+                let stream = std::os::unix::net::UnixStream::connect(behind).unwrap();
+                (BufReader::new(stream.try_clone().unwrap()), stream)
+            });
+            writer.write_all(format!("{line}\n").as_bytes()).unwrap();
+            let mut back = String::new();
+            reader.read_line(&mut back).unwrap();
+            if ask["ask"] == "end" {
+                ended.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            back.trim_end().to_owned()
+        };
+        if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
+            return;
+        }
+    }
+}
+
+/// The hello: a command of 0.44.0 names its version, its revision and
+/// its build, and a `boom host` on a thread of the test answers with its
+/// own three.
+#[test]
+fn the_hello() {
+    use std::io::{BufRead, BufReader, Write};
+    let mut place = Place::new();
+    place.made();
+    place.env.identity = command_of(Some("0.44.0"));
+    let stand_in = StandIn::of(&place, "0.44.0", boom::version::REVISION);
+    let log = place.run(&["log"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    assert_eq!(
+        stand_in.asks()[0],
+        serde_json::json!({
+            "ask": "hello",
+            "version": "0.44.0",
+            "revision": boom::version::REVISION,
+            "build": boom::version::BUILD,
+        })
+    );
+    assert!(stand_in.asked().contains(&"read".to_owned()));
+    drop(stand_in);
+
+    let serving = Serving::of(&place.store, None);
+    let stream = std::os::unix::net::UnixStream::connect(host::socket(&place.store)).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+    let ask = place
+        .env
+        .identity
+        .hello(serde_json::json!({"ask": "hello"}));
+    writer.write_all(format!("{ask}\n").as_bytes()).unwrap();
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    let answer: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        answer,
+        serde_json::json!({
+            "answer": "hello",
+            "version": boom::version::word(),
+            "revision": boom::version::REVISION,
+            "build": boom::version::BUILD,
+        })
+    );
+    drop((reader, writer));
+    drop(serving);
+}
+
+/// A boom host of an older version than the command's is asked to end,
+/// and the command then opens the store alone and commits there
+/// (an-older-client-never-ends-a-newer-resident).
 #[test]
 fn a_boom_host_of_another_version_ends() {
-    use std::io::{BufRead, BufReader, Write};
-    let place = Place::new();
+    let mut place = Place::new();
     place.made();
-    let folder = place.store.clone();
-    let lock = host::lock(&folder).unwrap();
-    let listener = std::os::unix::net::UnixListener::bind(folder.join(host::SOCKET)).unwrap();
-    let other = std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        let mut reader = BufReader::new(stream.try_clone().unwrap());
-        let mut writer = stream;
-        let mut asks = Vec::new();
-        let mut line = String::new();
-        while reader.read_line(&mut line).unwrap() > 0 {
-            let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
-            line.clear();
-            let answer = match ask["ask"].as_str().unwrap() {
-                "hello" => serde_json::json!({"answer": "hello", "version": "0.0.0-another"}),
-                _ => serde_json::json!({"answer": "ending"}),
-            };
-            writer.write_all(format!("{answer}\n").as_bytes()).unwrap();
-            asks.push(ask["ask"].as_str().unwrap().to_owned());
-            if asks.last().map(String::as_str) == Some("end") {
-                break;
-            }
-        }
-        drop(listener);
-        std::fs::remove_file(folder.join(host::SOCKET)).unwrap();
-        drop(lock);
-        asks
-    });
+    place.env.identity = command_of(Some("0.44.0"));
+    let stand_in = StandIn::of(&place, "0.43.0", ANOTHER_REVISION);
     place.proposed("money-has-currency", "Every amount names its currency.");
-    assert_eq!(other.join().unwrap(), ["hello", "end"]);
+    assert_eq!(stand_in.asked(), ["hello", "end"]);
+    drop(stand_in);
     assert_eq!(place.acts(), ["registered", "proposed"]);
+}
+
+/// A boom host of a newer version than the command's is not asked to
+/// end, and the command commits through it
+/// (an-older-client-never-ends-a-newer-resident).
+#[test]
+fn a_newer_boom_host_runs_on() {
+    let mut place = Place::new();
+    place.made();
+    place.env.identity = command_of(Some("0.43.0"));
+    let stand_in = StandIn::of(&place, "0.44.0", ANOTHER_REVISION);
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    let asked = stand_in.asked();
+    assert!(!asked.contains(&"end".to_owned()), "{asked:?}");
+    assert!(asked.contains(&"commit".to_owned()), "{asked:?}");
+    drop(stand_in);
+    assert_eq!(place.acts(), ["registered", "proposed"]);
+}
+
+/// A command of no version asks no `boom host` to end, of a version or
+/// of none, and commits through it.
+#[test]
+fn a_command_of_no_version_ends_no_boom_host() {
+    for theirs in ["0.43.0", ""] {
+        let mut place = Place::new();
+        place.made();
+        place.env.identity = command_of(None);
+        let stand_in = StandIn::of(&place, theirs, ANOTHER_REVISION);
+        place.proposed("money-has-currency", "Every amount names its currency.");
+        let asked = stand_in.asked();
+        assert!(!asked.contains(&"end".to_owned()), "{theirs}: {asked:?}");
+        assert!(asked.contains(&"commit".to_owned()), "{theirs}: {asked:?}");
+        drop(stand_in);
+        assert_eq!(place.acts(), ["registered", "proposed"], "{theirs}");
+    }
 }
 
 /// Two proposals at once through boom host both count, and a commit at a
@@ -927,9 +1161,9 @@ fn host_gone(folder: &Path) {
     }
 }
 
-/// Asks the `boom host` of `folder` to end, as a command of another
-/// version does, its `hello` naming 0.37.0, and returns once it has gone.
-fn ended_by_another_version(folder: &Path) {
+/// Asks the `boom host` of `folder` to end, as a command of a newer
+/// version does, its `hello` naming 99.0.0, and returns once it has gone.
+fn ended_by_a_newer_version(folder: &Path) {
     use std::io::{BufRead, BufReader, Write};
     let stream = std::os::unix::net::UnixStream::connect(host::socket(folder)).unwrap();
     let mut reader = BufReader::new(stream.try_clone().unwrap());
@@ -940,7 +1174,7 @@ fn ended_by_another_version(folder: &Path) {
         reader.read_line(&mut line).unwrap();
         serde_json::from_str::<serde_json::Value>(&line).unwrap()
     };
-    let hello = answer(r#"{"ask":"hello","version":"0.37.0"}"#);
+    let hello = answer(r#"{"ask":"hello","version":"99.0.0"}"#);
     assert_eq!(hello["version"], boom::version::word());
     assert_eq!(answer(r#"{"ask":"end"}"#)["answer"], "ending");
     host_gone(folder);
@@ -997,7 +1231,7 @@ fn signed_while_boom_host_ends(place: &Place, act: &[&str], end: &dyn Fn(), last
 }
 
 /// The order of 2026-12-12 on deneb: `boom accept` reads through boom
-/// host, and while the person's key signs, a command of another version
+/// host, and while the person's key signs, a command of a newer version
 /// asks boom host to end. The accept commits, as it would had boom host
 /// run on.
 #[test]
@@ -1010,7 +1244,7 @@ fn an_accept_commits_where_a_command_of_another_version_ends_boom_host_while_the
     signed_while_boom_host_ends(
         &place,
         &["accept", &target, "--key", &ada],
-        &|| ended_by_another_version(&place.store),
+        &|| ended_by_a_newer_version(&place.store),
         "accepted",
     );
     assert_eq!(place.status("money-has-currency", &version), "accepted");
@@ -1055,14 +1289,14 @@ fn a_reject_and_a_note_commit_where_boom_host_ends_while_the_key_signs() {
             "--key",
             &ada,
         ],
-        &|| ended_by_another_version(&place.store),
+        &|| ended_by_a_newer_version(&place.store),
         "noted",
     );
     let _serving = Serving::of(&place.store, None);
     signed_while_boom_host_ends(
         &place,
         &["reject", &target, "--reason", "Not yet.", "--key", &ada],
-        &|| ended_by_another_version(&place.store),
+        &|| ended_by_a_newer_version(&place.store),
         "rejected",
     );
 }
