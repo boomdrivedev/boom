@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-keeps-private-names-out",
+  "log": "sluice/log@1",
+  "base": "71e35d40c4372aa7fa4eea723550d4934ba80f0b",
+  "verified": true,
+  "covered_by": {
+    "at": "71e35d40c4372aa7fa4eea723550d4934ba80f0b",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 15
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "71e35d40c4372aa7fa4eea723550d4934ba80f0b",
+  "kept": "2026-12-12T23:53:18Z"
+}

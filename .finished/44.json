@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 44,
+  "branch": "bolt/boom-keeps-private-names-out",
+  "head": "84f01c0c629aff1decd196e7004005a3b059e1b0",
+  "from": {
+    "agent": "change/boom-refuses-a-version-that-names-a-private-name",
+    "worktree": "change/boom-refuses-a-version-that-names-a-private-name",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-refuses-a-version-that-names-a-private-name",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T23:52:40Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "e28bd3bcb19c3ea898acc6abd82d81d0c36ab3f8",
+    "on": "aeab020fbec57fa3f8c1e6cc1c41dc8e03bc3b3d",
+    "submissions": [
+      44
+    ]
+  },
+  "result": "passed",
+  "landed_as": "71e35d40c4372aa7fa4eea723550d4934ba80f0b",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 26000,
+  "span": "00-5c9925cc97493d57d41012f397be8a91-0abdefe6321c4c18-01"
+}
