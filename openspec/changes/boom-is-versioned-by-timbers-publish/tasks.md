@@ -163,7 +163,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   prints `changes changes-cases format marketplace specs terms toolchain`,
   and
   `devenv shell -- moon run root:format` passes.
-- [ ] 5.2 `cliff.toml` keeps its `[changelog]` and `[git]` tables, drops
+- [x] 5.2 `cliff.toml` keeps its `[changelog]` and `[git]` tables, drops
   its `[bump]` table and its `tag_pattern`, and names no `output`. Its
   opening comment says that timber's publish renders boom's notes under
   it, that timber's version rule gives the bump, the initial version and

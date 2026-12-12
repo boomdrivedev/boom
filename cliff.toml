@@ -1,10 +1,10 @@
-# git-cliff: the next version and the release notes, from the
-# conventional commits since the newest v* tag by version. The release
-# workflow releases with it on each landing on main
-# (.github/workflows/release.yml). The version lives in the release commit
-# its tag names, written by set-version.sh; main's tree names 0.0.0
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
-# a-release-tags-a-release-commit-off-main; main-names-version-0-0-0).
+# git-cliff's template of boom's notes: timber's publish renders the
+# notes of each version of boom under its [changelog] and [git] tables
+# (a-versions-notes-are-rendered-by-the-version-rules-tool). timber's
+# version rule gives the bump, the initial version and the prefix of the
+# tag, so this file names none of them. It names no output, so timber's
+# publish makes no release commit for boom, and the tree keeps no
+# changelog (a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs).
 #
 # sluice's cliff.toml at boomdrivedev/sluice b6c30e78, for boom: its
 # addresses are boom's repository's.
@@ -40,7 +40,6 @@ filter_unconventional = true
 split_commits = false
 protect_breaking_commits = true
 filter_commits = false
-tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 topo_order = false
 sort_commits = "oldest"
 commit_preprocessors = [{ pattern = '(?m)^Co-Authored-By:.*$', replace = "" }]
@@ -56,8 +55,3 @@ commit_parsers = [
   { message = "^chore", skip = true },
   { message = ".*", skip = true },
 ]
-
-[bump]
-features_always_bump_minor = true
-breaking_always_bump_major = false
-initial_tag = "v0.1.0"
