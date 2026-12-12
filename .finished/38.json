@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 38,
+  "branch": "main",
+  "head": "8e45bd90282445e7195d9c5ee345e6d5bfce604d",
+  "from": {
+    "agent": "fix/main--boom-accept-survives-the-key-touch",
+    "worktree": "pull/100",
+    "head": "fix/main--boom-accept-survives-the-key-touch"
+  },
+  "submitted": "2026-12-12T02:30:08Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4f23e412d9675b3490e5e5ffecbf53c300e70006",
+    "on": "1cff1b1d00cc5ff1f98368a371cd6bdceb9fafb1",
+    "submissions": [
+      38
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e14702700fef020f50f7294a633cc4e267fb52fe",
+  "subject": "fix/main--boom-accept-survives-the-key-touch",
+  "under_test_ms": 67000,
+  "span": "00-10d53235e38b1a8fb6422bf7d6557feb-bbdcb92b66390e9e-01"
+}

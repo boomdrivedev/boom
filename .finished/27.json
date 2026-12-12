@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 27,
+  "branch": "main",
+  "head": "b778315dcc2b9d1693ba594eb4d46587bbc84ff5",
+  "from": {
+    "agent": "bolt/a-persons-round-ends-in-three-acts",
+    "worktree": "pull/91",
+    "head": "bolt/a-persons-round-ends-in-three-acts"
+  },
+  "submitted": "2026-12-08T17:42:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a498dbd33330fbc041cd9e70b15fbdc947659a77",
+    "on": "3adcac80badc8342b1c6eb9758652d7f4e2fe910",
+    "submissions": [
+      27
+    ]
+  },
+  "result": "passed",
+  "landed_as": "469b9b925b60c33ceec283bc1fcbc03213a80be4",
+  "subject": "bolt/a-persons-round-ends-in-three-acts",
+  "under_test_ms": 29000
+}

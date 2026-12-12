@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 12,
+  "branch": "main",
+  "head": "2ff0f65ed3b6326465da4f9e5668b97c97a1e982",
+  "from": {
+    "agent": "bolt/booms-entries-are-readable-beyond-boom",
+    "worktree": "pull/83",
+    "head": "bolt/booms-entries-are-readable-beyond-boom"
+  },
+  "submitted": "2026-12-07T03:09:03Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "8ca436bf88565089608b1f0a3a51ca7bb94fae71",
+    "on": "a2a81f489c642582a4b0ae0acdeb8202d7d8d077",
+    "submissions": [
+      12
+    ]
+  },
+  "result": "passed",
+  "landed_as": "b2c7ec6aff606164810d7449cf8767385e5ef0e0",
+  "subject": "bolt/booms-entries-are-readable-beyond-boom",
+  "under_test_ms": 25000
+}

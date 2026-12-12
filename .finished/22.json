@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 22,
+  "branch": "main",
+  "head": "e8f643f496ce80081e4147537fcfc9fee2c9fc04",
+  "from": {
+    "agent": "bolt/a-machine-fetches-a-drives-boom-files-from-the-cloud",
+    "worktree": "pull/89",
+    "head": "bolt/a-machine-fetches-a-drives-boom-files-from-the-cloud"
+  },
+  "submitted": "2026-12-07T19:45:35Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "fa0bd76e4f9d5a853377f40a4f171dea2dcd5b71",
+    "on": "32d66d9720df441db6ba7d5cc15c9c4261f9ff8a",
+    "submissions": [
+      22
+    ]
+  },
+  "result": "passed",
+  "landed_as": "25e5fc25e58c701c354f3b7c2ab12498d93b53d3",
+  "subject": "bolt/a-machine-fetches-a-drives-boom-files-from-the-cloud",
+  "under_test_ms": 27000
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 40,
+  "branch": "main",
+  "head": "8b9393215314df81b34dd07aca733deffeca2333",
+  "from": {
+    "agent": "bolt/boom-signs-through-weir",
+    "worktree": "pull/101",
+    "head": "bolt/boom-signs-through-weir"
+  },
+  "submitted": "2026-12-12T15:12:47Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "50d5e587f64a14b6a9538f7706be96c6eb50cf58",
+    "on": "e14702700fef020f50f7294a633cc4e267fb52fe",
+    "submissions": [
+      40
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c66e191e14a79dfa1cc7b982759ad8cc9cba1022",
+  "subject": "bolt/boom-signs-through-weir",
+  "under_test_ms": 47000,
+  "span": "00-50c9b92a9515d47b1fbf0aade644d035-da169f1fc208fcdf-01"
+}

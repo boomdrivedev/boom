@@ -1,0 +1,42 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 15,
+  "branch": "main",
+  "head": "fa64fb9734ba796a42265974cff26cba8fefa8c5",
+  "from": {
+    "agent": "bolt/boom-shares-a-drives-files-through-the-cloud",
+    "worktree": "pull/86",
+    "head": "bolt/boom-shares-a-drives-files-through-the-cloud"
+  },
+  "submitted": "2026-12-07T15:56:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "879b846cb5de51113f9bef6cc5633f16fb5352d5",
+    "on": "f96bef0e69245fc9ea96fc33f67a0f94744a8406",
+    "submissions": [
+      15
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "boom:lint",
+      "hash": "134741a116d87150e1c895b3f59f6aa0925894a87ec4115dfe13ebd4c5d3f7bb",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice-remote/origin/.logs/main/c9/boom:lint.log"
+    },
+    {
+      "task": "boom:typecheck",
+      "hash": "ab3c7f0569b0830f9557aee4888e84df383ee855308af1e0dc930045d7ceed9d",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice-remote/origin/.logs/main/c9/boom:typecheck.log"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-07T16:06:00Z"
+  },
+  "subject": "bolt/boom-shares-a-drives-files-through-the-cloud",
+  "under_test_ms": 75000
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 21,
+  "branch": "main",
+  "head": "98ae2f82449fbc114b0da6afb04a7b1620fb98dc",
+  "from": {
+    "agent": "fix/main--the-cargo-hashes-follow-the-lock",
+    "worktree": "pull/88",
+    "head": "fix/main--the-cargo-hashes-follow-the-lock"
+  },
+  "submitted": "2026-12-07T17:44:43Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9bebda11f7cc7bcbd573f40d7a5c289261f668cd",
+    "on": "cc52a559700ee9894a7796101bd3750aadf2f656",
+    "submissions": [
+      21
+    ]
+  },
+  "result": "passed",
+  "landed_as": "32d66d9720df441db6ba7d5cc15c9c4261f9ff8a",
+  "subject": "fix/main--the-cargo-hashes-follow-the-lock",
+  "under_test_ms": 28000
+}

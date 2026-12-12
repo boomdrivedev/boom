@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 35,
+  "branch": "main",
+  "head": "ee50e58049953ed6179d4bfc8efa885f48457a07",
+  "from": {
+    "agent": "fix/main--the-resident-keeps-its-sync-and-says-why",
+    "worktree": "pull/97",
+    "head": "fix/main--the-resident-keeps-its-sync-and-says-why"
+  },
+  "submitted": "2026-12-10T15:33:44Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ad8365ecd20776d1b47724ec7cbbb2c0dc425bab",
+    "on": "c2e8baa395944abf80dc5bb7dd18d2de6bc0af3d",
+    "submissions": [
+      35
+    ]
+  },
+  "result": "passed",
+  "landed_as": "174443da9618747c0d23439e160bd5ff46f3aa63",
+  "subject": "fix/main--the-resident-keeps-its-sync-and-says-why",
+  "under_test_ms": 115000
+}

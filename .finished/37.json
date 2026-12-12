@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 37,
+  "branch": "main",
+  "head": "dd445dee45ce3ce1e6a2f0ebd2e746ba6476d25b",
+  "from": {
+    "agent": "bolt/a-session-starts-while-booms-store-is-held",
+    "worktree": "pull/99",
+    "head": "bolt/a-session-starts-while-booms-store-is-held"
+  },
+  "submitted": "2026-12-11T03:51:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ee1a6e8d887ed20c6d502b670aa4e1d9ec7fd5e6",
+    "on": "77c8677b65849f56cce49103c58822d91ce9257f",
+    "submissions": [
+      37
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1cff1b1d00cc5ff1f98368a371cd6bdceb9fafb1",
+  "subject": "bolt/a-session-starts-while-booms-store-is-held",
+  "under_test_ms": 27000
+}
