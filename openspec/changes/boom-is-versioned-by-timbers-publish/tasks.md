@@ -111,7 +111,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   free. True when
   `devenv shell -- moon run boom:test-files -- --lib tests::store::`
   passes.
-- [ ] 3.4 `boom host`'s first log line is `boom host <version>, revision
+- [x] 3.4 `boom host`'s first log line is `boom host <version>, revision
   <revision>, leads the stores of <folder>`, with `of no version` in
   place of `<version>` where there is none, and the end-to-end test of
   `crates/boom/tests/end_to_end/store.rs` that reads `host.log` holds
