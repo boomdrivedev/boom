@@ -3,7 +3,7 @@
 ## Purpose
 What a boom release is and how a machine gets one: a tag naming a tree
 that says its version, made from a landing on main, whose binaries run
-anywhere and whose flake gives boom and its plugin at that one version
+anywhere and whose flake gives boom and its plugin at one revision
 (blueprints principles 14 and 17; boomdrive record 0023; record 0010).
 
 ## Requirements
@@ -80,8 +80,8 @@ boom's version SHALL come from the tree it is built from and nothing else: no en
 
 #### Scenario: The flake's package
 
-- **WHEN** the flake's `boom` package is evaluated for each system it gives
-- **THEN** its version is `Cargo.toml`'s workspace version
+- **WHEN** the flake's `boom` package is evaluated for each system
+- **THEN** it hands its build no version: no `BOOM_VERSION` among the variables of its build, and no `version` of its own
 
 #### Scenario: Nothing handed to the build
 
@@ -97,20 +97,6 @@ A release's binaries SHALL be built by cargo, `--locked`, with the Rust the tree
 - **WHEN** the release workflow is checked
 - **THEN** its binaries job names only `-linux-musl` Linux targets, runs the writer before `cargo build --release --locked -p boom --target`, runs the built binary's `--version` against the tag, and installs no Nix and runs no `nix` command
 
-### Requirement: The flake gives a release's boom and plugin at one version
-
-boom's flake SHALL give, for each of aarch64-darwin, aarch64-linux and x86_64-linux, the package `boom`, also its default, and `boom-claude-plugin`, the plugin's folder of the same tree, at the `boom` package's version, so a machine installs boom and its plugin from one tag. It SHALL give no other system.
-
-#### Scenario: Every system evaluates
-
-- **WHEN** the flake is evaluated with no store
-- **THEN** both packages of each of the three systems evaluate to a derivation, and no other system is given
-
-#### Scenario: The plugin at boom's version
-
-- **WHEN** the flake's `boom-claude-plugin` is evaluated for each system
-- **THEN** its version is that system's `boom` package's, and its source is the tree's `plugins/claude-code`
-
 ### Requirement: The flake takes each git crate from the lock's revision
 
 boom's flake SHALL fetch each git crate at the revision that `Cargo.lock` names, by the hash that `nix/packages/git-crates.nix` holds beside that revision. The gate SHALL hold each entry to the lock and each hash to the crate's tree at that revision with sluice's check, fetching and building nothing, so a moved pin fails in the change that moves it.
@@ -124,3 +110,27 @@ boom's flake SHALL fetch each git crate at the revision that `Cargo.lock` names,
 
 - **WHEN** `Cargo.lock` names a revision of a git crate that is not the revision of its entry, or an entry's hash is not its tree's
 - **THEN** `nix:typecheck` fails with a line that names the crate, and for a hash, the command that gives the tree's hash
+
+### Requirement: The flake gives boom and its plugin at one revision
+
+boom's flake SHALL give, for each of aarch64-darwin, aarch64-linux and x86_64-linux, the package `boom`, also its default, and `boom-claude-plugin`, the plugin's folder of the same tree, both from the flake's one revision, so a machine installs boom and its plugin from one commit. Neither SHALL give a `version`. Each SHALL carry the flake's revision as `revision`, and `boom` SHALL hand its build that revision as `BOOM_REVISION`. It SHALL give no other system.
+
+#### Scenario: Every system evaluates
+
+- **WHEN** the flake is evaluated with no store
+- **THEN** both packages of each of the three systems evaluate to a derivation, and no other system is given
+
+#### Scenario: No version
+
+- **WHEN** the flake's `boom` and `boom-claude-plugin` are evaluated for each system
+- **THEN** neither gives a `version`, and `boom` hands its build `BOOM_REVISION` and no `BOOM_VERSION`
+
+#### Scenario: The flake's revision
+
+- **WHEN** the flake is evaluated as the commit `C`, and again as a tree with changes whose dirty revision is `D`
+- **THEN** the `revision` of each system's `boom` and `boom-claude-plugin`, and the `BOOM_REVISION` that `boom` hands its build, are `C`, and then `D`
+
+#### Scenario: The plugin at boom's revision
+
+- **WHEN** the flake's `boom-claude-plugin` is evaluated for each system
+- **THEN** its `revision` is that system's `boom` package's, and its source is the tree's `plugins/claude-code`

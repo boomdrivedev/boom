@@ -2,8 +2,8 @@
 
 ## Purpose
 What boom's flake gives a host's configuration: the module
-`services.boom`, which installs boom and its Claude Code plugin from one
-release when a host turns it on, and changes nothing else on the host.
+`services.boom`, which installs boom and its Claude Code plugin of one
+revision when a host turns it on, and changes nothing else on the host.
 
 ## Requirements
 
@@ -97,20 +97,6 @@ Where Boom is on with a plugin, the shell's start SHALL put `/run/current-system
 - **WHEN** the lines run for a folder that does not exist, with `CLAUDE_CODE_PLUGIN_DIRS` unset
 - **THEN** `CLAUDE_CODE_PLUGIN_DIRS` stays unset, and no variable of the lines' is left set
 
-### Requirement: boom and its plugin are of one release
-
-Where Boom is on and both the package and the plugin give a version, the module SHALL refuse a system in which the two versions differ, with a failed assertion that names both versions and both options. A package or a plugin that gives no version SHALL not be refused for it.
-
-#### Scenario: A host's boom of another release
-
-- **WHEN** Boom is on, and the host gives a package whose version is `9.9.9` while the plugin is the flake's
-- **THEN** the system fails an assertion that names `services.boom.package`, `9.9.9`, `services.boom.plugin` and the plugin's version
-
-#### Scenario: A host's boom with no version
-
-- **WHEN** Boom is on, and the host gives a package that has no version
-- **THEN** the system fails no assertion
-
 ### Requirement: The module runs nothing on the host
 
 The module SHALL start no service, run no step at activation, write no file of boom's or of Claude Code's, and run no `claude`. boom makes its own store and state when it first runs, and a person writes boom's settings.
@@ -119,3 +105,22 @@ The module SHALL start no service, run no step at activation, write no file of b
 
 - **WHEN** Boom is on, on each platform
 - **THEN** the system's activation scripts, its user activation scripts on NixOS, its launchd agents and daemons on nix-darwin, and its systemd services on NixOS are those of the same system with Boom off
+
+### Requirement: boom and its plugin are of one revision
+
+Where Boom is on and both the package and the plugin give a `revision`, the module SHALL refuse a system in which the two revisions differ, with a failed assertion that names both revisions and both options. A package or a plugin that gives no revision SHALL not be refused for it. The module SHALL compare no versions.
+
+#### Scenario: A boom and a plugin of two revisions
+
+- **WHEN** Boom is on, and the host gives a package whose revision is `aaaaaaa` and a plugin whose revision is `bbbbbbb`
+- **THEN** the system fails an assertion that names `services.boom.package`, `aaaaaaa`, `services.boom.plugin` and `bbbbbbb`
+
+#### Scenario: A host's boom with no revision
+
+- **WHEN** Boom is on, and the host gives a package that has no revision
+- **THEN** the system fails no assertion
+
+#### Scenario: Two versions of one revision
+
+- **WHEN** Boom is on, and the host gives a package of version `9.9.9` and a plugin of version `9.9.8`, both of revision `aaaaaaa`
+- **THEN** the system fails no assertion
