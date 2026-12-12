@@ -183,7 +183,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 6. No manifest names a version
 
-- [ ] 6.1 This branch holds the flake of the change
+- [x] 6.1 This branch holds the flake of the change
   `booms-flake-gives-boom-and-its-plugin-at-one-revision`, which reads no
   version from `Cargo.toml` (design decision 4). Where
   `git grep -n workspace.package origin/bolt/boom-is-released-by-timbers-publish -- flake.nix`
