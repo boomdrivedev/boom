@@ -1398,6 +1398,14 @@ impl Client {
         let _ = self.writer.shutdown(std::net::Shutdown::Both);
         gone(folder);
     }
+
+    /// Closes the connection, as before a wait on the person: the
+    /// process that answered it no longer serves this command, and the
+    /// connection asks nothing more.
+    pub fn let_go(&mut self) {
+        let _ = self.writer.shutdown(std::net::Shutdown::Both);
+        self.lost = true;
+    }
 }
 
 /// Whether `socket` is the socket of `boom host`, `host.sock`.
@@ -1520,6 +1528,11 @@ impl Hosted {
     /// Asks `boom host` to end, and returns once it has gone.
     pub fn end(&self, folder: &Path) {
         self.client.borrow_mut().end(folder);
+    }
+
+    /// Closes the connection ([`Client::let_go`]).
+    pub fn let_go(&self) {
+        self.client.borrow_mut().let_go();
     }
 
     /// Whether the connection was lost, as where the process that answered

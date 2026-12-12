@@ -50,6 +50,7 @@ use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
 use crate::judge::{self, Claim, Proof, State, Verdict, Version};
 use crate::ledger::{self, Logged};
+use crate::sign::Signer;
 use crate::Failure;
 
 /// The store's name: a drive's boom store is `boom_<drive>`.
@@ -905,6 +906,27 @@ impl Store {
             Access::Alone(alone) => Ok(alone.clone()),
             Access::Host(_) | Access::Holder(_) => unreachable!("the store is held alone"),
         }
+    }
+
+    /// The signature of `message` by `signer`, a person's key, which
+    /// waits on the person for as long as they take. Where the command
+    /// reads through `boom host`, or through the command that holds the
+    /// store alone, it closes that connection before the key asks for the
+    /// person, and once the key has signed, it opens the store again as a
+    /// write opens it. So `boom host` may end while the person signs, for
+    /// any cause, and the act still commits at the base that it then
+    /// reads
+    /// (a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs).
+    /// A command that holds the store alone holds it on.
+    pub fn sign(&mut self, signer: &dyn Signer, message: &[u8]) -> Result<String, Failure> {
+        match &self.access {
+            Access::Alone(_) => return signer.sign(message),
+            Access::Host(hosted) => hosted.let_go(),
+            Access::Holder(holder) => holder.hosted.let_go(),
+        }
+        let signature = signer.sign(message)?;
+        self.access = held(&self.location, true)?;
+        Ok(signature)
     }
 
     /// The store opened as a write opens it, where the command read it
