@@ -1,135 +1,148 @@
 {
-  "description": "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
+  "description": "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, an owner's add of a key under rule set 7, and an owner's add of a private name under rule set 8.",
   "accepter": "ada",
   "events": [
     {
       "number": 1,
       "parent": 0,
       "name": "v1.Registered",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQL872P99d8ydN2\nbc4ghwV3EOx1cU+npjGe8bjehaKSmgG1t8oS2f4MowLdeGpccX1g/jfthMhn3SrJOgb4jI\nRQwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKS0nQ8wusrAXj\n1kcwOVRGrgHMNKpvIHbswoMmJybxAn4K7izAQOVrXI2+lMB6IZp/QVi3pvGaA3IqxcVZo+\n9goBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
       }
     },
     {
       "number": 2,
       "parent": 1,
       "name": "v1.Registered",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQHKJxfFRyyVW9x\nfKiTgf3FcpKCzyaMwVLR8uDaOl83ecPj24xOciOgnz5AOwTbqtDtJLlcL5//3AOxhwSA6g\nKgMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"9ecbabb33949c460843eb9168fd86d3e41644f75cbe0f6a589ad38ed02fc26a1\"},\"signers_last_act\":\"481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8\",\"person\":\"bo\",\"key\":\"sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFkat3HrvP1tnLkJTRBlKK3Rpp1EwsH2J/CJ7Fi5xhrfn05qvw0EXAxpOjxorXyXynK+ZN70om/s0mPdmKkngPAAAAAMYm9vbS5leGFtcGxl\",\"owner\":false}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK0S8o5f3u58fK\nLZ/MAv12q89+v5HFNrVRGAg3i1jaZuiu0rbxhMsyj9MAZ9geAhXg7z4WZfSQpi1vSFRClK\n8AYBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"ffcaa7ec968911da879aba21004dabed9aa7c9f33347499fe322e02f4079d292\"},\"signers_last_act\":\"5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234\",\"person\":\"bo\",\"key\":\"sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFkat3HrvP1tnLkJTRBlKK3Rpp1EwsH2J/CJ7Fi5xhrfn05qvw0EXAxpOjxorXyXynK+ZN70om/s0mPdmKkngPAAAAAMYm9vbS5leGFtcGxl\",\"owner\":false}"
       }
     },
     {
       "number": 3,
       "parent": 2,
       "name": "v1.Proposed",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}}"
       }
     },
     {
       "number": 4,
       "parent": 3,
       "name": "v1.Accepted",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAggTl3Dq\nh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJOn0aiQH5O8Co\nvAmxs05oiluWNXuY/ztUq7TexB/9t2GW+i2zrr7IjG4Qjgnk1dqYanb7FFz6mwgj4Z0pNi\nyAwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":3,\"head\":\"76401a6494810ce5d4baedb122b2d99baf55ba7e03bcf0bcedd61c9f86ecd85b\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAggTl3Dq\nh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQIkUReuTk7JjYD\nubh7xLxUxJh3T4KviMLg/ajszitVLOWPs9H3Mp8wzeK17ueVSdP4c2B02VgPG1LXoq6THM\nPA8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":3,\"head\":\"2b7b5c4352cffd2c56e2ad9a98ffd0eb55e3772d2a3c43262ab312676f60e514\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}"
       }
     },
     {
       "number": 5,
       "parent": 4,
       "name": "v1.Accepted",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFIKrKwayxw4ra\ntP8iXVUdZrYNPAyjAWGkeX3gR50xGvdsDTDI0YmWNpL7EdI3F5ggxfB7d8VDwFTqY5gha/\nXQABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"bc0d00d8da5544eb10256792780111ca16218b46ac87103f3a3c3e668350ac94\"},\"signers_last_act\":\"b1a1ea73aa494b5a6733994a3188c99f07472a2c0760f694011b35048d620bc0\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"09a7c560764ad202502490e3ac12419a903ef0a5e4af509080f4e80b2f34d36b\"},\"signers_last_act\":\"fc54b3edc38c25bc3a5512954b5b6492056ed42593681475fc91e1ea70e298a4\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}"
       }
     },
     {
       "number": 6,
       "parent": 5,
       "name": "v1.Accepted",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGzwiehn1f5O1W\niTIdxJvRpkDdzQD8LHtO1VZt1yGGDPwDFUOKVQD1x3PbxS5dnFeJOadjQFH4r3MV7qZF6t\nYQIBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"d18bdc6909e22d2aef2b088d3bcefb249e4071d266a4415907ca5ad9acea9236\"},\"signers_last_act\":\"b1a1ea73aa494b5a6733994a3188c99f07472a2c0760f694011b35048d620bc0\",\"name\":\"money-has-currency\",\"version\":\"000000000000\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDcdk08Idd/DeQ\nX8tWAkqvp/QfdR3RO5siA40EGKaFkpp4UVSI2phWvrB1zalW1QwW91oFVKZZ4F/htQiWcu\n9ggBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"91672908f4fd3a966be58c9029577ed49bd544ea55c22e33772e26534223738d\"},\"signers_last_act\":\"fc54b3edc38c25bc3a5512954b5b6492056ed42593681475fc91e1ea70e298a4\",\"name\":\"money-has-currency\",\"version\":\"000000000000\"}"
       }
     },
     {
       "number": 7,
       "parent": 6,
       "name": "v1.Proposed",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}}"
       }
     },
     {
       "number": 8,
       "parent": 7,
       "name": "v1.Appended",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424300,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"sluice host deneb\"}},\"links\":[\"0000000000000000000000000000000000000000000000000000000000000000\"],\"content\":{\"bolt\":\"b-12\"}}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424300,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"sluice host deneb\"}},\"links\":[\"0000000000000000000000000000000000000000000000000000000000000000\"],\"content\":{\"bolt\":\"b-12\"}}"
       }
     },
     {
       "number": 9,
       "parent": 8,
       "name": "v1.Accepted",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAIcAAAAic2stZWNkc2Etc2hhMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQ\nAAAAhuaXN0cDI1NgAAAEEEWRq3ceu8/W2cuQlNEGUordGmnUTCwfYn8InsWLnGGt+fTmq/\nDQRcDGk6PGitfJfKcr5k3vSib+zSY92YqSeA8AAAAAxib29tLmV4YW1wbGUAAAAEYm9vbQ\nAAAAAAAAAGc2hhNTEyAAABegAAACt3ZWJhdXRobi1zay1lY2RzYS1zaGEyLW5pc3RwMjU2\nQG9wZW5zc2guY29tAAAASAAAACBIFPAtGE0EyJN212V1rCHn5R2kptKR45eG9+8fE7fhkA\nAAACANe0SAfTP+z8BkVXO5MJwSMyqJ+nH4MWMg+4I2CBWr6AEAAAABAAAAFGh0dHBzOi8v\nYm9vbS5leGFtcGxlAAAA2nsidHlwZSI6IndlYmF1dGhuLmdldCIsImNoYWxsZW5nZSI6Il\nUxTklVMGxIQUFBQUJHSnZiMjBBQUFBQUFBQUFCbk5vWVRVeE1nQUFBRUF0ZmtZRWRGZ1VT\nNU1oQmlLYUZBYlowbm0xLTdmTlZnRXdrU2d2amtkY3d6TDhNaUxwcm1DZ1BKOC1ReFRJej\nB2TVhPRlZCcTZGRWJuajZhR0hieDkxIiwib3JpZ2luIjoiaHR0cHM6Ly9ib29tLmV4YW1w\nbGUiLCJjcm9zc09yaWdpbiI6ZmFsc2V9AAAAAA==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":6,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":8,\"head\":\"8da41024bc1bcd306e27a5e0b18d1efed393be393eb764694a5db43ee44acf6d\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAIcAAAAic2stZWNkc2Etc2hhMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQ\nAAAAhuaXN0cDI1NgAAAEEEWRq3ceu8/W2cuQlNEGUordGmnUTCwfYn8InsWLnGGt+fTmq/\nDQRcDGk6PGitfJfKcr5k3vSib+zSY92YqSeA8AAAAAxib29tLmV4YW1wbGUAAAAEYm9vbQ\nAAAAAAAAAGc2hhNTEyAAABegAAACt3ZWJhdXRobi1zay1lY2RzYS1zaGEyLW5pc3RwMjU2\nQG9wZW5zc2guY29tAAAASAAAACBrMxwthqrIhecpHlzX7ixkwBeLtyst89xmEP7mCXy9+g\nAAACB5rbObCOXmpZK3MqAOgChUvjVkB2+H3Y0HcRBntFjz0AEAAAABAAAAFGh0dHBzOi8v\nYm9vbS5leGFtcGxlAAAA2nsidHlwZSI6IndlYmF1dGhuLmdldCIsImNoYWxsZW5nZSI6Il\nUxTklVMGxIQUFBQUJHSnZiMjBBQUFBQUFBQUFCbk5vWVRVeE1nQUFBRUM3dUo0UjVzMmNS\nb2J2X0tqMFNsVXU1cTBkR2RzZDM4bmFKM2Z1NzVtelB2RTVlbWNMdDRyVS1GQ3g3VnFCZF\nlDSlFDTU91dTZhemd2cUYzYVNIOVpOIiwib3JpZ2luIjoiaHR0cHM6Ly9ib29tLmV4YW1w\nbGUiLCJjcm9zc09yaWdpbiI6ZmFsc2V9AAAAAA==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":6,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":8,\"head\":\"95042d925ef6b4a83a9141eaa9d3f63b175ba7d1800a2ab6dec24090c779ee5a\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}"
       }
     },
     {
       "number": 10,
       "parent": 9,
       "name": "v2.KeyAdded",
-      "client": "d401fd60806657c7b14f20108882b1d7",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNYkdTNa1kyMkr\nSdZQrchmE8Te13XbMiiH5CU7TBoWqFqn1E/bKZojk5jeiX1F4JZmeTmDV1O56KYJpnrFC1\nMQ0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"f6af53172a314a759771d97b14909d0da268bf66dec1d77afa2f0d5649aef803\"},\"signers_last_act\":\"17f0fdea45ab127a6410fceb3d7123885d2d4b4b49c155d3215165fb29c369f0\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQN29KVDzRtgnAV\nrJPPWtOggkpUdw5ZH8uf3JaMsR9HCuTPx5N+1lriYIiv7ZZQ4tAqaVer4wBPBA/fCiEUAc\niAIBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"e5ed9287be27e455f62cd4ba7cfd6bd43570b18e48fc9b9cd2318abee274b240\"},\"signers_last_act\":\"a23296493fb972d0e7ff1cae6d0bc49028a16e7e7d52248c707af8a4b9d548c6\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}"
+      }
+    },
+    {
+      "number": 11,
+      "parent": 10,
+      "name": "v2.PrivateNameAdded",
+      "client": "37bccd6e2eb14c502af343520508f5cd",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQESpSryMtMPZPN\nor3eB0L0yYRNep3rgDZphwLOW7j21jp7pFfSmYTyi928b+SnVKUQZZMbs62ZovTlyrx2O6\nQQwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"private_name_added\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"0553bd5e1ababe2ffbf842c91a20d0d1aac80cfa7623425289346e2a5b4731ab\"},\"signers_last_act\":\"323052e78a4ca1cb1ed846e88ce0a6746a0ed2174eb4985d06552d42382e8ccf\",\"name\":\"Example Machine\"}"
       }
     }
   ],
@@ -160,6 +173,7 @@
         "removed_in": null
       }
     ],
+    "private_names": [],
     "claims": [
       {
         "name": "money-has-currency",
@@ -224,7 +238,7 @@
       {
         "seq": 7,
         "counted": 0,
-        "reason": "it was written under rule set 9, and this boom judges by rule set 8 at most: a newer boom judges it"
+        "reason": "it was written under rule set 10, and this boom judges by rule set 9 at most: a newer boom judges it"
       },
       {
         "seq": 8,
@@ -240,6 +254,11 @@
         "seq": 10,
         "counted": 0,
         "reason": "adding a key comes with rule set 8: this one is of rule set 7"
+      },
+      {
+        "seq": 11,
+        "counted": 0,
+        "reason": "adding a private name comes with rule set 9: this one is of rule set 8"
       }
     ],
     "edges": [],
@@ -249,93 +268,102 @@
     "acts": [
       {
         "seq": 1,
-        "act_hash": "481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8",
+        "act_hash": "5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234",
         "act": "registered",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQL872P99d8ydN2\nbc4ghwV3EOx1cU+npjGe8bjehaKSmgG1t8oS2f4MowLdeGpccX1g/jfthMhn3SrJOgb4jI\nRQwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKS0nQ8wusrAXj\n1kcwOVRGrgHMNKpvIHbswoMmJybxAn4K7izAQOVrXI2+lMB6IZp/QVi3pvGaA3IqxcVZo+\n9goBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 2,
-        "act_hash": "b1a1ea73aa494b5a6733994a3188c99f07472a2c0760f694011b35048d620bc0",
+        "act_hash": "fc54b3edc38c25bc3a5512954b5b6492056ed42593681475fc91e1ea70e298a4",
         "act": "registered",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"9ecbabb33949c460843eb9168fd86d3e41644f75cbe0f6a589ad38ed02fc26a1\"},\"signers_last_act\":\"481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8\",\"person\":\"bo\",\"key\":\"sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFkat3HrvP1tnLkJTRBlKK3Rpp1EwsH2J/CJ7Fi5xhrfn05qvw0EXAxpOjxorXyXynK+ZN70om/s0mPdmKkngPAAAAAMYm9vbS5leGFtcGxl\",\"owner\":false}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQHKJxfFRyyVW9x\nfKiTgf3FcpKCzyaMwVLR8uDaOl83ecPj24xOciOgnz5AOwTbqtDtJLlcL5//3AOxhwSA6g\nKgMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"ffcaa7ec968911da879aba21004dabed9aa7c9f33347499fe322e02f4079d292\"},\"signers_last_act\":\"5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234\",\"person\":\"bo\",\"key\":\"sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFkat3HrvP1tnLkJTRBlKK3Rpp1EwsH2J/CJ7Fi5xhrfn05qvw0EXAxpOjxorXyXynK+ZN70om/s0mPdmKkngPAAAAAMYm9vbS5leGFtcGxl\",\"owner\":false}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK0S8o5f3u58fK\nLZ/MAv12q89+v5HFNrVRGAg3i1jaZuiu0rbxhMsyj9MAZ9geAhXg7z4WZfSQpi1vSFRClK\n8AYBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 3,
-        "act_hash": "9bbf3c7289036c07d003cfda02306763447d0ea296ec81d48d5c0661724b1215",
+        "act_hash": "a18bacf528cb45775464855e8210b8becdfe31803acec0597916938f09855cb2",
         "act": "proposed",
         "counted": 1,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}}",
         "signature": null
       },
       {
         "seq": 4,
-        "act_hash": "25e3991f63c2baba4c9692f19e7b73b579d9cc620cc0ad3239ed24047b9cdc8f",
+        "act_hash": "7f71b26022a4c07a0a339324db52f9a4b213a88754aacb8400bbcb4dd278924f",
         "act": "accepted",
         "counted": 0,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":3,\"head\":\"76401a6494810ce5d4baedb122b2d99baf55ba7e03bcf0bcedd61c9f86ecd85b\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAggTl3Dq\nh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJOn0aiQH5O8Co\nvAmxs05oiluWNXuY/ztUq7TexB/9t2GW+i2zrr7IjG4Qjgnk1dqYanb7FFz6mwgj4Z0pNi\nyAwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":3,\"head\":\"2b7b5c4352cffd2c56e2ad9a98ffd0eb55e3772d2a3c43262ab312676f60e514\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAggTl3Dq\nh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQIkUReuTk7JjYD\nubh7xLxUxJh3T4KviMLg/ajszitVLOWPs9H3Mp8wzeK17ueVSdP4c2B02VgPG1LXoq6THM\nPA8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 5,
-        "act_hash": "90fa1a60a61eb7d1e4d52a6abbb0edb90ab061492a11ab7d3bd3c878c0945216",
+        "act_hash": "a7cf2ff910d1671a3a3e95d124efcbe2de955ebb2acf79a3031bfe994f48ac3c",
         "act": "accepted",
         "counted": 0,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"bc0d00d8da5544eb10256792780111ca16218b46ac87103f3a3c3e668350ac94\"},\"signers_last_act\":\"b1a1ea73aa494b5a6733994a3188c99f07472a2c0760f694011b35048d620bc0\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"09a7c560764ad202502490e3ac12419a903ef0a5e4af509080f4e80b2f34d36b\"},\"signers_last_act\":\"fc54b3edc38c25bc3a5512954b5b6492056ed42593681475fc91e1ea70e298a4\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
         "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFIKrKwayxw4ra\ntP8iXVUdZrYNPAyjAWGkeX3gR50xGvdsDTDI0YmWNpL7EdI3F5ggxfB7d8VDwFTqY5gha/\nXQABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 6,
-        "act_hash": "17f0fdea45ab127a6410fceb3d7123885d2d4b4b49c155d3215165fb29c369f0",
+        "act_hash": "a23296493fb972d0e7ff1cae6d0bc49028a16e7e7d52248c707af8a4b9d548c6",
         "act": "accepted",
         "counted": 0,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"d18bdc6909e22d2aef2b088d3bcefb249e4071d266a4415907ca5ad9acea9236\"},\"signers_last_act\":\"b1a1ea73aa494b5a6733994a3188c99f07472a2c0760f694011b35048d620bc0\",\"name\":\"money-has-currency\",\"version\":\"000000000000\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGzwiehn1f5O1W\niTIdxJvRpkDdzQD8LHtO1VZt1yGGDPwDFUOKVQD1x3PbxS5dnFeJOadjQFH4r3MV7qZF6t\nYQIBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"91672908f4fd3a966be58c9029577ed49bd544ea55c22e33772e26534223738d\"},\"signers_last_act\":\"fc54b3edc38c25bc3a5512954b5b6492056ed42593681475fc91e1ea70e298a4\",\"name\":\"money-has-currency\",\"version\":\"000000000000\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDcdk08Idd/DeQ\nX8tWAkqvp/QfdR3RO5siA40EGKaFkpp4UVSI2phWvrB1zalW1QwW91oFVKZZ4F/htQiWcu\n9ggBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 7,
-        "act_hash": "d458b1dd0814bf385c3d939127472a774bc0406ac1162f7bb6702c7d1e26d9a7",
+        "act_hash": "5691dd072f49d6b3adc1b7ca0a089d0b045ebca6229c5fc57cf92837d952470d",
         "act": "proposed",
         "counted": 0,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}}",
         "signature": null
       },
       {
         "seq": 8,
-        "act_hash": "65b59231db91b875415d4d08feb9a1d510b9ca8ea94684cf8612a0c2c89ae4ea",
+        "act_hash": "8b9cc2f888ed9c41f307975a2a978f37223ffb321910b9327d265a62595dcdbc",
         "act": "sluice.landed",
         "counted": 0,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424300,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"sluice host deneb\"}},\"links\":[\"0000000000000000000000000000000000000000000000000000000000000000\"],\"content\":{\"bolt\":\"b-12\"}}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"sluice.landed\",\"at\":1763424300,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"sluice host deneb\"}},\"links\":[\"0000000000000000000000000000000000000000000000000000000000000000\"],\"content\":{\"bolt\":\"b-12\"}}",
         "signature": null
       },
       {
         "seq": 9,
-        "act_hash": "32cb52d878e76597a80557859de12aeafe7cae37d82089a93fa6faf8812d4410",
+        "act_hash": "afe7675601a393662bade5d021ba8e5c67562732798a177bea7ae01059f315ac",
         "act": "accepted",
         "counted": 0,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":6,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":8,\"head\":\"8da41024bc1bcd306e27a5e0b18d1efed393be393eb764694a5db43ee44acf6d\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAIcAAAAic2stZWNkc2Etc2hhMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQ\nAAAAhuaXN0cDI1NgAAAEEEWRq3ceu8/W2cuQlNEGUordGmnUTCwfYn8InsWLnGGt+fTmq/\nDQRcDGk6PGitfJfKcr5k3vSib+zSY92YqSeA8AAAAAxib29tLmV4YW1wbGUAAAAEYm9vbQ\nAAAAAAAAAGc2hhNTEyAAABegAAACt3ZWJhdXRobi1zay1lY2RzYS1zaGEyLW5pc3RwMjU2\nQG9wZW5zc2guY29tAAAASAAAACBIFPAtGE0EyJN212V1rCHn5R2kptKR45eG9+8fE7fhkA\nAAACANe0SAfTP+z8BkVXO5MJwSMyqJ+nH4MWMg+4I2CBWr6AEAAAABAAAAFGh0dHBzOi8v\nYm9vbS5leGFtcGxlAAAA2nsidHlwZSI6IndlYmF1dGhuLmdldCIsImNoYWxsZW5nZSI6Il\nUxTklVMGxIQUFBQUJHSnZiMjBBQUFBQUFBQUFCbk5vWVRVeE1nQUFBRUF0ZmtZRWRGZ1VT\nNU1oQmlLYUZBYlowbm0xLTdmTlZnRXdrU2d2amtkY3d6TDhNaUxwcm1DZ1BKOC1ReFRJej\nB2TVhPRlZCcTZGRWJuajZhR0hieDkxIiwib3JpZ2luIjoiaHR0cHM6Ly9ib29tLmV4YW1w\nbGUiLCJjcm9zc09yaWdpbiI6ZmFsc2V9AAAAAA==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":6,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":8,\"head\":\"95042d925ef6b4a83a9141eaa9d3f63b175ba7d1800a2ab6dec24090c779ee5a\"},\"signers_last_act\":null,\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAIcAAAAic2stZWNkc2Etc2hhMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQ\nAAAAhuaXN0cDI1NgAAAEEEWRq3ceu8/W2cuQlNEGUordGmnUTCwfYn8InsWLnGGt+fTmq/\nDQRcDGk6PGitfJfKcr5k3vSib+zSY92YqSeA8AAAAAxib29tLmV4YW1wbGUAAAAEYm9vbQ\nAAAAAAAAAGc2hhNTEyAAABegAAACt3ZWJhdXRobi1zay1lY2RzYS1zaGEyLW5pc3RwMjU2\nQG9wZW5zc2guY29tAAAASAAAACBrMxwthqrIhecpHlzX7ixkwBeLtyst89xmEP7mCXy9+g\nAAACB5rbObCOXmpZK3MqAOgChUvjVkB2+H3Y0HcRBntFjz0AEAAAABAAAAFGh0dHBzOi8v\nYm9vbS5leGFtcGxlAAAA2nsidHlwZSI6IndlYmF1dGhuLmdldCIsImNoYWxsZW5nZSI6Il\nUxTklVMGxIQUFBQUJHSnZiMjBBQUFBQUFBQUFCbk5vWVRVeE1nQUFBRUM3dUo0UjVzMmNS\nb2J2X0tqMFNsVXU1cTBkR2RzZDM4bmFKM2Z1NzVtelB2RTVlbWNMdDRyVS1GQ3g3VnFCZF\nlDSlFDTU91dTZhemd2cUYzYVNIOVpOIiwib3JpZ2luIjoiaHR0cHM6Ly9ib29tLmV4YW1w\nbGUiLCJjcm9zc09yaWdpbiI6ZmFsc2V9AAAAAA==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 10,
-        "act_hash": "c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11",
+        "act_hash": "323052e78a4ca1cb1ed846e88ce0a6746a0ed2174eb4985d06552d42382e8ccf",
         "act": "key_added",
         "counted": 0,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"f6af53172a314a759771d97b14909d0da268bf66dec1d77afa2f0d5649aef803\"},\"signers_last_act\":\"17f0fdea45ab127a6410fceb3d7123885d2d4b4b49c155d3215165fb29c369f0\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNYkdTNa1kyMkr\nSdZQrchmE8Te13XbMiiH5CU7TBoWqFqn1E/bKZojk5jeiX1F4JZmeTmDV1O56KYJpnrFC1\nMQ0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"e5ed9287be27e455f62cd4ba7cfd6bd43570b18e48fc9b9cd2318abee274b240\"},\"signers_last_act\":\"a23296493fb972d0e7ff1cae6d0bc49028a16e7e7d52248c707af8a4b9d548c6\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQN29KVDzRtgnAV\nrJPPWtOggkpUdw5ZH8uf3JaMsR9HCuTPx5N+1lriYIiv7ZZQ4tAqaVer4wBPBA/fCiEUAc\niAIBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 11,
+        "act_hash": "d886b67c2dc90737056b7bb4225d60643f71af0b92ac3e34f6ce69d1df75024e",
+        "act": "private_name_added",
+        "counted": 0,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"private_name_added\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"0553bd5e1ababe2ffbf842c91a20d0d1aac80cfa7623425289346e2a5b4731ab\"},\"signers_last_act\":\"323052e78a4ca1cb1ed846e88ce0a6746a0ed2174eb4985d06552d42382e8ccf\",\"name\":\"Example Machine\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQESpSryMtMPZPN\nor3eB0L0yYRNep3rgDZphwLOW7j21jp7pFfSmYTyi928b+SnVKUQZZMbs62ZovTlyrx2O6\nQQwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       }
     ],
     "links": [],
@@ -358,63 +386,72 @@
     "tree": [
       {
         "number": 1,
-        "leaf": "9ecbabb33949c460843eb9168fd86d3e41644f75cbe0f6a589ad38ed02fc26a1",
-        "head": "9ecbabb33949c460843eb9168fd86d3e41644f75cbe0f6a589ad38ed02fc26a1"
+        "leaf": "ffcaa7ec968911da879aba21004dabed9aa7c9f33347499fe322e02f4079d292",
+        "head": "ffcaa7ec968911da879aba21004dabed9aa7c9f33347499fe322e02f4079d292"
       },
       {
         "number": 2,
-        "leaf": "6f29461864f1038d39226f93829e25e7b3e10bab387fd6805a2e31a559910f9c",
-        "head": "422f41ea95dad88601850178c33a2925ee70dad570e767c87b95fabba045ed8d"
+        "leaf": "ddf458f100ba1a75a8df4c416dd3306d1c603d2c4256bd767cc77bdc58436b32",
+        "head": "e24f59c8d5e94f21806d4963013c82351c89fc5f248ec6bda0608f73fe3aee30"
       },
       {
         "number": 3,
-        "leaf": "ed052bad925481f107a9287fa1c290b5dfcd0c7356702279e608b67e40e24f3a",
-        "head": "76401a6494810ce5d4baedb122b2d99baf55ba7e03bcf0bcedd61c9f86ecd85b"
+        "leaf": "956f8dc7eeb71d1bbd65a965f3d05e0881eda4b62ba1661a67d6d3efff045197",
+        "head": "2b7b5c4352cffd2c56e2ad9a98ffd0eb55e3772d2a3c43262ab312676f60e514"
       },
       {
         "number": 4,
-        "leaf": "5b175cfd97ca2df24e37e35d297d2a5e37dc6427ceb1b403db642ec102d41833",
-        "head": "bc0d00d8da5544eb10256792780111ca16218b46ac87103f3a3c3e668350ac94"
+        "leaf": "92bf5f33ba210707fc605982b9b9a601d7b3932375be02e119f8d97cf03ad948",
+        "head": "09a7c560764ad202502490e3ac12419a903ef0a5e4af509080f4e80b2f34d36b"
       },
       {
         "number": 5,
-        "leaf": "cc9b6b258ffed729bf6a931c5d6bf245caeabcb3a38db3e908dbc07333167157",
-        "head": "d18bdc6909e22d2aef2b088d3bcefb249e4071d266a4415907ca5ad9acea9236"
+        "leaf": "4663593915bd8196ce5a8a320cae34e2408f575c8124afaabf77f6872e8e5654",
+        "head": "91672908f4fd3a966be58c9029577ed49bd544ea55c22e33772e26534223738d"
       },
       {
         "number": 6,
-        "leaf": "a5d8db0568a383255d919e2d888ddf266b2102d966a841a82f2e4b24ce1c6fd1",
-        "head": "b6b08f7711345bb1509261bf203a1212338b1a98cd35ed692810686452b4d918"
+        "leaf": "94f2b3c663cf88fe21b0359eec36c923c4e8949e5e8cf4129d8ae1d5aa7b8b41",
+        "head": "d07b6382512bb2c1af489c5a6a005c4d3a92cdb907e188a4f8a06e6affc8ea12"
       },
       {
         "number": 7,
-        "leaf": "7ea8bdc38ab7ed29bf256061791079725e19f8a79610f6acc9bab935262214cf",
-        "head": "b0a5e5f791fee7861a77c873cc2e7d768814e38ad5fbdafcde210a43fa0e4153"
+        "leaf": "fdf2371b638e4c9010b6850d73bc958751e95a33a3a52388e5194f8a29ba79b7",
+        "head": "376c80b6eae3b380a51d19f31570279eb3c1b81e3228ac61e9f1743ddb4940d6"
       },
       {
         "number": 8,
-        "leaf": "21920a2bec58f8a4db705784a388af257bad210f3de373732c8106ce26535c8c",
-        "head": "8da41024bc1bcd306e27a5e0b18d1efed393be393eb764694a5db43ee44acf6d"
+        "leaf": "01dafc59c47ed1ae14ba25118437ffef99367e066b9670bab79572f992bc4367",
+        "head": "95042d925ef6b4a83a9141eaa9d3f63b175ba7d1800a2ab6dec24090c779ee5a"
       },
       {
         "number": 9,
-        "leaf": "9beb80ab3ab48df5e2c1e127a073ca2d5f8ef90574324100e5c98d3d91db4efb",
-        "head": "f6af53172a314a759771d97b14909d0da268bf66dec1d77afa2f0d5649aef803"
+        "leaf": "6a2c668c4481d1a9e3e1e0a56d76bb572f38ceb3e7bfe854dd4b2da1680d6ff1",
+        "head": "e5ed9287be27e455f62cd4ba7cfd6bd43570b18e48fc9b9cd2318abee274b240"
       },
       {
         "number": 10,
-        "leaf": "050caf6951445cbb635f11a83de9be4285d0938426f905d888835b8375fceea8",
-        "head": "e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c"
+        "leaf": "36e290bdbde3cfc0f36c257b0d721fee742f0a4c78775e84f65c8ad2bdf752ce",
+        "head": "0553bd5e1ababe2ffbf842c91a20d0d1aac80cfa7623425289346e2a5b4731ab"
+      },
+      {
+        "number": 11,
+        "leaf": "f173e0aa15af45d0c18c047cfcc9dac196ab69b6619062e3f99a20b2fe149597",
+        "head": "bbe7984eb72b33cb9aae041e817aa9d08c4d8dc828f2485df989633f243464f9"
       }
     ],
     "tree_edge": [
       {
+        "level": 0,
+        "hash": "f173e0aa15af45d0c18c047cfcc9dac196ab69b6619062e3f99a20b2fe149597"
+      },
+      {
         "level": 1,
-        "hash": "a5f7e3cec9eabc0f2557de5482af81e57f01e3709d97d815e8f90562b3f17eb9"
+        "hash": "111b340fd0aa3cd8582c2dc3ac77465c91c007d210e431f75478a44fdaf0da58"
       },
       {
         "level": 3,
-        "hash": "8da41024bc1bcd306e27a5e0b18d1efed393be393eb764694a5db43ee44acf6d"
+        "hash": "95042d925ef6b4a83a9141eaa9d3f63b175ba7d1800a2ab6dec24090c779ee5a"
       }
     ]
   },
@@ -466,11 +503,11 @@
         "version": "c9eb54c4520d",
         "person": "ada",
         "at": 1763424200,
-        "fixed": 10,
+        "fixed": 11,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAnuuu0mKi0QiSA6eQlq7rQdxSjsl8BoNvbWnpZSqc9IhwpRlJd2VkBauw9w7zItK3mc3WFRodls2MNkNzeVu5U",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"bbe7984eb72b33cb9aae041e817aa9d08c4d8dc828f2485df989633f243464f9\"},\"signers_last_act\":\"d886b67c2dc90737056b7bb4225d60643f71af0b92ac3e34f6ce69d1df75024e\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAibTY4cqEzSYrO0jKkA51z78eFXtTH1z5mkHLTD7ZHSSuV7b0Dlr8_7Kd9ddZxaSqazwVSS0X4b68XTNRro71Z",
       "authors": {
         "person": "ada",
         "versions": [
@@ -494,11 +531,11 @@
         "version": "c9eb54c4520d",
         "person": "ada",
         "at": 1763424200,
-        "fixed": 10,
+        "fixed": 11,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDusM3VG2oYDnq5vv8Co3Wlsmi2m8uE_xdXug6yNopievzNFgU84ckFAaAbhrj4TyEpLvyXT6itKjUuRKvQ8S9n",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"bbe7984eb72b33cb9aae041e817aa9d08c4d8dc828f2485df989633f243464f9\"},\"signers_last_act\":\"d886b67c2dc90737056b7bb4225d60643f71af0b92ac3e34f6ce69d1df75024e\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAiTFIrkWfvZnw6dgqGxNVZztVo-at-NXzqpUxEDty1MjWucz4VsvdJ9dXJmtnamgCR4uHI_et0Lbqv2pQTRcZx",
       "authors": {
         "person": "ada",
         "versions": [
@@ -522,11 +559,11 @@
         "version": "c9eb54c4520d",
         "person": "ada",
         "at": 1763424200,
-        "fixed": 10,
+        "fixed": 11,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"e554e3d4a689d52cfea0a667a379b9a72d451473eb57905ed14ac8d29508b14c\"},\"signers_last_act\":\"c37d5959b47b1fa066dc1244efc3171917f7571e48e94e496fb9f50aaa354a11\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAygNZ3tmcSdNkkWKPjLodPLzZQ_Jj59MnMTKaYzcSRQ67Cf_ixrsYDRdyD4y0X70RGH5VTwL3nSE81vXT0HT_V",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"bbe7984eb72b33cb9aae041e817aa9d08c4d8dc828f2485df989633f243464f9\"},\"signers_last_act\":\"d886b67c2dc90737056b7bb4225d60643f71af0b92ac3e34f6ce69d1df75024e\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEANRmAsZ1Zjz14MLsovys6tRCvZPNzpF3YmqxMooYP9_UG52nqqoYTHvNCMPJi8P0eaVhEXgQgRhiuUQp8tSezz",
       "authors": {
         "person": "ada",
         "versions": [
