@@ -138,7 +138,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   (design decision 5). True when
   `devenv shell -- moon run claude-code:typecheck` and
   `devenv shell -- moon run root:marketplace` pass on the tree as it is.
-- [ ] 4.2 `plugins/claude-code/.claude-plugin/plugin.json` holds no
+- [x] 4.2 `plugins/claude-code/.claude-plugin/plugin.json` holds no
   `version` (design decision 4; `claude-code-plugin`'s "The manifest
   names no version"). True when
   `devenv shell -- moon run claude-code:typecheck` and
