@@ -122,7 +122,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 4. The plugin's validation reads a packed copy
 
-- [ ] 4.1 A new `plugins/validate.sh <folder>` copies the plugin's
+- [x] 4.1 A new `plugins/validate.sh <folder>` copies the plugin's
   folder, or for the tree's root the marketplace's `.claude-plugin/` and
   each plugin folder that it lists by a `./` source, into a scratch
   folder under `SLUICE_TMP`, else `TMPDIR`, removed on exit. It writes
