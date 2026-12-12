@@ -80,20 +80,6 @@ Each example of `examples/` SHALL give the example's rows of each table in both 
 - **WHEN** the WebAssembly test compares a replay with an example whose table `claims` gives a row with a `standing` that the judge does not make
 - **THEN** the comparison fails, naming the example, the table `claims` and the row
 
-### Requirement: The flake gives the WebAssembly module as a package
-
-boom's flake SHALL give, for each system that it gives, the package `boom-judge-wasm`: the WebAssembly module of `boom-judge` and its bindings for a JavaScript host, built from the flake's own tree at the `boom` package's version. Its build SHALL run the script that `judge:test` builds the module with, its wasm-bindgen CLI SHALL be the version that `Cargo.lock` locks, and its wasm-opt the binaryen release that `devenv.nix` asserts.
-
-#### Scenario: Every system's module evaluates
-
-- **WHEN** `nix:typecheck` evaluates the flake with no store
-- **THEN** the package `boom-judge-wasm` of each system that the flake gives evaluates to a derivation
-
-#### Scenario: The module at boom's version, by the crate's script
-
-- **WHEN** `nix:test` evaluates the flake's `boom-judge-wasm` for each system
-- **THEN** its version is that system's `boom` package's, its build runs the script that `judge:test` builds the module with, its wasm-bindgen CLI is the version that `Cargo.lock` locks for the crate wasm-bindgen, and its wasm-opt is the binaryen release that `devenv.nix` asserts
-
 ### Requirement: The toolchain pins the WebAssembly target and its bindings
 
 The Rust that the tree pins SHALL be installed with the target `wasm32-unknown-unknown`. The wasm-bindgen CLI SHALL be the release that `devenv.nix` pins, which is the version of the crate wasm-bindgen that `Cargo.lock` locks. wasm-opt SHALL be the binaryen release that `devenv.nix` takes from the flake's nixpkgs and asserts. `root:toolchain` SHALL fail where any of these does not hold.
@@ -644,3 +630,17 @@ The WebAssembly module SHALL export `authors`, which takes the signed part of a 
 
 - **WHEN** the WebAssembly test gives the module's `authors`, after the example `claims`, each case of its table, one case for each kind of refusal: text that is not an entry, a note's signed part, a signed part whose actor is an agent and an accept of a version that the tables do not hold
 - **THEN** each call throws, and its message is the case's snapshot, which says why
+
+### Requirement: The flake gives the WebAssembly module at boom's revision
+
+boom's flake SHALL give, for each system that it gives, the package `boom-judge-wasm`: the WebAssembly module of `boom-judge` and its bindings for a JavaScript host, built from the flake's own tree at the `boom` package's revision, and giving no `version`. Its build SHALL run the script that `judge:test` builds the module with, its wasm-bindgen CLI SHALL be the version that `Cargo.lock` locks, and its wasm-opt the binaryen release that `devenv.nix` asserts.
+
+#### Scenario: Every system's module evaluates
+
+- **WHEN** `nix:typecheck` evaluates the flake with no store
+- **THEN** the package `boom-judge-wasm` of each system that the flake gives evaluates to a derivation
+
+#### Scenario: The module at boom's revision, by the crate's script
+
+- **WHEN** `nix:test` evaluates the flake's `boom-judge-wasm` for each system
+- **THEN** it gives no `version`, its `revision` is that system's `boom` package's, its build runs the script that `judge:test` builds the module with, its wasm-bindgen CLI is the version that `Cargo.lock` locks for the crate wasm-bindgen, and its wasm-opt is the binaryen release that `devenv.nix` asserts
