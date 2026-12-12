@@ -38,7 +38,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 2. A running boom reads its version beside its executable
 
-- [ ] 2.1 `version.rs` gains `Version`, three release numbers ordered
+- [x] 2.1 `version.rs` gains `Version`, three release numbers ordered
   major first; `beside(executable)`, the version that the file
   `boom.version` in the folder of `executable`, resolved through every
   link with `std::fs::canonicalize`, holds as one line of three release
