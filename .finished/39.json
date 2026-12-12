@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 39,
+  "branch": "bolt/boom-signs-through-weir",
+  "head": "6ead704b0487f2cddd4c98564e1da4be1085c41d",
+  "from": {
+    "agent": "fix/boom-signs-through-weir-1",
+    "worktree": "fix/boom-signs-through-weir-1",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/fix--boom-signs-through-weir-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T14:44:11Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "84f615d5beed7dd8ac4b49f4d99629b0b3211b8b",
+    "on": "ab81fcbefe101d271b8620f5e65f58db7d6ee889",
+    "submissions": [
+      39
+    ]
+  },
+  "result": "passed",
+  "landed_as": "8b9393215314df81b34dd07aca733deffeca2333",
+  "drive": "local",
+  "under_test_ms": 56000,
+  "span": "00-677f84942360df7f432c3d51effd52ae-0bc97ca737ff00b3-01"
+}

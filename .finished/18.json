@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 18,
+  "branch": "bolt/boom-signs-through-weir",
+  "head": "a80495a9a689559c512613036af9765c9dd73262",
+  "from": {
+    "agent": "chore/boom-signs-through-weirs-signing-crate",
+    "worktree": "chore/boom-signs-through-weirs-signing-crate",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-signs-through-weirs-signing-crate",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T14:31:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "04dbb7dbf119accf978d6f1fb6b54139f21d56dd",
+    "on": "1cff1b1d00cc5ff1f98368a371cd6bdceb9fafb1",
+    "submissions": [
+      18
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ab81fcbefe101d271b8620f5e65f58db7d6ee889",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 92000,
+  "span": "00-0405e2254945fe434bbaf037423d9678-04c73f9e77c5976e-01"
+}
