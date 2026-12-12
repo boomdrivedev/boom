@@ -218,7 +218,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   stay as the bolt holds them (design decision 8). True when
   `git grep -nE 'set-version|check-versions|check-release|release commit|release\.yml|0\.0\.0' -- README.md`
   prints nothing and `devenv shell -- moon run root:format` passes.
-- [ ] 7.2 `CLAUDE.md`'s sentence on boom's release says that each
+- [x] 7.2 `CLAUDE.md`'s sentence on boom's release says that each
   landing that changes boom is a version that git-cliff names in
   timber's publish, which tags the commit that main landed, that no file
   of the tree carries a version, and that `cliff.toml` is the template
