@@ -192,7 +192,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   where it prints a line, the stage stops short with
   `flume needs --found`, naming that change. True when
   `git grep -n workspace.package -- flake.nix nix` prints nothing.
-- [ ] 6.2 `Cargo.toml`'s `[workspace.package]` holds `edition` and
+- [x] 6.2 `Cargo.toml`'s `[workspace.package]` holds `edition` and
   `license` and no `version`, and its comment says that no manifest
   names boom's version and that cargo records `0.0.0` in `Cargo.lock`
   for a crate with none, naming `no-file-of-a-tree-carries-a-version`.
