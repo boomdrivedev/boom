@@ -7,8 +7,9 @@
 # binaryen release that devenv.nix takes from the flake and asserts; OpenSpec
 # and Vale, which the pages' writers run and no task does
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
-# the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, and the
-# flake's, nix and statix, the versions devenv.nix pins and asserts. A tool found outside its pin, a runner's rustup
+# the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, the
+# flake's, nix and statix, and the crates' cargo-deny, the versions
+# devenv.nix pins and asserts. A tool found outside its pin, a runner's rustup
 # default say, fails here rather than holding the tree to another
 # version's rules.
 set -eu
@@ -95,6 +96,11 @@ asserted() {
 }
 release claude "$(pinned claudeVersion)" bash plugins/claude.sh --version
 release jq "$(asserted jq)" jq --version
+
+# cargo-deny, which boom:lint and judge:lint run over the licence of each
+# crate that the build resolves (a-tools-dependencies-leave-its-license-free),
+# the version devenv.nix asserts of nixpkgs' build.
+release cargo-deny "$(asserted cargo-deny)" cargo deny --version
 
 # The flake's checks' tools
 # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):

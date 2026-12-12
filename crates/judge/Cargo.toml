@@ -2,6 +2,7 @@
 name = "boom-judge"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Boom's judge, its reading of entries, its signature check, the store's tables, the materializer and a narrative's page, with no SQLite, runtime or network, for the machine and as WebAssembly."
 publish = false
 

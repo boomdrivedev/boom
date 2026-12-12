@@ -8,6 +8,9 @@ members = ["crates/boom", "crates/judge"]
 [workspace.package]
 version = "0.0.0"
 edition = "2021"
+# Each user takes boom under one of the two licenses, LICENSE-MIT or
+# LICENSE-APACHE (each-tool-is-licensed-mit-or-apache-2-0).
+license = "MIT OR Apache-2.0"
 
 # What both crates take, each at one version, so a build never holds two
 # copies of one dependency. Each crate names these with

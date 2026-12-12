@@ -192,6 +192,16 @@ tagged `v<x.y.z>` on a release commit off main that writes the version,
 and boom's flake gives boom and its plugin from that tag at one version
 (`a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version`,
 `a-release-tags-a-release-commit-off-main`).
+boom is licensed MIT OR Apache-2.0, of which each user takes one,
+`LICENSE-MIT` and `LICENSE-APACHE`, and its copyright line names MadSwan
+LLC; a contribution comes in under the same licenses with a Developer
+Certificate of Origin sign-off on each commit, as `CONTRIBUTING.md`
+says (`each-tool-is-licensed-mit-or-apache-2-0`,
+`each-tools-copyright-line-names-madswan-llc`,
+`a-contribution-comes-in-with-a-dco-sign-off`). `boom:lint` and
+`judge:lint` read the license of each crate of the build with cargo-deny
+against `deny.toml`, and fail a crate with none or with one off its list
+(`a-tools-dependencies-leave-its-license-free`).
 A narrative is a claim of the kind `narrative`: a title and a body of
 Markdown, kept by its fingerprint, that includes claims with
 `--includes`, each at the version it meant. `boom propose` reads each
@@ -336,8 +346,8 @@ The layer `check-fast` is for agents and people to run by hand:
 
 | tag | what | who requires it |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check; the judge's rustfmt, clippy and cargo check for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | no gate |
+| `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy and cargo check for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
+| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, its crates' licenses), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies and their licenses), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | no gate |
 
 Run checks through sluice, so the agents on this host take turns under
 its bound. Run the tasks of each project that you changed, the tests
