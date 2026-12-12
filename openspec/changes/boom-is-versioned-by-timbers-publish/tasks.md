@@ -19,7 +19,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   `BOOM_REVISION` changes or HEAD or its branch moves, and gives no
   `INSTA_WORKSPACE_ROOT` (design decision 1). True when
   `devenv shell -- moon run boom:typecheck` passes.
-- [ ] 1.2 A new module, `crates/boom/src/version.rs`, declared in
+- [x] 1.2 A new module, `crates/boom/src/version.rs`, declared in
   `lib.rs`, holds `REVISION`, `BUILD` and `LINE`, `revision <REVISION>,
   built by <BUILD>`, and its doc names
   `a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`

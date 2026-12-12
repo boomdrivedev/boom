@@ -125,7 +125,7 @@ pub struct Outcome {
 #[derive(Parser, Debug)]
 #[command(
     name = "boom",
-    version,
+    version = crate::version::LINE,
     about = "boom keeps a store's claims in a log on the machine"
 )]
 struct Cli {
