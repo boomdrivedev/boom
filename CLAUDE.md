@@ -106,7 +106,11 @@ first on `host.sock`, else opens the store alone, and only a write to a
 drive that a `host.toml` names starts it. A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
-write waits for the store. boom host says its work, its
+write waits for the store. A command closes its connection to boom host
+before a person's key signs and opens the store again once it has
+signed, so boom host may end while the person touches the key
+(`a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs`).
+boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
 words once an hour, and a command that starts it gives it `host.log` in
