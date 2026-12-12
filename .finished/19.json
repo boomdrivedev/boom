@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 19,
+  "branch": "bolt/boom-is-licensed",
+  "head": "2de5e13ca93f75e983701a04a529de65ada95ed4",
+  "from": {
+    "agent": "chore/boom-is-licensed-mit-or-apache-2-0",
+    "worktree": "chore/boom-is-licensed-mit-or-apache-2-0",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-is-licensed-mit-or-apache-2-0",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T15:01:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4ed6d99350bea3032de7c979c07e106f404aaa27",
+    "on": "1cff1b1d00cc5ff1f98368a371cd6bdceb9fafb1",
+    "submissions": [
+      19
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ddb84cadde1a1e6466ea53593ea2fca0f42994e8",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 125000,
+  "span": "00-fc16b6db336fbe743233b5c89939dd6e-bb3ef8958a9d72cf-01"
+}

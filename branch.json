@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-is-licensed",
+  "log": "sluice/log@1",
+  "base": "ddb84cadde1a1e6466ea53593ea2fca0f42994e8",
+  "verified": true,
+  "covered_by": {
+    "at": "ddb84cadde1a1e6466ea53593ea2fca0f42994e8",
+    "result": "passed",
+    "ran": 16,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "ddb84cadde1a1e6466ea53593ea2fca0f42994e8",
+  "kept": "2026-12-12T15:03:35Z"
+}
