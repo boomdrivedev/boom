@@ -46,6 +46,12 @@ in
     # SHA-256.
     "crates/boom/assets/mermaid/mermaid.min.js"
     "crates/boom/assets/mermaid/LICENSE"
+    # boom's two licenses, each license's text as its steward gives it,
+    # with MadSwan LLC's copyright line in LICENSE-MIT
+    # (each-tool-is-licensed-mit-or-apache-2-0;
+    # each-tools-copyright-line-names-madswan-llc).
+    "LICENSE-MIT"
+    "LICENSE-APACHE"
     # Empty markers that keep OpenSpec's empty directories in the tree.
     "**/.gitkeep"
     # OpenSpec's marker of the harness its skills were written for, one

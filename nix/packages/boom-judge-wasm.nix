@@ -69,6 +69,9 @@ stdenv.mkDerivation {
   meta = {
     description = "boom's judge as a WebAssembly module, with its bindings for a JavaScript host";
     homepage = "https://github.com/boomdrivedev/boom";
-    license = lib.licenses.mit;
+    license = [
+      lib.licenses.mit
+      lib.licenses.asl20
+    ];
   };
 }

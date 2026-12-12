@@ -2,6 +2,7 @@
 name = "boom"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "A ledger of what a project has claimed about itself, with every view of it computed and a check that reads the work against the claims that stand."
 publish = false
 

@@ -26,6 +26,9 @@ stdenvNoCC.mkDerivation {
   meta = {
     description = "boom's Claude Code plugin: every session in a declared repository starts with its claims";
     homepage = "https://github.com/boomdrivedev/boom";
-    license = lib.licenses.mit;
+    license = [
+      lib.licenses.mit
+      lib.licenses.asl20
+    ];
   };
 }
