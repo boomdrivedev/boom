@@ -47,6 +47,7 @@ mod page_acts;
 mod page_sends;
 mod persons;
 mod plan_words;
+mod private_names;
 mod query;
 mod repositories;
 mod rounds;
