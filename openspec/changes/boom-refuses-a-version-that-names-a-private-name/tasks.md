@@ -23,7 +23,7 @@ but an invented one that holds the word `Example`.
 
 ## 3. No output of boom gives a name of the list
 
-- [ ] 3.1 `boom log` gives a private name's entry as `<n> private_name_added by <owner>`, or `private_name_removed`, and its JSON gives the entry with `signed` and `signature` null (design, decision 6). In `crates/boom/src/tests/log.rs`, `a_private_names_entry_in_the_log` proves private-names "A private name's entry in the log". `devenv shell -- moon run boom:test-files -- tests::log::` passes
+- [x] 3.1 `boom log` gives a private name's entry as `<n> private_name_added by <owner>`, or `private_name_removed`, and its JSON gives the entry with `signed` and `signature` null (design, decision 6). In `crates/boom/src/tests/log.rs`, `a_private_names_entry_in_the_log` proves private-names "A private name's entry in the log". `devenv shell -- moon run boom:test-files -- tests::log::` passes
 - [ ] 3.2 `crates/boom/src/mcp.rs`: `ABSENT` names `private-names add` and `private-names remove`, each with the words of design decision 6. In `crates/boom/src/tests/mcp.rs`, `no_act_of_the_list_listed` and `a_private_names_add_asked_of_the_server` prove private-names "No act of the list listed" and "A private name's add asked of the server". `devenv shell -- moon run boom:test-files -- tests::mcp::` passes
 
 ## 4. The check of a version
