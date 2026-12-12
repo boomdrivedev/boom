@@ -53,7 +53,7 @@ Together, Boom's examples SHALL hold each event of boom's store schema, an entry
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each of the fifteen events, an entry of each rule set from 0 to 8, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each of the seventeen events, an entry of each rule set from 0 to 9, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -234,3 +234,22 @@ Boom's example `cloud-acts` SHALL hold a member's accept, send back that names a
 
 - **WHEN** boom's tests read the example `cloud-acts`, whose `accepter` proposed a ruling that waits
 - **THEN** its `acts` gives the send back and the drop of that ruling's batch, and no accept of it, and each gives `authors` with `by_author` true
+
+### Requirement: The examples hold a drive's private list
+
+Together, Boom's examples SHALL hold an owner's add of a name to the drive's private list that counts, an owner's removal that counts, and an add by a person who is not an owner, which counts for nothing. Each name that an example's events or rows hold SHALL be an invented one that holds the word `Example`.
+
+#### Scenario: A private list among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a counted `private_name_added` entry, a counted `private_name_removed` entry and a `private_name_added` entry by a person who is not an owner that counts for nothing, and each name in their signed parts and in the rows of `private_names` holds the word `Example`
+
+#### Scenario: A removal that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each `v2.PrivateNameRemoved` event taken out
+- **THEN** it fails, naming the event `v2.PrivateNameRemoved`
+
+#### Scenario: A name that is not an example's
+
+- **WHEN** the check of what the examples hold reads every example with one `private_name_added` entry's name changed to `Sample Client`
+- **THEN** it fails, naming the entry whose name is not an example's

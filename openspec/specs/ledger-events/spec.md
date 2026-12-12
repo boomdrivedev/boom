@@ -10,7 +10,7 @@ writes from that schema.
 
 ### Requirement: One event for each act
 
-Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: `v2.KeyAdded` and `v2.KeyRemoved` for a key's add and removal, `v1.Accepted` or `v2.Accepted` for an accept, `v1.Rejected` or `v2.Rejected` for a reject, and `v1.<Name>` for each other act: `Registered`, `Proposed`, `RepositorySet`, `Withdrawn`, `Noted`, `Sent`, `Approved`, `Recorded`, and `Appended` for another tool's entry. An event whose name is not one of its act's SHALL count for nothing.
+Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: `v2.KeyAdded`, `v2.KeyRemoved`, `v2.PrivateNameAdded` and `v2.PrivateNameRemoved`; `v1.Accepted` or `v2.Accepted` for an accept, and `v1.Rejected` or `v2.Rejected` for a reject; and `v1.<Name>` for `Registered`, `Proposed`, `RepositorySet`, `Withdrawn`, `Noted`, `Sent`, `Approved`, `Recorded`, and `Appended`, another tool's entry. An event whose name is not its act's SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -36,6 +36,11 @@ Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for
 
 - **WHEN** the store speaks versions 1 and 2, and ada adds bo's passkey's key to bo with `boom key add`, and then removes bo's security key with `boom key remove`
 - **THEN** the store holds two new events, named `v2.KeyAdded` and `v2.KeyRemoved`, and `boom log --json` gives them as a `key_added` and a `key_removed` entry that count
+
+#### Scenario: A private name's events
+
+- **WHEN** the store speaks versions 1 and 2, and ada, an owner, adds a name to the drive's private list with `boom private-names add`, and then removes it with `boom private-names remove`
+- **THEN** the store holds two new events, named `v2.PrivateNameAdded` and `v2.PrivateNameRemoved`, and `boom log --json` gives them as a `private_name_added` and a `private_name_removed` entry that count
 
 ### Requirement: An event holds the signed part as written
 
@@ -90,7 +95,7 @@ Boom SHALL check each event against its file of boom's store schema, as JSON Sch
 
 ### Requirement: The schema names each event and its permission
 
-Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/` and `schema/v2/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of the definitions that they share. `schema/v2/` SHALL hold `KeyAdded`, `KeyRemoved`, `Accepted` and `Rejected`, and `schema/v1/` its eleven events, `Accepted` and `Rejected` among them.
+Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/` and `schema/v2/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions. `schema/v2/` SHALL hold `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, and `schema/v1/` its eleven events, `Accepted` and `Rejected` among them.
 
 #### Scenario: The schema read by weir
 
@@ -100,7 +105,7 @@ Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for e
 #### Scenario: The events of each version
 
 - **WHEN** boom's tests read each version's folder
-- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `Accepted` and `Rejected`, and each example of each event reads through its Rust and writes back as it was
+- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, and each example of each event reads through its Rust and writes back as it was
 
 ### Requirement: The Rust is what weir writes from the schema
 
@@ -147,7 +152,7 @@ Boom's store schema SHALL define the signed part of each event's entry in the `s
 #### Scenario: A definition for each event
 
 - **WHEN** boom's tests read `schema/v1/` and `schema/v2/`
-- **THEN** each of the fifteen events' files names in its description the definition named for its event, and the `shared.schema.json` of its version defines it
+- **THEN** each of the seventeen events' files names in its description the definition named for its event, and the `shared.schema.json` of its version defines it
 
 ### Requirement: An entry's definition takes each form that boom wrote
 
@@ -301,3 +306,17 @@ Boom SHALL write each person's accept and reject as `v1.Accepted` and `v1.Reject
 
 - **WHEN** the store speaks versions 1 and 2, chuck wrote a note on a narrative that waits, and chuck runs `boom reject --send-back` on its batch with chuck's key
 - **THEN** the store holds one new event, named `v1.Rejected`, whose signed part says `send_back`
+
+### Requirement: A private name's entry names the name
+
+The signed part of a `private_name_added` or a `private_name_removed` entry SHALL hold, beside the fields of each signed act, `name`, the name as the owner gave it. Its actor SHALL be a person, and it SHALL carry that person's signature. Its definition SHALL give `name` a length of 1 to 200 characters.
+
+#### Scenario: A private name's add read back
+
+- **WHEN** the store speaks versions 1 and 2, ada adds `Example Client` to the drive's private list, and boom's test reads the store's event
+- **THEN** the `private_name_added` entry's signed part names `"actor":{"person":"ada"}` and `"name":"Example Client"`, and its signature verifies by ada's key
+
+#### Scenario: A private name's removal with a field that it does not hold
+
+- **WHEN** another program commits a `v2.PrivateNameRemoved` event whose signed part holds a field `reason`
+- **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `private_name_removed_entry`
