@@ -9,7 +9,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
 
 ## 1. The binary names its revision and its build
 
-- [ ] 1.1 `crates/boom/build/revision.rs` is timber's
+- [x] 1.1 `crates/boom/build/revision.rs` is timber's
   `crates/timber/build/revision.rs` at `boomdrivedev/timber` 75d7c033,
   with one more function, `chosen(given, checkout)`: `given` where it is
   not empty, else `head(checkout)`, else `unknown`. `crates/boom/build.rs`
