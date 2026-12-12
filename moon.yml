@@ -71,7 +71,8 @@ tasks:
   # Cargo.lock locks, wasm-opt the binaryen release devenv.nix takes from
   # the flake and asserts, and OpenSpec and Vale, which the pages' writers run,
   # and the plugin's
-  # Claude Code and jq, the releases devenv.nix pins, on whichever host
+  # Claude Code and jq, and the crates' cargo-deny, the releases devenv.nix
+  # pins, on whichever host
   # runs the gate (tools-at-their-pinned-versions). It reads the tools it
   # checks from outside the tree, so it never replays.
   toolchain:
