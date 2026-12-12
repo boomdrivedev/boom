@@ -16,10 +16,13 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   # The machine's build, then the WebAssembly module's, then the module's
   # test by Biome, then the crate's dependencies, which take no SQLite, no
-  # runtime and no network (check-dependencies.sh).
+  # runtime and no network (check-dependencies.sh), then the licence of
+  # each crate that the judge's build resolves, for every target, by
+  # cargo-deny and deny.toml, with no network
+  # (a-tools-dependencies-leave-its-license-free).
   lint:
-    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
+    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The machine's build, then the WebAssembly module's.

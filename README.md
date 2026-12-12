@@ -782,6 +782,9 @@ tag.
 | `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
+| `LICENSE-MIT`, `LICENSE-APACHE` | boom's two licenses, of which each user takes one |
+| `deny.toml` | the licenses that a crate of boom's build may carry, which `boom:lint` and `judge:lint` read each crate's license against with cargo-deny |
+| `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
 
 ```sh
 devenv shell -- cargo run -p boom -- --version
@@ -793,4 +796,13 @@ devenv shell -- prose                   # the prose, through Vale, for its write
 
 ## License
 
-MIT
+boom is licensed under either of
+
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
+- the MIT license ([LICENSE-MIT](LICENSE-MIT)),
+
+at your option. Copyright (c) 2026 MadSwan LLC.
+
+A contribution comes in under the same two licenses, with a Developer
+Certificate of Origin sign-off on each of its commits
+([CONTRIBUTING.md](CONTRIBUTING.md)).

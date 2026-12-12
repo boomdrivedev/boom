@@ -18,9 +18,13 @@ tasks:
     inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # clippy, then the page script and its browser test by Biome, then the
+  # licence of each crate that boom's build resolves, for every target, by
+  # cargo-deny and deny.toml, with no network
+  # (a-tools-dependencies-leave-its-license-free).
   lint:
-    script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser && cargo deny --offline --locked --manifest-path crates/boom/Cargo.toml --config deny.toml check licenses'
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:

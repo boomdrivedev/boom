@@ -189,6 +189,16 @@ let
     assert pkgs.jq.version == "1.8.2";
     pkgs.jq;
 
+  # cargo-deny, which the crates' lint tasks run over the licence of each
+  # crate that the build resolves, by deny.toml
+  # (a-tools-dependencies-leave-its-license-free;
+  # the-gates-use-cargo-deny-ast-grep-and-gitleaks): nixpkgs' build, pinned
+  # by devenv.lock and asserted to be this version, which root:toolchain
+  # reads (tools-at-their-pinned-versions).
+  cargoDeny =
+    assert pkgs.cargo-deny.version == "0.20.2";
+    pkgs.cargo-deny;
+
   # The flake's checks' tools
   # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
   # the nix nix:typecheck and nix:test evaluate with, and the statix
@@ -279,6 +289,9 @@ in
     jq
     # The flake's lint (nix/moon.yml).
     statix
+    # The licence of each crate that the build resolves (boom:lint,
+    # judge:lint; deny.toml).
+    cargoDeny
     # The bindings of boom's judge as a WebAssembly module
     # (crates/judge/test-wasm.sh): the release of the crate wasm-bindgen
     # that crates/judge/Cargo.toml pins with `=0.2.127`, which

@@ -54,7 +54,10 @@ platform.buildRustPackage {
   meta = {
     description = "A ledger of what a project has claimed about itself";
     homepage = "https://github.com/boomdrivedev/boom";
-    license = lib.licenses.mit;
+    license = [
+      lib.licenses.mit
+      lib.licenses.asl20
+    ];
     mainProgram = "boom";
   };
 }
