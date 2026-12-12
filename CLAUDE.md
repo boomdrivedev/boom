@@ -197,8 +197,8 @@ registers, and the server holds no key
 (`boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign`).
 boom is released by version: each landing on main with a new version is
 tagged `v<x.y.z>` on a release commit off main that writes the version,
-and boom's flake gives boom and its plugin from that tag at one version
-(`a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version`,
+and boom's flake gives boom and its plugin at one revision
+(`a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision`,
 `a-release-tags-a-release-commit-off-main`).
 boom is licensed MIT OR Apache-2.0, of which each user takes one,
 `LICENSE-MIT` and `LICENSE-APACHE`, and its copyright line names MadSwan

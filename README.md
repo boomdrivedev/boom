@@ -714,7 +714,7 @@ nothing (record 0010).
 
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's
-version, for a host's configuration to hand to Claude Code:
+revision, for a host's configuration to hand to Claude Code:
 
 ```sh
 nix profile install github:boomdrivedev/boom/v<x.y.z>
@@ -740,7 +740,9 @@ session loads the plugin. The folder stays the same at a switch, so a
 process that started before the switch gets the new plugin beside the
 new boom. Set `services.boom.package = null` where the host installs
 boom another way, and `services.boom.plugin = null` where its Claude
-Code installs the plugin another way. Where the module is on, remove the
+Code installs the plugin another way. The module refuses a boom and a
+plugin of two revisions, so a host's own boom or plugin comes from the
+same revision of boom as the other. Where the module is on, remove the
 host's own line that puts the plugin on `CLAUDE_CODE_PLUGIN_DIRS`, or
 Claude Code loads the plugin two times.
 
@@ -778,7 +780,7 @@ tag.
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book and the acts that end the round on each batch that waits, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
-| `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
+| `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
