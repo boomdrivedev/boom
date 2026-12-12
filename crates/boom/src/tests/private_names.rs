@@ -796,3 +796,47 @@ fn a_name_inside_a_longer_word() {
     assert_eq!(answer["status"], "proposed", "{answer}");
     assert_eq!(place.log().pop().unwrap()["counted"], true);
 }
+
+// Boom reads an SVG image's text two times
+
+/// An SVG figure of eight lines, whose line 7 is `<text>Example</text>`
+/// and line 8 `<text>Client</text>`: neither line holds the name, and the
+/// figure shows it.
+const FIGURE: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\">\n<!-- a flow -->\n<g>\n<rect width=\"10\" height=\"10\"/>\n</g>\n<g>\n<text>Example</text>\n<text>Client</text>\n</g>\n</svg>\n";
+
+/// The list holds `Example Client`, and a narrative's body names
+/// `flow.svg`, whose elements split the name across lines 7 and 8: boom
+/// refuses the proposal, naming line 7 of the image, and appends nothing.
+#[test]
+fn a_figures_text() {
+    let place = Place::new();
+    let ada = place.made();
+    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
+    let folder = place.dir.path().join("narrative");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("flow.svg"), FIGURE).unwrap();
+    let body = folder.join("narrative.md");
+    std::fs::write(
+        &body,
+        "# The flow\n\nA request runs as the figure shows.\n\n![The flow](flow.svg)\n",
+    )
+    .unwrap();
+    let outcome = place.refused(
+        &[
+            "propose",
+            "narrative",
+            "the-flow",
+            "The flow",
+            "--body",
+            &support::path_arg(&body),
+            "--provenance",
+            "run-1",
+        ],
+        "line 7 of the image flow.svg holds a name from the drive's private list",
+    );
+    assert_eq!(
+        outcome.stderr,
+        "boom: refused: line 7 of the image flow.svg holds a name from the drive's private list: a public design names no client, machine or private person (public-design-names-no-client)\n"
+    );
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+}

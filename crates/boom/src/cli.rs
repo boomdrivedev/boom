@@ -2781,6 +2781,14 @@ fn propose(
         }
         None => None,
     };
+    // The body as its file writes it, or as the store keeps the body that
+    // boom supersede copies, which the check of the drive's private list
+    // reads (boom-refuses-a-version-that-names-a-private-name).
+    let written_body = match (&body, &proposed.kept_body) {
+        (Some(bytes), _) => Some(String::from_utf8_lossy(bytes).into_owned()),
+        (None, Some(kept)) => store.read(|conn| body_text(conn, Some(kept)))?,
+        (None, None) => None,
+    };
     // A narrative's images are read beside its body, and the body that
     // boom keeps names each by its blob
     // (a-narratives-images-are-blobs-signed-with-its-body).
@@ -2903,6 +2911,25 @@ fn propose(
         .map(|given| crate::claim::Answer::parse(given).map_err(Failure::Refused))
         .collect::<Result<Vec<_>, _>>()?;
     let (origin, files) = origins(&proposed.origin)?;
+    let answered: Vec<(String, String)> = answers
+        .iter()
+        .map(|answer| (answer.note.clone(), answer.words.clone()))
+        .collect();
+    let texts = crate::private_names::texts_of(&crate::private_names::Version {
+        name: &proposed.name,
+        statement: &proposed.statement,
+        body: written_body.as_deref(),
+        images: kept.as_ref().map_or(&[], |kept| kept.named.as_slice()),
+        provenance: proposed.provenance.as_deref().filter(|_| key.is_none()),
+        old_words: &proposed.replaces,
+        paths: &proposed.paths,
+        origins: &proposed.origin,
+        answers: &answered,
+        reason: proposed
+            .supersedes
+            .as_ref()
+            .and_then(|supersession| supersession.reason.as_deref()),
+    });
     let signer = key.map(|key| keys.signer(key)).transpose()?;
     // The claims the edges and the contexts name are read with the
     // claim, for the judge to find the versions they mean. An amendment
@@ -3014,6 +3041,10 @@ fn propose(
     };
     let mut made = None;
     let (written, state) = write(&mut store, &scope, signer.as_deref(), &blobs, |state| {
+        // Each text of the version is held to the drive's private list
+        // that the write read, before the judge and before any key signs
+        // (boom-refuses-a-version-that-names-a-private-name).
+        crate::private_names::check(&state.private_list(), &texts)?;
         let actor = match (&signer, key) {
             (Some(signer), Some(key)) => Actor::Person(person_of(state, signer.as_ref(), key)?),
             _ => Actor::Agent {
@@ -3154,6 +3185,11 @@ struct KeptImages {
     images: Vec<String>,
     /// Each image that a path named, one time, as boom read it.
     read: Vec<ImageRead>,
+    /// Each image that the body names, one time, by its address as the
+    /// body writes it, with its bytes, read from beside the body or from
+    /// the store, for the check of the drive's private list
+    /// (boom-refuses-a-version-that-names-a-private-name).
+    named: Vec<(String, Vec<u8>)>,
 }
 
 /// An image that a path of a body named, as boom read it.
@@ -3180,6 +3216,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
         })?;
     let mut images: Vec<String> = Vec::new();
     let mut read: Vec<ImageRead> = Vec::new();
+    let mut named_images: Vec<(String, Vec<u8>)> = Vec::new();
     let mut written: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     for image in named {
         let address = image.address.as_str();
@@ -3212,6 +3249,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
         if images.contains(&fingerprint) {
             continue;
         }
+        named_images.push((address.to_owned(), bytes.clone()));
         if from_path {
             read.push(ImageRead { bytes });
         }
@@ -3221,6 +3259,7 @@ fn images_beside(store: &mut Store, file: &Path, text: &str) -> Result<KeptImage
         body: crate::image::rewritten(text, &written),
         images,
         read,
+        named: named_images,
     })
 }
 
