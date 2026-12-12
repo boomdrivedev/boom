@@ -114,8 +114,11 @@ removed from the drive's private list", in the form of
 permission `boomdrive.host.report`, and an example each, whose name
 holds the word `Example`. `private_name_added_entry` and
 `private_name_removed_entry` in `schema/v2/shared.schema.json` require
-the fields above, `rules` of 9 at least, and `name` of 1 to 200
-characters. `crates/judge/src/events/v2.rs` is what
+the fields above, and `name` of 1 to 200 characters. Their `rules` is
+of 1 at least, as a key's entry's is, and their descriptions say that
+the act counts from rule set 9: an act of rule set 8, which the judge
+counts for nothing, still holds to its definition, as each signed part
+of the examples does (ledger-examples). `crates/judge/src/events/v2.rs` is what
 `weir schema gen schema --rust crates/judge/src/events` writes.
 `entry::event_name`, `EVENT_NAMES`, `definition_of` and `ledger::names`
 name seventeen events. Version 1 does not change.

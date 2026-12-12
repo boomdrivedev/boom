@@ -10,7 +10,7 @@ but an invented one that holds the word `Example`.
 
 ## 1. The schema's two events
 
-- [ ] 1.1 `schema/v2/PrivateNameAdded.schema.json`, "A name added to the drive's private list", and `schema/v2/PrivateNameRemoved.schema.json`, "A name removed from the drive's private list", in the form of `KeyAdded.schema.json`, each with the permission `boomdrive.host.report` and an example whose name holds the word `Example`; `schema/v2/shared.schema.json` defines `private_name_added_entry` and `private_name_removed_entry` (design, decision 1), `name` of 1 to 200 characters. `schema/v1/` does not change: `git rev-parse HEAD:schema/v1` gives `831bc9d9bcfa79875ceae8fb4e14e613546ab36b`. `crates/judge/src/events/` is what `weir schema gen schema --rust crates/judge/src/events` writes. `devenv shell -- moon run boom:test-files -- tests::events::the_generated_rust_is_what_weir_writes` passes
+- [x] 1.1 `schema/v2/PrivateNameAdded.schema.json`, "A name added to the drive's private list", and `schema/v2/PrivateNameRemoved.schema.json`, "A name removed from the drive's private list", in the form of `KeyAdded.schema.json`, each with the permission `boomdrive.host.report` and an example whose name holds the word `Example`; `schema/v2/shared.schema.json` defines `private_name_added_entry` and `private_name_removed_entry` (design, decision 1), `name` of 1 to 200 characters. `schema/v1/` does not change: `git rev-parse HEAD:schema/v1` gives `831bc9d9bcfa79875ceae8fb4e14e613546ab36b`. `crates/judge/src/events/` is what `weir schema gen schema --rust crates/judge/src/events` writes. `devenv shell -- moon run boom:test-files -- tests::events::the_generated_rust_is_what_weir_writes` passes
 
 ## 2. The acts of the drive's private list
 
