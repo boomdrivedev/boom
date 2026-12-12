@@ -85,7 +85,11 @@ An agent proposes, a person accepts or rejects with a security key, and
 from rule set 7 with a passkey too, whose key the store registers as a
 security key and whose signature, in OpenSSH's form
 `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`, boom's judge verifies as
-`ssh-keygen -Y verify` does. A person holds one key or more: from rule
+`ssh-keygen -Y verify` does. weir's crate `weir-sign` signs a person's
+act at the machine through their `ssh-keygen` and checks a security
+key's signature, each in the namespace `boom`, and boom keeps no copy of
+that code; the judge reads a passkey's form in its own code, which
+weir-sign refuses as no SSH signature. A person holds one key or more: from rule
 set 8 an owner adds a key to a person with `boom key add` and removes
 one with `boom key remove`, each an act that the owner's key signs, and
 `boom key show` gives the persons' keys. Boom takes a person's act

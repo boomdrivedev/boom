@@ -34,7 +34,13 @@ jsonschema = { version = "=0.60.2", default-features = false }
 # takes weir at. It takes jsonschema with no default feature and
 # serde_json, and neither SQLite, a runtime nor a network client
 # (booms-judge-crate-takes-no-sqlite-runtime-or-network).
-weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "7660469906bc7b549767a5588cadc6bc7f32cb34" }
+weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "966eb7f14525c12def9af3320b90912ef1aa7659" }
+# weir's one signer and check of a person's act, in the namespace that its
+# caller gives, which boom gives as `boom`
+# (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace), at
+# the revision that boom takes weir at. It takes ssh-key alone, at the
+# release and the features above.
+weir-sign = { git = "https://github.com/boomdrivedev/weir", rev = "966eb7f14525c12def9af3320b90912ef1aa7659" }
 # LiveStore's schema, at the source and revision that weir's workspace
 # names at the revision that boom takes weir at, so a build holds one copy
 # of each crate

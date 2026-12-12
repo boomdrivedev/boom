@@ -741,7 +741,7 @@ fn each_refusal_of_boom_keys_input() {
         (
             "a file that is not a public key",
             vec!["add", "bo", &not_a_key, "--key", &ada],
-            format!("boom: refused: {not_a_key} is not an OpenSSH public key: Base64 encoding error: invalid Base64 encoding\n"),
+            format!("boom: refused: the public key {not_a_key} cannot be read: it is not an OpenSSH public key: Base64 encoding error: invalid Base64 encoding\n"),
         ),
         (
             "a fingerprint that none of the person's keys has",

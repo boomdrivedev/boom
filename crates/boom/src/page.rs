@@ -267,7 +267,7 @@ pub fn write_note(
             })
         }
     }
-    let signature = signer.sign(signed.as_bytes())?;
+    let signature = crate::sign::sign(signer, signed.as_bytes())?;
     let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
         entry: appended.seq(),

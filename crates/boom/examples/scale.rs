@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use boom::claim::{Kind, Proposal};
 use boom::entry::{self, Act, Actor, Attach, Entry};
-use boom::sign::{Key, Keys, Signer};
+use boom::sign::{Key, Keys, SignError, Signer};
 use boom::store::{Append, Store};
 use boom::Failure;
 use ed25519_dalek::Signer as _;
@@ -43,9 +43,8 @@ impl SoftKey {
         PublicKey::new(KeyData::SkEd25519(SkEd25519::new(point, "ssh:")), "")
     }
 
-    fn sign(&self, message: &[u8]) -> String {
-        let signed_data =
-            SshSig::signed_data(boom::sign::NAMESPACE, HashAlg::Sha512, message).unwrap();
+    fn sign(&self, namespace: &str, message: &[u8]) -> String {
+        let signed_data = SshSig::signed_data(namespace, HashAlg::Sha512, message).unwrap();
         let flags = 0x01;
         let counter: u32 = 1;
         let mut data = Vec::new();
@@ -59,7 +58,7 @@ impl SoftKey {
         let signature = Signature::new(Algorithm::SkEd25519, raw).unwrap();
         SshSig::new(
             self.public_key().key_data().clone(),
-            boom::sign::NAMESPACE,
+            namespace,
             HashAlg::Sha512,
             signature,
         )
@@ -79,8 +78,8 @@ impl Signer for SoftSigner {
         &self.public_key
     }
 
-    fn sign(&self, message: &[u8]) -> Result<String, Failure> {
-        Ok(self.key.sign(message))
+    fn sign(&self, namespace: &str, message: &[u8]) -> Result<String, SignError> {
+        Ok(self.key.sign(namespace, message))
     }
 }
 
@@ -241,7 +240,7 @@ fn generate(dir: &Path, entries: usize) {
                     }
                     .signed_part();
                     last = Some(entry::act_hash(&signed));
-                    let signature = soft.sign(signed.as_bytes());
+                    let signature = soft.sign(boom::sign::NAMESPACE, signed.as_bytes());
                     batch.push((signed, Some(signature)));
                 }
             }
