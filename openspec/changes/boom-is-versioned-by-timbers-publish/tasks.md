@@ -55,7 +55,7 @@ claims it rests on, by the names design.md gives, and none names `0.0.0`,
   (`versioning`'s "No version", "Through a link" and "The order"). True
   when `devenv shell -- moon run boom:test-files -- --lib version::`
   passes.
-- [ ] 2.2 `boom mcp` answers `initialize` with `serverInfo.version` as
+- [x] 2.2 `boom mcp` answers `initialize` with `serverInfo.version` as
   `version::word()` (design decision 3). `tests::mcp`'s test of
   `initialize` holds that `serverInfo.version` is `version::word()`. A
   new end-to-end test, `a_boom_reads_its_version_beside_its_executable`
