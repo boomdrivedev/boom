@@ -3,7 +3,7 @@
 ## Purpose
 What a boom release is and how a machine gets one: a tag naming a tree
 that says its version, made from a landing on main, whose binaries run
-anywhere and whose flake gives boom and its plugin at that one version
+anywhere and whose flake gives boom and its plugin at one revision
 (blueprints principles 14 and 17; boomdrive record 0023; record 0010).
 
 ## Requirements

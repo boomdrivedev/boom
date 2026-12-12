@@ -2,8 +2,8 @@
 
 ## Purpose
 What boom's flake gives a host's configuration: the module
-`services.boom`, which installs boom and its Claude Code plugin from one
-release when a host turns it on, and changes nothing else on the host.
+`services.boom`, which installs boom and its Claude Code plugin of one
+revision when a host turns it on, and changes nothing else on the host.
 
 ## Requirements
 
