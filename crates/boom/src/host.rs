@@ -360,8 +360,14 @@ impl Host {
                     Failure::not_run(error.to_string())
                 })?;
             (self.say)(&match open.backend() {
-                Backend::Cloud { origin, host } => format!(
-                    "the store of the drive {drive} opened, synced with the cloud at {} as {host}",
+                // boom gives no sync of its own, so its store syncs only
+                // as host.toml names, but a store given one syncs alike.
+                Backend::Cloud {
+                    origin,
+                    host: principal,
+                }
+                | Backend::Given { origin, principal } => format!(
+                    "the store of the drive {drive} opened, synced with the cloud at {} as {principal}",
                     origin.as_str()
                 ),
                 Backend::None => format!(
@@ -407,7 +413,7 @@ impl Host {
         let (rows, last) = read_tables(&leader, sql, binds)?;
         let fixed = match backend {
             Backend::None => last,
-            Backend::Cloud { .. } => {
+            Backend::Cloud { .. } | Backend::Given { .. } => {
                 let upstream = leader.sync_state().borrow().upstream_head.global;
                 u64::try_from(upstream).unwrap_or(0).min(last)
             }

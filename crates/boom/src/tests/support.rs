@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
-use boom::sign::{Key, Keys, Signer};
+use boom::sign::{Key, Keys, SignError, Signer};
 use boom::Failure;
 use ed25519_dalek::Signer as _;
 use p256::ecdsa::signature::Signer as _;
@@ -379,9 +379,9 @@ impl Signer for SoftSigner<'_> {
         &self.public_key
     }
 
-    fn sign(&self, message: &[u8]) -> Result<String, Failure> {
+    fn sign(&self, namespace: &str, message: &[u8]) -> Result<String, SignError> {
         self.keys.counted();
-        Ok(self.key.sign(boom::sign::NAMESPACE, message))
+        Ok(self.key.sign(namespace, message))
     }
 
     fn tell(&self, words: &str) {

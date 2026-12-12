@@ -2,25 +2,27 @@
 //! and of a passkey, whose signature is in OpenSSH's form
 //! `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`
 //! (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+//!
+//! weir's signing crate checks a security key's signature in the
+//! namespace `boom`, and names a key to a person
+//! (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
+//! A passkey's signature is boom's own to read: weir-sign refuses it as no
+//! SSH signature.
 
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine as _;
 use p256::ecdsa::signature::Verifier as _;
 use sha2::{Digest as _, Sha256};
-use ssh_key::{Algorithm, HashAlg, PublicKey, SshSig};
+use ssh_key::{HashAlg, PublicKey, SshSig};
+
+/// The two key types boom registers, and the names that show a key to a
+/// person, weir-sign's.
+pub use weir_sign::{fingerprint, key_line, TYPES};
 
 /// The namespace every person's signature in boom is made in.
 pub const NAMESPACE: &str = "boom";
 
-/// The two key types boom registers: security keys, whose signatures
-/// carry the authenticator's user-presence flag
-/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
-pub const TYPES: [&str; 2] = [
-    "sk-ssh-ed25519@openssh.com",
-    "sk-ecdsa-sha2-nistp256@openssh.com",
-];
-
-/// The user-presence bit of a security key signature's flags.
+/// The user-presence bit of a passkey signature's flags.
 const USER_PRESENT: u8 = 0x01;
 
 /// The attested data bit of a passkey signature's flags, which OpenSSH
@@ -243,18 +245,19 @@ pub fn signed_data(signed: &[u8]) -> Vec<u8> {
         .expect("the namespace boom and SHA-512 write the signed data of any bytes")
 }
 
+/// Boom's words for a key of the type `found`, which signs with no one
+/// present: its type and the two that boom registers.
+pub fn key_type_refused(found: &str) -> String {
+    format!(
+        "a key of type {found} signs without showing its person present; boom registers {} and {}",
+        TYPES[0], TYPES[1]
+    )
+}
+
 /// Refuses a key of any type but the two security key types, naming its
-/// type and the two boom registers.
+/// type and the two boom registers, by weir-sign's check of its type.
 pub fn check_key_type(key: &PublicKey) -> Result<(), String> {
-    match key.algorithm() {
-        Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256 => Ok(()),
-        other => Err(format!(
-            "a key of type {} signs without showing its person present; boom registers {} and {}",
-            other.as_str(),
-            TYPES[0],
-            TYPES[1]
-        )),
-    }
+    weir_sign::check_key_type(key).map_err(|_| key_type_refused(key.algorithm().as_str()))
 }
 
 /// The public key an armored SSH signature names as its signer, where
@@ -265,54 +268,22 @@ pub fn signing_key(signature: &str) -> Option<PublicKey> {
         let envelope = Envelope::read(&blob, false).ok()?;
         return PublicKey::from_bytes(envelope.public_key).ok();
     }
-    let signature = SshSig::from_pem(signature.trim_end().as_bytes()).ok()?;
-    Some(PublicKey::new(signature.public_key().clone(), ""))
+    weir_sign::signing_key(signature)
 }
 
 /// Verifies `signature`, an armored SSH signature, over `signed` by
 /// `public_key`: one of the two security key types, in the namespace
 /// `boom`, hashed with SHA-512, and its user-presence flag set, of a
-/// security key or of a passkey in OpenSSH's form [`WEBAUTHN`]
-/// (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+/// security key, by weir-sign's check, or of a passkey in OpenSSH's form
+/// [`WEBAUTHN`] (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
 /// Answers why where it does not.
 pub fn verify(public_key: &PublicKey, signed: &[u8], signature: &str) -> Result<(), String> {
     check_key_type(public_key)?;
     if form(signature) == Form::Passkey {
         return verify_passkey(public_key, signed, signature);
     }
-    let signature = SshSig::from_pem(signature.trim_end().as_bytes())
-        .map_err(|error| format!("its signature is not an SSH signature: {error}"))?;
-    if signature.namespace() != NAMESPACE {
-        return Err(format!(
-            "its signature is in the namespace {}, not {NAMESPACE}",
-            signature.namespace()
-        ));
-    }
-    if signature.hash_alg() != HashAlg::Sha512 {
-        return Err(format!(
-            "its signature hashes with {}, not sha512",
-            signature.hash_alg().as_str()
-        ));
-    }
-    if signature.public_key() != public_key.key_data() {
-        return Err("its signature is by another key".to_owned());
-    }
-    public_key
-        .verify(NAMESPACE, signed, &signature)
-        .map_err(|error| format!("its signature does not verify: {error}"))?;
-    let bytes = signature.signature().as_bytes();
-    let flags = bytes
-        .len()
-        .checked_sub(5)
-        .map(|at| bytes[at])
-        .ok_or("its signature carries no security key flags")?;
-    if flags & USER_PRESENT == 0 {
-        return Err(
-            "the signature does not show its person present: its user-presence flag is unset"
-                .to_owned(),
-        );
-    }
-    Ok(())
+    weir_sign::verify(NAMESPACE, public_key, signed, signature)
+        .map_err(|refusal| refusal.to_string())
 }
 
 /// Verifies a passkey's signature as OpenSSH's `ssh-keygen -Y verify`
@@ -397,18 +368,4 @@ fn verify_passkey(public_key: &PublicKey, signed: &[u8], signature: &str) -> Res
         );
     }
     Ok(())
-}
-
-/// A public key's fingerprint, `SHA256:<base64>`, as `ssh-keygen -l`
-/// gives it, which names a key to a person.
-pub fn fingerprint(key: &PublicKey) -> String {
-    key.fingerprint(ssh_key::HashAlg::Sha256).to_string()
-}
-
-/// A public key as one OpenSSH line, its type and its key, with no
-/// comment.
-pub fn key_line(key: &PublicKey) -> String {
-    PublicKey::new(key.key_data().clone(), "")
-        .to_openssh()
-        .expect("a public key writes as an OpenSSH line")
 }

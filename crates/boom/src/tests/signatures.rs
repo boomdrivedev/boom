@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use base64::Engine as _;
-use boom::sign::{form, signing_key, verify, Form, Key, Keys, SshKeygen};
+use boom::sign::{form, sign, signing_key, verify, Form, Key, Keys, SshKeygen};
 use boom::Failure;
 use ssh_key::HashAlg;
 use support::{PasskeyAssertion, SoftKeys, ABSENT, PRESENT};
@@ -20,7 +20,7 @@ fn a_security_keys_signature_verifies() {
     let keys = SoftKeys::new(dir.path());
     let ada = keys.security_key("ada", 1);
     let signer = keys.signer(&Key::at(&ada)).unwrap();
-    let signature = signer.sign(ENTRY).unwrap();
+    let signature = sign(&*signer, ENTRY).unwrap();
     assert!(signature.starts_with("-----BEGIN SSH SIGNATURE-----"));
     assert_eq!(verify(signer.public_key(), ENTRY, &signature), Ok(()));
     assert!(verify(signer.public_key(), b"another entry", &signature).is_err());
@@ -37,7 +37,7 @@ fn a_signature_without_presence_is_refused() {
     let keys = SoftKeys::new(dir.path());
     let ada = keys.security_key("ada", 1);
     keys.set_flags(&ada, ABSENT);
-    let signature = keys.signer(&Key::at(&ada)).unwrap().sign(ENTRY).unwrap();
+    let signature = sign(&*keys.signer(&Key::at(&ada)).unwrap(), ENTRY).unwrap();
     let refused = verify(&keys.public_key(&ada), ENTRY, &signature).unwrap_err();
     assert!(
         refused.starts_with("the signature does not show its person present"),
@@ -50,7 +50,7 @@ fn a_plain_keys_signature_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let keys = SoftKeys::new(dir.path());
     let plain = keys.plain_key("ada", 1);
-    let signature = keys.signer(&Key::at(&plain)).unwrap().sign(ENTRY).unwrap();
+    let signature = sign(&*keys.signer(&Key::at(&plain)).unwrap(), ENTRY).unwrap();
     let refused = verify(&keys.public_key(&plain), ENTRY, &signature).unwrap_err();
     assert!(refused.contains("a key of type ssh-ed25519"), "{refused}");
     assert!(
@@ -84,7 +84,7 @@ fn a_passkeys_signature_verifies() {
         signer.public_key().algorithm().as_str(),
         "sk-ecdsa-sha2-nistp256@openssh.com"
     );
-    let signature = signer.sign(ENTRY).unwrap();
+    let signature = sign(&*signer, ENTRY).unwrap();
     assert!(signature.starts_with("-----BEGIN SSH SIGNATURE-----"));
     assert_eq!(form(&signature), Form::Passkey);
     assert_eq!(signing_key(&signature).as_ref(), Some(signer.public_key()));
@@ -280,7 +280,10 @@ fn ssh_keygen_is_asked_to_sign_in_the_namespace_boom() {
         .into_iter()
         .map(OsString::from)
         .collect();
-    assert_eq!(keygen.arguments(Path::new("/keys/ada")), arguments);
+    assert_eq!(
+        keygen.arguments(boom::sign::NAMESPACE, Path::new("/keys/ada")),
+        arguments
+    );
 }
 
 #[test]
@@ -293,7 +296,7 @@ fn a_key_whose_program_cannot_be_run_does_not_sign() {
     };
     let signer = keygen.signer(&Key::at(&ada)).unwrap();
     assert_eq!(signer.public_key(), &keys.public_key(&ada));
-    match signer.sign(ENTRY) {
+    match sign(&*signer, ENTRY) {
         Err(Failure::NotRun(why)) => {
             assert!(why.starts_with("the key's program did not sign"), "{why}")
         }
