@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-page-module-gives-each-level-with-its-claims",
+  "log": "sluice/log@1",
+  "base": "34cde1e858b8254683d9231de3f1c254b7381ca8",
+  "verified": true,
+  "covered_by": {
+    "at": "34cde1e858b8254683d9231de3f1c254b7381ca8",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 5
+  },
+  "window": 2,
+  "next_place": 4,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "34cde1e858b8254683d9231de3f1c254b7381ca8",
+  "kept": "2026-12-13T19:54:18Z"
+}

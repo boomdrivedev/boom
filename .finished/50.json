@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 50,
+  "branch": "bolt/booms-page-module-gives-each-level-with-its-claims",
+  "head": "c3099e412dac1defd58036aa0ed5211ed18db6c6",
+  "from": {
+    "agent": "fix/booms-page-module-gives-each-level-with-its-claims-1",
+    "worktree": "fix/booms-page-module-gives-each-level-with-its-claims-1",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/fix--booms-page-module-gives-each-level-with-its-claims-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-13T19:39:26Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "d397362c1183ea9d36ff720fa4a8a7252655dac6",
+    "on": "41d38090e8429209bbec6a1c908b7de7a9ac9a53",
+    "submissions": [
+      50
+    ]
+  },
+  "result": "passed",
+  "landed_as": "293641a96ee4d29dcd3f0f2dfb2badbecd3986d0",
+  "drive": "local",
+  "under_test_ms": 70000,
+  "span": "00-ee6417e18acb919f41898f06fc17638b-d8bd85deff5c695c-01"
+}
