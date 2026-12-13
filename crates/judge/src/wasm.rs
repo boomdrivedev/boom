@@ -3,12 +3,14 @@
 //! table's rows, the batches that wait on a person, each with its open
 //! notes, the batches that each accept or reject closed, a person's notes
 //! not yet sent, the sends after a position, the page of a version of any
-//! claim, with its notes, the design book, the signed part of a person's
-//! accept, send back or drop of a batch that waits with the bytes that its
-//! signature signs, and the author of each version that a person's accept
-//! or reject names, each the code that the machine runs, in JSON text
+//! claim, with its notes, the design book, each level of the store with
+//! the claims that bind it, the signed part of a person's accept, send
+//! back or drop of a batch that waits with the bytes that its signature
+//! signs, and the author of each version that a person's accept or reject
+//! names, each the code that the machine runs, in JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
 //! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch,
+//! booms-judge-crate-gives-each-level-with-the-claims-that-bind-it,
 //! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch,
 //! a-boom-record-is-accepted-only-by-a-member-who-may-accept-it). Each
 //! export that reads the tables takes the host's `read`, a function of a
@@ -114,6 +116,17 @@ pub fn narrative(
 #[wasm_bindgen]
 pub fn book(outline: &str, read: &Function) -> Result<String, JsError> {
     host::book(outline, &reads(read)).map_err(thrown)
+}
+
+/// Each level of the store, the whole system, then each repository by
+/// name, each followed by its contexts by name, each with the accepted and
+/// the proposed versions of the invariants, the decisions, the
+/// assumptions and the terms that bind it, as JSON text in the form of an
+/// example's `levels`, read through `read`. Throws an `Error` that says
+/// why where `read` throws or gives no rows.
+#[wasm_bindgen]
+pub fn levels(read: &Function) -> Result<String, JsError> {
+    host::levels(&reads(read)).map_err(thrown)
 }
 
 /// The signed part of a person's act on a batch that waits, read through

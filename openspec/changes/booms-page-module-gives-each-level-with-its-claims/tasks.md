@@ -20,7 +20,7 @@ the decision of this change is
 
 ## 2. The module's levels
 
-- [ ] 2.1 `crates/judge/src/host.rs` gives `levels(db)`, the JSON text of the judge's levels. `crates/judge/src/wasm.rs` exports `levels(read)`, which throws an `Error` that says why where `read` throws. The module docs of `host.rs`, `wasm.rs` and `lib.rs` name the levels (design, decision 1). A unit test `host::tests::the_levels_where_no_row_is` holds that a read that gives no rows gives the one level `system` with no claim, and that a read that fails with `no such table: claims` does not run, carrying those words (judge "A read that fails"). `devenv shell -- sluice exec main -- moon run judge:test-files -- host::tests::the_levels_where_no_row_is` and `devenv shell -- sluice exec main -- moon run judge:typecheck` pass
+- [x] 2.1 `crates/judge/src/host.rs` gives `levels(db)`, the JSON text of the judge's levels. `crates/judge/src/wasm.rs` exports `levels(read)`, which throws an `Error` that says why where `read` throws. The module docs of `host.rs`, `wasm.rs` and `lib.rs` name the levels (design, decision 1). A unit test `host::tests::the_levels_where_no_row_is` holds that a read that gives no rows gives the one level `system` with no claim, and that a read that fails with `no such table: claims` does not run, carrying those words (judge "A read that fails"). `devenv shell -- sluice exec main -- moon run judge:test-files -- host::tests::the_levels_where_no_row_is` and `devenv shell -- sluice exec main -- moon run judge:typecheck` pass
 
 ## 3. The examples
 
