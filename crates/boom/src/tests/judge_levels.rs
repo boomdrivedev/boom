@@ -6,6 +6,7 @@
 use super::support;
 
 use boom_judge::view::{self, Level, LevelClaim};
+use serde_json::json;
 use support::Place;
 
 const SHOP_REMOTE: &str = support::SHOP_REMOTE;
@@ -303,5 +304,60 @@ fn a_version_of_a_repository_and_a_context() {
     assert_eq!(
         giving(&levels, "refunds-name-their-payment"),
         ["shop", "shop/billing"]
+    );
+}
+
+// A level as JSON
+
+/// The judge's levels of the place's store as JSON.
+fn levels_json(place: &Place) -> Vec<serde_json::Value> {
+    levels(place).iter().map(Level::json).collect()
+}
+
+#[test]
+fn the_whole_system_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = accepted(&place, &ada, "invariant", ONE_LOG, ONE_LOG_WORDS, &[]);
+    let levels = levels_json(&place);
+    assert_eq!(
+        levels[0],
+        json!({
+            "level": "system",
+            "repository": null,
+            "context": null,
+            "accepted": [{
+                "claim": ONE_LOG,
+                "kind": "invariant",
+                "version": version,
+                "statement": ONE_LOG_WORDS,
+                "narratives": [],
+                "open_notes": 0,
+            }],
+            "proposed": [],
+        })
+    );
+}
+
+#[test]
+fn a_contexts_level_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let version = context(&place, &ada, BILLING, BILLING_WORDS, &[BILLING_GLOB]);
+    let levels = levels_json(&place);
+    let billing = levels
+        .iter()
+        .find(|level| level["level"] == "shop/billing")
+        .unwrap();
+    assert_eq!(billing["repository"], "shop");
+    assert_eq!(
+        billing["context"],
+        json!({
+            "name": BILLING,
+            "version": version,
+            "status": "accepted",
+            "statement": BILLING_WORDS,
+            "globs": [BILLING_GLOB],
+        })
     );
 }
