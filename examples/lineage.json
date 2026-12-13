@@ -441,5 +441,23 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "status-read-from-events",
+          "kind": "invariant",
+          "version": "febbd1c3e80e",
+          "statement": "A record never holds its status.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": []
+    }
+  ],
   "acts": []
 }

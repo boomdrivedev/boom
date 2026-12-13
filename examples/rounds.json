@@ -863,5 +863,14 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": []
+    }
+  ],
   "acts": []
 }

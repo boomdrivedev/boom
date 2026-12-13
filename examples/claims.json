@@ -1402,6 +1402,101 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [
+        {
+          "claim": "amount",
+          "kind": "term",
+          "version": "46c685c70b7c",
+          "statement": "An amount is a number of cents and its currency.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "amounts-in-cents",
+          "kind": "invariant",
+          "version": "15642a128fe5",
+          "statement": "Every amount is kept in cents.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "cents-fit-in-64-bits",
+          "kind": "assumption",
+          "version": "a293264a7549",
+          "statement": "No amount exceeds 2^63 cents.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "money-is-an-integer",
+          "kind": "decision",
+          "version": "b82582a76329",
+          "statement": "Money is an integer number of cents.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "refunds-name-their-payment",
+          "kind": "invariant",
+          "version": "4407faf2b781",
+          "statement": "Each refund names the payment that it returns.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "amounts-fit-in-128-bits",
+          "kind": "assumption",
+          "version": "520fbe65609d",
+          "statement": "No amount exceeds 2^127 cents.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "amounts-in-cents",
+          "kind": "invariant",
+          "version": "f91765e721d9",
+          "statement": "Every amount is kept in cents of its currency.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "money-names-its-currency",
+          "kind": "invariant",
+          "version": "c4cb30711f3d",
+          "statement": "Every amount names its currency.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    },
+    {
+      "level": "shop/billing",
+      "repository": "shop",
+      "context": {
+        "name": "billing",
+        "version": "6814419a3b8b",
+        "status": "accepted",
+        "statement": "Billing issues the invoices.",
+        "globs": ["shop:src/billing/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    }
+  ],
   "acts": [
     {
       "asked": {
