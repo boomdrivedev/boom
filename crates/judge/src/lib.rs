@@ -11,6 +11,10 @@
 //! design book, with each note of a page and each open note of a waiting
 //! batch in one form
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch),
+//! each level of the store, the whole system, each repository and each
+//! context, with the invariants, the decisions, the assumptions and the
+//! terms that bind it
+//! (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it),
 //! and the signed part of a person's accept, send back or drop of a batch
 //! that waits, with the bytes that their signature signs over it
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).

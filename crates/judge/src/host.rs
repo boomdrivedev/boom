@@ -4,14 +4,16 @@
 //! wait on a person, each with its open notes, the batches that each
 //! accept or reject closed, a person's notes not yet sent, the sends
 //! after a position, the page of a version of any claim, with its notes,
-//! the design book, the signed part of a person's accept, send back or
-//! drop of a batch that waits with the bytes that its signature signs,
-//! and the authors of the versions that a person's accept or reject
-//! names, each given as JSON; and the reads of the tables through a function of
-//! the host's, which takes a statement's SQL and its binds as JSON and
-//! gives its rows as JSON
+//! the design book, each level of the store with the invariants, the
+//! decisions, the assumptions and the terms that bind it, the signed part
+//! of a person's accept, send back or drop of a batch that waits with the
+//! bytes that its signature signs, and the authors of the versions that a
+//! person's accept or reject names, each given as JSON; and the reads of
+//! the tables through a function of the host's, which takes a statement's
+//! SQL and its binds as JSON and gives its rows as JSON
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
 //! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch,
+//! booms-judge-crate-gives-each-level-with-the-claims-that-bind-it,
 //! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 //! It builds on every target, and the WebAssembly module exports it.
 
@@ -236,6 +238,16 @@ pub fn book(outline: &str, db: &dyn Db) -> Result<String, Failure> {
     let book = view::book_of(db, outline)?;
     serde_json::to_string(&book)
         .map_err(|error| Failure::not_run(format!("the book is not JSON: {error}")))
+}
+
+/// Each level of the store read through `db`, the whole system, then each
+/// repository by name, each followed by its contexts by name, each with
+/// the invariants, the decisions, the assumptions and the terms that bind
+/// it, as a JSON array of each level's [`view::Level::json`], the form of
+/// an example's `levels`
+/// (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
+pub fn levels(db: &dyn Db) -> Result<String, Failure> {
+    Ok(Value::Array(view::levels_of(db)?.iter().map(view::Level::json).collect()).to_string())
 }
 
 /// The fields of the act that a host asks for, in the order a refusal
@@ -514,6 +526,30 @@ mod tests {
                 "{read:?}"
             );
         }
+    }
+
+    /// Tables with no row give the one level `system` with no claim, and a
+    /// read that fails gives no level, carrying the host's words.
+    #[test]
+    fn the_levels_where_no_row_is() {
+        let empty = Reads(|_: &str, _: &str| Ok("[]".to_owned()));
+        let levels: Value = serde_json::from_str(&levels(&empty).unwrap()).unwrap();
+        assert_eq!(
+            levels,
+            json!([{
+                "level": "system",
+                "repository": null,
+                "context": null,
+                "accepted": [],
+                "proposed": [],
+            }])
+        );
+        let failing = Reads(|_: &str, _: &str| Err("no such table: claims".to_owned()));
+        let read = super::levels(&failing);
+        assert!(
+            matches!(&read, Err(Failure::NotRun(why)) if why.contains("no such table: claims")),
+            "{read:?}"
+        );
     }
 
     /// Tables with no claim give no page.

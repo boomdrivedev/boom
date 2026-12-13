@@ -561,6 +561,41 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "amounts-in-cents",
+          "kind": "invariant",
+          "version": "7a7370188186",
+          "statement": "Every amount is kept in cents.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "money-has-currency",
+          "kind": "invariant",
+          "version": "c9eb54c4520d",
+          "statement": "Every amount names its currency.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "currency-codes-are-upper-case",
+          "kind": "invariant",
+          "version": "8c45a086ba2f",
+          "statement": "A currency's code is written in upper case.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
   "acts": [
     {
       "asked": {

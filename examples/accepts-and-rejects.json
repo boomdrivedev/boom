@@ -1250,6 +1250,57 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "amounts-in-cents",
+          "kind": "invariant",
+          "version": "ca50a26d2c9b",
+          "statement": "Every amount is kept in cents of its currency.",
+          "narratives": ["money-end-to-end"],
+          "open_notes": 0
+        },
+        {
+          "claim": "money-names-its-currency",
+          "kind": "invariant",
+          "version": "c4cb30711f3d",
+          "statement": "Every amount names its currency.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "refunds-name-their-payment",
+          "kind": "invariant",
+          "version": "c089d5301ed8",
+          "statement": "A refund names its payment.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "status-read-from-events",
+          "kind": "invariant",
+          "version": "3f8a07e039c9",
+          "statement": "No record holds its status, and each reads it from its events.",
+          "narratives": ["money-end-to-end"],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "invoices-never-change",
+          "kind": "invariant",
+          "version": "c35cec766bc4",
+          "statement": "An invoice never changes once it is issued.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
   "acts": [
     {
       "asked": {

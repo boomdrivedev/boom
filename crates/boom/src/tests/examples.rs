@@ -4,14 +4,17 @@
 //! wait on a person, the batches that each accept or reject closed,
 //! the page of each version of a narrative and of each version of another
 //! claim that a note is on, the notes of its person not yet sent, its
-//! sends, its design book and the acts that end the round on each batch
-//! that waits, as the judge writes them, each with the authors of the
-//! versions that it names.
+//! sends, its design book, each level of its tables with the claims that
+//! bind it, and the acts that end the round on each batch that waits, as
+//! the judge writes them, each with the authors of the versions that it
+//! names.
 //! Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows, batches, pages,
-//! notes, sends, book and acts that boom makes of them are compared with
-//! the example's (boom-publishes-example-ledgers-that-its-tests-replay;
-//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
+//! notes, sends, book, levels and acts that boom makes of them are
+//! compared with the example's
+//! (boom-publishes-example-ledgers-that-its-tests-replay;
+//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
+//! booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
 //!
 //! The writer, [`write_examples`], runs only by hand, where a person or an
 //! agent changes the examples:
@@ -19,7 +22,7 @@
 //! It writes an example that has no file from its scenario, and for one
 //! whose file stands, it keeps the events and writes the rows, both
 //! lists of batches, the pages, the notes not yet sent, the sends, the
-//! book and the acts again from the replay: events are appended and never changed
+//! book, the levels and the acts again from the replay: events are appended and never changed
 //! (events-are-appended-never-changed).
 
 use std::path::{Path, PathBuf};
@@ -75,8 +78,8 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// command; the batches that each accept or reject closed; the page of
 /// each version of a narrative and of each version of another claim that
 /// a note is on; the notes of the `accepter` not yet sent; the sends after
-/// entry 0; the design book; and the acts that end the round on each batch
-/// that waits.
+/// entry 0; the design book; the levels; and the acts that end the round on
+/// each batch that waits.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -96,6 +99,9 @@ pub struct Made {
     pub sends: Vec<Value>,
     /// The judge's design book, of the view `book`.
     pub book: Value,
+    /// The judge's levels: the whole system, each repository and each
+    /// context, each with the claims that bind it.
+    pub levels: Vec<Value>,
     /// The acts that end the round on each batch that waits, as
     /// [`acts_of`] gives them.
     pub acts: Vec<Value>,
@@ -220,9 +226,9 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
 /// batches that wait, judged as `accepter`'s accept, the batches that
 /// each accept or reject closed, the page of each version of a narrative
 /// and of each version of another claim that a note is on, `accepter`'s
-/// notes not yet sent, the sends after entry 0, the design book and the
-/// acts that end the round on each batch that waits, of the example
-/// `name`.
+/// notes not yet sent, the sends after entry 0, the design book, the
+/// levels and the acts that end the round on each batch that waits, of the
+/// example `name`.
 fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
     let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
@@ -265,6 +271,8 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         .expect("the sends are a JSON array");
     let book =
         serde_json::from_str(&boom_judge::host::book("", db).unwrap()).expect("the book is JSON");
+    let levels = serde_json::from_str(&boom_judge::host::levels(db).unwrap())
+        .expect("the levels are a JSON array");
     let acts = acts_of(db, name, accepter, &waiting);
     Made {
         tables,
@@ -274,6 +282,7 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         unsent,
         sends,
         book,
+        levels,
         acts,
     }
 }
@@ -350,9 +359,9 @@ async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String)
 
 /// The first place where the example `name` differs from what boom makes
 /// of its events, naming the example, the table, `waiting`, `closed`,
-/// `pages`, `unsent`, `sends`, `book` or `acts`, and the first row, batch,
-/// page, note, send or act that differs, or the book; none where they are
-/// the same, as JSON values.
+/// `pages`, `unsent`, `sends`, `book`, `levels` or `acts`, and the first
+/// row, batch, page, note, send, level or act that differs, or the book;
+/// none where they are the same, as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -399,7 +408,19 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     if let Some(found) = book_difference(name, example, made) {
         return Some(found);
     }
+    if let Some(found) = levels_difference(name, example, made) {
+        return Some(found);
+    }
     acts_difference(name, example, made)
+}
+
+/// Where the example `name`'s `levels` differ from the levels that the
+/// judge gives, the first level that differs in words, naming the example
+/// and `levels`.
+fn levels_difference(name: &str, example: &Value, made: &Made) -> Option<String> {
+    let written = example["levels"].as_array().cloned().unwrap_or_default();
+    first_differing(&written, &made.levels, "level")
+        .map(|found| format!("the example {name}, levels: {found}"))
 }
 
 /// Where the example `name`'s `acts` differ from the acts that the judge
@@ -478,6 +499,7 @@ fn an_example_replayed() {
             unsent: made.unsent,
             sends: made.sends,
             book: example["book"].clone(),
+            levels: example["levels"].as_array().cloned().unwrap_or_default(),
             acts: made.acts,
         };
         differences.extend(difference(name, example, &only_tables));
@@ -690,10 +712,74 @@ fn an_example_with_no_outline() {
     );
 }
 
+/// The judge's levels after each example's events are the example's
+/// `levels`, in its order.
+#[test]
+fn the_levels_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
+        differences.extend(levels_difference(name, example, &made));
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// A copy of `claims-by-level` whose `levels` gives a claim at a level
+/// that the judge does not place it at differs from what boom makes, and
+/// the difference names the example and `levels`.
+#[test]
+fn levels_that_boom_does_not_make() {
+    let (name, mut example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "claims-by-level")
+        .expect("examples/ holds claims-by-level");
+    let accepter = example["accepter"].as_str().unwrap_or_default().to_owned();
+    let made = replayed(&name, example["events"].as_array().unwrap(), &accepter);
+    assert_eq!(difference(&name, &example, &made), None);
+    let levels = example["levels"].as_array_mut().unwrap();
+    let context = levels
+        .iter()
+        .position(|level| !level["context"].is_null() && level["accepted"] != json!([]))
+        .expect("a context's level with a claim");
+    let claim = levels[context]["accepted"][0].clone();
+    assert_eq!(levels[0]["level"], "system");
+    levels[0]["accepted"].as_array_mut().unwrap().push(claim);
+    let found = difference(&name, &example, &made).expect("the levels differ");
+    assert!(
+        found.starts_with("the example claims-by-level, levels: "),
+        "{found}"
+    );
+}
+
+/// The example `passkeys`, whose tables hold no repository and no
+/// context, gives the one level `system`.
+#[test]
+fn an_example_with_no_repository() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "passkeys")
+        .expect("examples/ holds passkeys");
+    assert_eq!(example["tables"]["repositories"], json!([]));
+    assert!(
+        !example["tables"]["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|claim| claim["kind"] == "context"),
+        "the example passkeys holds a context"
+    );
+    let levels = example["levels"].as_array().unwrap();
+    let ids: Vec<&Value> = levels.iter().map(|level| &level["level"]).collect();
+    assert_eq!(ids, [&json!("system")], "{levels:?}");
+}
+
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
 /// batches that wait, its closed batches, its pages, its notes not yet
-/// sent, its sends, its book and its acts.
+/// sent, its sends, its book, its levels and its acts.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -746,7 +832,7 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(11))?;
+        let mut map = serializer.serialize_map(Some(12))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
@@ -757,6 +843,7 @@ impl Serialize for File<'_> {
         map.serialize_entry("unsent", &self.made.unsent)?;
         map.serialize_entry("sends", &self.made.sends)?;
         map.serialize_entry("book", &self.made.book)?;
+        map.serialize_entry("levels", &self.made.levels)?;
         map.serialize_entry("acts", &self.made.acts)?;
         map.end()
     }
@@ -829,6 +916,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "keys",
         description: "A person who holds a security key and a passkey and signs with each, until an owner removes the security key and its signature counts for nothing.",
         run: keys,
+    },
+    Scenario {
+        name: "claims-by-level",
+        description: "Two repositories registered; an invariant and an assumption of the whole system, a decision of both repositories, a term of one, a context of one repository and a context of both, each with an invariant that binds it, an accepted narrative of the whole system that includes the system's invariant, an open note on the decision, and a proposed invariant that waits.",
+        run: claims_by_level,
     },
     Scenario {
         name: "private-names",
@@ -1300,7 +1392,7 @@ fn kebab(name: &str) -> bool {
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
 /// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
-/// `closed`, `pages`, `unsent`, `sends`, `book` and `acts`.
+/// `closed`, `pages`, `unsent`, `sends`, `book`, `levels` and `acts`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -1336,6 +1428,7 @@ fn the_examples_folder() {
                 "closed",
                 "description",
                 "events",
+                "levels",
                 "pages",
                 "sends",
                 "tables",
@@ -1355,6 +1448,7 @@ fn the_examples_folder() {
             && example["unsent"].is_array()
             && example["sends"].is_array()
             && example["book"].is_object()
+            && example["levels"].is_array()
             && example["acts"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
@@ -2460,6 +2554,144 @@ fn cloud_acts(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The body of the narrative of the example `claims-by-level`.
+const SHOP_BODY: &str =
+    "# The shop\n\nThe shop keeps one log of its sales: `a-store-keeps-one-log` says so.\n";
+
+/// The example `claims-by-level`: ada makes the store and registers the
+/// repositories `shop` and `till`; an agent proposes an invariant and an
+/// assumption of the whole system, a decision of both repositories, a
+/// term of `shop`, the context `billing` of `shop` and the context
+/// `ledger` of both, each with an invariant that binds it, and a narrative
+/// of the whole system that includes the system's invariant, which ada
+/// accepts; ada writes a note on the decision that no version answers, and
+/// an invariant of `till` waits
+/// (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
+fn claims_by_level(place: &Place) -> &'static str {
+    let ada = place.made();
+    place.repo_added(&ada, "shop", "https://github.com/example/shop");
+    place.repo_added(&ada, "till", "https://github.com/example/till");
+    let accepted = |name: &str, args: &[&str]| -> String {
+        let mut all = vec!["propose"];
+        all.extend(args);
+        all.extend(["--provenance", "run-1"]);
+        let proposed = version(&ran(place, &all));
+        place.accepted(name, &proposed, &ada);
+        proposed
+    };
+    accepted(
+        "a-store-keeps-one-log",
+        &[
+            "invariant",
+            "a-store-keeps-one-log",
+            "A store keeps one log.",
+            "--system",
+        ],
+    );
+    accepted(
+        "each-sale-has-one-price",
+        &[
+            "assumption",
+            "each-sale-has-one-price",
+            "Each sale has one price.",
+            "--system",
+        ],
+    );
+    let decision = place.decision_body();
+    let prices = accepted(
+        "prices-are-shown-with-tax",
+        &[
+            "decision",
+            "prices-are-shown-with-tax",
+            "Prices are shown with their tax.",
+            "--body",
+            &decision,
+            "--repository",
+            "shop",
+            "--repository",
+            "till",
+        ],
+    );
+    accepted(
+        "basket",
+        &[
+            "term",
+            "basket",
+            "The goods that a customer picks before paying.",
+            "--repository",
+            "shop",
+        ],
+    );
+    accepted(
+        "billing",
+        &[
+            "context",
+            "billing",
+            "Billing issues the invoices.",
+            "--path",
+            "shop:src/billing/**",
+        ],
+    );
+    accepted(
+        "invoices-never-change",
+        &[
+            "invariant",
+            "invoices-never-change",
+            "An invoice never changes once issued.",
+            "--context",
+            "billing",
+        ],
+    );
+    accepted(
+        "ledger",
+        &[
+            "context",
+            "ledger",
+            "The ledger keeps the entries of each sale.",
+            "--path",
+            "shop:src/ledger/**",
+            "--path",
+            "till:src/ledger/**",
+        ],
+    );
+    accepted(
+        "entries-balance",
+        &[
+            "invariant",
+            "entries-balance",
+            "The entries of a sale balance.",
+            "--context",
+            "ledger",
+        ],
+    );
+    let story = version(&place.narrative(
+        "the-shop-end-to-end",
+        "The shop, end to end",
+        SHOP_BODY,
+        &["--system", "--includes", "a-store-keeps-one-log"],
+    ));
+    place.accepted("the-shop-end-to-end", &story, &ada);
+    place.noted(
+        &format!("prices-are-shown-with-tax@{prices}"),
+        0,
+        "Say which tax.",
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "a-till-prints-each-receipt",
+            "A till prints a receipt for each sale.",
+            "--repository",
+            "till",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    "ada"
+}
+
 /// The body of the example `pages`: a heading, a paragraph that names
 /// `status-read-from-events`, an image beside the body, a fenced
 /// `mermaid` block, a block quote, a table, a `<script>` block, a list of
@@ -2670,6 +2902,111 @@ fn counted_of(example: &Value) -> std::collections::BTreeSet<u64> {
         .collect()
 }
 
+/// What the examples' levels hold, read level by level.
+#[derive(Default)]
+struct Levels {
+    /// Whether the whole system gives a claim.
+    system: bool,
+    /// Whether a repository's level gives a claim.
+    repository: bool,
+    /// Whether a context's level gives a claim.
+    context: bool,
+    /// Whether a context is a level under two repositories.
+    two_repositories: bool,
+    /// The kinds of the claims that the levels give.
+    kinds: std::collections::BTreeSet<String>,
+    /// Whether one version of a claim is at two levels of an example.
+    two_levels: bool,
+    /// Whether a level gives a proposed version.
+    proposed: bool,
+    /// Whether a claim gives a narrative that includes it.
+    included: bool,
+    /// Whether a claim gives an open note.
+    noted: bool,
+}
+
+impl Levels {
+    /// Reads the `levels` of `example`.
+    fn read(&mut self, example: &Value) {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut repositories_of: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut levels_of: BTreeMap<(String, String), usize> = BTreeMap::new();
+        for level in example["levels"].as_array().into_iter().flatten() {
+            let claims: Vec<&Value> = ["accepted", "proposed"]
+                .iter()
+                .flat_map(|list| level[*list].as_array().into_iter().flatten())
+                .collect();
+            let held = !claims.is_empty();
+            if let Some(context) = level["context"]["name"].as_str() {
+                self.context |= held;
+                repositories_of
+                    .entry(context.to_owned())
+                    .or_default()
+                    .insert(level["repository"].as_str().unwrap_or_default().to_owned());
+            } else if level["repository"].is_string() {
+                self.repository |= held;
+            } else {
+                self.system |= held;
+            }
+            self.proposed |= level["proposed"]
+                .as_array()
+                .is_some_and(|proposed| !proposed.is_empty());
+            for claim in claims {
+                self.kinds
+                    .insert(claim["kind"].as_str().unwrap_or_default().to_owned());
+                self.included |= claim["narratives"]
+                    .as_array()
+                    .is_some_and(|narratives| !narratives.is_empty());
+                self.noted |= claim["open_notes"].as_u64().is_some_and(|open| open > 0);
+                *levels_of
+                    .entry((
+                        claim["claim"].as_str().unwrap_or_default().to_owned(),
+                        claim["version"].as_str().unwrap_or_default().to_owned(),
+                    ))
+                    .or_default() += 1;
+            }
+        }
+        self.two_repositories |= repositories_of.values().any(|of| of.len() > 1);
+        self.two_levels |= levels_of.values().any(|count| *count > 1);
+    }
+
+    /// What no example's levels hold, in words.
+    fn not_held(&self) -> Vec<String> {
+        let mut missing = Vec::new();
+        for (held, words) in [
+            (self.system, "the whole system with a claim"),
+            (self.repository, "a repository with a claim"),
+            (self.context, "a context with a claim"),
+            (self.two_repositories, "a context of two repositories"),
+        ] {
+            if !held {
+                missing.push(words.to_owned());
+            }
+        }
+        for (kind, words) in [
+            ("invariant", "an invariant"),
+            ("decision", "a decision"),
+            ("assumption", "an assumption"),
+            ("term", "a term"),
+        ] {
+            if !self.kinds.contains(kind) {
+                missing.push(format!("{words} at a level"));
+            }
+        }
+        for (held, words) in [
+            (self.two_levels, "a claim at two levels"),
+            (self.proposed, "a proposed version at a level"),
+            (self.included, "a claim that a narrative includes"),
+            (self.noted, "a claim with an open note"),
+        ] {
+            if !held {
+                missing.push(words.to_owned());
+            }
+        }
+        missing
+    }
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -2703,7 +3040,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut private_name_removed = false;
     let mut private_name_by_no_owner = false;
     let mut not_examples = Vec::new();
+    let mut levels = Levels::default();
     for (name, example) in examples {
+        levels.read(example);
         let counted = counted_of(example);
         let owners = owners_of(example);
         let (by_added, by_removed) = keys_acts(example);
@@ -2906,6 +3245,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     missing.extend(not_examples);
+    missing.extend(levels.not_held());
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -2935,7 +3275,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// counted removal from it and an add by a person who is no owner, each
 /// private name an example's; and pages with a paragraph of each of the
 /// eight kinds, a diagram, an image, a claim after its paragraph and a
-/// claim that no paragraph names.
+/// claim that no paragraph names; and levels that hold the whole system,
+/// a repository and a context, each with a claim, a context of two
+/// repositories, an invariant, a decision, an assumption and a term, a
+/// claim at two levels, a proposed version, a claim that a narrative
+/// includes and a claim with an open note.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
@@ -3122,6 +3466,44 @@ fn a_removed_keys_act_that_no_example_holds() {
         not_held(&examples),
         ["a person's act signed by a removed key"]
     );
+}
+
+/// With each level of a context taken out of every example's `levels`, the
+/// check of what the examples hold names a context with a claim.
+#[test]
+fn a_contexts_level_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(levels) = example["levels"].as_array_mut() {
+            levels.retain(|level| level["context"].is_null());
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a context with a claim".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each claim kept at the first level that gives it alone, in every
+/// example's `levels`, the check of what the examples hold names a claim at
+/// two levels.
+#[test]
+fn a_claim_at_two_levels_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let mut seen = std::collections::BTreeSet::new();
+        for level in example["levels"].as_array_mut().into_iter().flatten() {
+            for list in ["accepted", "proposed"] {
+                if let Some(claims) = level[list].as_array_mut() {
+                    claims.retain(|claim| {
+                        seen.insert((claim["claim"].to_string(), claim["version"].to_string()))
+                    });
+                }
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a claim at two levels"]);
 }
 
 /// With the rows of the table `notes` taken out of every example, the check of what the

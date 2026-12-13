@@ -951,5 +951,31 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "amounts-in-cents",
+          "kind": "decision",
+          "version": "c152f78a7753",
+          "statement": "Amounts are kept in cents.",
+          "narratives": [],
+          "open_notes": 1
+        },
+        {
+          "claim": "status-read-from-events",
+          "kind": "invariant",
+          "version": "febbd1c3e80e",
+          "statement": "A record never holds its status.",
+          "narratives": [],
+          "open_notes": 1
+        }
+      ],
+      "proposed": []
+    }
+  ],
   "acts": []
 }

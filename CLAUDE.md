@@ -32,7 +32,8 @@ wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
 narrative that its tables hold and of each version of another claim
 that a note is on, `unsent`, the notes of its person not yet sent,
-`sends`, its sends, `book`, the design book of its tables, and `acts`,
+`sends`, its sends, `book`, the design book of its tables, `levels`,
+each level of its tables with the claims that bind it, and `acts`,
 the accept, the send back and the drop of each batch that waits by its
 person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
@@ -57,7 +58,11 @@ paragraph there. Each batch that waits gives the notes that its send
 back names, and each note has one form wherever boom shows it. The
 judge gives the design book: the book that the table `book` keeps, or
 the book of another outline, computed from the tables, which `boom
-show <outline>` and `boom page` show. The judge writes the signed part
+show <outline>` and `boom page` show. It gives each level of the store,
+the whole system, each repository and each context, with the
+invariants, decisions, assumptions and terms that bind it, each with
+the narratives of the book that include it and its open notes. The
+judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
@@ -70,13 +75,13 @@ machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, the closed batches, the notes not
 yet sent, the sends, the page of a claim's version, the design book,
-the signed part of a person's act with the bytes that its signature
+the levels, as `levels`, the signed part of a person's act with the bytes that its signature
 signs beside them and, as `authors`, the authors of a person's act, as
 JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
 `waiting`, its `closed`, its `pages`, its `unsent`, its `sends`, its
-`book` and its `acts`:
+`book`, its `levels` and its `acts`:
 boom's own suite the
 machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,

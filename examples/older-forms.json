@@ -1303,6 +1303,97 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "currencies-are-named-by-iso-code",
+          "kind": "invariant",
+          "version": "c323fe1fe5e7",
+          "statement": "A currency is named by its ISO 4217 code.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "currency-codes-are-upper-case",
+          "kind": "invariant",
+          "version": "8c45a086ba2f",
+          "statement": "A currency's code is written in upper case.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "currency-symbols-follow-the-amount",
+          "kind": "invariant",
+          "version": "696456ce3f5a",
+          "statement": "A currency's symbol follows its amount.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "money-has-currency",
+          "kind": "invariant",
+          "version": "570a6c36abad",
+          "statement": "Every amount names its currency.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "refunds-name-their-payment",
+          "kind": "invariant",
+          "version": "c089d5301ed8",
+          "statement": "A refund names its payment.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "parts-are-drawn",
+          "kind": "invariant",
+          "version": "ed4a6973a0f2",
+          "statement": "Each part is drawn.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "prices-are-shown-in-their-currency",
+          "kind": "invariant",
+          "version": "1f5034dc54ee",
+          "statement": "A price is shown in its currency.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [],
+      "proposed": [
+        {
+          "claim": "amounts-as-floats",
+          "kind": "decision",
+          "version": "09aa0874fc8e",
+          "statement": "Amounts are floats",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "amounts-in-cents",
+          "kind": "decision",
+          "version": "109212316d9c",
+          "statement": "Amounts are kept in cents",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
   "acts": [
     {
       "asked": {
