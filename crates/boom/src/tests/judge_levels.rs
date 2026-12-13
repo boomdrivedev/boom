@@ -234,3 +234,74 @@ fn no_claim_of_another_kind() {
         Some(BILLING)
     );
 }
+
+// The judge places a version at each level that it binds
+
+#[test]
+fn a_claim_that_binds_two_repositories() {
+    let place = Place::new();
+    let ada = place.made();
+    accepted(
+        &place,
+        &ada,
+        "decision",
+        "prices-are-shown-with-tax",
+        "Prices are shown with their tax.",
+        &["--repository", "shop", "--repository", "till"],
+    );
+    let levels = levels(&place);
+    assert_eq!(
+        giving(&levels, "prices-are-shown-with-tax"),
+        ["shop", "till"]
+    );
+}
+
+#[test]
+fn a_context_of_two_repositories() {
+    let place = Place::new();
+    let ada = place.made();
+    context(
+        &place,
+        &ada,
+        "ledger",
+        "The ledger keeps the entries.",
+        &["shop:src/ledger/**", "till:src/ledger/**"],
+    );
+    accepted(
+        &place,
+        &ada,
+        "invariant",
+        "entries-balance",
+        "The entries of a ledger balance.",
+        &["--context", "ledger"],
+    );
+    let levels = levels(&place);
+    assert_eq!(
+        ids(&levels),
+        ["system", "shop", "shop/ledger", "till", "till/ledger"]
+    );
+    assert_eq!(
+        giving(&levels, "entries-balance"),
+        ["shop/ledger", "till/ledger"]
+    );
+}
+
+#[test]
+fn a_version_of_a_repository_and_a_context() {
+    let place = Place::new();
+    let ada = place.made();
+    context(&place, &ada, BILLING, BILLING_WORDS, &[BILLING_GLOB]);
+    accepted(
+        &place,
+        &ada,
+        "invariant",
+        "refunds-name-their-payment",
+        "A refund names its payment.",
+        &["--repository", "shop", "--context", BILLING],
+    );
+    let levels = levels(&place);
+    assert_eq!(
+        giving(&levels, "refunds-name-their-payment"),
+        ["shop", "shop/billing"]
+    );
+}
