@@ -2811,6 +2811,111 @@ fn counted_of(example: &Value) -> std::collections::BTreeSet<u64> {
         .collect()
 }
 
+/// What the examples' levels hold, read level by level.
+#[derive(Default)]
+struct Levels {
+    /// Whether the whole system gives a claim.
+    system: bool,
+    /// Whether a repository's level gives a claim.
+    repository: bool,
+    /// Whether a context's level gives a claim.
+    context: bool,
+    /// Whether a context is a level under two repositories.
+    two_repositories: bool,
+    /// The kinds of the claims that the levels give.
+    kinds: std::collections::BTreeSet<String>,
+    /// Whether one version of a claim is at two levels of an example.
+    two_levels: bool,
+    /// Whether a level gives a proposed version.
+    proposed: bool,
+    /// Whether a claim gives a narrative that includes it.
+    included: bool,
+    /// Whether a claim gives an open note.
+    noted: bool,
+}
+
+impl Levels {
+    /// Reads the `levels` of `example`.
+    fn read(&mut self, example: &Value) {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut repositories_of: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut levels_of: BTreeMap<(String, String), usize> = BTreeMap::new();
+        for level in example["levels"].as_array().into_iter().flatten() {
+            let claims: Vec<&Value> = ["accepted", "proposed"]
+                .iter()
+                .flat_map(|list| level[*list].as_array().into_iter().flatten())
+                .collect();
+            let held = !claims.is_empty();
+            if let Some(context) = level["context"]["name"].as_str() {
+                self.context |= held;
+                repositories_of
+                    .entry(context.to_owned())
+                    .or_default()
+                    .insert(level["repository"].as_str().unwrap_or_default().to_owned());
+            } else if level["repository"].is_string() {
+                self.repository |= held;
+            } else {
+                self.system |= held;
+            }
+            self.proposed |= level["proposed"]
+                .as_array()
+                .is_some_and(|proposed| !proposed.is_empty());
+            for claim in claims {
+                self.kinds
+                    .insert(claim["kind"].as_str().unwrap_or_default().to_owned());
+                self.included |= claim["narratives"]
+                    .as_array()
+                    .is_some_and(|narratives| !narratives.is_empty());
+                self.noted |= claim["open_notes"].as_u64().is_some_and(|open| open > 0);
+                *levels_of
+                    .entry((
+                        claim["claim"].as_str().unwrap_or_default().to_owned(),
+                        claim["version"].as_str().unwrap_or_default().to_owned(),
+                    ))
+                    .or_default() += 1;
+            }
+        }
+        self.two_repositories |= repositories_of.values().any(|of| of.len() > 1);
+        self.two_levels |= levels_of.values().any(|count| *count > 1);
+    }
+
+    /// What no example's levels hold, in words.
+    fn not_held(&self) -> Vec<String> {
+        let mut missing = Vec::new();
+        for (held, words) in [
+            (self.system, "the whole system with a claim"),
+            (self.repository, "a repository with a claim"),
+            (self.context, "a context with a claim"),
+            (self.two_repositories, "a context of two repositories"),
+        ] {
+            if !held {
+                missing.push(words.to_owned());
+            }
+        }
+        for (kind, words) in [
+            ("invariant", "an invariant"),
+            ("decision", "a decision"),
+            ("assumption", "an assumption"),
+            ("term", "a term"),
+        ] {
+            if !self.kinds.contains(kind) {
+                missing.push(format!("{words} at a level"));
+            }
+        }
+        for (held, words) in [
+            (self.two_levels, "a claim at two levels"),
+            (self.proposed, "a proposed version at a level"),
+            (self.included, "a claim that a narrative includes"),
+            (self.noted, "a claim with an open note"),
+        ] {
+            if !held {
+                missing.push(words.to_owned());
+            }
+        }
+        missing
+    }
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -2840,7 +2945,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut passkey_act = false;
     let mut added_key_act = false;
     let mut removed_key_act = false;
+    let mut levels = Levels::default();
     for (_, example) in examples {
+        levels.read(example);
         let counted = counted_of(example);
         let (by_added, by_removed) = keys_acts(example);
         added_key_act |= by_added.iter().any(|number| counted.contains(number));
@@ -2999,6 +3106,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a paragraph of the kind {kind}"));
         }
     }
+    missing.extend(levels.not_held());
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -3026,7 +3134,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// holds selected words, and a version of a claim that is not a narrative
 /// that answers a note; and pages with a paragraph of each of the eight
 /// kinds, a diagram, an image, a claim after its paragraph and a claim
-/// that no paragraph names.
+/// that no paragraph names; and levels that hold the whole system, a
+/// repository and a context, each with a claim, a context of two
+/// repositories, an invariant, a decision, an assumption and a term, a
+/// claim at two levels, a proposed version, a claim that a narrative
+/// includes and a claim with an open note.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
@@ -3213,6 +3325,44 @@ fn a_removed_keys_act_that_no_example_holds() {
         not_held(&examples),
         ["a person's act signed by a removed key"]
     );
+}
+
+/// With each level of a context taken out of every example's `levels`, the
+/// check of what the examples hold names a context with a claim.
+#[test]
+fn a_contexts_level_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(levels) = example["levels"].as_array_mut() {
+            levels.retain(|level| level["context"].is_null());
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a context with a claim".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each claim kept at the first level that gives it alone, in every
+/// example's `levels`, the check of what the examples hold names a claim at
+/// two levels.
+#[test]
+fn a_claim_at_two_levels_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let mut seen = std::collections::BTreeSet::new();
+        for level in example["levels"].as_array_mut().into_iter().flatten() {
+            for list in ["accepted", "proposed"] {
+                if let Some(claims) = level[list].as_array_mut() {
+                    claims.retain(|claim| {
+                        seen.insert((claim["claim"].to_string(), claim["version"].to_string()))
+                    });
+                }
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a claim at two levels"]);
 }
 
 /// With the rows of the table `notes` taken out of every example, the check of what the
