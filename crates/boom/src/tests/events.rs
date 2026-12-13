@@ -151,8 +151,9 @@ fn permission_of(event: &str) -> &'static str {
 }
 
 /// Each event of each version is one of an act: version 1 holds eleven,
-/// and version 2 a key's add and its removal, which version 1 does not
-/// hold, and a member's accept and reject, since the cloud speaks
+/// and version 2 a key's add and its removal and a private name's, which
+/// version 1 does not hold, and a member's accept and reject, since the
+/// cloud speaks
 /// version 1 at its tree
 /// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
 /// Each example reads through its Rust and writes back as it was, and
@@ -177,6 +178,8 @@ fn each_example_reads_and_writes_back() {
             "v2.Accepted",
             "v2.KeyAdded",
             "v2.KeyRemoved",
+            "v2.PrivateNameAdded",
+            "v2.PrivateNameRemoved",
             "v2.Rejected",
         ]
     );
@@ -201,6 +204,8 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v2::Accepted>();
     reads_and_writes_back::<v2::KeyAdded>();
     reads_and_writes_back::<v2::KeyRemoved>();
+    reads_and_writes_back::<v2::PrivateNameAdded>();
+    reads_and_writes_back::<v2::PrivateNameRemoved>();
     reads_and_writes_back::<v2::Rejected>();
 }
 
@@ -293,7 +298,7 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the fifteen events' files names in its description the
+/// Each of the seventeen events' files names in its description the
 /// definition named for its event, and the `shared.schema.json` of its
 /// version defines it.
 #[test]
@@ -317,7 +322,7 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 15);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 17);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -1346,6 +1351,12 @@ impl Seeded {
                 person: self.kebab(),
                 key: format!("sk-ecdsa-sha2-nistp256@openssh.com AAAA{}", self.hex(20)),
             },
+            12 => Act::PrivateNameAdded {
+                name: format!("Example {}", self.words()),
+            },
+            13 => Act::PrivateNameRemoved {
+                name: format!("Example {}", self.words()),
+            },
             _ => {
                 let mut content = serde_json::Map::new();
                 for _ in 0..self.below(4) {
@@ -1380,11 +1391,14 @@ impl Seeded {
         });
         let act = self.act(which);
         // A send names its rule set, and names no read: no key signs it.
-        // A key's add or removal names its rule set and its read: an
-        // owner's key signs it.
+        // A key's or a private name's add or removal names its rule set
+        // and its read: an owner's key signs it.
         let (rules, read) = match act {
             boom::entry::Act::Sent { .. } => (rules.max(1), None),
-            boom::entry::Act::KeyAdded { .. } | boom::entry::Act::KeyRemoved { .. } => (
+            boom::entry::Act::KeyAdded { .. }
+            | boom::entry::Act::KeyRemoved { .. }
+            | boom::entry::Act::PrivateNameAdded { .. }
+            | boom::entry::Act::PrivateNameRemoved { .. } => (
                 rules.max(1),
                 read.or_else(|| {
                     Some(boom::entry::Read {
@@ -1462,7 +1476,7 @@ fn every_entry_that_boom_writes() {
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut entries = 0;
-    for which in 0..13 {
+    for which in 0..15 {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
@@ -1554,7 +1568,7 @@ fn every_entry_that_boom_writes() {
         }
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
-    assert_eq!(entries, 2600);
+    assert_eq!(entries, 3000);
 }
 
 /// The signed part of an accept as a boom wrote it before entries named their rule set, with no

@@ -34,7 +34,8 @@ claims that hold.
   for each version, `schema/v1/` and `schema/v2/`, gives each event,
   and describes the signed part of each event's entry in a definition
   named for its event: `proposed_entry` for `v1.Proposed`. Version 2
-  holds a key's add and its removal, and a member's accept and reject,
+  holds a key's add and its removal, a private name's add and its
+  removal, and a member's accept and reject,
   `v2.Accepted` and `v2.Rejected` under the permission
   `boomdrive.record.accept`, which the cloud writes; version 1 keeps
   the tree that the cloud speaks. An accept is a `v1.Accepted` or a
@@ -43,7 +44,7 @@ claims that hold.
   a person's act on a machine as version 1, which their host reports,
   and reads both. boom offers the cloud only the versions that the
   cloud's pin of boom's store on main marks spoken, version 1 alone, so
-  boom refuses a key's add or removal until that pin marks version 2. The cloud and the page read an entry with the
+  boom refuses a key's or a private name's add or removal until that pin marks version 2. The cloud and the page read an entry with the
   schema alone. The signed part stays one string, since a signature
   covers its bytes. Each whole number gives the maximum
   9007199254740991, the largest integer that JavaScript holds exactly,
@@ -174,6 +175,23 @@ claims that hold.
   remove a person's last key. `boom key show [<person>]` gives the
   persons' keys, held and removed, each with its fingerprint and the
   entries that added and removed it.
+- **A drive's store holds a private list of names.** A public design
+  names no client, no client's machine and no private person. From rule
+  set 9 an owner adds a name to the drive's private list with
+  `boom private-names add "Example Client"` and removes one with
+  `boom private-names remove "Example Client"`, each an act that the
+  owner's key signs, as events of version 2 of the store's schema. Boom
+  compares names in any case, with each run of white space as one
+  space. No answer, refusal, page or tool of boom gives a name of the
+  list, and no command shows it: `boom log` gives a private name's entry
+  by its act and its owner, with no signed part. `boom propose`,
+  `boom supersede`, `boom import adr` and `boom import rules` refuse a
+  version that holds a name of the list, before any key signs: in its
+  name, its statement, its body, the text of an SVG image that it names,
+  its provenance or another of its texts, in any case, accent or form of
+  its words, across a line break, or joined in code. The refusal names
+  each place, such as `line 12 of the body`, and never the name. No
+  marker allows a name.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent

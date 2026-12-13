@@ -18,14 +18,14 @@ use crate::{repository, Failure};
 /// The tokenizer of `boom search`: `unicode61` splits at each mark that
 /// is not a letter or a digit and folds case and accents, and `porter`
 /// takes each word to its stem.
-const TABLE: &str = "CREATE VIRTUAL TABLE lines USING fts5(
+pub(crate) const TABLE: &str = "CREATE VIRTUAL TABLE lines USING fts5(
     text,
     tokenize = 'porter unicode61 remove_diacritics 2'
 )";
 
 /// The mark before and after each match that FTS5's `highlight` writes.
-const OPEN: char = '\u{1}';
-const CLOSE: char = '\u{2}';
+pub(crate) const OPEN: char = '\u{1}';
+pub(crate) const CLOSE: char = '\u{2}';
 
 /// The mark that `split_names` writes between the two words of a name
 /// in code that a change of case joins, as in `KeeperStore`. FTS5 reads // boom: allow keeper
@@ -133,7 +133,7 @@ pub fn plan_words(text: &str) -> Result<Vec<Found>, Failure> {
 /// digit to an uppercase letter, so a name in code splits into its
 /// words: `KeeperStore` is `Keeper` and `Store`. FTS5 splits at `_`, `-` // boom: allow keeper
 /// and `.`.
-fn split_names(line: &str) -> String {
+pub(crate) fn split_names(line: &str) -> String {
     let mut split = String::with_capacity(line.len() + 8);
     let mut before: Option<char> = None;
     for c in line.chars() {
