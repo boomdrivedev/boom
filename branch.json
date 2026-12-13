@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-is-released-by-timbers-publish",
+  "log": "sluice/log@1",
+  "base": "89f43fc535ab855648a1e7760d82e86048ed97df",
+  "verified": true,
+  "covered_by": {
+    "at": "aea5f9a22a217ae92061263f910501247ec4d5db",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 15
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "89f43fc535ab855648a1e7760d82e86048ed97df",
+  "kept": "2026-12-13T03:02:27Z"
+}

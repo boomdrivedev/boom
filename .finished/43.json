@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 43,
+  "branch": "bolt/boom-is-released-by-timbers-publish",
+  "head": "e673909241391f5a04281feb46914ffab84f5f7a",
+  "from": {
+    "agent": "change/boom-is-versioned-by-timbers-publish",
+    "worktree": "change/boom-is-versioned-by-timbers-publish",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-is-versioned-by-timbers-publish",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T23:34:25Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b95337d3e0047c1aec563a1549a4d88b618a82d9",
+    "on": "48c111caa320e1acaf13bcb9c814a07db78766bb",
+    "submissions": [
+      43
+    ]
+  },
+  "result": "passed",
+  "landed_as": "aea5f9a22a217ae92061263f910501247ec4d5db",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 25000,
+  "span": "00-cf7c3b7e0221ac96c1d0b13f451e1180-99bf25d30aa86698-01"
+}

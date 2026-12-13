@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 46,
+  "branch": "bolt/boom-is-released-by-timbers-publish",
+  "head": "f9182a04d1569c16eddb1c6c3a5ddf27315da94a",
+  "from": {
+    "agent": "chore/boom-main-reaches-its-newest-release-tag",
+    "worktree": "chore/boom-main-reaches-its-newest-release-tag",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-main-reaches-its-newest-release-tag",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-13T03:02:03Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "landed_as": "89f43fc535ab855648a1e7760d82e86048ed97df",
+  "beside": true,
+  "covered_by": {
+    "at": "aea5f9a22a217ae92061263f910501247ec4d5db",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 15
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "span": "00-27ab526621e820c883fc17ccc8c80ff4-a631a8c59b8047f0-01"
+}
