@@ -1430,6 +1430,41 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "a-store-keeps-one-log",
+          "kind": "invariant",
+          "version": "087eca230890",
+          "statement": "A drive's store keeps one log of its events.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "persons-sign-their-acts",
+          "kind": "invariant",
+          "version": "5ed0381d457c",
+          "statement": "A person signs each act with a security key.",
+          "narratives": ["boom-end-to-end"],
+          "open_notes": 0
+        },
+        {
+          "claim": "status-read-from-events",
+          "kind": "invariant",
+          "version": "febbd1c3e80e",
+          "statement": "A record never holds its status.",
+          "narratives": ["boom-end-to-end"],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
   "acts": [
     {
       "asked": {

@@ -8,18 +8,20 @@
 // page of each version of a narrative and of each version of another
 // claim that a note is on, each with its notes, of the notes of the
 // example's accepter not yet sent, of the sends after entry 0, of the
-// design book and of the act of each `asked` of the example's acts, with
-// the authors of its signed part, compared with the example's rows, its `waiting`, its `closed`, its
-// `pages`, its `unsent`, its `sends`, its `book` and its `acts`, and the
-// module's authors of a person's act held to the judge's words
+// design book, of the levels and of the act of each `asked` of the
+// example's acts, with the authors of its signed part, compared with the
+// example's rows, its `waiting`, its `closed`, its `pages`, its `unsent`,
+// its `sends`, its `book`, its `levels` and its `acts`, and the module's
+// authors of a person's act held to the judge's words
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
 // booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;
 // booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch;
+// booms-judge-crate-gives-each-level-with-the-claims-that-bind-it;
 // booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
 // boom's own test holds the machine's build to the same rows, batches,
-// pages, notes, sends, book and acts (tests::examples).
+// pages, notes, sends, book, levels and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
 // BOOM_JUDGE_WASM.
 
@@ -144,8 +146,8 @@ function pagedVersions(made) {
  * that `pages` names, at the image address `blob:sha256-`, each version
  * that gets a page by its tables `claims`, `versions` and `notes`, the
  * notes of `accepter` not yet sent, the sends after entry 0, the design
- * book, and the act of each `asked` of `acts`, with its `signed`, its
- * `signed_data` and the module's `authors` of its `signed`.
+ * book, the levels, and the act of each `asked` of `acts`, with its
+ * `signed`, its `signed_data` and the module's `authors` of its `signed`.
  */
 function replay(events, accepter, pages, acts) {
   const db = loaded(events);
@@ -164,6 +166,7 @@ function replay(events, accepter, pages, acts) {
     unsent: JSON.parse(judge.unsent(accepter, read)),
     sends: JSON.parse(judge.sends(0, read)),
     book: JSON.parse(judge.book("", read)),
+    levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
       const given = JSON.parse(judge.act(JSON.stringify(asked), read));
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
@@ -181,8 +184,8 @@ function replay(events, accepter, pages, acts) {
  * notes not yet sent, naming `unsent` and the note, then of the sends,
  * naming `sends` and the send, then of the pages, naming `pages` and the
  * page, then each version that gets a page whose page `pages` lacks, then
- * of the book, naming `book`, then of the acts, naming `acts` and the act;
- * else null.
+ * of the book, naming `book`, then of the levels, naming `levels` and the
+ * level, then of the acts, naming `acts` and the act; else null.
  */
 function difference(name, example, made) {
   for (const [table, rows] of Object.entries(example.tables)) {
@@ -227,6 +230,11 @@ function difference(name, example, made) {
   if (!Bun.deepEquals(example.book, made.book)) {
     return `${name}: book differs: the example gives ${JSON.stringify(example.book)}, the judge makes ${JSON.stringify(made.book)}`;
   }
+  for (let at = 0; at < Math.max(example.levels.length, made.levels.length); at++) {
+    if (!Bun.deepEquals(example.levels[at], made.levels[at])) {
+      return `${name}: levels differs at its level ${at}: the example gives ${JSON.stringify(example.levels[at] ?? null)}, the judge makes ${JSON.stringify(made.levels[at] ?? null)}`;
+    }
+  }
   for (let at = 0; at < Math.max(example.acts.length, made.acts.length); at++) {
     if (!Bun.deepEquals(example.acts[at], made.acts[at])) {
       return `${name}: acts differs at its act ${at}: the example gives ${JSON.stringify(example.acts[at] ?? null)}, the judge makes ${JSON.stringify(made.acts[at] ?? null)}`;
@@ -236,7 +244,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, a person's act and its authors", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -257,6 +265,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.unsent).toBe("function");
     expect(typeof judge.sends).toBe("function");
     expect(typeof judge.book).toBe("function");
+    expect(typeof judge.levels).toBe("function");
     expect(typeof judge.act).toBe("function");
     expect(typeof judge.authors).toBe("function");
   });
@@ -288,7 +297,7 @@ describe("the WebAssembly judge", () => {
   });
 
   for (const example of examples) {
-    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book and the acts of the example ${example.name}`, () => {
+    test(`makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example ${example.name}`, () => {
       expect(
         difference(
           example.name,
@@ -459,6 +468,23 @@ describe("the WebAssembly judge", () => {
     );
     expect(found).toStartWith("narratives: book differs: ");
     expect(found).toContain(JSON.stringify(altered.book));
+  });
+
+  test("names the example, levels and the level where a level is not the judge's", () => {
+    const example = examples.find((one) => one.name === "claims-by-level");
+    const altered = structuredClone(example);
+    const at = altered.levels.findIndex((level) =>
+      level.accepted.some((claim) => claim.open_notes > 0),
+    );
+    const claim = altered.levels[at].accepted.find((one) => one.open_notes > 0);
+    claim.open_notes += 1;
+    const found = difference(
+      example.name,
+      altered,
+      replay(example.events, example.accepter, example.pages, example.acts),
+    );
+    expect(found).toStartWith(`claims-by-level: levels differs at its level ${at}: `);
+    expect(found).toContain(JSON.stringify(altered.levels[at]));
   });
 
   test("gives null for the book of an outline that the example does not hold", () => {

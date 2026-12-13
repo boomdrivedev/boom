@@ -1338,6 +1338,31 @@ pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
     Ok(state)
 }
 
+/// What the levels of a store read: each invariant, decision, assumption,
+/// term, context and narrative with their versions, and every note; no
+/// act, approval, change or paragraph
+/// (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
+pub fn levels_state(db: &dyn Db) -> Result<State, Failure> {
+    let mut state = State::default();
+    load_claims(
+        db,
+        &mut state,
+        "WHERE kind IN ('invariant', 'decision', 'assumption', 'term', 'context', 'narrative')",
+        &[],
+    )?;
+    load_notes(db, &mut state, "", &[])?;
+    Ok(state)
+}
+
+/// The names of the repositories that the table `repositories` holds, by
+/// name.
+pub fn repository_names(db: &dyn Db) -> Result<Vec<String>, Failure> {
+    db.rows("SELECT name FROM repositories ORDER BY name", &[])?
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect()
+}
+
 fn load_persons(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
     let rows = db.rows("SELECT name, owner, registered_in FROM persons", &[])?;

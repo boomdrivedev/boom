@@ -251,5 +251,23 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "money-has-currency",
+          "kind": "invariant",
+          "version": "c9eb54c4520d",
+          "statement": "Every amount names its currency.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": []
+    }
+  ],
   "acts": []
 }

@@ -518,6 +518,32 @@
     },
     "repositories": []
   },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": [
+        {
+          "claim": "persons-sign-their-acts",
+          "kind": "invariant",
+          "version": "5ed0381d457c",
+          "statement": "A person signs each act with a security key.",
+          "narratives": ["booms-pages"],
+          "open_notes": 0
+        },
+        {
+          "claim": "status-read-from-events",
+          "kind": "invariant",
+          "version": "febbd1c3e80e",
+          "statement": "A record never holds its status.",
+          "narratives": ["booms-pages"],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
   "acts": [
     {
       "asked": {
