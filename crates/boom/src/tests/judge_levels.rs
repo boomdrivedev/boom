@@ -361,3 +361,83 @@ fn a_contexts_level_as_json() {
         })
     );
 }
+
+// A level's claim gives the narratives that include it and its open notes
+
+/// The claim `name` among the accepted versions of `levels`.
+fn claim_of<'a>(levels: &'a [Level], name: &str) -> &'a LevelClaim {
+    levels
+        .iter()
+        .flat_map(|level| &level.accepted)
+        .find(|claim| claim.claim == name)
+        .unwrap_or_else(|| panic!("no level gives {name}"))
+}
+
+#[test]
+fn a_claim_that_a_narrative_includes() {
+    let place = Place::new();
+    let ada = place.made();
+    accepted(&place, &ada, "invariant", ONE_LOG, ONE_LOG_WORDS, &[]);
+    accepted(
+        &place,
+        &ada,
+        "invariant",
+        "persons-sign-their-acts",
+        "A person signs each of their acts.",
+        &[],
+    );
+    let story = place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        support::NARRATIVE,
+        &["--system", "--includes", ONE_LOG],
+    )["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.accepted("boom-end-to-end", &story, &ada);
+    let levels = levels(&place);
+    assert_eq!(claim_of(&levels, ONE_LOG).narratives, ["boom-end-to-end"]);
+    assert!(
+        claim_of(&levels, "persons-sign-their-acts")
+            .narratives
+            .is_empty(),
+        "{levels:?}"
+    );
+}
+
+#[test]
+fn a_claims_open_notes() {
+    let place = Place::new();
+    let ada = place.made();
+    let first = accepted(
+        &place,
+        &ada,
+        "decision",
+        MONEY,
+        MONEY_WORDS,
+        &["--repository", "shop"],
+    );
+    let note = place.noted(&format!("{MONEY}@{first}"), 0, "Say which currency.")["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(claim_of(&levels(&place), MONEY).open_notes, 1);
+    let answers = format!("{note}=Named the currency.");
+    accepted(
+        &place,
+        &ada,
+        "decision",
+        MONEY,
+        "Money is an integer of the currency's cents.",
+        &[
+            "--repository",
+            "shop",
+            "--amends",
+            &first,
+            "--answers",
+            &answers,
+        ],
+    );
+    assert_eq!(claim_of(&levels(&place), MONEY).open_notes, 0);
+}
