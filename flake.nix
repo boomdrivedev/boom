@@ -1,7 +1,7 @@
 # boom as a nix package, for `nix profile install github:boomdrivedev/boom/v<x.y.z>`,
-# and boom's Claude Code plugin from the same tree at the same version, for a
+# and boom's Claude Code plugin from the same tree at the same revision, for a
 # host's configuration and Boomdrive's set to take from one tag
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision;
 # plugins-come-from-the-tools-flake;
 # the-flakes-set-is-each-tool-at-a-release-tag). The development shell is
 # devenv's (devenv.nix); everything else of the flake's is under nix/, the
@@ -9,16 +9,18 @@
 # built by the compiler the checks ran with. The release's binaries are
 # cargo's, built by the release workflow to run on a host with no Nix, and not
 # this package, which links against the store
-# (boom-release-binaries-need-no-nix). The version is the tree's, Cargo.toml's
-# workspace version: 0.0.0 on main, and the release's in the release commit
-# its tag names (set-version.sh). A build is given nothing: `nix build
-# github:boomdrivedev/boom/v<x.y.z>` says that release's version
-# (a-build-takes-its-version-from-its-tree). services.boom, the nix-darwin and
+# (boom-release-binaries-need-no-nix). Each package carries the flake's
+# revision, the commit it is evaluated at, and no version: no file of the
+# tree carries one (no-file-of-a-tree-carries-a-version), so the flake reads
+# none. boom's build takes nothing from outside its tree, and is handed that
+# revision as BOOM_REVISION
+# (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+# services.boom, the nix-darwin and
 # NixOS module, darwinModules.boom and nixosModules.boom, installs both on a
 # host whose configuration turns Boom on, boom in the system profile and its
 # plugin in each login's sessions, and writes no file (nix/modules/boom.nix).
 # boom-judge-wasm is boom's judge as a WebAssembly module and its bindings for
-# a JavaScript host, for each system, from the same tree at the same version,
+# a JavaScript host, for each system, from the same tree at boom's revision,
 # built for size by the script its test builds it with,
 # crates/judge/build-wasm.sh, for the cloud's shell to build at the revision
 # of its pin of boom (booms-flake-gives-booms-webassembly-judge-as-a-package;
@@ -66,12 +68,15 @@
           )
         );
       rustVersion = (builtins.fromTOML (builtins.readFile ./.prototools)).rust;
-      inherit ((builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package) version;
+      # The commit the flake is evaluated at, the dirty revision of a tree
+      # with changes, or `unknown` for a tree that git does not hold, as
+      # timber's flake computes its own.
+      revision = self.rev or self.dirtyRev or "unknown";
       packages = forAll (
         pkgs:
         let
           boom = pkgs.callPackage ./nix/packages/boom.nix {
-            inherit version;
+            inherit revision;
             rust = pkgs.rust-bin.stable.${rustVersion}.minimal;
             src = self;
             lockFile = ./Cargo.lock;
@@ -85,7 +90,7 @@
             src = ./plugins/claude-code;
           };
           boom-judge-wasm = pkgs.callPackage ./nix/packages/boom-judge-wasm.nix {
-            inherit version;
+            inherit (boom) revision;
             rust = pkgs.rust-bin.stable.${rustVersion}.minimal.override {
               targets = [ "wasm32-unknown-unknown" ];
             };
@@ -109,8 +114,8 @@
     {
       inherit packages;
 
-      # services.boom: boom and its plugin on a host, from one release
-      # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+      # services.boom: boom and its plugin on a host, of one revision
+      # (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision).
       darwinModules = rec {
         boom = moduleOf "darwin" ./nix/modules/boom.nix;
         default = boom;

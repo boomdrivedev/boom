@@ -253,7 +253,7 @@ mod at_a_commit {
         // proposal was committed after it.
         assert_eq!(puts[0].seen, Some(json!(1)));
         assert_eq!(leaders_last(), json!(2));
-        host::Client::connect(&host::socket(&place.store))
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
             .expect("boom host runs")
             .end(&place.store);
     }
@@ -409,7 +409,8 @@ mod a_failed_send {
         ]);
         assert_eq!(proposed.code, 0, "{proposed:?}");
         let mut client =
-            host::Client::connect(&host::socket(&place.store)).expect("boom host runs");
+            host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
+                .expect("boom host runs");
         let (rows, fixed) = client
             .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
             .unwrap();

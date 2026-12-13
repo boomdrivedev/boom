@@ -110,6 +110,7 @@ fn env(dir: &Path) -> boom::cli::Env {
         cwd: Some(dir.to_owned()),
         clock: boom::cli::Clock::Fixed(1_763_424_000),
         wait_poll: boom::cli::WAIT_POLL,
+        identity: boom::host::Identity::own(),
     }
 }
 
