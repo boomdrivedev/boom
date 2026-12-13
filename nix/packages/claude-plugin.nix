@@ -1,9 +1,10 @@
 # boom's Claude Code plugin: plugins/claude-code of the flake's own tree,
-# copied whole, at the boom package's version, so a host installs boom and
-# its plugin from one tag at one version
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
+# copied whole, carrying the boom package's revision and no version, so a
+# host installs boom and its plugin from one revision
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision;
+# a-build-names-its-revision-and-takes-nothing-from-outside-its-tree;
 # plugins-come-from-the-tools-flake). Its hook calls `boom` from PATH, the
-# boom of the same release beside it.
+# boom of the same revision beside it.
 {
   lib,
   stdenvNoCC,
@@ -11,8 +12,7 @@
   src,
 }:
 stdenvNoCC.mkDerivation {
-  pname = "boom-claude-plugin";
-  inherit (boom) version;
+  name = "boom-claude-plugin";
   inherit src;
   dontUnpack = true;
   dontConfigure = true;
@@ -23,6 +23,7 @@ stdenvNoCC.mkDerivation {
     chmod -R u+w "$out"
     runHook postInstall
   '';
+  passthru = { inherit (boom) revision; };
   meta = {
     description = "boom's Claude Code plugin: every session in a declared repository starts with its claims";
     homepage = "https://github.com/boomdrivedev/boom";

@@ -17,7 +17,7 @@ record 0011).
 #### Scenario: Initialized
 
 - **WHEN** a client sends `initialize` naming the protocol version `2025-06-18`, then the notification `notifications/initialized`, then `ping`
-- **THEN** boom answers the first with the protocol version `2025-06-18`, the `tools` capability and `serverInfo` naming `boom` and the crate's version, answers nothing to the second, and answers the third with an empty result
+- **THEN** boom answers the first with the protocol version `2025-06-18`, the `tools` capability and `serverInfo` naming `boom` and boom's version, the empty string for a boom of no version, answers nothing to the second, and answers the third with an empty result
 
 #### Scenario: One answer before the next request
 

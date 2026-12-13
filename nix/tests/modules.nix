@@ -1,6 +1,6 @@
 # nix:test: the cases of the host module, evaluated on nix-darwin and on
 # NixOS
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
 # each case in a system of each platform with Boom on, against the same
 # system with Boom off or without the module. A case reads the configuration a
 # system evaluates and builds nothing. timber's nix/tests/darwin.nix and
@@ -112,6 +112,14 @@ let
   namesOf = evaluated: path: builtins.attrNames (lib.attrByPath path { } evaluated.config);
 
   keyOf = module: module.key or null;
+
+  # A host's own package `name`, an empty folder, with the attributes
+  # `attrs`, so a case does not depend on the flake's packages.
+  ownOf =
+    pkgs: name: attrs:
+    pkgs.runCommand name attrs ''
+      mkdir -p "$out"
+    '';
 in
 onEach "The modules given" (
   _: p:
@@ -247,47 +255,71 @@ onEach "The modules given" (
   in
   t.expect (lib.hasInfix lines (initOf on)) "the ${platform} system's environment.extraInit does not hold boom_plugin=/run/current-system/sw/share/boom/claude-code and then plugin-dirs.sh: ${initOf on}"
 )
-// onEach "A host's boom of another release" (
+// onEach "A boom and a plugin of two revisions" (
   platform: p:
   let
-    other = p.system (
+    two = p.system (
       { pkgs, ... }:
       {
-        services.boom.package = pkgs.runCommand "boom-9.9.9" { version = "9.9.9"; } ''
-          mkdir -p "$out/bin"
-        '';
+        services.boom = {
+          package = ownOf pkgs "boom" { passthru.revision = "aaaaaaa"; };
+          plugin = ownOf pkgs "boom-claude-plugin" { passthru.revision = "bbbbbbb"; };
+        };
       }
     );
-    failed = t.failures other;
-    plugin = (flakes p "boom-claude-plugin").version;
+    failed = t.failures two;
     # One failure that names each of `words`.
     names = words: builtins.any (message: builtins.all (word: lib.hasInfix word message) words) failed;
   in
-  t.expect (
-    failed != [ ]
-  ) "the ${platform} system with boom 9.9.9 and the plugin ${plugin} fails no assertion"
+  t.expect (failed != [ ])
+    "the ${platform} system with boom of revision aaaaaaa and its plugin of revision bbbbbbb fails no assertion"
   ++ lib.optionals (failed != [ ]) (
     t.expect
       (names [
         "services.boom.package"
-        "9.9.9"
+        "aaaaaaa"
         "services.boom.plugin"
-        plugin
+        "bbbbbbb"
       ])
-      "no failure names services.boom.package, 9.9.9, services.boom.plugin and ${plugin}: ${toString failed}"
+      "no failure names services.boom.package, aaaaaaa, services.boom.plugin and bbbbbbb: ${toString failed}"
   )
 )
-// onEach "A host's boom with no version" (
+// onEach "A host's boom with no revision" (
   platform: p:
   let
-    unversioned = p.system (
+    unrevised = p.system (
       { pkgs, ... }:
       {
-        services.boom.package = pkgs.writeTextDir "bin/boom" "";
+        services.boom = {
+          package = ownOf pkgs "boom" { };
+          plugin = ownOf pkgs "boom-claude-plugin" { passthru.revision = "bbbbbbb"; };
+        };
       }
     );
   in
   t.expect (
-    t.failures unversioned == [ ]
-  ) "the ${platform} system with a boom of no version fails: ${toString (t.failures unversioned)}"
+    t.failures unrevised == [ ]
+  ) "the ${platform} system with a boom of no revision fails: ${toString (t.failures unrevised)}"
+)
+// onEach "Two versions of one revision" (
+  platform: p:
+  let
+    one = p.system (
+      { pkgs, ... }:
+      {
+        services.boom = {
+          package = ownOf pkgs "boom" {
+            version = "9.9.9";
+            passthru.revision = "aaaaaaa";
+          };
+          plugin = ownOf pkgs "boom-claude-plugin" {
+            version = "9.9.8";
+            passthru.revision = "aaaaaaa";
+          };
+        };
+      }
+    );
+  in
+  t.expect (t.failures one == [ ])
+    "the ${platform} system with boom 9.9.9 and its plugin 9.9.8, both of revision aaaaaaa, fails: ${toString (t.failures one)}"
 )

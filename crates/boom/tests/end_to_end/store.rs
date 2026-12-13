@@ -19,6 +19,8 @@ fn agents_proposal_command(place: &Place, name: &str) -> std::process::Command {
             "--store",
         ])
         .arg(&place.store)
+        // The drive is the store's own, whatever drive the test runs under.
+        .env_remove("BOOM_DRIVE")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null());
     command
@@ -69,10 +71,17 @@ fn boom_host_started_as_its_own_process() {
         &place.store,
     )
     .unwrap();
-    let mut client =
-        boom::host::Client::connect(&boom::host::socket(&place.store)).expect("boom host answers");
+    let mut client = boom::host::Client::connect(
+        &boom::host::socket(&place.store),
+        &boom::host::Identity::own(),
+    )
+    .expect("boom host answers");
     client.end(&place.store);
-    assert!(boom::host::Client::connect(&boom::host::socket(&place.store)).is_none());
+    assert!(boom::host::Client::connect(
+        &boom::host::socket(&place.store),
+        &boom::host::Identity::own()
+    )
+    .is_none());
     // The process ends and lets its folder go.
     let since = std::time::Instant::now();
     while boom::host::lock(&place.store).is_err() {
@@ -86,10 +95,11 @@ fn boom_host_started_as_its_own_process() {
     let log = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
     let lines: Vec<&str> = log.lines().collect();
     assert_eq!(lines.len(), 2, "{log}");
+    // The built binary has no boom.version beside it, so no version.
     assert!(
         lines[0].ends_with(&format!(
-            " boom host: boom host {} leads the stores of {}",
-            env!("CARGO_PKG_VERSION"),
+            " boom host: boom host of no version, revision {}, leads the stores of {}",
+            boom::version::REVISION,
             place.store.display()
         )),
         "{log}"
@@ -104,8 +114,11 @@ fn boom_host_started_as_its_own_process() {
         &place.store,
     )
     .unwrap();
-    let mut client =
-        boom::host::Client::connect(&boom::host::socket(&place.store)).expect("boom host answers");
+    let mut client = boom::host::Client::connect(
+        &boom::host::socket(&place.store),
+        &boom::host::Identity::own(),
+    )
+    .expect("boom host answers");
     client.end(&place.store);
     assert_eq!(
         std::fs::read_to_string(place.store.join(boom::host_log::PREVIOUS_LOG)).unwrap(),

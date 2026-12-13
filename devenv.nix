@@ -200,7 +200,7 @@ let
     pkgs.cargo-deny;
 
   # The flake's checks' tools
-  # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+  # (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
   # the nix nix:typecheck and nix:test evaluate with, and the statix
   # nix:lint runs, as timber's are pinned (boomdrivedev/timber 1adfecc7;
   # timbers-flake-gives-a-module-for-the-bindings-file). nixpkgs'
@@ -307,7 +307,7 @@ in
   # nix:test by their store paths, which they read with no network and no
   # nix daemon, so every host evaluates the flake against the inputs the
   # lock pins (tools-at-their-pinned-versions;
-  # a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+  # a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision).
   env.BOOM_FLAKE_NIX = "${flakeNix}/bin/nix";
   env.BOOM_FLAKE_INPUTS = builtins.toJSON (import ./nix/inputs.nix { }).paths;
   # And each git source of Cargo.lock at the revision it names, by its

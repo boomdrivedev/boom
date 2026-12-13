@@ -42,6 +42,7 @@ pub mod settings;
 pub mod sign;
 pub mod store;
 pub mod terms;
+pub mod version;
 
 // The tests in the crate name it as the tests in `tests/` do.
 #[cfg(test)]

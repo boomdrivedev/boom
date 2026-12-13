@@ -161,6 +161,9 @@ pub struct Location {
     pub wait: Wait,
     /// The versions that the store opens speaking.
     pub speaks: Speaks,
+    /// Who the command is, as its `hello` to `boom host` or to the holder
+    /// of the store names it.
+    pub identity: crate::host::Identity,
 }
 
 impl Location {
@@ -174,6 +177,7 @@ impl Location {
             start: Starter::default(),
             wait: Wait::default(),
             speaks: Speaks::default(),
+            identity: crate::host::Identity::own(),
         }
     }
 
@@ -283,6 +287,7 @@ pub fn resolve(
         start: env.start_host,
         wait: env.store_wait,
         speaks: env.store_speaks,
+        identity: env.identity.clone(),
     })
 }
 
@@ -336,8 +341,8 @@ impl Alone {
     /// another process holds it; where that process is `boom host`, it
     /// answers instead. Where the command reads and does not write
     /// (`writes` false), the command that holds the store alone answers
-    /// instead where it is of this boom's version; one of another version
-    /// is asked nothing more.
+    /// instead where it is of this boom's version and revision; one of
+    /// another version or revision is asked nothing more.
     fn open(location: &Location, writes: bool) -> Result<Way, Failure> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -376,17 +381,20 @@ impl Alone {
                     })));
                 }
                 Err(OpenError::Held(_)) if Instant::now() < until => {
-                    if let Some(client) =
-                        crate::host::Client::connect(&crate::host::socket(&location.folder))
-                    {
+                    if let Some(client) = crate::host::Client::connect(
+                        &crate::host::socket(&location.folder),
+                        &location.identity,
+                    ) {
                         return Ok(Way::Host(client));
                     }
                     if ask_holder {
-                        match crate::host::Client::greet(&reads) {
+                        match crate::host::Client::greet(&reads, &location.identity) {
                             crate::host::Greeted::Answers(client) => {
                                 return Ok(Way::Holder(client))
                             }
-                            crate::host::Greeted::Another(_) => ask_holder = false,
+                            crate::host::Greeted::Older(_) | crate::host::Greeted::Another(_) => {
+                                ask_holder = false
+                            }
                             crate::host::Greeted::Silent => {}
                         }
                     }
@@ -674,18 +682,18 @@ fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(kept) = kept(location) {
         return Ok(kept);
     }
-    if let Some(client) = crate::host::Client::connect(&crate::host::socket(&location.folder)) {
+    let host = crate::host::socket(&location.folder);
+    if let Some(client) = crate::host::Client::connect(&host, &location.identity) {
         return Ok(hosted(client, location));
     }
     if writes && location.attached() {
         (location.start.0)(&location.folder, location.accounts.as_deref())?;
-        let client = crate::host::Client::connect(&crate::host::socket(&location.folder))
-            .ok_or_else(|| {
-                Failure::not_run(format!(
-                    "boom host did not answer at {}",
-                    location.folder.display()
-                ))
-            })?;
+        let client = crate::host::Client::connect(&host, &location.identity).ok_or_else(|| {
+            Failure::not_run(format!(
+                "boom host did not answer at {}",
+                location.folder.display()
+            ))
+        })?;
         return Ok(hosted(client, location));
     }
     alone(location, writes)

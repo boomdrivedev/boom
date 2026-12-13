@@ -1,9 +1,10 @@
 # services.boom, the nix-darwin and NixOS module, darwinModules.boom and
-# nixosModules.boom, given the flake's own `packages`
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
+# nixosModules.boom, given the flake's own `packages`, installs boom and its
+# plugin of one revision
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision).
 # One switch, off by default, turns Boom on, and with it off the module adds
 # nothing (each-tool-of-the-set-has-a-switch-of-its-own). With it on, boom
-# is in the system profile, and its plugin, the flake's at boom's version
+# is in the system profile, and its plugin, the flake's at boom's revision
 # (plugins-come-from-the-tools-flake), is linked in the profile at
 # share/boom/claude-code, which the shell's start puts on each login's
 # CLAUDE_CODE_PLUGIN_DIRS (plugin-dirs.sh). The profile's folder is the
@@ -48,10 +49,12 @@ let
         ln -s ${plugin} "$out/share/boom/claude-code"
       '';
 
-  # A package's version, or null where it gives none.
-  versionOf = package: if package == null then null else package.version or null;
-  boomVersion = versionOf cfg.package;
-  pluginVersion = versionOf cfg.plugin;
+  # A package's revision, or null where it gives none. Versions are not
+  # compared: two packages of one revision are one build, whatever version
+  # an installer writes beside each.
+  revisionOf = package: if package == null then null else package.revision or null;
+  boomRevision = revisionOf cfg.package;
+  pluginRevision = revisionOf cfg.plugin;
 in
 {
   options.services.boom = {
@@ -79,8 +82,8 @@ in
 
         assertions = [
           {
-            assertion = boomVersion == null || pluginVersion == null || boomVersion == pluginVersion;
-            message = "services.boom.package is boom ${toString boomVersion}, and services.boom.plugin is boom's plugin ${toString pluginVersion}: give both from one release of boom.";
+            assertion = boomRevision == null || pluginRevision == null || boomRevision == pluginRevision;
+            message = "services.boom.package is boom of revision ${toString boomRevision}, and services.boom.plugin is boom's plugin of revision ${toString pluginRevision}: give both from one revision of boom.";
           }
         ];
       }

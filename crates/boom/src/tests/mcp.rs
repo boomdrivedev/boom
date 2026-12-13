@@ -24,7 +24,7 @@ fn initialized() {
     assert_eq!(first["result"]["serverInfo"]["name"], "boom");
     assert_eq!(
         first["result"]["serverInfo"]["version"],
-        env!("CARGO_PKG_VERSION")
+        boom::version::word()
     );
     assert_eq!(answers[1]["id"], 2);
     assert_eq!(answers[1]["result"], json!({}));

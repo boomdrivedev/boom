@@ -479,7 +479,7 @@ fn answer(request: &Value, store: Option<&Path>, env: &Env) -> Option<Value> {
                 .as_str()
                 .unwrap_or(PROTOCOL),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "boom", "version": env!("CARGO_PKG_VERSION")},
+            "serverInfo": {"name": "boom", "version": crate::version::word()},
             "instructions": INSTRUCTIONS,
         }),
         "ping" => json!({}),

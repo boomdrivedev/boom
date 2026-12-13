@@ -13,7 +13,7 @@
 #                 lint, evaluation and cases; the site's format, lint,
 #                 type check, diagrams and build; the models' check; the
 #                 root's format, toolchain, terms, specs, changes, the
-#                 changes check's cases, versions, release and marketplace
+#                 changes check's cases and marketplace
 # No task reads a Markdown file for its words: a page, a README or a record
 # is kept by its writers (no-task-reads-markdown;
 # booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says).
