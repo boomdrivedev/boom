@@ -706,15 +706,14 @@ and 3 when it cannot run, and on 2 and 3 it writes nothing.
 
 ## Install
 
-boom is released by version. Each landing on main in which the
-Conventional Commits since the last release make a new version is
-released as `v<x.y.z>`: its tag names a commit that writes that version
-into the tree, so boom and its plugin built from the tag say it, given
-nothing (record 0010).
+A version of boom is the name that git-cliff gives a landing of main in
+timber's publish, which tags the commit that main landed as `v<x.y.z>`.
+No file of the tree carries a version: `boom --version` names the
+revision that boom was built from and the build that made it.
 
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's
-version, for a host's configuration to hand to Claude Code:
+revision, for a host's configuration to hand to Claude Code:
 
 ```sh
 nix profile install github:boomdrivedev/boom/v<x.y.z>
@@ -740,14 +739,17 @@ session loads the plugin. The folder stays the same at a switch, so a
 process that started before the switch gets the new plugin beside the
 new boom. Set `services.boom.package = null` where the host installs
 boom another way, and `services.boom.plugin = null` where its Claude
-Code installs the plugin another way. Where the module is on, remove the
+Code installs the plugin another way. The module refuses a boom and a
+plugin of two revisions, so a host's own boom or plugin comes from the
+same revision of boom as the other. Where the module is on, remove the
 host's own line that puts the plugin on `CLAUDE_CODE_PLUGIN_DIRS`, or
 Claude Code loads the plugin two times.
 
-Without Nix, take `boom-<system>.tar.gz` from the release's GitHub page
-for `aarch64-darwin`, `aarch64-linux` or `x86_64-linux`, put `boom` on
-your `PATH`, and add the marketplace at the same tag with Claude Code's
-own command:
+Without Nix, take `boom-<system>.tar.gz` for `aarch64-darwin`,
+`aarch64-linux` or `x86_64-linux` from a release's GitHub page: the
+releases up to `v0.43.0` carry those archives. Put `boom` on your
+`PATH`, and add the marketplace at the same tag with Claude Code's own
+command:
 
 ```sh
 claude plugin marketplace add https://github.com/boomdrivedev/boom.git#v<x.y.z>
@@ -778,8 +780,8 @@ tag.
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book and the acts that end the round on each batch that waits, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
-| `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
-| `.github/workflows/release.yml` | the release: a landing with a new version, tagged on a release commit off main, its binaries built by cargo |
+| `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
+| `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
 | `LICENSE-MIT`, `LICENSE-APACHE` | boom's two licenses, of which each user takes one |

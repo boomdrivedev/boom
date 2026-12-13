@@ -57,6 +57,9 @@ pub struct Env {
     pub clock: Clock,
     /// How long `boom wait` sleeps between two reads of the store.
     pub wait_poll: std::time::Duration,
+    /// Who this boom is, as its `hello` names it: the version of its
+    /// package, its revision and its build.
+    pub identity: crate::host::Identity,
 }
 
 /// The clock an entry's `at` is read from.
@@ -99,6 +102,7 @@ impl Env {
             store_speaks: store::Speaks::default(),
             clock: Clock::System,
             wait_poll: WAIT_POLL,
+            identity: crate::host::Identity::own(),
         }
     }
 }
@@ -125,7 +129,7 @@ pub struct Outcome {
 #[derive(Parser, Debug)]
 #[command(
     name = "boom",
-    version,
+    version = crate::version::LINE,
     about = "boom keeps a store's claims in a log on the machine"
 )]
 struct Cli {

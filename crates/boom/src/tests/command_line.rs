@@ -7,12 +7,16 @@ use support::Place;
 
 #[test]
 fn the_version() {
-    let outcome = Place::new().run_bare(&["--version"]);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(
-        outcome.stdout.trim_end(),
-        format!("boom {}", env!("CARGO_PKG_VERSION"))
+    let line = format!(
+        "boom revision {}, built by {}\n",
+        boom::version::REVISION,
+        boom::version::BUILD
     );
+    for flag in ["--version", "-V"] {
+        let outcome = Place::new().run_bare(&[flag]);
+        assert_eq!(outcome.code, 0, "{outcome:?}");
+        assert_eq!(outcome.stdout, line, "{flag}");
+    }
 }
 
 #[test]

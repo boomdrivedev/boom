@@ -103,7 +103,7 @@ release jq "$(asserted jq)" jq --version
 release cargo-deny "$(asserted cargo-deny)" cargo deny --version
 
 # The flake's checks' tools
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
 # the nix nix:typecheck and nix:test evaluate with, by its path, and
 # statix, which nix:lint runs. statix answers no --version, so the one on PATH is held to its pin by the name
 # of the store path it runs from, which nixpkgs names by its version.
