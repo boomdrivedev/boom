@@ -6,46 +6,46 @@
       "number": 1,
       "parent": 0,
       "name": "v1.Registered",
-      "client": "3bfccabf248683d3997b5a523c8a19de",
+      "client": "f1e5f0cf04f81eed1cbd9c0fc54b8609",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQL872P99d8ydN2\nbc4ghwV3EOx1cU+npjGe8bjehaKSmgG1t8oS2f4MowLdeGpccX1g/jfthMhn3SrJOgb4jI\nRQwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKS0nQ8wusrAXj\n1kcwOVRGrgHMNKpvIHbswoMmJybxAn4K7izAQOVrXI2+lMB6IZp/QVi3pvGaA3IqxcVZo+\n9goBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
       }
     },
     {
       "number": 2,
       "parent": 1,
       "name": "v1.Proposed",
-      "client": "3bfccabf248683d3997b5a523c8a19de",
+      "client": "f1e5f0cf04f81eed1cbd9c0fc54b8609",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}"
       }
     },
     {
       "number": 3,
       "parent": 2,
       "name": "v1.Proposed",
-      "client": "3bfccabf248683d3997b5a523c8a19de",
+      "client": "f1e5f0cf04f81eed1cbd9c0fc54b8609",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}}"
       }
     },
     {
       "number": 4,
       "parent": 3,
       "name": "v1.Proposed",
-      "client": "3bfccabf248683d3997b5a523c8a19de",
+      "client": "f1e5f0cf04f81eed1cbd9c0fc54b8609",
       "session": "resident",
       "args": {
         "blobs": [
@@ -61,7 +61,7 @@
           }
         ],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}}"
       }
     }
   ],
@@ -81,6 +81,7 @@
         "removed_in": null
       }
     ],
+    "private_names": [],
     "claims": [
       {
         "name": "booms-pages",
@@ -213,38 +214,38 @@
     "acts": [
       {
         "seq": 1,
-        "act_hash": "481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8",
+        "act_hash": "5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234",
         "act": "registered",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQL872P99d8ydN2\nbc4ghwV3EOx1cU+npjGe8bjehaKSmgG1t8oS2f4MowLdeGpccX1g/jfthMhn3SrJOgb4jI\nRQwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKS0nQ8wusrAXj\n1kcwOVRGrgHMNKpvIHbswoMmJybxAn4K7izAQOVrXI2+lMB6IZp/QVi3pvGaA3IqxcVZo+\n9goBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 2,
-        "act_hash": "95d7b948c1b6c6da55c224a6a15602a872f35bc09cfda6cae6f3b2091408cbee",
+        "act_hash": "4c05b6983be9ac49ef487bc51b89f61b5dc07b529899d97ddcc8a4e70f72544b",
         "act": "proposed",
         "counted": 1,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}}",
         "signature": null
       },
       {
         "seq": 3,
-        "act_hash": "9f313511aff06e9f4af9cd125909cf3227a79ecf510dd42fe3d079d1433265a9",
+        "act_hash": "68314e0523a16fe13aff84d19905f79899b3f9ee60c38715c2722ca64854e50a",
         "act": "proposed",
         "counted": 1,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}}",
         "signature": null
       },
       {
         "seq": 4,
-        "act_hash": "4f6425b661879ed10f7fb2bd81213cabc93bef8661578fdc2beee90b98697d61",
+        "act_hash": "47133d5d8c8c593d3467bffe4bb22c88126cc3380e530ded32a83a8befaa8ee5",
         "act": "proposed",
         "counted": 1,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":8,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"booms-pages\",\"kind\":\"narrative\",\"version\":\"9e8d3d9da001\",\"base\":null,\"statement\":\"Boom's pages\",\"body\":\"3baa47e22366f1a965f51f01c1beebc6f537a7845335408e32f5ff49948ecb37\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}}",
         "signature": null
       }
     ],
@@ -306,29 +307,29 @@
     "tree": [
       {
         "number": 1,
-        "leaf": "b3bbbd2971c593ae850a2baaa7bea65b7ad6ee01f73fb6f62f00f37dc43b6377",
-        "head": "b3bbbd2971c593ae850a2baaa7bea65b7ad6ee01f73fb6f62f00f37dc43b6377"
+        "leaf": "bcc31f2e628eb716fbb7744612ec83ceb796c63f440662916a41d0a542773b93",
+        "head": "bcc31f2e628eb716fbb7744612ec83ceb796c63f440662916a41d0a542773b93"
       },
       {
         "number": 2,
-        "leaf": "cd0f184652137e1ed5ee175c26b7db6e9db7d549180e9504a04aeb5cfa203251",
-        "head": "766e0d562807a19cb1b9352f0630bd9f24bf84fc48235a4e502b19e1c6b248dc"
+        "leaf": "27187c4b91956a5c96edfd3260358517797eeee6d9306430f9ce3f545aca03e2",
+        "head": "0a1b46f106202e90c815a4f734a204b2b2aaa6324385c4763b9994d26e384e41"
       },
       {
         "number": 3,
-        "leaf": "4d48ea2085d05069cac41651b77698b6448d8e3868329c270154699dcd858772",
-        "head": "1d31774324224e03eb0aff204b33b3016bfe075b7dfdf9830ba95f5c19932813"
+        "leaf": "c33ac0d5a75f1cdc421b6f12e94d5039b4f6d91941782ac5c20ef96f770b91a8",
+        "head": "7b72ee9b918cf4f5470dd53ab0fd4f2819423cf56dc6e9510e93437d0781c0cd"
       },
       {
         "number": 4,
-        "leaf": "17ed5f76ba102748cb9dca3c1261eaa3eb4e4a52ef3607d66117ecd7e762dba6",
-        "head": "3b3c851ec46bf9ba55435e9a283de9bb47c3649232b7627c38e76b8255fda730"
+        "leaf": "1d043f835c520309c4569b5ad87052f0953ab6769273cc7693eeb03f7a6191d6",
+        "head": "108fbd0d03120eba167062c80bfa4946e3ec63b6f0bea6d3a64b59cecb179a01"
       }
     ],
     "tree_edge": [
       {
         "level": 2,
-        "hash": "3b3c851ec46bf9ba55435e9a283de9bb47c3649232b7627c38e76b8255fda730"
+        "hash": "108fbd0d03120eba167062c80bfa4946e3ec63b6f0bea6d3a64b59cecb179a01"
       }
     ]
   },
@@ -555,8 +556,8 @@
         "fixed": 4,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"3b3c851ec46bf9ba55435e9a283de9bb47c3649232b7627c38e76b8255fda730\"},\"signers_last_act\":\"481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}]}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED1naBQOAZ1hj2U00rfgJxff4fixmqEW0gmkB41YqPcj1a9tJryH-lFVvkekctss2-D6EBl7JCd3kPfPqHyIABX",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"108fbd0d03120eba167062c80bfa4946e3ec63b6f0bea6d3a64b59cecb179a01\"},\"signers_last_act\":\"5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB5wKtpCtjmi6hD32GPV-ULWDDAP2kgu1bR5pJGq2A2PF5bsd0yKWGp7630PkFD77iKofoshQyeWC1QvrGi3vQO",
       "authors": {
         "person": "ada",
         "versions": [
@@ -601,8 +602,8 @@
         "fixed": 4,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"3b3c851ec46bf9ba55435e9a283de9bb47c3649232b7627c38e76b8255fda730\"},\"signers_last_act\":\"481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDjtt-6cWB2I0FJ6CUb2J7tuicKWqHsFv_p7seeUbyGP7EC68iOKbmRFu-FjpyNNe6lYpDeJz_PvRmhr4PxKgb9",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"108fbd0d03120eba167062c80bfa4946e3ec63b6f0bea6d3a64b59cecb179a01\"},\"signers_last_act\":\"5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECh2SYEs2ESMZmxI7Kpke_CA1JpHequnPn2be8JnahlUFPOCYEaSKKW46AoDaoKOwRbxN3IrcD-Bj5QcC0Uc3EN",
       "authors": {
         "person": "ada",
         "versions": [
@@ -647,8 +648,8 @@
         "fixed": 4,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"3b3c851ec46bf9ba55435e9a283de9bb47c3649232b7627c38e76b8255fda730\"},\"signers_last_act\":\"481b4a485da6f2e6c6c7e9ae816a81ff47d44c549d1aa012913931b55eb6b9e8\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA_cDzAFuLHhIJ5EcGC4AS4-EGfNV1H7eIsurDcJBrb0vzWGiX8cYjqsTy5Sm5WCpuRdQQ4tiP0KzvpmO1dh1FS",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"108fbd0d03120eba167062c80bfa4946e3ec63b6f0bea6d3a64b59cecb179a01\"},\"signers_last_act\":\"5ff6dd54ba8540b00c028a0c06639bb526d9de567a5e3cf6a24d7a2d867af234\",\"versions\":[{\"name\":\"booms-pages\",\"version\":\"9e8d3d9da001\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBVRHtt_tCvglTyLfI95X7kEbhAhugVt5qhFdkV6ZeB4tEmS7teyD_h43qKSodIwJsMZugle9xBjVLDMXCgR1CV",
       "authors": {
         "person": "ada",
         "versions": [

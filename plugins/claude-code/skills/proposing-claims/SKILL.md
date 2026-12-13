@@ -58,6 +58,21 @@ Change the words, or keep a word on purpose, such as a quote of a
 person. A line that holds `boom: allow <word>` gives no warning for that
 word.
 
+## Name no client
+
+A public design names no client, no client's machine and no private
+person (`public-design-names-no-client`). A drive's store holds a
+private list of these names, which an owner keeps. `boom propose`
+refuses a version that holds a name of the list, before any key signs.
+`boom supersede` and the imports refuse it too. The refusal names each
+place, such as `the statement` or `line 12 of the body`, and never the
+name. No marker allows a name.
+
+When Boom refuses a version for a private name, write the role that
+`public-design-names-no-client` gives in its place: a client, a box, a
+member or a principal. Change each place that the refusal names, and
+propose the version again. Never ask Boom or a person for the list.
+
 ## Write in Plain
 
 Plain is ASD-STE100, Simplified Technical English, as this store uses

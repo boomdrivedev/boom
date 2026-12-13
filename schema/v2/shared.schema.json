@@ -243,6 +243,120 @@
         }
       }
     },
+    "private_name_added_entry": {
+      "description": "The signed part of a `v2.PrivateNameAdded` event: a name added to the drive's private list of clients, their machines and private people, by an owner's act signed by their key. It counts from rule set 9.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "name"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "private_name_added"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. A private name's add counts from rule set 9.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: an owner.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The name as the owner gave it: a letter or a digit and no control character, which boom compares in its lowercase form with each run of white space as one space.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "private_name_removed_entry": {
+      "description": "The signed part of a `v2.PrivateNameRemoved` event: a name removed from the drive's private list, by an owner's act signed by their key. It counts from rule set 9.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "name"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "private_name_removed"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. A private name's removal counts from rule set 9.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: an owner.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The name as the owner gave it, which boom compares in its lowercase form with each run of white space as one space.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
     "accepted_entry": {
       "description": "The signed part of a `v2.Accepted` event: a member's accept, which the cloud writes, of one or more versions. An accept of one version names it by `name` and `version`, and of several by `versions`, never both.",
       "type": "object",
