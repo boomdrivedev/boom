@@ -2481,10 +2481,6 @@ fn cloud_acts(place: &Place) -> &'static str {
     "ada"
 }
 
-/// The body of the example `pages`: a heading, a paragraph that names
-/// `status-read-from-events`, an image beside the body, a fenced
-/// `mermaid` block, a block quote, a table, a `<script>` block, a list of
-/// two items and a paragraph that names `status-read-from-events` again.
 /// The body of the narrative of the example `claims-by-level`.
 const SHOP_BODY: &str =
     "# The shop\n\nThe shop keeps one log of its sales: `a-store-keeps-one-log` says so.\n";
@@ -2623,6 +2619,10 @@ fn claims_by_level(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The body of the example `pages`: a heading, a paragraph that names
+/// `status-read-from-events`, an image beside the body, a fenced
+/// `mermaid` block, a block quote, a table, a `<script>` block, a list of
+/// two items and a paragraph that names `status-read-from-events` again.
 const PAGES_BODY: &str = "# Boom's pages
 
 A record never holds its status: `status-read-from-events` says how.
