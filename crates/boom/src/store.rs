@@ -205,7 +205,7 @@ impl Location {
 
     /// Whether the drive's store has been made: its folder holds an
     /// event log.
-    fn made(&self) -> bool {
+    pub fn made(&self) -> bool {
         self.store()
             .join(weir_resident::store::EVENT_LOG_LOCK.trim_end_matches(".lock"))
             .is_file()

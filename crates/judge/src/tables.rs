@@ -99,8 +99,13 @@ impl Scope {
                 scope.signers.insert(person.clone());
             }
             match &entry.act {
-                // Every person and every key is read for each entry.
-                Act::Registered { .. } | Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
+                // Every person, every key and every private name is read
+                // for each entry.
+                Act::Registered { .. }
+                | Act::KeyAdded { .. }
+                | Act::KeyRemoved { .. }
+                | Act::PrivateNameAdded { .. }
+                | Act::PrivateNameRemoved { .. } => {}
                 Act::Other { .. } => {
                     scope.acts.insert(entry::act_hash(&entry.signed_part()));
                 }
@@ -387,6 +392,15 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             })?;
             if let Some(held) = state.persons[person].key_of(&key) {
                 write_key(writes, person, held);
+            }
+        }
+        Act::PrivateNameAdded { name } | Act::PrivateNameRemoved { name } => {
+            let form = judge::private_name(name).map_err(Failure::not_run)?;
+            if let Some(held) = state.private_names.get(&form) {
+                writes.exec(
+                    "INSERT OR REPLACE INTO private_names (name, added_in, removed_in) VALUES (?, ?, ?)",
+                    binds![form, held.added_in, held.removed_in],
+                );
             }
         }
         Act::Proposed { claim, .. } => {
@@ -1382,6 +1396,18 @@ fn load_persons(db: &dyn Db) -> Result<State, Failure> {
         state
             .repositories
             .insert(repository.name.clone(), repository);
+    }
+    // The drive's private list, which a write holds its version to at
+    // the base that it read
+    // (boom-refuses-a-version-that-names-a-private-name).
+    for row in db.rows("SELECT name, added_in, removed_in FROM private_names", &[])? {
+        state.private_names.insert(
+            row.get(0)?,
+            judge::PrivateName {
+                added_in: row.get(1)?,
+                removed_in: row.get(2)?,
+            },
+        );
     }
     Ok(state)
 }

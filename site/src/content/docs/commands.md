@@ -32,6 +32,8 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom key add`](#boom-key-add) | Adds a security key to a registered person. An owner's, signed with their key. |
 | [`boom key remove`](#boom-key-remove) | Removes a key from a person who holds another, by its public key file or its fingerprint. An owner's, signed with their key. |
 | [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
+| [`boom private-names add`](#boom-private-names-add) | Adds a name to the drive's private list of clients, their machines and private people. An owner's, signed with their key. |
+| [`boom private-names remove`](#boom-private-names-remove) | Removes a name from the drive's private list. An owner's, signed with their key. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
@@ -55,6 +57,23 @@ its context, options, outcome and consequences from `--body`. With no
 `--attach`, a claim attaches to the context of the repository it was
 proposed from. `--amends` proposes a new version of the standing claim
 `<name>`.
+
+Boom refuses a version that holds a name of the drive's private list,
+before any key signs, and appends nothing: in its name, its statement,
+its body, the text of an SVG image that its body names, its provenance,
+a term's old words, a context's paths, an origin as written, the words
+of an answer or the reason of a supersession. A name matches in any
+case, accent or form of its words, across a line break, and in code
+that joins its words by a hyphen, an underscore or a change of case,
+and never inside a longer word. The refusal names each place and never
+the name, and no marker allows one. `boom supersede` and the imports
+refuse the same; an import is refused whole, each place after its
+record's file.
+
+```console
+$ boom propose decision billing-in-cents "Billing is in cents." --body billing.md
+boom: refused: line 12 of the body holds a name from the drive's private list: a public design names no client, machine or private person (public-design-names-no-client)
+```
 
 ```console
 $ boom propose invariant refund-within-payment \
@@ -587,6 +606,72 @@ With `--json`, the answer is `boom-keys/1`:
               {"key": "sk-ecdsa-sha2-nistp256@openssh.com AAAA...", "type": "sk-ecdsa-sha2-nistp256@openssh.com",
                "fingerprint": "SHA256:Vb2Nc8Kq5Zr1Lm7Yt4Xs9Pw3Hd6Jf0Ga2Ue8Ri5To1E", "added_in": 14, "removed_in": null}]}
   ]
+}
+```
+
+## `boom private-names add`
+
+```text
+boom private-names add <name> [--key <key>]
+```
+
+A drive's store holds a private list of names: of clients, of their
+machines and of private people, which no public design names. An owner
+adds a name to the list with this act, from rule set 9, signed by the
+owner's key: the key of `--key`, else the key of Boom's settings. The
+act is an event of version 2 of the store's schema, `v2.PrivateNameAdded`,
+so Boom commits it only to a store that speaks version 2. A name holds
+a letter or a digit and no control character, in 200 characters or
+less, and Boom compares two names in lowercase, with each run of white
+space as one space: an add of a name that the list holds appends
+nothing and answers as the first did. No answer, refusal or page of
+Boom gives a name of the list, and no command shows it.
+
+```console
+$ boom private-names add "Example Client"
+the drive's private list holds the name, by entry 16; it holds 1 name
+```
+
+With `--json`, the answer is `boom-private-names/1`:
+
+```json
+{
+  "format": "boom-private-names/1",
+  "store": "/home/ada/.local/share/boom",
+  "act": "added",
+  "entry": 16,
+  "held": 1
+}
+```
+
+## `boom private-names remove`
+
+```text
+boom private-names remove <name> [--key <key>]
+```
+
+An owner removes a name from the drive's private list with this act,
+signed by the owner's key, as `boom private-names add` signs, the event
+`v2.PrivateNameRemoved`. Boom refuses a name that the list never held. A
+removal of a name removed already appends nothing and answers as the
+first did, and an owner may add a removed name again. A version written
+before its name was listed stands.
+
+```console
+$ boom private-names remove "Example Client"
+the drive's private list no longer holds the name, by entry 17; it holds 0 names
+```
+
+With `--json`, the answer is `boom-private-names/1`, its `act`
+`removed`:
+
+```json
+{
+  "format": "boom-private-names/1",
+  "store": "/home/ada/.local/share/boom",
+  "act": "removed",
+  "entry": 17,
+  "held": 0
 }
 ```
 
