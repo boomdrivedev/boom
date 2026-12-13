@@ -31,6 +31,7 @@ mod host_log;
 mod images;
 mod import;
 mod import_ledger;
+mod judge_levels;
 mod judge_notes;
 mod keys;
 mod ledger;
