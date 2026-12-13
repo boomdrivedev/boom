@@ -30,4 +30,4 @@ the decision of this change is
 
 ## 4. The pages of the repository
 
-- [ ] 4.1 `README.md` and `CLAUDE.md` say, in Plain: the judge gives each level of the store, the whole system, each repository and each context, with the invariants, decisions, assumptions and terms that bind it, each with the narratives of the book that include it and its open notes; the module gives them as `levels`; and each example gives `levels`. `devenv shell -- sluice exec main -- moon run root:terms` and `devenv shell -- sluice exec main -- moon run root:format` pass
+- [x] 4.1 `README.md` and `CLAUDE.md` say, in Plain: the judge gives each level of the store, the whole system, each repository and each context, with the invariants, decisions, assumptions and terms that bind it, each with the narratives of the book that include it and its open notes; the module gives them as `levels`; and each example gives `levels`. `devenv shell -- sluice exec main -- moon run root:terms` and `devenv shell -- sluice exec main -- moon run root:format` pass

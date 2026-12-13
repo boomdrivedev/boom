@@ -53,11 +53,13 @@ claims that hold.
   a ledger's events in the order of its log, the rows of each table
   after them, the batches that wait on a person, `closed`, the
   batches that each accept or reject of its events closed, `pages`,
-  `unsent`, `sends`, `book` and `acts`. `pages` gives the page of each
+  `unsent`, `sends`, `book`, `levels` and `acts`. `pages` gives the page of each
   version of a narrative that its tables hold, and the page of each
   version of another claim that a note is on. `unsent` gives the notes
   of its person not yet sent, `sends` its sends, and `book` the design
-  book of its tables. `acts` gives the acts that end the round on each
+  book of its tables. `levels` gives each level of its tables, the
+  whole system, each repository and each context, with the claims that
+  bind it. `acts` gives the acts that end the round on each
   batch that waits: the accept of its person where Boom takes it, the
   send back and the drop. Each act gives what was asked, the signed
   part that boom's judge writes, the bytes that a signature signs
@@ -66,13 +68,13 @@ claims that hold.
   writes them, in `v2.Accepted` and `v2.Rejected`. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
-  book and its acts, so a reader that makes boom's tables holds itself
+  book, its levels and its acts, so a reader that makes boom's tables holds itself
   to the same examples. They replay each example through both builds of
   boom's judge, the machine's and the WebAssembly module, and compare
   the rows of each table, the batches that wait, the closed batches, the
-  pages, the notes not yet sent, the sends, the book and the acts with
-  the example's `waiting`, `closed`, `pages`, `unsent`, `sends`, `book`
-  and `acts`: boom's own tests hold the machine's build, and bun holds
+  pages, the notes not yet sent, the sends, the book, the levels and the
+  acts with the example's `waiting`, `closed`, `pages`, `unsent`,
+  `sends`, `book`, `levels` and `acts`: boom's own tests hold the machine's build, and bun holds
   the WebAssembly module.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
@@ -251,7 +253,14 @@ claims that hold.
   batch, in `boom show` and in `boom query --elaboration`. The crate
   gives the design book: the book that the table `book` keeps, or the
   book of another outline, computed from the tables. `boom show
-  <outline>` and `boom page` show this book. The crate writes the
+  <outline>` and `boom page` show this book. The crate gives each level
+  of the store: the whole system, then each repository, each followed by
+  its contexts. Each level gives the invariants, the decisions, the
+  assumptions and the terms that bind it, the accepted versions apart
+  from the proposed ones. Each claim of a level gives the narratives of
+  the book that include it and the count of its open notes. A context's
+  level gives the context with its statement and its paths. The crate
+  writes the
   signed part of a person's accept, send back or drop of a batch that
   waits, from the tables alone, and the bytes that a signature signs over
   it, which a passkey signs as its challenge. `boom page` writes its
@@ -265,7 +274,7 @@ claims that hold.
   JavaScript host, from the same source. The module gives the store's tables, the statements that
   change them for each event, the rows of a table, the batches that
   wait, and the closed batches, the page of a claim's version, the
-  design book, the signed part of a person's act with the bytes that
+  design book, each level with its claims, as `levels`, the signed part of a person's act with the bytes that
   its signature signs beside them, and, as `authors`, the authors of a
   person's act, as JSON text, and reads the tables
   through a function that its host gives, so a page or a cloud object
@@ -773,9 +782,9 @@ tag.
 | path | what |
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them; `v2/` holds a key's add and removal and a member's accept and reject, which the cloud writes under `boomdrive.record.accept` |
-| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book and the acts that end the round on each batch that waits, which boom's tests replay |
+| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels and the acts that end the round on each batch that waits, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one version and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
