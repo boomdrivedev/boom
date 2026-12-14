@@ -83,7 +83,7 @@ fn three_acts_under_a_narrative_batch() {
     let ours = batch(&html, &format!("narrative-{NAME}"));
     assert!(
         ours.contains(&format!(
-            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\">",
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\" data-at=\"narrative-{NAME}\">",
             page.token
         )),
         "{ours}"
@@ -95,6 +95,10 @@ fn three_acts_under_a_narrative_batch() {
         "{ours}"
     );
     assert!(ours.contains("<textarea name=\"reason\">"), "{ours}");
+    assert!(
+        ours.contains("Your security key will ask for a touch."),
+        "{ours}"
+    );
     for button in [
         "<button name=\"act\" value=\"accept\">Accept</button>",
         "<button name=\"act\" value=\"send-back\">Send back, 2 open notes</button>",
@@ -398,7 +402,7 @@ fn the_acts_on_a_narratives_page() {
     let html = to_accept(&page.page(&format!("{NAME}@{story}")).body);
     assert!(
         html.contains(&format!(
-            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\">",
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\" data-at=\"narrative-{NAME}\">",
             page.token
         )),
         "{html}"
