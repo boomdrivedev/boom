@@ -14,8 +14,10 @@
 use serde::Serialize;
 
 use crate::claim;
+use crate::db::Db;
 use crate::entry::{Act, Actor, Entry, IntentAnswer, IntentVersion, Named};
 use crate::judge::{State, Status, Verdict};
+use crate::Failure;
 
 /// The state of an intent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -742,6 +744,269 @@ pub fn names_of(act: &Act) -> Vec<String> {
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// The acts on an intent, by their names as an entry writes them.
+pub const ACTS: [&str; 5] = [
+    "intent_proposed",
+    "intent_answered",
+    "intent_marked_done",
+    "intent_reopened",
+    "intent_canceled",
+];
+
+/// A version of an intent as a view names it: its version and its
+/// subject.
+fn named_json(held: &Held) -> serde_json::Value {
+    serde_json::json!({
+        "version": held.intent.version,
+        "subject": held.intent.subject,
+    })
+}
+
+/// The claim versions that name a version of the intent `name`, each
+/// `{claim, kind, version, status, intent_version}`, in the order of the
+/// entries that proposed them, read from the store's tables.
+fn claims_of(db: &dyn Db, name: &str) -> Result<Vec<serde_json::Value>, Failure> {
+    db.rows(
+        "SELECT claim_intents.name, claims.kind, claim_intents.version, versions.status, \
+         claim_intents.intent_version FROM claim_intents \
+         JOIN versions ON versions.name = claim_intents.name \
+         AND versions.term = claim_intents.term AND versions.version = claim_intents.version \
+         JOIN claims ON claims.name = claim_intents.name AND claims.term = claim_intents.term \
+         WHERE claim_intents.intent = ? \
+         ORDER BY versions.proposed_in, claim_intents.position",
+        &crate::binds![name],
+    )?
+    .into_iter()
+    .map(|row| {
+        Ok(serde_json::json!({
+            "claim": row.get::<String>(0)?,
+            "kind": row.get::<String>(1)?,
+            "version": row.get::<String>(2)?,
+            "status": row.get::<String>(3)?,
+            "intent_version": row.get::<String>(4)?,
+        }))
+    })
+    .collect()
+}
+
+/// `intent` as a list of the intents gives it: `{name, state, words,
+/// waiting, split_from, claims}`, `words` and `waiting` each `{version,
+/// subject}` or null.
+fn listed_json(db: &dyn Db, intent: &Intent) -> Result<serde_json::Value, Failure> {
+    let words = intent
+        .words
+        .as_deref()
+        .and_then(|words| intent.version(words))
+        .map(named_json);
+    let split_from = intent
+        .versions
+        .first()
+        .and_then(|held| held.intent.split_from.as_ref())
+        .map(|from| format!("{}@{}", from.name, from.version));
+    Ok(serde_json::json!({
+        "name": intent.name,
+        "state": intent.state.as_str(),
+        "words": words,
+        "waiting": intent.waiting().map(named_json),
+        "split_from": split_from,
+        "claims": claims_of(db, &intent.name)?,
+    }))
+}
+
+/// The intents that the store's tables hold, apart from the claims, in
+/// the order of their first versions, those in `states` alone where it
+/// names some, each as [`listed_json`] gives it
+/// (an-intents-state-steers-what-planning-plans).
+pub fn intents(db: &dyn Db, states: &[IntentState]) -> Result<Vec<serde_json::Value>, Failure> {
+    let mut state = State::default();
+    crate::tables::load_intents(db, &mut state, "", &[])?;
+    let mut held: Vec<&Intent> = state
+        .intents
+        .values()
+        .filter(|intent| states.is_empty() || states.contains(&intent.state))
+        .collect();
+    held.sort_by(|a, b| (a.first_in, &a.name).cmp(&(b.first_in, &b.name)));
+    held.into_iter()
+        .map(|intent| listed_json(db, intent))
+        .collect()
+}
+
+/// The intent `name` as the store's tables hold it, where one does: as
+/// [`intents`] gives it, with `versions`, each with its body's text, and
+/// `acts`, each act on it as [`acts_after`] gives it.
+pub fn intent(db: &dyn Db, name: &str) -> Result<Option<serde_json::Value>, Failure> {
+    let mut state = State::default();
+    crate::tables::load_intents(db, &mut state, "WHERE name = ?", &crate::binds![name])?;
+    let Some(intent) = state.intents.get(name) else {
+        return Ok(None);
+    };
+    let mut shown = listed_json(db, intent)?;
+    let mut versions = Vec::with_capacity(intent.versions.len());
+    for held in &intent.versions {
+        let body = held
+            .intent
+            .body
+            .as_deref()
+            .map(|fingerprint| {
+                crate::tables::blob(db, fingerprint)
+                    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            })
+            .transpose()?;
+        versions.push(serde_json::json!({
+            "version": held.intent.version,
+            "base": held.intent.base,
+            "subject": held.intent.subject,
+            "body": body,
+            "split_from": held
+                .intent
+                .split_from
+                .as_ref()
+                .map(|from| format!("{}@{}", from.name, from.version)),
+            "proposer": held.proposer,
+            "proposed_in": held.proposed_in,
+            "status": held.status.as_str(),
+            "answer": held.answer.map(IntentAnswer::as_str),
+            "answered_by": held.answered_by,
+            "answered_in": held.answered_in,
+        }));
+    }
+    let acts: Vec<serde_json::Value> = acts_after(db, 0)?
+        .acts
+        .into_iter()
+        .filter(|act| act.names(name))
+        .map(|act| act.json())
+        .collect();
+    shown["versions"] = serde_json::Value::Array(versions);
+    shown["acts"] = serde_json::Value::Array(acts);
+    Ok(Some(shown))
+}
+
+/// A counted act on an intent: its entry, its act, its person or its
+/// agent's provenance, its time, the intent version it names, its answer
+/// and the versions a split makes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IntentAct {
+    /// The number of its entry.
+    pub entry: u64,
+    /// Its act, one of [`ACTS`].
+    pub act: String,
+    /// The person whose act it is, or none for an agent's.
+    pub person: Option<String>,
+    /// The agent's provenance, or none for a person's act.
+    pub provenance: Option<String>,
+    /// When, in Unix seconds, as its maker's clock read.
+    pub at: u64,
+    /// The intent it names.
+    pub intent: String,
+    /// The version it names.
+    pub version: String,
+    /// An answer's answer; none for any other act.
+    pub answer: Option<IntentAnswer>,
+    /// The versions a split makes, each `<name>@<version>`; none for any
+    /// other act.
+    pub into: Vec<String>,
+}
+
+impl IntentAct {
+    /// Whether it is an act on the intent `name`: it names it, or makes
+    /// it by a split.
+    pub fn names(&self, name: &str) -> bool {
+        self.intent == name
+            || self
+                .into
+                .iter()
+                .any(|made| made.split_once('@').is_some_and(|(made, _)| made == name))
+    }
+
+    /// The act as JSON: `entry`, `act`, `person`, `provenance`, `at`,
+    /// `intent`, `version`, `answer` and `into`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "entry": self.entry,
+            "act": self.act,
+            "person": self.person,
+            "provenance": self.provenance,
+            "at": self.at,
+            "intent": self.intent,
+            "version": self.version,
+            "answer": self.answer.map(IntentAnswer::as_str),
+            "into": self.into,
+        })
+    }
+}
+
+/// The acts on the intents after a reader's position, and the log's last
+/// entry that the tables hold, which the reader saves as its next
+/// position (a-reader-keeps-its-own-position).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IntentActs {
+    /// Each counted act on an intent after the position, the oldest
+    /// first.
+    pub acts: Vec<IntentAct>,
+    /// The greatest number of an entry that the tables hold; 0 for an
+    /// empty store.
+    pub head: u64,
+}
+
+/// Each counted act on an intent after the entry `after`, the oldest
+/// first, with the greatest number of an entry that the tables of `db`
+/// hold, read from the table `acts` alone.
+pub fn acts_after(db: &dyn Db, after: u64) -> Result<IntentActs, Failure> {
+    let unread = |why: String| Failure::not_run(format!("a view could not be read: {why}"));
+    let head: Option<u64> = db
+        .row("SELECT MAX(seq) FROM acts", &[])?
+        .map(|row| row.get(0))
+        .transpose()?
+        .flatten();
+    let rows = db.rows(
+        &format!(
+            "SELECT seq, signed FROM acts WHERE counted = 1 AND act IN ({}) AND seq > ? ORDER BY seq",
+            ACTS.iter()
+                .map(|act| format!("'{act}'"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        &crate::binds![after],
+    )?;
+    let mut acts = Vec::with_capacity(rows.len());
+    for row in rows {
+        let seq: u64 = row.get(0)?;
+        let signed: String = row.get(1)?;
+        let entry = Entry::parse(&signed).map_err(|why| unread(format!("entry {seq}: {why}")))?;
+        let Some((intent, version)) = entry.act.intent_target() else {
+            return Err(unread(format!("entry {seq} is no act on an intent")));
+        };
+        let (answer, into) = match &entry.act {
+            Act::IntentAnswered { answer, into, .. } => (
+                Some(*answer),
+                into.iter()
+                    .map(|made| format!("{}@{}", made.name, made.version))
+                    .collect(),
+            ),
+            _ => (None, Vec::new()),
+        };
+        let (person, provenance) = match &entry.actor {
+            Actor::Person(name) => (Some(name.clone()), None),
+            Actor::Agent { provenance } => (None, Some(provenance.clone())),
+        };
+        acts.push(IntentAct {
+            entry: seq,
+            act: entry.act.name().to_owned(),
+            person,
+            provenance,
+            at: entry.at,
+            intent: intent.to_owned(),
+            version: version.to_owned(),
+            answer,
+            into,
+        });
+    }
+    Ok(IntentActs {
+        acts,
+        head: head.unwrap_or(0),
+    })
 }
 
 #[cfg(test)]

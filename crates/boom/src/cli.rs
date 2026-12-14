@@ -342,6 +342,15 @@ enum Command {
         #[command(subcommand)]
         what: IntentCommand,
     },
+    /// List the intents of the drive, apart from the claims, in the order
+    /// of their first versions, each with its state, its words, the
+    /// version that waits and the claims that name it. It writes nothing.
+    Intents {
+        /// Keep only the intents in this state: proposed, in_progress,
+        /// done, canceled, dropped or split; any number of times.
+        #[arg(long, value_name = "STATE", value_parser = intent_state)]
+        state: Vec<String>,
+    },
     /// Append an entry of a type that another tool owns, `<tool>.<type>`,
     /// with its links and its content: an agent's, or a registered
     /// person's with no signature. Boom judges its form, its actor and its
@@ -962,6 +971,32 @@ enum IntentCommand {
         #[arg(long)]
         key: Option<PathBuf>,
     },
+    /// Show one intent: its state, each of its versions, each act on it
+    /// and the claims that name it. It writes nothing.
+    Show {
+        /// The intent's name.
+        name: String,
+    },
+    /// Give each act on the intents after a reader's position, the oldest
+    /// first, and the log's last entry, which the reader saves as its next
+    /// position. It writes nothing.
+    Acts {
+        /// The reader's position, the number of the last entry it read; 0
+        /// by default, for every act.
+        #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
+        after: u64,
+    },
+}
+
+/// An intent's state as `--state` names it: one of the six states.
+fn intent_state(given: &str) -> Result<String, String> {
+    crate::intent::IntentState::from_name(given)
+        .map(|state| state.as_str().to_owned())
+        .ok_or_else(|| {
+            format!(
+                "an intent's state is one of proposed, in_progress, done, canceled, dropped and split: {given} is not"
+            )
+        })
 }
 
 #[derive(Subcommand, Debug)]
@@ -1707,6 +1742,7 @@ fn execute(
             )
         }
         Command::Intent { what } => intent_command(&path?, what, keys, env),
+        Command::Intents { state } => intents_list(&path?, &state),
         Command::Propose {
             kind,
             name,
@@ -2545,9 +2581,209 @@ fn intent_command(
         IntentCommand::Done { target, key } => (IntentMove::Done, target, Vec::new(), key),
         IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, Vec::new(), key),
         IntentCommand::Cancel { target, key } => (IntentMove::Cancel, target, Vec::new(), key),
+        IntentCommand::Show { name } => return intent_show(path, &name),
+        IntentCommand::Acts { after } => return intent_acts(path, after),
     };
     let key = person_key(key.as_deref(), env)?;
     intent_act(path, act, &target, &into, key.as_ref(), keys, env)
+}
+
+/// The words of a version of an intent that a view gives, `{version,
+/// subject}`: `<version>: <subject>`.
+fn intent_version_words(named: &Value) -> String {
+    format!(
+        "{}: {}",
+        named["version"].as_str().unwrap_or_default(),
+        named["subject"].as_str().unwrap_or_default()
+    )
+}
+
+/// The words of an intent as `boom intents` lists it: its name and state,
+/// its words, the version that waits, the version it was split from and
+/// each claim that names it.
+fn listed_intent_words(intent: &Value) -> String {
+    let state = intent["state"]
+        .as_str()
+        .and_then(crate::intent::IntentState::from_name)
+        .map_or("", crate::intent::IntentState::words);
+    let mut words = format!("{}, {state}\n", intent["name"].as_str().unwrap_or_default());
+    if !intent["words"].is_null() {
+        words.push_str(&format!(
+            "  words: {}\n",
+            intent_version_words(&intent["words"])
+        ));
+    }
+    if !intent["waiting"].is_null() {
+        words.push_str(&format!(
+            "  waits: {}\n",
+            intent_version_words(&intent["waiting"])
+        ));
+    }
+    if let Some(from) = intent["split_from"].as_str() {
+        words.push_str(&format!("  split from: {from}\n"));
+    }
+    for claim in intent["claims"].as_array().into_iter().flatten() {
+        words.push_str(&format!(
+            "  claim: {} {}@{}, {}, from {}@{}\n",
+            claim["kind"].as_str().unwrap_or_default(),
+            claim["claim"].as_str().unwrap_or_default(),
+            claim["version"].as_str().unwrap_or_default(),
+            claim["status"].as_str().unwrap_or_default(),
+            intent["name"].as_str().unwrap_or_default(),
+            claim["intent_version"].as_str().unwrap_or_default()
+        ));
+    }
+    words
+}
+
+/// `boom intents`: each intent of the store, apart from the claims, in
+/// the order of its first version, those in `states` alone where it names
+/// some, `boom-intents/1`. It writes nothing.
+fn intents_list(path: &Location, states: &[String]) -> Result<Answer, Failure> {
+    let states: Vec<crate::intent::IntentState> = states
+        .iter()
+        .filter_map(|state| crate::intent::IntentState::from_name(state))
+        .collect();
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let intents = crate::intent::intents(conn, &states)?;
+        let mut words: String = intents.iter().map(listed_intent_words).collect();
+        if intents.is_empty() {
+            words.push_str("No intent.\n");
+        }
+        Ok(Answer {
+            json: json!({
+                "format": "boom-intents/1",
+                "store": path.display().to_string(),
+                "intents": intents,
+            }),
+            words,
+        })
+    })
+}
+
+/// The words of an act on an intent as `boom intent acts` and `boom intent
+/// show` give it: its entry, its act, the intent version it names, its
+/// answer and the versions a split makes, and its actor.
+fn intent_act_words(act: &Value) -> String {
+    let mut words = format!(
+        "entry {}: {} {}@{}",
+        act["entry"],
+        act["act"].as_str().unwrap_or_default(),
+        act["intent"].as_str().unwrap_or_default(),
+        act["version"].as_str().unwrap_or_default()
+    );
+    if let Some(answer) = act["answer"].as_str() {
+        words.push_str(&format!(" {answer}"));
+    }
+    let into: Vec<&str> = act["into"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if !into.is_empty() {
+        words.push_str(&format!(" into {}", into.join(", ")));
+    }
+    match (act["person"].as_str(), act["provenance"].as_str()) {
+        (Some(person), _) => words.push_str(&format!(" by {person}")),
+        (None, Some(provenance)) => words.push_str(&format!(" by an agent ({provenance})")),
+        _ => {}
+    }
+    words.push('\n');
+    words
+}
+
+/// `boom intent show <name>`: one intent, with each of its versions, each
+/// act on it and the claims that name it, `boom-intent/1`. It writes
+/// nothing.
+fn intent_show(path: &Location, name: &str) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let Some(intent) = crate::intent::intent(conn, name)? else {
+            return Err(Failure::refused(format!("no intent holds the name {name}")));
+        };
+        let mut words = listed_intent_words(&intent);
+        for version in intent["versions"].as_array().into_iter().flatten() {
+            words.push_str(&format!(
+                "version {} {}, proposed in entry {}",
+                version["version"].as_str().unwrap_or_default(),
+                version["status"].as_str().unwrap_or_default(),
+                version["proposed_in"]
+            ));
+            if let Some(base) = version["base"].as_str() {
+                words.push_str(&format!(", amends {base}"));
+            }
+            if let (Some(answer), Some(by)) =
+                (version["answer"].as_str(), version["answered_by"].as_str())
+            {
+                words.push_str(&format!(
+                    "; {by} answered {answer} in entry {}",
+                    version["answered_in"]
+                ));
+            }
+            words.push_str(&format!(
+                "\n  {}\n",
+                version["subject"].as_str().unwrap_or_default()
+            ));
+            if let Some(body) = version["body"].as_str() {
+                for line in body.lines() {
+                    words.push_str(&format!("  {line}\n"));
+                }
+            }
+        }
+        for act in intent["acts"].as_array().into_iter().flatten() {
+            words.push_str(&intent_act_words(act));
+        }
+        let mut json = serde_json::Map::new();
+        json.insert("format".into(), json!("boom-intent/1"));
+        json.insert("store".into(), json!(path.display().to_string()));
+        if let Value::Object(shown) = intent {
+            json.extend(shown);
+        }
+        Ok(Answer {
+            json: Value::Object(json),
+            words,
+        })
+    })
+}
+
+/// `boom intent acts --after <entry>`: each counted act on an intent
+/// after the reader's position, the oldest first, and the log's last
+/// entry, which the reader saves as its next position
+/// (a-reader-keeps-its-own-position), `boom-intent-acts/1`. It writes
+/// nothing, and refuses a position after the log's last entry, as `boom
+/// sends` does.
+fn intent_acts(path: &Location, after: u64) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let read = crate::intent::acts_after(conn, after)?;
+        let head = read.head;
+        if after > head {
+            return Err(Failure::refused(format!(
+                "--after {after} names an entry after the log: the log ends at entry {head}"
+            )));
+        }
+        let acts: Vec<Value> = read
+            .acts
+            .iter()
+            .map(crate::intent::IntentAct::json)
+            .collect();
+        let mut words: String = acts.iter().map(intent_act_words).collect();
+        if acts.is_empty() {
+            words.push_str(&format!("No act on an intent after entry {after}.\n"));
+        }
+        words.push_str(&format!("head: {head}\n"));
+        Ok(Answer {
+            json: json!({
+                "format": "boom-intent-acts/1",
+                "after": after,
+                "head": head,
+                "acts": acts,
+            }),
+            words,
+        })
+    })
 }
 
 /// What `boom intent propose` is given.

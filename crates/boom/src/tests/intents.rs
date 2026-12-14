@@ -1060,3 +1060,246 @@ fn a_claim_that_names_two_intents_in_the_tables() {
         ]
     );
 }
+
+// boom intents lists the intents with their state and claims
+
+/// ada's `orders-ship-in-a-day` in progress, an agent's
+/// `checkout-in-under-a-minute` that waits, and an invariant that names
+/// `orders-ship-in-a-day@<v1>`: the words of ada's intent, the agent's
+/// version and the invariant's.
+fn with_two_intents_and_a_claim(place: &Place) -> (String, String, String) {
+    let ada = place.made();
+    let v1 = version(&person_proposes(place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let waiting = version(&agent_proposes(place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let claim = place.json(&[
+        "propose",
+        "invariant",
+        "each-order-ships-in-a-day",
+        "Each order ships within a day of its payment.",
+        "--intent",
+        ORDERS,
+        "--provenance",
+        "run-1",
+    ]);
+    (v1, waiting, version(&claim))
+}
+
+/// `boom intents --json` gives ada's intent in progress with its words and
+/// the invariant under its claims, then the agent's intent, proposed, with
+/// no words and its version waiting.
+#[test]
+fn two_intents_and_a_claim() {
+    let place = Place::new();
+    let (v1, waiting, claim) = with_two_intents_and_a_claim(&place);
+    let before = place.log();
+    let answer = place.json(&["intents"]);
+    assert_eq!(answer["format"], "boom-intents/1");
+    let intents = answer["intents"].as_array().unwrap();
+    assert_eq!(intents.len(), 2, "{answer}");
+    assert_eq!(intents[0]["name"], ORDERS);
+    assert_eq!(intents[0]["state"], "in_progress");
+    assert_eq!(
+        intents[0]["words"],
+        serde_json::json!({"version": v1, "subject": ORDERS_SUBJECT})
+    );
+    assert_eq!(intents[0]["waiting"], Value::Null);
+    assert_eq!(
+        intents[0]["claims"],
+        serde_json::json!([{
+            "claim": "each-order-ships-in-a-day",
+            "kind": "invariant",
+            "version": claim,
+            "status": "proposed",
+            "intent_version": v1,
+        }])
+    );
+    assert_eq!(intents[1]["name"], CHECKOUT);
+    assert_eq!(intents[1]["state"], "proposed");
+    assert_eq!(intents[1]["words"], Value::Null);
+    assert_eq!(
+        intents[1]["waiting"],
+        serde_json::json!({"version": waiting, "subject": CHECKOUT_SUBJECT})
+    );
+    assert_eq!(intents[1]["claims"], serde_json::json!([]));
+    assert_eq!(place.log(), before);
+}
+
+/// `boom intents --state in_progress` gives the intent in progress alone.
+#[test]
+fn the_intents_of_one_state() {
+    let place = Place::new();
+    with_two_intents_and_a_claim(&place);
+    let answer = place.json(&["intents", "--state", "in_progress"]);
+    let names: Vec<&str> = answer["intents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|intent| intent["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, [ORDERS]);
+}
+
+/// `boom intents` of a store with no intent gives none.
+#[test]
+fn a_store_with_no_intent() {
+    let place = Place::new();
+    place.made();
+    let answer = place.json(&["intents"]);
+    assert_eq!(answer["intents"], serde_json::json!([]));
+}
+
+// boom intent show gives one intent
+
+/// An agent's version with a body, and ada's yes: `boom intent show`
+/// gives the intent in progress, its version with its body's text,
+/// accepted, and the proposal and the yes as its acts.
+#[test]
+fn an_intent_shown() {
+    let place = Place::new();
+    let ada = place.made();
+    let body = place.file("intent.md", "Checkout takes one page and one tap.\n");
+    let v = version(&place.json(&[
+        "intent",
+        "propose",
+        CHECKOUT,
+        CHECKOUT_SUBJECT,
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]));
+    place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    let shown = place.json(&["intent", "show", CHECKOUT]);
+    assert_eq!(shown["format"], "boom-intent/1");
+    assert_eq!(shown["state"], "in_progress");
+    let versions = shown["versions"].as_array().unwrap();
+    assert_eq!(versions.len(), 1);
+    assert_eq!(versions[0]["version"], v.as_str());
+    assert_eq!(
+        versions[0]["body"],
+        "Checkout takes one page and one tap.\n"
+    );
+    assert_eq!(versions[0]["status"], "accepted");
+    assert_eq!(versions[0]["answer"], "yes");
+    let acts: Vec<(&str, Value)> = shown["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|act| (act["act"].as_str().unwrap(), act["person"].clone()))
+        .collect();
+    assert_eq!(
+        acts,
+        [
+            ("intent_proposed", Value::Null),
+            ("intent_answered", Value::String("ada".to_owned())),
+        ]
+    );
+}
+
+/// `boom intent show` of a name that no intent holds is refused.
+#[test]
+fn a_name_that_no_intent_holds() {
+    let place = Place::new();
+    place.made();
+    place.refused(
+        &["intent", "show", "no-such-intent"],
+        "no intent holds the name no-such-intent",
+    );
+}
+
+// boom intent acts gives the acts after a reader's position
+
+/// The log: ada's registration, two claims, an agent's intent as entry
+/// 4, a claim, ada's yes as entry 6, two claims, ada's mark done as entry
+/// 9 and a claim as entry 10.
+fn acts_at_their_entries(place: &Place) {
+    let ada = place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    place.proposed(
+        "refund-within-payment",
+        "A refund stays within its payment.",
+    );
+    let four = agent_proposes(place, CHECKOUT, CHECKOUT_SUBJECT, None);
+    assert_eq!(four["entry"], 4);
+    place.proposed("prices-are-shown", "Each price is shown with its tax.");
+    let six = place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    assert_eq!(six["entry"], 6);
+    place.proposed("orders-are-paid", "Each order is paid before it ships.");
+    place.proposed("carts-expire", "A cart expires after a day.");
+    let nine = place.json(&["intent", "done", CHECKOUT, "--key", &ada]);
+    assert_eq!(nine["entry"], 9);
+    place.proposed("receipts-are-sent", "Each paid order sends a receipt.");
+    assert_eq!(place.log().len(), 10);
+}
+
+/// `boom intent acts --after 6` gives the mark done of entry 9 alone, and
+/// the head 10, and writes nothing.
+#[test]
+fn the_acts_after_a_position() {
+    let place = Place::new();
+    acts_at_their_entries(&place);
+    let before = place.log();
+    let answer = place.json(&["intent", "acts", "--after", "6"]);
+    assert_eq!(answer["format"], "boom-intent-acts/1");
+    assert_eq!(answer["head"], 10);
+    let acts = answer["acts"].as_array().unwrap();
+    assert_eq!(acts.len(), 1, "{answer}");
+    assert_eq!(acts[0]["entry"], 9);
+    assert_eq!(acts[0]["act"], "intent_marked_done");
+    assert_eq!(acts[0]["person"], "ada");
+    assert_eq!(acts[0]["intent"], CHECKOUT);
+    assert_eq!(place.log(), before);
+}
+
+/// `boom intent acts --after 10` at the head gives no act, and the head.
+#[test]
+fn a_reader_at_the_head() {
+    let place = Place::new();
+    acts_at_their_entries(&place);
+    let answer = place.json(&["intent", "acts", "--after", "10"]);
+    assert_eq!(answer["acts"], serde_json::json!([]));
+    assert_eq!(answer["head"], 10);
+}
+
+/// An intent's entry after the position that counts for nothing is not
+/// among the acts.
+#[test]
+fn an_act_that_counts_for_nothing() {
+    let place = Place::new();
+    place.made();
+    let intent = first_version(CHECKOUT, CHECKOUT_SUBJECT);
+    place.commit_by_hand(&[Event::of(
+        &agents_proposal(&intent, boom::judge::PRIVATE_NAMES).signed_part(),
+        None,
+        &[],
+    )]);
+    assert_eq!(place.log().pop().unwrap()["counted"], false);
+    let answer = place.json(&["intent", "acts", "--after", "1"]);
+    assert_eq!(answer["acts"], serde_json::json!([]));
+    assert_eq!(answer["head"], 2);
+}
+
+// boom intent acts refuses a position it cannot read
+
+/// `--after six` is refused: `--after` is the number of an entry.
+#[test]
+fn a_position_that_is_not_a_number() {
+    let place = Place::new();
+    place.made();
+    place.refused(
+        &["intent", "acts", "--after", "six"],
+        "--after is the number of an entry",
+    );
+}
+
+/// `--after 40` on a log that ends at entry 10 is refused, naming its last
+/// entry.
+#[test]
+fn a_position_after_the_log() {
+    let place = Place::new();
+    acts_at_their_entries(&place);
+    place.refused(
+        &["intent", "acts", "--after", "40", "--json"],
+        "the log ends at entry 10",
+    );
+}
