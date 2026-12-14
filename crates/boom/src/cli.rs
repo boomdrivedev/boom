@@ -570,8 +570,10 @@ enum Command {
     },
     /// Show the log's entries in order, each with whether it counts.
     Log,
-    /// Check the log's whole chain, replay the whole log, and build the
-    /// views again from it, naming each view that differed.
+    /// Check each entry of the log against its leaf in the store's hash
+    /// tree, and the tree's head that each signed act names, replay the
+    /// whole log, and build the views again from it, naming each view
+    /// that differed.
     Verify,
     /// Give every claim that stands for a repository, as the person
     /// accepted it: words an agent's harness can put in its context as
