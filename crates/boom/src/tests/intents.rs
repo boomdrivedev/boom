@@ -676,3 +676,149 @@ fn an_intent_proposed_with_no_key() {
     );
     assert_eq!(place.keys.signatures(), before);
 }
+
+// A split replaces a proposed intent with two
+
+const CARD: &str = "card-checkout-in-under-a-minute";
+const WALLET: &str = "wallet-checkout-in-under-a-minute";
+
+/// ada's split of the version `v` of `checkout-in-under-a-minute` into
+/// two intents, giving its answer.
+fn split(place: &Place, ada: &str, v: &str) -> Value {
+    place.json(&[
+        "intent",
+        "split",
+        &format!("{CHECKOUT}@{v}"),
+        "--into",
+        &format!("{CARD}=A card payment completes checkout in under a minute."),
+        "--into",
+        &format!("{WALLET}=A wallet payment completes checkout in under a minute."),
+        "--key",
+        ada,
+    ])
+}
+
+/// The one version of the intent `name`, as the store holds it.
+fn only_version(place: &Place, name: &str) -> Value {
+    let versions: Vec<Value> = rows(place, "intent_versions")
+        .into_iter()
+        .filter(|row| row[0] == name)
+        .collect();
+    assert_eq!(versions.len(), 1, "{versions:?}");
+    versions[0].clone()
+}
+
+/// ada's split of an agent's first version that waits: one
+/// `v6.IntentAnswered` event, the intent split, and the two new intents
+/// proposed, each with a version split from the version answered.
+#[test]
+fn a_split() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let events = event_names(&place).len();
+    let answer = split(&place, &ada, &v);
+    assert_eq!(answer["act"], "intent_answered");
+    assert_eq!(answer["status"], "rejected");
+    assert_eq!(answer["state"], "split");
+    let names = event_names(&place);
+    assert_eq!(names.len(), events + 1);
+    assert_eq!(names.last().map(String::as_str), Some("v6.IntentAnswered"));
+    assert_eq!(state_of(&place, CHECKOUT), "split");
+    assert_eq!(status_of(&place, CHECKOUT, &v), "rejected");
+    for made in [CARD, WALLET] {
+        assert_eq!(state_of(&place, made), "proposed");
+        let row = only_version(&place, made);
+        assert_eq!(row[5], format!("{CHECKOUT}@{v}"));
+        assert_eq!(row[4], Value::Null);
+        assert_eq!(row[8], "proposed");
+    }
+}
+
+/// ada, who split an intent, says yes to one of the two: it is in
+/// progress.
+#[test]
+fn a_yes_by_the_person_who_split() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    split(&place, &ada, &v);
+    let answer = place.json(&["intent", "yes", CARD, "--key", &ada]);
+    assert_eq!(answer["state"], "in_progress");
+    assert_eq!(state_of(&place, CARD), "in_progress");
+    assert_eq!(state_of(&place, WALLET), "proposed");
+}
+
+// Boom refuses a split it cannot make
+
+/// A split of the version that waits of an intent in progress is
+/// refused: only a proposed intent is split.
+#[test]
+fn a_split_of_an_intent_in_progress() {
+    let place = Place::new();
+    let ada = place.made();
+    let v1 = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let v2 = version(&agent_proposes(
+        &place,
+        ORDERS,
+        "Each order ships the same day.",
+        Some(&v1),
+    ));
+    place.refused(
+        &[
+            "intent",
+            "split",
+            &format!("{ORDERS}@{v2}"),
+            "--into",
+            "orders-ship-by-road=Each order by road ships within a day.",
+            "--into",
+            "orders-ship-by-air=Each order by air ships within a day.",
+            "--key",
+            &ada,
+        ],
+        "only a proposed intent is split",
+    );
+}
+
+/// A split with one `--into` is refused: a split makes two intents.
+#[test]
+fn a_split_into_one_intent() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    place.refused(
+        &[
+            "intent",
+            "split",
+            &format!("{CHECKOUT}@{v}"),
+            "--into",
+            &format!("{CARD}=A card payment completes checkout in under a minute."),
+            "--key",
+            &ada,
+        ],
+        "a split makes two intents",
+    );
+}
+
+/// A split into a name that an intent holds is refused, naming it.
+#[test]
+fn a_split_into_a_name_that_an_intent_holds() {
+    let place = Place::new();
+    let ada = place.made();
+    person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada);
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    place.refused(
+        &[
+            "intent",
+            "split",
+            &format!("{CHECKOUT}@{v}"),
+            "--into",
+            &format!("{ORDERS}=Each order ships within a day."),
+            "--into",
+            &format!("{WALLET}=A wallet payment completes checkout in under a minute."),
+            "--key",
+            &ada,
+        ],
+        &format!("an intent holds {ORDERS}"),
+    );
+}
