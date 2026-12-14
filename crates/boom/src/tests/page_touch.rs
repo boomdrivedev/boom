@@ -123,7 +123,7 @@ fn page_of(place: &Place, target: Option<&str>, keys: Arc<Untouched>) -> Served 
         idle: 60,
         person: Some("chuck".to_owned()),
     };
-    served_with(place, options, keys).touch_for(BOUND)
+    served_with(place, &place.location(), options, keys).touch_for(BOUND)
 }
 
 /// The note `body` on `target` sent from the page's own form, answered

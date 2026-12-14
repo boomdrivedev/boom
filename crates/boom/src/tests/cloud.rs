@@ -255,8 +255,21 @@ impl Cloud {
 /// attaching the host to the cloud at `origin` for `drives` with the key
 /// of [`keys`], and gives its path.
 pub fn attach_at(accounts: &Path, account: &str, origin: &str, drives: &[&str]) -> PathBuf {
-    let folder = accounts.join(account);
-    std::fs::create_dir_all(&folder).unwrap();
+    written(&accounts.join(account), account, origin, drives)
+}
+
+/// Writes the host's own `host.toml` in `folder`, the folder that holds
+/// the accounts folder, as flume's configuration folder holds it beside
+/// `accounts/`, naming `drives` and the cloud at `origin` in the form of
+/// an attachment, and gives its path.
+pub fn host_own_at(folder: &Path, origin: &str, drives: &[&str]) -> PathBuf {
+    written(folder, "acc-0", origin, drives)
+}
+
+/// Writes `host.toml` in `folder`, attaching the host to the account
+/// `account`'s cloud at `origin` for `drives`, and gives its path.
+fn written(folder: &Path, account: &str, origin: &str, drives: &[&str]) -> PathBuf {
+    std::fs::create_dir_all(folder).unwrap();
     let attachment = weir_attach::Attachment {
         host_id: host_key().id(),
         account_id: account.into(),

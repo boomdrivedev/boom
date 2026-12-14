@@ -79,18 +79,22 @@ claims that hold.
   the WebAssembly module.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
-  in an event. boom keeps it by its fingerprint in its database of
-  files, `files.sqlite` in the store's folder, before it commits the
-  event that lists it, so each event stays small enough for the store's
-  sync. On a machine attached to the cloud, `boom host` sends each file
+  in an event. boom keeps it by its fingerprint in the drive's own
+  database of files, `stores/boom_<drive>/files.sqlite`, before it
+  commits the event that lists it, so each event stays small enough for
+  the store's sync. Each drive has its own, a drive that no account
+  holds among them, and boom reads a drive's files from it alone. For a
+  drive that an account's `host.toml` names, `boom host` sends each file
   that a new entry names to the cloud before it commits the entry's
   event, since the drive's store in the cloud takes an event only once
   it holds the event's files. It also fetches each file that its store
   lists and the machine lacks, such as the image of an entry made on
   another machine, and keeps the file only once its bytes match its size
-  and fingerprint. A machine with no cloud keeps its files as before, and
-  sends and fetches none. An event that an older boom wrote carries its
-  files with it, and boom reads them from there.
+  and fingerprint. The files of a drive that no account holds, whatever
+  its id, stay on the machine: nothing sends or fetches them, and
+  `files.sqlite` is their only home. The host's own `host.toml`, which
+  lists those drives, attaches none. An event that an older boom wrote
+  carries its files with it, and boom reads them from there.
 - **A hash tree proves the log.** Each event is a leaf of the hash tree
   of Certificate Transparency, in the log's order, and the store keeps
   the tree with each event. No entry carries the hash of another, so a

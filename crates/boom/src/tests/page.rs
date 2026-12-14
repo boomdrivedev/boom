@@ -653,8 +653,10 @@ pub(super) struct Served {
 }
 
 /// The server of `boom page <args>` on the place's store: a narrative,
-/// `--view <outline>` and `--person <name>`, as `boom page` reads them.
+/// `--view <outline>`, `--person <name>` and `--drive <id>`, as `boom
+/// page` reads them.
 pub(super) fn served(place: &Place, args: &[&str]) -> Served {
+    let mut location = place.location();
     let mut options = boom::page::Options {
         target: None,
         view: None,
@@ -668,20 +670,27 @@ pub(super) fn served(place: &Place, args: &[&str]) -> Served {
         match *arg {
             "--view" => options.view = args.next().map(|view| view.to_string()),
             "--person" => options.person = args.next().map(|person| person.to_string()),
+            "--drive" => location.drive = args.next().unwrap().to_string(),
             target => options.target = Some(target.to_owned()),
         }
     }
-    served_with(place, options, std::sync::Arc::new(place.keys.clone()))
+    served_with(
+        place,
+        &location,
+        options,
+        std::sync::Arc::new(place.keys.clone()),
+    )
 }
 
-/// The server of `boom page` with `options` on the place's store, whose
-/// acts `keys` sign.
+/// The server of `boom page` with `options` on the store at `location`,
+/// whose acts `keys` sign.
 pub(super) fn served_with(
     place: &Place,
+    location: &boom::store::Location,
     options: boom::page::Options,
     keys: std::sync::Arc<dyn boom::sign::Keys + Send + Sync>,
 ) -> Served {
-    let server = boom::page::Page::checked(&place.location(), &options, &place.env)
+    let server = boom::page::Page::checked(location, &options, &place.env)
         .unwrap()
         .server(PORT, format!("/{TOKEN}"), keys);
     Served {
@@ -3140,6 +3149,30 @@ fn an_image_that_the_machine_does_not_keep() {
     let page = served(&place, &[NAME]);
     let response = page.get(&format!("/{}/images/sha256-{hex}", page.token));
     assert_eq!(response.status, 404);
+}
+
+/// An image of a narrative of a drive that no account holds is served
+/// from that drive's own `files.sqlite`, under the page's token.
+#[test]
+fn an_image_of_a_drive_that_no_account_holds() {
+    let place = Place::new();
+    let chuck = place.key("chuck", 7);
+    let init = place.run(&[
+        "init", "--person", "chuck", "--key", &chuck, "--drive", "d-2",
+    ]);
+    assert_eq!(init.code, 0, "{init:?}");
+    std::fs::write(place.dir.path().join("parts.svg"), PARTS_SVG).unwrap();
+    place.narrative(
+        NAME,
+        TITLE,
+        "# The parts\n\n![The parts](parts.svg)\n",
+        &["--drive", "d-2"],
+    );
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let page = served(&place, &[NAME, "--drive", "d-2"]);
+    let response = page.get(&format!("/{}/images/sha256-{hex}", page.token));
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.bytes, PARTS_SVG.as_bytes());
 }
 
 /// An image of another host in an included claim is shown as
