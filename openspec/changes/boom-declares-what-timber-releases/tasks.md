@@ -74,7 +74,7 @@ rests on, by the names design.md gives.
   its paths, its prefix `v` and its bump, which `nix:test` holds (design
   decision 6). True when `git grep -nF '.config/timber.toml' -- README.md`
   prints the paragraph's line and the table's row.
-- [ ] 2.3 `CLAUDE.md`'s sentence on boom's release says that
+- [x] 2.3 `CLAUDE.md`'s sentence on boom's release says that
   `.config/timber.toml` declares boom to timber as one component of no
   output, with the paths that version it, the prefix `v` and its bump,
   naming `a-version-belongs-to-a-declared-component`. Its `check-fast`
