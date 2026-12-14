@@ -43,6 +43,14 @@ pub enum Place {
     Deciders,
     /// The section of an imported rule.
     Section,
+    /// An intent's name.
+    IntentName,
+    /// An intent's subject.
+    Subject,
+    /// The name of an intent that a split makes, by its number from 1.
+    SplitName(usize),
+    /// The subject of an intent that a split makes, by its name.
+    SplitSubject(String),
 }
 
 impl Place {
@@ -67,6 +75,10 @@ impl Place {
             Place::Reason => "the reason".to_owned(),
             Place::Deciders => "the deciders".to_owned(),
             Place::Section => "the section".to_owned(),
+            Place::IntentName => "the intent's name".to_owned(),
+            Place::Subject => "the subject".to_owned(),
+            Place::SplitName(number) => format!("the name of intent {number} of the split"),
+            Place::SplitSubject(name) => format!("the subject of {name}"),
         }
     }
 }
@@ -176,6 +188,40 @@ pub fn texts_of(version: &Version<'_>) -> Vec<Text> {
         texts.push(Text {
             place: Place::Reason,
             text: reason.to_owned(),
+        });
+    }
+    texts
+}
+
+/// The texts of a version of an intent, in the order that the check
+/// reads them: its name, its subject, its body, and the provenance of an
+/// agent's proposal (boom-refuses-a-version-that-names-a-private-name).
+pub fn intent_texts(
+    name: &str,
+    subject: &str,
+    body: Option<&str>,
+    provenance: Option<&str>,
+) -> Vec<Text> {
+    let mut texts = vec![
+        Text {
+            place: Place::IntentName,
+            text: name.to_owned(),
+        },
+        Text {
+            place: Place::Subject,
+            text: subject.to_owned(),
+        },
+    ];
+    if let Some(body) = body {
+        texts.push(Text {
+            place: Place::Body,
+            text: body.to_owned(),
+        });
+    }
+    if let Some(provenance) = provenance {
+        texts.push(Text {
+            place: Place::Provenance,
+            text: provenance.to_owned(),
         });
     }
     texts

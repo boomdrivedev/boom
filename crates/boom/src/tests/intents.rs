@@ -12,6 +12,7 @@ use super::support::Place;
 const CHECKOUT: &str = "checkout-in-under-a-minute";
 const CHECKOUT_SUBJECT: &str = "Users complete checkout in under a minute.";
 const ORDERS: &str = "orders-ship-in-a-day";
+const ORDERS_SUBJECT: &str = "Each order ships within a day.";
 
 /// An agent's first version of `name`, with `subject`.
 fn first_version(name: &str, subject: &str) -> IntentVersion {
@@ -144,4 +145,410 @@ fn a_version_that_names_its_intents_of_rule_set_9() {
         "{reason}"
     );
     assert!(rows(&place, "claim_intents").is_empty());
+}
+
+// The commands of an intent, and what the store holds of it
+
+/// The state of the intent `name` as the store's tables hold it.
+fn state_of(place: &Place, name: &str) -> String {
+    intent_row(place, name).expect("the store holds the intent")[1]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The words of the intent `name`, its accepted version, where it has
+/// some.
+fn words_of(place: &Place, name: &str) -> Option<String> {
+    intent_row(place, name).expect("the store holds the intent")[2]
+        .as_str()
+        .map(str::to_owned)
+}
+
+/// The row of `intent_versions` of `name@version`: `[name, version,
+/// base, subject, body, split_from, proposer, proposed_in, status,
+/// answer, answered_by, answered_in]`.
+fn version_row(place: &Place, name: &str, version: &str) -> Value {
+    rows(place, "intent_versions")
+        .into_iter()
+        .find(|row| row[0] == name && row[1] == version)
+        .expect("the store holds the version")
+}
+
+/// The status of `name@version` as the store's tables hold it.
+fn status_of(place: &Place, name: &str, version: &str) -> String {
+    version_row(place, name, version)[8]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The names of the store's events, in order.
+fn event_names(place: &Place) -> Vec<String> {
+    let conn = place.eventlog();
+    let mut statement = conn
+        .prepare("SELECT name FROM eventlog ORDER BY seqNumGlobal")
+        .unwrap();
+    statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+/// An agent's version of `name`, amending `amends` where given, giving
+/// its answer.
+fn agent_proposes(place: &Place, name: &str, subject: &str, amends: Option<&str>) -> Value {
+    let mut args = vec!["intent", "propose", name, subject, "--provenance", "run-1"];
+    if let Some(amends) = amends {
+        args.extend(["--amends", amends]);
+    }
+    place.json(&args)
+}
+
+/// A person's version of `name`, signed with `key`, amending `amends`
+/// where given, giving its answer.
+fn person_proposes(
+    place: &Place,
+    name: &str,
+    subject: &str,
+    amends: Option<&str>,
+    key: &str,
+) -> Value {
+    let mut args = vec!["intent", "propose", name, subject, "--key", key];
+    if let Some(amends) = amends {
+        args.extend(["--amends", amends]);
+    }
+    place.json(&args)
+}
+
+/// The version an answer names.
+fn version(answer: &Value) -> String {
+    answer["version"].as_str().unwrap().to_owned()
+}
+
+// An intent is a record of its own with versions
+
+/// An agent's first version, with a body: one `v6.IntentProposed` event,
+/// its version the fingerprint of its content, and its body kept by its
+/// fingerprint.
+#[test]
+fn a_first_version() {
+    let place = Place::new();
+    place.made();
+    let body = place.file("intent.md", "Checkout takes one page and one tap.\n");
+    let outcome = place.run(&[
+        "intent",
+        "propose",
+        CHECKOUT,
+        CHECKOUT_SUBJECT,
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+        "--json",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(
+        event_names(&place).last().map(String::as_str),
+        Some("v6.IntentProposed")
+    );
+    assert_eq!(
+        event_names(&place)
+            .iter()
+            .filter(|name| *name == "v6.IntentProposed")
+            .count(),
+        1
+    );
+    let fingerprint = boom::sha256_hex(b"Checkout takes one page and one tap.\n");
+    let made = boom::intent::version(
+        CHECKOUT,
+        None,
+        CHECKOUT_SUBJECT,
+        Some(fingerprint.clone()),
+        None,
+    );
+    assert_eq!(answer["version"], made.version.as_str());
+    assert_eq!(
+        version_row(&place, CHECKOUT, &made.version)[4],
+        fingerprint.as_str()
+    );
+    assert!(rows(&place, "blobs")
+        .iter()
+        .any(|row| row[0] == fingerprint.as_str()));
+}
+
+/// The same version proposed again appends nothing and gives the same
+/// version.
+#[test]
+fn the_same_version_twice() {
+    let place = Place::new();
+    place.made();
+    let first = agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None);
+    let before = place.log();
+    let again = agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None);
+    assert_eq!(again["version"], first["version"]);
+    assert_eq!(again["entry"], first["entry"]);
+    assert_eq!(place.log(), before);
+}
+
+/// A subject of two lines is refused: a subject is one line.
+#[test]
+fn a_subject_of_two_lines() {
+    let place = Place::new();
+    place.made();
+    place.refused(
+        &[
+            "intent",
+            "propose",
+            CHECKOUT,
+            "Users complete checkout.\nIn under a minute.",
+            "--provenance",
+            "run-1",
+        ],
+        "an intent's subject is one line",
+    );
+}
+
+/// A name that is not kebab case is refused.
+#[test]
+fn a_name_that_is_not_kebab_case() {
+    let place = Place::new();
+    place.made();
+    place.refused(
+        &[
+            "intent",
+            "propose",
+            "Checkout_Fast",
+            CHECKOUT_SUBJECT,
+            "--provenance",
+            "run-1",
+        ],
+        "an intent's name is kebab case",
+    );
+}
+
+/// An intent and a claim may share a name: `boom show` still gives the
+/// claim.
+#[test]
+fn an_intent_and_a_claim_of_one_name() {
+    let place = Place::new();
+    place.made();
+    let claim = place.proposed("checkout-is-fast", "Checkout answers in a second.");
+    agent_proposes(&place, "checkout-is-fast", "Checkout is fast.", None);
+    let shown = place.show("checkout-is-fast");
+    assert_eq!(shown["kind"], "invariant", "{shown}");
+    assert_eq!(place.status("checkout-is-fast", &claim), "proposed");
+    assert_eq!(state_of(&place, "checkout-is-fast"), "proposed");
+}
+
+// An agent's version waits for a person's answer
+
+/// An agent's first version: the intent and the version are proposed,
+/// and the entry names an agent with its provenance and no signature.
+#[test]
+fn an_agents_first_version() {
+    let place = Place::new();
+    place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    assert_eq!(state_of(&place, CHECKOUT), "proposed");
+    assert_eq!(status_of(&place, CHECKOUT, &v), "proposed");
+    let entry = place.log().pop().unwrap();
+    assert_eq!(entry["act"], "intent_proposed");
+    assert_eq!(entry["actor"]["agent"]["provenance"], "run-1");
+    assert_eq!(entry["signature"], Value::Null);
+}
+
+/// A proposal with neither `--provenance` nor `--key` is refused.
+#[test]
+fn no_provenance() {
+    let place = Place::new();
+    place.made();
+    place.refused(
+        &["intent", "propose", CHECKOUT, CHECKOUT_SUBJECT],
+        "an agent's proposal names its provenance",
+    );
+}
+
+// A person's own version is their yes
+
+/// ada's own first version is in progress at once, its version accepted
+/// and the intent's words.
+#[test]
+fn a_person_opens_an_intent() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    assert_eq!(state_of(&place, ORDERS), "in_progress");
+    assert_eq!(words_of(&place, ORDERS), Some(v.clone()));
+    assert_eq!(status_of(&place, ORDERS, &v), "accepted");
+}
+
+/// ada's version that amends the words of an intent in progress is
+/// accepted and its words, and the intent stays in progress.
+#[test]
+fn a_person_sharpens_an_intents_words() {
+    let place = Place::new();
+    let ada = place.made();
+    let v1 = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let v2 = version(&person_proposes(
+        &place,
+        ORDERS,
+        "Each order ships within a day, weekends too.",
+        Some(&v1),
+        &ada,
+    ));
+    assert_eq!(status_of(&place, ORDERS, &v2), "accepted");
+    assert_eq!(words_of(&place, ORDERS), Some(v2));
+    assert_eq!(state_of(&place, ORDERS), "in_progress");
+}
+
+// A new version amends the intent's newest version
+
+/// A draft that waits is superseded by a newer draft that amends it.
+#[test]
+fn a_draft_replaced_by_a_newer_draft() {
+    let place = Place::new();
+    place.made();
+    let v1 = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let v2 = version(&agent_proposes(
+        &place,
+        CHECKOUT,
+        "Users complete checkout in 50 seconds.",
+        Some(&v1),
+    ));
+    assert_eq!(status_of(&place, CHECKOUT, &v1), "superseded");
+    assert_eq!(status_of(&place, CHECKOUT, &v2), "proposed");
+    assert_eq!(state_of(&place, CHECKOUT), "proposed");
+}
+
+/// A version that amends an older version than the newest is refused,
+/// naming the newest.
+#[test]
+fn an_amendment_of_an_older_version() {
+    let place = Place::new();
+    let ada = place.made();
+    let v1 = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let v2 = version(&person_proposes(
+        &place,
+        ORDERS,
+        "Each order ships within a day, weekends too.",
+        Some(&v1),
+        &ada,
+    ));
+    place.refused(
+        &[
+            "intent",
+            "propose",
+            ORDERS,
+            "Each order ships the same day.",
+            "--amends",
+            &v1,
+            "--provenance",
+            "run-1",
+        ],
+        &format!("amends its newest version, {v2}"),
+    );
+}
+
+/// A first version of a name that an intent holds is refused.
+#[test]
+fn a_first_version_of_a_name_that_an_intent_holds() {
+    let place = Place::new();
+    place.made();
+    agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None);
+    place.refused(
+        &[
+            "intent",
+            "propose",
+            CHECKOUT,
+            "Checkout is fast.",
+            "--provenance",
+            "run-2",
+        ],
+        &format!("an intent holds the name {CHECKOUT}"),
+    );
+}
+
+/// A version that amends the version of a dropped intent is refused.
+#[test]
+fn a_new_version_of_a_dropped_intent() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    place.json(&["intent", "drop", CHECKOUT, "--key", &ada]);
+    assert_eq!(state_of(&place, CHECKOUT), "dropped");
+    place.refused(
+        &[
+            "intent",
+            "propose",
+            CHECKOUT,
+            "Checkout is fast.",
+            "--amends",
+            &v,
+            "--provenance",
+            "run-1",
+        ],
+        &format!("the intent {CHECKOUT} is dropped"),
+    );
+}
+
+// An act on an intent is answered with its state
+
+/// An agent's version answered as JSON: `boom-intent-act/1`, the version
+/// and the intent proposed, and the command of a person's yes.
+#[test]
+fn an_agents_version_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let answer = agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None);
+    let v = version(&answer);
+    assert_eq!(answer["format"], "boom-intent-act/1");
+    assert_eq!(answer["act"], "intent_proposed");
+    assert_eq!(answer["intent"], CHECKOUT);
+    assert_eq!(answer["status"], "proposed");
+    assert_eq!(answer["state"], "proposed");
+    assert_eq!(
+        answer["yes"],
+        format!("boom intent yes {CHECKOUT}@{v} --key <key>")
+    );
+    assert_eq!(answer["entry"], 2);
+}
+
+/// ada's yes answered as JSON: the answer, the version accepted, the
+/// intent in progress, and no yes to give.
+#[test]
+fn a_yes_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let answer = place.json(&["intent", "yes", &format!("{CHECKOUT}@{v}"), "--key", &ada]);
+    assert_eq!(answer["format"], "boom-intent-act/1");
+    assert_eq!(answer["act"], "intent_answered");
+    assert_eq!(answer["status"], "accepted");
+    assert_eq!(answer["state"], "in_progress");
+    assert_eq!(answer["yes"], Value::Null);
+}
+
+/// A store that speaks version 1 alone refuses an intent's version,
+/// naming version 6, and appends nothing
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
+#[test]
+fn an_intents_act_where_the_store_speaks_version_1_alone() {
+    let mut place = Place::new();
+    place.made();
+    place.env.store_speaks = super::support::SPEAKS_1;
+    let before = place.log();
+    let outcome = place.run(&[
+        "intent",
+        "propose",
+        CHECKOUT,
+        CHECKOUT_SUBJECT,
+        "--provenance",
+        "run-1",
+    ]);
+    assert_ne!(outcome.code, 0, "{outcome:?}");
+    assert!(outcome.stderr.contains("version 6"), "{outcome:?}");
+    assert_eq!(place.log(), before);
 }
