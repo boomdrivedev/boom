@@ -361,7 +361,7 @@ Boom SHALL refuse a settings file that it cannot read. It SHALL refuse a file wi
 
 ### Requirement: A person's act signs with the key of the settings
 
-`boom accept`, `boom reject`, `boom approve`, `boom register`, `boom key add`, `boom key remove`, `boom repo add`, `boom repo set` and `boom note` SHALL sign with the key of Boom's settings where no `--key` is given. `boom propose` and `boom accept --waiting` SHALL take only `--key`.
+`boom accept`, `boom reject`, `boom approve`, `boom register`, `boom key add`, `boom key remove`, `boom repo add`, `boom repo set`, `boom note`, `boom intent yes`, `boom intent drop`, `boom intent split`, `boom intent done`, `boom intent reopen` and `boom intent cancel` SHALL sign with the key of Boom's settings where no `--key` is given. `boom propose`, `boom intent propose` and `boom accept --waiting` SHALL take only `--key`.
 
 #### Scenario: An accept with no --key
 
@@ -377,6 +377,16 @@ Boom SHALL refuse a settings file that it cannot read. It SHALL refuse a file wi
 
 - **WHEN** the settings name ada's key, and ada runs `boom key add bo <bo's passkey's public key>` with no `--key`
 - **THEN** it exits 0, ada's key signs one time, and the `key_added` entry names ada
+
+#### Scenario: A yes to an intent with no --key
+
+- **WHEN** the settings name ada's key, an agent's version of an intent waits, and ada runs `boom intent yes <name>@<version>` with no `--key`
+- **THEN** it exits 0, ada's key signs one time, and the `intent_answered` entry names ada
+
+#### Scenario: An intent proposed with no --key
+
+- **WHEN** the settings name ada's key, and `boom intent propose <name> "<subject>"` runs with neither `--key` nor `--provenance`
+- **THEN** it exits 2, says that an agent's proposal names its provenance, and no key signs
 
 ### Requirement: The passphrase program of the settings
 
