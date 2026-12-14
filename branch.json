@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-keeps-each-drives-files-in-sqlite",
+  "log": "sluice/log@1",
+  "base": "1e7ca7c50beb024e9abf9ea65179a0baf91f9de2",
+  "verified": true,
+  "covered_by": {
+    "at": "1e7ca7c50beb024e9abf9ea65179a0baf91f9de2",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 15
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "1e7ca7c50beb024e9abf9ea65179a0baf91f9de2",
+  "kept": "2026-12-14T16:25:19Z"
+}

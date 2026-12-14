@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 57,
+  "branch": "bolt/boom-keeps-each-drives-files-in-sqlite",
+  "head": "1c1897e5879df0665ae31d20a97c4424a00e391e",
+  "from": {
+    "agent": "change/boom-keeps-each-drives-files-in-files-sqlite",
+    "worktree": "change/boom-keeps-each-drives-files-in-files-sqlite",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-keeps-each-drives-files-in-files-sqlite",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-14T16:24:33Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "bddafc98eb866a0b5afb51f6e86fc3ae0f62e011",
+    "on": "435b7e0a457b5d2042ad070878d355b1d0040566",
+    "submissions": [
+      57
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1e7ca7c50beb024e9abf9ea65179a0baf91f9de2",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 32000,
+  "span": "00-3130573da43526b1990d709f4a467123-9acdc5eb92adcbf3-01"
+}
