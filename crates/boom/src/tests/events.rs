@@ -1370,6 +1370,7 @@ impl Seeded {
                 claim: s.edge(),
                 reason: s.some(Self::words),
             }),
+            intents: self.list(Self::edge),
         }
     }
 
