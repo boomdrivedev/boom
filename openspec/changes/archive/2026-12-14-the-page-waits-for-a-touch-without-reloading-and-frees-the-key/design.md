@@ -101,8 +101,8 @@ form and each act form of `<main>`:
 - It disables each other note form and act form of the page until the
   answer comes, so nothing that the person starts meanwhile is lost.
 - Before the browser sends the form, it adds to it, for each other note
-  form that is open, the fields `keep`, `p<n>`, `keep-words` and
-  `keep-selected`. The server keeps them with the act, and the page
+  form that is open, the fields `keep`, its place `p<n>`, `keep-words`
+  and `keep-selected`. The server keeps them with the act, and the page
   that the answer sends the browser to draws those forms open, with
   their words and their quote. So a form that the person opened on
   another paragraph is still open, with its words, after the first note
