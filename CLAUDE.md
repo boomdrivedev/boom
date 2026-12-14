@@ -118,9 +118,9 @@ that a person signs names `read_up_to`, the newest event that the store
 had fixed and the tree's head there, and `signers_last_act`, the act
 hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
-syncs each store whose drive a `host.toml` names; a command asks it
-first on `host.sock`, else opens the store alone, and only a write to a
-drive that a `host.toml` names starts it. A command that holds the store
+syncs each store whose drive an account's `host.toml` names; a command
+asks it first on `host.sock`, else opens the store alone, and only a
+write to a drive that an account's `host.toml` names starts it. A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
 write waits for the store. A command closes its connection to boom host
@@ -131,12 +131,15 @@ boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
 words once an hour, and a command that starts it gives it `host.log` in
-the folder of boom's stores, the one before kept as `host.log.1`. On a machine attached to the
-cloud, boom host sends each file that a new entry names to the cloud
-before it commits the entry's event, and sends the files of each event
-that waits to push. It fetches each file that its store lists and the
-machine lacks, and keeps the file only once its bytes match its size
-and fingerprint. A machine with no cloud keeps its files as before.
+the folder of boom's stores, the one before kept as `host.log.1`. For a
+drive that an account's `host.toml` names, boom host sends each file
+that a new entry names to the cloud before it commits the entry's
+event, and sends the files of each event that waits to push. It fetches
+each file that its store lists and the machine lacks, and keeps the
+file only once its bytes match its size and fingerprint. The files of a
+drive that no account holds, whatever its id, stay on the machine, sent
+and fetched by nothing; the host's own `host.toml`, which lists those
+drives, attaches none.
 `boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
 store, each entry at its number, and leaves the file as it was.
@@ -238,8 +241,11 @@ the version's `images`. Rule set 3 lets only a narrative name images.
 No event carries a file: an event carries the body of each version
 that it names first, of 256 KiB or less, and lists each file that it
 names first, an image, a file of an origin or of a change record, by
-its fingerprint and size, and boom keeps the file in `files.sqlite` in
-the store's folder before it commits the event. A person accepts a narrative with
+its fingerprint and size, and boom keeps the file in the drive's own
+`files.sqlite`, `stores/boom_<drive>/files.sqlite`, before it commits
+the event: each drive has its own, a drive that no account holds among
+them, the only home of that drive's files
+(`a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder`). A person accepts a narrative with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
 each request, where a person reads it and writes a note on its title or

@@ -6,7 +6,12 @@
 //!
 //! Boom keeps them in a SQLite database of its own in the store's folder,
 //! [`FILES`], since LiveStore builds the store's tables again from the
-//! events, which hold no file. A command keeps each file before it
+//! events, which hold no file
+//! (a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder).
+//! Each drive has its own, `stores/boom_<drive>/files.sqlite`, the home
+//! of the drive's files on this machine, and the only home of the files
+//! of a drive that no account holds, which `boom host` sends nowhere and
+//! fetches from nowhere. A command keeps each file before it
 //! commits the event that lists it, alone or through `boom host`, and
 //! each commit refuses an event that lists a file that the database does
 //! not keep. A file read back is checked against its fingerprint.

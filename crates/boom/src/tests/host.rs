@@ -34,12 +34,10 @@ impl KeyStore for MemoryKeys {
 /// An origin of this machine that refuses every connection.
 const REFUSING: &str = "http://127.0.0.1:9";
 
-/// Writes the account `account`'s `host.toml` in `accounts`, attaching the
-/// host to the cloud at `origin` for `drives`.
-fn attach(accounts: &Path, account: &str, origin: &str, drives: &[&str]) {
-    let folder = accounts.join(account);
-    std::fs::create_dir_all(&folder).unwrap();
-    let attachment = weir_attach::Attachment {
+/// An attachment of the host to the account `account`'s cloud at
+/// `origin` for `drives`.
+fn attachment(account: &str, origin: &str, drives: &[&str]) -> weir_attach::Attachment {
+    weir_attach::Attachment {
         host_id: "hst-21fe31dfa154a261626bf854046fd227".into(),
         account_id: account.into(),
         cloud_origin: weir_attach::Origin::of_address(origin).unwrap(),
@@ -51,8 +49,33 @@ fn attach(accounts: &Path, account: &str, origin: &str, drives: &[&str]) {
             })
             .collect(),
         tools: Default::default(),
-    };
-    weir_attach::write_attachment(&folder.join(host::HOST_TOML), &attachment).unwrap();
+    }
+}
+
+/// Writes the account `account`'s `host.toml` in `accounts`, attaching the
+/// host to the cloud at `origin` for `drives`.
+fn attach(accounts: &Path, account: &str, origin: &str, drives: &[&str]) {
+    let folder = accounts.join(account);
+    std::fs::create_dir_all(&folder).unwrap();
+    weir_attach::write_attachment(
+        &folder.join(host::HOST_TOML),
+        &attachment(account, origin, drives),
+    )
+    .unwrap();
+}
+
+/// Writes the host's own `host.toml` beside the accounts folder
+/// `accounts`, as flume's configuration folder holds it beside
+/// `accounts/`, naming `drives` and the cloud at `origin` in the form of
+/// an attachment, so it would attach them if boom read it as one.
+fn host_own(accounts: &Path, origin: &str, drives: &[&str]) {
+    let folder = accounts.parent().unwrap();
+    std::fs::create_dir_all(folder).unwrap();
+    weir_attach::write_attachment(
+        &folder.join(host::HOST_TOML),
+        &attachment("acc-0", origin, drives),
+    )
+    .unwrap();
 }
 
 /// The accounts of the folder `folder`, with keys in memory.
@@ -82,8 +105,9 @@ fn a_second_boom_host_exits_3() {
     assert!(host::lock(&place.store).is_ok());
 }
 
-/// boom host leads the store of a drive that `host.toml` names, with the
-/// cloud as its backend, and the store of the drive `local`, with none.
+/// boom host leads the store of a drive that an account's `host.toml`
+/// names, with the cloud as its backend, and the stores of a drive that
+/// no account holds and of the drive `local`, with none.
 #[test]
 fn boom_host_leads_booms_stores() {
     kit::run(Setup::default(), |kit| async move {
@@ -105,10 +129,37 @@ fn boom_host_leads_booms_stores() {
                 host: "hst-21fe31dfa154a261626bf854046fd227".into(),
             })
         );
+        host.store("d-2").await.unwrap();
+        assert_eq!(host.backend("d-2"), Some(Backend::None));
         host.store("local").await.unwrap();
         assert_eq!(host.backend("local"), Some(Backend::None));
         assert!(folder.join("stores/boom_d-1").is_dir());
+        assert!(folder.join("stores/boom_d-2").is_dir());
         assert!(folder.join("stores/boom_local").is_dir());
+        host.shut().await;
+    });
+}
+
+/// The host's own `host.toml` attaches no drive: a drive that it names,
+/// with a `cloud_origin`, and that no account's `host.toml` names, has no
+/// backend.
+#[test]
+fn a_drive_of_the_hosts_own_host_toml() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("boom");
+        let accounts_folder = kit.state().join("accounts");
+        attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
+        host_own(&accounts_folder, REFUSING, &["d-2"]);
+        let tasks = kit.tasks();
+        let mut host = Host::new(
+            &folder,
+            Some(accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        host.store("d-2").await.unwrap();
+        assert_eq!(host.backend("d-2"), Some(Backend::None));
+        assert!(folder.join("stores/boom_d-2").is_dir());
         host.shut().await;
     });
 }
@@ -147,7 +198,12 @@ impl Drop for Serving {
 
 /// Whether a process holds the lock of the store of the drive `local`.
 fn held(place: &Place) -> bool {
-    let lock = std::fs::File::open(place.store_folder().join("leader.lock")).unwrap();
+    held_at(&place.store_folder())
+}
+
+/// Whether a process holds the lock of the store in the folder `store`.
+fn held_at(store: &Path) -> bool {
+    let lock = std::fs::File::open(store.join("leader.lock")).unwrap();
     match lock.try_lock() {
         Ok(()) => {
             lock.unlock().unwrap();
@@ -679,6 +735,39 @@ fn a_read_starts_no_boom_host() {
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );
+}
+
+/// A write to a drive that no account holds starts no boom host, on a
+/// host whose account's `host.toml` names another drive.
+#[test]
+fn a_write_to_a_drive_that_no_account_holds_starts_no_boom_host() {
+    let mut place = Place::new();
+    attached(&mut place, &["d-1"]);
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-2"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    let proposed = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--provenance",
+        "run-1",
+        "--drive",
+        "d-2",
+    ]);
+    assert_eq!(proposed.code, 0, "{proposed:?}");
+    let acts: Vec<String> = place.json(&["log", "--drive", "d-2"])["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["act"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(acts, ["registered", "proposed"]);
+    assert!(
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
+    );
+    assert!(!held_at(&place.store.join("stores/boom_d-2")));
 }
 
 /// A write to the drive `local` starts no boom host.
