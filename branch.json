@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-verify-names-the-hash-tree",
+  "log": "sluice/log@1",
+  "base": "cff405e543afc0c79e46a11db18a235d4e402bef",
+  "verified": true,
+  "covered_by": {
+    "at": "cff405e543afc0c79e46a11db18a235d4e402bef",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 11
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "cff405e543afc0c79e46a11db18a235d4e402bef",
+  "kept": "2026-12-14T15:11:43Z"
+}

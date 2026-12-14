@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 55,
+  "branch": "bolt/boom-verify-names-the-hash-tree",
+  "head": "2706184760ab72f49cf5eca53def57d1303b79c3",
+  "from": {
+    "agent": "chore/boom-verify-says-it-checks-a-hash-tree",
+    "worktree": "chore/boom-verify-says-it-checks-a-hash-tree",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-verify-says-it-checks-a-hash-tree",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-14T15:10:25Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "3998629dee69e5a67dd1d792f311499118497c14",
+    "on": "435b7e0a457b5d2042ad070878d355b1d0040566",
+    "submissions": [
+      55
+    ]
+  },
+  "result": "passed",
+  "landed_as": "cff405e543afc0c79e46a11db18a235d4e402bef",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 65000,
+  "span": "00-022d4892ad2a0671ca3f6975ee2e6da8-20a6bd078beb3c54-01"
+}
