@@ -109,6 +109,90 @@ fn a_drive_named_is_its_own_store() {
     assert!(other.stderr.contains("boom_local"), "{other:?}");
 }
 
+/// Makes the stores of the drives `d-1` and `d-2`, with no account's
+/// `host.toml`.
+fn two_drives(place: &Place) {
+    let ada = place.key("ada", 1);
+    for drive in ["d-1", "d-2"] {
+        let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", drive]);
+        assert_eq!(init.code, 0, "{init:?}");
+    }
+}
+
+/// Proposes in `drive` an invariant `name` whose origin is the file
+/// `origin`, giving the file's fingerprint.
+fn proposed_with_origin(place: &Place, drive: &str, name: &str, origin: &str) -> String {
+    let answer = place.json(&[
+        "propose",
+        "invariant",
+        name,
+        "Status is read from a socket.",
+        "--origin",
+        origin,
+        "--provenance",
+        "run-1",
+        "--drive",
+        drive,
+    ]);
+    answer["origin"][0]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The files kept in the store of `drive`.
+fn files_of(place: &Place, drive: &str) -> boom::files::Files {
+    boom::files::Files::at(&boom::store::Location::new(&place.store, drive).store())
+}
+
+/// Two drives that no account holds each keep the file that their own
+/// proposal names in their own `files.sqlite`, and not the other's.
+#[test]
+fn two_drives_that_no_account_holds() {
+    let place = Place::new();
+    two_drives(&place);
+    let (mockup, plan) = ("<svg>overview</svg>\n", "<svg>plan</svg>\n");
+    let mockup_path = place.file("mockup.svg", mockup);
+    let plan_path = place.file("plan.svg", plan);
+    let of_mockup = proposed_with_origin(&place, "d-1", "status-on-a-socket", &mockup_path);
+    let of_plan = proposed_with_origin(&place, "d-2", "plans-are-kept", &plan_path);
+    let (d1, d2) = (files_of(&place, "d-1"), files_of(&place, "d-2"));
+    assert_eq!(d1.path(), place.store.join("stores/boom_d-1/files.sqlite"));
+    assert_eq!(d2.path(), place.store.join("stores/boom_d-2/files.sqlite"));
+    assert_eq!(
+        d1.bytes(&of_mockup).unwrap().as_deref(),
+        Some(mockup.as_bytes())
+    );
+    assert_eq!(d1.bytes(&of_plan).unwrap(), None);
+    assert_eq!(
+        d2.bytes(&of_plan).unwrap().as_deref(),
+        Some(plan.as_bytes())
+    );
+    assert_eq!(d2.bytes(&of_mockup).unwrap(), None);
+}
+
+/// `boom show --artifact` writes a kept file of a drive that no account
+/// holds from that drive's own `files.sqlite`, and another drive has no
+/// artifact of its fingerprint.
+#[test]
+fn a_kept_file_of_a_drive_that_no_account_holds() {
+    let place = Place::new();
+    two_drives(&place);
+    let mockup = place.file("mockup.svg", "<svg>overview</svg>\n");
+    let fingerprint = proposed_with_origin(&place, "d-1", "status-on-a-socket", &mockup);
+    let shown = place.run(&["show", "--artifact", &fingerprint, "--drive", "d-1"]);
+    assert_eq!(shown.code, 0, "{shown:?}");
+    assert_eq!(shown.stdout, "<svg>overview</svg>\n");
+    let other = place.run(&["show", "--artifact", &fingerprint, "--drive", "d-2"]);
+    assert_eq!(other.code, 2, "{other:?}");
+    assert!(
+        other
+            .stderr
+            .contains(&format!("no artifact has the fingerprint {fingerprint}")),
+        "{other:?}"
+    );
+}
+
 #[test]
 fn no_store_yet_exits_3_and_makes_nothing() {
     let place = Place::new();
