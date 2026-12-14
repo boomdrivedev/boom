@@ -173,7 +173,7 @@ fn send_back_from_the_page() {
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
-        Some(format!("/{}/waiting", page.token).as_str())
+        Some(format!("/{}/waiting#narrative-{NAME}", page.token).as_str())
     );
     let signed = last_signed(&place);
     assert_eq!(signed["act"], "rejected");
@@ -204,7 +204,7 @@ fn accept_from_the_page() {
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
-        Some(format!("/{}/waiting", page.token).as_str())
+        Some(format!("/{}/waiting#ruling-{MONEY}", page.token).as_str())
     );
     let signed = last_signed(&place);
     assert_eq!(signed["act"], "accepted");

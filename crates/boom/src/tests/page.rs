@@ -647,7 +647,6 @@ pub(super) const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 /// The server of `boom page <args>` on the place's store.
 pub(super) struct Served {
     server: boom::page::Server,
-    keys: support::SoftKeys,
     url: String,
     port: u16,
     pub(super) token: String,
@@ -672,12 +671,21 @@ pub(super) fn served(place: &Place, args: &[&str]) -> Served {
             target => options.target = Some(target.to_owned()),
         }
     }
+    served_with(place, options, std::sync::Arc::new(place.keys.clone()))
+}
+
+/// The server of `boom page` with `options` on the place's store, whose
+/// acts `keys` sign.
+pub(super) fn served_with(
+    place: &Place,
+    options: boom::page::Options,
+    keys: std::sync::Arc<dyn boom::sign::Keys + Send + Sync>,
+) -> Served {
     let server = boom::page::Page::checked(&place.location(), &options, &place.env)
         .unwrap()
-        .server(PORT, format!("/{TOKEN}"));
+        .server(PORT, format!("/{TOKEN}"), keys);
     Served {
         url: format!("http://127.0.0.1:{PORT}{}", server.first()),
-        keys: place.keys.clone(),
         server,
         port: PORT,
         token: TOKEN.to_owned(),
@@ -707,8 +715,54 @@ impl Served {
         format!("127.0.0.1:{}", self.port)
     }
 
-    /// The answer to `method path` with `headers` and `body`.
+    /// The server with `bound` for the wait of each signature of its
+    /// acts.
+    pub(super) fn touch_for(self, bound: std::time::Duration) -> Served {
+        Served {
+            server: self.server.touch_for(bound),
+            ..self
+        }
+    }
+
+    /// The answer to `method path` with `headers` and `body`, once the
+    /// act that a `POST` started has ended, as a browser that the page
+    /// asks again reads it.
     pub(super) fn send(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> Response {
+        let response = self.answer(method, path, headers, body);
+        if method == "POST" {
+            self.settled();
+        }
+        response
+    }
+
+    /// Returns once no thread of the page signs an act, and fails the
+    /// test after 30 seconds.
+    pub(super) fn settled(&self) {
+        self.settled_but(0);
+    }
+
+    /// Returns once `left` threads of the page, and no more, sign an act,
+    /// and fails the test after 30 seconds.
+    pub(super) fn settled_but(&self, left: usize) {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while self.server.signing() > left {
+            assert!(
+                std::time::Instant::now() < until,
+                "an act of the page still signs"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// The answer to `method path` with `headers` and `body`, as it comes,
+    /// while an act that it started may still sign.
+    pub(super) fn answer(
         &self,
         method: &str,
         path: &str,
@@ -719,9 +773,7 @@ impl Served {
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
             .collect();
-        let reply = self
-            .server
-            .answer(method, path, &headers, body.as_bytes(), &self.keys);
+        let reply = self.server.answer(method, path, &headers, body.as_bytes());
         let bytes = reply.body.to_vec();
         Response {
             status: reply.status,

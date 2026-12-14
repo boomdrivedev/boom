@@ -17,6 +17,7 @@ use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use boom_judge::html::{markdown, DIAGRAM};
@@ -33,6 +34,7 @@ use crate::view::Book;
 use crate::Failure;
 
 mod claims;
+mod touch;
 mod waiting;
 
 /// The policy of each response but an image's: nothing from another
@@ -349,6 +351,28 @@ pub struct Context {
     /// The path of the page under the base, which the bar's Send sends
     /// the browser back to.
     pub back: String,
+    /// What the page shows at the place of an act made on it that the
+    /// person's key signs: the words that ask for the touch, or how it
+    /// ended where nothing was written.
+    pub asking: Option<touch::Asking>,
+}
+
+impl Context {
+    /// The box of the act made at `at`, an element of the page, where
+    /// the page shows one there; else nothing.
+    fn asking_at(&self, at: &str) -> &str {
+        self.asking
+            .as_ref()
+            .filter(|asking| asking.at == at)
+            .map_or("", |asking| asking.html.as_str())
+    }
+
+    /// The URL that the page asks again while a key waits on the person.
+    fn again(&self) -> Option<&str> {
+        self.asking
+            .as_ref()
+            .and_then(|asking| asking.again.as_deref())
+    }
 }
 
 /// `text` with `&`, `<`, `>`, `"` and `'` written as entities, as the
@@ -463,6 +487,9 @@ struct Shell<'a> {
     unsent: usize,
     /// The path of the page under the base.
     back: &'a str,
+    /// The URL that the page asks again while a key waits on the
+    /// person; none otherwise.
+    again: Option<&'a str>,
 }
 
 /// The whole document around `main`: the bar with each view, the search
@@ -529,6 +556,17 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
     } else {
         String::new()
     };
+    // Asks the page again while a key waits, with no script.
+    let again = page
+        .again
+        .map(|again| {
+            format!(
+                "<meta http-equiv=\"refresh\" content=\"{}; url={}\">\n",
+                touch::AGAIN,
+                escape(again)
+            )
+        })
+        .unwrap_or_default();
     let (control, side) = match &page.side {
         Some(side) => (
             "<input type=\"checkbox\" id=\"contents\" class=\"fold\">\
@@ -540,7 +578,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <meta name=\"referrer\" content=\"{REFERRER_POLICY}\">\n\
+         <meta name=\"referrer\" content=\"{REFERRER_POLICY}\">\n{again}\
          <title>{title} · Boom</title>\n<style>{STYLE}</style>\n</head>\n<body>\n\
          <header class=\"bar\"><span class=\"name\">Boom</span><nav class=\"views\" aria-label=\"Views\">{views}</nav>\
          <form class=\"search\" role=\"search\" method=\"get\" action=\"{base}/search\">\
@@ -634,6 +672,9 @@ details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;bor
 .claim details>summary{cursor:pointer;color:var(--soft);font-size:12px}
 .note{background:var(--note);border-color:var(--note-edge)}
 .note.answered{background:var(--done);border-color:var(--done-edge)}
+.asking{background:var(--note);border-color:var(--note-edge)}
+.asking.ended{border-color:#b4452c}
+.asking textarea{width:100%;min-height:3rem;margin:.3rem 0}
 .late{color:#b4452c}
 ul.list{list-style:none;padding:0}
 ul.list li{padding:.6rem 0;border-bottom:1px solid var(--line)}
@@ -778,7 +819,7 @@ pub fn narrative_page(
         escape(&shown.proposal.statement)
     );
     if let Some(person) = note_writer(context) {
-        main.push_str(&note_form(&action, 0, person));
+        main.push_str(&note_form(&action, 0, person, context));
     }
     for paragraph in page
         .paragraphs
@@ -843,7 +884,7 @@ pub fn narrative_page(
             paragraph.html
         );
         if let Some(person) = note_writer(context) {
-            main.push_str(&note_form(&action, n, person));
+            main.push_str(&note_form(&action, n, person, context));
         }
         for included in &paragraph.claims {
             main.push_str(&claim_box(
@@ -926,7 +967,12 @@ pub fn narrative_page(
                 && batch.head.name == name
                 && batch.head.version == shown.proposal.version
         }) {
-            main.push_str(&waiting::acts_html(batch, context));
+            let _ = writeln!(
+                main,
+                "<div id=\"{}\">{}</div>",
+                escape(&waiting::anchor(batch)),
+                waiting::acts_html(batch, context)
+            );
         }
     }
     let (_, book) = book_of(conn, None)?;
@@ -945,6 +991,7 @@ pub fn narrative_page(
         script: true,
         unsent: context.unsent,
         back: &context.back,
+        again: context.again(),
     };
     Ok(shell(&page, &main))
 }
@@ -1192,15 +1239,17 @@ fn note_box(shown: &Shown, paragraph: Option<&str>) -> String {
 }
 
 /// The form that sends `person`'s note on paragraph `n` to `action`,
-/// with the words selected in it, where the person gives them.
-fn note_form(action: &str, n: u64, person: &str) -> String {
+/// with the words selected in it, where the person gives them; after the
+/// box of a note made there whose key waits, or that was not written.
+fn note_form(action: &str, n: u64, person: &str, context: &Context) -> String {
     format!(
-        "<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
+        "{asking}<details class=\"write\"><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
          <form method=\"post\" action=\"{action}\">\
          <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
          <input type=\"text\" name=\"selected\" placeholder=\"The words you mean, as the paragraph writes them\">\
          <textarea name=\"words\" required placeholder=\"A note on ¶{n}, as {person}\"></textarea>\
          <button type=\"submit\">Send note</button></form></details>",
+        asking = context.asking_at(&format!("p{n}")),
         action = escape(action),
         person = escape(person),
     )
@@ -1314,6 +1363,7 @@ pub fn book_page(
         script: false,
         unsent: context.unsent,
         back: &context.back,
+        again: context.again(),
     };
     Ok(shell(&page, &main))
 }
@@ -1356,6 +1406,7 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         script: false,
         unsent: context.unsent,
         back: &context.back,
+        again: context.again(),
     };
     Ok(shell(&page, &main))
 }
@@ -1723,8 +1774,13 @@ impl Page {
     }
 
     /// The server of the page at `port` of `127.0.0.1`, each of its
-    /// paths under `base`, `/<token>`.
-    pub fn server(self, port: u16, base: String) -> Server {
+    /// paths under `base`, `/<token>`, whose acts `keys` sign.
+    pub fn server(
+        self,
+        port: u16,
+        base: String,
+        keys: Arc<dyn crate::sign::Keys + Send + Sync>,
+    ) -> Server {
         Server {
             first: format!("{base}{}", self.first),
             context: Context {
@@ -1734,10 +1790,14 @@ impl Page {
                 settings: settings::path(&self.env),
                 unsent: 0,
                 back: String::new(),
+                asking: None,
             },
             path: self.path,
             port,
             env: self.env,
+            keys,
+            signing: touch::Signing::default(),
+            touch_for: crate::sign::TOUCH_FOR,
         }
     }
 }
@@ -1749,12 +1809,30 @@ pub struct Server {
     first: String,
     context: Context,
     env: Env,
+    keys: Arc<dyn crate::sign::Keys + Send + Sync>,
+    signing: touch::Signing,
+    touch_for: Duration,
 }
 
 impl Server {
     /// The path of the page that the line of `boom page` gives.
     pub fn first(&self) -> &str {
         &self.first
+    }
+
+    /// The server with `bound` for the wait of each signature of its
+    /// acts, in place of [`crate::sign::TOUCH_FOR`]: for a test.
+    pub fn touch_for(self, bound: Duration) -> Server {
+        Server {
+            touch_for: bound,
+            ..self
+        }
+    }
+
+    /// How many threads still sign an act of the page: one whose
+    /// signature the page let go runs on until its key's program ends.
+    pub fn signing(&self) -> usize {
+        self.signing.running()
     }
 
     /// The answer to one request: a page computed from the views at the
@@ -1765,7 +1843,6 @@ impl Server {
         url: &str,
         headers: &[(String, String)],
         body: &[u8],
-        keys: &dyn crate::sign::Keys,
     ) -> Reply {
         let base = &self.context.base;
         let path = url.split(['?', '#']).next().unwrap_or_default();
@@ -1867,7 +1944,7 @@ impl Server {
                     return Reply::words(403, "A note is sent from this page alone.");
                 }
                 let target = &rest["claims/".len()..rest.len() - "/note".len()];
-                self.note(target, "claims", body, keys)
+                self.note(target, "claims", body)
             }
             ("POST", None) if rest == SEND => {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
@@ -1879,7 +1956,7 @@ impl Server {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
                     return Reply::words(403, "An act is sent from this page alone.");
                 }
-                self.act(body, keys)
+                self.act(body)
             }
             ("POST", Some(target)) => {
                 if header("origin") != Some(format!("http://127.0.0.1:{}", self.port).as_str()) {
@@ -1888,7 +1965,7 @@ impl Server {
                 let Some(target) = target.strip_suffix("/note") else {
                     return Reply::words(404, "Not found.");
                 };
-                self.note(target, "n", body, keys)
+                self.note(target, "n", body)
             }
             _ => Reply::words(404, "Not found."),
         }
@@ -1952,6 +2029,7 @@ impl Server {
             None => 0,
         };
         back.clone_into(&mut context.back);
+        context.asking = self.signing.shown(&self.context.base, back, Instant::now());
         Ok(context)
     }
 
@@ -1980,8 +2058,11 @@ impl Server {
     /// that batch, read up to the event that the store had fixed
     /// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch),
     /// and signed by the key of Boom's settings
-    /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings).
-    fn act(&self, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
+    /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings)
+    /// on a thread of its own ([`Server::signed`]). It sends the browser
+    /// to the batch on the page that the form is on, `<base><back>#<batch>`,
+    /// `<base>/waiting#<batch>` where the form gives no page.
+    fn act(&self, body: &[u8]) -> Reply {
         let key = match settings::key(&self.env) {
             Ok(Some(key)) => key,
             Ok(None) => return Reply::words(403, NO_ACT_KEY),
@@ -1994,13 +2075,13 @@ impl Server {
                 .find(|(name, _)| name == wanted)
                 .map(|(_, value)| value.as_str())
         };
-        let Some(wanted) = field("batch") else {
+        let Some(wanted) = field("batch").map(str::to_owned) else {
             return Reply::words(400, "An act names its batch, <shape>-<name>.");
         };
-        let ending = match field("act") {
-            Some("accept") => crate::act::Ending::Accept,
-            Some("send-back") => crate::act::Ending::SendBack,
-            Some("drop") => crate::act::Ending::Drop,
+        let (ending, act) = match field("act") {
+            Some("accept") => (crate::act::Ending::Accept, "accept"),
+            Some("send-back") => (crate::act::Ending::SendBack, "send back"),
+            Some("drop") => (crate::act::Ending::Drop, "drop"),
             _ => return Reply::words(400, "An act is accept, send-back or drop."),
         };
         // An accept gives no reason.
@@ -2012,10 +2093,30 @@ impl Server {
                 .trim()
                 .to_owned(),
         };
-        let done = Store::open(&self.path).and_then(|mut store| {
+        let back = back_of(&fields).unwrap_or(WAITING.path).to_owned();
+        let place = touch::Place {
+            page: back.clone(),
+            at: wanted.clone(),
+            act,
+            action: format!("/{}", waiting::ACT),
+            fields: [
+                ("batch", wanted.as_str()),
+                ("act", field("act").unwrap_or_default()),
+                ("reason", reason.as_str()),
+                ("back", back.as_str()),
+            ]
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect(),
+            key: self.key_words(&key),
+        };
+        let (path, env, keys) = (self.path.clone(), self.env.clone(), Arc::clone(&self.keys));
+        let work = move |touch: &crate::sign::Touch| {
+            let mut store = Store::open(&path)?;
+            store.waits_with(touch.clone());
             let (found, person) = store.read(|conn| {
-                let context = self.now(conn)?;
-                let person = context.signing.person().map(str::to_owned);
+                let state = store::load_state_for(conn, &Scope::default())?;
+                let person = settings::signing(&env, &state).person().map(str::to_owned);
                 let waiting = crate::batch::waiting(conn, person.as_deref())?;
                 let found = waiting
                     .batches
@@ -2040,24 +2141,59 @@ impl Server {
                 claim: batch.head.name,
                 version: batch.head.version,
                 person,
-                at: self.env.clock.now(),
+                at: env.clock.now(),
                 fixed: store.fixed()?,
                 reason,
             };
             crate::cli::write_act(&mut store, signer.as_ref(), &asked).map(|_| ())
-        });
-        match done {
-            Ok(()) => Reply {
+        };
+        self.signed(place, "The act was not written", work)
+    }
+
+    /// Signs `work`, an act made at `place`, on a thread of its own, its
+    /// key's wait bound to the server's bound, and answers once it has
+    /// ended or its key waits on the person: 303 to the place, where the
+    /// page asks for the touch while the key waits; else 400 for a
+    /// refusal and 500 for a failure, each with `not_written` and why;
+    /// and 409 where the key waits on the person for another act already
+    /// (the-page-asks-for-the-touch-where-the-act-was-made).
+    fn signed(
+        &self,
+        place: touch::Place,
+        not_written: &str,
+        work: impl FnOnce(&crate::sign::Touch) -> Result<(), Failure> + Send + 'static,
+    ) -> Reply {
+        let to = place.url(&self.context.base);
+        match self.signing.start(place, self.touch_for, work) {
+            touch::Started::Ended(Ok(())) | touch::Started::Waiting => Reply {
                 status: 303,
-                location: Some(format!("{}/waiting", self.context.base)),
+                location: Some(to),
                 ..Reply::page(String::new())
             },
-            Err(Failure::Refused(why)) => {
-                Reply::words(400, &format!("The act was not written: {why}"))
+            touch::Started::Ended(Err(Failure::Refused(why))) => {
+                Reply::words(400, &format!("{not_written}: {why}"))
             }
-            Err(Failure::NotRun(why)) => {
-                Reply::words(500, &format!("The act was not written: {why}"))
+            touch::Started::Ended(Err(Failure::NotRun(why))) => {
+                Reply::words(500, &format!("{not_written}: {why}"))
             }
+            touch::Started::Busy => Reply::words(
+                409,
+                "The security key waits for a touch to sign another act of this page: touch it, or wait until the page lets that signature go.",
+            ),
+        }
+    }
+
+    /// The key of Boom's settings as the person reads it on the page: its
+    /// path, under `~/` where it is in the home.
+    fn key_words(&self, key: &crate::sign::Key) -> String {
+        match self
+            .env
+            .home
+            .as_ref()
+            .and_then(|home| key.path.strip_prefix(home).ok())
+        {
+            Some(rest) => format!("~/{}", rest.display()),
+            None => key.path.display().to_string(),
         }
     }
 
@@ -2074,16 +2210,7 @@ impl Server {
             );
         };
         let fields = form(&String::from_utf8_lossy(body));
-        let back = fields
-            .iter()
-            .find(|(name, _)| name == "back")
-            .map(|(_, back)| back.as_str())
-            .filter(|back| {
-                back.starts_with('/')
-                    && !back.starts_with("//")
-                    && !back.chars().any(|c| c.is_control() || c == '\\')
-            })
-            .unwrap_or(BOOK.path);
+        let back = back_of(&fields).unwrap_or(BOOK.path);
         let sent = Store::open(&self.path)
             .and_then(|mut store| crate::cli::send(&mut store, Some(person), self.env.clock.now()));
         match sent {
@@ -2102,12 +2229,13 @@ impl Server {
     }
 
     /// The note that a form of the page sends on `target`,
-    /// `<name>@<version>`, signed by the key of Boom's settings; it sends
-    /// the browser back to the paragraph on the page that the form is on,
+    /// `<name>@<version>`, signed by the key of Boom's settings on a
+    /// thread of its own ([`Server::signed`]); it sends the browser back
+    /// to the paragraph on the page that the form is on,
     /// `<base>/<page>/<target>#p<n>`, `n` a narrative's page and `claims`
     /// a claim's.
-    fn note(&self, target: &str, page: &str, body: &[u8], keys: &dyn crate::sign::Keys) -> Reply {
-        let Some(person) = self.context.person.as_deref() else {
+    fn note(&self, target: &str, page: &str, body: &[u8]) -> Reply {
+        let Some(person) = self.context.person.clone() else {
             return Reply::words(
                 403,
                 "boom knows no person of this page: start it with --person <name>",
@@ -2119,12 +2247,9 @@ impl Server {
             Ok(None) => return Reply::words(403, NO_KEY),
             Err(Failure::Refused(why) | Failure::NotRun(why)) => return Reply::words(403, &why),
         };
-        let signer = match keys.signer(&key) {
-            Ok(signer) => signer,
-            Err(Failure::Refused(why) | Failure::NotRun(why)) => {
-                return Reply::words(403, &format!("The note was not written: {why}"))
-            }
-        };
+        if let Err(Failure::Refused(why) | Failure::NotRun(why)) = self.keys.signer(&key) {
+            return Reply::words(403, &format!("The note was not written: {why}"));
+        }
         let Some((name, version)) = target.split_once('@') else {
             return Reply::words(404, "A note is on a version, <name>@<version>.");
         };
@@ -2138,42 +2263,64 @@ impl Server {
         let Some(paragraph) = field("paragraph").and_then(|n| n.parse::<u64>().ok()) else {
             return Reply::words(400, "A note names its paragraph by its number.");
         };
-        let words = field("words").unwrap_or_default();
-        let selected = field("selected").filter(|selected| !selected.trim().is_empty());
-        let written = Store::open(&self.path).and_then(|mut store| {
+        let words = field("words").unwrap_or_default().to_owned();
+        let selected = field("selected")
+            .filter(|selected| !selected.trim().is_empty())
+            .map(str::to_owned);
+        let place = touch::Place {
+            page: format!("/{page}/{target}"),
+            at: format!("p{paragraph}"),
+            act: "note",
+            action: format!("/{page}/{target}/note"),
+            fields: [
+                ("paragraph", paragraph.to_string()),
+                ("selected", selected.clone().unwrap_or_default()),
+                ("words", words.clone()),
+            ]
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value))
+            .collect(),
+            key: self.key_words(&key),
+        };
+        let (path, env, keys) = (self.path.clone(), self.env.clone(), Arc::clone(&self.keys));
+        let (name, version) = (name.to_owned(), version.to_owned());
+        let work = move |touch: &crate::sign::Touch| {
+            let signer = keys.signer(&key)?;
+            let mut store = Store::open(&path)?;
+            store.waits_with(touch.clone());
             write_note(
                 &mut store,
-                name,
-                version,
+                &name,
+                &version,
                 paragraph,
-                words,
-                selected,
-                Some(person),
+                &words,
+                selected.as_deref(),
+                Some(&person),
                 signer.as_ref(),
-                &self.env,
+                &env,
             )
-        });
-        match written {
-            Ok(_) => Reply {
-                status: 303,
-                location: Some(format!(
-                    "{}/{page}/{name}@{version}#p{paragraph}",
-                    self.context.base
-                )),
-                ..Reply::page(String::new())
-            },
-            Err(Failure::Refused(why)) => {
-                Reply::words(400, &format!("The note was not written: {why}"))
-            }
-            Err(Failure::NotRun(why)) => {
-                Reply::words(500, &format!("The note was not written: {why}"))
-            }
-        }
+            .map(|_| ())
+        };
+        self.signed(place, "The note was not written", work)
     }
 }
 
 /// The path under the token that the bar's Send sends to.
 const SEND: &str = "send";
+
+/// The page that a form is on, its field `back`: a path under the base,
+/// and nothing else, so the browser goes back to the page alone.
+fn back_of(fields: &[(String, String)]) -> Option<&str> {
+    fields
+        .iter()
+        .find(|(name, _)| name == "back")
+        .map(|(_, back)| back.as_str())
+        .filter(|back| {
+            back.starts_with('/')
+                && !back.starts_with("//")
+                && !back.chars().any(|c| c.is_control() || c == '\\')
+        })
+}
 
 /// The path of an image under the token, before the SHA-256 of its
 /// bytes: `images/sha256-<hex>`.
@@ -2220,7 +2367,11 @@ pub fn serve(path: &crate::store::Location, options: &Options, env: &Env) -> Res
         .map(|address| address.port())
         .ok_or_else(|| Failure::not_run("boom page serves on no port of 127.0.0.1"))?;
     let shown = page.shown().to_owned();
-    let served = page.server(port, format!("/{}", token()?));
+    let served = page.server(
+        port,
+        format!("/{}", token()?),
+        Arc::new(crate::sign::SshKeygen::default()),
+    );
     let url = format!("http://127.0.0.1:{port}{}", served.first());
     let mut stdout = std::io::stdout();
     let _ = writeln!(stdout, "Boom: page of {shown} at {url}");
@@ -2276,13 +2427,7 @@ pub fn serve(path: &crate::store::Location, options: &Options, env: &Env) -> Res
                 .take(LARGEST_FORM)
                 .read_to_end(&mut body);
         }
-        let reply = served.answer(
-            &method,
-            &url,
-            &fields,
-            &body,
-            &crate::sign::SshKeygen::default(),
-        );
+        let reply = served.answer(&method, &url, &fields, &body);
         let length = reply.body.len();
         let mut response = tiny_http::Response::new(
             tiny_http::StatusCode(reply.status),
