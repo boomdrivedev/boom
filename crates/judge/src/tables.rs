@@ -1833,7 +1833,7 @@ mod tests {
                 name,
                 base.map(str::to_owned),
                 subject,
-                (proposed_in % 2 == 0).then(|| "b".repeat(64)),
+                proposed_in.is_multiple_of(2).then(|| "b".repeat(64)),
                 split_from,
             ),
             proposer,
