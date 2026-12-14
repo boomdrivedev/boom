@@ -822,3 +822,189 @@ fn a_split_into_a_name_that_an_intent_holds() {
         &format!("an intent holds {ORDERS}"),
     );
 }
+
+// A person marks an intent done, reopens it or cancels it
+
+/// ada opens `orders-ship-in-a-day`, giving her key and its words.
+fn opened(place: &Place) -> (String, String) {
+    let ada = place.made();
+    let v = version(&person_proposes(place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    (ada, v)
+}
+
+/// ada's mark done, then her reopen, of the words of an intent in
+/// progress: done after the first, in progress after the second.
+#[test]
+fn marked_done_then_reopened() {
+    let place = Place::new();
+    let (ada, v1) = opened(&place);
+    let done = place.json(&["intent", "done", &format!("{ORDERS}@{v1}"), "--key", &ada]);
+    assert_eq!(done["act"], "intent_marked_done");
+    assert_eq!(state_of(&place, ORDERS), "done");
+    let reopened = place.json(&["intent", "reopen", &format!("{ORDERS}@{v1}"), "--key", &ada]);
+    assert_eq!(reopened["act"], "intent_reopened");
+    assert_eq!(reopened["state"], "in_progress");
+    assert_eq!(state_of(&place, ORDERS), "in_progress");
+}
+
+/// ada's cancel of an intent in progress: it is canceled.
+#[test]
+fn canceled() {
+    let place = Place::new();
+    let (ada, v1) = opened(&place);
+    let canceled = place.json(&["intent", "cancel", &format!("{ORDERS}@{v1}"), "--key", &ada]);
+    assert_eq!(canceled["act"], "intent_canceled");
+    assert_eq!(state_of(&place, ORDERS), "canceled");
+}
+
+/// A mark done of a proposed intent is refused, naming its state.
+#[test]
+fn a_proposed_intent_marked_done() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let refused = place.refused(
+        &["intent", "done", &format!("{CHECKOUT}@{v}"), "--key", &ada],
+        "only an intent in progress is marked done",
+    );
+    assert!(
+        refused
+            .stderr
+            .contains(&format!("the intent {CHECKOUT} is proposed")),
+        "{refused:?}"
+    );
+}
+
+/// A reopen of a canceled intent is refused, naming its state.
+#[test]
+fn a_canceled_intent_reopened() {
+    let place = Place::new();
+    let (ada, v1) = opened(&place);
+    place.json(&["intent", "cancel", ORDERS, "--key", &ada]);
+    let refused = place.refused(
+        &["intent", "reopen", &format!("{ORDERS}@{v1}"), "--key", &ada],
+        "only a done intent is reopened",
+    );
+    assert!(
+        refused
+            .stderr
+            .contains(&format!("the intent {ORDERS} is canceled")),
+        "{refused:?}"
+    );
+}
+
+/// A mark done that names a version that is no longer the intent's words
+/// is refused, naming its words.
+#[test]
+fn an_act_on_words_that_are_no_longer_the_intents() {
+    let place = Place::new();
+    let (ada, v1) = opened(&place);
+    let v2 = version(&person_proposes(
+        &place,
+        ORDERS,
+        "Each order ships within a day, weekends too.",
+        Some(&v1),
+        &ada,
+    ));
+    place.refused(
+        &["intent", "done", &format!("{ORDERS}@{v1}"), "--key", &ada],
+        &format!("the words of {ORDERS} are {v2}"),
+    );
+}
+
+// Only a person's act moves an intent
+
+/// An agent's version of a done intent leaves it done with its words,
+/// and the version waits.
+#[test]
+fn an_agents_version_of_a_done_intent() {
+    let place = Place::new();
+    let (ada, v1) = opened(&place);
+    place.json(&["intent", "done", ORDERS, "--key", &ada]);
+    let v2 = version(&agent_proposes(
+        &place,
+        ORDERS,
+        "Each order ships the same day.",
+        Some(&v1),
+    ));
+    assert_eq!(state_of(&place, ORDERS), "done");
+    assert_eq!(words_of(&place, ORDERS), Some(v1));
+    assert_eq!(status_of(&place, ORDERS, &v2), "proposed");
+}
+
+/// A `v6.IntentAnswered` event that says yes, whose actor is an agent
+/// and whose signature is null, committed by another program, counts for
+/// nothing: only a person answers an intent.
+#[test]
+fn an_answer_with_no_signature() {
+    let place = Place::new();
+    place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let entry = Entry {
+        at: 1_763_424_700,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: Act::IntentAnswered {
+            name: CHECKOUT.to_owned(),
+            version: v.clone(),
+            answer: boom::entry::IntentAnswer::Yes,
+            into: Vec::new(),
+        },
+    };
+    let mut args = Event::of(&entry.signed_part(), None, &[]).args();
+    // The event's schema asks a person's answer to name how far its
+    // signer had read: another program writes it as it likes.
+    let mut signed: Value = serde_json::from_str(args["signed"].as_str().unwrap()).unwrap();
+    signed["read_up_to"] = serde_json::json!({"number": 1, "head": "ab".repeat(32)});
+    signed["signers_last_act"] = Value::Null;
+    args["signed"] = Value::String(signed.to_string());
+    let event = Event::read("v6.IntentAnswered", &args).unwrap();
+    place.commit_by_hand(&[event]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("only a person answers an intent"),
+        "{reason}"
+    );
+    assert_eq!(state_of(&place, CHECKOUT), "proposed");
+}
+
+// An intent's act is an event of version 6
+
+/// An agent's proposal of an intent, and ada's yes, mark done, reopen and
+/// cancel of it: five events of version 6, each an entry that counts.
+#[test]
+fn an_intents_events() {
+    let place = Place::new();
+    let ada = place.made();
+    let before = event_names(&place).len();
+    agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None);
+    for act in ["yes", "done", "reopen", "cancel"] {
+        place.json(&["intent", act, CHECKOUT, "--key", &ada]);
+    }
+    assert_eq!(
+        event_names(&place)[before..],
+        [
+            "v6.IntentProposed",
+            "v6.IntentAnswered",
+            "v6.IntentMarkedDone",
+            "v6.IntentReopened",
+            "v6.IntentCanceled",
+        ]
+    );
+    let log = place.log();
+    for (entry, act) in log[before..].iter().zip([
+        "intent_proposed",
+        "intent_answered",
+        "intent_marked_done",
+        "intent_reopened",
+        "intent_canceled",
+    ]) {
+        assert_eq!(entry["act"], act);
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+}
