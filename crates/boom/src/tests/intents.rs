@@ -552,3 +552,127 @@ fn an_intents_act_where_the_store_speaks_version_1_alone() {
     assert!(outcome.stderr.contains("version 6"), "{outcome:?}");
     assert_eq!(place.log(), before);
 }
+
+// A person answers a version that waits
+
+/// ada's yes to an agent's version that waits: the version is accepted
+/// and the intent's words, and the intent is in progress.
+#[test]
+fn a_yes() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let outcome = place.run(&["intent", "yes", &format!("{CHECKOUT}@{v}"), "--key", &ada]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(status_of(&place, CHECKOUT, &v), "accepted");
+    assert_eq!(words_of(&place, CHECKOUT), Some(v.clone()));
+    assert_eq!(state_of(&place, CHECKOUT), "in_progress");
+    let row = version_row(&place, CHECKOUT, &v);
+    assert_eq!(row[9], "yes");
+    assert_eq!(row[10], "ada");
+}
+
+/// ada's drop of an agent's first version that waits: the version is
+/// rejected, and the intent dropped.
+#[test]
+fn a_drop_of_a_proposed_intent() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let answer = place.json(&["intent", "drop", &format!("{CHECKOUT}@{v}"), "--key", &ada]);
+    assert_eq!(answer["status"], "rejected");
+    assert_eq!(answer["state"], "dropped");
+    assert_eq!(status_of(&place, CHECKOUT, &v), "rejected");
+    assert_eq!(state_of(&place, CHECKOUT), "dropped");
+}
+
+/// ada's drop of an agent's new words of an intent in progress: the
+/// version is rejected, and the intent stays in progress with its words.
+#[test]
+fn a_drop_of_new_words() {
+    let place = Place::new();
+    let ada = place.made();
+    let v1 = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let v2 = version(&agent_proposes(
+        &place,
+        ORDERS,
+        "Each order ships the same day.",
+        Some(&v1),
+    ));
+    place.json(&["intent", "drop", ORDERS, "--key", &ada]);
+    assert_eq!(status_of(&place, ORDERS, &v2), "rejected");
+    assert_eq!(state_of(&place, ORDERS), "in_progress");
+    assert_eq!(words_of(&place, ORDERS), Some(v1));
+}
+
+/// A yes to a version that is accepted, which ada did not answer, is
+/// refused, naming its status.
+#[test]
+fn an_answer_to_a_version_that_does_not_wait() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    place.refused(
+        &["intent", "yes", &format!("{ORDERS}@{v}"), "--key", &ada],
+        "is accepted and waits on no answer",
+    );
+}
+
+// An act on an intent repeated adds nothing
+
+/// ada's mark done run again appends nothing, and gives the intent as
+/// done.
+#[test]
+fn a_mark_done_repeated() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let first = place.json(&["intent", "done", ORDERS, "--key", &ada]);
+    let again = place.json(&["intent", "done", &format!("{ORDERS}@{v}"), "--key", &ada]);
+    assert_eq!(again["state"], "done");
+    assert_eq!(again["entry"], first["entry"]);
+    assert_eq!(
+        place
+            .acts()
+            .iter()
+            .filter(|act| *act == "intent_marked_done")
+            .count(),
+        1
+    );
+}
+
+// A person's act signs with the key of the settings
+
+/// With Boom's settings naming ada's key, `boom intent yes` with no
+/// `--key` signs with it, one time, and the answer names ada.
+#[test]
+fn a_yes_to_an_intent_with_no_key() {
+    let place = Place::new();
+    let ada = place.made();
+    place.settings_key(&ada);
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let before = place.keys.signatures();
+    let outcome = place.run(&["intent", "yes", &format!("{CHECKOUT}@{v}")]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(place.keys.signatures(), before + 1);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "intent_answered");
+    assert_eq!(logged["actor"], serde_json::json!({ "person": "ada" }));
+    assert_eq!(logged["counted"], true);
+}
+
+/// With Boom's settings naming ada's key, `boom intent propose` with
+/// neither `--key` nor `--provenance` is refused, and no key signs: it
+/// takes only `--key`.
+#[test]
+fn an_intent_proposed_with_no_key() {
+    let place = Place::new();
+    let ada = place.made();
+    place.settings_key(&ada);
+    let before = place.keys.signatures();
+    place.refused(
+        &["intent", "propose", CHECKOUT, CHECKOUT_SUBJECT],
+        "an agent's proposal names its provenance",
+    );
+    assert_eq!(place.keys.signatures(), before);
+}
