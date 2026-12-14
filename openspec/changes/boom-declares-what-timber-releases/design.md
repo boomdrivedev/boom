@@ -266,9 +266,10 @@ specs ask a moon task to prove each scenario.
 ### 7. The claim
 
 Decisions 1 to 5 are proposed to Boom as one decision that binds boom,
-`boom-is-one-timber-component-over-what-a-host-takes-at-its-tag`, with
-this design as its origin. It names its departure from
-`a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision@23a03a87a903`.
+`boom-is-one-timber-component-over-what-a-host-takes-at-its-tag@b7a6b8e49366`,
+with this design as its origin. It waits for the person's accept. It
+names `a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision@23a03a87a903`
+as the claim that it changes, and says Before and Now.
 
 ## Risks / Trade-offs
 
