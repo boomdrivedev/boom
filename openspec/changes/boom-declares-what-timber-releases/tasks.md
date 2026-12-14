@@ -65,7 +65,7 @@ rests on, by the names design.md gives.
   decision 6). True when `devenv shell -- treefmt --ci cliff.toml`
   passes and `git grep -nF '.config/timber.toml' -- cliff.toml` prints a
   line.
-- [ ] 2.2 The README's Install section says, in its first paragraph,
+- [x] 2.2 The README's Install section says, in its first paragraph,
   that a landing makes a version of boom where it changes what boom's
   flake builds, or the plugin or the marketplace that a host takes at
   the tag, as `.config/timber.toml` declares. Its table of the

@@ -735,8 +735,11 @@ and 3 when it cannot run, and on 2 and 3 it writes nothing.
 
 A version of boom is the name that git-cliff gives a landing of main in
 timber's publish, which tags the commit that main landed as `v<x.y.z>`.
-No file of the tree carries a version: `boom --version` names the
-revision that boom was built from and the build that made it.
+A landing makes a version where it changes what boom's flake builds, or
+the plugin or the marketplace that a host takes at the tag, as
+`.config/timber.toml` declares. No file of the tree carries a version:
+`boom --version` names the revision that boom was built from and the
+build that made it.
 
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's
@@ -809,6 +812,7 @@ tag.
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
+| `.config/timber.toml` | timber's policy for boom: one component of no output, its paths, its prefix `v` and its bump, which `nix:test` holds |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
 | `LICENSE-MIT`, `LICENSE-APACHE` | boom's two licenses, of which each user takes one |
