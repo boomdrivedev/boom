@@ -36,7 +36,7 @@ task names it. No example, test or page names a client.
 
 ## 4. boom mcp
 
-- [ ] 4.1 `crates/boom/src/mcp.rs` serves `intent_propose`, `intents` and `intent_show`, the last two read-only; `propose` takes `intents`; `ABSENT` names `intent yes`, `intent drop`, `intent split`, `intent done`, `intent reopen`, `intent cancel` and `intent acts`, each with the words of design decision 13. In `crates/boom/src/tests/mcp.rs`, `the_tools_listed`, `a_tools_arguments_are_its_commands` and the test of "Each command served or absent" read the new tools, and `an_intent_proposed_through_its_tool`, `a_claim_proposed_from_an_intent_through_its_tool`, `a_yes_asked_of_the_server` and `the_intent_acts_asked_of_the_server` prove the agent-tools scenarios. `devenv shell -- moon run boom:test-files -- tests::mcp::` passes
+- [x] 4.1 `crates/boom/src/mcp.rs` serves `intent_propose`, `intents` and `intent_show`, the last two read-only; `propose` takes `intents`; `ABSENT` names `intent yes`, `intent drop`, `intent split`, `intent done`, `intent reopen`, `intent cancel` and `intent acts`, each with the words of design decision 13. In `crates/boom/src/tests/mcp.rs`, `the_tools_listed`, `a_tools_arguments_are_its_commands` and the test of "Each command served or absent" read the new tools, and `an_intent_proposed_through_its_tool`, `a_claim_proposed_from_an_intent_through_its_tool`, `a_yes_asked_of_the_server` and `the_intent_acts_asked_of_the_server` prove the agent-tools scenarios. `devenv shell -- moon run boom:test-files -- tests::mcp::` passes
 
 ## 5. The examples
 
