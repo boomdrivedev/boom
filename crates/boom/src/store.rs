@@ -143,8 +143,9 @@ impl Default for Wait {
 }
 
 /// Where a drive's store is: the folder of boom's stores, which
-/// `--store` names, and the drive; with the accounts folder whose
-/// `host.toml` names the drives that sync, and what starts `boom host`.
+/// `--store` names, and the drive; with the accounts folder, whose
+/// accounts' `host.toml` files name the drives that sync, and what starts
+/// `boom host`.
 #[derive(Debug, Clone)]
 pub struct Location {
     /// The folder of boom's stores, which holds `stores/`.
@@ -181,8 +182,11 @@ impl Location {
         }
     }
 
-    /// Whether a `host.toml` of the accounts names the drive, whose store
-    /// syncs with its object (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    /// Whether an account's `host.toml` names the drive, whose store
+    /// syncs with its object (a-store-syncs-with-its-object-while-host-toml-names-its-drive);
+    /// a drive that no account holds is not attached, and a write to it
+    /// starts no `boom host`
+    /// (a-host-with-no-account-keeps-each-of-its-drives-on-the-host).
     pub fn attached(&self) -> bool {
         self.accounts.as_ref().is_some_and(|folder| {
             crate::host::Accounts::at(folder)
@@ -676,8 +680,9 @@ fn kept(location: &Location) -> Option<Access> {
 /// The store at `location`: the one this thread holds alone already, else
 /// the one that `boom host` leads where it answers, else the store
 /// opened alone, or for a read, read through the command that holds it
-/// alone. For a write to a drive that a `host.toml` names, where no
-/// `boom host` answers, it starts one. Nothing else starts `boom host`.
+/// alone. For a write to a drive that an account's `host.toml` names,
+/// where no `boom host` answers, it starts one. Nothing else starts
+/// `boom host`.
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(kept) = kept(location) {
         return Ok(kept);
@@ -851,7 +856,7 @@ impl Store {
 
     /// Opens the drive's store at `location` to write it, making nothing:
     /// [`Store::open`], which starts `boom host` where no `boom host`
-    /// answers and a `host.toml` names the drive.
+    /// answers and an account's `host.toml` names the drive.
     pub fn open_to_write(location: &Location) -> Result<Store, Failure> {
         if !location.made() {
             return Err(location.none());

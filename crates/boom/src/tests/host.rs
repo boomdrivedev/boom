@@ -82,8 +82,9 @@ fn a_second_boom_host_exits_3() {
     assert!(host::lock(&place.store).is_ok());
 }
 
-/// boom host leads the store of a drive that `host.toml` names, with the
-/// cloud as its backend, and the store of the drive `local`, with none.
+/// boom host leads the store of a drive that an account's `host.toml`
+/// names, with the cloud as its backend, and the stores of a drive that
+/// no account holds and of the drive `local`, with none.
 #[test]
 fn boom_host_leads_booms_stores() {
     kit::run(Setup::default(), |kit| async move {
@@ -105,9 +106,12 @@ fn boom_host_leads_booms_stores() {
                 host: "hst-21fe31dfa154a261626bf854046fd227".into(),
             })
         );
+        host.store("d-2").await.unwrap();
+        assert_eq!(host.backend("d-2"), Some(Backend::None));
         host.store("local").await.unwrap();
         assert_eq!(host.backend("local"), Some(Backend::None));
         assert!(folder.join("stores/boom_d-1").is_dir());
+        assert!(folder.join("stores/boom_d-2").is_dir());
         assert!(folder.join("stores/boom_local").is_dir());
         host.shut().await;
     });
