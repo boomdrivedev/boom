@@ -8,9 +8,10 @@
 //! No one test file uses all of it.
 #![allow(dead_code)]
 
-use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use base64::Engine as _;
 use boom::sign::{Key, Keys, SignError, Signer};
@@ -252,14 +253,31 @@ impl SoftKey {
 
 /// Keys made in software, each at a path in a test's folder with its
 /// public half beside it, `<path>.pub`, counting the signatures they
-/// make.
-#[derive(Clone)]
+/// make. A page signs on threads of its own, so the keys are shared
+/// between threads; a clone holds what they hold then.
 pub struct SoftKeys {
     dir: PathBuf,
-    keys: RefCell<HashMap<PathBuf, SoftKey>>,
-    signatures: Cell<usize>,
-    told: RefCell<String>,
-    asked: RefCell<Vec<Key>>,
+    keys: Mutex<HashMap<PathBuf, SoftKey>>,
+    signatures: AtomicUsize,
+    told: Mutex<String>,
+    asked: Mutex<Vec<Key>>,
+}
+
+impl Clone for SoftKeys {
+    fn clone(&self) -> Self {
+        SoftKeys {
+            dir: self.dir.clone(),
+            keys: Mutex::new(locked(&self.keys).clone()),
+            signatures: AtomicUsize::new(self.signatures()),
+            told: Mutex::new(self.told()),
+            asked: Mutex::new(self.asked()),
+        }
+    }
+}
+
+/// What `mutex` holds, where a thread that held it panicked too.
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl SoftKeys {
@@ -267,30 +285,30 @@ impl SoftKeys {
     pub fn new(dir: &Path) -> Self {
         SoftKeys {
             dir: dir.to_owned(),
-            keys: RefCell::new(HashMap::new()),
-            signatures: Cell::new(0),
-            told: RefCell::new(String::new()),
-            asked: RefCell::new(Vec::new()),
+            keys: Mutex::new(HashMap::new()),
+            signatures: AtomicUsize::new(0),
+            told: Mutex::new(String::new()),
+            asked: Mutex::new(Vec::new()),
         }
     }
 
     /// Each key a command asked for a signer, in order.
     pub fn asked(&self) -> Vec<Key> {
-        self.asked.borrow().clone()
+        locked(&self.asked).clone()
     }
 
     /// What a signer told the person before its key signed, each time.
     pub fn told(&self) -> String {
-        self.told.borrow().clone()
+        locked(&self.told).clone()
     }
 
     /// How many signatures the keys have made.
     pub fn signatures(&self) -> usize {
-        self.signatures.get()
+        self.signatures.load(Ordering::SeqCst)
     }
 
     fn counted(&self) {
-        self.signatures.set(self.signatures.get() + 1);
+        self.signatures.fetch_add(1, Ordering::SeqCst);
     }
 
     fn make(&self, name: &str, seed: u8, made: Made) -> PathBuf {
@@ -303,7 +321,7 @@ impl SoftKeys {
         key.public_key()
             .write_openssh_file(&boom::sign::public_key_path(&path))
             .unwrap();
-        self.keys.borrow_mut().insert(path.clone(), key);
+        locked(&self.keys).insert(path.clone(), key);
         path
     }
 
@@ -330,12 +348,12 @@ impl SoftKeys {
     /// Sets the flags the key at `key` signs with: a security key's, or a
     /// passkey's.
     pub fn set_flags(&self, key: &Path, flags: u8) {
-        self.keys.borrow_mut().get_mut(key).unwrap().flags = flags;
+        locked(&self.keys).get_mut(key).unwrap().flags = flags;
     }
 
     /// The public key of the key at `key`.
     pub fn public_key(&self, key: &Path) -> PublicKey {
-        self.keys.borrow()[key].public_key()
+        locked(&self.keys)[key].public_key()
     }
 
     /// The public key file beside `key`.
@@ -346,7 +364,7 @@ impl SoftKeys {
     /// Signs `message` with the key at `key` in `namespace`.
     pub fn sign_with(&self, key: &Path, namespace: &str, message: &[u8]) -> String {
         self.counted();
-        self.keys.borrow()[key].sign(namespace, message)
+        locked(&self.keys)[key].sign(namespace, message)
     }
 
     /// The signature of `message` that the passkey at `key` makes with
@@ -358,7 +376,7 @@ impl SoftKeys {
         message: &[u8],
     ) -> String {
         self.counted();
-        let soft = &self.keys.borrow()[key];
+        let soft = &locked(&self.keys)[key];
         assert!(
             soft.made == Made::Passkey,
             "{} is not a passkey",
@@ -385,14 +403,14 @@ impl Signer for SoftSigner<'_> {
     }
 
     fn tell(&self, words: &str) {
-        self.keys.told.borrow_mut().push_str(words);
+        locked(&self.keys.told).push_str(words);
     }
 }
 
 impl Keys for SoftKeys {
     fn signer(&self, key: &Key) -> Result<Box<dyn Signer + '_>, Failure> {
-        self.asked.borrow_mut().push(key.clone());
-        let soft = self.keys.borrow().get(&key.path).cloned().ok_or_else(|| {
+        locked(&self.asked).push(key.clone());
+        let soft = locked(&self.keys).get(&key.path).cloned().ok_or_else(|| {
             Failure::refused(format!(
                 "the public key {}.pub cannot be read",
                 key.path.display()

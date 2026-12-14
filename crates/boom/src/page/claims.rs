@@ -349,6 +349,7 @@ pub fn view_page(
         script: false,
         unsent: context.unsent,
         back: &context.back,
+        again: context.again(),
     };
     Ok(Ok(shell(&page, &main)))
 }
@@ -837,7 +838,7 @@ pub fn claim_page(
     let notes_on = |n: u64| -> String {
         let mut html = String::new();
         if let Some(person) = note_writer(context) {
-            html.push_str(&note_form(&action, n, person));
+            html.push_str(&note_form(&action, n, person, context));
         }
         let notes = page
             .paragraphs
@@ -977,6 +978,7 @@ pub fn claim_page(
         script: false,
         unsent: context.unsent,
         back: &context.back,
+        again: context.again(),
     };
     Ok(shell(&page, &main))
 }

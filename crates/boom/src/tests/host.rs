@@ -1358,6 +1358,62 @@ fn an_accept_commits_where_boom_host_ends_idle_while_the_key_signs() {
     assert_eq!(place.status("money-has-currency", &version), "accepted");
 }
 
+/// `boom accept` holds the store alone, with no `boom host`, and lets it
+/// go while the person's key signs: another command writes meanwhile,
+/// from another thread as from another process, and the accept commits
+/// after it at the base that it then reads.
+#[test]
+fn an_accept_lets_go_of_the_store_that_it_holds_alone_while_the_key_signs() {
+    let mut place = Place::new();
+    place.env.store_wait = super::support::SHORT_WAIT;
+    let place = place;
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let written = std::cell::RefCell::new(None);
+    let touch = || {
+        let other = std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    place.run(&[
+                        "propose",
+                        "invariant",
+                        "names-no-plan",
+                        "A claim names no plan.",
+                        "--provenance",
+                        "run-2",
+                    ])
+                })
+                .join()
+                .unwrap()
+        });
+        *written.borrow_mut() = Some(other);
+    };
+    let keys = SlowKeys {
+        keys: &place.keys,
+        touch: &touch,
+    };
+    let target = format!("money-has-currency@{version}");
+    let outcome = place.run_with(&keys, &["accept", &target, "--key", &ada]);
+    let other = written.borrow_mut().take().expect("the key signed nothing");
+    assert_eq!(other.code, 0, "{other:?}");
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let acts: Vec<_> = place
+        .log()
+        .iter()
+        .rev()
+        .take(2)
+        .map(|entry| (entry["act"].clone(), entry["counted"].clone()))
+        .collect();
+    assert_eq!(
+        acts,
+        [
+            (serde_json::json!("accepted"), serde_json::json!(true)),
+            (serde_json::json!("proposed"), serde_json::json!(true)),
+        ]
+    );
+    assert_eq!(place.status("money-has-currency", &version), "accepted");
+}
+
 /// Each other act that a person's key signs commits where boom host ends
 /// while the key signs: a reject, and a note.
 #[test]
