@@ -21,7 +21,7 @@ use serde_json::Value;
 use weir_resident::check::Spoken;
 
 use crate::db::{self, Query};
-use crate::events::{v1, v2};
+use crate::events::{v1, v2, v5, v6};
 use crate::Failure;
 
 /// The event that a materializer is given, as the log holds it.
@@ -99,6 +99,12 @@ raw_event!(Sent, v1::Sent);
 raw_event!(Approved, v1::Approved);
 raw_event!(Recorded, v1::Recorded);
 raw_event!(Appended, v1::Appended);
+raw_event!(V5Proposed, v5::Proposed);
+raw_event!(IntentProposed, v6::IntentProposed);
+raw_event!(IntentAnswered, v6::IntentAnswered);
+raw_event!(IntentMarkedDone, v6::IntentMarkedDone);
+raw_event!(IntentReopened, v6::IntentReopened);
+raw_event!(IntentCanceled, v6::IntentCanceled);
 
 /// The event `name` with the arguments `args` as they are, for another
 /// program's commit of an event that boom would not write, as a test
@@ -122,6 +128,12 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         "v1.Approved" => Approved(args).into(),
         "v1.Recorded" => Recorded(args).into(),
         "v1.Appended" => Appended(args).into(),
+        "v5.Proposed" => V5Proposed(args).into(),
+        "v6.IntentProposed" => IntentProposed(args).into(),
+        "v6.IntentAnswered" => IntentAnswered(args).into(),
+        "v6.IntentMarkedDone" => IntentMarkedDone(args).into(),
+        "v6.IntentReopened" => IntentReopened(args).into(),
+        "v6.IntentCanceled" => IntentCanceled(args).into(),
         _ => return None,
     })
 }
@@ -177,6 +189,12 @@ pub fn schema() -> Arc<Schema> {
         .materialize::<Approved, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Recorded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Appended, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentReopened, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentCanceled, _>(|raw, context| materialize_in(raw.0, context))
         .build()
 }
 
