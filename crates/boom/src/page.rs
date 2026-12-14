@@ -690,6 +690,7 @@ details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;bor
 .asking{background:var(--note);border-color:var(--note-edge)}
 .asking.ended{border-color:#b4452c}
 .asking textarea{width:100%;min-height:3rem;margin:.3rem 0}
+.asking code{overflow-wrap:anywhere}
 .late{color:#b4452c}
 ul.list{list-style:none;padding:0}
 ul.list li{padding:.6rem 0;border-bottom:1px solid var(--line)}
