@@ -289,7 +289,7 @@ While a command holds a drive's store alone, it SHALL answer on `reads.sock` in 
 
 ### Requirement: A command holds no connection to boom host while a person's key signs
 
-Before a person's key signs an act, a command SHALL close its connection to `boom host`, or to the command that holds the store alone. Once the key has signed, the command SHALL open the store again as a write opens it, and commit the act at the base that it then reads. A command that holds the store alone SHALL hold it while the key signs.
+Before a person's key signs an act, a command SHALL close its connection to `boom host`, or to the command that holds the store alone, and SHALL let go of a store that it holds alone where no other opening of its thread shares it. Once the key has signed, the command SHALL open the store again as a write opens it, and commit the act at the base that it then reads.
 
 #### Scenario: A command of another version ends boom host while the key signs
 
@@ -305,3 +305,8 @@ Before a person's key signs an act, a command SHALL close its connection to `boo
 
 - **WHEN** `boom note` or `boom reject` reads through `boom host`, and `boom host` ends while the person's key signs
 - **THEN** the act exits 0, and its entry counts
+
+#### Scenario: A command that holds the store alone lets it go while the key signs
+
+- **WHEN** `boom accept` holds the store alone, with no `boom host`, and another command proposes a claim while the person's key signs
+- **THEN** the proposal exits 0 and its entry counts, and the accept exits 0 and its entry counts after it
