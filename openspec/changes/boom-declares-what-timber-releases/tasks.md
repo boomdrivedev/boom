@@ -7,7 +7,7 @@ rests on, by the names design.md gives.
 
 ## 1. timber's policy for boom and its case
 
-- [ ] 1.1 `.config/timber.toml` declares what design decisions 1 to 4
+- [x] 1.1 `.config/timber.toml` declares what design decisions 1 to 4
   give: one `[[component]]`, `name = "boom"`, `outputs = []`, the ten
   paths of decision 2 in that order and `prefix = "v"`, with no
   `projections`, no `[build.outputs]` and no top-level `outputs`; and
