@@ -281,6 +281,12 @@ enum Command {
         /// it.
         #[arg(long, value_name = "CLAIM")]
         cause: Option<String>,
+        /// An intent version that the version came from, `<name>` or
+        /// `<name>@<version>` of an intent of the store; any number of
+        /// times. A name stores the intent's words, or its newest version
+        /// where none of its versions is accepted.
+        #[arg(long = "intent", value_name = "INTENT")]
+        intents: Vec<String>,
     },
     /// Write a person's note on one paragraph of a version of any claim,
     /// its statement as paragraph 0: an entry of the person's, signed by
@@ -547,6 +553,12 @@ enum Command {
         /// of an accepted claim answers each open note of that claim.
         #[arg(long = "answers", value_name = "NOTE=WORDS")]
         answers: Vec<String>,
+        /// An intent version that the version came from, `<name>` or
+        /// `<name>@<version>` of an intent of the store; any number of
+        /// times. A name stores the intent's words, or its newest version
+        /// where none of its versions is accepted.
+        #[arg(long = "intent", value_name = "INTENT")]
+        intents: Vec<String>,
         /// The agent's session or run.
         #[arg(long, value_name = "TEXT", conflicts_with = "key")]
         provenance: Option<String>,
@@ -1716,6 +1728,7 @@ fn execute(
             view,
             narratives,
             cause,
+            intents,
         } => propose(
             &path?,
             Proposed {
@@ -1738,6 +1751,7 @@ fn execute(
                 view,
                 narratives,
                 cause,
+                intents,
                 supersedes: None,
                 kept_body: None,
             },
@@ -1753,6 +1767,7 @@ fn execute(
             body,
             reason,
             answers,
+            intents,
             provenance,
             key,
         } => supersede(
@@ -1765,6 +1780,7 @@ fn execute(
                 body,
                 reason,
                 answers,
+                intents,
                 provenance,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
@@ -3062,6 +3078,9 @@ struct Proposed {
     view: Option<String>,
     narratives: Vec<String>,
     cause: Option<String>,
+    /// The intents it came from, each `<name>` or `<name>@<version>`, as
+    /// given.
+    intents: Vec<String>,
     /// The accepted version it supersedes, which `boom supersede` names.
     supersedes: Option<crate::claim::Supersession>,
     /// The fingerprint of a body that the store keeps, which the version
@@ -3131,6 +3150,40 @@ fn resolve_edges(state: &State, flag: &str, given: &[String]) -> Result<Vec<Stri
         .map(|edge| resolve_edge(state, flag, edge))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(crate::claim::once(&resolved))
+}
+
+/// The intent versions that `--intent` names, as an entry stores them,
+/// `<name>@<version>`, each one time in the order first given: for a name,
+/// the intent's words, or its newest version where none of its versions
+/// is accepted (everything-done-for-an-intent-names-it-by-version).
+fn resolve_intents(state: &State, given: &[String]) -> Result<Vec<String>, Failure> {
+    let mut resolved: Vec<String> = Vec::with_capacity(given.len());
+    for one in given {
+        let stored = if one.contains('@') {
+            one.clone()
+        } else {
+            let intent = state
+                .intents
+                .get(one)
+                .ok_or_else(|| Failure::refused(format!("no intent holds the name {one}")))?;
+            let version = intent
+                .words
+                .clone()
+                .or_else(|| intent.head().map(|held| held.intent.version.clone()))
+                .or_else(|| {
+                    intent
+                        .versions
+                        .last()
+                        .map(|held| held.intent.version.clone())
+                })
+                .unwrap_or_default();
+            format!("{one}@{version}")
+        };
+        if !resolved.contains(&stored) {
+            resolved.push(stored);
+        }
+    }
+    Ok(resolved)
 }
 
 /// The origins `--origin` names, each one time, in the order given,
@@ -3500,8 +3553,15 @@ fn propose(
             )
             .map(str::to_owned),
     );
-    // The judge reads each outline for the one book of a store.
+    // The judge reads each outline for the one book of a store, and each
+    // intent that the version names.
     scope.outlines = proposed.kind == Kind::Outline;
+    scope.intents.extend(proposed.intents.iter().map(|given| {
+        given
+            .split_once('@')
+            .map_or(given.as_str(), |(name, _)| name)
+            .to_owned()
+    }));
     scope
         .notes
         .extend(answers.iter().map(|answer| answer.note.clone()));
@@ -3560,20 +3620,22 @@ fn propose(
         proposal
     };
     // The edges are part of its content, so a person signs them.
-    let version_of = |attach: Option<&Attach>, edges: [Vec<String>; 4], cause: Option<String>| {
+    let version_of = |attach: Option<&Attach>, edges: [Vec<String>; 5], cause: Option<String>| {
         let mut proposal = version_without_edges(attach);
-        let [source, changes, includes, narratives] = edges;
+        let [source, changes, includes, narratives, intents] = edges;
         if source.is_empty()
             && changes.is_empty()
             && origin.is_empty()
             && includes.is_empty()
             && answers.is_empty()
             && narratives.is_empty()
+            && intents.is_empty()
             && cause.is_none()
             && proposed.supersedes.is_none()
         {
             return proposal;
         }
+        proposal.intents = intents;
         proposal.cause = cause;
         proposal.supersedes.clone_from(&proposed.supersedes);
         proposal.source = source;
@@ -3615,9 +3677,10 @@ fn propose(
             .as_deref()
             .map(|given| resolve_edge(state, "cause", given))
             .transpose()?;
+        let intents = resolve_intents(state, &proposed.intents)?;
         let proposal = version_of(
             attach.as_ref(),
-            [source, changes, includes, narratives],
+            [source, changes, includes, narratives, intents],
             cause,
         );
         made = Some(proposal.clone());
@@ -3687,6 +3750,9 @@ fn propose(
     if let Some(cause) = &proposal.cause {
         words.push_str(&format!("cause: {cause}\n"));
     }
+    for intent in &proposal.intents {
+        words.push_str(&format!("intent: {intent}\n"));
+    }
     if let Some(supersession) = &proposal.supersedes {
         words.push_str(&format!("supersedes: {}\n", supersession.claim));
         if let Some(reason) = &supersession.reason {
@@ -3717,6 +3783,7 @@ fn propose(
             "view": proposal.view,
             "narratives": proposal.narratives,
             "cause": proposal.cause,
+            "intents": proposal.intents,
             "accept": accept,
             "plan_words": plan_words,
         }),
@@ -3904,6 +3971,7 @@ struct Superseding {
     body: Option<PathBuf>,
     reason: Option<String>,
     answers: Vec<String>,
+    intents: Vec<String>,
     provenance: Option<String>,
 }
 
@@ -3991,6 +4059,7 @@ fn supersede(
         view: None,
         narratives: Vec::new(),
         cause: None,
+        intents: given.intents.clone(),
         supersedes: Some(supersedes),
         kept_body: None,
     };
@@ -5386,7 +5455,15 @@ fn show(
         // The paragraphs of a version of any claim, its statement as
         // paragraph 0, its answers and the notes on it
         // (a-note-is-on-a-paragraph-of-any-claims-version).
-        let state = store::load_state_for(conn, &Scope::names([name]))?;
+        let mut scope = Scope::names([name]);
+        scope.intents.extend(
+            view.intents
+                .iter()
+                .map(|stored| stored.split_once('@').map_or(stored.as_str(), |(name, _)| name).to_owned()),
+        );
+        let state = store::load_state_for(conn, &scope)?;
+        let (intents, intent_words) = intents_shown(&state, &view.intents);
+        object.insert("intents".into(), intents);
         let numbered =
             crate::narrative::numbered(&view.statement, body.as_deref().unwrap_or_default());
         object.insert(
@@ -5485,6 +5562,7 @@ fn show(
         }
         words.push_str(&view_words);
         words.push_str(&edge_words);
+        words.push_str(&intent_words);
         words.push_str(&narrative_words);
         if let Some(body) = &body {
             words.push('\n');
@@ -5498,6 +5576,34 @@ fn show(
             words,
         })
     })
+}
+
+/// The intent versions that a version names, as `boom show
+/// <name>@<version>` gives them, in their order: each with its subject and
+/// the intent's state now.
+fn intents_shown(state: &State, intents: &[String]) -> (Value, String) {
+    let mut shown = Vec::with_capacity(intents.len());
+    let mut words = String::new();
+    for stored in intents {
+        let (name, version) = stored.split_once('@').unwrap_or((stored, ""));
+        let intent = state.intents.get(name);
+        let subject = intent
+            .and_then(|intent| intent.version(version))
+            .map(|held| held.intent.subject.clone());
+        let intent_state = intent.map(|intent| intent.state);
+        shown.push(json!({
+            "intent": name,
+            "version": version,
+            "subject": subject,
+            "state": intent_state.map(crate::intent::IntentState::as_str),
+        }));
+        words.push_str(&format!(
+            "intent: {name}@{version}, {}: {}\n",
+            intent_state.map_or("held by no intent", crate::intent::IntentState::words),
+            subject.as_deref().unwrap_or_default()
+        ));
+    }
+    (Value::Array(shown), words)
 }
 
 /// The edges of a version as `boom show <name>@<version>` gives them, in

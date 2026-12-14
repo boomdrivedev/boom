@@ -2228,3 +2228,39 @@ fn a_relationship_of_version_5() {
         "{reason}"
     );
 }
+
+/// An agent's proposal of an invariant with `--intent` commits one event,
+/// `v5.Proposed`, whose entry counts.
+#[test]
+fn a_version_that_names_its_intents() {
+    let place = super::support::Place::new();
+    let ada = place.made();
+    let intent = place.json(&[
+        "intent",
+        "propose",
+        "orders-ship-in-a-day",
+        "Each order ships within a day.",
+        "--key",
+        &ada,
+    ]);
+    let before = events_of(&place).len();
+    place.json(&[
+        "propose",
+        "invariant",
+        "each-order-ships-in-a-day",
+        "Each order ships within a day of its payment.",
+        "--intent",
+        &format!(
+            "orders-ship-in-a-day@{}",
+            intent["version"].as_str().unwrap()
+        ),
+        "--provenance",
+        "run-1",
+    ]);
+    let events = events_of(&place);
+    assert_eq!(events.len(), before + 1);
+    assert_eq!(events.last().unwrap().1, "v5.Proposed");
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
+}

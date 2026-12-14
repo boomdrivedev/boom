@@ -1008,3 +1008,55 @@ fn an_intents_events() {
         assert_eq!(entry["counted"], true, "{entry}");
     }
 }
+
+// The intents are tables
+
+/// An agent's proposal of `checkout-in-under-a-minute` and ada's yes:
+/// `intents` holds it in progress with its words, and `intent_versions`
+/// its version accepted, by ada's yes in its entry.
+#[test]
+fn an_intent_answered_in_the_tables() {
+    let place = Place::new();
+    let ada = place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let yes = place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    let row = intent_row(&place, CHECKOUT).unwrap();
+    assert_eq!(row[1], "in_progress");
+    assert_eq!(row[2], v.as_str());
+    let held = version_row(&place, CHECKOUT, &v);
+    assert_eq!(held[8], "accepted");
+    assert_eq!(held[9], "yes");
+    assert_eq!(held[10], "ada");
+    assert_eq!(held[11], yes["entry"]);
+}
+
+/// An invariant proposed with two `--intent`: `claim_intents` holds two
+/// rows for its version, at positions 0 and 1, in the order given.
+#[test]
+fn a_claim_that_names_two_intents_in_the_tables() {
+    let place = Place::new();
+    let ada = place.made();
+    let v1 = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
+    let v2 = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let claim = place.json(&[
+        "propose",
+        "invariant",
+        "each-order-ships-in-a-day",
+        "Each order ships within a day of its payment.",
+        "--intent",
+        &format!("{ORDERS}@{v1}"),
+        "--intent",
+        &format!("{CHECKOUT}@{v2}"),
+        "--provenance",
+        "run-1",
+    ]);
+    let rows = rows(&place, "claim_intents");
+    let version = claim["version"].as_str().unwrap();
+    assert_eq!(
+        rows,
+        [
+            serde_json::json!(["each-order-ships-in-a-day", "", version, 0, ORDERS, v1]),
+            serde_json::json!(["each-order-ships-in-a-day", "", version, 1, CHECKOUT, v2]),
+        ]
+    );
+}
