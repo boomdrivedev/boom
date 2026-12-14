@@ -124,9 +124,16 @@ drive that a `host.toml` names starts it. A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
 write waits for the store. A command closes its connection to boom host
-before a person's key signs and opens the store again once it has
-signed, so boom host may end while the person touches the key
+and lets go of a store that it holds alone before a person's key signs,
+and opens the store again once it has signed, so boom host may end and
+other commands write while the person touches the key
 (`a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs`).
+`boom page` signs each act on a thread of its own and answers while the
+key waits: the place of the act says "Touch your security key", and
+after 120 seconds the page lets the signature go, writes no act and
+offers to try again
+(`the-page-asks-for-the-touch-where-the-act-was-made`,
+`the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes`).
 boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same

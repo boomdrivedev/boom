@@ -322,9 +322,10 @@ claims that hold.
   and refuses each other ask. A read that finds the store held reads
   through it, and a write waits up to 30 seconds for the store. A
   command closes its connection to `boom host`, or to the command that
-  holds the store, before a person's key signs, and opens the store
-  again once the key has signed, so `boom host` may end while the
-  person touches the key and the act still commits. A
+  holds the store, and lets go of a store that it holds alone, before a
+  person's key signs, and opens the store again once the key has
+  signed, so `boom host` may end and other commands write while the
+  person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
   events sync. A read starts none. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
@@ -577,6 +578,13 @@ claims that hold.
   it gives the command of each. The page of a proposed narrative that
   heads a batch gives the same acts. Rule set 4 lets a reject say
   `send_back` or `drop`.
+- **The page asks for the touch.** `boom page` signs each act on a
+  thread of its own, one at a time, and answers while the key waits.
+  The paragraph or the batch where the act was made says "Touch your
+  security key to sign the note." and names the key of Boom's settings.
+  Once the key has waited 120 seconds, the page lets the signature go,
+  writes no act, and says that the signature timed out, with Try again.
+  A touch after that writes nothing.
 - **boom wait returns when the round ends.** `boom wait
   <name>@<version>` reads the log until the person's round on that
   version, or on the newest draft of its line, ends. `boom wait --origin
