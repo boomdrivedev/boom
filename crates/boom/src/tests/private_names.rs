@@ -1310,3 +1310,70 @@ fn an_import_of_a_record_that_names_a_client() {
     }
     assert!(!place.acts().contains(&"proposed".to_owned()));
 }
+
+// Boom refuses an intent's version that holds a name of the list
+
+/// On a store that speaks versions 1, 2, 5 and 6, an agent's intent whose
+/// subject holds `Example Client` is refused, naming the subject and never
+/// the name, and appends nothing.
+#[test]
+fn an_intent_whose_subject_names_a_client() {
+    let place = Place::new();
+    listed_client(&place);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6]);
+    let outcome = place.refused(
+        &[
+            "intent",
+            "propose",
+            "checkout-in-under-a-minute",
+            "Example Client completes checkout in under a minute.",
+            "--provenance",
+            "run-1",
+        ],
+        "the subject holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["the subject"]));
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+}
+
+/// On a store that speaks versions 1, 2, 5 and 6, ada's split of a
+/// proposed intent into `card-checkout`, whose subject holds `Example
+/// Client`, is refused, naming the subject of `card-checkout` and never
+/// the name, and no key signs.
+#[test]
+fn a_split_into_an_intent_whose_subject_names_a_client() {
+    let place = Place::new();
+    let ada = listed_client(&place);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6]);
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        "checkout-in-under-a-minute",
+        "Users complete checkout in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    let version = proposed["version"].as_str().unwrap();
+    let signed = place.keys.signatures();
+    let outcome = place.refused(
+        &[
+            "intent",
+            "split",
+            &format!("checkout-in-under-a-minute@{version}"),
+            "--into",
+            "card-checkout=Example Client pays by card in under a minute.",
+            "--into",
+            "wallet-checkout=A wallet payment completes checkout in under a minute.",
+            "--key",
+            &ada,
+        ],
+        "the subject of card-checkout holds a name from the drive's private list",
+    );
+    assert_eq!(
+        outcome.stderr,
+        refused_words(&["the subject of card-checkout"])
+    );
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+    assert_eq!(place.keys.signatures(), signed, "the key signed");
+    assert_eq!(place.keys.told(), "", "the key was asked to sign");
+}
