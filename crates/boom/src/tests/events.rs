@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use boom::events::{v1, v2};
+use boom::events::{v1, v2, v5, v6};
 use livestore_schema::Event;
 use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
@@ -66,8 +66,8 @@ fn rust_that_weir_did_not_write_is_found() {
     assert!(!differences.is_empty(), "the edit was not found");
 }
 
-/// The file `<name>.schema.json` of the version `version`, `v1` or `v2`,
-/// read as JSON.
+/// The file `<name>.schema.json` of the version `version`, `v1`, `v2`,
+/// `v5` or `v6`, read as JSON.
 fn file(version: &str, name: &str) -> Value {
     let path = schema().join(format!("{version}/{name}.schema.json"));
     serde_json::from_slice(&std::fs::read(&path).unwrap())
@@ -150,14 +150,131 @@ fn permission_of(event: &str) -> &'static str {
     }
 }
 
+/// The SHA-256 of each file of `stores/boom/v5/` and `stores/boom/v6/` of
+/// `boomdrivedev/schemas` at `19d09f427c23`, whose `marks.json` marks
+/// versions 5 and 6 stable, by its path under `schema/`
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
+/// a-released-schema-version-never-changes).
+const PUBLISHED: &[(&str, &str)] = &[
+    (
+        "v5/Proposed.schema.json",
+        "c9a76763a639a8c443a14c0b98339eb8ee3834ba6374a9397584cb35df44a45b",
+    ),
+    (
+        "v5/shared.schema.json",
+        "6d208d4505e90565a86bf03a69d44ecf1403831b4fe16bfbf57d617e56b00273",
+    ),
+    (
+        "v6/IntentAnswered.schema.json",
+        "10a795167775faa8700fe3be34646e240ca40b41ad76141562e69c4e2bc42abc",
+    ),
+    (
+        "v6/IntentCanceled.schema.json",
+        "944d5eb6711fbe26bec8ebc6840e7ad2929f86e66376b7070de91528390d1df9",
+    ),
+    (
+        "v6/IntentMarkedDone.schema.json",
+        "e117228407b08609651bee08c2db2e6ee2ea46913ed22e54b72a04cae9c27683",
+    ),
+    (
+        "v6/IntentProposed.schema.json",
+        "a940fc8f3abb569142a7a277b43907130a27e288f078589b58d1fcaf2b716b76",
+    ),
+    (
+        "v6/IntentReopened.schema.json",
+        "308ce2b4215f85b75fcb321f63243d0fa88383d8b7fe338f6cd1c6ca52f9e4d1",
+    ),
+    (
+        "v6/shared.schema.json",
+        "04af0c4f648d143e9882948508a17b2eb237a6b5577c0cf975adf2930b271c23",
+    ),
+];
+
+/// Each file of the published folders under `schema` that differs from
+/// the bytes that the set publishes, is missing or is added, named by its
+/// path under `schema/`.
+fn published_differences(schema: &Path) -> Vec<String> {
+    use sha2::{Digest, Sha256};
+    let mut found = Vec::new();
+    let mut held = std::collections::BTreeSet::new();
+    for version in ["v5", "v6"] {
+        let Ok(entries) = std::fs::read_dir(schema.join(version)) else {
+            continue;
+        };
+        for entry in entries {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            held.insert(format!("{version}/{name}"));
+        }
+    }
+    for (path, sha256) in PUBLISHED {
+        if !held.remove(*path) {
+            found.push(format!("schema/{path} is missing"));
+            continue;
+        }
+        let bytes = std::fs::read(schema.join(path)).unwrap();
+        let hex: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if hex != *sha256 {
+            found.push(format!(
+                "schema/{path} is not the published file: its SHA-256 is {hex}, not {sha256}"
+            ));
+        }
+    }
+    found.extend(
+        held.into_iter()
+            .map(|path| format!("schema/{path} is not a published file")),
+    );
+    found
+}
+
+/// `schema/v5/` and `schema/v6/` are the published folders byte for
+/// byte: each file has the SHA-256 of its published bytes, and no file
+/// is missing or added.
+#[test]
+fn the_published_versions_are_copied_whole() {
+    let found = published_differences(&schema());
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// One byte changed in `schema/v6/shared.schema.json` fails the test of
+/// the published folders, naming the file.
+#[test]
+fn a_byte_changed_in_a_published_version() {
+    let copy = tempfile::tempdir().unwrap();
+    for version in ["v5", "v6"] {
+        std::fs::create_dir(copy.path().join(version)).unwrap();
+        for entry in std::fs::read_dir(schema().join(version)).unwrap() {
+            let path = entry.unwrap().path();
+            std::fs::copy(
+                &path,
+                copy.path().join(version).join(path.file_name().unwrap()),
+            )
+            .unwrap();
+        }
+    }
+    assert!(published_differences(copy.path()).is_empty());
+    let shared = copy.path().join("v6/shared.schema.json");
+    let mut bytes = std::fs::read(&shared).unwrap();
+    let last = bytes.len() - 2;
+    bytes[last] ^= 0x01;
+    std::fs::write(&shared, bytes).unwrap();
+    let found = published_differences(copy.path());
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("schema/v6/shared.schema.json"),
+        "{}",
+        found[0]
+    );
+}
+
 /// Each event of each version is one of an act: version 1 holds eleven,
-/// and version 2 a key's add and its removal and a private name's, which
-/// version 1 does not hold, and a member's accept and reject, since the
-/// cloud speaks
-/// version 1 at its tree
-/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
-/// Each example reads through its Rust and writes back as it was, and
-/// each event names its permission.
+/// version 2 a key's add and its removal and a private name's, which
+/// version 1 does not hold, and a member's accept and reject, version 5
+/// the version of a claim that names its intents, and version 6 the five
+/// acts on an intent. Each example reads through its Rust and writes back
+/// as it was, and each event names its permission.
 #[test]
 fn each_example_reads_and_writes_back() {
     let files = event_files();
@@ -181,6 +298,12 @@ fn each_example_reads_and_writes_back() {
             "v2.PrivateNameAdded",
             "v2.PrivateNameRemoved",
             "v2.Rejected",
+            "v5.Proposed",
+            "v6.IntentAnswered",
+            "v6.IntentCanceled",
+            "v6.IntentMarkedDone",
+            "v6.IntentProposed",
+            "v6.IntentReopened",
         ]
     );
     for event in &files {
@@ -207,6 +330,12 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v2::PrivateNameAdded>();
     reads_and_writes_back::<v2::PrivateNameRemoved>();
     reads_and_writes_back::<v2::Rejected>();
+    reads_and_writes_back::<v5::Proposed>();
+    reads_and_writes_back::<v6::IntentAnswered>();
+    reads_and_writes_back::<v6::IntentCanceled>();
+    reads_and_writes_back::<v6::IntentMarkedDone>();
+    reads_and_writes_back::<v6::IntentProposed>();
+    reads_and_writes_back::<v6::IntentReopened>();
 }
 
 /// boom's schema holds versions 1 and 2, and boom offers the cloud version
@@ -1000,12 +1129,13 @@ fn whole_numbers(value: &Value, at: &str, found: &mut Vec<(String, Option<Value>
     }
 }
 
-/// Each whole number of each file of each version's folder, `schema/v1/`
-/// and `schema/v2/`, gives the maximum 9007199254740991.
+/// Each whole number of each file of each version's folder, `schema/v1/`,
+/// `schema/v2/`, `schema/v5/` and `schema/v6/`, gives the maximum
+/// 9007199254740991.
 #[test]
 fn each_whole_number_gives_its_maximum() {
     let mut found = Vec::new();
-    for version in ["v1", "v2"] {
+    for version in ["v1", "v2", "v5", "v6"] {
         let before = found.len();
         for entry in std::fs::read_dir(schema().join(version)).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
