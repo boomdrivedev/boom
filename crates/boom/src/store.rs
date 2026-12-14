@@ -50,7 +50,7 @@ use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
 use crate::judge::{self, Claim, Proof, State, Verdict, Version};
 use crate::ledger::{self, Logged};
-use crate::sign::{self, Signer};
+use crate::sign::{self, Signer, Touch};
 use crate::Failure;
 
 /// The store's name: a drive's boom store is `boom_<drive>`.
@@ -636,12 +636,19 @@ enum Way {
 
 /// How a command holds its store: alone, shared by each opening of this
 /// thread, through `boom host`, or, to read it, through the command that
-/// holds it alone, which no other opening shares.
+/// holds it alone, which no other opening shares; or not at all, where it
+/// let the store go while a person's key signed and the key did not sign.
 #[derive(Clone)]
 enum Access {
     Alone(std::rc::Rc<Alone>),
     Host(std::rc::Rc<crate::host::Hosted>),
     Holder(std::rc::Rc<Holder>),
+    LetGo,
+}
+
+/// Why a store let go while a person's key signed reads nothing.
+fn let_go() -> Failure {
+    Failure::not_run("the store was let go while a person's key signed, and the key did not sign")
 }
 
 impl Access {
@@ -651,6 +658,7 @@ impl Access {
             Access::Alone(alone) => Reads::Leading(Leading(alone.leader()?)),
             Access::Host(hosted) => Reads::Hosted(hosted),
             Access::Holder(holder) => Reads::Holder(holder),
+            Access::LetGo => return Err(let_go()),
         })
     }
 
@@ -661,6 +669,7 @@ impl Access {
             Access::Alone(_) => Ok(head_entry(&self.reads()?)?.0),
             Access::Host(hosted) => hosted.fixed(),
             Access::Holder(holder) => holder.fixed(),
+            Access::LetGo => Err(let_go()),
         }
     }
 }
@@ -825,6 +834,9 @@ impl Db for Leading {
 pub struct Store {
     location: Location,
     access: Access,
+    /// The wait of each signature that a person's key makes on this
+    /// store: no bound, unless the command bounds it.
+    touch: Touch,
 }
 
 /// How many times a command commits through `boom host` at a base that
@@ -842,6 +854,7 @@ impl Store {
         let store = Store {
             location: location.clone(),
             access: held(location, false)?,
+            touch: Touch::default(),
         };
         if store.last()? == 0 {
             return Err(location.none());
@@ -859,6 +872,7 @@ impl Store {
         let store = Store {
             location: location.clone(),
             access: held(location, true)?,
+            touch: Touch::default(),
         };
         if store.last()? == 0 {
             return Err(location.none());
@@ -873,6 +887,7 @@ impl Store {
         let store = Store {
             location: location.clone(),
             access: held(location, true)?,
+            touch: Touch::default(),
         };
         if store.last()? > 0 {
             return Err(Failure::refused(format!("the store at {location} exists")));
@@ -886,6 +901,7 @@ impl Store {
         Ok(Store {
             location: location.clone(),
             access: held(location, false)?,
+            touch: Touch::default(),
         })
     }
 
@@ -894,7 +910,7 @@ impl Store {
     /// the tables again. Where the command read through the command that
     /// holds the store alone, it waits for the store as a write waits.
     fn alone(&mut self) -> Result<std::rc::Rc<Alone>, Failure> {
-        if let Access::Holder(_) = &self.access {
+        if let Access::Holder(_) | Access::LetGo = &self.access {
             self.access = match kept(&self.location) {
                 Some(kept) => kept,
                 None => alone(&self.location, true)?,
@@ -912,36 +928,55 @@ impl Store {
         }
         match &self.access {
             Access::Alone(alone) => Ok(alone.clone()),
-            Access::Host(_) | Access::Holder(_) => unreachable!("the store is held alone"),
+            Access::Host(_) | Access::Holder(_) | Access::LetGo => {
+                unreachable!("the store is held alone")
+            }
         }
     }
 
     /// The signature of `message` by `signer`, a person's key, which
-    /// waits on the person for as long as they take. Where the command
-    /// reads through `boom host`, or through the command that holds the
-    /// store alone, it closes that connection before the key asks for the
-    /// person, and once the key has signed, it opens the store again as a
-    /// write opens it. So `boom host` may end while the person signs, for
-    /// any cause, and the act still commits at the base that it then
-    /// reads
+    /// waits on the person for as long as they take, or to the bound of
+    /// the command's wait ([`Store::waits_with`]). Before the key asks for
+    /// the person, the command closes its connection to `boom host`, or to
+    /// the command that holds the store alone, or lets go of the store
+    /// that it holds alone, and once the key has signed, it opens the
+    /// store again as a write opens it. So `boom host` may end while the
+    /// person signs, for any cause, each other command writes meanwhile,
+    /// and the act still commits at the base that it then reads
     /// (a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs).
-    /// A command that holds the store alone holds it on.
+    /// A store held alone that another opening of this thread shares is
+    /// held on. A signature that comes after the wait's bound is refused,
+    /// and nothing is opened again.
     pub fn sign(&mut self, signer: &dyn Signer, message: &[u8]) -> Result<String, Failure> {
         match &self.access {
-            Access::Alone(_) => return sign::sign(signer, message),
+            Access::Alone(alone) if std::rc::Rc::strong_count(alone) > 1 => {
+                self.touch.begin()?;
+                let signature = sign::sign(signer, message)?;
+                self.touch.end()?;
+                return Ok(signature);
+            }
+            Access::Alone(_) | Access::LetGo => self.access = Access::LetGo,
             Access::Host(hosted) => hosted.let_go(),
             Access::Holder(holder) => holder.hosted.let_go(),
         }
+        self.touch.begin()?;
         let signature = sign::sign(signer, message)?;
+        self.touch.end()?;
         self.access = held(&self.location, true)?;
         Ok(signature)
+    }
+
+    /// Bounds each signature that a person's key makes on this store from
+    /// now on by `touch`, which the command reads while the key waits.
+    pub fn waits_with(&mut self, touch: Touch) {
+        self.touch = touch;
     }
 
     /// The store opened as a write opens it, where the command read it
     /// through the command that holds it alone: a write waits for the
     /// store, and judges its entries at the base that it then reads.
     fn writable(&mut self) -> Result<(), Failure> {
-        if let Access::Holder(_) = &self.access {
+        if let Access::Holder(_) | Access::LetGo = &self.access {
             self.access = held(&self.location, true)?;
         }
         Ok(())
@@ -953,7 +988,7 @@ impl Store {
     pub fn backend(&self) -> Option<weir_resident::sync::Backend> {
         match &self.access {
             Access::Alone(alone) => Some(alone.store().backend().clone()),
-            Access::Host(_) | Access::Holder(_) => None,
+            Access::Host(_) | Access::Holder(_) | Access::LetGo => None,
         }
     }
 
@@ -1194,7 +1229,9 @@ impl Store {
                         return Ok(None);
                     }
                 }
-                Access::Holder(_) => unreachable!("a write opens the store as a write opens it"),
+                Access::Holder(_) | Access::LetGo => {
+                    unreachable!("a write opens the store as a write opens it")
+                }
             }
             self.check_counted(base, seq)?;
         }
@@ -1240,7 +1277,9 @@ impl Store {
                 }
                 Err(Failure::not_run("the store moved under each commit"))
             }
-            Access::Holder(_) => unreachable!("a write opens the store as a write opens it"),
+            Access::Holder(_) | Access::LetGo => {
+                unreachable!("a write opens the store as a write opens it")
+            }
         }
     }
 
@@ -1267,7 +1306,9 @@ impl Store {
                 crate::host::Committed::Committed(_) => Ok(()),
                 crate::host::Committed::Moved(last) => Err(moved(last)),
             },
-            Access::Holder(_) => unreachable!("a write opens the store as a write opens it"),
+            Access::Holder(_) | Access::LetGo => {
+                unreachable!("a write opens the store as a write opens it")
+            }
         }
     }
 
