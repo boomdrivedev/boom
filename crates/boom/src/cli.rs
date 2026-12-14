@@ -6962,13 +6962,15 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                     .unwrap_or(Value::Null)
             };
             let parsed = Entry::parse(&row.signed);
+            // An entry of an intent names its intent version, and no claim.
             let targets: Vec<String> = parsed
                 .as_ref()
                 .map(|entry| {
                     entry
                         .act
                         .targets()
-                        .iter()
+                        .into_iter()
+                        .chain(entry.act.intent_target())
                         .map(|(name, version)| format!("{name}@{version}"))
                         .collect()
                 })
@@ -7037,6 +7039,28 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 }) = &parsed
                 {
                     format!(" {person} {}", key_words(key))
+                } else if let Ok(Entry {
+                    act:
+                        Act::IntentAnswered {
+                            name,
+                            version,
+                            answer,
+                            into,
+                        },
+                    ..
+                }) = &parsed
+                {
+                    let mut line = format!(" {name}@{version} {}", answer.as_str());
+                    if !into.is_empty() {
+                        line.push_str(&format!(
+                            " into {}",
+                            into.iter()
+                                .map(|made| format!("{}@{}", made.name, made.version))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ));
+                    }
+                    line
                 } else if !targets.is_empty() {
                     format!(" {}", targets.join(", "))
                 } else if !links.is_empty() {
