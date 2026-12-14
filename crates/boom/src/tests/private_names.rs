@@ -463,16 +463,15 @@ fn a_name_added_under_rule_set_8() {
 
 // A private name's act needs a store that speaks version 2
 
-/// An add where the store speaks version 1 alone, as every build of boom
-/// opens it until the cloud's pin on main marks version 2 spoken, is
-/// refused naming version 2, and appends nothing
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
-/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+/// An add where the store speaks version 1 alone is refused naming
+/// version 2, and appends nothing; every build of boom opens a store
+/// speaking versions 1, 5 and 6, which refuses it the same way
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
 #[test]
 fn a_name_added_to_a_store_that_speaks_version_1_alone() {
     let mut place = Place::new();
     let ada = place.made();
-    place.env.store_speaks = boom::store::Speaks::default();
+    place.env.store_speaks = support::SPEAKS_1;
     let before = place.log();
     let outcome = place.run(&["private-names", "add", "Example Client", "--key", &ada]);
     assert_ne!(outcome.code, 0, "{outcome:?}");

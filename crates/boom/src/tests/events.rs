@@ -338,16 +338,21 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v6::IntentReopened>();
 }
 
-/// boom's schema holds versions 1 and 2, and boom offers the cloud version
-/// 1 alone: version 2 waits until the cloud's pin of boom's store on main
-/// marks it spoken (each-tool-offers-only-schema-versions-the-cloud-speaks;
+/// boom's schema holds versions 1, 2, 5 and 6, and boom offers the cloud
+/// versions 1, 5 and 6: the published versions that it holds whole, and
+/// not version 2, whose folder holds events that the published version 2
+/// does not
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
 /// the-cloud-leads-each-stores-schema).
 #[test]
-fn boom_offers_version_1_alone() {
-    assert_eq!(boom::events::VERSIONS, [1, 2]);
-    assert_eq!(boom::ledger::SPOKEN.versions, [1]);
-    assert_eq!(boom::store::Speaks::default().0.versions, [1]);
-    assert_eq!(boom::cli::Env::from_process().store_speaks.0.versions, [1]);
+fn boom_offers_versions_1_5_and_6() {
+    assert_eq!(boom::events::VERSIONS, [1, 2, 5, 6]);
+    assert_eq!(boom::ledger::SPOKEN.versions, [1, 5, 6]);
+    assert_eq!(boom::store::Speaks::default().0.versions, [1, 5, 6]);
+    assert_eq!(
+        boom::cli::Env::from_process().store_speaks.0.versions,
+        [1, 5, 6]
+    );
 }
 
 /// Each event of the store's log, `(number, name, arguments)`, as the
@@ -494,7 +499,7 @@ fn an_event_that_names_another_act() {
         },
     }
     .signed_part();
-    assert_eq!(place.location().speaks.0.versions, [1, 2]);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6]);
     for (signed, name, act) in [
         (&proposal, "v1.Accepted", "proposed"),
         (&reject, "v2.Accepted", "rejected"),
