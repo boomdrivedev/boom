@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use boom::events::{v1, v2};
+use boom::events::{v1, v2, v5, v6};
 use livestore_schema::Event;
 use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
@@ -66,8 +66,8 @@ fn rust_that_weir_did_not_write_is_found() {
     assert!(!differences.is_empty(), "the edit was not found");
 }
 
-/// The file `<name>.schema.json` of the version `version`, `v1` or `v2`,
-/// read as JSON.
+/// The file `<name>.schema.json` of the version `version`, `v1`, `v2`,
+/// `v5` or `v6`, read as JSON.
 fn file(version: &str, name: &str) -> Value {
     let path = schema().join(format!("{version}/{name}.schema.json"));
     serde_json::from_slice(&std::fs::read(&path).unwrap())
@@ -150,14 +150,131 @@ fn permission_of(event: &str) -> &'static str {
     }
 }
 
+/// The SHA-256 of each file of `stores/boom/v5/` and `stores/boom/v6/` of
+/// `boomdrivedev/schemas` at `19d09f427c23`, whose `marks.json` marks
+/// versions 5 and 6 stable, by its path under `schema/`
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
+/// a-released-schema-version-never-changes).
+const PUBLISHED: &[(&str, &str)] = &[
+    (
+        "v5/Proposed.schema.json",
+        "c9a76763a639a8c443a14c0b98339eb8ee3834ba6374a9397584cb35df44a45b",
+    ),
+    (
+        "v5/shared.schema.json",
+        "6d208d4505e90565a86bf03a69d44ecf1403831b4fe16bfbf57d617e56b00273",
+    ),
+    (
+        "v6/IntentAnswered.schema.json",
+        "10a795167775faa8700fe3be34646e240ca40b41ad76141562e69c4e2bc42abc",
+    ),
+    (
+        "v6/IntentCanceled.schema.json",
+        "944d5eb6711fbe26bec8ebc6840e7ad2929f86e66376b7070de91528390d1df9",
+    ),
+    (
+        "v6/IntentMarkedDone.schema.json",
+        "e117228407b08609651bee08c2db2e6ee2ea46913ed22e54b72a04cae9c27683",
+    ),
+    (
+        "v6/IntentProposed.schema.json",
+        "a940fc8f3abb569142a7a277b43907130a27e288f078589b58d1fcaf2b716b76",
+    ),
+    (
+        "v6/IntentReopened.schema.json",
+        "308ce2b4215f85b75fcb321f63243d0fa88383d8b7fe338f6cd1c6ca52f9e4d1",
+    ),
+    (
+        "v6/shared.schema.json",
+        "04af0c4f648d143e9882948508a17b2eb237a6b5577c0cf975adf2930b271c23",
+    ),
+];
+
+/// Each file of the published folders under `schema` that differs from
+/// the bytes that the set publishes, is missing or is added, named by its
+/// path under `schema/`.
+fn published_differences(schema: &Path) -> Vec<String> {
+    use sha2::{Digest, Sha256};
+    let mut found = Vec::new();
+    let mut held = std::collections::BTreeSet::new();
+    for version in ["v5", "v6"] {
+        let Ok(entries) = std::fs::read_dir(schema.join(version)) else {
+            continue;
+        };
+        for entry in entries {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            held.insert(format!("{version}/{name}"));
+        }
+    }
+    for (path, sha256) in PUBLISHED {
+        if !held.remove(*path) {
+            found.push(format!("schema/{path} is missing"));
+            continue;
+        }
+        let bytes = std::fs::read(schema.join(path)).unwrap();
+        let hex: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if hex != *sha256 {
+            found.push(format!(
+                "schema/{path} is not the published file: its SHA-256 is {hex}, not {sha256}"
+            ));
+        }
+    }
+    found.extend(
+        held.into_iter()
+            .map(|path| format!("schema/{path} is not a published file")),
+    );
+    found
+}
+
+/// `schema/v5/` and `schema/v6/` are the published folders byte for
+/// byte: each file has the SHA-256 of its published bytes, and no file
+/// is missing or added.
+#[test]
+fn the_published_versions_are_copied_whole() {
+    let found = published_differences(&schema());
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// One byte changed in `schema/v6/shared.schema.json` fails the test of
+/// the published folders, naming the file.
+#[test]
+fn a_byte_changed_in_a_published_version() {
+    let copy = tempfile::tempdir().unwrap();
+    for version in ["v5", "v6"] {
+        std::fs::create_dir(copy.path().join(version)).unwrap();
+        for entry in std::fs::read_dir(schema().join(version)).unwrap() {
+            let path = entry.unwrap().path();
+            std::fs::copy(
+                &path,
+                copy.path().join(version).join(path.file_name().unwrap()),
+            )
+            .unwrap();
+        }
+    }
+    assert!(published_differences(copy.path()).is_empty());
+    let shared = copy.path().join("v6/shared.schema.json");
+    let mut bytes = std::fs::read(&shared).unwrap();
+    let last = bytes.len() - 2;
+    bytes[last] ^= 0x01;
+    std::fs::write(&shared, bytes).unwrap();
+    let found = published_differences(copy.path());
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("schema/v6/shared.schema.json"),
+        "{}",
+        found[0]
+    );
+}
+
 /// Each event of each version is one of an act: version 1 holds eleven,
-/// and version 2 a key's add and its removal and a private name's, which
-/// version 1 does not hold, and a member's accept and reject, since the
-/// cloud speaks
-/// version 1 at its tree
-/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
-/// Each example reads through its Rust and writes back as it was, and
-/// each event names its permission.
+/// version 2 a key's add and its removal and a private name's, which
+/// version 1 does not hold, and a member's accept and reject, version 5
+/// the version of a claim that names its intents, and version 6 the five
+/// acts on an intent. Each example reads through its Rust and writes back
+/// as it was, and each event names its permission.
 #[test]
 fn each_example_reads_and_writes_back() {
     let files = event_files();
@@ -181,6 +298,12 @@ fn each_example_reads_and_writes_back() {
             "v2.PrivateNameAdded",
             "v2.PrivateNameRemoved",
             "v2.Rejected",
+            "v5.Proposed",
+            "v6.IntentAnswered",
+            "v6.IntentCanceled",
+            "v6.IntentMarkedDone",
+            "v6.IntentProposed",
+            "v6.IntentReopened",
         ]
     );
     for event in &files {
@@ -207,18 +330,29 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v2::PrivateNameAdded>();
     reads_and_writes_back::<v2::PrivateNameRemoved>();
     reads_and_writes_back::<v2::Rejected>();
+    reads_and_writes_back::<v5::Proposed>();
+    reads_and_writes_back::<v6::IntentAnswered>();
+    reads_and_writes_back::<v6::IntentCanceled>();
+    reads_and_writes_back::<v6::IntentMarkedDone>();
+    reads_and_writes_back::<v6::IntentProposed>();
+    reads_and_writes_back::<v6::IntentReopened>();
 }
 
-/// boom's schema holds versions 1 and 2, and boom offers the cloud version
-/// 1 alone: version 2 waits until the cloud's pin of boom's store on main
-/// marks it spoken (each-tool-offers-only-schema-versions-the-cloud-speaks;
+/// boom's schema holds versions 1, 2, 5 and 6, and boom offers the cloud
+/// versions 1, 5 and 6: the published versions that it holds whole, and
+/// not version 2, whose folder holds events that the published version 2
+/// does not
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
 /// the-cloud-leads-each-stores-schema).
 #[test]
-fn boom_offers_version_1_alone() {
-    assert_eq!(boom::events::VERSIONS, [1, 2]);
-    assert_eq!(boom::ledger::SPOKEN.versions, [1]);
-    assert_eq!(boom::store::Speaks::default().0.versions, [1]);
-    assert_eq!(boom::cli::Env::from_process().store_speaks.0.versions, [1]);
+fn boom_offers_versions_1_5_and_6() {
+    assert_eq!(boom::events::VERSIONS, [1, 2, 5, 6]);
+    assert_eq!(boom::ledger::SPOKEN.versions, [1, 5, 6]);
+    assert_eq!(boom::store::Speaks::default().0.versions, [1, 5, 6]);
+    assert_eq!(
+        boom::cli::Env::from_process().store_speaks.0.versions,
+        [1, 5, 6]
+    );
 }
 
 /// Each event of the store's log, `(number, name, arguments)`, as the
@@ -244,12 +378,12 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
         .collect()
 }
 
-/// weir's reader takes the schema with no finding, the events of each
-/// act, `v2.Accepted` and `v2.Rejected` with the permission
-/// `boomdrive.record.accept` and each other event with
-/// `boomdrive.host.report`; `shared.schema.json` defines
-/// `proposed_entry`, and the description of `v1/Proposed.schema.json`
-/// names it.
+/// weir's reader takes the schema with no finding, the twenty-three
+/// events of each act, `v2.Accepted` and `v2.Rejected` with the
+/// permission `boomdrive.record.accept` and each other event, those of
+/// versions 5 and 6 among them, with `boomdrive.host.report`;
+/// `shared.schema.json` defines `proposed_entry`, and the description of
+/// `v1/Proposed.schema.json` names it.
 #[test]
 fn the_schema_read_by_weir() {
     let shared = file("v1", "shared");
@@ -279,6 +413,7 @@ fn the_schema_read_by_weir() {
     let mut acts = boom::entry::EVENT_NAMES.to_vec();
     acts.sort_unstable();
     assert_eq!(names, acts);
+    assert_eq!(names.len(), 23);
     for (name, permission) in &events {
         assert_eq!(permission.as_deref(), Some(permission_of(name)), "{name}");
     }
@@ -298,9 +433,10 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the seventeen events' files names in its description the
-/// definition named for its event, and the `shared.schema.json` of its
-/// version defines it.
+/// Each of the twenty-three events' files, of `schema/v1/`, `schema/v2/`,
+/// `schema/v5/` and `schema/v6/`, names in its description the definition
+/// named for its event, and the `shared.schema.json` of its version
+/// defines it.
 #[test]
 fn a_definition_for_each_event() {
     let mut missing = Vec::new();
@@ -322,7 +458,14 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 17);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    let mut versions: Vec<&str> = boom::entry::EVENT_NAMES
+        .iter()
+        .map(|event| version_and_name(event).0)
+        .collect();
+    versions.sort_unstable();
+    versions.dedup();
+    assert_eq!(versions, ["v1", "v2", "v5", "v6"]);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -365,7 +508,7 @@ fn an_event_that_names_another_act() {
         },
     }
     .signed_part();
-    assert_eq!(place.location().speaks.0.versions, [1, 2]);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6]);
     for (signed, name, act) in [
         (&proposal, "v1.Accepted", "proposed"),
         (&reject, "v2.Accepted", "rejected"),
@@ -1000,12 +1143,13 @@ fn whole_numbers(value: &Value, at: &str, found: &mut Vec<(String, Option<Value>
     }
 }
 
-/// Each whole number of each file of each version's folder, `schema/v1/`
-/// and `schema/v2/`, gives the maximum 9007199254740991.
+/// Each whole number of each file of each version's folder, `schema/v1/`,
+/// `schema/v2/`, `schema/v5/` and `schema/v6/`, gives the maximum
+/// 9007199254740991.
 #[test]
 fn each_whole_number_gives_its_maximum() {
     let mut found = Vec::new();
-    for version in ["v1", "v2"] {
+    for version in ["v1", "v2", "v5", "v6"] {
         let before = found.len();
         for entry in std::fs::read_dir(schema().join(version)).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
@@ -1235,6 +1379,18 @@ impl Seeded {
                 claim: s.edge(),
                 reason: s.some(Self::words),
             }),
+            intents: self.list(Self::edge),
+        }
+    }
+
+    fn intent(&mut self, split_from: Option<boom::entry::Named>) -> boom::entry::IntentVersion {
+        boom::entry::IntentVersion {
+            name: self.kebab(),
+            version: self.hex(12),
+            base: self.some(|s| s.hex(12)),
+            subject: self.words(),
+            body: self.some(|s| s.hex(64)),
+            split_from,
         }
     }
 
@@ -1357,6 +1513,50 @@ impl Seeded {
             13 => Act::PrivateNameRemoved {
                 name: format!("Example {}", self.words()),
             },
+            14 => {
+                let split_from = self.some(Self::named);
+                Act::IntentProposed {
+                    intent: Box::new(self.intent(split_from)),
+                }
+            }
+            15 => {
+                let answer = match self.below(3) {
+                    0 => boom::entry::IntentAnswer::Yes,
+                    1 => boom::entry::IntentAnswer::Drop,
+                    _ => boom::entry::IntentAnswer::Split,
+                };
+                let answered = self.named();
+                // The schema's intent leaves out `split_from`: a split's
+                // two intents write it, and the form holds either.
+                let into = if answer == boom::entry::IntentAnswer::Split {
+                    (0..2)
+                        .map(|_| {
+                            let split_from = self.some(|_| answered.clone());
+                            self.intent(split_from)
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                Act::IntentAnswered {
+                    name: answered.name,
+                    version: answered.version,
+                    answer,
+                    into,
+                }
+            }
+            16 => Act::IntentMarkedDone {
+                name: self.kebab(),
+                version: self.hex(12),
+            },
+            17 => Act::IntentReopened {
+                name: self.kebab(),
+                version: self.hex(12),
+            },
+            18 => Act::IntentCanceled {
+                name: self.kebab(),
+                version: self.hex(12),
+            },
             _ => {
                 let mut content = serde_json::Map::new();
                 for _ in 0..self.below(4) {
@@ -1391,14 +1591,23 @@ impl Seeded {
         });
         let act = self.act(which);
         // A send names its rule set, and names no read: no key signs it.
-        // A key's or a private name's add or removal names its rule set
-        // and its read: an owner's key signs it.
+        // A key's or a private name's add or removal, and a person's
+        // answer, mark done, reopen or cancel of an intent, names its rule
+        // set and its read: a person's key signs it. A version of an
+        // intent names its rule set.
         let (rules, read) = match act {
-            boom::entry::Act::Sent { .. } => (rules.max(1), None),
+            boom::entry::Act::Sent { .. } | boom::entry::Act::IntentProposed { .. } => (
+                rules.max(1),
+                read.filter(|_| matches!(act, boom::entry::Act::IntentProposed { .. })),
+            ),
             boom::entry::Act::KeyAdded { .. }
             | boom::entry::Act::KeyRemoved { .. }
             | boom::entry::Act::PrivateNameAdded { .. }
-            | boom::entry::Act::PrivateNameRemoved { .. } => (
+            | boom::entry::Act::PrivateNameRemoved { .. }
+            | boom::entry::Act::IntentAnswered { .. }
+            | boom::entry::Act::IntentMarkedDone { .. }
+            | boom::entry::Act::IntentReopened { .. }
+            | boom::entry::Act::IntentCanceled { .. } => (
                 rules.max(1),
                 read.or_else(|| {
                     Some(boom::entry::Read {
@@ -1466,8 +1675,10 @@ fn without_nulls(value: &mut Value) {
 /// field that may be left out both written and left out, each form of actor, origin and accept,
 /// and each signed part holds to the definition of the entry of each of
 /// its act's events: an accept to `accepted_entry` of version 1 and of
-/// version 2, which the cloud writes, and a reject to `rejected_entry` of
-/// each.
+/// version 2, which the cloud writes, a reject to `rejected_entry` of
+/// each, a proposal to `proposed_entry` of version 5, and of version 1
+/// where its claim names no intent, and each act on an intent to the
+/// definition of its event of version 6.
 #[test]
 fn every_entry_that_boom_writes() {
     let mut seeded = Seeded(0x0b00_6e17);
@@ -1476,11 +1687,21 @@ fn every_entry_that_boom_writes() {
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut entries = 0;
-    for which in 0..15 {
+    for which in 0..20 {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
-            let names = boom::entry::events_of(entry.act.name());
+            // A version that names its intents is a `v5.Proposed` alone.
+            let names: Vec<&str> = boom::entry::events_of(entry.act.name())
+                .iter()
+                .copied()
+                .filter(|name| match &entry.act {
+                    boom::entry::Act::Proposed { claim, .. } => {
+                        *name != "v1.Proposed" || claim.intents.is_empty()
+                    }
+                    _ => true,
+                })
+                .collect();
             // Boom writes a field that may be null as null, and reads it
             // left out as it reads it null: the same signed part with each
             // null left out, but `signers_last_act`, is read as the same
@@ -1494,7 +1715,7 @@ fn every_entry_that_boom_writes() {
                 "{left_out}"
             );
             for signed in [signed, left_out] {
-                for name in names {
+                for name in names.iter().copied() {
                     boom::entry::held_to_definition(name, &signed)
                         .unwrap_or_else(|why| panic!("{name}: {why}: {signed}"));
                     all.entry(name).or_default().insert(signed.clone());
@@ -1536,6 +1757,10 @@ fn every_entry_that_boom_writes() {
         ("v2.Accepted", "/versions", "named"),
         ("v1.Recorded", "/change", "change"),
         ("v1.Recorded", "/change/files", "change_file"),
+        ("v6.IntentProposed", "/intent", "intent"),
+        ("v6.IntentProposed", "/intent/split_from", "named"),
+        ("v6.IntentAnswered", "/into", "intent"),
+        ("v6.IntentAnswered", "/into/split_from", "named"),
     ] {
         objects.push((event, path.to_owned(), definition));
     }
@@ -1568,7 +1793,7 @@ fn every_entry_that_boom_writes() {
         }
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
-    assert_eq!(entries, 3000);
+    assert_eq!(entries, 4000);
 }
 
 /// The signed part of an accept as a boom wrote it before entries named their rule set, with no
@@ -1881,4 +2106,161 @@ fn each_refusal_of_a_signed_parts_form() {
     let logged = committed_by_another_program(&place, "v1.Withdrawn", &own);
     assert_eq!(logged["counted"], true, "{logged}");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A proposal of an invariant by an agent, of rule set 10, whose claim
+/// names `intents`.
+fn naming_intents(intents: &[String]) -> boom::entry::Entry {
+    let mut claim = boom::claim::Proposal::new(
+        boom::claim::Kind::Invariant,
+        "each-order-ships-in-a-day",
+        "Each order ships within a day.",
+        Vec::new(),
+        None,
+        None,
+        None,
+    );
+    claim.intents = intents.to_vec();
+    claim.version = claim.fingerprint(None);
+    boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: None,
+        },
+    }
+}
+
+/// A `v1.Proposed` event whose claim names `intents`, committed by
+/// another program, counts for nothing: a version that names its intents
+/// is a `v5.Proposed`.
+#[test]
+fn a_version_that_names_its_intents_in_version_1() {
+    let place = super::support::Place::new();
+    place.made();
+    let signed = naming_intents(&["orders-ship-in-a-day@0123456789ab".to_owned()]).signed_part();
+    let logged = committed_by_another_program(&place, "v1.Proposed", &signed);
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("a version that names its intents is a v5.Proposed"),
+        "{reason}"
+    );
+}
+
+/// A `v6.IntentMarkedDone` event whose signed part holds a field
+/// `reason`, committed by another program, counts for nothing, and its
+/// signed part does not hold to `intent_marked_done_entry`.
+#[test]
+fn a_mark_done_with_a_field_that_it_does_not_hold() {
+    let place = super::support::Place::new();
+    place.made();
+    let mut signed = json!({
+        "format": "boom-entry/1",
+        "act": "intent_marked_done",
+        "at": 1_763_424_600,
+        "rules": 10,
+        "actor": {"person": "ada"},
+        "read_up_to": {"number": 1, "head": "ab".repeat(32)},
+        "signers_last_act": null,
+        "name": "orders-ship-in-a-day",
+        "version": "0123456789ab",
+    });
+    signed["reason"] = Value::String("It shipped.".to_owned());
+    let signed = signed.to_string();
+    let logged = committed_by_another_program(&place, "v6.IntentMarkedDone", &signed);
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains("unknown field `reason`"), "{reason}");
+    assert_eq!(
+        boom::entry::held_to_definition("v6.IntentMarkedDone", &signed),
+        Err(
+            "its signed part does not hold to intent_marked_done_entry: its root fails `additionalProperties`"
+                .to_owned()
+        )
+    );
+}
+
+/// A `v5.Proposed` event of an invariant that names no intent, of rule
+/// set 10, committed by another program, counts, and the invariant's
+/// version is proposed.
+#[test]
+fn a_version_of_version_5_that_names_no_intent() {
+    let place = super::support::Place::new();
+    place.made();
+    let entry = naming_intents(&[]);
+    let boom::entry::Act::Proposed { claim, .. } = &entry.act else {
+        unreachable!("a proposal");
+    };
+    let version = claim.version.clone();
+    let logged = committed_by_another_program(&place, "v5.Proposed", &entry.signed_part());
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(
+        place.status("each-order-ships-in-a-day", &version),
+        "proposed"
+    );
+    let (_, name, _) = events_of(&place).pop().unwrap();
+    assert_eq!(name, "v5.Proposed");
+}
+
+/// A `v5.Proposed` event of the kind `relationship`, as the published
+/// version 5 gives one, counts for nothing: this boom holds no
+/// relationship.
+#[test]
+fn a_relationship_of_version_5() {
+    let place = super::support::Place::new();
+    place.made();
+    let example = file("v5", "Proposed")["examples"][0].clone();
+    let signed = example["signed"].as_str().unwrap().to_owned();
+    assert!(signed.contains(r#""kind":"relationship""#), "{signed}");
+    let logged = committed_by_another_program(&place, "v5.Proposed", &signed);
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("this boom holds no relationship"),
+        "{reason}"
+    );
+}
+
+/// An agent's proposal of an invariant with `--intent` commits one event,
+/// `v5.Proposed`, whose entry counts.
+#[test]
+fn a_version_that_names_its_intents() {
+    let place = super::support::Place::new();
+    let ada = place.made();
+    let intent = place.json(&[
+        "intent",
+        "propose",
+        "orders-ship-in-a-day",
+        "Each order ships within a day.",
+        "--key",
+        &ada,
+    ]);
+    let before = events_of(&place).len();
+    place.json(&[
+        "propose",
+        "invariant",
+        "each-order-ships-in-a-day",
+        "Each order ships within a day of its payment.",
+        "--intent",
+        &format!(
+            "orders-ship-in-a-day@{}",
+            intent["version"].as_str().unwrap()
+        ),
+        "--provenance",
+        "run-1",
+    ]);
+    let events = events_of(&place);
+    assert_eq!(events.len(), before + 1);
+    assert_eq!(events.last().unwrap().1, "v5.Proposed");
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
 }

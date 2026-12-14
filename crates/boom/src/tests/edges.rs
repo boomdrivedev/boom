@@ -875,3 +875,269 @@ fn two_elaborations_appended_by_hand_count_for_nothing() {
     let shown = place.run(&["show", "status-on-a-socket"]);
     assert_eq!(shown.code, 2, "{shown:?}");
 }
+
+// A version names the intent versions it came from
+
+const ORDERS: &str = "orders-ship-in-a-day";
+const SHIPS: &str = "each-order-ships-in-a-day";
+
+/// ada's own version of the intent `orders-ship-in-a-day`, in progress,
+/// giving ada's key and its words.
+fn an_intent(place: &Place) -> (String, String) {
+    let ada = place.made();
+    let answer = place.json(&[
+        "intent",
+        "propose",
+        ORDERS,
+        "Each order ships within a day.",
+        "--key",
+        &ada,
+    ]);
+    (ada, answer["version"].as_str().unwrap().to_owned())
+}
+
+/// An agent's proposal of the invariant `each-order-ships-in-a-day` with
+/// `extra`, giving its answer.
+fn from_intents(place: &Place, extra: &[&str]) -> Value {
+    let mut args = vec![
+        "propose",
+        "invariant",
+        SHIPS,
+        "Each order ships within a day of its payment.",
+        "--provenance",
+        "run-1",
+    ];
+    args.extend(extra);
+    place.json(&args)
+}
+
+/// A claim proposed with `--intent <name>` stores the intent's words.
+#[test]
+fn a_claim_from_an_intent() {
+    let place = Place::new();
+    let (_, v1) = an_intent(&place);
+    let answer = from_intents(&place, &["--intent", ORDERS]);
+    assert_eq!(answer["intents"], json!([format!("{ORDERS}@{v1}")]));
+    assert_eq!(
+        last_claim(&place)["intents"],
+        json!([format!("{ORDERS}@{v1}")])
+    );
+}
+
+/// One intent version given two times is stored one time.
+#[test]
+fn one_intent_given_two_times() {
+    let place = Place::new();
+    let (_, v1) = an_intent(&place);
+    let named = format!("{ORDERS}@{v1}");
+    from_intents(&place, &["--intent", &named, "--intent", &named]);
+    assert_eq!(last_claim(&place)["intents"], json!([named]));
+}
+
+/// Two versions of one intent are refused: a version names each intent
+/// one time.
+#[test]
+fn two_versions_of_one_intent() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let v2 = place.json(&[
+        "intent",
+        "propose",
+        ORDERS,
+        "Each order ships within a day, weekends too.",
+        "--amends",
+        &v1,
+        "--key",
+        &ada,
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.refused(
+        &[
+            "propose",
+            "invariant",
+            SHIPS,
+            "Each order ships within a day of its payment.",
+            "--intent",
+            &format!("{ORDERS}@{v1}"),
+            "--intent",
+            &format!("{ORDERS}@{v2}"),
+            "--provenance",
+            "run-1",
+        ],
+        "a version names each intent one time",
+    );
+}
+
+/// An intent that the log does not hold is refused.
+#[test]
+fn an_intent_that_the_log_does_not_hold() {
+    let place = Place::new();
+    place.made();
+    place.refused(
+        &[
+            "propose",
+            "invariant",
+            SHIPS,
+            "Each order ships within a day of its payment.",
+            "--intent",
+            "no-such-intent",
+            "--provenance",
+            "run-1",
+        ],
+        "no intent holds the name no-such-intent",
+    );
+}
+
+/// `boom supersede` of an accepted decision with `--intent` stores the
+/// intent's words in the new version.
+#[test]
+fn a_supersession_from_an_intent() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let body = place.decision_body();
+    let one = place.json(&[
+        "propose",
+        "decision",
+        "orders-ship-from-one-store",
+        "Orders ship from one store.",
+        "--body",
+        &body,
+        "--system",
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.accepted("orders-ship-from-one-store", &one, &ada);
+    let answer = place.json(&[
+        "supersede",
+        "orders-ship-from-one-store",
+        "orders-ship-from-each-store",
+        "Orders ship from the store nearest the buyer.",
+        "--body",
+        &body,
+        "--intent",
+        ORDERS,
+        "--provenance",
+        "run-2",
+    ]);
+    assert_eq!(answer["intents"], json!([format!("{ORDERS}@{v1}")]));
+    assert_eq!(
+        last_claim(&place)["intents"],
+        json!([format!("{ORDERS}@{v1}")])
+    );
+}
+
+// A version's intents are part of its content
+
+/// The same words with one more `--intent` give a second version, with a
+/// different fingerprint.
+#[test]
+fn one_more_intent() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let first = from_intents(&place, &["--intent", ORDERS])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let other = place.json(&[
+        "intent",
+        "propose",
+        "orders-are-tracked",
+        "Each order is tracked until it arrives.",
+        "--key",
+        &ada,
+    ]);
+    let second = from_intents(
+        &place,
+        &[
+            "--amends",
+            &first,
+            "--intent",
+            &format!("{ORDERS}@{v1}"),
+            "--intent",
+            "orders-are-tracked",
+        ],
+    );
+    assert_ne!(second["version"], json!(first));
+    assert_eq!(
+        second["intents"],
+        json!([
+            format!("{ORDERS}@{v1}"),
+            format!("orders-are-tracked@{}", other["version"].as_str().unwrap())
+        ])
+    );
+}
+
+/// Versions proposed with no intent, as before intents came, have the
+/// fingerprints that their entries name once this boom builds its views
+/// again, and their entries name no intents.
+#[test]
+fn a_version_from_before_intents() {
+    let place = Place::new();
+    let ada = place.made();
+    let resident = place.proposed(RESIDENT, "flume has one resident on each host.");
+    place.accepted(RESIDENT, &resident, &ada);
+    let client = place.json(&[
+        "propose",
+        "invariant",
+        CLIENT,
+        "Each host holds one GitHub client.",
+        "--source",
+        RESIDENT,
+        "--provenance",
+        "run-1",
+    ])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.tables_deleted();
+    for entry in place.log() {
+        if entry["act"] != "proposed" {
+            continue;
+        }
+        let signed: Value = serde_json::from_str(entry["signed"].as_str().unwrap()).unwrap();
+        assert_eq!(signed["claim"].get("intents"), None, "{signed}");
+        let name = signed["claim"]["name"].as_str().unwrap();
+        let version = signed["claim"]["version"].as_str().unwrap();
+        assert_eq!(place.show(&format!("{name}@{version}"))["version"], version);
+    }
+    assert_eq!(place.status(CLIENT, &client), "proposed");
+    assert_eq!(place.status(RESIDENT, &resident), "accepted");
+}
+
+// boom show gives the intents of a version
+
+/// `boom show` of a version that names `orders-ship-in-a-day@<v1>` gives
+/// it with its subject and the intent's state now, done once ada marks it
+/// done.
+#[test]
+fn a_versions_intents_shown() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let shipped = from_intents(&place, &["--intent", &format!("{ORDERS}@{v1}")])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.json(&["intent", "done", ORDERS, "--key", &ada]);
+    let shown = place.show(&format!("{SHIPS}@{shipped}"));
+    assert_eq!(
+        shown["intents"],
+        json!([{
+            "intent": ORDERS,
+            "version": v1,
+            "subject": "Each order ships within a day.",
+            "state": "done",
+        }])
+    );
+    let outcome = place.run(&["show", &format!("{SHIPS}@{shipped}")]);
+    assert!(
+        outcome.stdout.contains(&format!(
+            "intent: {ORDERS}@{v1}, done: Each order ships within a day."
+        )),
+        "{outcome:?}"
+    );
+}

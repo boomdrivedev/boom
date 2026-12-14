@@ -214,3 +214,17 @@ The judge SHALL count a version whatever names of the list it holds, so a name t
 
 - **WHEN** an agent calls `private-names_add` with a name
 - **THEN** boom answers with the JSON-RPC error `-32602` naming `private-names_add` and saying that adding a name to the drive's private list is an owner's act, and the log is as it was
+
+### Requirement: Boom refuses an intent's version that holds a name of the list
+
+`boom intent propose` and `boom intent split` SHALL refuse an intent's version that holds a name of the drive's private list in its name, its subject, its body or its provenance, before any key signs, as they refuse a claim's version. Boom SHALL name each place, never the name, exit 2 and append nothing.
+
+#### Scenario: An intent whose subject names a client
+
+- **WHEN** the store speaks versions 1, 2, 5 and 6, the drive's private list holds `Example Client`, and an agent proposes an intent whose subject holds `Example Client`
+- **THEN** boom exits 2, names the subject as the place, does not give `Example Client`, and appends nothing
+
+#### Scenario: A split into an intent whose subject names a client
+
+- **WHEN** the store speaks versions 1, 2, 5 and 6, the list holds `Example Client`, and ada splits a proposed intent with `--into card-checkout=<a subject that holds Example Client>`
+- **THEN** boom exits 2, names the subject of `card-checkout` as the place, does not give `Example Client`, and no key signs

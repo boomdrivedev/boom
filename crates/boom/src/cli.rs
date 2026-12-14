@@ -281,6 +281,12 @@ enum Command {
         /// it.
         #[arg(long, value_name = "CLAIM")]
         cause: Option<String>,
+        /// An intent version that the version came from, `<name>` or
+        /// `<name>@<version>` of an intent of the store; any number of
+        /// times. A name stores the intent's words, or its newest version
+        /// where none of its versions is accepted.
+        #[arg(long = "intent", value_name = "INTENT")]
+        intents: Vec<String>,
     },
     /// Write a person's note on one paragraph of a version of any claim,
     /// its statement as paragraph 0: an entry of the person's, signed by
@@ -328,6 +334,22 @@ enum Command {
         /// by default, for every send.
         #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
         after: u64,
+    },
+    /// An intent of the drive, apart from the claims: propose a version of
+    /// one, answer a version that waits with a yes, a drop or a split, or
+    /// mark one done, reopen it or cancel it.
+    Intent {
+        #[command(subcommand)]
+        what: IntentCommand,
+    },
+    /// List the intents of the drive, apart from the claims, in the order
+    /// of their first versions, each with its state, its words, the
+    /// version that waits and the claims that name it. It writes nothing.
+    Intents {
+        /// Keep only the intents in this state: proposed, in_progress,
+        /// done, canceled, dropped or split; any number of times.
+        #[arg(long, value_name = "STATE", value_parser = intent_state)]
+        state: Vec<String>,
     },
     /// Append an entry of a type that another tool owns, `<tool>.<type>`,
     /// with its links and its content: an agent's, or a registered
@@ -540,6 +562,12 @@ enum Command {
         /// of an accepted claim answers each open note of that claim.
         #[arg(long = "answers", value_name = "NOTE=WORDS")]
         answers: Vec<String>,
+        /// An intent version that the version came from, `<name>` or
+        /// `<name>@<version>` of an intent of the store; any number of
+        /// times. A name stores the intent's words, or its newest version
+        /// where none of its versions is accepted.
+        #[arg(long = "intent", value_name = "INTENT")]
+        intents: Vec<String>,
         /// The agent's session or run.
         #[arg(long, value_name = "TEXT", conflicts_with = "key")]
         provenance: Option<String>,
@@ -849,6 +877,126 @@ enum PrivateNamesCommand {
         #[arg(long, value_name = "KEY")]
         key: Option<PathBuf>,
     },
+}
+
+#[derive(Subcommand, Debug)]
+enum IntentCommand {
+    /// Propose a version of an intent: an agent's, naming its provenance,
+    /// which waits on a person's answer, or a person's, signed with their
+    /// key, which is their yes.
+    Propose {
+        /// The intent's name, kebab case, its own for life.
+        name: String,
+        /// The intent in one line.
+        subject: String,
+        /// The version this one amends: the intent's newest version.
+        #[arg(long, value_name = "VERSION")]
+        amends: Option<String>,
+        /// A file whose text is the rest of the intent's words.
+        #[arg(long, value_name = "FILE")]
+        body: Option<PathBuf>,
+        /// The agent's session or run.
+        #[arg(long, value_name = "TEXT", conflicts_with = "key")]
+        provenance: Option<String>,
+        /// A person's security key, to propose as that person.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Say yes to a version of an intent that waits, as a person, signed
+    /// with their key: the version is the intent's words, and a proposed
+    /// intent is in progress.
+    Yes {
+        /// The intent, `<name>` for its version that waits, or
+        /// `<name>@<version>`.
+        target: String,
+        /// The person's security key; by default the key of Boom's
+        /// settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Drop a version of an intent that waits, as a person, signed with
+    /// their key: an intent with no accepted version is dropped.
+    Drop {
+        /// The intent, `<name>` for its version that waits, or
+        /// `<name>@<version>`.
+        target: String,
+        /// The person's security key; by default the key of Boom's
+        /// settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Split the version that waits of a proposed intent into two
+    /// intents, as a person, signed with their key: the intent reads
+    /// split, and each of the two is proposed.
+    Split {
+        /// The intent, `<name>@<version>` of its version that waits, or
+        /// `<name>`.
+        target: String,
+        /// An intent that the split makes, `<name>=<subject>`, read at its
+        /// first `=`; two times.
+        #[arg(long = "into", value_name = "NAME=SUBJECT")]
+        into: Vec<String>,
+        /// The person's security key; by default the key of Boom's
+        /// settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Mark an intent in progress done, as a person, signed with their
+    /// key, naming its words.
+    Done {
+        /// The intent, `<name>` for its words, or `<name>@<version>`.
+        target: String,
+        /// The person's security key; by default the key of Boom's
+        /// settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Reopen a done intent, as a person, signed with their key, naming
+    /// its words: it is in progress again.
+    Reopen {
+        /// The intent, `<name>` for its words, or `<name>@<version>`.
+        target: String,
+        /// The person's security key; by default the key of Boom's
+        /// settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Cancel an intent in progress, as a person, signed with their key,
+    /// naming its words.
+    Cancel {
+        /// The intent, `<name>` for its words, or `<name>@<version>`.
+        target: String,
+        /// The person's security key; by default the key of Boom's
+        /// settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+    },
+    /// Show one intent: its state, each of its versions, each act on it
+    /// and the claims that name it. It writes nothing.
+    Show {
+        /// The intent's name.
+        name: String,
+    },
+    /// Give each act on the intents after a reader's position, the oldest
+    /// first, and the log's last entry, which the reader saves as its next
+    /// position. It writes nothing.
+    Acts {
+        /// The reader's position, the number of the last entry it read; 0
+        /// by default, for every act.
+        #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
+        after: u64,
+    },
+}
+
+/// An intent's state as `--state` names it: one of the six states.
+fn intent_state(given: &str) -> Result<String, String> {
+    crate::intent::IntentState::from_name(given)
+        .map(|state| state.as_str().to_owned())
+        .ok_or_else(|| {
+            format!(
+                "an intent's state is one of proposed, in_progress, done, canceled, dropped and split: {given} is not"
+            )
+        })
 }
 
 #[derive(Subcommand, Debug)]
@@ -1593,6 +1741,8 @@ fn execute(
                 env,
             )
         }
+        Command::Intent { what } => intent_command(&path?, what, keys, env),
+        Command::Intents { state } => intents_list(&path?, &state),
         Command::Propose {
             kind,
             name,
@@ -1614,6 +1764,7 @@ fn execute(
             view,
             narratives,
             cause,
+            intents,
         } => propose(
             &path?,
             Proposed {
@@ -1636,6 +1787,7 @@ fn execute(
                 view,
                 narratives,
                 cause,
+                intents,
                 supersedes: None,
                 kept_body: None,
             },
@@ -1651,6 +1803,7 @@ fn execute(
             body,
             reason,
             answers,
+            intents,
             provenance,
             key,
         } => supersede(
@@ -1663,6 +1816,7 @@ fn execute(
                 body,
                 reason,
                 answers,
+                intents,
                 provenance,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
@@ -2394,6 +2548,649 @@ fn private_name_act(
     })
 }
 
+/// `boom intent <what>`: a version of an intent, or a person's act on
+/// one (boom-keeps-each-intent).
+fn intent_command(
+    path: &Location,
+    what: IntentCommand,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let (act, target, into, key) = match what {
+        IntentCommand::Propose {
+            name,
+            subject,
+            amends,
+            body,
+            provenance,
+            key,
+        } => {
+            let given = IntentProposed {
+                name,
+                subject,
+                amends,
+                body,
+                provenance,
+            };
+            let key = key.as_deref().map(|key| given_key(key, env));
+            return intent_propose(path, &given, key.as_ref(), keys, env);
+        }
+        IntentCommand::Yes { target, key } => (IntentMove::Yes, target, Vec::new(), key),
+        IntentCommand::Drop { target, key } => (IntentMove::Drop, target, Vec::new(), key),
+        IntentCommand::Split { target, into, key } => (IntentMove::Split, target, into, key),
+        IntentCommand::Done { target, key } => (IntentMove::Done, target, Vec::new(), key),
+        IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, Vec::new(), key),
+        IntentCommand::Cancel { target, key } => (IntentMove::Cancel, target, Vec::new(), key),
+        IntentCommand::Show { name } => return intent_show(path, &name),
+        IntentCommand::Acts { after } => return intent_acts(path, after),
+    };
+    let key = person_key(key.as_deref(), env)?;
+    intent_act(path, act, &target, &into, key.as_ref(), keys, env)
+}
+
+/// The words of a version of an intent that a view gives, `{version,
+/// subject}`: `<version>: <subject>`.
+fn intent_version_words(named: &Value) -> String {
+    format!(
+        "{}: {}",
+        named["version"].as_str().unwrap_or_default(),
+        named["subject"].as_str().unwrap_or_default()
+    )
+}
+
+/// The words of an intent as `boom intents` lists it: its name and state,
+/// its words, the version that waits, the version it was split from and
+/// each claim that names it.
+fn listed_intent_words(intent: &Value) -> String {
+    let state = intent["state"]
+        .as_str()
+        .and_then(crate::intent::IntentState::from_name)
+        .map_or("", crate::intent::IntentState::words);
+    let mut words = format!("{}, {state}\n", intent["name"].as_str().unwrap_or_default());
+    if !intent["words"].is_null() {
+        words.push_str(&format!(
+            "  words: {}\n",
+            intent_version_words(&intent["words"])
+        ));
+    }
+    if !intent["waiting"].is_null() {
+        words.push_str(&format!(
+            "  waits: {}\n",
+            intent_version_words(&intent["waiting"])
+        ));
+    }
+    if let Some(from) = intent["split_from"].as_str() {
+        words.push_str(&format!("  split from: {from}\n"));
+    }
+    for claim in intent["claims"].as_array().into_iter().flatten() {
+        words.push_str(&format!(
+            "  claim: {} {}@{}, {}, from {}@{}\n",
+            claim["kind"].as_str().unwrap_or_default(),
+            claim["claim"].as_str().unwrap_or_default(),
+            claim["version"].as_str().unwrap_or_default(),
+            claim["status"].as_str().unwrap_or_default(),
+            intent["name"].as_str().unwrap_or_default(),
+            claim["intent_version"].as_str().unwrap_or_default()
+        ));
+    }
+    words
+}
+
+/// `boom intents`: each intent of the store, apart from the claims, in
+/// the order of its first version, those in `states` alone where it names
+/// some, `boom-intents/1`. It writes nothing.
+fn intents_list(path: &Location, states: &[String]) -> Result<Answer, Failure> {
+    let states: Vec<crate::intent::IntentState> = states
+        .iter()
+        .filter_map(|state| crate::intent::IntentState::from_name(state))
+        .collect();
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let intents = crate::intent::intents(conn, &states)?;
+        let mut words: String = intents.iter().map(listed_intent_words).collect();
+        if intents.is_empty() {
+            words.push_str("No intent.\n");
+        }
+        Ok(Answer {
+            json: json!({
+                "format": "boom-intents/1",
+                "store": path.display().to_string(),
+                "intents": intents,
+            }),
+            words,
+        })
+    })
+}
+
+/// The words of an act on an intent as `boom intent acts` and `boom intent
+/// show` give it: its entry, its act, the intent version it names, its
+/// answer and the versions a split makes, and its actor.
+fn intent_act_words(act: &Value) -> String {
+    let mut words = format!(
+        "entry {}: {} {}@{}",
+        act["entry"],
+        act["act"].as_str().unwrap_or_default(),
+        act["intent"].as_str().unwrap_or_default(),
+        act["version"].as_str().unwrap_or_default()
+    );
+    if let Some(answer) = act["answer"].as_str() {
+        words.push_str(&format!(" {answer}"));
+    }
+    let into: Vec<&str> = act["into"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if !into.is_empty() {
+        words.push_str(&format!(" into {}", into.join(", ")));
+    }
+    match (act["person"].as_str(), act["provenance"].as_str()) {
+        (Some(person), _) => words.push_str(&format!(" by {person}")),
+        (None, Some(provenance)) => words.push_str(&format!(" by an agent ({provenance})")),
+        _ => {}
+    }
+    words.push('\n');
+    words
+}
+
+/// `boom intent show <name>`: one intent, with each of its versions, each
+/// act on it and the claims that name it, `boom-intent/1`. It writes
+/// nothing.
+fn intent_show(path: &Location, name: &str) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let Some(intent) = crate::intent::intent(conn, name)? else {
+            return Err(Failure::refused(format!("no intent holds the name {name}")));
+        };
+        let mut words = listed_intent_words(&intent);
+        for version in intent["versions"].as_array().into_iter().flatten() {
+            words.push_str(&format!(
+                "version {} {}, proposed in entry {}",
+                version["version"].as_str().unwrap_or_default(),
+                version["status"].as_str().unwrap_or_default(),
+                version["proposed_in"]
+            ));
+            if let Some(base) = version["base"].as_str() {
+                words.push_str(&format!(", amends {base}"));
+            }
+            if let (Some(answer), Some(by)) =
+                (version["answer"].as_str(), version["answered_by"].as_str())
+            {
+                words.push_str(&format!(
+                    "; {by} answered {answer} in entry {}",
+                    version["answered_in"]
+                ));
+            }
+            words.push_str(&format!(
+                "\n  {}\n",
+                version["subject"].as_str().unwrap_or_default()
+            ));
+            if let Some(body) = version["body"].as_str() {
+                for line in body.lines() {
+                    words.push_str(&format!("  {line}\n"));
+                }
+            }
+        }
+        for act in intent["acts"].as_array().into_iter().flatten() {
+            words.push_str(&intent_act_words(act));
+        }
+        let mut json = serde_json::Map::new();
+        json.insert("format".into(), json!("boom-intent/1"));
+        json.insert("store".into(), json!(path.display().to_string()));
+        if let Value::Object(shown) = intent {
+            json.extend(shown);
+        }
+        Ok(Answer {
+            json: Value::Object(json),
+            words,
+        })
+    })
+}
+
+/// `boom intent acts --after <entry>`: each counted act on an intent
+/// after the reader's position, the oldest first, and the log's last
+/// entry, which the reader saves as its next position
+/// (a-reader-keeps-its-own-position), `boom-intent-acts/1`. It writes
+/// nothing, and refuses a position after the log's last entry, as `boom
+/// sends` does.
+fn intent_acts(path: &Location, after: u64) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let read = crate::intent::acts_after(conn, after)?;
+        let head = read.head;
+        if after > head {
+            return Err(Failure::refused(format!(
+                "--after {after} names an entry after the log: the log ends at entry {head}"
+            )));
+        }
+        let acts: Vec<Value> = read
+            .acts
+            .iter()
+            .map(crate::intent::IntentAct::json)
+            .collect();
+        let mut words: String = acts.iter().map(intent_act_words).collect();
+        if acts.is_empty() {
+            words.push_str(&format!("No act on an intent after entry {after}.\n"));
+        }
+        words.push_str(&format!("head: {head}\n"));
+        Ok(Answer {
+            json: json!({
+                "format": "boom-intent-acts/1",
+                "after": after,
+                "head": head,
+                "acts": acts,
+            }),
+            words,
+        })
+    })
+}
+
+/// What `boom intent propose` is given.
+struct IntentProposed {
+    name: String,
+    subject: String,
+    amends: Option<String>,
+    body: Option<PathBuf>,
+    provenance: Option<String>,
+}
+
+/// `boom intent propose`: an agent's version of an intent, with its
+/// provenance and no signature, which waits on a person's answer, or a
+/// person's, signed with their key, which is their yes
+/// (what-a-member-makes-is-approved-by-their-act). Its texts are held to
+/// the drive's private list before the judge and before any key signs
+/// (boom-refuses-a-version-that-names-a-private-name).
+fn intent_propose(
+    path: &Location,
+    given: &IntentProposed,
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    if key.is_none()
+        && given
+            .provenance
+            .as_deref()
+            .is_none_or(|provenance| provenance.trim().is_empty())
+    {
+        return Err(Failure::refused(
+            "an agent's proposal names its provenance, with --provenance; a person's is signed, with --key",
+        ));
+    }
+    let body = match &given.body {
+        Some(file) => {
+            let bytes = std::fs::read(file).map_err(|error| {
+                Failure::refused(format!(
+                    "the body {} cannot be read: {error}",
+                    file.display()
+                ))
+            })?;
+            if std::str::from_utf8(&bytes).is_err() {
+                return Err(Failure::refused(format!(
+                    "a body is text: {} is not UTF-8",
+                    file.display()
+                )));
+            }
+            Some(bytes)
+        }
+        None => None,
+    };
+    let written_body = body
+        .as_deref()
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+    let texts = crate::private_names::intent_texts(
+        &given.name,
+        &given.subject,
+        written_body.as_deref(),
+        given.provenance.as_deref().filter(|_| key.is_none()),
+    );
+    let mut store = Store::open_to_write(path)?;
+    let signer = key.map(|key| keys.signer(key)).transpose()?;
+    let scope = Scope {
+        intents: std::iter::once(given.name.clone()).collect(),
+        ..Scope::default()
+    };
+    let blobs: Vec<&[u8]> = body.as_deref().into_iter().collect();
+    let intent = crate::intent::version(
+        &given.name,
+        given.amends.clone(),
+        &given.subject,
+        body.as_deref().map(crate::sha256_hex),
+        None,
+    );
+    let (written, state) = write_told(&mut store, &scope, signer.as_deref(), &blobs, |state| {
+        crate::private_names::check(&state.private_list(), &texts)?;
+        let actor = match (&signer, key) {
+            (Some(signer), Some(key)) => Actor::Person(person_of(state, signer.as_ref(), key)?),
+            _ => Actor::Agent {
+                provenance: given.provenance.clone().unwrap_or_default(),
+            },
+        };
+        let told = format!(
+            "This version of the intent {}@{} is your yes: {}\n",
+            intent.name, intent.version, intent.subject
+        );
+        Ok((
+            Entry {
+                at: env.clock.now(),
+                rules: crate::judge::RULES,
+                read: None,
+                actor,
+                act: Act::IntentProposed {
+                    intent: Box::new(intent.clone()),
+                },
+            },
+            told,
+        ))
+    })?;
+    Ok(intent_act_answer(
+        path,
+        "intent_proposed",
+        written.seq(),
+        &state,
+        &intent.name,
+        &intent.version,
+        &[],
+    ))
+}
+
+/// A person's act on an intent: an answer to a version that waits, or a
+/// move of the intent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IntentMove {
+    Yes,
+    Drop,
+    Split,
+    Done,
+    Reopen,
+    Cancel,
+}
+
+impl IntentMove {
+    /// The command, `boom intent <word>`, as a refusal names it.
+    fn word(self) -> &'static str {
+        match self {
+            IntentMove::Yes => "yes",
+            IntentMove::Drop => "drop",
+            IntentMove::Split => "split",
+            IntentMove::Done => "done",
+            IntentMove::Reopen => "reopen",
+            IntentMove::Cancel => "cancel",
+        }
+    }
+
+    /// Whether it answers a version that waits, rather than naming the
+    /// intent's words.
+    fn answers(self) -> bool {
+        matches!(self, IntentMove::Yes | IntentMove::Drop | IntentMove::Split)
+    }
+}
+
+/// The intent's name and the version that `target` names: `<name>@<version>`,
+/// or `<name>` for the version that waits on an answer where `act`
+/// answers one, else for the intent's words.
+fn intent_target(
+    state: &State,
+    act: IntentMove,
+    target: &str,
+) -> Result<(String, String), Failure> {
+    if let Some((name, version)) = target.split_once('@') {
+        return Ok((name.to_owned(), version.to_owned()));
+    }
+    let Some(intent) = state.intents.get(target) else {
+        return Err(Failure::refused(format!(
+            "no intent holds the name {target}"
+        )));
+    };
+    let version = if act.answers() {
+        intent.waiting().map(|held| held.intent.version.clone())
+    } else {
+        intent.words.clone()
+    };
+    version
+        .map(|version| (target.to_owned(), version))
+        .ok_or_else(|| {
+            Failure::refused(if act.answers() {
+                format!(
+                    "no version of {target} waits on an answer: the intent is {}",
+                    intent.state.words()
+                )
+            } else {
+                format!(
+                    "{target} has no words: the intent is {}",
+                    intent.state.words()
+                )
+            })
+        })
+}
+
+/// The two intents that `--into` gives a split of `name@version`, each
+/// `<name>=<subject>` read at its first `=`, each a first version with no
+/// body, split from the version answered (a-split-intent-reads-split).
+fn split_into(
+    name: &str,
+    version: &str,
+    into: &[String],
+) -> Result<Vec<crate::entry::IntentVersion>, Failure> {
+    if into.len() != 2 {
+        return Err(Failure::refused(format!(
+            "a split makes two intents: boom intent split takes --into two times, and it is given {}",
+            plural(into.len(), "time", "times")
+        )));
+    }
+    let from = Named {
+        name: name.to_owned(),
+        version: version.to_owned(),
+    };
+    into.iter()
+        .map(|given| {
+            let (made, subject) = given.split_once('=').ok_or_else(|| {
+                Failure::refused(
+                    "--into names the intent that a split makes and its subject, <name>=<subject>: one --into gives no =",
+                )
+            })?;
+            Ok(crate::intent::version(
+                made.trim(),
+                None,
+                subject.trim(),
+                None,
+                Some(from.clone()),
+            ))
+        })
+        .collect()
+}
+
+/// A person's answer to a version of an intent that waits, `boom intent
+/// yes`, `drop` or `split`, or their mark done, reopen or cancel, `boom
+/// intent done`, `reopen` or `cancel`: one entry that their key signs,
+/// with `--key` or the key of Boom's settings
+/// (an-intent-is-proposed-in-progress-done-or-canceled).
+fn intent_act(
+    path: &Location,
+    act: IntentMove,
+    target: &str,
+    into: &[String],
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let Some(key) = key else {
+        return Err(Failure::refused(format!(
+            "only a person acts on an intent: boom intent {} takes the person's --key, or the key in Boom's settings",
+            act.word()
+        )));
+    };
+    let name = target.split_once('@').map_or(target, |(name, _)| name);
+    let mut scope = Scope {
+        intents: std::iter::once(name.to_owned()).collect(),
+        ..Scope::default()
+    };
+    // The intents that a split makes are read, for the judge to find
+    // whether an intent holds their names.
+    scope.intents.extend(
+        into.iter()
+            .filter_map(|given| given.split_once('='))
+            .map(|(made, _)| made.trim().to_owned()),
+    );
+    let mut store = Store::open_to_write(path)?;
+    let signer = keys.signer(key)?;
+    let mut acted = None;
+    let (written, state) = write_told(&mut store, &scope, Some(signer.as_ref()), &[], |state| {
+        let (name, version) = intent_target(state, act, target)?;
+        let mut made = Vec::new();
+        if act == IntentMove::Split {
+            made = split_into(&name, &version, into)?;
+            // The name of each intent that a split makes is held to the
+            // drive's private list before its subject, so that no refusal
+            // gives a name of the list as a place.
+            let list = state.private_list();
+            let names: Vec<crate::private_names::Text> = made
+                .iter()
+                .enumerate()
+                .map(|(at, made)| crate::private_names::Text {
+                    place: crate::private_names::Place::SplitName(at + 1),
+                    text: made.name.clone(),
+                })
+                .collect();
+            crate::private_names::check(&list, &names)?;
+            let subjects: Vec<crate::private_names::Text> = made
+                .iter()
+                .map(|made| crate::private_names::Text {
+                    place: crate::private_names::Place::SplitSubject(made.name.clone()),
+                    text: made.subject.clone(),
+                })
+                .collect();
+            crate::private_names::check(&list, &subjects)?;
+        }
+        let person = person_of(state, signer.as_ref(), key)?;
+        let (entry_act, told) = match act {
+            IntentMove::Yes | IntentMove::Drop | IntentMove::Split => {
+                let answer = match act {
+                    IntentMove::Yes => crate::entry::IntentAnswer::Yes,
+                    IntentMove::Drop => crate::entry::IntentAnswer::Drop,
+                    _ => crate::entry::IntentAnswer::Split,
+                };
+                let mut told = format!(
+                    "This answer says {} to the intent {name}@{version}",
+                    answer.as_str()
+                );
+                if !made.is_empty() {
+                    told.push_str(&format!(
+                        ", splitting it into {}",
+                        made.iter()
+                            .map(|made| format!("{}@{}", made.name, made.version))
+                            .collect::<Vec<_>>()
+                            .join(" and ")
+                    ));
+                }
+                told.push_str(".\n");
+                (
+                    Act::IntentAnswered {
+                        name: name.clone(),
+                        version: version.clone(),
+                        answer,
+                        into: made.clone(),
+                    },
+                    told,
+                )
+            }
+            IntentMove::Done => (
+                Act::IntentMarkedDone {
+                    name: name.clone(),
+                    version: version.clone(),
+                },
+                format!("This act marks the intent {name}@{version} done.\n"),
+            ),
+            IntentMove::Reopen => (
+                Act::IntentReopened {
+                    name: name.clone(),
+                    version: version.clone(),
+                },
+                format!("This act reopens the intent {name}@{version}.\n"),
+            ),
+            IntentMove::Cancel => (
+                Act::IntentCanceled {
+                    name: name.clone(),
+                    version: version.clone(),
+                },
+                format!("This act cancels the intent {name}@{version}.\n"),
+            ),
+        };
+        let act_name = entry_act.name().to_owned();
+        acted = Some((act_name, name, version, made));
+        Ok((
+            Entry {
+                at: env.clock.now(),
+                rules: crate::judge::RULES,
+                read: None,
+                actor: Actor::Person(person),
+                act: entry_act,
+            },
+            told,
+        ))
+    })?;
+    let (act_name, name, version, made) = acted.expect("an act written was made");
+    Ok(intent_act_answer(
+        path,
+        &act_name,
+        written.seq(),
+        &state,
+        &name,
+        &version,
+        &made,
+    ))
+}
+
+/// The answer of a version of an intent or of an act on one,
+/// `boom-intent-act/1`: the act, its entry, the intent version it names,
+/// the version's status, the intent's state after it, and the command
+/// with which a person says yes to a version that waits.
+fn intent_act_answer(
+    path: &Location,
+    act: &str,
+    seq: u64,
+    state: &State,
+    name: &str,
+    version: &str,
+    made: &[crate::entry::IntentVersion],
+) -> Answer {
+    let intent = state.intents.get(name);
+    let status = intent
+        .and_then(|intent| intent.version(version))
+        .map_or("", |held| held.status.as_str());
+    let intent_state = intent.map_or(crate::intent::IntentState::Proposed, |intent| intent.state);
+    let yes =
+        (status == "proposed").then(|| format!("boom intent yes {name}@{version} --key <key>"));
+    let mut words = format!(
+        "{act} {name}@{version}: the version is {status} and the intent is {}, by entry {seq}\n",
+        intent_state.words()
+    );
+    for made in made {
+        words.push_str(&format!(
+            "{}@{} is proposed, split from {name}@{version}: {}\n",
+            made.name, made.version, made.subject
+        ));
+    }
+    if let Some(yes) = &yes {
+        words.push_str(&format!("a person says yes with: {yes}\n"));
+    }
+    Answer {
+        json: json!({
+            "format": "boom-intent-act/1",
+            "store": path.display().to_string(),
+            "act": act,
+            "entry": seq,
+            "intent": name,
+            "version": version,
+            "status": status,
+            "state": intent_state.as_str(),
+            "yes": yes,
+        }),
+        words,
+    }
+}
+
 /// The key that `named` names among `person`'s keys: a fingerprint,
 /// `SHA256:<base64>`, of a key that they hold or held, or else a public
 /// key file.
@@ -2517,6 +3314,9 @@ struct Proposed {
     view: Option<String>,
     narratives: Vec<String>,
     cause: Option<String>,
+    /// The intents it came from, each `<name>` or `<name>@<version>`, as
+    /// given.
+    intents: Vec<String>,
     /// The accepted version it supersedes, which `boom supersede` names.
     supersedes: Option<crate::claim::Supersession>,
     /// The fingerprint of a body that the store keeps, which the version
@@ -2586,6 +3386,40 @@ fn resolve_edges(state: &State, flag: &str, given: &[String]) -> Result<Vec<Stri
         .map(|edge| resolve_edge(state, flag, edge))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(crate::claim::once(&resolved))
+}
+
+/// The intent versions that `--intent` names, as an entry stores them,
+/// `<name>@<version>`, each one time in the order first given: for a name,
+/// the intent's words, or its newest version where none of its versions
+/// is accepted (everything-done-for-an-intent-names-it-by-version).
+fn resolve_intents(state: &State, given: &[String]) -> Result<Vec<String>, Failure> {
+    let mut resolved: Vec<String> = Vec::with_capacity(given.len());
+    for one in given {
+        let stored = if one.contains('@') {
+            one.clone()
+        } else {
+            let intent = state
+                .intents
+                .get(one)
+                .ok_or_else(|| Failure::refused(format!("no intent holds the name {one}")))?;
+            let version = intent
+                .words
+                .clone()
+                .or_else(|| intent.head().map(|held| held.intent.version.clone()))
+                .or_else(|| {
+                    intent
+                        .versions
+                        .last()
+                        .map(|held| held.intent.version.clone())
+                })
+                .unwrap_or_default();
+            format!("{one}@{version}")
+        };
+        if !resolved.contains(&stored) {
+            resolved.push(stored);
+        }
+    }
+    Ok(resolved)
 }
 
 /// The origins `--origin` names, each one time, in the order given,
@@ -2955,8 +3789,15 @@ fn propose(
             )
             .map(str::to_owned),
     );
-    // The judge reads each outline for the one book of a store.
+    // The judge reads each outline for the one book of a store, and each
+    // intent that the version names.
     scope.outlines = proposed.kind == Kind::Outline;
+    scope.intents.extend(proposed.intents.iter().map(|given| {
+        given
+            .split_once('@')
+            .map_or(given.as_str(), |(name, _)| name)
+            .to_owned()
+    }));
     scope
         .notes
         .extend(answers.iter().map(|answer| answer.note.clone()));
@@ -3015,20 +3856,22 @@ fn propose(
         proposal
     };
     // The edges are part of its content, so a person signs them.
-    let version_of = |attach: Option<&Attach>, edges: [Vec<String>; 4], cause: Option<String>| {
+    let version_of = |attach: Option<&Attach>, edges: [Vec<String>; 5], cause: Option<String>| {
         let mut proposal = version_without_edges(attach);
-        let [source, changes, includes, narratives] = edges;
+        let [source, changes, includes, narratives, intents] = edges;
         if source.is_empty()
             && changes.is_empty()
             && origin.is_empty()
             && includes.is_empty()
             && answers.is_empty()
             && narratives.is_empty()
+            && intents.is_empty()
             && cause.is_none()
             && proposed.supersedes.is_none()
         {
             return proposal;
         }
+        proposal.intents = intents;
         proposal.cause = cause;
         proposal.supersedes.clone_from(&proposed.supersedes);
         proposal.source = source;
@@ -3070,9 +3913,10 @@ fn propose(
             .as_deref()
             .map(|given| resolve_edge(state, "cause", given))
             .transpose()?;
+        let intents = resolve_intents(state, &proposed.intents)?;
         let proposal = version_of(
             attach.as_ref(),
-            [source, changes, includes, narratives],
+            [source, changes, includes, narratives, intents],
             cause,
         );
         made = Some(proposal.clone());
@@ -3142,6 +3986,9 @@ fn propose(
     if let Some(cause) = &proposal.cause {
         words.push_str(&format!("cause: {cause}\n"));
     }
+    for intent in &proposal.intents {
+        words.push_str(&format!("intent: {intent}\n"));
+    }
     if let Some(supersession) = &proposal.supersedes {
         words.push_str(&format!("supersedes: {}\n", supersession.claim));
         if let Some(reason) = &supersession.reason {
@@ -3172,6 +4019,7 @@ fn propose(
             "view": proposal.view,
             "narratives": proposal.narratives,
             "cause": proposal.cause,
+            "intents": proposal.intents,
             "accept": accept,
             "plan_words": plan_words,
         }),
@@ -3359,6 +4207,7 @@ struct Superseding {
     body: Option<PathBuf>,
     reason: Option<String>,
     answers: Vec<String>,
+    intents: Vec<String>,
     provenance: Option<String>,
 }
 
@@ -3446,6 +4295,7 @@ fn supersede(
         view: None,
         narratives: Vec::new(),
         cause: None,
+        intents: given.intents.clone(),
         supersedes: Some(supersedes),
         kept_body: None,
     };
@@ -4841,7 +5691,15 @@ fn show(
         // The paragraphs of a version of any claim, its statement as
         // paragraph 0, its answers and the notes on it
         // (a-note-is-on-a-paragraph-of-any-claims-version).
-        let state = store::load_state_for(conn, &Scope::names([name]))?;
+        let mut scope = Scope::names([name]);
+        scope.intents.extend(
+            view.intents
+                .iter()
+                .map(|stored| stored.split_once('@').map_or(stored.as_str(), |(name, _)| name).to_owned()),
+        );
+        let state = store::load_state_for(conn, &scope)?;
+        let (intents, intent_words) = intents_shown(&state, &view.intents);
+        object.insert("intents".into(), intents);
         let numbered =
             crate::narrative::numbered(&view.statement, body.as_deref().unwrap_or_default());
         object.insert(
@@ -4940,6 +5798,7 @@ fn show(
         }
         words.push_str(&view_words);
         words.push_str(&edge_words);
+        words.push_str(&intent_words);
         words.push_str(&narrative_words);
         if let Some(body) = &body {
             words.push('\n');
@@ -4953,6 +5812,34 @@ fn show(
             words,
         })
     })
+}
+
+/// The intent versions that a version names, as `boom show
+/// <name>@<version>` gives them, in their order: each with its subject and
+/// the intent's state now.
+fn intents_shown(state: &State, intents: &[String]) -> (Value, String) {
+    let mut shown = Vec::with_capacity(intents.len());
+    let mut words = String::new();
+    for stored in intents {
+        let (name, version) = stored.split_once('@').unwrap_or((stored, ""));
+        let intent = state.intents.get(name);
+        let subject = intent
+            .and_then(|intent| intent.version(version))
+            .map(|held| held.intent.subject.clone());
+        let intent_state = intent.map(|intent| intent.state);
+        shown.push(json!({
+            "intent": name,
+            "version": version,
+            "subject": subject,
+            "state": intent_state.map(crate::intent::IntentState::as_str),
+        }));
+        words.push_str(&format!(
+            "intent: {name}@{version}, {}: {}\n",
+            intent_state.map_or("held by no intent", crate::intent::IntentState::words),
+            subject.as_deref().unwrap_or_default()
+        ));
+    }
+    (Value::Array(shown), words)
 }
 
 /// The edges of a version as `boom show <name>@<version>` gives them, in
@@ -6075,13 +6962,15 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                     .unwrap_or(Value::Null)
             };
             let parsed = Entry::parse(&row.signed);
+            // An entry of an intent names its intent version, and no claim.
             let targets: Vec<String> = parsed
                 .as_ref()
                 .map(|entry| {
                     entry
                         .act
                         .targets()
-                        .iter()
+                        .into_iter()
+                        .chain(entry.act.intent_target())
                         .map(|(name, version)| format!("{name}@{version}"))
                         .collect()
                 })
@@ -6150,6 +7039,28 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 }) = &parsed
                 {
                     format!(" {person} {}", key_words(key))
+                } else if let Ok(Entry {
+                    act:
+                        Act::IntentAnswered {
+                            name,
+                            version,
+                            answer,
+                            into,
+                        },
+                    ..
+                }) = &parsed
+                {
+                    let mut line = format!(" {name}@{version} {}", answer.as_str());
+                    if !into.is_empty() {
+                        line.push_str(&format!(
+                            " into {}",
+                            into.iter()
+                                .map(|made| format!("{}@{}", made.name, made.version))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ));
+                    }
+                    line
                 } else if !targets.is_empty() {
                     format!(" {}", targets.join(", "))
                 } else if !links.is_empty() {

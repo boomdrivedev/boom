@@ -105,6 +105,14 @@ pub struct Made {
     /// The acts that end the round on each batch that waits, as
     /// [`acts_of`] gives them.
     pub acts: Vec<Value>,
+    /// The judge's intents, each with its state and its claims, which no
+    /// file holds: the example's tables hold their rows.
+    pub intents: Vec<Value>,
+    /// The judge's acts on an intent after entry 0, which no file holds.
+    pub intent_acts: Vec<Value>,
+    /// The last entry that the judge's acts on an intent name as their
+    /// head.
+    pub intent_head: u64,
 }
 
 /// The image address of an example's pages: each image of a page is
@@ -274,6 +282,8 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
     let levels = serde_json::from_str(&boom_judge::host::levels(db).unwrap())
         .expect("the levels are a JSON array");
     let acts = acts_of(db, name, accepter, &waiting);
+    let intents = boom::intent::intents(db, &[]).unwrap();
+    let after = boom::intent::acts_after(db, 0).unwrap();
     Made {
         tables,
         waiting,
@@ -284,6 +294,13 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         book,
         levels,
         acts,
+        intents,
+        intent_acts: after
+            .acts
+            .iter()
+            .map(boom::intent::IntentAct::json)
+            .collect(),
+        intent_head: after.head,
     }
 }
 
@@ -501,6 +518,9 @@ fn an_example_replayed() {
             book: example["book"].clone(),
             levels: example["levels"].as_array().cloned().unwrap_or_default(),
             acts: made.acts,
+            intents: made.intents,
+            intent_acts: made.intent_acts,
+            intent_head: made.intent_head,
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -879,7 +899,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, a signed accept of rule set 7, and a signed accept of rule set 8.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, a signed accept of rule set 7, a signed accept of rule set 8, and an intent's proposal of rule set 9, which counts for nothing.",
         run: older_forms,
     },
     Scenario {
@@ -931,6 +951,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "cloud-acts",
         description: "A member's accept, send back and drop as the cloud writes them, each the judge's signed part signed by the member's passkey in a version 2 event, and a person's accept of their own ruling as the cloud writes it, which counts for nothing, so the ruling waits on another person.",
         run: cloud_acts,
+    },
+    Scenario {
+        name: "intents",
+        description: "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, saying yes to one and dropping the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, to which an agent's unsigned yes counts for nothing.",
+        run: intents,
     }]
 }
 
@@ -1884,7 +1909,8 @@ fn persons(person: &str, act: boom::entry::Act, rules: u32) -> boom::entry::Entr
 }
 
 /// The example `older-forms`: entries made by hand as older booms wrote
-/// them, each one that counts.
+/// them, each one that counts but an intent's proposal of rule set 9,
+/// before intents came.
 fn older_forms(place: &Place) -> &'static str {
     use boom::entry::{Act, Blob, Event, Named};
     let ada = place.made();
@@ -2106,6 +2132,188 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // An agent's proposal of an intent under rule set 9, the rule set
+    // before intents, which counts for nothing.
+    place.append_by_hand(
+        &boom::entry::Entry {
+            at: 1_763_424_300,
+            rules: boom::judge::PRIVATE_NAMES,
+            read: None,
+            actor: boom::entry::Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::IntentProposed {
+                intent: Box::new(boom::intent::version(
+                    "currencies-convert-at-the-days-rate",
+                    None,
+                    "Each amount converts at the day's rate.",
+                    None,
+                    None,
+                )),
+            },
+        },
+        None,
+    );
+    "ada"
+}
+
+/// The example `intents`: an agent proposes `checkout-in-under-a-minute`
+/// and a newer draft of it, which ada splits into two intents, saying yes
+/// to one and dropping the other; ada opens `orders-ship-in-a-day` by her
+/// own version, an agent proposes an invariant that names both intents in
+/// progress, and ada marks `orders-ship-in-a-day` done, reopens it and
+/// marks it done again; ada opens `gift-wrap-at-checkout` and cancels it;
+/// an agent proposes `returns-within-a-month`, which waits, and an agent's
+/// unsigned yes to it counts for nothing (boom-keeps-each-intent).
+fn intents(place: &Place) -> &'static str {
+    let ada = place.made();
+    let checkout = "checkout-in-under-a-minute";
+    let first = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            checkout,
+            "Users complete checkout in under a minute.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let words = body(
+        place,
+        "checkout.md",
+        "Checkout takes one page, and each payment one tap.\n",
+    );
+    let draft = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            checkout,
+            "Users complete checkout in under a minute, on any device.",
+            "--amends",
+            &first,
+            "--body",
+            &words,
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "intent",
+            "split",
+            &format!("{checkout}@{draft}"),
+            "--into",
+            "card-checkout-in-under-a-minute=A card payment completes checkout in under a minute.",
+            "--into",
+            "wallet-checkout-in-under-a-minute=A wallet payment completes checkout in under a minute.",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "intent",
+            "yes",
+            "card-checkout-in-under-a-minute",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "intent",
+            "drop",
+            "wallet-checkout-in-under-a-minute",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "orders-ship-in-a-day",
+            "Each order ships within a day.",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "each-paid-order-ships-in-a-day",
+            "Each paid order ships within a day of its payment.",
+            "--intent",
+            "orders-ship-in-a-day",
+            "--intent",
+            "card-checkout-in-under-a-minute",
+            "--system",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    for act in ["done", "reopen", "done"] {
+        ran(
+            place,
+            &["intent", act, "orders-ship-in-a-day", "--key", &ada],
+        );
+    }
+    ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "gift-wrap-at-checkout",
+            "A buyer wraps a gift at checkout.",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &["intent", "cancel", "gift-wrap-at-checkout", "--key", &ada],
+    );
+    let waits = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "returns-within-a-month",
+            "A buyer returns an order within a month.",
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    // An agent's yes, with no signature, which only a person gives.
+    let yes = boom::entry::Entry {
+        at: 1_763_424_000,
+        rules: boom::judge::RULES,
+        read: Some(boom::entry::Read {
+            read_up_to: boom::entry::ReadUpTo {
+                number: 1,
+                head: "ab".repeat(32),
+            },
+            signers_last_act: None,
+        }),
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-2".to_owned(),
+        },
+        act: boom::entry::Act::IntentAnswered {
+            name: "returns-within-a-month".to_owned(),
+            version: waits,
+            answer: boom::entry::IntentAnswer::Yes,
+            into: Vec::new(),
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(&yes.signed_part(), None, &[])]);
     "ada"
 }
 
@@ -3041,8 +3249,30 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut private_name_by_no_owner = false;
     let mut not_examples = Vec::new();
     let mut levels = Levels::default();
+    let mut intent_states = BTreeSet::new();
+    let mut reopened = false;
+    let mut superseded_intent = false;
+    let mut second_intent = false;
+    let mut uncounted_intent = false;
     for (name, example) in examples {
         levels.read(example);
+        for row in example["tables"]["intents"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            intent_states.insert(row["state"].as_str().unwrap_or_default().to_owned());
+        }
+        superseded_intent |= example["tables"]["intent_versions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["status"] == "superseded");
+        second_intent |= example["tables"]["claim_intents"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["position"] == 1);
         let counted = counted_of(example);
         let owners = owners_of(example);
         let (by_added, by_removed) = keys_acts(example);
@@ -3081,6 +3311,16 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                         .is_some_and(|answers| !answers.is_empty());
             }
             let number = event["number"].as_u64().unwrap_or_default();
+            if signed["act"]
+                .as_str()
+                .is_some_and(|act| boom::intent::ACTS.contains(&act))
+            {
+                if counted.contains(&number) {
+                    reopened |= event["name"] == "v6.IntentReopened";
+                } else {
+                    uncounted_intent = true;
+                }
+            }
             if let Some(act @ ("private_name_added" | "private_name_removed")) =
                 signed["act"].as_str()
             {
@@ -3168,6 +3408,30 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     for rules in 0..=u64::from(boom::judge::RULES) {
         if !rule_sets.contains(&rules) {
             missing.push(format!("an entry of rule set {rules}"));
+        }
+    }
+    for state in boom::intent::IntentState::ALL {
+        if !intent_states.contains(state.as_str()) {
+            missing.push(format!("an intent in the state {}", state.as_str()));
+        }
+    }
+    for (held, words) in [
+        (reopened, "a v6.IntentReopened event that counts"),
+        (
+            superseded_intent,
+            "a version of an intent that is superseded",
+        ),
+        (
+            second_intent,
+            "a claim's version that names a second intent",
+        ),
+        (
+            uncounted_intent,
+            "an entry of an intent that counts for nothing",
+        ),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
         }
     }
     if !uncounted {
@@ -3259,8 +3523,11 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the seventeen events, an entry of
-/// each rule set from 0 to 9, a person's act signed by a passkey, a
+/// Together, the examples hold each of the twenty-three events, an entry of
+/// each rule set from 0 to 10, an intent in each of its six states, with
+/// a reopen that counts, a superseded version of an intent, a claim's
+/// version that names two intents and an entry of an intent that counts
+/// for nothing, a person's act signed by a passkey, a
 /// person's act that counts signed by a key that an owner added, a
 /// person's act signed by a key after its removal, which counts for
 /// nothing, an entry that counts for nothing, a row of each
@@ -3285,8 +3552,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 17);
-    assert_eq!(boom::judge::RULES, 9);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    assert_eq!(boom::judge::RULES, 10);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -3750,5 +4017,187 @@ fn a_name_that_is_not_an_examples() {
         [format!(
             "a private name that is not an example's, in entry {number} of private-names"
         )]
+    );
+}
+
+// The examples hold each state of an intent
+
+/// Together, the examples hold a row of `intents` in each of the six
+/// states, a `v6.IntentReopened` event that counts, an `intent_versions`
+/// row with the status `superseded`, a `claim_intents` row at position 1,
+/// and an entry of an intent that counts for nothing.
+#[test]
+fn intents_among_the_examples() {
+    let examples = examples();
+    let rows = |table: &str| -> Vec<Value> {
+        examples
+            .iter()
+            .flat_map(|(_, example)| {
+                example["tables"][table]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .collect()
+    };
+    let states: std::collections::BTreeSet<String> = rows("intents")
+        .iter()
+        .map(|row| row["state"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(
+        states,
+        [
+            "canceled",
+            "done",
+            "dropped",
+            "in_progress",
+            "proposed",
+            "split"
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+    );
+    assert!(rows("intent_versions")
+        .iter()
+        .any(|row| row["status"] == "superseded"));
+    assert!(rows("claim_intents").iter().any(|row| row["position"] == 1));
+    let mut reopened = false;
+    let mut uncounted = false;
+    for (_, example) in &examples {
+        let counted = counted_of(example);
+        for event in example["events"].as_array().into_iter().flatten() {
+            let number = event["number"].as_u64().unwrap();
+            let name = event["name"].as_str().unwrap();
+            reopened |= name == "v6.IntentReopened" && counted.contains(&number);
+            uncounted |= name.starts_with("v6.") && !counted.contains(&number);
+        }
+    }
+    assert!(reopened, "no example holds a reopen that counts");
+    assert!(
+        uncounted,
+        "no example holds an entry of an intent that counts for nothing"
+    );
+    assert!(not_held(&examples).is_empty());
+}
+
+/// With each row of `intents` in the state `split` taken out of every
+/// example, the check of what the examples hold names the state `split`.
+#[test]
+fn a_state_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(rows) = example["tables"]["intents"].as_array_mut() {
+            rows.retain(|row| row["state"] != "split");
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"an intent in the state split".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each `v6.IntentCanceled` event taken out of every example, the
+/// check of what the examples hold names the event `v6.IntentCanceled`.
+#[test]
+fn an_intents_event_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| event["name"] != "v6.IntentCanceled");
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"the event v6.IntentCanceled".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// The example `intents` brought into a new store: each intent that the
+/// judge reads has the state that its row of `intents` gives, and its
+/// claims are the claim versions that the rows of `claim_intents` name
+/// for it.
+#[test]
+fn the_intents_of_the_example() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "intents")
+        .expect("examples/ holds intents");
+    let made = replayed(
+        "intents",
+        example["events"].as_array().unwrap(),
+        example["accepter"].as_str().unwrap(),
+    );
+    let rows = example["tables"]["intents"].as_array().unwrap();
+    assert_eq!(made.intents.len(), rows.len());
+    for intent in &made.intents {
+        let name = intent["name"].as_str().unwrap();
+        let row = rows
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap_or_else(|| panic!("no row of intents names {name}"));
+        assert_eq!(intent["state"], row["state"], "{name}");
+        let claims: Vec<(Value, Value, Value)> = intent["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|claim| {
+                (
+                    claim["claim"].clone(),
+                    claim["version"].clone(),
+                    claim["intent_version"].clone(),
+                )
+            })
+            .collect();
+        let named: Vec<(Value, Value, Value)> = example["tables"]["claim_intents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["intent"] == name)
+            .map(|row| {
+                (
+                    row["name"].clone(),
+                    row["version"].clone(),
+                    row["intent_version"].clone(),
+                )
+            })
+            .collect();
+        assert_eq!(claims, named, "{name}");
+    }
+    assert!(made
+        .intents
+        .iter()
+        .any(|intent| !intent["claims"].as_array().unwrap().is_empty()));
+}
+
+/// The example `intents` brought into a new store: the acts on an intent
+/// after entry 0 are its counted entries of an intent, in their order, and
+/// their head is its last event.
+#[test]
+fn the_intent_acts_of_the_example() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "intents")
+        .expect("examples/ holds intents");
+    let events = example["events"].as_array().unwrap();
+    let made = replayed("intents", events, example["accepter"].as_str().unwrap());
+    let counted = counted_of(&example);
+    let entries: Vec<u64> = events
+        .iter()
+        .filter(|event| event["name"].as_str().unwrap().starts_with("v6."))
+        .map(|event| event["number"].as_u64().unwrap())
+        .filter(|number| counted.contains(number))
+        .collect();
+    let acts: Vec<u64> = made
+        .intent_acts
+        .iter()
+        .map(|act| act["entry"].as_u64().unwrap())
+        .collect();
+    assert_eq!(acts, entries);
+    assert_eq!(
+        made.intent_head,
+        events.last().unwrap()["number"].as_u64().unwrap()
     );
 }

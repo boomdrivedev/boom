@@ -376,7 +376,7 @@ fn a_private_names_entry_in_the_log() {
     assert_eq!(entry["number"], 2);
     assert_eq!(entry["act"], "private_name_added");
     assert_eq!(entry["actor"], serde_json::json!({ "person": "ada" }));
-    assert_eq!(entry["rules"], 9);
+    assert_eq!(entry["rules"], boom::judge::RULES);
     assert_eq!(entry["counted"], true);
     assert_eq!(entry["reason"], serde_json::Value::Null);
     assert_eq!(entry["signed"], serde_json::Value::Null);
@@ -387,4 +387,103 @@ fn a_private_names_entry_in_the_log() {
     for said in [&words.stdout, &words.stderr, &json.stdout, &json.stderr] {
         assert!(!said.to_lowercase().contains("example client"), "{said}");
     }
+}
+
+// Each line of an intent's entry names the intent version
+
+const CHECKOUT: &str = "checkout-in-under-a-minute";
+
+/// An agent's proposal of `checkout-in-under-a-minute` as entry 2, and
+/// ada's yes to it as entry 3: ada's key and the version.
+fn an_intent_said_yes_to(place: &Place) -> (String, String) {
+    let ada = place.made();
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        CHECKOUT,
+        "Users complete checkout in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(proposed["entry"], 2);
+    let version = proposed["version"].as_str().unwrap().to_owned();
+    let yes = place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    assert_eq!(yes["entry"], 3);
+    (ada, version)
+}
+
+#[test]
+fn an_intents_proposal_and_its_yes() {
+    let place = Place::new();
+    let (_, version) = an_intent_said_yes_to(&place);
+    let log = place.run(&["log"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let lines: Vec<&str> = log.stdout.lines().collect();
+    assert!(
+        lines[1].starts_with(&format!(
+            "2 intent_proposed {CHECKOUT}@{version} by an agent"
+        )),
+        "{log:?}"
+    );
+    assert_eq!(
+        lines[2],
+        format!("3 intent_answered {CHECKOUT}@{version} yes by ada")
+    );
+}
+
+#[test]
+fn a_splits_line() {
+    let place = Place::new();
+    let ada = place.made();
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        CHECKOUT,
+        "Users complete checkout in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    let v = proposed["version"].as_str().unwrap();
+    place.json(&[
+        "intent",
+        "split",
+        &format!("{CHECKOUT}@{v}"),
+        "--into",
+        "card-checkout-in-under-a-minute=A card payment completes checkout in under a minute.",
+        "--into",
+        "wallet-checkout-in-under-a-minute=A wallet payment completes checkout in under a minute.",
+        "--key",
+        &ada,
+    ]);
+    let card = place.json(&["intent", "show", "card-checkout-in-under-a-minute"])["waiting"]
+        ["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let wallet = place.json(&["intent", "show", "wallet-checkout-in-under-a-minute"])["waiting"]
+        ["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let log = place.run(&["log"]);
+    let last = log.stdout.lines().last().unwrap().to_owned();
+    assert_eq!(
+        last,
+        format!(
+            "3 intent_answered {CHECKOUT}@{v} split into card-checkout-in-under-a-minute@{card}, wallet-checkout-in-under-a-minute@{wallet} by ada"
+        )
+    );
+}
+
+#[test]
+fn an_intents_entry_as_json() {
+    let place = Place::new();
+    let (_, version) = an_intent_said_yes_to(&place);
+    let log = place.log();
+    let target = format!("{CHECKOUT}@{version}");
+    for entry in &log[1..] {
+        assert_eq!(entry["target"], target.as_str(), "{entry}");
+        assert_eq!(entry["targets"], serde_json::json!([target]), "{entry}");
+    }
+    assert_eq!(log[2]["act"], "intent_answered");
 }
