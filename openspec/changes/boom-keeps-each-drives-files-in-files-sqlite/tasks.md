@@ -26,4 +26,4 @@ an account's `host.toml` names where a test attaches the host, and
 
 ## 4. The words
 
-- [ ] 4.1 `README.md`, in "Files lie beside the store", and `CLAUDE.md`, where it says what boom host sends and where boom keeps a file, say that boom keeps each drive's files in its own `files.sqlite`, a drive that no account holds among them, that such a drive's files stay on the machine, sent and fetched by nothing, and that `boom host` sends and fetches the files of a drive that an account's `host.toml` names, in place of "a machine attached to the cloud" and "a machine with no cloud". `devenv shell -- moon run root:terms` passes
+- [x] 4.1 `README.md`, in "Files lie beside the store", and `CLAUDE.md`, where it says what boom host sends and where boom keeps a file, say that boom keeps each drive's files in its own `files.sqlite`, a drive that no account holds among them, that such a drive's files stay on the machine, sent and fetched by nothing, and that `boom host` sends and fetches the files of a drive that an account's `host.toml` names, in place of "a machine attached to the cloud" and "a machine with no cloud". `devenv shell -- moon run root:terms` passes
