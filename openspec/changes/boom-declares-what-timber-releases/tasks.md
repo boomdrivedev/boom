@@ -29,7 +29,7 @@ rests on, by the names design.md gives.
   installations come with main's job, in the form of the comments of
   crew's and sluice's `.config/timber.toml`. True when
   `devenv shell -- treefmt --ci .config/timber.toml` passes.
-- [ ] 1.2 A new `nix/tests/policy.nix` holds the spec `versioning`'s
+- [x] 1.2 A new `nix/tests/policy.nix` holds the spec `versioning`'s
   requirements "timber's policy declares boom as one component of no
   output", "The component's paths are what a host takes of boom at its
   tag" and "timber's policy gives boom's bump", as design decision 5
