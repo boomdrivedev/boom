@@ -34,6 +34,16 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
 | [`boom private-names add`](#boom-private-names-add) | Adds a name to the drive's private list of clients, their machines and private people. An owner's, signed with their key. |
 | [`boom private-names remove`](#boom-private-names-remove) | Removes a name from the drive's private list. An owner's, signed with their key. |
+| [`boom intent propose`](#boom-intent-propose) | Proposes a version of an intent: an agent's, which waits, or a person's, signed, which is their yes. |
+| [`boom intent yes`](#boom-intent-yes) | Says yes to a version of an intent that waits: it is the intent's words. A person's, signed with their key. |
+| [`boom intent drop`](#boom-intent-drop) | Drops a version of an intent that waits. A person's, signed with their key. |
+| [`boom intent split`](#boom-intent-split) | Splits a proposed intent's version that waits into two intents. A person's, signed with their key. |
+| [`boom intent done`](#boom-intent-done) | Marks an intent in progress done. A person's, signed with their key. |
+| [`boom intent reopen`](#boom-intent-reopen) | Reopens a done intent. A person's, signed with their key. |
+| [`boom intent cancel`](#boom-intent-cancel) | Cancels an intent in progress. A person's, signed with their key. |
+| [`boom intents`](#boom-intents) | Lists the intents apart from the claims, each with its state, its words and its claims. |
+| [`boom intent show`](#boom-intent-show) | Gives one intent with each of its versions and each act on it. |
+| [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last entry. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
@@ -672,6 +682,275 @@ With `--json`, the answer is `boom-private-names/1`, its `act`
   "act": "removed",
   "entry": 17,
   "held": 0
+}
+```
+
+## `boom intent propose`
+
+```text
+boom intent propose <name> <subject> [--amends <version>] [--body <file>]
+                    (--provenance <text> | --key <key>)
+```
+
+An intent is a record of Boom's own, apart from the claims: a name for
+life, kebab case, of a name space of its own, and versions, each a
+subject of one line and a body that Boom keeps by its fingerprint. Its
+version is the fingerprint of its name, its base, its subject, its body
+and the version it was split from. An agent proposes a version with its
+`--provenance` and no key, and it waits on a person's answer; an agent's
+first version makes the intent `proposed`. A person proposes one with
+`--key`, and their version is their yes: it is the intent's words, and a
+`proposed` intent is `in_progress`. A new version names with `--amends`
+the intent's newest version, and replaces a version that waits, which is
+`superseded`. Boom refuses a version that amends another, a first
+version of a name that an intent holds, and a version of an intent that
+is `dropped` or `split`. The same version again appends nothing. Boom
+refuses a version that holds a name of the drive's private list, in its
+name, its subject, its body or its provenance, before any key signs.
+
+```console
+$ boom intent propose checkout-in-under-a-minute "Users complete checkout in under a minute." --provenance run-1
+intent_proposed checkout-in-under-a-minute@7c41d0e2a9b3: the version is proposed and the intent is proposed, by entry 4
+a person says yes with: boom intent yes checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>
+```
+
+With `--json`, the answer is `boom-intent-act/1`, as each act on an
+intent answers:
+
+```json
+{
+  "format": "boom-intent-act/1",
+  "store": "/home/ada/.local/share/boom",
+  "act": "intent_proposed",
+  "entry": 4,
+  "intent": "checkout-in-under-a-minute",
+  "version": "7c41d0e2a9b3",
+  "status": "proposed",
+  "state": "proposed",
+  "yes": "boom intent yes checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>"
+}
+```
+
+`boom propose` and `boom supersede` take `--intent <name>` or
+`--intent <name>@<version>`, any number of times: the intent versions
+that the claim came from. A name stores the intent's words, or its
+newest version where none is accepted. A version that names its
+intents is a `v5.Proposed`, and `boom show <name>@<version>` gives each
+intent with its subject and its state now.
+
+## `boom intent yes`
+
+```text
+boom intent yes <name>[@<version>] [--key <key>]
+```
+
+A person says yes to a version of an intent that waits, signed with
+their key: the key of `--key`, else the key of Boom's settings. The
+version is `accepted` and the intent's words, and a `proposed` intent is
+`in_progress`. `<name>` alone names the version that waits. Boom refuses
+an answer to a version that does not wait, naming its status. The same
+answer of the same person again appends nothing and answers as the first
+did.
+
+```console
+$ boom intent yes checkout-in-under-a-minute
+intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is accepted and the intent is in progress, by entry 6
+```
+
+With `--json`, the answer is `boom-intent-act/1`, its `act`
+`intent_answered`, its `status` `accepted`, its `state` `in_progress`
+and its `yes` null.
+
+## `boom intent drop`
+
+```text
+boom intent drop <name>[@<version>] [--key <key>]
+```
+
+A person drops a version of an intent that waits, signed with their key.
+The version is `rejected`, and an intent with no accepted version is
+`dropped`; an intent in progress keeps its words.
+
+```console
+$ boom intent drop orders-ship-in-a-day
+intent_answered orders-ship-in-a-day@3b8e1f0c6a27: the version is rejected and the intent is in progress, by entry 8
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent split`
+
+```text
+boom intent split <name>@<version> --into <name>=<subject> --into <name>=<subject> [--key <key>]
+```
+
+A person splits the version that waits of a `proposed` intent into two
+intents, in one answer signed with their key. The version is `rejected`
+and the intent `split`; each of the two is a first version with no body
+that names the version it was split from, and waits on a yes, a drop or
+a split, from any person, the one who split too. Boom reads each
+`--into` at its first `=`, and refuses a split of an intent that is not
+`proposed`, `--into` given other than two times, two of one name, and a
+name that an intent holds.
+
+```console
+$ boom intent split checkout-in-under-a-minute@7c41d0e2a9b3 \
+    --into "card-checkout-in-under-a-minute=A card payment completes checkout in under a minute." \
+    --into "wallet-checkout-in-under-a-minute=A wallet payment completes checkout in under a minute."
+intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is rejected and the intent is split, by entry 6
+card-checkout-in-under-a-minute@3e8a1f5c7d20 is proposed, split from checkout-in-under-a-minute@7c41d0e2a9b3: A card payment completes checkout in under a minute.
+wallet-checkout-in-under-a-minute@9b6d2c4e1a73 is proposed, split from checkout-in-under-a-minute@7c41d0e2a9b3: A wallet payment completes checkout in under a minute.
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent done`
+
+```text
+boom intent done <name>[@<version>] [--key <key>]
+```
+
+A person marks an intent `in_progress` done, signed with their key,
+naming its words, the version that they read: `<name>` alone names
+them. Boom refuses an intent in another state, naming it, and a version
+that is not the intent's words, naming its words. The same mark done of
+the same person again appends nothing.
+
+```console
+$ boom intent done orders-ship-in-a-day
+intent_marked_done orders-ship-in-a-day@51f7d3e8a2c6: the version is accepted and the intent is done, by entry 9
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent reopen`
+
+```text
+boom intent reopen <name>[@<version>] [--key <key>]
+```
+
+A person reopens a `done` intent, signed with their key, naming its
+words: it is `in_progress` again. Boom refuses an intent that is not
+done.
+
+```console
+$ boom intent reopen orders-ship-in-a-day
+intent_reopened orders-ship-in-a-day@51f7d3e8a2c6: the version is accepted and the intent is in progress, by entry 10
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent cancel`
+
+```text
+boom intent cancel <name>[@<version>] [--key <key>]
+```
+
+A person cancels an intent `in_progress`, signed with their key, naming
+its words. Boom refuses an intent in another state.
+
+```console
+$ boom intent cancel gift-wrap-at-checkout
+intent_canceled gift-wrap-at-checkout@a541548cc582: the version is accepted and the intent is canceled, by entry 12
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intents`
+
+```text
+boom intents [--state <state>]...
+```
+
+Lists the intents apart from the claims, in the order of their first
+versions, each with its state, its words, the version that waits, the
+version it was split from and its claims: each claim version that names
+a version of it, with its kind, its status and the intent version that
+it names. `--state` keeps only the intents in the states it names,
+`proposed`, `in_progress`, `done`, `canceled`, `dropped` or `split`. It
+writes nothing.
+
+```console
+$ boom intents
+orders-ship-in-a-day, done
+  words: 51f7d3e8a2c6: Each order ships within a day.
+  claim: invariant each-paid-order-ships-in-a-day@6d2a9c41e7b5, proposed, from orders-ship-in-a-day@51f7d3e8a2c6
+returns-within-a-month, proposed
+  waits: e4a09b6c3f18: A buyer returns an order within a month.
+```
+
+With `--json`, the answer is `boom-intents/1`:
+
+```json
+{
+  "format": "boom-intents/1",
+  "store": "/home/ada/.local/share/boom",
+  "intents": [
+    {"name": "orders-ship-in-a-day", "state": "done",
+     "words": {"version": "51f7d3e8a2c6", "subject": "Each order ships within a day."},
+     "waiting": null, "split_from": null,
+     "claims": [{"claim": "each-paid-order-ships-in-a-day", "kind": "invariant",
+                 "version": "6d2a9c41e7b5", "status": "proposed",
+                 "intent_version": "51f7d3e8a2c6"}]}
+  ]
+}
+```
+
+## `boom intent show`
+
+```text
+boom intent show <name>
+```
+
+Gives one intent as `boom intents` lists it, with each of its versions,
+its base, subject, body, the version it was split from, proposer, entry,
+status and answer, and each act on it, as `boom intent acts` gives it.
+Boom refuses a name that no intent holds. With `--json`, the answer is
+`boom-intent/1`, with `state`, `versions`, `acts` and `claims`.
+
+```console
+$ boom intent show checkout-in-under-a-minute
+checkout-in-under-a-minute, in progress
+  words: 7c41d0e2a9b3: Users complete checkout in under a minute.
+version 7c41d0e2a9b3 accepted, proposed in entry 4; ada answered yes in entry 6
+  Users complete checkout in under a minute.
+entry 4: intent_proposed checkout-in-under-a-minute@7c41d0e2a9b3 by an agent (run-1)
+entry 6: intent_answered checkout-in-under-a-minute@7c41d0e2a9b3 yes by ada
+```
+
+## `boom intent acts`
+
+```text
+boom intent acts [--after <entry>]
+```
+
+A reader, such as the tool that runs the work, reads the acts on an
+intent after its own position, the number of the last entry that it
+read: 0 by default, for every act. Boom gives each counted act after it,
+the oldest first, with its entry, its act, its person or its agent's
+provenance, its time, the intent version that it names, its answer and
+the versions a split makes, and `head`, the log's last entry, which the
+reader saves as its next position. Boom keeps nothing of any reader and
+writes nothing. A position after the log's last entry is refused.
+
+```console
+$ boom intent acts --after 6
+entry 9: intent_marked_done orders-ship-in-a-day@51f7d3e8a2c6 by ada
+head: 10
+```
+
+With `--json`, the answer is `boom-intent-acts/1`:
+
+```json
+{
+  "format": "boom-intent-acts/1",
+  "after": 6,
+  "head": 10,
+  "acts": [
+    {"entry": 9, "act": "intent_marked_done", "person": "ada", "provenance": null,
+     "at": 1765184400, "intent": "orders-ship-in-a-day", "version": "51f7d3e8a2c6",
+     "answer": null, "into": []}
+  ]
 }
 ```
 
