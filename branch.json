@@ -1,0 +1,15 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-page-walks-by-keys-and-keeps-each-form",
+  "log": "sluice/log@1",
+  "base": null,
+  "verified": false,
+  "window": 0,
+  "next_place": 1,
+  "next_candidate": 1,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "landed": "de6286a198b512006aedc7698099a2c836b3a56d"
+}
