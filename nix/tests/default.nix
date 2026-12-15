@@ -36,5 +36,7 @@ in
   test = lines [
     ./packages.nix
     ./modules.nix
+    ./policy.nix
+    ./release.nix
   ];
 }
