@@ -37,5 +37,6 @@ in
     ./packages.nix
     ./modules.nix
     ./policy.nix
+    ./release.nix
   ];
 }
