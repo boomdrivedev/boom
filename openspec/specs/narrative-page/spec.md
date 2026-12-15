@@ -626,30 +626,6 @@ The page of a proposed version of a narrative that heads a waiting batch SHALL g
 - **WHEN** the settings name chuck's key, chuck wrote one note on `boom-end-to-end@<v>`, which waits, and its page is asked for
 - **THEN** under "To accept" the page gives the form that sends `POST` to `<base>/waiting/act` with `batch` `narrative-boom-end-to-end`, with Accept, "Send back, 1 open note" and Drop
 
-### Requirement: A note form takes the selected words
-
-Each note form SHALL hold one text box, the note, with the visible label "Your note on ¶<n>", and a hidden field `selected`. Where `selected` is not empty, the `POST` SHALL write the note with those selected words, as `boom note --selected` writes it, and a refusal of the words SHALL answer 400 with Boom's words and append nothing. The box of a note that holds selected words SHALL give them marked, with the words before and after them.
-
-#### Scenario: The note form has one box
-
-- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the page of a narrative's version is asked for
-- **THEN** the form of paragraph 3 holds one `textarea`, `words`, labelled "Your note on ¶3", a hidden `selected`, and no other text field
-
-#### Scenario: A note on selected words sent from the page
-
-- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the form of paragraph 2 sends `selected` `never changed` and the words "Say who could change it."
-- **THEN** the log gets one `noted` entry of chuck for paragraph 2 that holds the selected words `never changed`, and boom answers 303 to the page at `#p2`
-
-#### Scenario: Selected words that the paragraph does not hold, sent from the page
-
-- **WHEN** the form of paragraph 2 sends `selected` `always changed`, which paragraph 2 does not hold
-- **THEN** boom answers 400, says that paragraph 2 does not hold `always changed`, and appends nothing
-
-#### Scenario: Selected words in a note's box
-
-- **WHEN** chuck wrote a note on paragraph 2 with the selected words `never changed`, and the page of the version is asked for
-- **THEN** the note's box gives `<mark>never changed</mark>` between the words before and after it
-
 ### Requirement: A note written on a claim's page
 
 The page of a version of a claim, `<base>/claims/<name>@<version>`, SHALL give its statement and each paragraph of its body with the anchor `#p<n>`, each with the notes of the version on it and the note form that a narrative's page gives. A `POST` of the form SHALL write the note as a narrative's page writes it, and Boom SHALL then send the browser to the claim's page at `#p<n>`.
@@ -661,8 +637,8 @@ The page of a version of a claim, `<base>/claims/<name>@<version>`, SHALL give i
 
 #### Scenario: A note sent on a decision's paragraph
 
-- **WHEN** the form of paragraph 2 on the page of a decision's version sends `selected` `the other option` and the words "Name it."
-- **THEN** the log gets one `noted` entry for paragraph 2 that holds the selected words, and boom answers 303 to the claim's page at `#p2`, which gives the note after paragraph 2
+- **WHEN** the form of paragraph 2 on the page of a decision's version sends the words "Name it."
+- **THEN** the log gets one `noted` entry for paragraph 2 that holds no selected words, and boom answers 303 to the claim's page at `#p2`, which gives the note after paragraph 2
 
 #### Scenario: A claim's page with no key
 
@@ -833,7 +809,7 @@ Where the key's program fails after the key began to wait, boom SHALL answer the
 
 ### Requirement: The page script holds the page while a key waits
 
-On a narrative's page, when a note form or an act form is sent, the page script SHALL show at it the box that asks for the touch, and disable each other note form and act form of the page until the answer comes. It SHALL send with the form the words and selected words of each other note form that is open, as `keep`, `keep-words` and `keep-selected`, and the page that the answer sends the browser to SHALL give each such form open with them.
+On a narrative's page, when a note form or an act form is sent, the page script SHALL show at it the box that asks for the touch, and disable each other note form and act form of the page until the answer comes. It SHALL send with the form the words of each other note form that is open, as `keep` and `keep-words`, and the page that the answer sends the browser to SHALL give each such form open with them.
 
 #### Scenario: The touch asked at the form
 
@@ -847,29 +823,39 @@ On a narrative's page, when a note form or an act form is sent, the page script 
 
 #### Scenario: A form kept by the page of the answer
 
-- **WHEN** the form of paragraph 3 sends a note with `keep` `p2`, `keep-words` "Name it." and `keep-selected` `never changed`, and its key signs
-- **THEN** the page at `#p3` gives the form of paragraph 2 open, with "Name it." in its box and `never changed` in its `selected` and its quote, and the page asked for after it gives that form closed and empty
+- **WHEN** the form of paragraph 3 sends a note with `keep` `p2` and `keep-words` "Name it.", and its key signs
+- **THEN** the page at `#p3` gives the form of paragraph 2 open, with "Name it." in its box, and the page asked for after it gives that form closed and empty
 
-### Requirement: The page script takes the selected words
+### Requirement: A note form is on a whole paragraph
 
-On a narrative's page, when the person opens the note form of a paragraph while they have words of that paragraph selected, the page script SHALL put those words in the form's `selected`, each run of white space one space, and show them above the note box as a quote with Clear, which empties both. A selection outside the paragraph SHALL put nothing there. With the script off, the form SHALL give the note box alone, and the note is on the whole paragraph.
+Each note form SHALL hold one text box, the note, with the visible label "Your note on ¶<n>", and no field `selected` and no quote. A note sent from the page SHALL be on its whole paragraph: boom SHALL take no selected words from the form. The page SHALL select, anchor and highlight no words of a paragraph's text. The box of a note that holds selected words, which `boom note --selected` writes, SHALL give them marked, with the words before and after them.
 
-#### Scenario: Words selected in paragraph 3
+#### Scenario: The note form has one box
 
-- **WHEN** in a browser the person selects words of paragraph 3 and opens its note form
-- **THEN** the form's `selected` holds those words, and the form shows them as a quote with Clear above its one text box
+- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the page of a narrative's version is asked for
+- **THEN** the form of paragraph 2 holds one `textarea`, `words`, labelled "Your note on ¶2", the hidden `paragraph`, and no field `selected` and no quote
 
-#### Scenario: Clear
+#### Scenario: A note sent from the page is on its whole paragraph
 
-- **WHEN** the form of paragraph 3 shows selected words, and the person clicks Clear
-- **THEN** the form's `selected` is empty, and no quote shows
+- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the form of paragraph 2 sends the words "Say who could change it." with `selected` `never changed`, words that paragraph 2 holds
+- **THEN** the log gets one `noted` entry of chuck for paragraph 2 that holds no selected words, boom answers 303 to the page at `#p2`, and the note's box marks no words
 
-#### Scenario: A selection outside the paragraph
+#### Scenario: Words selected before the form opens
 
-- **WHEN** in a browser the person selects words of paragraph 2 and opens the note form of paragraph 3
-- **THEN** the form's `selected` is empty, and no quote shows
+- **WHEN** in a browser the person selects words of paragraph 1, opens its note form, and sends a note from it
+- **THEN** the form shows its one box and no quote, and the note's box after paragraph 1 marks no words
 
 #### Scenario: The note form with the script off
 
 - **WHEN** a browser with its scripts off opens a narrative's page and the note form of paragraph 3
-- **THEN** the form shows one text box and no quote, and a note sent from it holds no selected words
+- **THEN** the form shows one text box, labelled "Your note on ¶3", and no field `selected` and no quote
+
+#### Scenario: The note form at a phone's width
+
+- **WHEN** in a browser 390 pixels wide the person opens the note form of the statement, and sends a note whose key waits for a touch
+- **THEN** the form shows its one box, and the box, its button and the words that ask for the touch lie inside the window's width, with no scroll across the page
+
+#### Scenario: Selected words in a note's box
+
+- **WHEN** chuck wrote a note on paragraph 2 with `boom note --selected "never changed"`, and the page of the version is asked for
+- **THEN** the note's box gives `<mark>never changed</mark>` between the words before and after it

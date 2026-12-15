@@ -17,5 +17,5 @@ and the whole suite by `boom:test`.
 
 ## 2. The checks and the pages
 
-- [ ] 2.1 `devenv shell -- sluice exec main -- moon run boom:format boom:lint boom:typecheck boom:test` passes
-- [ ] 2.2 `README.md` and `CLAUDE.md` say that a note from the page is on its whole paragraph. `devenv shell -- sluice exec main -- moon run root:format root:terms root:specs root:changes` passes
+- [x] 2.1 `devenv shell -- sluice exec main -- moon run boom:format boom:lint boom:typecheck boom:test` passes
+- [x] 2.2 `README.md` and `CLAUDE.md` say that a note from the page is on its whole paragraph. `devenv shell -- sluice exec main -- moon run root:format root:terms root:specs root:changes` passes
