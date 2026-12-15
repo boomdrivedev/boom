@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-publishes-through-timbers-action",
+  "log": "sluice/log@1",
+  "base": "9d3fe92572b2e16c9bfe45f5ef9d53b71363ab3d",
+  "verified": true,
+  "covered_by": {
+    "at": "9d3fe92572b2e16c9bfe45f5ef9d53b71363ab3d",
+    "result": "passed",
+    "ran": 3,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "9d3fe92572b2e16c9bfe45f5ef9d53b71363ab3d",
+  "kept": "2026-12-15T20:39:45Z"
+}

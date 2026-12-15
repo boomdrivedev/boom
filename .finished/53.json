@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 53,
+  "branch": "bolt/boom-publishes-through-timbers-action",
+  "head": "8a848d0f79b29fdc085fa2d860062eb4fe18658d",
+  "from": {
+    "agent": "change/boom-declares-what-timber-releases",
+    "worktree": "change/boom-declares-what-timber-releases",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-declares-what-timber-releases",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-14T03:30:51Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "faf5e9a81d6a838f00ba4895a38c8980d3cd3a10",
+    "on": "435b7e0a457b5d2042ad070878d355b1d0040566",
+    "submissions": [
+      53
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5d06e3732ed5f6ed0997f67977334e5b4de9ba99",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 29000,
+  "span": "00-73e0765cf6efc3430375b9e5c9d71ce9-c788442c67d1d94d-01"
+}
