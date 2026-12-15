@@ -138,9 +138,9 @@ writes no act and gives the form again with its words
 `the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes`,
 `no-page-loses-what-a-person-has-typed`,
 `an-act-a-page-lets-go-leaves-nothing-running`). A note form has one
-box; on a narrative's page, the page script takes the words that a note
-is on from the person's selection
-(`each-field-says-what-it-takes-in-the-persons-words`).
+box, and a note from the page is on its whole paragraph: the page
+selects no words
+(`a-note-on-the-page-is-on-a-whole-paragraph`).
 boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same

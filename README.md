@@ -480,11 +480,10 @@ claims that hold.
   marked. It draws the paragraphs, the place of each included claim and
   each note from the page that boom's judge gives. The title and each
   paragraph have a form for a note, with one box, "Your note on ¶<n>".
-  On a narrative's page, the words that the person selects in a
-  paragraph before they open its form go with the note, shown above the
-  box as a quote with Clear. The page of a claim gives its statement and
-  each paragraph of its body with the same form, where a note is on the
-  whole paragraph. The page signs the note of its form with the key of
+  A note from the page is on its whole paragraph, and the page selects
+  no words: a person who means a few words quotes them in the note. The
+  page of a claim gives its statement and each paragraph of its body
+  with the same form. The page signs the note of its form with the key of
   Boom's settings, and gives no form where they name none of the
   person's. boom computes the page
   from the log for each request, and no file holds it. The page loads
