@@ -6,9 +6,15 @@
 # under the bump below and renders the notes of under cliff.toml, and
 # timber tags the landed commit
 # (`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`).
-# main's job publishes each landing and then follows it
-# (`mains-ci-job-runs-timber-follow-after-its-publish`). nix:test's
-# cases, nix/tests/policy.nix, hold this file to the spec versioning.
+# nix:test's cases, nix/tests/policy.nix, hold this file to the spec
+# versioning, and its signer to the workflow release.
+#
+# Main's job, the job publish of the workflow release
+# (.github/workflows/release.yml), runs `timber publish` and then
+# `timber follow` by one step of timber's own action
+# (`mains-ci-job-runs-timber-follow-after-its-publish@32704d75221d`), and
+# signs as main below. The policy declares no installation and no
+# channel, so the follow moves nothing.
 
 # boom, the one component. It packs no output: every host takes boom
 # through Boomdrive's flake, which takes boom's own flake at a version's
@@ -49,8 +55,15 @@ prefix = "v"
 features_always_bump_minor = true
 breaking_always_bump_major = false
 
-# The signer of main's job, [signers.main], what accepts a version,
-# [acceptance], and each installation, such as a GitHub release that
-# follows a channel, come with main's job that runs timber's publish
-# (`mains-ci-job-runs-timber-follow-after-its-publish`). Until that job
-# runs, nothing publishes boom, and `v0.43.3` stays its newest release.
+# main, the job publish of the workflow release on main, which signs each
+# claim and each move with its workflow identity: one workflow on one ref
+# (`timber-signs-in-a-ci-job-by-its-workflow-identity@e93c0bf8dc9e`). It
+# signs the provenance of each version it publishes and each move the
+# policy makes. nix:test holds the listing to the workflow's file.
+[signers.main]
+workflow = "https://github.com/boomdrivedev/boom/.github/workflows/release.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+# A version of boom is accepted on its provenance, signed by main.
+[acceptance]
+require = [{ kind = "provenance", signers = ["main"] }]

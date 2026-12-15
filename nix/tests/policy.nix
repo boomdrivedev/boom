@@ -1,21 +1,32 @@
 # nix:test: timber's policy for boom, .config/timber.toml, read as TOML,
-# holds what the spec versioning says of boom's component, its paths and
-# its bump: one component, boom, of no output, with the prefix v, whose
-# paths hold each file that a version of boom is made from and no file
-# that no host takes, and the bump that cliff.toml's [bump] gave
-# (`a-version-belongs-to-a-declared-component`). One function,
-# `findings`, gives a line for each break, each naming its table or its
-# key and, for a path, the file; the cases run it on the tree's policy and
-# on copies that each case breaks. timber reads the policy only at a
-# landed revision (`the-policy-is-read-from-a-landed-revision`); this case
-# reads the worktree's file and is no publish. Boomdrive's
-# nix/tests/publish.nix at boomdrivedev/boomdrive 987edfcb, for boom's
-# policy, whose component packs no output and names no signer yet.
+# holds what the spec versioning says of boom's component, its paths, its
+# bump and its signer: one component, boom, of no output, with the prefix
+# v, whose paths hold each file that a version of boom is made from and no
+# file that no host takes, and the bump that cliff.toml's [bump] gave
+# (`a-version-belongs-to-a-declared-component`); and the signer main, the
+# workflow release on main, whose provenance accepts a version
+# (`timber-signs-in-a-ci-job-by-its-workflow-identity`). One function,
+# `findingsBeside`, gives a line for each break, each naming its table or
+# its key and, for a path, the file; the cases run it on the tree's policy
+# beside the tree's workflows, and on copies that each case breaks. timber
+# reads the policy only at a landed revision
+# (`the-policy-is-read-from-a-landed-revision`); this case reads the
+# worktree's file and is no publish. Boomdrive's nix/tests/publish.nix at
+# boomdrivedev/boomdrive 987edfcb, for boom's policy, whose component
+# packs no output.
 t:
 let
   inherit (t) lib;
 
   policy = builtins.fromTOML (builtins.readFile ../../.config/timber.toml);
+
+  # The names of the tree's workflows, the files of .github/workflows/.
+  workflows = builtins.attrNames (
+    lib.filterAttrs (_: kind: kind == "regular") (builtins.readDir ../../.github/workflows)
+  );
+
+  # The listing of the signer main: the workflow release on main.
+  listing = "https://github.com/boomdrivedev/boom/.github/workflows/release.yml@refs/heads/main";
 
   # The files that a version of boom is made from: what boom's flake
   # builds its packages and its module from, with the plugin and the
@@ -68,18 +79,14 @@ let
   # The paths of `paths` that `file` lies under.
   under = paths: file: builtins.filter (path: builtins.match (regexOf path) file != null) paths;
 
-  # Whether `line` names `word`, standing on its own: a word's letters,
-  # digits, `_` and `-` never run on into it.
-  names =
-    word: line:
-    builtins.match ".*(^|[^A-Za-z0-9_-])${lib.escapeRegex word}([^A-Za-z0-9_-]|$).*" line != null;
-
   # A line for each break of the versioning requirements `timber's policy
   # declares boom as one component of no output`, `The component's paths
-  # are what a host takes of boom at its tag` and `timber's policy gives
-  # boom's bump` in `policy`.
-  findings =
-    policy:
+  # are what a host takes of boom at its tag`, `timber's policy gives
+  # boom's bump` and `timber's policy lists the workflow release as its
+  # signer main` in `policy`, beside the workflows `beside`, the names of
+  # the files of .github/workflows/.
+  findingsBeside =
+    beside: policy:
     let
       components = policy.component or [ ];
       booms = builtins.filter (component: (component.name or null) == "boom") components;
@@ -95,6 +102,13 @@ let
       name = toString (boom.name or "with no name");
       paths = boom.paths or [ ];
       version = policy.version or { };
+      signer = (policy.signers or { }).main or null;
+      kinds = signer.kinds or [ ];
+      # The file of .github/workflows/ that the signer's listing names, on
+      # any ref.
+      listed = builtins.match "https://github\\.com/boomdrivedev/boom/\\.github/workflows/([^/@]+)@.*" (
+        toString (signer.workflow or "")
+      );
       json = builtins.toJSON;
     in
     # The one component, boom.
@@ -149,7 +163,39 @@ let
       t.expect ((version.breaking_always_bump_major or null) == false)
         "[version] breaking_always_bump_major is ${
           json (version.breaking_always_bump_major or null)
-        }, not false: a breaking change makes boom 1.0.0";
+        }, not false: a breaking change makes boom 1.0.0"
+    # Its signer, the workflow release on main, and its acceptance.
+    ++
+      t.expect (signer != null)
+        "[signers.main] is not declared: no signer lists the workflow release, so nothing its job signs verifies"
+    ++ lib.optionals (signer != null) (
+      t.expect ((signer.workflow or null) == listing)
+        "[signers.main] workflow is ${json (signer.workflow or null)}, not the workflow release on refs/heads/main, ${listing}"
+      ++
+        lib.concatMap
+          (
+            kind:
+            t.expect (lib.elem kind kinds) "[signers.main] kinds is ${json (signer.kinds or null)}, without ${kind}, which main signs"
+          )
+          [
+            "provenance"
+            "promotion"
+          ]
+      ++ lib.optionals (listed != null) (
+        t.expect (lib.elem (builtins.head listed) beside) "[signers.main] workflow names .github/workflows/${builtins.head listed}, which the tree does not hold"
+      )
+    )
+    ++
+      t.expect
+        (lib.any (
+          require: (require.kind or null) == "provenance" && lib.elem "main" (require.signers or [ ])
+        ) ((policy.acceptance or { }).require or [ ]))
+        "[acceptance] requires no provenance of main: ${
+          json (policy.acceptance or null)
+        }, so a version that main published is not accepted";
+
+  # The findings of `policy` beside the tree's workflows.
+  findings = findingsBeside workflows;
 
   # A copy of the tree's policy with `changed` laid over its component
   # boom.
@@ -171,14 +217,7 @@ let
   # A copy of the tree's policy whose component boom has the paths `paths`.
   withPaths = paths: copyBoom { inherit paths; };
 
-  # The lines of `found` that name each word of `words`.
-  naming = words: found: builtins.filter (line: lib.all (word: names word line) words) found;
-  # A failure, where no line of `found` names each word of `words`.
-  named =
-    words: found: what:
-    t.expect (
-      naming words found != [ ]
-    ) "no finding names ${lib.concatStringsSep " and " words} ${what}";
+  inherit (t) named;
   # A failure for each file of `files` that no line of `found` names with
   # [[component]] and paths.
   namedFiles =
@@ -257,4 +296,29 @@ in
       version.features_always_bump_minor = false;
     })
   ) "where features_always_bump_minor is false";
+
+  "No signer" = named [ "[signers.main]" ] (findings (
+    removeAttrs policy [ "signers" ]
+  )) "where the policy declares no [signers.main]";
+
+  "A signer that lists pages.yml" = named [ "[signers.main]" "workflow" ] (findings (copy {
+    signers.main.workflow = "https://github.com/boomdrivedev/boom/.github/workflows/pages.yml@refs/heads/main";
+  })) "where the signer lists pages.yml";
+
+  "A signer on refs/heads/release" = named [ "[signers.main]" "workflow" ] (findings (copy {
+    signers.main.workflow = "https://github.com/boomdrivedev/boom/.github/workflows/release.yml@refs/heads/release";
+  })) "where the signer lists the workflow on refs/heads/release";
+
+  "Kinds with no promotion" = named [ "[signers.main]" "kinds" "promotion" ] (findings (copy {
+    signers.main.kinds = [ "provenance" ];
+  })) "where the signer's kinds leave out promotion";
+
+  "No acceptance" = named [ "[acceptance]" ] (findings (
+    removeAttrs policy [ "acceptance" ]
+  )) "where the policy declares no [acceptance]";
+
+  "No workflow at the signer's listing" =
+    named [ "[signers.main]" ".github/workflows/release.yml" ]
+      (findingsBeside (lib.remove "release.yml" workflows) policy)
+      "where the tree holds no .github/workflows/release.yml";
 }
