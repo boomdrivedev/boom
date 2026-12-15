@@ -478,10 +478,12 @@ claims that hold.
   with its number, each included claim after the first paragraph that
   names it, and each note at its paragraph, with its selected words
   marked. It draws the paragraphs, the place of each included claim and
-  each note from the page that boom's judge gives. The title and each paragraph
-  have a form for a note, with a field for the selected words. The page
-  of a claim gives its statement and each paragraph of its body with
-  the same form. The page signs the note of its form with the key of
+  each note from the page that boom's judge gives. The title and each
+  paragraph have a form for a note, with one box, "Your note on ¶<n>".
+  A note from the page is on its whole paragraph, and the page selects
+  no words: a person who means a few words quotes them in the note. The
+  page of a claim gives its statement and each paragraph of its body
+  with the same form. The page signs the note of its form with the key of
   Boom's settings, and gives no form where they name none of the
   person's. boom computes the page
   from the log for each request, and no file holds it. The page loads
@@ -583,12 +585,19 @@ claims that hold.
   heads a batch gives the same acts. Rule set 4 lets a reject say
   `send_back` or `drop`.
 - **The page asks for the touch.** `boom page` signs each act on a
-  thread of its own, one at a time, and answers while the key waits.
+  thread of its own, one at a time, and the form's answer waits for it
+  while the page answers each other request; no page reloads itself.
   The paragraph or the batch where the act was made says "Touch your
-  security key to sign the note." and names the key of Boom's settings.
-  Once the key has waited 120 seconds, the page lets the signature go,
-  writes no act, and says that the signature timed out, with Try again.
-  A touch after that writes nothing.
+  security key to sign the note." and "Touch your security key when it
+  blinks", with the key's kind, its fingerprint and its path. On a
+  narrative's page the other forms wait meanwhile, and each note form
+  that the person had open comes back open with its words. Once the key
+  has waited 120 seconds, the page lets the signature go, ends the
+  `ssh-keygen` that it started, so the key is free, writes no act, and
+  says that the signature timed out, with the form and its words and
+  Try again. Where the key's program fails, the place says what to do,
+  as "Boom couldn't reach your security key. Check that it's plugged in,
+  then try again.", with the program's own words under it.
 - **boom wait returns when the round ends.** `boom wait
   <name>@<version>` reads the log until the person's round on that
   version, or on the newest draft of its line, ends. `boom wait --origin

@@ -1,11 +1,16 @@
 //! The page's acts that a person's key signs: each is signed on a thread
-//! of its own, one at a time, so the page answers while the key waits on
-//! the person. The page asks for the touch at the place where the act
-//! was made, and lets the signature go once the key has waited its
-//! bound: no act is written, and the page says so and offers to try
-//! again (the-page-asks-for-the-touch-where-the-act-was-made,
-//! the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes).
-//! Each act signs through `Store::sign`, as a command does
+//! of its own, one at a time, and the form's answer waits for it, while
+//! the page answers each other request. While the key waits, the place
+//! where the act was made asks for the touch and names the key as the
+//! person knows it, and no page reloads itself. Once the key has waited
+//! its bound, the page lets the signature go, ends each program that it
+//! started for the act, writes no act, and says so at the place, with the
+//! act's form again (the-page-asks-for-the-touch-where-the-act-was-made,
+//! the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes,
+//! no-page-loses-what-a-person-has-typed,
+//! a-wait-or-a-failure-shows-where-the-person-acted,
+//! an-act-a-page-lets-go-leaves-nothing-running). Each act signs through
+//! `Store::sign`, as a command does
 //! (a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs).
 
 use std::fmt::Write as _;
@@ -18,13 +23,76 @@ use super::escape;
 use crate::sign::{Phase, Touch};
 use crate::Failure;
 
-/// How often the thread that serves the page looks whether an act it
-/// started waits on the key or has ended.
+/// How often the thread that answers a form looks whether its act has
+/// ended or its key has waited its bound.
 const LOOK: Duration = Duration::from_millis(5);
 
-/// How many seconds a page that asks for the touch waits before it asks
-/// the page again.
-pub const AGAIN: u64 = 2;
+/// The most fields of other note forms that one form keeps.
+const KEPT: usize = 64;
+
+/// The key of Boom's settings, as the person knows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeyWords {
+    /// Its file, under `~/` where it is in the home.
+    pub path: String,
+    /// Its kind, as `ssh-keygen` names it when it asks for the touch:
+    /// `ECDSA-SK` or `ED25519-SK`; none where its public half cannot be
+    /// read.
+    pub kind: Option<String>,
+    /// Its fingerprint, `SHA256:<base64>`.
+    pub fingerprint: Option<String>,
+    /// The passphrase program of Boom's settings, where they name one.
+    pub askpass: Option<String>,
+}
+
+/// The kind of a security key as `ssh-keygen` names it in "Confirm user
+/// presence for key ECDSA-SK SHA256:…".
+pub fn kind_words(key: &ssh_key::PublicKey) -> String {
+    match key.algorithm() {
+        ssh_key::Algorithm::SkEcdsaSha2NistP256 => "ECDSA-SK".to_owned(),
+        ssh_key::Algorithm::SkEd25519 => "ED25519-SK".to_owned(),
+        other => other.as_str().to_uppercase(),
+    }
+}
+
+/// A note form drawn open, with the words that the person had given it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Filled {
+    /// The place of the form, `p<n>`.
+    pub at: String,
+    /// The note's words.
+    pub words: String,
+    /// Whether its button says Try again: the form of an act that was not
+    /// written.
+    pub again: bool,
+}
+
+/// The note forms that a form keeps, from its fields `keep` and
+/// `keep-words`, in their order: each other note form that the person had
+/// open when they sent it, which the page script adds.
+pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
+    let values = |wanted: &str| {
+        fields
+            .iter()
+            .filter(|(name, _)| name == wanted)
+            .map(|(_, value)| value.clone())
+            .collect::<Vec<_>>()
+    };
+    let (ats, words) = (values("keep"), values("keep-words"));
+    ats.into_iter()
+        .enumerate()
+        .filter(|(_, at)| {
+            at.strip_prefix('p')
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .take(KEPT)
+        .map(|(i, at)| Filled {
+            at,
+            words: words.get(i).cloned().unwrap_or_default(),
+            again: false,
+        })
+        .collect()
+}
 
 /// Where an act was made on the page, and the form that makes it again.
 #[derive(Debug, Clone)]
@@ -40,8 +108,11 @@ pub struct Place {
     pub action: String,
     /// The form's fields, which Try again sends again.
     pub fields: Vec<(String, String)>,
-    /// The key that signs, as Boom's settings name it.
-    pub key: String,
+    /// The key that signs, as the person knows it.
+    pub key: KeyWords,
+    /// The other note forms that the person had open, which the page of
+    /// the answer draws open again.
+    pub kept: Vec<Filled>,
 }
 
 impl Place {
@@ -49,29 +120,44 @@ impl Place {
     pub fn url(&self, base: &str) -> String {
         format!("{base}{}#{}", self.page, self.at)
     }
+
+    fn field(&self, wanted: &str) -> String {
+        self.fields
+            .iter()
+            .find(|(name, _)| name == wanted)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    }
+
+    /// Whether the act is a note, whose form is the paragraph's.
+    fn is_note(&self) -> bool {
+        self.act == "note"
+    }
 }
 
-/// What the page shows at the place of an act that its key signs.
-#[derive(Debug, Clone)]
+/// What the page shows of an act that its key signs.
+#[derive(Debug, Clone, Default)]
 pub struct Asking {
-    /// The element of the page that it is shown at, as [`Place::at`].
+    /// The element of the page that its box is shown at, as
+    /// [`Place::at`].
     pub at: String,
-    /// Its HTML.
+    /// The box's HTML; empty for none.
     pub html: String,
-    /// The URL that the page asks again while the key waits; none once
-    /// the act has ended.
-    pub again: Option<String>,
+    /// The note forms that the page draws open, with their words.
+    pub filled: Vec<Filled>,
 }
 
-/// How an act stands once the thread that serves the page answers its
-/// form.
+/// How an act ended, once its form is answered.
 #[derive(Debug)]
-pub enum Started {
-    /// It ended before its key waited on the person: written, or not,
-    /// with why.
-    Ended(Result<(), Failure>),
-    /// Its key waits on the person.
-    Waiting,
+pub enum Ended {
+    /// It was written.
+    Written,
+    /// It was refused or not run before its key waited on the person,
+    /// with why: the form's answer says it.
+    Before(Failure),
+    /// It was let go at its bound, its key's program failed, or it failed
+    /// once the key had signed: its place says so, once.
+    Told,
     /// The key waits on the person for another act already.
     Busy,
 }
@@ -90,13 +176,17 @@ impl Job {
         lock(&self.ended).clone()
     }
 
-    /// Whether its thread ended with no answer, as where its work
-    /// panicked.
-    fn lost(&self) -> bool {
+    /// Whether its thread has ended.
+    fn finished(&self) -> bool {
         lock(&self.thread)
             .as_ref()
             .is_some_and(JoinHandle::is_finished)
-            && self.ended().is_none()
+    }
+
+    /// Whether its thread ended with no answer, as where its work
+    /// panicked.
+    fn lost(&self) -> bool {
+        self.finished() && self.ended().is_none()
     }
 
     /// Whether it holds the key no more at `now`: it has ended, its thread
@@ -122,11 +212,13 @@ impl Job {
     }
 }
 
-/// The page's act whose key signs, or the last one, until the page shows
-/// how it ended; and the count of the threads that still sign.
+/// The page's act whose key signs, what the next page that it was made on
+/// shows once of the last act, and the count of the threads that still
+/// sign.
 #[derive(Default)]
 pub struct Signing {
     current: Mutex<Option<Arc<Job>>>,
+    told: Mutex<Option<(String, Asking)>>,
     running: Arc<AtomicUsize>,
 }
 
@@ -141,23 +233,28 @@ impl Drop for Running {
 }
 
 impl Signing {
-    /// Starts `work`, an act made at `place`, on a thread of its own,
-    /// where no other act's key waits on the person, and its signatures
-    /// bound to `bound`. Returns once the act has ended, or its key waits
-    /// on the person.
-    pub fn start(
+    /// Runs `work`, an act made at `place`, on a thread of its own, where
+    /// no other act's key waits on the person, its signatures bound to
+    /// `bound`, and returns once it has ended. At the bound it lets the
+    /// signature go, which ends the key's program run apart, and waits for
+    /// the act's thread to end, at most [`crate::sign::ENDED_FOR`] or the
+    /// bound, whichever is less.
+    pub fn run(
         &self,
+        base: &str,
         place: Place,
         bound: Duration,
         work: impl FnOnce(&Touch) -> Result<(), Failure> + Send + 'static,
-    ) -> Started {
+    ) -> Ended {
         let mut current = lock(&self.current);
         if current
             .as_ref()
             .is_some_and(|job| !job.over(Instant::now()))
         {
-            return Started::Busy;
+            return Ended::Busy;
         }
+        // What the page kept to show of the last act is no more its news.
+        *lock(&self.told) = None;
         let job = Arc::new(Job {
             place,
             touch: Touch::new(Some(bound)),
@@ -177,97 +274,121 @@ impl Signing {
         match spawned {
             Ok(thread) => *lock(&job.thread) = Some(thread),
             Err(error) => {
-                return Started::Ended(Err(Failure::not_run(format!(
+                return Ended::Before(Failure::not_run(format!(
                     "no thread could sign the act: {error}"
-                ))))
+                )))
             }
         }
         *current = Some(Arc::clone(&job));
         drop(current);
-        loop {
-            let ended = job.ended().or_else(|| {
-                job.lost().then(|| {
-                    Err(Failure::not_run(
-                        "the thread that signed the act ended with no answer",
-                    ))
-                })
-            });
-            if let Some(ended) = ended {
-                let mut current = lock(&self.current);
-                if current.as_ref().is_some_and(|held| Arc::ptr_eq(held, &job)) {
-                    *current = None;
-                }
-                return Started::Ended(ended);
+        let mut let_go: Option<Instant> = None;
+        let ended = loop {
+            if let Some(ended) = job.ended() {
+                break Some(ended);
             }
-            if job.touch.phase() != Phase::Before {
-                return Started::Waiting;
+            if job.lost() {
+                break None;
             }
-            std::thread::sleep(LOOK);
-        }
-    }
-
-    /// What the page at `page`, its path under `base`, shows of the act
-    /// made on it at `now`: the words that ask for the touch while its key
-    /// waits, or, once, how it ended where nothing was written; nothing
-    /// for an act that was written, or that was made on another page.
-    pub fn shown(&self, base: &str, page: &str, now: Instant) -> Option<Asking> {
-        let mut current = lock(&self.current);
-        let job = Arc::clone(current.as_ref()?);
-        if job.place.page != page {
-            return None;
-        }
-        let place = &job.place;
-        let html = if job.touch.abandon_if_due(now) || job.touch.phase() == Phase::Abandoned {
-            if job.ended().is_none() {
+            let now = Instant::now();
+            if job.touch.abandon_if_due(now) {
                 job.say_abandoned();
             }
-            ended(
-                base,
-                place,
-                &format!(
-                    "<strong>The signature timed out.</strong> {}, and no {} was written.",
-                    escape(&capital(&job.touch.abandoned_words())),
-                    place.act
-                ),
-            )
-        } else {
-            match job.ended() {
-                Some(Ok(())) => {
-                    *current = None;
-                    return None;
+            if job.touch.phase() == Phase::Abandoned {
+                let since = *let_go.get_or_insert(now);
+                if now.saturating_duration_since(since) >= crate::sign::ENDED_FOR.min(bound) {
+                    break None;
                 }
-                Some(Err(Failure::Refused(why) | Failure::NotRun(why))) => ended(
+            }
+            std::thread::sleep(LOOK);
+        };
+        {
+            let mut current = lock(&self.current);
+            if current.as_ref().is_some_and(|held| Arc::ptr_eq(held, &job)) {
+                *current = None;
+            }
+        }
+        let place = &job.place;
+        let kept = place.kept.clone();
+        let (outcome, html, again) = match (job.touch.phase(), ended) {
+            (Phase::Abandoned, _) => (
+                Ended::Told,
+                timed_out(base, place, &job.touch),
+                true,
+            ),
+            (_, Some(Ok(()))) => (Ended::Written, String::new(), false),
+            (Phase::Before, Some(Err(failure))) => {
+                return Ended::Before(failure);
+            }
+            (Phase::Waiting(_), Some(Err(Failure::Refused(why) | Failure::NotRun(why)))) => {
+                (Ended::Told, unsigned(base, place, &why), true)
+            }
+            (_, Some(Err(Failure::Refused(why) | Failure::NotRun(why)))) => (
+                Ended::Told,
+                ended_box(
                     base,
                     place,
                     &format!(
-                        "<strong>The {} was not written.</strong> {}",
+                        "<p><strong>The {} was not written.</strong> {}</p>",
                         place.act,
                         escape(&why)
                     ),
                 ),
-                None if job.lost() => ended(
+                true,
+            ),
+            (_, None) => (
+                Ended::Told,
+                ended_box(
                     base,
                     place,
                     &format!(
-                        "<strong>The {} was not written.</strong> The thread that signed it ended with no answer.",
+                        "<p><strong>The {} was not written.</strong> The thread that signed it ended with no answer.</p>",
                         place.act
                     ),
                 ),
-                None => {
-                    return Some(Asking {
-                        at: place.at.clone(),
-                        html: asking(place, &job.touch),
-                        again: Some(place.url(base)),
-                    })
-                }
-            }
+                true,
+            ),
         };
-        *current = None;
-        Some(Asking {
-            at: place.at.clone(),
-            html,
-            again: None,
-        })
+        let mut filled = kept;
+        if again && place.is_note() {
+            filled.push(Filled {
+                at: place.at.clone(),
+                words: place.field("words"),
+                again: true,
+            });
+        }
+        if !html.is_empty() || !filled.is_empty() {
+            *lock(&self.told) = Some((
+                place.page.clone(),
+                Asking {
+                    at: place.at.clone(),
+                    html,
+                    filled,
+                },
+            ));
+        }
+        outcome
+    }
+
+    /// What the page at `page`, its path under `base`, shows of the acts
+    /// made on it at `now`: the words that ask for the touch while a key
+    /// waits there; else, once, how the last act made there ended where
+    /// it was not written, and the note forms drawn open again; nothing
+    /// for a page where no act was made.
+    pub fn shown(&self, page: &str, now: Instant) -> Option<Asking> {
+        if let Some(job) = lock(&self.current).as_ref() {
+            if job.place.page == page && !job.over(now) {
+                return Some(Asking {
+                    at: job.place.at.clone(),
+                    html: asking(job.place.act, &job.place.key, job.touch.bound()),
+                    filled: Vec::new(),
+                });
+            }
+        }
+        let mut told = lock(&self.told);
+        if told.as_ref().is_some_and(|(at, _)| at == page) {
+            return told.take().map(|(_, asking)| asking);
+        }
+        None
     }
 
     /// How many threads still sign an act of the page: one whose signature
@@ -277,53 +398,109 @@ impl Signing {
     }
 }
 
-/// The words that ask the person to touch their key, while it waits.
-fn asking(place: &Place, touch: &Touch) -> String {
-    let bound = touch
-        .bound()
+/// The box that asks the person to touch their key for `act`, while it
+/// waits, naming the key as they know it and the bound. The page script
+/// shows it at a form that it sends, from a `<template>` that holds it.
+pub fn asking(act: &str, key: &KeyWords, bound: Option<Duration>) -> String {
+    let named = match (&key.kind, &key.fingerprint) {
+        (Some(kind), Some(fingerprint)) => format!(
+            "<code>{} {}</code>, the key <code>{}</code> of Boom's settings",
+            escape(kind),
+            escape(fingerprint),
+            escape(&key.path)
+        ),
+        _ => format!(
+            "the key <code>{}</code> of Boom's settings",
+            escape(&key.path)
+        ),
+    };
+    let prompt = match &key.askpass {
+        Some(askpass) => format!(
+            "Its passphrase program, <code>{}</code>, may ask first. Only the touch of the key signs the <span class=\"act\">{act}</span>.",
+            escape(askpass)
+        ),
+        None => "A prompt from another program, such as 1Password, is not Boom's.".to_owned(),
+    };
+    let bound = bound
         .map(|bound| {
             format!(
-                " Boom waits {} for the touch, then writes no {}.",
-                weir_bounded::span(bound),
-                place.act
+                " Boom waits {} for the touch, then writes no <span class=\"act\">{act}</span>.",
+                weir_bounded::span(bound)
             )
         })
         .unwrap_or_default();
     format!(
-        "<div class=\"box asking\" id=\"asking\" role=\"status\">\
-         <p><strong>Touch your security key to sign the {act}.</strong></p>\
-         <p class=\"hint\">The key of Boom's settings, <code>{key}</code>, signs it, \
-         and its passphrase program may ask first.{bound}</p></div>\n",
-        act = place.act,
-        key = escape(&place.key),
+        "<div class=\"box asking\" role=\"status\">\
+         <p><strong>Touch your security key to sign the <span class=\"act\">{act}</span>.</strong></p>\
+         <p>Touch your security key when it blinks: {named}.</p>\
+         <p class=\"hint\">{prompt}{bound}</p></div>\n"
     )
 }
 
-/// The box of an act that ended with nothing written, with `words`, and
-/// its form again with Try again.
-fn ended(base: &str, place: &Place, words: &str) -> String {
-    let mut html = format!(
-        "<div class=\"box asking ended\" id=\"asking\" role=\"alert\"><p>{words}</p>\
-         <form method=\"post\" action=\"{}\">",
-        escape(&format!("{base}{}", place.action))
-    );
-    for (name, value) in &place.fields {
-        if name == "words" {
-            let _ = write!(
-                html,
-                "<textarea name=\"words\" required>{}</textarea>",
-                escape(value)
-            );
-        } else {
-            let _ = write!(
-                html,
-                "<input type=\"hidden\" name=\"{}\" value=\"{}\">",
-                escape(name),
-                escape(value)
-            );
+/// The box of an act let go at its bound.
+fn timed_out(base: &str, place: &Place, touch: &Touch) -> String {
+    ended_box(
+        base,
+        place,
+        &format!(
+            "<p><strong>The signature timed out.</strong> {}, and no {} was written.</p>",
+            escape(&capital(&touch.abandoned_words())),
+            place.act
+        ),
+    )
+}
+
+/// The box of an act whose key's program failed, with `why`: what to do,
+/// in the person's words, and the program's own words under them.
+fn unsigned(base: &str, place: &Place, why: &str) -> String {
+    let said = if why.to_lowercase().contains("device not found") {
+        "Boom couldn't reach your security key. Check that it's plugged in, then try again."
+            .to_owned()
+    } else {
+        format!("Your security key did not sign the {}.", place.act)
+    };
+    ended_box(
+        base,
+        place,
+        &format!(
+            "<p><strong>{said}</strong> No {} was written.</p>\
+             <p class=\"hint\">What the key's program said: <code>{}</code></p>",
+            place.act,
+            escape(why)
+        ),
+    )
+}
+
+/// The box of an act that ended with nothing written, with `words`: for
+/// a note, the paragraph's form follows it, open with the note's words;
+/// for a batch's act, the box holds the act's form again with Try again.
+fn ended_box(base: &str, place: &Place, words: &str) -> String {
+    let mut html = format!("<div class=\"box asking ended\" role=\"alert\">{words}");
+    if !place.is_note() {
+        let _ = write!(
+            html,
+            "<form method=\"post\" action=\"{}\">",
+            escape(&format!("{base}{}", place.action))
+        );
+        for (name, value) in &place.fields {
+            if name == "reason" {
+                let _ = write!(
+                    html,
+                    "<label>Why <textarea name=\"reason\">{}</textarea></label>",
+                    escape(value)
+                );
+            } else {
+                let _ = write!(
+                    html,
+                    "<input type=\"hidden\" name=\"{}\" value=\"{}\">",
+                    escape(name),
+                    escape(value)
+                );
+            }
         }
+        html.push_str("<button type=\"submit\">Try again</button></form>");
     }
-    html.push_str("<button type=\"submit\">Try again</button></form></div>\n");
+    html.push_str("</div>\n");
     html
 }
 

@@ -1,15 +1,22 @@
-//! The page's acts while the person's key waits for a touch: the page
-//! asks for the touch where the act was made and answers on, lets the
-//! signature go once the key has waited its bound, writes no act and
-//! offers to try again, and takes another act after
+//! The page's acts while the person's key waits for a touch: the form's
+//! answer waits for the act, while the page answers each other request
+//! and asks for the touch where the act was made, naming the key as the
+//! person knows it, with no refresh; at its bound the page lets the
+//! signature go, ends the key's program, writes no act and offers to try
+//! again; a failure of the key's program says what to do; and the page of
+//! the answer draws open again each note form that the person had open
 //! (the-page-asks-for-the-touch-where-the-act-was-made,
-//! the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes).
+//! the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes,
+//! no-page-loses-what-a-person-has-typed,
+//! a-wait-or-a-failure-shows-where-the-person-acted,
+//! an-act-a-page-lets-go-leaves-nothing-running).
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use boom::sign::{Key, Keys, SignError, Signer};
+use boom::sign::{Key, Keys, SignError, Signer, Touch};
 use boom::Failure;
 use serde_json::Value;
 
@@ -36,31 +43,68 @@ impl Gate {
         self.opened.notify_all();
     }
 
-    fn wait(&self) {
+    /// Waits until the test opens the gate, or, where `halt` is given,
+    /// until it is set: false then.
+    fn wait(&self, halt: Option<&weir_bounded::Halt>) -> bool {
         let mut open = self.open.lock().unwrap();
         while !*open {
-            open = self.opened.wait(open).unwrap();
+            if halt.is_some_and(weir_bounded::Halt::halted) {
+                return false;
+            }
+            open = self
+                .opened
+                .wait_timeout(open, Duration::from_millis(5))
+                .unwrap()
+                .0;
         }
+        true
     }
+}
+
+/// How a stand-in key's program ends where the page lets its signature
+/// go.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Program {
+    /// It ends with the halt, as `boom sign`'s group does.
+    Ends,
+    /// It runs on until the test opens the gate, however late, as a
+    /// program that no one ends.
+    RunsOn,
 }
 
 /// A stand-in of the person's key: its first `untouched` signatures wait
 /// at the gate as a key waits for a touch, and sign once the test opens
-/// it, however late; each one after signs at once. The page's own check
-/// of the key asks for a signer and signs nothing, so the count is of
-/// signatures.
+/// it; each one after signs at once, or fails with `fails` where it is
+/// given. The page's own check of the key asks for a signer and signs
+/// nothing, so the count is of signatures.
 struct Untouched {
     keys: SoftKeys,
     untouched: AtomicUsize,
     gate: Gate,
+    program: Program,
+    fails: Option<&'static str>,
 }
 
 impl Untouched {
-    fn new(place: &Place, untouched: usize) -> Arc<Untouched> {
+    fn new(place: &Place, untouched: usize, program: Program) -> Arc<Untouched> {
         Arc::new(Untouched {
             keys: place.keys.clone(),
             untouched: AtomicUsize::new(untouched),
             gate: Gate::default(),
+            program,
+            fails: None,
+        })
+    }
+
+    /// A key whose program fails at once with `words` on its standard
+    /// error, as `ssh-keygen` does.
+    fn failing(place: &Place, words: &'static str) -> Arc<Untouched> {
+        Arc::new(Untouched {
+            keys: place.keys.clone(),
+            untouched: AtomicUsize::new(0),
+            gate: Gate::default(),
+            program: Program::Ends,
+            fails: Some(words),
         })
     }
 }
@@ -68,6 +112,7 @@ impl Untouched {
 struct Waiting<'a> {
     signer: Box<dyn Signer + 'a>,
     keys: &'a Untouched,
+    touch: Option<Touch>,
 }
 
 impl Keys for Untouched {
@@ -75,6 +120,15 @@ impl Keys for Untouched {
         Ok(Box::new(Waiting {
             signer: self.keys.signer(key)?,
             keys: self,
+            touch: None,
+        }))
+    }
+
+    fn bounded(&self, key: &Key, touch: &Touch) -> Result<Box<dyn Signer + '_>, Failure> {
+        Ok(Box::new(Waiting {
+            signer: self.keys.signer(key)?,
+            keys: self,
+            touch: Some(touch.clone()),
         }))
     }
 }
@@ -85,6 +139,13 @@ impl Signer for Waiting<'_> {
     }
 
     fn sign(&self, namespace: &str, act: &[u8]) -> Result<String, SignError> {
+        let ended = |why: &str| SignError::NotSigned {
+            program: PathBuf::from("ssh-keygen"),
+            why: why.to_owned(),
+        };
+        if let Some(words) = self.keys.fails {
+            return Err(ended(&format!("ended with exit status: 255: {words}")));
+        }
         let untouched = self
             .keys
             .untouched
@@ -93,7 +154,13 @@ impl Signer for Waiting<'_> {
             })
             .is_ok();
         if untouched {
-            self.keys.gate.wait();
+            let halt = match self.keys.program {
+                Program::Ends => self.touch.as_ref().map(Touch::halt),
+                Program::RunsOn => None,
+            };
+            if !self.keys.gate.wait(halt) {
+                return Err(ended("was ended"));
+            }
         }
         self.signer.sign(namespace, act)
     }
@@ -122,12 +189,13 @@ fn page_of(place: &Place, target: Option<&str>, keys: Arc<Untouched>) -> Served 
         open: false,
         idle: 60,
         person: Some("chuck".to_owned()),
+        touch_for: BOUND,
     };
-    served_with(place, &place.location(), options, keys).touch_for(BOUND)
+    served_with(place, &place.location(), options, keys)
 }
 
 /// The note `body` on `target` sent from the page's own form, answered
-/// as soon as it ends or its key waits.
+/// once its act has ended.
 fn note(page: &Served, target: &str, body: &str) -> Response {
     page.answer(
         "POST",
@@ -138,6 +206,22 @@ fn note(page: &Served, target: &str, body: &str) -> Response {
         ],
         body,
     )
+}
+
+/// Waits until the act that a form started waits on the key.
+fn waits(page: &Served, target: &str) -> String {
+    let until = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let html = page.page(target).body;
+        if asking(&html).is_some() {
+            return html;
+        }
+        assert!(
+            std::time::Instant::now() < until,
+            "the key never waited: {html}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// The notes of the log, each its words.
@@ -154,62 +238,88 @@ fn noted(place: &Place) -> Vec<String> {
 }
 
 /// The box that the page shows at the place of an act, where it shows
-/// one.
-fn asking(html: &str) -> Option<&str> {
-    let start = html.find("<div class=\"box asking")?;
-    let rest = &html[start..];
-    Some(&rest[..rest.find("</div>").unwrap()])
+/// one, to its end; not the one of the `<template>` that the page script
+/// shows at a form that it sends.
+fn asking(html: &str) -> Option<String> {
+    let shown = match html.find("<template class=\"asking\">") {
+        Some(start) => {
+            let end = start + html[start..].find("</template>").unwrap();
+            format!("{}{}", &html[..start], &html[end..])
+        }
+        None => html.to_owned(),
+    };
+    let start = shown.find("<div class=\"box asking")?;
+    let rest = &shown[start..];
+    let end = rest.find("</div>\n").unwrap();
+    Some(rest[..end].to_owned())
 }
 
-/// A key that never answers within the bound: the page asks for the touch
-/// at the paragraph, then says that the signature timed out, writes no
-/// note, and offers the note again; it takes another note while that key
-/// still waits, and the late signature writes nothing.
+/// The part of `html` from paragraph `n` to the next.
+fn paragraph(html: &str, n: u64) -> &str {
+    let start = html
+        .find(&format!("id=\"p{n}\""))
+        .unwrap_or_else(|| panic!("no paragraph {n}: {html}"));
+    let rest = &html[start..];
+    let end = rest
+        .find(&format!("id=\"p{}\"", n + 1))
+        .unwrap_or(rest.len());
+    &rest[..end]
+}
+
+/// A key that waits: the form's answer waits, while the page asked for
+/// meanwhile says at paragraph 3 to touch the key, names it as the person
+/// knows it, and holds no refresh; at the bound the form is answered 303
+/// to paragraph 3, which says once that the signature timed out, with the
+/// note's form open again with its words and Try again; and the next note
+/// signs.
 #[test]
 fn a_key_that_never_answers_asks_for_the_touch_then_times_out() {
     let place = Place::new();
     let target = a_narrative(&place);
-    let keys = Untouched::new(&place, 1);
-    let signed = keys.keys.signatures();
+    let keys = Untouched::new(&place, 1, Program::Ends);
     let page = page_of(&place, Some(&target), Arc::clone(&keys));
 
-    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
-    assert_eq!(response.status, 303, "{}", response.body);
-    assert_eq!(
-        response.header("Location"),
-        Some(format!("/{}/n/{target}#p3", page.token).as_str())
-    );
+    std::thread::scope(|scope| {
+        let sent = scope.spawn(|| note(&page, &target, "paragraph=3&words=Say+what+a+drive+is."));
 
-    // The page answers while the key waits, and asks for the touch at
-    // paragraph 3, naming the key of Boom's settings.
-    let html = page.page(&target).body;
-    let box_ = asking(&html).unwrap_or_else(|| panic!("no box: {html}"));
-    assert!(
-        box_.contains("Touch your security key to sign the note."),
-        "{box_}"
-    );
-    assert!(box_.contains("keys/chuck"), "{box_}");
-    assert!(box_.contains("400ms"), "{box_}");
-    let at = html.find("id=\"p3\"").unwrap();
-    let shown = html.find("Touch your security key").unwrap();
-    assert!(
-        shown > at && html[at..shown].find("id=\"p4\"").is_none(),
-        "the box is not at paragraph 3: {html}"
-    );
-    assert!(
-        html.contains(&format!(
-            "<meta http-equiv=\"refresh\" content=\"2; url=/{}/n/{target}#p3\">",
-            page.token
-        )),
-        "{html}"
-    );
-    assert_eq!(noted(&place), Vec::<String>::new());
+        // The page answers while the key waits, and asks for the touch at
+        // paragraph 3, naming the key of Boom's settings.
+        let html = waits(&page, &target);
+        assert!(
+            !sent.is_finished(),
+            "the form was answered while its key waits"
+        );
+        let box_ = asking(&html).unwrap();
+        for words in [
+            "Touch your security key to sign the <span class=\"act\">note</span>.",
+            "Touch your security key when it blinks: <code>ED25519-SK SHA256:",
+            "keys/chuck",
+            "A prompt from another program, such as 1Password, is not Boom's.",
+            "400ms",
+        ] {
+            assert!(box_.contains(words), "{words}: {box_}");
+        }
+        assert!(
+            paragraph(&html, 3).contains("Touch your security key"),
+            "the box is not at paragraph 3: {html}"
+        );
+        assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
+        assert_eq!(noted(&place), Vec::<String>::new());
 
-    // Once the key has waited its bound, the page says the signature
-    // timed out, wrote nothing, and gives the note again to try.
-    std::thread::sleep(BOUND + Duration::from_millis(100));
+        // At the bound the form is answered 303 to paragraph 3.
+        let response = sent.join().unwrap();
+        assert_eq!(response.status, 303, "{}", response.body);
+        assert_eq!(
+            response.header("Location"),
+            Some(format!("/{}/n/{target}#p3", page.token).as_str())
+        );
+    });
+    // The key's program ended with the halt, so no thread signs.
+    page.settled();
+
     let html = page.page(&target).body;
-    let box_ = asking(&html).unwrap_or_else(|| panic!("no box: {html}"));
+    let at = paragraph(&html, 3);
+    let box_ = asking(at).unwrap_or_else(|| panic!("no box: {html}"));
     assert!(box_.contains("The signature timed out."), "{box_}");
     assert!(
         box_.contains(
@@ -217,66 +327,93 @@ fn a_key_that_never_answers_asks_for_the_touch_then_times_out() {
         ),
         "{box_}"
     );
-    assert!(box_.contains("Try again"), "{box_}");
+    assert!(at.contains("<details class=\"write\" open>"), "{at}");
     assert!(
-        box_.contains(&format!("action=\"/{}/n/{target}/note\"", page.token)),
-        "{box_}"
+        at.contains("name=\"words\" required>Say what a drive is.</textarea>"),
+        "{at}"
     );
     assert!(
-        box_.contains("<textarea name=\"words\" required>Say what a drive is.</textarea>"),
-        "{box_}"
+        at.contains("<button type=\"submit\">Try again</button>"),
+        "{at}"
     );
     assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
     assert_eq!(noted(&place), Vec::<String>::new());
     // It says so once.
-    assert_eq!(asking(&page.page(&target).body), None);
+    let html = page.page(&target).body;
+    assert!(asking(&html).is_none(), "{html}");
+    assert!(!html.contains("Say what a drive is.</textarea>"), "{html}");
 
-    // The page takes another note while the first key still waits.
+    // The page takes another note, and its key signs.
+    let response = note(&page, &target, "paragraph=2&words=Name+the+claim.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(noted(&place), ["Name the claim."]);
+}
+
+/// A touch after the bound, of a key's program that runs on, writes
+/// nothing, and the page takes another note meanwhile.
+#[test]
+fn a_touch_after_the_bound_writes_nothing() {
+    let place = Place::new();
+    let target = a_narrative(&place);
+    let keys = Untouched::new(&place, 1, Program::RunsOn);
+    let signed = keys.keys.signatures();
+    let page = page_of(&place, Some(&target), Arc::clone(&keys));
+
+    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(noted(&place), Vec::<String>::new());
+
     let response = note(&page, &target, "paragraph=2&words=Name+the+claim.");
     assert_eq!(response.status, 303, "{}", response.body);
     page.settled_but(1);
     assert_eq!(noted(&place), ["Name the claim."]);
 
-    // The touch that comes after the bound signs, and writes nothing.
     keys.gate.open();
     page.settled();
     assert_eq!(noted(&place), ["Name the claim."]);
     assert_eq!(keys.keys.signatures(), signed + 2);
 }
 
-/// A key that answers while the page asks for the touch: the note is
-/// written once, and the page shows it with no box.
+/// A key that answers while the form waits: the form is answered once
+/// the key signs, another act meanwhile is refused, and the note is
+/// written once and shown with no box.
 #[test]
 fn a_key_that_answers_records_the_note_once() {
     let place = Place::new();
     let target = a_narrative(&place);
-    let keys = Untouched::new(&place, 1);
+    let keys = Untouched::new(&place, 1, Program::Ends);
     let signed = keys.keys.signatures();
     let page = page_of(&place, Some(&target), Arc::clone(&keys)).touch_for(Duration::from_secs(60));
 
-    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
-    assert_eq!(response.status, 303, "{}", response.body);
-    let html = page.page(&target).body;
-    assert!(
-        asking(&html).is_some_and(|box_| box_.contains("Touch your security key")),
-        "{html}"
-    );
+    std::thread::scope(|scope| {
+        let sent = scope.spawn(|| note(&page, &target, "paragraph=3&words=Say+what+a+drive+is."));
+        waits(&page, &target);
 
-    // Another act while the key waits is refused, and writes nothing.
-    let busy = note(&page, &target, "paragraph=2&words=Name+the+claim.");
-    assert_eq!(busy.status, 409, "{}", busy.body);
-    assert!(
-        busy.body.contains("waits for a touch to sign another act"),
-        "{}",
-        busy.body
-    );
+        // Another act while the key waits is refused, and writes nothing.
+        let busy = note(&page, &target, "paragraph=2&words=Name+the+claim.");
+        assert_eq!(busy.status, 409, "{}", busy.body);
+        assert!(
+            busy.body.contains("waits for a touch to sign another act"),
+            "{}",
+            busy.body
+        );
+        assert!(
+            !sent.is_finished(),
+            "the form was answered while its key waits"
+        );
 
-    keys.gate.open();
-    page.settled();
+        keys.gate.open();
+        let response = sent.join().unwrap();
+        assert_eq!(response.status, 303, "{}", response.body);
+        assert_eq!(
+            response.header("Location"),
+            Some(format!("/{}/n/{target}#p3", page.token).as_str())
+        );
+    });
     assert_eq!(noted(&place), ["Say what a drive is."]);
     assert_eq!(keys.keys.signatures(), signed + 1);
     let html = page.page(&target).body;
-    assert_eq!(asking(&html), None, "{html}");
+    assert!(asking(&html).is_none(), "{html}");
     assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
     assert_eq!(
         html.matches("Say what a drive is.</p>").count(),
@@ -286,45 +423,61 @@ fn a_key_that_answers_records_the_note_once() {
 }
 
 /// An accept on the view "Waiting on you" whose key never answers within
-/// the bound: the page asks for the touch at the batch, then says the
-/// signature timed out at the batch, accepts nothing, and gives Try
-/// again with the act's form.
+/// the bound: the page asks for the touch at the batch, then the form is
+/// answered 303 to the batch, which says the signature timed out, accepts
+/// nothing, and gives Try again with the act's form.
 #[test]
 fn an_accept_whose_key_never_answers_times_out_at_its_batch() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
     place.settings_key(&chuck);
     place.proposed(MONEY, "Every amount names its currency.");
-    let keys = Untouched::new(&place, 1);
+    let keys = Untouched::new(&place, 1, Program::Ends);
     let page = page_of(&place, None, Arc::clone(&keys));
     let before = place.log().len();
+    let batch_of = |html: &str| {
+        let at = html.find(&format!("id=\"ruling-{MONEY}\"")).unwrap();
+        html[at..].to_owned()
+    };
 
-    let response = page.answer(
-        "POST",
-        &format!("/{}/waiting/act", page.token),
-        &[
-            ("Host", &page.host()),
-            ("Origin", &format!("http://{}", page.host())),
-        ],
-        &format!("batch=ruling-{MONEY}&act=accept&reason=&back=%2Fwaiting"),
-    );
-    assert_eq!(response.status, 303, "{}", response.body);
-    assert_eq!(
-        response.header("Location"),
-        Some(format!("/{}/waiting#ruling-{MONEY}", page.token).as_str())
-    );
-    let html = page.at("waiting").body;
-    let batch = &html[html.find(&format!("id=\"ruling-{MONEY}\"")).unwrap()..];
-    assert!(
-        asking(batch)
-            .is_some_and(|box_| box_.contains("Touch your security key to sign the accept.")),
-        "{html}"
-    );
+    std::thread::scope(|scope| {
+        let sent = scope.spawn(|| {
+            page.answer(
+                "POST",
+                &format!("/{}/waiting/act", page.token),
+                &[
+                    ("Host", &page.host()),
+                    ("Origin", &format!("http://{}", page.host())),
+                ],
+                &format!("batch=ruling-{MONEY}&act=accept&reason=&back=%2Fwaiting"),
+            )
+        });
+        let until = std::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            let html = page.at("waiting").body;
+            if asking(&batch_of(&html)).is_some() {
+                assert!(
+                    asking(&batch_of(&html)).is_some_and(|box_| box_.contains(
+                        "Touch your security key to sign the <span class=\"act\">accept</span>."
+                    )),
+                    "{html}"
+                );
+                break;
+            }
+            assert!(std::time::Instant::now() < until, "the key never waited");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let response = sent.join().unwrap();
+        assert_eq!(response.status, 303, "{}", response.body);
+        assert_eq!(
+            response.header("Location"),
+            Some(format!("/{}/waiting#ruling-{MONEY}", page.token).as_str())
+        );
+    });
 
-    std::thread::sleep(BOUND + Duration::from_millis(100));
     let html = page.at("waiting").body;
-    let batch = &html[html.find(&format!("id=\"ruling-{MONEY}\"")).unwrap()..];
-    let box_ = asking(batch).unwrap_or_else(|| panic!("no box: {html}"));
+    let batch = batch_of(&html);
+    let box_ = asking(&batch).unwrap_or_else(|| panic!("no box: {html}"));
     assert!(
         box_.contains("no accept was written") && box_.contains("Try again"),
         "{box_}"
@@ -336,8 +489,144 @@ fn an_accept_whose_key_never_answers_times_out_at_its_batch() {
     ] {
         assert!(box_.contains(&field), "{field}: {box_}");
     }
-
-    keys.gate.open();
     page.settled();
     assert_eq!(place.log().len(), before);
+}
+
+/// A key that is not plugged in: the form is answered 303 to paragraph 3,
+/// which says, in the person's words, what to do, gives the program's
+/// own words under them, and the note's form open with its words.
+#[test]
+fn a_key_that_is_not_plugged_in_says_what_to_do() {
+    let place = Place::new();
+    let target = a_narrative(&place);
+    let keys = Untouched::failing(&place, "Couldn't sign message: device not found");
+    let page = page_of(&place, Some(&target), keys);
+
+    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/n/{target}#p3", page.token).as_str())
+    );
+    let html = page.page(&target).body;
+    let at = paragraph(&html, 3);
+    let box_ = asking(at).unwrap_or_else(|| panic!("no box: {html}"));
+    assert!(
+        box_.contains(
+            "Boom couldn't reach your security key. Check that it's plugged in, then try again."
+        ),
+        "{box_}"
+    );
+    assert!(box_.contains("No note was written."), "{box_}");
+    assert!(
+        box_.contains("Couldn&#39;t sign message: device not found")
+            || box_.contains("Couldn't sign message: device not found"),
+        "{box_}"
+    );
+    assert!(at.contains("<details class=\"write\" open>"), "{at}");
+    assert!(
+        at.contains("name=\"words\" required>Say what a drive is.</textarea>"),
+        "{at}"
+    );
+    assert!(at.contains("Try again"), "{at}");
+    assert_eq!(noted(&place), Vec::<String>::new());
+}
+
+/// Another failure of the key's program says that the key did not sign.
+#[test]
+fn another_failure_of_the_keys_program() {
+    let place = Place::new();
+    let target = a_narrative(&place);
+    let keys = Untouched::failing(&place, "Couldn't sign message: invalid format");
+    let page = page_of(&place, Some(&target), keys);
+
+    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    let html = page.page(&target).body;
+    let at = paragraph(&html, 3);
+    let box_ = asking(at).unwrap_or_else(|| panic!("no box: {html}"));
+    assert!(
+        box_.contains("Your security key did not sign the note."),
+        "{box_}"
+    );
+    assert!(box_.contains("invalid format"), "{box_}");
+    assert!(
+        at.contains("name=\"words\" required>Say what a drive is.</textarea>"),
+        "{at}"
+    );
+}
+
+/// The page of the answer draws open each note form that the form kept,
+/// with its words, once.
+#[test]
+fn a_form_kept_by_the_page_of_the_answer() {
+    let place = Place::new();
+    let target = a_narrative(&place);
+    let keys = Untouched::new(&place, 0, Program::Ends);
+    let page = page_of(&place, Some(&target), keys);
+
+    let response = note(
+        &page,
+        &target,
+        "paragraph=3&words=Say+what+a+drive+is.&keep=p2&keep-words=Name+it.",
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(noted(&place), ["Say what a drive is."]);
+    let html = page.page(&target).body;
+    let at = paragraph(&html, 2);
+    assert!(at.contains("<details class=\"write\" open>"), "{at}");
+    assert!(
+        at.contains("name=\"words\" required>Name it.</textarea>"),
+        "{at}"
+    );
+    assert!(
+        at.contains("<button type=\"submit\">Send note</button>"),
+        "{at}"
+    );
+    assert!(asking(&html).is_none(), "{html}");
+
+    // The page after it draws the form closed and empty.
+    let html = page.page(&target).body;
+    let at = paragraph(&html, 2);
+    assert!(at.contains("<details class=\"write\"><summary"), "{at}");
+    assert!(!at.contains("Name it.</textarea>"), "{at}");
+}
+
+/// The passphrase program of Boom's settings is named while the key
+/// waits, with the words that only the touch signs.
+#[test]
+fn the_passphrase_program_named_while_the_key_waits() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let askpass = place.env.home.as_ref().unwrap().join("bin").join("askpass");
+    let folder = place.env.xdg_config_home.as_ref().unwrap().join("boom");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("config.toml"),
+        format!(
+            "[key]\npath = \"{chuck}\"\naskpass = \"{}\"\n",
+            askpass.display()
+        ),
+    )
+    .unwrap();
+    let story = place.narrative(NAME, TITLE, NARRATIVE, &[]);
+    let target = format!("{NAME}@{}", story["version"].as_str().unwrap());
+    let keys = Untouched::new(&place, 1, Program::Ends);
+    let page = page_of(&place, Some(&target), Arc::clone(&keys));
+
+    std::thread::scope(|scope| {
+        let sent = scope.spawn(|| note(&page, &target, "paragraph=3&words=Say+what+a+drive+is."));
+        let html = waits(&page, &target);
+        let box_ = asking(&html).unwrap();
+        assert!(
+            box_.contains(
+                "Its passphrase program, <code>~/bin/askpass</code>, may ask first. Only the touch of the key signs the <span class=\"act\">note</span>."
+            ),
+            "{box_}"
+        );
+        assert!(!box_.contains("1Password"), "{box_}");
+        keys.gate.open();
+        assert_eq!(sent.join().unwrap().status, 303);
+    });
 }
