@@ -1,11 +1,9 @@
 // boom's page script: the viewer of a narrative's figures and mdBook's
-// keys, the words that a note is on, taken from the person's selection,
-// and the page held while the person's key waits for a touch, on a
+// keys, and the page held while the person's key waits for a touch, on a
 // narrative's page alone. It reads the page it runs on and nothing else,
 // asks for no resource and writes no storage: each form is the browser's
 // own request
 // (boom-page-shows-each-figure-full-screen-and-steps-through-them,
-// each-field-says-what-it-takes-in-the-persons-words,
 // no-page-loses-what-a-person-has-typed,
 // a-wait-or-a-failure-shows-where-the-person-acted).
 (() => {
@@ -267,80 +265,11 @@
     }
   });
 
-  // The words that a note is on: those that the person selected inside
-  // the paragraph of the form that they open, each run of white space one
-  // space, in the form's hidden `selected`, shown above the note box as a
-  // quote with Clear. A selection outside the paragraph puts nothing
-  // there.
+  // The page's note forms, each one box on its whole paragraph, and its
+  // act forms. The script reads no selection
+  // (a-note-on-the-page-is-on-a-whole-paragraph).
   const noteForms = () => Array.from(main.querySelectorAll("details.write form"));
   const actForms = () => Array.from(main.querySelectorAll("form.round"));
-
-  // The words of `details`' paragraph that the person has selected, or
-  // none: the statement's heading or the paragraph's text holds the whole
-  // selection.
-  const selectedIn = (details) => {
-    const section = details.closest("section.p, section.title");
-    const words = section?.querySelector(":scope > .text, :scope > h1");
-    const selection = window.getSelection();
-    if (!words || !selection || selection.isCollapsed || selection.rangeCount === 0) {
-      return null;
-    }
-    if (!words.contains(selection.getRangeAt(0).commonAncestorContainer)) {
-      return null;
-    }
-    const text = selection.toString().replace(/\s+/g, " ").trim();
-    return text === "" ? null : text;
-  };
-
-  const choose = (form, words) => {
-    const quote = form.querySelector(".quote.chosen");
-    form.elements.selected.value = words;
-    if (quote) {
-      quote.querySelector(".words").textContent = words;
-      quote.hidden = words === "";
-    }
-  };
-
-  // Each quote gets Clear, which empties it and the form's `selected`.
-  for (const form of noteForms()) {
-    const quote = form.querySelector(".quote.chosen");
-    if (quote) {
-      const clear = document.createElement("button");
-      clear.type = "button";
-      clear.className = "clear";
-      clear.textContent = "Clear";
-      clear.addEventListener("click", () => choose(form, ""));
-      quote.append(" ", clear);
-    }
-  }
-
-  // A press on a form's summary can take the selection away before the
-  // form opens, so the words are read on the press too.
-  let pressed = null;
-  document.addEventListener(
-    "pointerdown",
-    (event) => {
-      const summary =
-        event.target instanceof Element && event.target.closest("details.write > summary");
-      pressed = summary
-        ? { details: summary.parentElement, words: selectedIn(summary.parentElement) }
-        : null;
-    },
-    true,
-  );
-  for (const details of main.querySelectorAll("details.write")) {
-    details.addEventListener("toggle", () => {
-      if (!details.open) {
-        return;
-      }
-      const form = details.querySelector("form");
-      const words = selectedIn(details) ?? (pressed?.details === details ? pressed.words : null);
-      pressed = null;
-      if (form && words) {
-        choose(form, words);
-      }
-    });
-  }
 
   // While a form's act waits for the key, the form shows the box that
   // asks for the touch, and each other note and act form is disabled
@@ -374,11 +303,9 @@
     for (const other of noteForms()) {
       const details = other.closest("details");
       const words = other.elements.words.value;
-      const selected = other.elements.selected.value;
-      if (other !== form && details?.open && (words.trim() !== "" || selected !== "")) {
+      if (other !== form && details?.open && words.trim() !== "") {
         add(form, "keep", other.dataset.at);
         add(form, "keep-words", words);
-        add(form, "keep-selected", selected);
       }
     }
     if (asking) {

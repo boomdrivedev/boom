@@ -503,11 +503,7 @@ fn a_key_that_is_not_plugged_in_says_what_to_do() {
     let keys = Untouched::failing(&place, "Couldn't sign message: device not found");
     let page = page_of(&place, Some(&target), keys);
 
-    let response = note(
-        &page,
-        &target,
-        "paragraph=3&selected=&words=Say+what+a+drive+is.",
-    );
+    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
@@ -562,7 +558,7 @@ fn another_failure_of_the_keys_program() {
 }
 
 /// The page of the answer draws open each note form that the form kept,
-/// with its words and its selected words, once.
+/// with its words, once.
 #[test]
 fn a_form_kept_by_the_page_of_the_answer() {
     let place = Place::new();
@@ -573,21 +569,13 @@ fn a_form_kept_by_the_page_of_the_answer() {
     let response = note(
         &page,
         &target,
-        "paragraph=3&selected=&words=Say+what+a+drive+is.&keep=p2&keep-words=Name+it.&keep-selected=never+changed",
+        "paragraph=3&words=Say+what+a+drive+is.&keep=p2&keep-words=Name+it.",
     );
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(noted(&place), ["Say what a drive is."]);
     let html = page.page(&target).body;
     let at = paragraph(&html, 2);
     assert!(at.contains("<details class=\"write\" open>"), "{at}");
-    assert!(
-        at.contains("<input type=\"hidden\" name=\"selected\" value=\"never changed\">"),
-        "{at}"
-    );
-    assert!(
-        at.contains("<p class=\"quote chosen\"><span class=\"words\">never changed</span></p>"),
-        "{at}"
-    );
     assert!(
         at.contains("name=\"words\" required>Name it.</textarea>"),
         "{at}"

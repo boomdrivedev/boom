@@ -32,10 +32,19 @@ const at = (page, n) => {
     summary: section.locator("details.write > summary"),
     form,
     box: form.locator("textarea[name=words]"),
-    selected: form.locator("input[name=selected]"),
-    quote: form.locator(".quote.chosen"),
     send: form.locator("button[type=submit]"),
   };
+};
+
+// The note form holds one box, the note, labelled with its paragraph,
+// and nothing that takes selected words
+// (a-note-on-the-page-is-on-a-whole-paragraph).
+const oneBox = async (form, n) => {
+  await expect(form.locator("textarea")).toHaveCount(1);
+  await expect(form.locator("input:not([type=hidden])")).toHaveCount(0);
+  await expect(form.locator("[name=selected]")).toHaveCount(0);
+  await expect(form.locator(".quote")).toHaveCount(0);
+  await expect(form.getByLabel(`Your note on ¶${n}`)).toBeVisible();
 };
 
 // Selects `words` in the text of paragraph `n`.
@@ -94,46 +103,76 @@ test.describe("with the script off", () => {
     await page.goto(narrative);
     const three = at(page, 3);
     await three.summary.click();
-    await expect(three.form.locator("textarea")).toHaveCount(1);
-    await expect(three.form.locator("input:not([type=hidden])")).toHaveCount(0);
-    await expect(three.form.getByLabel("Your note on ¶3")).toBeVisible();
-    await expect(three.quote).toBeHidden();
+    await oneBox(three.form, 3);
     await expect(three.form.getByText("Your security key will ask for a touch.")).toBeVisible();
   });
 });
 
-test("Words selected in paragraph 3", async ({ page }) => {
+test("Words selected before the form opens", async ({ page }) => {
   await page.goto(narrative);
-  const three = at(page, 3);
-  await select(page, 3, "a record never holds");
-  await three.summary.click();
-  await expect(three.selected).toHaveValue("a record never holds");
-  await expect(three.quote).toBeVisible();
-  await expect(three.quote).toContainText("a record never holds");
-  await expect(three.quote.getByRole("button", { name: "Clear" })).toBeVisible();
-  await expect(three.form.locator("textarea")).toHaveCount(1);
-  await expect(three.form.getByLabel("Your note on ¶3")).toBeVisible();
+  const one = at(page, 1);
+  await select(page, 1, "what a drive is");
+  await one.summary.click();
+  await oneBox(one.form, 1);
+  await one.box.fill("Say which drive.");
+  touch();
+  await one.send.click();
+  await expect(one.section.locator(".box.note")).toContainText("Say which drive.");
+  await expect(one.section.locator(".box.note mark")).toHaveCount(0);
 });
 
-test("Clear", async ({ page }) => {
-  await page.goto(narrative);
-  const three = at(page, 3);
-  await select(page, 3, "never holds its status");
-  await three.summary.click();
-  await expect(three.selected).toHaveValue("never holds its status");
-  await three.quote.getByRole("button", { name: "Clear" }).click();
-  await expect(three.selected).toHaveValue("");
-  await expect(three.quote).toBeHidden();
-});
+// Holds that a box, by its left and right edges, lies inside the window
+// of `width`, and that the page scrolls nothing across.
+const insideTheWidth = (shown) => {
+  expect(shown.left).toBeGreaterThanOrEqual(0);
+  expect(shown.right).toBeLessThanOrEqual(shown.width);
+  expect(shown.scroll).toBeLessThanOrEqual(shown.width);
+};
 
-test("A selection outside the paragraph", async ({ page }) => {
-  await page.goto(narrative);
-  const three = at(page, 3);
-  await select(page, 2, "keeps the log");
-  await three.summary.click();
-  await expect(three.form).toBeVisible();
-  await expect(three.selected).toHaveValue("");
-  await expect(three.quote).toBeHidden();
+test.describe("at a phone's width", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("The note form at a phone's width", async ({ page }) => {
+    await page.goto(narrative);
+    const statement = at(page, 0);
+    await statement.summary.tap();
+    await oneBox(statement.form, 0);
+    for (const part of [statement.box, statement.send]) {
+      const box = await part.boundingBox();
+      insideTheWidth({
+        left: box.x,
+        right: box.x + box.width,
+        width: 390,
+        scroll: await page.evaluate(() => document.documentElement.scrollWidth),
+      });
+    }
+    await statement.box.fill("Say which page.");
+    const cdp = await protocol(page);
+    await statement.send.click({ noWaitAfter: true });
+
+    // The words that ask for the touch, and the key's long words, wrap
+    // inside the window.
+    const shown = await settles(cdp, () => {
+      const box = document.querySelector("section#p0 details.write form .box.asking");
+      if (!box) {
+        return false;
+      }
+      // The box and each of its words, as far as any of them reaches.
+      const parts = [box, ...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect());
+      return {
+        text: box.textContent.replace(/\s+/g, " "),
+        left: Math.min(...parts.map((part) => part.left)),
+        right: Math.max(...parts.map((part) => part.right)),
+        width: window.innerWidth,
+        scroll: document.documentElement.scrollWidth,
+      };
+    });
+    expect(shown.text).toContain("Touch your security key to sign the note.");
+    insideTheWidth(shown);
+
+    touch();
+    await expect(statement.section.locator(".box.note")).toContainText("Say which page.");
+  });
 });
 
 test("An open form survives a waiting key", async ({ page }) => {
@@ -142,7 +181,6 @@ test("An open form survives a waiting key", async ({ page }) => {
   const three = at(page, 3);
   await two.summary.click();
   await two.box.fill("Name the keeper.");
-  await select(page, 3, "never holds its status");
   await three.summary.click();
   await three.box.fill("Say which record.");
   const cdp = await protocol(page);
@@ -183,7 +221,6 @@ test("An open form survives a waiting key", async ({ page }) => {
   // and the form of paragraph 2 open with its words.
   touch();
   await expect(three.section.locator(".box.note")).toContainText("Say which record.");
-  await expect(three.section.locator(".box.note mark")).toHaveText("never holds its status");
   expect(loads).toEqual([`${narrative}#p3`]);
   await expect(two.box).toBeVisible();
   await expect(two.box).toBeEnabled();

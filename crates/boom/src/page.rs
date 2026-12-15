@@ -672,8 +672,6 @@ details.write[open]>summary::before{content:'− note'}
 details.write textarea,details.write input[type=text]{display:block;box-sizing:border-box;width:100%;margin:.4rem 0;font:15px/1.5 system-ui,sans-serif;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 details.write textarea{min-height:5rem}
 details.write label{display:block;margin:.5rem 0 0;font-weight:600;color:var(--ink)}
-details.write .quote.chosen{margin:.5rem 0 0;font:14px/1.5 system-ui,sans-serif;color:var(--ink)}
-details.write .quote.chosen .clear{margin-left:.4rem;padding:.05rem .5rem;font-size:12px;border-color:var(--line);background:var(--card)}
 .hint.touch{margin-left:.4rem;font:12px/1.5 system-ui,sans-serif;color:var(--soft)}
 details.write :disabled,form.round :disabled{opacity:.55;cursor:default}
 .title{border-radius:6px;scroll-margin-top:1rem}
@@ -1258,35 +1256,31 @@ fn note_box(shown: &Shown, paragraph: Option<&str>) -> String {
 }
 
 /// The form that sends `person`'s note on paragraph `n` to `action`:
-/// one box, the note, with its label, and the words selected in the
-/// paragraph in a hidden field, which the page script fills from the
-/// person's selection and shows above the box as a quote
-/// (each-field-says-what-it-takes-in-the-persons-words); beside its
+/// one box, the note, with its label, on the whole paragraph
+/// (a-note-on-the-page-is-on-a-whole-paragraph,
+/// each-field-says-what-it-takes-in-the-persons-words); beside its
 /// button, that the key will ask for a touch. It follows the box of a
 /// note made there whose key waits, or that was not written, and is drawn
 /// open with the words that the person had given it, where the page
 /// keeps them (no-page-loses-what-a-person-has-typed).
 fn note_form(action: &str, n: u64, person: &str, context: &Context) -> String {
     let at = format!("p{n}");
-    let (open, words, selected, button) = match context.filled_at(&at) {
+    let (open, words, button) = match context.filled_at(&at) {
         Some(filled) => (
             " open",
             filled.words.as_str(),
-            filled.selected.as_str(),
             if filled.again {
                 "Try again"
             } else {
                 "Send note"
             },
         ),
-        None => ("", "", "", "Send note"),
+        None => ("", "", "Send note"),
     };
     format!(
         "{asking}<details class=\"write\"{open}><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
          <form method=\"post\" action=\"{action}\" data-at=\"{at}\" data-act=\"note\">\
          <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
-         <input type=\"hidden\" name=\"selected\" value=\"{selected}\">\
-         <p class=\"quote chosen\"{hidden}><span class=\"words\">{selected}</span></p>\
          <label for=\"note-{n}\">Your note on ¶{n}</label>\
          <textarea id=\"note-{n}\" name=\"words\" required>{words}</textarea>\
          <button type=\"submit\">{button}</button> <span class=\"hint touch\">Your security key will ask for a touch.</span>\
@@ -1294,8 +1288,6 @@ fn note_form(action: &str, n: u64, person: &str, context: &Context) -> String {
         asking = context.asking_at(&at),
         action = escape(action),
         person = escape(person),
-        hidden = if selected.is_empty() { " hidden" } else { "" },
-        selected = escape(selected),
         words = escape(words),
     )
 }
@@ -2339,10 +2331,9 @@ impl Server {
         let Some(paragraph) = field("paragraph").and_then(|n| n.parse::<u64>().ok()) else {
             return Reply::words(400, "A note names its paragraph by its number.");
         };
+        // A note from the page is on its whole paragraph, and takes no
+        // selected words (a-note-on-the-page-is-on-a-whole-paragraph).
         let words = field("words").unwrap_or_default().to_owned();
-        let selected = field("selected")
-            .filter(|selected| !selected.trim().is_empty())
-            .map(str::to_owned);
         let place = touch::Place {
             page: format!("/{page}/{target}"),
             at: format!("p{paragraph}"),
@@ -2350,7 +2341,6 @@ impl Server {
             action: format!("/{page}/{target}/note"),
             fields: [
                 ("paragraph", paragraph.to_string()),
-                ("selected", selected.clone().unwrap_or_default()),
                 ("words", words.clone()),
             ]
             .into_iter()
@@ -2371,7 +2361,7 @@ impl Server {
                 &version,
                 paragraph,
                 &words,
-                selected.as_deref(),
+                None,
                 Some(&person),
                 signer.as_ref(),
                 &env,

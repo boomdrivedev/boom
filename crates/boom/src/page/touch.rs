@@ -62,16 +62,14 @@ pub struct Filled {
     pub at: String,
     /// The note's words.
     pub words: String,
-    /// The words selected in its paragraph, empty for none.
-    pub selected: String,
     /// Whether its button says Try again: the form of an act that was not
     /// written.
     pub again: bool,
 }
 
-/// The note forms that a form keeps, from its fields `keep`, `keep-words`
-/// and `keep-selected`, in their order: each other note form that the
-/// person had open when they sent it, which the page script adds.
+/// The note forms that a form keeps, from its fields `keep` and
+/// `keep-words`, in their order: each other note form that the person had
+/// open when they sent it, which the page script adds.
 pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
     let values = |wanted: &str| {
         fields
@@ -80,11 +78,7 @@ pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
             .map(|(_, value)| value.clone())
             .collect::<Vec<_>>()
     };
-    let (ats, words, selected) = (
-        values("keep"),
-        values("keep-words"),
-        values("keep-selected"),
-    );
+    let (ats, words) = (values("keep"), values("keep-words"));
     ats.into_iter()
         .enumerate()
         .filter(|(_, at)| {
@@ -95,7 +89,6 @@ pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
         .map(|(i, at)| Filled {
             at,
             words: words.get(i).cloned().unwrap_or_default(),
-            selected: selected.get(i).cloned().unwrap_or_default(),
             again: false,
         })
         .collect()
@@ -360,7 +353,6 @@ impl Signing {
             filled.push(Filled {
                 at: place.at.clone(),
                 words: place.field("words"),
-                selected: place.field("selected"),
                 again: true,
             });
         }
