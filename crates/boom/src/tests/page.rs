@@ -664,6 +664,7 @@ pub(super) fn served(place: &Place, args: &[&str]) -> Served {
         open: false,
         idle: 60,
         person: None,
+        touch_for: boom::sign::TOUCH_FOR,
     };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
@@ -692,7 +693,8 @@ pub(super) fn served_with(
 ) -> Served {
     let server = boom::page::Page::checked(location, &options, &place.env)
         .unwrap()
-        .server(PORT, format!("/{TOKEN}"), keys);
+        .server(PORT, format!("/{TOKEN}"), keys)
+        .touch_for(options.touch_for);
     Served {
         url: format!("http://127.0.0.1:{PORT}{}", server.first()),
         server,
@@ -3395,6 +3397,38 @@ fn a_logged_narrative(place: &Place) -> String {
     let chuck = place.made_by("chuck");
     place.settings_key(&chuck);
     version(&place.narrative(NAME, TITLE, LOGGED, &[]))
+}
+
+/// The note form holds one text box, the note, with its visible label,
+/// the words selected in a hidden field, and beside its button the words
+/// that the key will ask for a touch
+/// (each-field-says-what-it-takes-in-the-persons-words).
+#[test]
+fn the_note_form_has_one_box() {
+    let place = Place::new();
+    let v1 = a_logged_narrative(&place);
+    let page = served(&place, &[NAME]);
+    let html = page.page(&format!("{NAME}@{v1}")).body;
+    let at = paragraph(&html, 2);
+    let form = &at[at.find("<form").unwrap()..at.find("</form>").unwrap()];
+    assert_eq!(form.matches("<textarea").count(), 1, "{form}");
+    assert_eq!(form.matches("<input").count(), 2, "{form}");
+    for words in [
+        "<input type=\"hidden\" name=\"paragraph\" value=\"2\">",
+        "<input type=\"hidden\" name=\"selected\" value=\"\">",
+        "<p class=\"quote chosen\" hidden><span class=\"words\"></span></p>",
+        "<label for=\"note-2\">Your note on ¶2</label>",
+        "<textarea id=\"note-2\" name=\"words\" required></textarea>",
+        "Your security key will ask for a touch.",
+    ] {
+        assert!(form.contains(words), "{words}: {form}");
+    }
+    assert!(!form.contains("placeholder"), "{form}");
+    assert!(!form.contains("type=\"text\""), "{form}");
+    // The page holds the box that its script shows at a form that it
+    // sends, and no refresh.
+    assert!(html.contains("<template class=\"asking\">"), "{html}");
+    assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
 }
 
 #[test]

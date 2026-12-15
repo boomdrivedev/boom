@@ -11,6 +11,7 @@ use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
 
 use boom::page::POLICY;
+use boom::sign::Keys as _;
 use serde_json::Value;
 use support::{Place, NARRATIVE};
 
@@ -79,6 +80,11 @@ impl Drop for Ends {
 /// `boom page <args> --no-open` on a free port of `127.0.0.1`, on the
 /// place's store: the child, its port and the line that it printed.
 fn served(place: &Place, args: &[&str]) -> (Ends, u16, String) {
+    served_with_env(place, args, &[])
+}
+
+/// [`served`], with `vars` in the environment of `boom page`.
+fn served_with_env(place: &Place, args: &[&str], vars: &[(&str, &str)]) -> (Ends, u16, String) {
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()
@@ -92,6 +98,7 @@ fn served(place: &Place, args: &[&str]) -> (Ends, u16, String) {
         .current_dir(place.dir.path())
         .env_remove("BOOM_REPOSITORY")
         .env("XDG_CONFIG_HOME", place.dir.path().join("config"))
+        .envs(vars.iter().copied())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -122,15 +129,27 @@ fn the_figures_in_a_browser() {
     let path = &line.trim_end()[at + prefix.len()..];
     let token = path.split('/').next().unwrap();
     assert_eq!(token.len(), 32, "{line:?}");
+    playwright(
+        &place,
+        "figures.spec.cjs",
+        &[("BOOM_PAGE_BASE", format!("http://127.0.0.1:{port}/{token}"))],
+    );
+}
+
+/// Runs the Playwright tests of `spec`, a file of
+/// `crates/boom/tests/browser/`, with `vars`, and fails with Playwright's
+/// output where Playwright fails or is missing.
+fn playwright(place: &Place, spec: &str, vars: &[(&str, String)]) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let ran = Command::new("playwright")
         .args([
             "test",
             "--config",
             "crates/boom/tests/browser/playwright.config.cjs",
+            spec,
         ])
         .current_dir(&root)
-        .env("BOOM_PAGE_BASE", format!("http://127.0.0.1:{port}/{token}"))
+        .envs(vars.iter().map(|(name, value)| (*name, value.as_str())))
         .env("BOOM_PAGE_RESULTS", place.dir.path().join("playwright"))
         .stdin(Stdio::null())
         .output()
@@ -144,6 +163,126 @@ fn the_figures_in_a_browser() {
         String::from_utf8_lossy(&ran.stdout),
         String::from_utf8_lossy(&ran.stderr)
     );
+}
+
+/// The stand-in of the person's `ssh-keygen` with a security key, which
+/// `boom page` finds first on its `PATH`. As `ssh-sk-helper` does, it
+/// holds the key while it runs: a second one while it runs, or one while
+/// the file `unplugged` is there, ends with "Couldn't sign message: device
+/// not found". It writes the act to `<pid>.act` and waits until the test
+/// has written its signature to `<pid>.sig` and the person has touched
+/// the key, the file `touched`, which it takes.
+const STAND_IN: &str = r#"#!/bin/sh
+dir="$BOOM_TEST_KEY"
+if [ -e "$dir/unplugged" ] || { [ -e "$dir/held" ] && kill -0 "$(cat "$dir/held")" 2>/dev/null; }; then
+  cat > /dev/null
+  echo "Couldn't sign message: device not found" >&2
+  exit 255
+fi
+echo $$ > "$dir/held"
+cat > "$dir/$$.part" && mv "$dir/$$.part" "$dir/$$.act"
+echo "Confirm user presence for key ED25519-SK" >&2
+while [ ! -s "$dir/$$.sig" ] || ! mv "$dir/touched" "$dir/$$.touched" 2>/dev/null; do
+  sleep 0.05
+done
+cat "$dir/$$.sig"
+rm -f "$dir/held"
+"#;
+
+/// The body of the narrative of the browser test of the note form.
+const NOTED: &str = "Paragraph one says what a drive is.\n\nParagraph two says who keeps the log of a drive.\n\nParagraph three says that a record never holds its status.\n\nParagraph four says what an agent proposes.\n\nParagraph five says what a person accepts.\n";
+
+/// What a person does with the note form in a browser, and what the
+/// page does while their key waits for a touch: `boom page --touch-for 6`
+/// through the binary, whose key's program is [`STAND_IN`], and
+/// `crates/boom/tests/browser/notes.spec.cjs`, each case a test of its
+/// own, run by the Playwright of devenv.nix in its Chromium. The test
+/// signs each act that the stand-in writes with chuck's key, and the
+/// spec touches the key
+/// (what-a-person-does-on-a-page-is-proved-in-a-browser,
+/// an-act-a-page-lets-go-leaves-nothing-running).
+#[test]
+fn the_note_form_in_a_browser() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let _slot = super::slot();
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let story = version(&place.narrative(NAME, TITLE, NOTED, &["--repository", "boom"]));
+    let bin = place.dir.path().join("bin");
+    let key = place.dir.path().join("key");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&key).unwrap();
+    let program = bin.join("ssh-keygen");
+    std::fs::write(&program, STAND_IN).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    // The test signs each act that the stand-in writes, as the key would.
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let signs = {
+        let (stop, key, keys) = (
+            std::sync::Arc::clone(&stop),
+            key.clone(),
+            place.keys.clone(),
+        );
+        let chuck = boom::sign::Key::at(&chuck);
+        std::thread::spawn(move || {
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                for entry in std::fs::read_dir(&key).unwrap().flatten() {
+                    let path = entry.path();
+                    if path.extension().is_some_and(|extension| extension == "act")
+                        && !path.with_extension("sig").exists()
+                    {
+                        let act = std::fs::read(&path).unwrap();
+                        let signature = keys
+                            .signer(&chuck)
+                            .unwrap()
+                            .sign(boom::sign::NAMESPACE, &act)
+                            .unwrap();
+                        std::fs::write(path.with_extension("part-sig"), signature).unwrap();
+                        std::fs::rename(
+                            path.with_extension("part-sig"),
+                            path.with_extension("sig"),
+                        )
+                        .unwrap();
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        })
+    };
+
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let (_ends, port, line) = served_with_env(
+        &place,
+        &[NAME, "--touch-for", "6"],
+        &[
+            ("PATH", path.as_str()),
+            ("BOOM_TEST_KEY", &key.display().to_string()),
+        ],
+    );
+    let prefix = format!(" at http://127.0.0.1:{port}/");
+    let at = line.find(&prefix).unwrap_or_else(|| panic!("{line:?}"));
+    let token = line.trim_end()[at + prefix.len()..]
+        .split('/')
+        .next()
+        .unwrap()
+        .to_owned();
+    playwright(
+        &place,
+        "notes.spec.cjs",
+        &[
+            ("BOOM_PAGE_BASE", format!("http://127.0.0.1:{port}/{token}")),
+            ("BOOM_PAGE_TARGET", format!("{NAME}@{story}")),
+            ("BOOM_TEST_KEY", key.display().to_string()),
+        ],
+    );
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    signs.join().unwrap();
 }
 
 /// The paragraph `n` of [`figures_book`]'s narrative, long enough that a

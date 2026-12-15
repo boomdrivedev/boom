@@ -111,7 +111,7 @@ pub fn acts_html(batch: &Batch, context: &Context) -> String {
                 "<button name=\"act\" value=\"accept\">Accept</button>\n"
             };
             format!(
-                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\"></textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n</form>\n",
+                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\" data-at=\"{batch}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\"></textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n<span class=\"hint touch\">Your security key will ask for a touch.</span>\n</form>\n",
                 asking = context.asking_at(&anchor(batch)),
                 base = context.base,
                 batch = escape(&anchor(batch)),
@@ -343,7 +343,6 @@ pub fn waiting_page(
         script: false,
         unsent: context.unsent,
         back: &context.back,
-        again: context.again(),
     };
     Ok(shell(&page, &main))
 }

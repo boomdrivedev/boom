@@ -1,7 +1,13 @@
 // boom's page script: the viewer of a narrative's figures and mdBook's
-// keys, on a narrative's page alone. It reads the page it runs on and
-// nothing else, asks for no resource and writes no storage
-// (boom-page-shows-each-figure-full-screen-and-steps-through-them).
+// keys, the words that a note is on, taken from the person's selection,
+// and the page held while the person's key waits for a touch, on a
+// narrative's page alone. It reads the page it runs on and nothing else,
+// asks for no resource and writes no storage: each form is the browser's
+// own request
+// (boom-page-shows-each-figure-full-screen-and-steps-through-them,
+// each-field-says-what-it-takes-in-the-persons-words,
+// no-page-loses-what-a-person-has-typed,
+// a-wait-or-a-failure-shows-where-the-person-acted).
 (() => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: a classic script, which `<script src>` runs outside strict mode, not a module.
   "use strict";
@@ -259,5 +265,163 @@
     if (viewer?.dialog.open) {
       fit();
     }
+  });
+
+  // The words that a note is on: those that the person selected inside
+  // the paragraph of the form that they open, each run of white space one
+  // space, in the form's hidden `selected`, shown above the note box as a
+  // quote with Clear. A selection outside the paragraph puts nothing
+  // there.
+  const noteForms = () => Array.from(main.querySelectorAll("details.write form"));
+  const actForms = () => Array.from(main.querySelectorAll("form.round"));
+
+  // The words of `details`' paragraph that the person has selected, or
+  // none: the statement's heading or the paragraph's text holds the whole
+  // selection.
+  const selectedIn = (details) => {
+    const section = details.closest("section.p, section.title");
+    const words = section?.querySelector(":scope > .text, :scope > h1");
+    const selection = window.getSelection();
+    if (!words || !selection || selection.isCollapsed || selection.rangeCount === 0) {
+      return null;
+    }
+    if (!words.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+      return null;
+    }
+    const text = selection.toString().replace(/\s+/g, " ").trim();
+    return text === "" ? null : text;
+  };
+
+  const choose = (form, words) => {
+    const quote = form.querySelector(".quote.chosen");
+    form.elements.selected.value = words;
+    if (quote) {
+      quote.querySelector(".words").textContent = words;
+      quote.hidden = words === "";
+    }
+  };
+
+  // Each quote gets Clear, which empties it and the form's `selected`.
+  for (const form of noteForms()) {
+    const quote = form.querySelector(".quote.chosen");
+    if (quote) {
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "clear";
+      clear.textContent = "Clear";
+      clear.addEventListener("click", () => choose(form, ""));
+      quote.append(" ", clear);
+    }
+  }
+
+  // A press on a form's summary can take the selection away before the
+  // form opens, so the words are read on the press too.
+  let pressed = null;
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      const summary =
+        event.target instanceof Element && event.target.closest("details.write > summary");
+      pressed = summary
+        ? { details: summary.parentElement, words: selectedIn(summary.parentElement) }
+        : null;
+    },
+    true,
+  );
+  for (const details of main.querySelectorAll("details.write")) {
+    details.addEventListener("toggle", () => {
+      if (!details.open) {
+        return;
+      }
+      const form = details.querySelector("form");
+      const words = selectedIn(details) ?? (pressed?.details === details ? pressed.words : null);
+      pressed = null;
+      if (form && words) {
+        choose(form, words);
+      }
+    });
+  }
+
+  // While a form's act waits for the key, the form shows the box that
+  // asks for the touch, and each other note and act form is disabled
+  // until the answer comes, so nothing that the person starts there is
+  // lost. The form takes with it the words of each other note form that
+  // is open, which the page of the answer draws open again.
+  const asking = document.querySelector("template.asking");
+  let sent = null;
+  const acts = { accept: "accept", "send-back": "send back", drop: "drop" };
+  const add = (form, name, value) => {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    input.dataset.kept = "";
+    form.append(input);
+  };
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (
+      !(form instanceof HTMLFormElement) ||
+      !(noteForms().includes(form) || actForms().includes(form))
+    ) {
+      return;
+    }
+    if (sent) {
+      event.preventDefault();
+      return;
+    }
+    sent = form;
+    for (const other of noteForms()) {
+      const details = other.closest("details");
+      const words = other.elements.words.value;
+      const selected = other.elements.selected.value;
+      if (other !== form && details?.open && (words.trim() !== "" || selected !== "")) {
+        add(form, "keep", other.dataset.at);
+        add(form, "keep-words", words);
+        add(form, "keep-selected", selected);
+      }
+    }
+    if (asking) {
+      const box = asking.content.firstElementChild.cloneNode(true);
+      const act = form.dataset.act ?? acts[event.submitter?.value] ?? "act";
+      for (const word of box.querySelectorAll(".act")) {
+        word.textContent = act;
+      }
+      box.dataset.sent = "";
+      form.append(box);
+    }
+    for (const other of [...noteForms(), ...actForms()]) {
+      if (other !== form) {
+        for (const control of other.elements) {
+          control.disabled = true;
+        }
+      }
+    }
+    // The form's own controls are disabled once the browser has read
+    // them for the request.
+    window.setTimeout(() => {
+      for (const control of form.elements) {
+        if (control instanceof HTMLButtonElement) {
+          control.disabled = true;
+        }
+      }
+    }, 0);
+  });
+
+  // A page that the browser shows again from its history takes forms
+  // again.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted || !sent) {
+      return;
+    }
+    for (const kept of sent.querySelectorAll("[data-kept], [data-sent]")) {
+      kept.remove();
+    }
+    for (const form of [...noteForms(), ...actForms()]) {
+      for (const control of form.elements) {
+        control.disabled = false;
+      }
+    }
+    sent = null;
   });
 })();

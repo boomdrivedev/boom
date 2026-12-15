@@ -349,7 +349,6 @@ pub fn view_page(
         script: false,
         unsent: context.unsent,
         back: &context.back,
-        again: context.again(),
     };
     Ok(Ok(shell(&page, &main)))
 }
@@ -978,7 +977,6 @@ pub fn claim_page(
         script: false,
         unsent: context.unsent,
         back: &context.back,
-        again: context.again(),
     };
     Ok(shell(&page, &main))
 }

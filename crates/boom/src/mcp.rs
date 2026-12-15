@@ -74,6 +74,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "only a person accepts, in their own terminal, signing with their security key",
     ),
     (
+        "sign",
+        "a person's key signs only the act of a person, which boom page runs as a process of its own",
+    ),
+    (
         "reject",
         "only a person rejects, in their own terminal, signing with their security key",
     ),
