@@ -351,6 +351,18 @@ impl SoftKeys {
         locked(&self.keys).get_mut(key).unwrap().flags = flags;
     }
 
+    /// Writes the secret of the security key at `key` beside it, as
+    /// `<key>.seed`, its 32 bytes in hexadecimal: for a program that
+    /// signs with it in the place of `ssh-keygen`, as the browser's test of
+    /// the page's forms runs (crates/boom/tests/browser/key.mjs).
+    pub fn write_seed(&self, key: &Path) {
+        let secret = locked(&self.keys)[key].secret;
+        let hex: String = secret.iter().map(|byte| format!("{byte:02x}")).collect();
+        let mut seed = key.as_os_str().to_owned();
+        seed.push(".seed");
+        std::fs::write(seed, hex).unwrap();
+    }
+
     /// The public key of the key at `key`.
     pub fn public_key(&self, key: &Path) -> PublicKey {
         locked(&self.keys)[key].public_key()
