@@ -106,7 +106,17 @@ fn three_acts_under_a_narrative_batch() {
     ] {
         assert!(ours.contains(button), "{button}: {ours}");
     }
-    assert!(!html.contains("<script"), "{html}");
+    // The page script holds the view while the key waits, with the box
+    // that it shows at the form.
+    assert_eq!(html.matches("<script").count(), 1, "{html}");
+    assert!(
+        html.contains(&format!(
+            "<script src=\"/{}/page.js\"></script>",
+            page.token
+        )),
+        "{html}"
+    );
+    assert!(html.contains("<template class=\"asking\">"), "{html}");
 }
 
 /// The narrative's next version, amending `base` with `extra` and the
