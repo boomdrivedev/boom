@@ -1,9 +1,10 @@
-// boom's page script: the viewer of a narrative's figures and mdBook's
-// keys, and the page held while the person's key waits for a touch, on a
-// narrative's page alone. It reads the page it runs on and nothing else,
-// asks for no resource and writes no storage: each form is the browser's
-// own request
-// (boom-page-shows-each-figure-full-screen-and-steps-through-them,
+// boom's page script, on a narrative's page, a claim's page and the view
+// "Waiting on you": the viewer of a page's figures and mdBook's keys, and
+// the page held while the person's key waits for a touch. It reads the
+// page it runs on and nothing else, asks for no resource and writes no
+// storage: each form is the browser's own request
+// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you,
+// boom-page-shows-each-figure-full-screen-and-steps-through-them,
 // no-page-loses-what-a-person-has-typed,
 // a-wait-or-a-failure-shows-where-the-person-acted).
 (() => {
@@ -266,8 +267,8 @@
   });
 
   // The page's note forms, each one box on its whole paragraph, and its
-  // act forms. The script reads no selection
-  // (a-note-on-the-page-is-on-a-whole-paragraph).
+  // act forms, each a batch's, and a batch's Try again. The script reads
+  // no selection (a-note-on-the-page-is-on-a-whole-paragraph).
   const noteForms = () => Array.from(main.querySelectorAll("details.write form"));
   const actForms = () => Array.from(main.querySelectorAll("form.round"));
 
@@ -275,7 +276,9 @@
   // asks for the touch, and each other note and act form is disabled
   // until the answer comes, so nothing that the person starts there is
   // lost. The form takes with it the words of each other note form that
-  // is open, which the page of the answer draws open again.
+  // is open, which the page of the answer draws open again, and the
+  // reason of each other batch's form that holds one, which it draws in
+  // that form again.
   const asking = document.querySelector("template.asking");
   let sent = null;
   const acts = { accept: "accept", "send-back": "send back", drop: "drop" };
@@ -306,6 +309,13 @@
       if (other !== form && details?.open && words.trim() !== "") {
         add(form, "keep", other.dataset.at);
         add(form, "keep-words", words);
+      }
+    }
+    for (const other of actForms()) {
+      const reason = other.elements.reason?.value ?? "";
+      if (other !== form && other.dataset.at && reason.trim() !== "") {
+        add(form, "keep", other.dataset.at);
+        add(form, "keep-words", reason);
       }
     }
     if (asking) {

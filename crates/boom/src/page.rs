@@ -7,8 +7,9 @@
 //! computed from the views at the log's last entry, and no file holds
 //! the page (`views-computed-from-the-ledger`). The page holds its own
 //! style and loads nothing from another host. A note is a plain HTML
-//! form. Its scripts are boom's page script, loaded by a narrative's page
-//! alone, and Mermaid's, loaded only by a page that draws a diagram; boom
+//! form. Its scripts are boom's page script, loaded by a narrative's
+//! page, a claim's page and the view "Waiting on you", and Mermaid's,
+//! loaded only by a page that draws a diagram; boom
 //! holds both in its binary and serves them under the token, and each
 //! response refuses each other script with its policy.
 
@@ -71,8 +72,8 @@ pub const MERMAID_SCRIPT: &[u8] = include_bytes!("../assets/mermaid/mermaid.min.
 pub const MERMAID_LICENSE: &[u8] = include_bytes!("../assets/mermaid/LICENSE");
 
 /// boom's page script, `crates/boom/assets/page/page.js`: the viewer of
-/// a narrative's figures and mdBook's keys, which boom serves from its
-/// binary.
+/// a narrative's figures, mdBook's keys, and the page held while the
+/// person's key waits, which boom serves from its binary.
 pub const PAGE_SCRIPT: &[u8] = include_bytes!("../assets/page/page.js");
 
 /// The path of boom's page script under the token.
@@ -375,8 +376,9 @@ impl Context {
             .map_or("", |asking| asking.html.as_str())
     }
 
-    /// The note form at `at`, `p<n>`, drawn open with the words that the
-    /// person had given it, where the page draws it so.
+    /// The form at `at` drawn again with the words that the person had
+    /// given it, where the page draws it so: a note form, `p<n>`, open, or
+    /// a batch's form, `<shape>-<name>`, with its reason.
     fn filled_at(&self, at: &str) -> Option<&touch::Filled> {
         self.asking
             .as_ref()
@@ -504,8 +506,9 @@ struct Shell<'a> {
     query: &'a str,
     /// The number of batches that wait on a person.
     waiting: usize,
-    /// Whether the page loads boom's page script: a narrative's page
-    /// alone does (boom-pages-own-script-runs-on-a-narratives-page-alone).
+    /// Whether the page loads boom's page script: a narrative's page, a
+    /// claim's page and the view "Waiting on you" do
+    /// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
     script: bool,
     /// The number of the person's notes not yet sent.
     unsent: usize,

@@ -489,8 +489,9 @@ claims that hold.
   from the log for each request, and no file holds it. The page loads
   nothing from another host. A `mermaid` code block in a body shows as a
   picture, drawn by Mermaid's script, which boom holds in its binary and
-  serves itself. A narrative's page runs boom's own script beside
-  Mermaid's, which boom serves the same way. The page shows each image
+  serves itself. A narrative's page, a claim's page and "Waiting on
+  you" run boom's own script, which boom serves the same way. The page
+  shows each image
   that the version names, and boom serves the image that this machine
   keeps under the token at `images/sha256-<hex>`, with the type that its
   bytes give and a policy
@@ -590,8 +591,10 @@ claims that hold.
   The paragraph or the batch where the act was made says "Touch your
   security key to sign the note." and "Touch your security key when it
   blinks", with the key's kind, its fingerprint and its path. On a
-  narrative's page the other forms wait meanwhile, and each note form
-  that the person had open comes back open with its words. Once the key
+  narrative's page, a claim's page and "Waiting on you", the other forms
+  wait meanwhile, each note form that the person had open comes back
+  open with its words, and each reason written on another batch comes
+  back in its form. Once the key
   has waited 120 seconds, the page lets the signature go, ends the
   `ssh-keygen` that it started, so the key is free, writes no act, and
   says that the signature timed out, with the form and its words and

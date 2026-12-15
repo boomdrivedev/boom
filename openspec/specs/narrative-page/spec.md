@@ -338,7 +338,7 @@ Where more than one batch waits, the view SHALL give one command for each batch 
 
 ### Requirement: The person picks batches into one command
 
-Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<shape>-<name>` of its head. A form SHALL send `GET` to `<base>/waiting` with each box checked. Above the batches, the view SHALL then give the one command for the picked batches, in their order. Each picked box SHALL stay checked. A value that names no batch that waits SHALL be passed over. The view SHALL hold no `<script>` element.
+Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<shape>-<name>` of its head. A form SHALL send `GET` to `<base>/waiting` with each box checked. Above the batches, the view SHALL then give the one command for the picked batches, in their order. Each picked box SHALL stay checked. A value that names no batch that waits SHALL be passed over.
 
 #### Scenario: Two batches picked
 
@@ -348,7 +348,7 @@ Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<
 #### Scenario: Nothing picked
 
 - **WHEN** `<base>/waiting` is asked for with no `pick`
-- **THEN** the view gives a box on each batch that Boom does not refuse, no command of picked batches, and no `<script>` element
+- **THEN** the view gives a box on each batch that Boom does not refuse, and no command of picked batches
 
 ### Requirement: boom serves its page script from itself
 
@@ -369,9 +369,9 @@ Boom SHALL hold its page script, the file `crates/boom/assets/page/page.js`, in 
 - **WHEN** a browser opens the page of a narrative that holds three diagrams, and a reader shows each figure in turn and closes the viewer
 - **THEN** the browser has asked for the page, `page.js` and Mermaid's script alone, and its storage and its cookies for the page's origin are empty
 
-### Requirement: A narrative's page loads the page script
+### Requirement: A page with a form that a key signs loads the page script
 
-Each narrative's page SHALL load boom's page script once, as `<script src="<base>/page.js">`, whether or not it holds a figure. No other page that boom serves SHALL load it.
+Each narrative's page, each claim's page and the view "Waiting on you" SHALL load boom's page script once, as `<script src="<base>/page.js">`, whether or not it holds a figure or a form. Where the page gives a form that the person's key signs, it SHALL hold one `<template class="asking">` of the box that the script shows at that form. No other page that boom serves SHALL load the script.
 
 #### Scenario: A narrative's page with no figure
 
@@ -382,6 +382,11 @@ Each narrative's page SHALL load boom's page script once, as `<script src="<base
 
 - **WHEN** a narrative's body holds a fenced `mermaid` code block, and its page is asked for
 - **THEN** the page holds two `<script>` elements, whose sources are `/<token>/page.js` and `/<token>/mermaid-11.17.2.min.js`
+
+#### Scenario: A claim's page and the view "Waiting on you"
+
+- **WHEN** an invariant's version waits, and its page and `<base>/waiting` are asked for, first with no key in Boom's settings and then with chuck's key there
+- **THEN** each page holds one `<script>` element, whose source is `/<token>/page.js`, first with no `<template class="asking">` and then with one
 
 #### Scenario: The book page and the page of a search
 
@@ -562,12 +567,12 @@ The page of a version SHALL give each image whose address is `blob:sha256-<hex>`
 
 ### Requirement: The view "Waiting on you" gives the acts that end a round
 
-Where Boom's settings name a key that the store registers to a person, each batch SHALL have a form that sends `POST` to `<base>/waiting/act`, with `batch`, its `<shape>-<name>`, a field `reason` and three buttons of the field `act`: `accept`, given only where the judge takes the batch; `send-back`, with the count of the notes that the judge's batch gives as `notes`; and `drop`. The view SHALL hold no `<script>` element.
+Where Boom's settings name a key that the store registers to a person, each batch SHALL have a form that sends `POST` to `<base>/waiting/act`, with `batch`, its `<shape>-<name>`, a field `reason` and three buttons of the field `act`: `accept`, given only where the judge takes the batch; `send-back`, with the count of the notes that the judge's batch gives as `notes`; and `drop`.
 
 #### Scenario: Three acts under a narrative batch
 
 - **WHEN** the settings name chuck's key, a narrative batch with two open notes waits, and `<base>/waiting` is asked for
-- **THEN** the batch has a form with Accept, "Send back, 2 open notes" and Drop, and the view holds no `<script>` element
+- **THEN** the batch has a form with Accept, "Send back, 2 open notes" and Drop, which says "Your security key will ask for a touch." beside its buttons, and the view loads boom's page script
 
 #### Scenario: A batch that the judge refuses
 
@@ -746,6 +751,11 @@ Each act of the page that the person's key signs SHALL sign on a thread of its o
 - **WHEN** the settings name chuck's key, and the page of a narrative's version is asked for
 - **THEN** each note form says "Your security key will ask for a touch." beside its button
 
+#### Scenario: A form sent with the script off
+
+- **WHEN** a browser with its scripts off sends a note from the form of paragraph 2 of a claim's page, and Accept from the form of a ruling on "Waiting on you", and the key signs each after a touch
+- **THEN** each form says "Your security key will ask for a touch." beside its button, the browser waits on each `POST`, and then shows the note at paragraph 2, and the view with the ruling no more
+
 ### Requirement: The page lets a signature go at its bound
 
 Once the key of an act of the page has waited its bound, 120 seconds or the seconds of `boom page --touch-for`, boom SHALL let its signature go, end each program that it started for the act, append nothing, and answer the act's form 303 to its place. The place SHALL say "The signature timed out." once, with the act's form again, its words, and Try again. A signature that the key makes after the bound SHALL append nothing. The page SHALL then take another act.
@@ -793,6 +803,11 @@ boom page SHALL sign each act with the person's `ssh-keygen` through `boom sign`
 - **WHEN** `boom page --touch-for 3` signs through an `ssh-keygen` that holds the security key until it is touched, and a note's key waits past the bound
 - **THEN** boom ends that `ssh-keygen` and each program that it started, and the next note's key signs, and the log gets that `noted` entry
 
+#### Scenario: Nothing left after a timeout on a claim's page
+
+- **WHEN** `boom page --touch-for 4` signs through an `ssh-keygen` that starts a program of its own and waits for a touch, and a note's key on paragraph 1 of a claim's page waits past the bound
+- **THEN** paragraph 1 says "The signature timed out." with the note's words and Try again, neither that `ssh-keygen` nor the program that it started is left, and Try again with a touch writes the note
+
 ### Requirement: The page says what failed where the key's program failed
 
 Where the key's program fails after the key began to wait, boom SHALL answer the act's form 303 to its place. The place SHALL say once, in the person's words, that the act was not written, with the program's own words under them, and the act's form again with its words and Try again. For "device not found" it SHALL say "Boom couldn't reach your security key. Check that it's plugged in, then try again."; for another failure, "Your security key did not sign the <act>."
@@ -809,7 +824,7 @@ Where the key's program fails after the key began to wait, boom SHALL answer the
 
 ### Requirement: The page script holds the page while a key waits
 
-On a narrative's page, when a note form or an act form is sent, the page script SHALL show at it the box that asks for the touch, and disable each other note form and act form of the page until the answer comes. It SHALL send with the form the words of each other note form that is open, as `keep` and `keep-words`, and the page that the answer sends the browser to SHALL give each such form open with them.
+On each page that loads the page script, when a note form or an act form is sent, the script SHALL show at it the box that asks for the touch, and disable each other note form and act form until the answer comes. It SHALL send with the form, as `keep` and `keep-words`, the words of each other open note form and the reason of each other batch's form that holds one. The page of the answer SHALL give each such form again with them, one time.
 
 #### Scenario: The touch asked at the form
 
@@ -825,6 +840,26 @@ On a narrative's page, when a note form or an act form is sent, the page script 
 
 - **WHEN** the form of paragraph 3 sends a note with `keep` `p2` and `keep-words` "Name it.", and its key signs
 - **THEN** the page at `#p3` gives the form of paragraph 2 open, with "Name it." in its box, and the page asked for after it gives that form closed and empty
+
+#### Scenario: A note on a claim's page whose key waits
+
+- **WHEN** in a browser the person opened the form of paragraph 2 of a claim's page and typed words in it, and then sent a note on paragraph 3 whose key waits
+- **THEN** paragraph 3 says "Touch your security key to sign the note." with the key's kind and fingerprint, inside the window's width, the form of paragraph 2 is disabled, and no page loads; once the key signs, the page shows the note at paragraph 3, and the form of paragraph 2 open with its words
+
+#### Scenario: An accept whose key waits
+
+- **WHEN** in a browser the person wrote a reason on the form of one batch of "Waiting on you", and sent Accept from the form of a ruling whose key waits
+- **THEN** the ruling's batch says "Touch your security key to sign the accept.", inside the window's width, and each other batch's form is disabled; once the key signs, the view gives the ruling no more, and the other batch's form holds its reason
+
+#### Scenario: A reason kept by the view of the answer
+
+- **WHEN** the form of a ruling sends `act=accept` with `keep` `ruling-<other>` and `keep-words` "Not yet: name the owner.", and its key signs
+- **THEN** the view gives the form of `<other>` with "Not yet: name the owner." in its reason, and the view asked for after it gives that reason empty
+
+#### Scenario: Try again holds the page
+
+- **WHEN** in a browser the accept of a ruling on "Waiting on you" timed out, and the person presses Try again in the ruling's box, and the key waits
+- **THEN** the ruling's batch says "Touch your security key to sign the accept.", the other batches' forms are disabled, and once the key signs the view gives the ruling no more
 
 ### Requirement: A note form is on a whole paragraph
 

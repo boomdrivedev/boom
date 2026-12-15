@@ -27,7 +27,7 @@ use crate::Failure;
 /// ended or its key has waited its bound.
 const LOOK: Duration = Duration::from_millis(5);
 
-/// The most fields of other note forms that one form keeps.
+/// The most fields of other forms that one form keeps.
 const KEPT: usize = 64;
 
 /// The key of Boom's settings, as the person knows it.
@@ -55,21 +55,24 @@ pub fn kind_words(key: &ssh_key::PublicKey) -> String {
     }
 }
 
-/// A note form drawn open, with the words that the person had given it.
+/// A form drawn again with the words that the person had given it: a
+/// note form, open, or the reason of a batch's form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Filled {
-    /// The place of the form, `p<n>`.
+    /// The place of the form: `p<n>` for a note form, a batch's
+    /// `<shape>-<name>` for its form.
     pub at: String,
-    /// The note's words.
+    /// The note's words, or the batch's reason.
     pub words: String,
     /// Whether its button says Try again: the form of an act that was not
     /// written.
     pub again: bool,
 }
 
-/// The note forms that a form keeps, from its fields `keep` and
-/// `keep-words`, in their order: each other note form that the person had
-/// open when they sent it, which the page script adds.
+/// The forms that a form keeps, from its fields `keep` and `keep-words`,
+/// in their order, which the page script adds: each other note form that
+/// the person had open when they sent it, and each other batch's form
+/// whose reason holds words (no-page-loses-what-a-person-has-typed).
 pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
     let values = |wanted: &str| {
         fields
@@ -81,10 +84,7 @@ pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
     let (ats, words) = (values("keep"), values("keep-words"));
     ats.into_iter()
         .enumerate()
-        .filter(|(_, at)| {
-            at.strip_prefix('p')
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        })
+        .filter(|(_, at)| a_place(at))
         .take(KEPT)
         .map(|(i, at)| Filled {
             at,
@@ -92,6 +92,15 @@ pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
             again: false,
         })
         .collect()
+}
+
+/// Whether `at` names the place of a form on a page: `p<n>`, a
+/// paragraph's, or `<shape>-<name>`, a batch's, each in kebab case.
+fn a_place(at: &str) -> bool {
+    (1..=256).contains(&at.len())
+        && at
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 /// Where an act was made on the page, and the form that makes it again.
@@ -110,8 +119,8 @@ pub struct Place {
     pub fields: Vec<(String, String)>,
     /// The key that signs, as the person knows it.
     pub key: KeyWords,
-    /// The other note forms that the person had open, which the page of
-    /// the answer draws open again.
+    /// The other forms that the person had written in, which the page of
+    /// the answer draws again with their words.
     pub kept: Vec<Filled>,
 }
 
@@ -143,7 +152,8 @@ pub struct Asking {
     pub at: String,
     /// The box's HTML; empty for none.
     pub html: String,
-    /// The note forms that the page draws open, with their words.
+    /// The forms that the page draws again with their words: note forms
+    /// open, and batches' reasons.
     pub filled: Vec<Filled>,
 }
 
@@ -473,14 +483,18 @@ fn unsigned(base: &str, place: &Place, why: &str) -> String {
 
 /// The box of an act that ended with nothing written, with `words`: for
 /// a note, the paragraph's form follows it, open with the note's words;
-/// for a batch's act, the box holds the act's form again with Try again.
+/// for a batch's act, the box holds the act's form again with Try again,
+/// a form of the batch's place and act, which the page script holds the
+/// page for as it holds it for the batch's own form.
 fn ended_box(base: &str, place: &Place, words: &str) -> String {
     let mut html = format!("<div class=\"box asking ended\" role=\"alert\">{words}");
     if !place.is_note() {
         let _ = write!(
             html,
-            "<form method=\"post\" action=\"{}\">",
-            escape(&format!("{base}{}", place.action))
+            "<form class=\"round\" method=\"post\" action=\"{}\" data-at=\"{}\" data-act=\"{}\">",
+            escape(&format!("{base}{}", place.action)),
+            escape(&place.at),
+            place.act
         );
         for (name, value) in &place.fields {
             if name == "reason" {

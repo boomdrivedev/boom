@@ -624,8 +624,44 @@ fn no_figure_and_no_control() {
     assert!(!html.contains("class=\"figures\""), "{html}");
 }
 
-/// The book page and the page of a search load no page script: only a
-/// narrative's page does.
+/// A claim's page and the view "Waiting on you" load boom's page script
+/// once, with the box that it shows at a form that the person's key
+/// signs; with no key of the person's, the script and no box
+/// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
+#[test]
+fn a_claims_page_and_the_view_waiting_on_you() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    let pages = |page: &Served| {
+        [
+            page.at(&format!("claims/{STATUS}@{status}")).body,
+            page.at("waiting").body,
+        ]
+    };
+
+    let page = served(&place, &[]);
+    let script = format!("<script src=\"{}/page.js\"></script>", page.base());
+    for html in pages(&page) {
+        assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+        assert!(html.contains(&script), "{html}");
+        assert!(!html.contains("<template class=\"asking\">"), "{html}");
+    }
+
+    place.settings_key(&chuck);
+    let page = served(&place, &["--person", "chuck"]);
+    for html in pages(&page) {
+        assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+        assert!(html.contains(&script), "{html}");
+        assert_eq!(
+            html.matches("<template class=\"asking\">").count(),
+            1,
+            "{html}"
+        );
+    }
+}
+
+/// The book page and the page of a search load no page script.
 #[test]
 fn the_book_page_and_the_page_of_a_search() {
     let place = Place::new();
@@ -2894,7 +2930,6 @@ fn the_person_picks_batches_into_one_command() {
     page_settings(&place, &format!("key = {{ path = \"{chuck}\" }}\n"));
     let page = served(&place, &[]);
     let html = page.at("waiting").body;
-    assert!(!html.contains("<script"), "{html}");
     assert!(
         html.contains(&format!(
             "<form id=\"pick\" class=\"pick\" method=\"get\" action=\"/{}/waiting#picked\">",

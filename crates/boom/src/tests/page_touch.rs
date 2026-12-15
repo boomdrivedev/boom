@@ -489,8 +489,58 @@ fn an_accept_whose_key_never_answers_times_out_at_its_batch() {
     ] {
         assert!(box_.contains(&field), "{field}: {box_}");
     }
+    // Try again is a form of the batch's place and act, which the page
+    // script holds the page for as it does for the batch's own form.
+    assert!(
+        box_.contains(&format!(
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\" data-at=\"ruling-{MONEY}\" data-act=\"accept\">",
+            page.token
+        )),
+        "{box_}"
+    );
     page.settled();
     assert_eq!(place.log().len(), before);
+}
+
+/// The reason that the person wrote on another batch's form goes with
+/// an act's form, and the view of the answer gives it in that form once
+/// (no-page-loses-what-a-person-has-typed).
+#[test]
+fn a_batchs_reason_kept_by_the_page_of_the_answer() {
+    const OTHER: &str = "a-drive-has-one-owner";
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    place.proposed(MONEY, "Every amount names its currency.");
+    place.proposed(OTHER, "A drive has one owner.");
+    let keys = Untouched::new(&place, 0, Program::Ends);
+    let page = page_of(&place, None, keys);
+    let reason_of = |html: &str| {
+        let at = html.find(&format!("id=\"ruling-{OTHER}\"")).unwrap();
+        let rest = &html[at..];
+        let start = rest.find("<textarea name=\"reason\">").unwrap();
+        let rest = &rest[start + "<textarea name=\"reason\">".len()..];
+        rest[..rest.find("</textarea>").unwrap()].to_owned()
+    };
+
+    let response = page.answer(
+        "POST",
+        &format!("/{}/waiting/act", page.token),
+        &[
+            ("Host", &page.host()),
+            ("Origin", &format!("http://{}", page.host())),
+        ],
+        &format!(
+            "batch=ruling-{MONEY}&act=accept&reason=&back=%2Fwaiting&keep=ruling-{OTHER}&keep-words=Not+yet%3A+name+the+owner."
+        ),
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    let html = page.at("waiting").body;
+    assert!(!html.contains(&format!("id=\"ruling-{MONEY}\"")), "{html}");
+    assert_eq!(reason_of(&html), "Not yet: name the owner.");
+
+    // The view after it gives the reason empty.
+    assert_eq!(reason_of(&page.at("waiting").body), "");
 }
 
 /// A key that is not plugged in: the form is answered 303 to paragraph 3,
