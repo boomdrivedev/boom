@@ -1,0 +1,243 @@
+//! What a fold of a store's log hands boom's judge: each event's
+//! materializer, `ledger::materialize`, reads the tables in memory through
+//! a `Db` that keeps each read, its SQL, its binds and its rows, and each
+//! event's statements run before the next, as `ledger::replay` runs them.
+//! A test holds the judge to the reads and the bytes of each event, each
+//! row counted as its JSON, as the WebAssembly host hands it
+//! (booms-judge-reads-a-claim-that-an-event-only-cites-without-its-proposals).
+
+use std::cell::RefCell;
+
+use boom::claim::{Kind, Origin, Proposal};
+use boom::db::{Db, Row, SqlValue};
+use boom::entry::{Act, Actor, Entry, Event};
+use boom::ledger::{self, Logged};
+use boom::Failure;
+
+use super::support::Place;
+
+/// The words that only the proposers and the proposals of the cited
+/// claim's versions hold, and no other column of `versions`.
+const MARKER: &str = "only-a-whole-proposal-holds-this";
+
+/// The cited claim.
+const CITED: &str = "amounts-name-their-currency";
+
+/// One read that the judge made: its SQL and the rows it was handed.
+#[derive(Debug, Clone)]
+struct Read {
+    sql: String,
+    rows: Vec<Row>,
+}
+
+impl Read {
+    /// Each of its rows as JSON, as the WebAssembly host hands it.
+    fn texts(&self) -> impl Iterator<Item = String> + '_ {
+        self.rows
+            .iter()
+            .map(|row| serde_json::to_string(&row.0).unwrap())
+    }
+
+    /// Whether a row it was handed holds `words`.
+    fn holds(&self, words: &str) -> bool {
+        self.texts().any(|text| text.contains(words))
+    }
+}
+
+/// An event folded: its number, and each read that its materializer made,
+/// in order.
+#[derive(Debug)]
+struct Folded {
+    number: u64,
+    reads: Vec<Read>,
+}
+
+/// The store's tables in memory, read through a `Db` that keeps each read
+/// of the event being folded.
+struct Fold {
+    tables: boom::db::Sqlite,
+    reads: RefCell<Vec<Read>>,
+}
+
+impl Db for Fold {
+    fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
+        let rows = self.tables.rows(sql, binds)?;
+        self.reads.borrow_mut().push(Read {
+            sql: sql.to_owned(),
+            rows: rows.clone(),
+        });
+        Ok(rows)
+    }
+}
+
+impl Fold {
+    /// Empty tables.
+    fn new() -> Fold {
+        Fold {
+            tables: ledger::in_memory().unwrap(),
+            reads: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// Folds `events` onto the tables: each event's materializer, then
+    /// its statements, before the next. Gives each event's reads.
+    fn fold(&self, events: &[Logged]) -> Vec<Folded> {
+        events
+            .iter()
+            .map(|event| {
+                self.reads.borrow_mut().clear();
+                let writes = ledger::materialize(event, self).unwrap();
+                boom::db::run(&self.tables, &writes).unwrap();
+                Folded {
+                    number: event.number,
+                    reads: self.reads.take(),
+                }
+            })
+            .collect()
+    }
+
+    /// The rows of `table`, as JSON.
+    fn rows(&self, table: &str) -> Vec<serde_json::Value> {
+        ledger::rows_of(&self.tables, table).unwrap()
+    }
+
+    /// The judgment of the entry numbered `number`: whether it counts,
+    /// and why not.
+    fn judgment(&self, number: u64) -> (bool, Option<String>) {
+        let row = self
+            .rows("judgments")
+            .into_iter()
+            .find(|row| row[0] == number)
+            .unwrap();
+        (row[1] == 1, row[2].as_str().map(str::to_owned))
+    }
+}
+
+/// The store's log.
+fn log(place: &Place) -> Vec<Logged> {
+    place.opened().events().unwrap()
+}
+
+/// An agent's proposal of `proposal`, binding the whole system.
+fn proposed(provenance: &str, mut proposal: Proposal) -> Entry {
+    proposal.version = proposal.fingerprint(None);
+    Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: Actor::Agent {
+            provenance: provenance.to_owned(),
+        },
+        act: Act::Proposed {
+            claim: Box::new(proposal),
+            imported: None,
+            attach: None,
+        },
+    }
+}
+
+/// The version that `entry` proposes.
+fn version_of(entry: &Entry) -> String {
+    match &entry.act {
+        Act::Proposed { claim, .. } => claim.version.clone(),
+        _ => unreachable!("a proposal"),
+    }
+}
+
+/// Commits `entries`, agents' entries, to the store's log in one commit.
+fn committed(place: &Place, entries: &[Entry]) {
+    let events: Vec<Event> = entries
+        .iter()
+        .map(|entry| Event::of(&entry.signed_part(), None, &[]))
+        .collect();
+    place.commit_by_hand(&events);
+}
+
+/// The cited claim, with `versions` versions, each a draft that amends
+/// the one before, proposed by an agent whose provenance and origin hold
+/// the marker, so that each version's proposer and proposal together pass
+/// 1,000 bytes. Gives its newest version.
+fn cited(place: &Place, versions: usize) -> String {
+    let provenance = format!("{MARKER} {}", "a run of the agent ".repeat(30));
+    let mut base: Option<String> = None;
+    let mut entries = Vec::with_capacity(versions);
+    for at in 0..versions {
+        let mut proposal = Proposal::new(
+            Kind::Invariant,
+            CITED,
+            &format!("Every amount names its currency, as draft {at} says."),
+            Vec::new(),
+            None,
+            base.clone(),
+            None,
+        );
+        proposal.origin = vec![Origin::Git {
+            repository: "shop".to_owned(),
+            commit: "a".repeat(40),
+            path: format!("design/{MARKER}/{}.md", "notes-of-the-agent-".repeat(20)),
+        }];
+        let entry = proposed(&provenance, proposal);
+        base = Some(version_of(&entry));
+        entries.push(entry);
+    }
+    committed(place, &entries);
+    base.unwrap()
+}
+
+/// The proposal of the claim `citing-<at>`, which cites `source`, each
+/// `<name>@<version>`.
+fn citing(at: usize, source: &[String]) -> Entry {
+    let mut proposal = Proposal::new(
+        Kind::Invariant,
+        &format!("citing-{at}"),
+        "Every refund names its order.",
+        Vec::new(),
+        None,
+        None,
+        None,
+    );
+    proposal.source = source.to_vec();
+    proposed("run-2", proposal)
+}
+
+/// A store with ada, the cited claim of `versions` versions, and fifty
+/// proposals that each cite its newest version. Gives the store's log and
+/// the number of the first of the fifty.
+fn fifty_citing(versions: usize) -> (Place, Vec<Logged>, u64) {
+    let place = Place::new();
+    place.made();
+    let newest = cited(&place, versions);
+    let first = log(&place).len() as u64 + 1;
+    let source = vec![format!("{CITED}@{newest}")];
+    let entries: Vec<Entry> = (0..50).map(|at| citing(at, &source)).collect();
+    committed(&place, &entries);
+    let events = log(&place);
+    assert_eq!(events.len() as u64, first + 49);
+    (place, events, first)
+}
+
+#[test]
+fn a_proposal_hands_the_judge_no_proposal_of_a_claim_it_cites() {
+    let (_place, events, first) = fifty_citing(20);
+    let fold = Fold::new();
+    let folded = fold.fold(&events);
+    // The marker is in the cited claim's rows, and each of the fifty
+    // counts, so no read that misses it misses it for want of it.
+    let versions = fold.rows("versions");
+    let marked = versions
+        .iter()
+        .filter(|row| row[0] == CITED && row.to_string().contains(MARKER))
+        .count();
+    assert_eq!(marked, 20);
+    for event in folded.iter().filter(|event| event.number >= first) {
+        assert_eq!(fold.judgment(event.number), (true, None));
+        for read in &event.reads {
+            assert!(
+                !read.holds(MARKER),
+                "entry {} was handed a proposal of {CITED} by {}",
+                event.number,
+                read.sql
+            );
+        }
+    }
+}
