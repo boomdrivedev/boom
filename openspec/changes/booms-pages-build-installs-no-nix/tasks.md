@@ -2,7 +2,7 @@
 
 ## 1. bun's pin in the shell
 
-- [ ] 1.1 `devenv.nix` asserts the version of nixpkgs' bun, the one that `bun --version` gives in the shell at `devenv.lock` (1.4.2), on a line of its own as jq's assert is, `assert pkgs.bun.version == "1.4.2";`, and `packages` takes bun through that assert in place of `pkgs.bun`, with a comment that names the `bun-version` of `.github/workflows/pages.yml` and `tools-at-their-pinned-versions`. `check-toolchain.sh` holds the shell's bun to the assert with `release bun "$(asserted bun)" bun --version`, and its header comment and the comment of the root project's task `toolchain` in `moon.yml` name bun. Verify: `devenv shell -- moon run root:toolchain` passes and prints `bun is 1.4.2`, and `devenv shell -- treefmt --ci devenv.nix check-toolchain.sh moon.yml` changes no file.
+- [x] 1.1 `devenv.nix` asserts the version of nixpkgs' bun, the one that `bun --version` gives in the shell at `devenv.lock` (1.4.2), on a line of its own as jq's assert is, `assert pkgs.bun.version == "1.4.2";`, and `packages` takes bun through that assert in place of `pkgs.bun`, with a comment that names the `bun-version` of `.github/workflows/pages.yml` and `tools-at-their-pinned-versions`. `check-toolchain.sh` holds the shell's bun to the assert with `release bun "$(asserted bun)" bun --version`, and its header comment and the comment of the root project's task `toolchain` in `moon.yml` name bun. Verify: `devenv shell -- moon run root:toolchain` passes and prints `bun is 1.4.2`, and `devenv shell -- treefmt --ci devenv.nix check-toolchain.sh moon.yml` changes no file.
 
 ## 2. The pages workflow
 
