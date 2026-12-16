@@ -8,10 +8,10 @@
 # and Vale, which the pages' writers run and no task does
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
 # the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, the
-# flake's, nix and statix, and the crates' cargo-deny, the versions
-# devenv.nix pins and asserts. A tool found outside its pin, a runner's rustup
-# default say, fails here rather than holding the tree to another
-# version's rules.
+# flake's, nix and statix, the crates' cargo-deny, and the site's bun, which
+# the pages job takes too, the versions devenv.nix pins and asserts. A tool
+# found outside its pin, a runner's rustup default say, fails here rather
+# than holding the tree to another version's rules.
 set -eu
 
 fail() {
@@ -101,6 +101,11 @@ release jq "$(asserted jq)" jq --version
 # crate that the build resolves (a-tools-dependencies-leave-its-license-free),
 # the version devenv.nix asserts of nixpkgs' build.
 release cargo-deny "$(asserted cargo-deny)" cargo deny --version
+
+# bun, which runs the site's checks and wrote site/bun.lock, the version
+# devenv.nix asserts of nixpkgs' build, which the pages job's bun-version
+# names too (.github/workflows/pages.yml; nix/tests/pages.nix).
+release bun "$(asserted bun)" bun --version
 
 # The flake's checks' tools
 # (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
