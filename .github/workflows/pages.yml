@@ -2,12 +2,21 @@
 # https://agentplot.github.io/boom. Once, by hand, the repository's Pages
 # source must be set to "GitHub Actions" (Settings → Pages → Build and
 # deployment → Source); after that every push to main that touches the site
-# deploys.
+# or this workflow deploys.
 #
-# The build runs in the devenv shell, by the moon task the gate runs, so
-# bun is the version devenv.nix pins and no second file pins it
-# (tools-at-their-pinned-versions). Nothing reads the pages for their
-# words, which their writers keep (no-task-reads-markdown;
+# The site is no Nix package, so the job installs no Nix and enters no
+# devenv shell
+# (nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages;
+# booms-pages-job-takes-the-shells-bun-by-setup-bun-and-installs-no-nix).
+# oven-sh/setup-bun gives it bun at the version devenv.nix asserts of
+# nixpkgs' bun, the release that wrote site/bun.lock, and nix:test fails
+# where the two pins differ (tools-at-their-pinned-versions;
+# nix/tests/pages.nix). The job installs bun.lock's packages from the
+# registry with --frozen-lockfile, which fails where package.json and the
+# lock disagree, then runs the command of the task build of site/moon.yml,
+# which nix:test holds it to, so it builds what site:build proves. Nothing
+# reads the pages for their words, which their writers keep
+# (no-task-reads-markdown;
 # booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says).
 name: pages
 
@@ -17,9 +26,6 @@ on:
     paths:
       - site/**
       - .github/workflows/pages.yml
-      - devenv.nix
-      - devenv.yaml
-      - devenv.lock
   workflow_dispatch:
 
 permissions:
@@ -36,14 +42,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
-      - uses: cachix/cachix-action@v16
+      - uses: oven-sh/setup-bun@v2
         with:
-          name: devenv
-      - run: nix profile add nixpkgs#devenv
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+        working-directory: site
       # The diagrams are drawn by the build itself (src/diagrams/), so no
       # browser is needed here.
-      - run: devenv shell -- moon run site:build
+      - run: bun ./node_modules/astro/bin/astro.mjs build
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist
