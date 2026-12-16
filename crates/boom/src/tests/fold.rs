@@ -40,6 +40,11 @@ impl Read {
             .map(|row| serde_json::to_string(&row.0).unwrap())
     }
 
+    /// The bytes of its rows, each counted as its JSON.
+    fn bytes(&self) -> usize {
+        self.texts().map(|text| text.len()).sum()
+    }
+
     /// Whether a row it was handed holds `words`.
     fn holds(&self, words: &str) -> bool {
         self.texts().any(|text| text.contains(words))
@@ -312,4 +317,39 @@ fn a_cited_claim_costs_two_reads() {
     assert_eq!(more[0].rows.len(), 1);
     assert!(more[1].sql.contains("FROM versions"), "{}", more[1].sql);
     assert_eq!(more[1].rows.len(), 3);
+}
+
+#[test]
+fn the_bytes_of_a_fold_grow_little_with_a_cited_claims_versions() {
+    // The reads and the bytes of the fifty proposals, folded onto a cited
+    // claim of `versions` versions.
+    let counted = |versions: usize| {
+        let (_place, events, first) = fifty_citing(versions);
+        let fold = Fold::new();
+        let folded = fold.fold(&events);
+        // Each cited version's proposer and proposal together pass 1,000
+        // bytes.
+        for row in fold.rows("versions").iter().filter(|row| row[0] == CITED) {
+            let whole = row[7].as_str().unwrap().len() + row[16].as_str().unwrap().len();
+            assert!(whole > 1000, "{whole} bytes: {row}");
+        }
+        let reads: Vec<&Read> = folded
+            .iter()
+            .filter(|event| event.number >= first)
+            .flat_map(|event| &event.reads)
+            .collect();
+        (
+            reads.len(),
+            reads.iter().map(|read| read.bytes()).sum::<usize>(),
+        )
+    };
+    let one = counted(1);
+    let twenty = counted(20);
+    let said = format!(
+        "onto a cited claim of 1 version, {} reads and {} bytes; of 20 versions, {} reads and {} bytes",
+        one.0, one.1, twenty.0, twenty.1
+    );
+    assert_eq!(one.0, twenty.0, "{said}");
+    assert!(twenty.1 > one.1, "{said}");
+    assert!(twenty.1 - one.1 < 300 * 50 * 19, "{said}");
 }
