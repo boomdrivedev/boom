@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-words-propose-only-guiding-claims",
+  "log": "sluice/log@1",
+  "base": "4a4732f40e7ca192f32f336ccf398006ae8c976a",
+  "verified": true,
+  "covered_by": {
+    "at": "4a4732f40e7ca192f32f336ccf398006ae8c976a",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 15
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "4a4732f40e7ca192f32f336ccf398006ae8c976a",
+  "made_from": "main",
+  "kept": "2026-12-16T21:50:35Z"
+}
