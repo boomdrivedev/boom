@@ -52,11 +52,24 @@ pub fn count_rows(rows: usize) {
 /// The part of the state a command needs: every person, the claims it
 /// names, and, for an import, every claim with a version that came in
 /// from a file. A command loads only these rows from the tables.
+///
+/// A claim of `names` is read whole, each version with its proposer and
+/// its proposal, with its notes and the claims that its versions
+/// supersede; so are the claim of each note of `notes` and, where asked,
+/// each outline. A claim of `cited`, and each claim with an imported
+/// version, is read short: from the other columns of `versions` alone,
+/// with no note, no supersession and no body read for it
+/// ([`Reading::Short`]). A claim of both is read whole.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Scope {
-    /// The claims named.
+    /// The claims named, read whole: those that an act proposes,
+    /// accepts, rejects, withdraws or notes on.
     pub names: BTreeSet<String>,
-    /// Whether every claim with an imported version is needed too.
+    /// The claims cited, read short: those that a proposal's edges and
+    /// contexts, and an approval's or a change record's covers, name.
+    pub cited: BTreeSet<String>,
+    /// Whether every claim with an imported version is needed too, read
+    /// short.
     pub imported: bool,
     /// The notes named, by their names, which an answer, a send back or a
     /// send names, each read with the claim that it is on.
@@ -113,7 +126,7 @@ impl Scope {
                     scope
                         .changes
                         .insert((change.repository.clone(), change.name.clone()));
-                    scope.names.extend(
+                    scope.cited.extend(
                         change
                             .covers
                             .iter()
@@ -122,7 +135,7 @@ impl Scope {
                     );
                 }
                 Act::Approved { covers, .. } => {
-                    scope.names.extend(
+                    scope.cited.extend(
                         covers
                             .iter()
                             .filter_map(|covered| covered.split_once('@'))
@@ -138,11 +151,12 @@ impl Scope {
                     scope.imported |= imported.is_some();
                     scope.outlines |= claim.kind == Kind::Outline;
                     // The claims its edges and its contexts name, for the
-                    // judge to find the versions they meant.
+                    // judge to find the versions they meant, and the notes
+                    // that it answers.
                     scope
                         .notes
                         .extend(claim.answers.iter().map(|answer| answer.note.clone()));
-                    scope.names.extend(
+                    scope.cited.extend(
                         claim
                             .source
                             .iter()
@@ -1000,12 +1014,14 @@ fn changes_the_book(state: &State, entry: &Entry) -> bool {
 }
 
 /// The state the design book reads after `entry`: each narrative, context
-/// and outline the tables hold, and every note, with those of `state`,
-/// which the entry changed, in place of theirs.
+/// and outline the tables hold, and every note, with the claims of
+/// `state` read whole, which the entry changed, in place of theirs. A
+/// claim that the entry only cited holds no answers, and never replaces
+/// the book's own read of it.
 fn book_state(db: &dyn Db, state: &State) -> Result<State, Failure> {
     let mut viewed = view_state(db)?;
     for (key, claim) in &state.claims {
-        if matches!(claim.kind, Kind::Narrative | Kind::Context | Kind::Outline) {
+        if claim.whole && matches!(claim.kind, Kind::Narrative | Kind::Context | Kind::Outline) {
             viewed.claims.insert(key.clone(), claim.clone());
         }
     }
@@ -1161,9 +1177,12 @@ pub fn load_state(db: &dyn Db) -> Result<State, Failure> {
 }
 
 /// The part of the state the tables hold that `scope` names: every
-/// person, the claims it names with the claims their versions supersede,
-/// and, where it asks, every claim with an imported version. No other
-/// claim's rows are read.
+/// person; read whole, the claims it names with the claims their versions
+/// supersede and their notes, each note it names with its claim and that
+/// claim's notes, and, where it asks, each outline; then read short, the
+/// claims it cites and, where it asks, every claim with an imported
+/// version. A claim read whole first stays whole. No other claim's rows
+/// are read.
 pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     let mut state = load_persons(db)?;
     for name in &scope.names {
@@ -1185,24 +1204,6 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
                 Reading::Whole,
             )?;
         }
-    }
-    if scope.imported {
-        load_claims(
-            db,
-            &mut state,
-            "WHERE name IN (SELECT DISTINCT name FROM versions WHERE imported IS NOT NULL)",
-            &[],
-            Reading::Whole,
-        )?;
-    }
-    if scope.outlines {
-        load_claims(
-            db,
-            &mut state,
-            "WHERE kind = 'outline'",
-            &[],
-            Reading::Whole,
-        )?;
     }
     // The notes on each claim named, of any kind, and each note an
     // answer names. A claim's notes are read with the versions they are
@@ -1241,6 +1242,35 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
                 &binds![&claim],
             )?;
         }
+    }
+    if scope.outlines {
+        load_claims(
+            db,
+            &mut state,
+            "WHERE kind = 'outline'",
+            &[],
+            Reading::Whole,
+        )?;
+    }
+    // The claims it cites, short: the judge reads of each only its kind,
+    // its standing and its versions' columns.
+    for name in &scope.cited {
+        load_claims(
+            db,
+            &mut state,
+            "WHERE name = ?",
+            &binds![name],
+            Reading::Short,
+        )?;
+    }
+    if scope.imported {
+        load_claims(
+            db,
+            &mut state,
+            "WHERE name IN (SELECT DISTINCT name FROM versions WHERE imported IS NOT NULL)",
+            &[],
+            Reading::Short,
+        )?;
     }
     for act in &scope.acts {
         load_acts(db, &mut state, "AND act_hash = ?", &binds![act])?;
