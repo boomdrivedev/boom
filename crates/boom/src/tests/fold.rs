@@ -23,10 +23,12 @@ const MARKER: &str = "only-a-whole-proposal-holds-this";
 /// The cited claim.
 const CITED: &str = "amounts-name-their-currency";
 
-/// One read that the judge made: its SQL and the rows it was handed.
+/// One read that the judge made: its SQL, its binds and the rows it was
+/// handed.
 #[derive(Debug, Clone)]
 struct Read {
     sql: String,
+    binds: Vec<SqlValue>,
     rows: Vec<Row>,
 }
 
@@ -64,6 +66,7 @@ impl Db for Fold {
         let rows = self.tables.rows(sql, binds)?;
         self.reads.borrow_mut().push(Read {
             sql: sql.to_owned(),
+            binds: binds.to_vec(),
             rows: rows.clone(),
         });
         Ok(rows)
@@ -116,6 +119,20 @@ impl Fold {
 /// The store's log.
 fn log(place: &Place) -> Vec<Logged> {
     place.opened().events().unwrap()
+}
+
+/// The event of `entry`, an agent's, after the last of `events`.
+fn next(events: &[Logged], entry: &Entry) -> Logged {
+    let last = events.last().unwrap();
+    let event = Event::of(&entry.signed_part(), None, &[]);
+    Logged {
+        number: last.number + 1,
+        parent: last.number,
+        name: event.name.clone(),
+        args: event.args(),
+        client: last.client.clone(),
+        session: last.session.clone(),
+    }
 }
 
 /// An agent's proposal of `proposal`, binding the whole system.
@@ -240,4 +257,59 @@ fn a_proposal_hands_the_judge_no_proposal_of_a_claim_it_cites() {
             );
         }
     }
+}
+
+#[test]
+fn a_cited_claim_costs_two_reads() {
+    let place = Place::new();
+    place.made();
+    let newest = cited(&place, 3);
+    let events = log(&place);
+    let source = vec![format!("{CITED}@{newest}")];
+    // The same proposal, with --source and with none, each folded onto
+    // the tables of the same log.
+    let folded = |source: &[String]| {
+        let fold = Fold::new();
+        fold.fold(&events);
+        let event = next(&events, &citing(0, source));
+        let folded = fold.fold(&[event]).remove(0);
+        assert_eq!(fold.judgment(folded.number), (true, None));
+        folded
+    };
+    let cites = folded(&source);
+    let none = folded(&[]);
+    let names_the_cited = |read: &Read| read.binds.contains(&SqlValue::Text(CITED.to_owned()));
+    let shown = |reads: &[&Read]| -> Vec<(String, Vec<SqlValue>)> {
+        reads
+            .iter()
+            .map(|read| (read.sql.clone(), read.binds.clone()))
+            .collect()
+    };
+    let others: Vec<&Read> = cites
+        .reads
+        .iter()
+        .filter(|read| !names_the_cited(read))
+        .collect();
+    assert_eq!(
+        shown(&others),
+        shown(&none.reads.iter().collect::<Vec<_>>()),
+        "the reads of the proposal that cites none"
+    );
+    let more: Vec<&Read> = cites
+        .reads
+        .iter()
+        .filter(|read| names_the_cited(read))
+        .collect();
+    assert_eq!(
+        cites.reads.len(),
+        none.reads.len() + 2,
+        "{:#?}",
+        shown(&more)
+    );
+    assert_eq!(more.len(), 2, "{:#?}", shown(&more));
+    // The cited claim's row, then its versions.
+    assert!(more[0].sql.contains("FROM claims"), "{}", more[0].sql);
+    assert_eq!(more[0].rows.len(), 1);
+    assert!(more[1].sql.contains("FROM versions"), "{}", more[1].sql);
+    assert_eq!(more[1].rows.len(), 3);
 }
