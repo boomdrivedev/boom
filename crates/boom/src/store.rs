@@ -40,7 +40,7 @@ pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob, held_to,
     last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
     notes_state, proposed_names, read_body_of, repositories, rows_read, versions_read, view_state,
-    Scope,
+    Reading, Scope,
 };
 
 use crate::binds;
@@ -1544,7 +1544,7 @@ pub fn read_only<T>(
             Wanted::Terms => "WHERE kind = 'term' AND standing IS NOT NULL",
             Wanted::Accepted => "WHERE standing IS NOT NULL",
         };
-        load_claims(db, &mut state, filter, &[])?;
+        load_claims(db, &mut state, filter, &[], Reading::Whole)?;
         let read = ReadOnly {
             head: head_entry(db)?,
             repositories: repositories(db)?,
@@ -1861,7 +1861,13 @@ pub fn accepted_for(
     contexts: &[String],
 ) -> Result<Vec<(Claim, Version)>, Failure> {
     let mut state = State::default();
-    load_claims(db, &mut state, "WHERE standing IS NOT NULL", &[])?;
+    load_claims(
+        db,
+        &mut state,
+        "WHERE standing IS NOT NULL",
+        &[],
+        Reading::Whole,
+    )?;
     // Only each claim's accepted version is read: load_claims reads the
     // versions of the claims it loads, which a join narrows to those.
     Ok(state
@@ -1891,6 +1897,7 @@ pub fn proposed_for(
         "WHERE EXISTS (SELECT 1 FROM waiting WHERE waiting.name = claims.name \
          AND waiting.term = claims.term)",
         &[],
+        Reading::Whole,
     )?;
     let mut waiting: Vec<(Claim, Version)> = state
         .claims
