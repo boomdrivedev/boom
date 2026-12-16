@@ -222,12 +222,24 @@ fn citing(at: usize, source: &[String]) -> Entry {
     proposed("run-2", proposal)
 }
 
-/// A store with ada, the cited claim of `versions` versions, and fifty
-/// proposals that each cite its newest version. Gives the store's log and
-/// the number of the first of the fifty.
-fn fifty_citing(versions: usize) -> (Place, Vec<Logged>, u64) {
+/// A store with ada, the cited claim, and fifty proposals that each cite
+/// its newest version.
+struct Citing {
+    place: Place,
+    /// Ada's key.
+    ada: String,
+    /// The cited claim's newest version.
+    newest: String,
+    /// The store's log.
+    events: Vec<Logged>,
+    /// The number of the first of the fifty.
+    first: u64,
+}
+
+/// The store of [`Citing`], with a cited claim of `versions` versions.
+fn fifty_citing(versions: usize) -> Citing {
     let place = Place::new();
-    place.made();
+    let ada = place.made();
     let newest = cited(&place, versions);
     let first = log(&place).len() as u64 + 1;
     let source = vec![format!("{CITED}@{newest}")];
@@ -235,12 +247,18 @@ fn fifty_citing(versions: usize) -> (Place, Vec<Logged>, u64) {
     committed(&place, &entries);
     let events = log(&place);
     assert_eq!(events.len() as u64, first + 49);
-    (place, events, first)
+    Citing {
+        place,
+        ada,
+        newest,
+        events,
+        first,
+    }
 }
 
 #[test]
 fn a_proposal_hands_the_judge_no_proposal_of_a_claim_it_cites() {
-    let (_place, events, first) = fifty_citing(20);
+    let Citing { events, first, .. } = fifty_citing(20);
     let fold = Fold::new();
     let folded = fold.fold(&events);
     // The marker is in the cited claim's rows, and each of the fifty
@@ -324,7 +342,7 @@ fn the_bytes_of_a_fold_grow_little_with_a_cited_claims_versions() {
     // The reads and the bytes of the fifty proposals, folded onto a cited
     // claim of `versions` versions.
     let counted = |versions: usize| {
-        let (_place, events, first) = fifty_citing(versions);
+        let Citing { events, first, .. } = fifty_citing(versions);
         let fold = Fold::new();
         let folded = fold.fold(&events);
         // Each cited version's proposer and proposal together pass 1,000
@@ -352,4 +370,59 @@ fn the_bytes_of_a_fold_grow_little_with_a_cited_claims_versions() {
     assert_eq!(one.0, twenty.0, "{said}");
     assert!(twenty.1 > one.1, "{said}");
     assert!(twenty.1 - one.1 < 300 * 50 * 19, "{said}");
+}
+
+#[test]
+fn an_authors_accept_of_a_cited_claims_version_counts_for_nothing() {
+    let Citing {
+        place, ada, newest, ..
+    } = fifty_citing(20);
+    let proposal = place.json(&[
+        "propose",
+        "invariant",
+        CITED,
+        "Every amount names one currency.",
+        "--amends",
+        &newest,
+        "--key",
+        &ada,
+    ]);
+    let version = proposal["version"].as_str().unwrap().to_owned();
+    place.append_by_hand(
+        &super::support::accept_entry("ada", CITED, &version),
+        Some(std::path::Path::new(&ada)),
+    );
+    let events = log(&place);
+    let fold = Fold::new();
+    fold.fold(&events);
+    let (counted, reason) = fold.judgment(events.last().unwrap().number);
+    assert!(!counted);
+    let reason = reason.unwrap();
+    assert!(
+        reason.contains("no one accepts their own proposal"),
+        "{reason}"
+    );
+    // The claim's rows: the twenty versions and the proposal, each with
+    // its proposer and its proposal, as the store's own tables hold them.
+    let of_cited = |rows: Vec<serde_json::Value>| -> Vec<serde_json::Value> {
+        rows.into_iter().filter(|row| row[0] == CITED).collect()
+    };
+    let rows = of_cited(fold.rows("versions"));
+    assert_eq!(rows.len(), 21);
+    for row in &rows {
+        let proposer: Actor = serde_json::from_str(row[7].as_str().unwrap()).unwrap();
+        let proposal: Proposal = serde_json::from_str(row[16].as_str().unwrap()).unwrap();
+        assert_eq!(proposal.version, row[2].as_str().unwrap());
+        if row[2] == version.as_str() {
+            assert_eq!(proposer, Actor::Person("ada".to_owned()));
+            assert_eq!(row[9], "proposed");
+        } else {
+            assert!(row[7].as_str().unwrap().contains(MARKER), "{row}");
+            assert_eq!(proposal.origin.len(), 1, "{row}");
+        }
+    }
+    assert_eq!(
+        rows,
+        of_cited(ledger::rows_of(&place.sqlite(), "versions").unwrap())
+    );
 }
