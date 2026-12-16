@@ -78,7 +78,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("repositories"))
             .column(text("contexts"))
             .column(text("imported").nullable())
-            .column(text("proposal")),
+            .column(text("proposal"))
+            // The judge reads a claim's versions in the order proposed,
+            // and this index gives them so, with no sort.
+            .index("versions_claim", &["name", "term", "proposed_in"]),
         Table::new("repositories")
             .column(text("name").primary_key())
             .column(text("remote"))

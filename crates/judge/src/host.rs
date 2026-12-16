@@ -454,6 +454,33 @@ mod tests {
         assert_eq!(tables.as_array().unwrap().len(), TABLES.len());
     }
 
+    /// The table `versions` gives, among the statements that create it,
+    /// the one that creates its index on `name`, `term` and
+    /// `proposed_in`, which the read of a claim's versions in the order
+    /// proposed searches.
+    #[test]
+    fn the_tables_index_versions_by_claim() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        let versions = tables
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|table| table["name"] == "versions")
+            .unwrap();
+        let creates: Vec<&str> = versions["create"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|statement| statement.as_str().unwrap())
+            .collect();
+        assert!(
+            creates.iter().any(|statement| statement.contains(
+                r#"index if not exists "versions_claim" on "versions" ("name", "term", "proposed_in")"#
+            )),
+            "{creates:?}"
+        );
+    }
+
     /// The statements as JSON, each its SQL and its binds.
     #[test]
     fn the_statements_as_json() {
