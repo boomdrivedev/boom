@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 66,
+  "branch": "bolt/booms-judge-reads-only-what-it-needs",
+  "head": "88eb503deac1a28270fe1888d9686b22f07c9e30",
+  "from": {
+    "agent": "change/booms-judge-reads-only-the-columns-each-event-needs",
+    "worktree": "change/booms-judge-reads-only-the-columns-each-event-needs",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-reads-only-the-columns-each-event-needs",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T07:43:37Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "1c7ec896e62e6a744199bf6e0b2d88b658cd283a",
+    "on": "82fa703d1a548283ce7f3ad3c3f5b2938d52a86e",
+    "submissions": [
+      66
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c32e6c386ec4d14d195f1af1d04fe691a2b9b20a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 29000,
+  "span": "00-1563d94e6c900350d874b422d823d4f7-fc345c15ad987524-01"
+}

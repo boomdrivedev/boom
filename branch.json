@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-judge-reads-only-what-it-needs",
+  "log": "sluice/log@1",
+  "base": "c32e6c386ec4d14d195f1af1d04fe691a2b9b20a",
+  "verified": true,
+  "covered_by": {
+    "at": "c32e6c386ec4d14d195f1af1d04fe691a2b9b20a",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 15
+  },
+  "window": 2,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "c32e6c386ec4d14d195f1af1d04fe691a2b9b20a",
+  "made_from": "main",
+  "kept": "2026-12-16T07:44:19Z"
+}
