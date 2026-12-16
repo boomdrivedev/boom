@@ -38,5 +38,6 @@ in
     ./modules.nix
     ./policy.nix
     ./release.nix
+    ./pages.nix
   ];
 }
