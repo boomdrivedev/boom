@@ -426,3 +426,84 @@ fn an_authors_accept_of_a_cited_claims_version_counts_for_nothing() {
         of_cited(ledger::rows_of(&place.sqlite(), "versions").unwrap())
     );
 }
+
+#[test]
+fn a_note_hands_the_judge_no_proposal_of_another_narrative() {
+    let place = Place::new();
+    place.made();
+    // Twenty narratives that no note is on, half of them of the
+    // repository shop, whose proposers and proposals hold the marker.
+    let provenance = format!("{MARKER} {}", "a run of the agent ".repeat(30));
+    let origin = format!("git:shop@{}:design/{MARKER}.md", "a".repeat(40));
+    let mut others = Vec::new();
+    for at in 0..20 {
+        let name = format!("another-narrative-{at}");
+        let mut extra = vec!["--provenance", &provenance, "--origin", &origin];
+        if at % 2 == 0 {
+            extra.extend(["--repository", "shop"]);
+        }
+        let answer = place.narrative(
+            &name,
+            "Another narrative",
+            super::support::NARRATIVE,
+            &extra,
+        );
+        others.push(format!("{name}@{}", answer["version"].as_str().unwrap()));
+    }
+    // The narrative that the note is on, and an outline that holds it and
+    // three of the others.
+    let noted = place.narrative(
+        "the-noted-narrative",
+        "The noted narrative",
+        super::support::NARRATIVE,
+        &[],
+    );
+    let noted = format!("the-noted-narrative@{}", noted["version"].as_str().unwrap());
+    let mut outline = vec![
+        "propose",
+        "outline",
+        "the-design-book",
+        "The design book",
+        "--view",
+        "book",
+        "--narrative",
+        &noted,
+        "--provenance",
+        "run-1",
+    ];
+    for other in &others[..3] {
+        outline.extend(["--narrative", other]);
+    }
+    place.json(&outline);
+    place.noted(&noted, 2, "Say what a claim is.");
+    let events = log(&place);
+    let fold = Fold::new();
+    let folded = fold.fold(&events);
+    let note = folded.last().unwrap();
+    assert_eq!(events.last().unwrap().name, "v1.Noted");
+    assert_eq!(fold.judgment(note.number), (true, None));
+    let marked = fold
+        .rows("versions")
+        .iter()
+        .filter(|row| row.to_string().contains(MARKER))
+        .count();
+    assert_eq!(marked, 20);
+    for read in &note.reads {
+        assert!(
+            !read.holds(MARKER),
+            "the note was handed a proposal of another narrative by {}",
+            read.sql
+        );
+    }
+    // The book that the note wrote is the one of every narrative, context
+    // and outline read whole.
+    let whole = boom::store::view_state(&fold.tables).unwrap();
+    let book = fold.rows("book");
+    assert_eq!(book, super::support::book_rows(&whole));
+    assert_eq!(book.len(), 22, "the outline and the 21 narratives");
+    let noted_row = book
+        .iter()
+        .find(|row| row[4] == "the-noted-narrative")
+        .unwrap();
+    assert_eq!(noted_row[8], 1, "its open note: {noted_row}");
+}

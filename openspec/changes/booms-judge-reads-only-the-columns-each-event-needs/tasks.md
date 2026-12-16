@@ -12,7 +12,7 @@
 
 ## 2. The book's read
 
-- [ ] 2.1 `crates/judge/src/tables.rs`: `book_state` reads each outline, and each narrative and context that a note is on, whole, each other narrative and context short, and every note, and takes from the event's state only its whole claims; `view_state` stays whole (design, decision 3). `tests::fold::a_note_hands_the_judge_no_proposal_of_another_narrative` proves the judge's "A note on a narrative among others", comparing the table `book` with `view::book` of `view_state`: `devenv shell -- sluice exec main -- moon run boom:test-files -- --lib tests::fold::a_note_hands_the_judge_no_proposal_of_another_narrative` passes
+- [x] 2.1 `crates/judge/src/tables.rs`: `book_state` reads each outline, and each narrative and context that a note is on, whole, each other narrative and context short, and every note, and takes from the event's state only its whole claims; `view_state` stays whole (design, decision 3). `tests::fold::a_note_hands_the_judge_no_proposal_of_another_narrative` proves the judge's "A note on a narrative among others", comparing the table `book` with `view::book` of `view_state`: `devenv shell -- sluice exec main -- moon run boom:test-files -- --lib tests::fold::a_note_hands_the_judge_no_proposal_of_another_narrative` passes
 
 ## 3. The index on versions
 

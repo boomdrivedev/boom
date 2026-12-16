@@ -1338,3 +1338,27 @@ impl Numbers {
         ((self.0 >> 33) % bound as u64) as usize
     }
 }
+
+/// The rows of the table `book` for the design book that `state` gives.
+pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
+    boom::view::book(state, None)
+        .rows()
+        .into_iter()
+        .enumerate()
+        .map(|(position, row)| {
+            serde_json::json!([
+                position,
+                row.part,
+                row.chapter,
+                row.section,
+                row.name,
+                row.version,
+                row.title,
+                row.status,
+                row.open_notes,
+                i64::from(row.held),
+                row.body,
+            ])
+        })
+        .collect()
+}

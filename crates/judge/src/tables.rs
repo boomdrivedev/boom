@@ -1018,8 +1018,32 @@ fn changes_the_book(state: &State, entry: &Entry) -> bool {
 /// `state` read whole, which the entry changed, in place of theirs. A
 /// claim that the entry only cited holds no answers, and never replaces
 /// the book's own read of it.
+///
+/// The book reads past the columns of `versions` only an outline's view
+/// and narratives and the answers to the notes on a narrative, so each
+/// outline, and each narrative and context that a note is on, is read
+/// whole, and each other narrative and context short
+/// (booms-judge-reads-a-claim-that-an-event-only-cites-without-its-proposals).
+/// The book it gives is the one that [`view_state`], which reads each of
+/// them whole, gives.
 fn book_state(db: &dyn Db, state: &State) -> Result<State, Failure> {
-    let mut viewed = view_state(db)?;
+    let mut viewed = State::default();
+    load_claims(
+        db,
+        &mut viewed,
+        "WHERE kind = 'outline' OR (kind IN ('narrative', 'context') \
+         AND name IN (SELECT claim FROM notes))",
+        &[],
+        Reading::Whole,
+    )?;
+    load_claims(
+        db,
+        &mut viewed,
+        "WHERE kind IN ('narrative', 'context')",
+        &[],
+        Reading::Short,
+    )?;
+    load_notes(db, &mut viewed, "", &[])?;
     for (key, claim) in &state.claims {
         if claim.whole && matches!(claim.kind, Kind::Narrative | Kind::Context | Kind::Outline) {
             viewed.claims.insert(key.clone(), claim.clone());

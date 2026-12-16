@@ -79,30 +79,6 @@ fn words(state: &boom::judge::State) -> String {
     )
 }
 
-/// The rows of the table `book` for the design book that `state` gives.
-fn book_rows(state: &boom::judge::State) -> Vec<Value> {
-    boom::view::book(state, None)
-        .rows()
-        .into_iter()
-        .enumerate()
-        .map(|(position, row)| {
-            serde_json::json!([
-                position,
-                row.part,
-                row.chapter,
-                row.section,
-                row.name,
-                row.version,
-                row.title,
-                row.status,
-                row.open_notes,
-                i64::from(row.held),
-                row.body,
-            ])
-        })
-        .collect()
-}
-
 #[test]
 fn each_table_is_what_the_judge_replays() {
     for events in cases() {
@@ -241,7 +217,7 @@ fn held_to_the_judges_replay(held: Held) {
         .iter()
         .position(|table| *table == "book")
         .unwrap();
-    assert_eq!(rows[at], book_rows(&replayed));
+    assert_eq!(rows[at], support::book_rows(&replayed));
     let judged: Vec<Value> = judgments
         .iter()
         .map(|(seq, judgment)| {
