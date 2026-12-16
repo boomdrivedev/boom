@@ -1323,3 +1323,42 @@ impl Place {
         .unwrap();
     }
 }
+
+/// A small generator of numbers, the same on every run from the same
+/// seed.
+pub struct Numbers(pub u64);
+
+impl Numbers {
+    /// The next number, below `bound`.
+    pub fn below(&mut self, bound: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((self.0 >> 33) % bound as u64) as usize
+    }
+}
+
+/// The rows of the table `book` for the design book that `state` gives.
+pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
+    boom::view::book(state, None)
+        .rows()
+        .into_iter()
+        .enumerate()
+        .map(|(position, row)| {
+            serde_json::json!([
+                position,
+                row.part,
+                row.chapter,
+                row.section,
+                row.name,
+                row.version,
+                row.title,
+                row.status,
+                row.open_notes,
+                i64::from(row.held),
+                row.body,
+            ])
+        })
+        .collect()
+}

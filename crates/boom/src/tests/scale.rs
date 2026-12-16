@@ -8,7 +8,7 @@ use super::support;
 use boom::claim::{Kind, Proposal};
 use boom::entry::{Act, Actor, Attach, Entry};
 use boom::store::{self, Append, Store};
-use support::Place;
+use support::{Numbers, Place};
 
 const MONEY: &str = "Every amount names its currency.";
 
@@ -232,19 +232,6 @@ fn a_command_does_not_grow_with_the_log() {
     let replayed = large.run(&query);
     assert_eq!(replayed.code, 0, "{replayed:?}");
     assert_eq!(kept.stdout.as_bytes(), replayed.stdout.as_bytes());
-}
-
-/// A small generator of numbers, the same on every run.
-struct Numbers(u64);
-
-impl Numbers {
-    fn below(&mut self, bound: usize) -> usize {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        ((self.0 >> 33) % bound as u64) as usize
-    }
 }
 
 /// The state the tables hold beside the state a replay of the whole log
