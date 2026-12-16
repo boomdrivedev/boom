@@ -507,3 +507,52 @@ fn a_note_hands_the_judge_no_proposal_of_another_narrative() {
         .unwrap();
     assert_eq!(noted_row[8], 1, "its open note: {noted_row}");
 }
+
+#[test]
+fn the_read_of_a_claims_versions_sorts_nothing() {
+    // The cited claim's drafts read it whole, and the proposals that cite
+    // it read it short.
+    let Citing { events, .. } = fifty_citing(3);
+    let fold = Fold::new();
+    let folded = fold.fold(&events);
+    let reads: Vec<&Read> = folded
+        .iter()
+        .flat_map(|event| &event.reads)
+        .filter(|read| {
+            read.sql
+                .contains("FROM versions WHERE name = ? AND term = ?")
+        })
+        .collect();
+    assert!(reads
+        .iter()
+        .any(|read| read.sql.starts_with("SELECT proposer")));
+    assert!(reads
+        .iter()
+        .any(|read| read.sql.starts_with("SELECT version, base")));
+    for read in reads {
+        let mut plan = fold
+            .tables
+            .prepare(&format!("EXPLAIN QUERY PLAN {}", read.sql))
+            .unwrap();
+        let details: Vec<String> = plan
+            .query_map(
+                rusqlite::params_from_iter(read.binds.iter().map(boom::db::to_sql)),
+                |row| row.get::<_, String>(3),
+            )
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.starts_with("SEARCH versions USING INDEX versions_claim")),
+            "{}: {details:?}",
+            read.sql
+        );
+        assert!(
+            !details.iter().any(|detail| detail.contains("TEMP B-TREE")),
+            "{}: {details:?}",
+            read.sql
+        );
+    }
+}
