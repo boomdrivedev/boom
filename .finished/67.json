@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 67,
+  "branch": "bolt/booms-pages-are-built-without-nix",
+  "head": "be7a327ef2adc27c0e905eb66307935272ab668e",
+  "from": {
+    "agent": "change/booms-pages-build-installs-no-nix",
+    "worktree": "change/booms-pages-build-installs-no-nix",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-pages-build-installs-no-nix",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T09:50:03Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c93b88d2be912c7813641939f8c537267e14ba4e",
+    "on": "82fa703d1a548283ce7f3ad3c3f5b2938d52a86e",
+    "submissions": [
+      67
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4ac33322c47a970605c93ce4a6d6da4293c073b7",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 30000,
+  "span": "00-35cf54941fc26e69888a5b4164b717f1-11ee450fbf49150c-01"
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-pages-are-built-without-nix",
+  "log": "sluice/log@1",
+  "base": "acb79c55366fc51e3fd14053189f4c76f31b2b42",
+  "verified": true,
+  "covered_by": {
+    "at": "acb79c55366fc51e3fd14053189f4c76f31b2b42",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 0
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "acb79c55366fc51e3fd14053189f4c76f31b2b42",
+  "made_from": "main",
+  "kept": "2026-12-16T13:41:32Z"
+}

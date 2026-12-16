@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 69,
+  "branch": "bolt/booms-pages-are-built-without-nix",
+  "head": "58f77a2535e4c214a401059c50b1994d9c795b88",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T13:39:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "22ef109be22d98a05ea069844ddb8fce096862a3",
+    "on": "4ac33322c47a970605c93ce4a6d6da4293c073b7",
+    "submissions": [
+      69
+    ]
+  },
+  "result": "passed",
+  "landed_as": "acb79c55366fc51e3fd14053189f4c76f31b2b42",
+  "under_test_ms": 97000,
+  "span": "00-969ca331a5891ae4f263377d2d8a05db-33ab4c28c9baa076-01"
+}
