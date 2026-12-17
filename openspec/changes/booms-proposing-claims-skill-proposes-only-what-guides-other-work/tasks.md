@@ -7,6 +7,6 @@
 
 ## 2. The pointers to the skill
 
-- [ ] 2.1 `plugins/claude-code/skills/using-boom/SKILL.md`, where it sends an agent to `proposing-claims` before it proposes, says that `proposing-claims` also says whether a finding is a claim at all. `devenv shell -- moon run claude-code:typecheck root:terms` passes
+- [x] 2.1 `plugins/claude-code/skills/using-boom/SKILL.md`, where it sends an agent to `proposing-claims` before it proposes, says that `proposing-claims` also says whether a finding is a claim at all. `devenv shell -- moon run claude-code:typecheck root:terms` passes
 - [ ] 2.2 `CLAUDE.md`'s section "Rules and decisions" keeps its sentence on what goes to Boom and the claim's name, and adds that the skill `boom:proposing-claims` says what Boom holds. `devenv shell -- moon run root:terms` passes
 - [ ] 2.3 The design rule of `openspec/config.yaml` that cites `boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work` keeps its words and adds that the skill `boom:proposing-claims` says what Boom holds. `devenv shell -- moon run root:changes` passes
