@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers what Boom holds, each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
