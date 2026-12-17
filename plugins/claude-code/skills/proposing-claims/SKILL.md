@@ -54,14 +54,20 @@ These never become a claim, because OpenSpec holds each of them:
 
 ## Before you propose
 
-1. Run `boom search <subject>` and `boom search --all <subject>`. When a
+1. Decide which of three the finding is: an invariant that guides other
+   work in its scope, a decision of the whole system or a context, or a
+   decision that the person wants outside OpenSpec (above). A finding
+   that is none of the three goes into the change's OpenSpec design. Do
+   not propose it. A term, a context, an assumption and a narrative keep
+   the place that the section above and [the kinds](kinds.md) give them.
+2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
-2. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
+3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
    its fields, and examples from a store.
-3. Choose the narrowest level that the claim binds (below).
-4. Write the statement and the body in Plain (below).
-5. Find the claims that it rests on, and where it came from (below).
-6. Put it in a batch with the others of its cause (below).
+4. Choose the narrowest level that the claim binds (below).
+5. Write the statement and the body in Plain (below).
+6. Find the claims that it rests on, and where it came from (below).
+7. Put it in a batch with the others of its cause (below).
 
 ## The kinds, in short
 
