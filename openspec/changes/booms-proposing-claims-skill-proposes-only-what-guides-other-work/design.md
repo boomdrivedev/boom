@@ -8,7 +8,7 @@ No task reads a skill's words (`no-task-reads-markdown@a25dda6425d7`). `claude-c
 
 The claims that this design applies:
 
-- `boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work@4d6946a8e551`: what Boom holds. The brief names `@4dcc6e3ee1d4`. The person's accepted version `4d6946a8e551` amends it, and its words are the brief's words, so this design follows `4d6946a8e551`.
+- `boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work@4d6946a8e551`: what Boom holds, in the person's words of 2026-12-17.
 - `a-rule-two-tools-apply-has-one-owner@9141538ac2c2`: one tool owns the answer, and the others cite it.
 - `no-task-reads-markdown@a25dda6425d7`: no check reads the skill's words.
 
@@ -36,7 +36,7 @@ The section says, in Plain and in this order:
 3. What one change builds and decides goes into that change's OpenSpec design, never into a decision record of its own. A claim that repeats a requirement of a spec belongs to OpenSpec, even when it reads as a rule.
 4. The test: would an agent that does a different change in this scope make a mistake without the claim? Where the answer is no, the finding is not a claim.
 5. The best claim records the lesson of a mistake, and its body names the mistake that it prevents.
-6. What never becomes a claim: a function, an encoding, a key name, a cache key, a test layout, the fields of an event, the version number of a store, the columns of a table, the flags of a command, and the name and layout of a file.
+6. What never becomes a claim: a function, an encoding, a key name, a cache key, a test layout, the fields of an event, the version number of a store, the columns of a table, an algorithm, the flags and words of a command, the name and layout of a file, and how one change built its feature. OpenSpec holds each of them.
 
 The section cites the claim by name and says the rule in the skill's own words, with no copy of the claim's body. A term and a narrative keep their place: a term where many changes of its repository use it, and a narrative where it explains a design that guides other work.
 
