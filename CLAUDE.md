@@ -387,7 +387,8 @@ from a claim names it and says why. Propose each new rule or decision
 that guides other work in its scope (the whole system, a context or
 this repository) to Boom as a claim, with `boom propose`, naming its
 provenance; what one change builds stays in its OpenSpec change
-(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`). A change
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+The skill `boom:proposing-claims` says what Boom holds. A change
 to a rule or a decision is a new version of the claim that covers it,
 which amends the version that it replaces. The claim stays proposed
 until a person accepts it in Boom.
