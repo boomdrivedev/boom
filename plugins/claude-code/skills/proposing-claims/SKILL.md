@@ -10,6 +10,48 @@ what the system is and does, and why. A person reads it, and accepts it
 or rejects it with a key. Write each claim so that the person can accept
 it as it is.
 
+## What Boom holds
+
+Boom holds mostly invariants
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+An invariant is a rule that makes each repository's OpenSpec designs come
+out as the person wants. An agent that designs a change reads the
+invariants, and its design keeps them. An invariant stays true after the
+change that found it is archived.
+
+Boom holds a decision only in two cases:
+
+- The decision binds the whole system or a context. A context can span
+  repositories.
+- The person wants the decision outside OpenSpec.
+
+What one change builds and decides goes into that change's OpenSpec
+design. It never goes into a decision record of its own. A claim that
+repeats a requirement of a spec belongs to OpenSpec, even when it reads
+as a rule.
+
+One question tests each claim: would an agent that does a different
+change in this scope make a mistake without it? When the answer is no,
+the finding is not a claim.
+
+The best claim records the lesson of a mistake. Its body names the
+mistake that the claim prevents.
+
+A term and a narrative keep their place. A term goes to Boom where many
+changes of its repository use it. A narrative goes to Boom where it
+explains a design that guides other work.
+
+These never become a claim, because OpenSpec holds each of them:
+
+- a function, an encoding, a key name or a cache key;
+- a test layout;
+- the fields of an event, the version number of a store or the columns
+  of a table;
+- an algorithm;
+- the flags and words of a command;
+- the name and layout of a file;
+- how one change built its feature.
+
 ## Before you propose
 
 1. Run `boom search <subject>` and `boom search --all <subject>`. When a
