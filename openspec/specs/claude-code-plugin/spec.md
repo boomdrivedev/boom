@@ -95,7 +95,7 @@ The plugin SHALL have one `PreToolUse` hook for `Write`, `Edit` and `MultiEdit`.
 
 ### Requirement: The plugin teaches an agent to use Boom
 
-The plugin SHALL hold three skills, each a folder of `skills/` with its `SKILL.md`: `using-boom`, `proposing-claims` and `writing-narratives`. `proposing-claims` SHALL also hold `kinds.md`. The pinned Claude Code's strict validation of the plugin SHALL pass with the skills. No task SHALL read the words of a skill.
+The plugin SHALL hold three skills, each a folder of `skills/` with its `SKILL.md`: `using-boom`, `proposing-claims` and `writing-narratives`. `proposing-claims` SHALL also hold `kinds.md`, and SHALL say what Boom holds and what stays in a change's OpenSpec design, for every agent of the family that proposes a claim. The pinned Claude Code's strict validation of the plugin SHALL pass with the skills. No task SHALL read the words of a skill.
 
 #### Scenario: The skills validated
 
