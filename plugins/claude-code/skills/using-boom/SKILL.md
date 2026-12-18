@@ -69,7 +69,7 @@ An intent is the state of the world that the drive works towards, such
 as `orders-ship-in-a-day`. Boom keeps each intent apart from the claims,
 with a name of its own for life and a version for each change of its
 words. An intent is `proposed`, `in_progress`, `done` or `canceled`, or
-`dropped` or `split` where a person's answer ends it. Only a person's
+`rejected` or `split` where a person's answer ends it. Only a person's
 act moves an intent.
 
 You propose a version of an intent with its provenance:
@@ -117,8 +117,8 @@ written in the person's name:
   adds a name to the drive's private list of clients, their machines
   and private people, or removes one, signed with the owner's key. You
   never add or remove a private name, and no command shows the list.
-- `boom intent yes`, `boom intent drop` and `boom intent split`: a
-  person answers a version of an intent that waits, signed with their
+- `boom intent accept`, `boom intent reject` and `boom intent split`:
+  a person answers a version of an intent that waits, signed with their
   key. `boom intent done`, `boom intent reopen` and `boom intent
   cancel`: a person marks an intent done, reopens it or cancels it,
   signed with their key. You never answer or move an intent.

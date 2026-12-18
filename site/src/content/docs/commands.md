@@ -34,9 +34,9 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
 | [`boom private-names add`](#boom-private-names-add) | Adds a name to the drive's private list of clients, their machines and private people. An owner's, signed with their key. |
 | [`boom private-names remove`](#boom-private-names-remove) | Removes a name from the drive's private list. An owner's, signed with their key. |
-| [`boom intent propose`](#boom-intent-propose) | Proposes a version of an intent: an agent's, which waits, or a person's, signed, which is their yes. |
-| [`boom intent yes`](#boom-intent-yes) | Says yes to a version of an intent that waits: it is the intent's words. A person's, signed with their key. |
-| [`boom intent drop`](#boom-intent-drop) | Drops a version of an intent that waits. A person's, signed with their key. |
+| [`boom intent propose`](#boom-intent-propose) | Proposes a version of an intent: an agent's, which waits, or a person's, signed, which is their accept. |
+| [`boom intent accept`](#boom-intent-accept) | Accepts a version of an intent that waits: it is the intent's words. A person's, signed with their key. |
+| [`boom intent reject`](#boom-intent-reject) | Rejects a version of an intent that waits. A person's, signed with their key. |
 | [`boom intent split`](#boom-intent-split) | Splits a proposed intent's version that waits into two intents. A person's, signed with their key. |
 | [`boom intent done`](#boom-intent-done) | Marks an intent in progress done. A person's, signed with their key. |
 | [`boom intent reopen`](#boom-intent-reopen) | Reopens a done intent. A person's, signed with their key. |
@@ -699,19 +699,19 @@ version is the fingerprint of its name, its base, its subject, its body
 and the version it was split from. An agent proposes a version with its
 `--provenance` and no key, and it waits on a person's answer; an agent's
 first version makes the intent `proposed`. A person proposes one with
-`--key`, and their version is their yes: it is the intent's words, and a
+`--key`, and their version is their accept: it is the intent's words, and a
 `proposed` intent is `in_progress`. A new version names with `--amends`
 the intent's newest version, and replaces a version that waits, which is
 `superseded`. Boom refuses a version that amends another, a first
 version of a name that an intent holds, and a version of an intent that
-is `dropped` or `split`. The same version again appends nothing. Boom
+is `rejected` or `split`. The same version again appends nothing. Boom
 refuses a version that holds a name of the drive's private list, in its
 name, its subject, its body or its provenance, before any key signs.
 
 ```console
 $ boom intent propose checkout-in-under-a-minute "Users complete checkout in under a minute." --provenance run-1
 intent_proposed checkout-in-under-a-minute@7c41d0e2a9b3: the version is proposed and the intent is proposed, by entry 4
-a person says yes with: boom intent yes checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>
+a person accepts with: boom intent accept checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>
 ```
 
 With `--json`, the answer is `boom-intent-act/1`, as each act on an
@@ -727,7 +727,7 @@ intent answers:
   "version": "7c41d0e2a9b3",
   "status": "proposed",
   "state": "proposed",
-  "yes": "boom intent yes checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>"
+  "accept": "boom intent accept checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>"
 }
 ```
 
@@ -738,14 +738,19 @@ newest version where none is accepted. A version that names its
 intents is a `v5.Proposed`, and `boom show <name>@<version>` gives each
 intent with its subject and its state now.
 
-## `boom intent yes`
+## `boom intent accept`
 
 ```text
-boom intent yes <name>[@<version>] [--key <key>]
+boom intent accept <name>[@<version>] [--key <key>]
 ```
 
-A person says yes to a version of an intent that waits, signed with
-their key: the key of `--key`, else the key of Boom's settings. The
+A person accepts a version of an intent that waits, signed with their
+key: the key of `--key`, else the key of Boom's settings. A person
+answers an intent's version with the words that answer a version of a
+claim: accept, reject or split. Boom writes the answer as a
+`v7.IntentAnswered` event, whose `answer` is `accept`, `reject` or
+`split`, and reads no `v6.IntentAnswered`, whose answer is `yes`,
+`drop` or `split`. The
 version is `accepted` and the intent's words, and a `proposed` intent is
 `in_progress`. `<name>` alone names the version that waits. Boom refuses
 an answer to a version that does not wait, naming its status. The same
@@ -753,26 +758,26 @@ answer of the same person again appends nothing and answers as the first
 did.
 
 ```console
-$ boom intent yes checkout-in-under-a-minute
+$ boom intent accept checkout-in-under-a-minute
 intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is accepted and the intent is in progress, by entry 6
 ```
 
 With `--json`, the answer is `boom-intent-act/1`, its `act`
 `intent_answered`, its `status` `accepted`, its `state` `in_progress`
-and its `yes` null.
+and its `accept` null.
 
-## `boom intent drop`
+## `boom intent reject`
 
 ```text
-boom intent drop <name>[@<version>] [--key <key>]
+boom intent reject <name>[@<version>] [--key <key>]
 ```
 
-A person drops a version of an intent that waits, signed with their key.
-The version is `rejected`, and an intent with no accepted version is
-`dropped`; an intent in progress keeps its words.
+A person rejects a version of an intent that waits, signed with their
+key. The version is `rejected`, and an intent with no accepted version
+is `rejected`; an intent in progress keeps its words.
 
 ```console
-$ boom intent drop orders-ship-in-a-day
+$ boom intent reject orders-ship-in-a-day
 intent_answered orders-ship-in-a-day@3b8e1f0c6a27: the version is rejected and the intent is in progress, by entry 8
 ```
 
@@ -787,8 +792,8 @@ boom intent split <name>@<version> --into <name>=<subject> --into <name>=<subjec
 A person splits the version that waits of a `proposed` intent into two
 intents, in one answer signed with their key. The version is `rejected`
 and the intent `split`; each of the two is a first version with no body
-that names the version it was split from, and waits on a yes, a drop or
-a split, from any person, the one who split too. Boom reads each
+that names the version it was split from, and waits on an accept, a
+reject or a split, from any person, the one who split too. Boom reads each
 `--into` at its first `=`, and refuses a split of an intent that is not
 `proposed`, `--into` given other than two times, two of one name, and a
 name that an intent holds.
@@ -867,7 +872,7 @@ versions, each with its state, its words, the version that waits, the
 version it was split from and its claims: each claim version that names
 a version of it, with its kind, its status and the intent version that
 it names. `--state` keeps only the intents in the states it names,
-`proposed`, `in_progress`, `done`, `canceled`, `dropped` or `split`. It
+`proposed`, `in_progress`, `done`, `canceled`, `rejected` or `split`. It
 writes nothing.
 
 ```console
@@ -912,10 +917,10 @@ Boom refuses a name that no intent holds. With `--json`, the answer is
 $ boom intent show checkout-in-under-a-minute
 checkout-in-under-a-minute, in progress
   words: 7c41d0e2a9b3: Users complete checkout in under a minute.
-version 7c41d0e2a9b3 accepted, proposed in entry 4; ada answered yes in entry 6
+version 7c41d0e2a9b3 accepted, proposed in entry 4; ada answered accept in entry 6
   Users complete checkout in under a minute.
 entry 4: intent_proposed checkout-in-under-a-minute@7c41d0e2a9b3 by an agent (run-1)
-entry 6: intent_answered checkout-in-under-a-minute@7c41d0e2a9b3 yes by ada
+entry 6: intent_answered checkout-in-under-a-minute@7c41d0e2a9b3 accept by ada
 ```
 
 ## `boom intent acts`

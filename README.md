@@ -31,8 +31,8 @@ claims that hold.
   first, each by its fingerprint and size. boom never changes or removes
   an event.
 - **A schema that each reader reads.** The store's schema, one folder
-  for each version, `schema/v1/`, `schema/v2/`, `schema/v5/` and
-  `schema/v6/`, gives each event, and describes the signed part of each
+  for each version, `schema/v1/`, `schema/v2/`, `schema/v5/`,
+  `schema/v6/` and `schema/v7/`, gives each event, and describes the signed part of each
   event's entry in a definition named for its event: `proposed_entry`
   for `v1.Proposed`. Version 2
   holds a key's add and its removal, a private name's add and its
@@ -40,16 +40,21 @@ claims that hold.
   `v2.Accepted` and `v2.Rejected` under the permission
   `boomdrive.record.accept`, which the cloud writes; version 1 keeps
   the tree that the cloud speaks. Version 5 holds `v5.Proposed`, the
-  version of a claim that names the intents it came from, and version 6
-  the five events of an intent. `schema/v5/` and `schema/v6/` are the
-  folders that `boomdrivedev/schemas` publishes, byte for byte, and a
+  version of a claim that names the intents it came from, version 6
+  the five events of an intent, and version 7 `v7.IntentAnswered`, a
+  person's accept, reject or split of an intent's version, which boom
+  writes in place of version 6's answer, and `v7.RepositorySet`, which
+  boom does not read yet. `schema/v5/`, `schema/v6/` and `schema/v7/`
+  are the folders that `boomdrivedev/schemas` publishes, byte for byte, and a
   test holds each file to the SHA-256 of its published bytes. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
   a person's act on a machine as version 1, which their host reports,
-  and reads both. boom opens each store speaking versions 1, 5 and 6,
-  the published versions of its store that it holds whole. Version 2
+  and reads both. boom opens each store speaking versions 1, 5, 6 and
+  7, the published versions of its store that it holds whole, and a
+  `v6.IntentAnswered` or a `v7.RepositorySet` counts for nothing.
+  Version 2
   stays unspoken, since boom's folder holds a private name's events,
   which the published version 2 does not, so boom refuses a key's or a
   private name's add or removal. The cloud and the page read an entry with the
@@ -206,14 +211,15 @@ claims that hold.
   versions, each a subject of one line and a body. From rule set 10 an
   agent proposes a version with `boom intent propose <name> "<subject>"`
   and its `--provenance`, and it waits on a person's answer; a person's
-  own version, signed with `--key`, is their yes. A person answers a
-  version that waits with `boom intent yes`, `boom intent drop` or
+  own version, signed with `--key`, is their accept. A person answers a
+  version that waits with `boom intent accept`, `boom intent reject` or
   `boom intent split <name>@<version> --into <name>=<subject> --into
-  <name>=<subject>`, and moves an intent with `boom intent done`,
-  `boom intent reopen` and `boom intent cancel`, each signed with their
-  key. Each act is one event of version 6. An intent is `proposed`,
-  `in_progress`, `done` or `canceled`, or `dropped` or `split` where an
-  answer ends it, and only a person's act moves it. `boom propose` and
+  <name>=<subject>`, the words that answer a version of a claim, and
+  moves an intent with `boom intent done`, `boom intent reopen` and
+  `boom intent cancel`, each signed with their key. Each answer is one
+  `v7.IntentAnswered` event, and each other act one event of version 6.
+  An intent is `proposed`, `in_progress`, `done` or `canceled`, or
+  `rejected` or `split` where an answer ends it, and only a person's act moves it. `boom propose` and
   `boom supersede` take `--intent`, an intent version that the claim came
   from, any number of times, and a version that names one is a
   `v5.Proposed`. `boom intents` lists the intents with their state and
@@ -685,7 +691,7 @@ boom propose outline shop-design-book "The design book of the shop" --view book 
 boom page
 boom intent propose refunds-within-a-day "Each refund reaches its buyer within a day." \
   --provenance run-7
-boom intent yes refunds-within-a-day
+boom intent accept refunds-within-a-day
 boom propose invariant refund-within-payment "A refund never exceeds its payment." \
   --intent refunds-within-a-day --repository shop --provenance run-8
 boom intents --state in_progress
