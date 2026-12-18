@@ -743,7 +743,7 @@ Reads a change, the working tree against `--base` (`main` when left
 out) or a diff file, against the standing claims in the repository's
 slice, `.boom/slice.rec`. It prints one line per claim it touched:
 `holds`, `violated` or `unclear`, with a few words. A person answers an
-unclear claim for this change with `--answer`. [boom check](/boom/check/)
+unclear claim for this change with `--answer`. [boom check](/check/)
 says how it decides.
 
 ```console
@@ -864,7 +864,7 @@ Serves the same commands as MCP tools over standard input and output,
 for an agent's harness to start. Each tool takes its command's arguments
 and returns its `--json` object. Accepting and rejecting are a person's;
 whether `boom mcp` offers them at all is part of the [open question of
-who accepts](/boom/roadmap/#open-questions).
+who accepts](/roadmap/#open-questions).
 
 ```console
 $ boom mcp

@@ -64,6 +64,7 @@ in
     "site/node_modules/**"
     "site/dist/**"
     "site/.astro/**"
+    "site/archive/**"
     "site/shots/**"
     # boom's events, in its judge, written by `weir schema gen` from
     # schema/ in weir's own layout, which boom:test holds to what weir
@@ -123,6 +124,7 @@ in
       "site/*.mjs"
       "site/*.css"
       "site/*.json"
+      "site/*.jsonc"
       "schema/*.json"
       "examples/*.json"
       "crates/boom/*.js"

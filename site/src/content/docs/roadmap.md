@@ -55,9 +55,9 @@ page sorts it by how settled each part is.
 
 ## Proposed
 
-- The records and events on [How it's used](/boom/how-its-used/), and
+- The records and events on [How it's used](/how-its-used/), and
   verdicts beside them.
-- The three layers of [boom check](/boom/check/), and prose claims that
+- The three layers of [boom check](/check/), and prose claims that
   become rules as they are checked.
 - `boom render` writing mdBook source, `boom sync` keeping one pull
   request in each repository, and `boom import adr`.
@@ -73,7 +73,7 @@ page sorts it by how settled each part is.
 
 1. **How the ledger is laid out on disk**: one file per record or one
    log of events, the exact fields of each record, and how events are
-   laid out. [Configuration](/boom/configuration/) shows one sketch.
+   laid out. [Configuration](/configuration/) shows one sketch.
 2. **Who accepts.** Agents propose and people accept, and an agent may
    propose a supersession but never accept one. How boom tells a
    person's accept from an agent's, and who among people may accept

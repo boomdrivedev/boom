@@ -1,6 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# The site, Astro with Starlight, published by .github/workflows/pages.yml.
+# The site, Astro with Starlight: the component site of timber's policy,
+# whose one output, site.tar.gz, the task archive makes, and which timber
+# deploys to its Worker (.config/timber.toml;
+# a-site-is-a-component-that-timber-publishes-and-applies).
 # Each check is one task, in the fast layer (one-task-per-check): its
 # sources' format and lint by Biome, by the settings in /biome.json; its
 # types, the .astro components' among them, by astro check; its diagrams by
@@ -14,11 +17,11 @@ layer: 'application'
 tasks:
   format:
     command: 'biome format .'
-    inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
+    inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!archive/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
   lint:
     command: 'biome lint .'
-    inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
+    inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!archive/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
   # astro's bin starts `#!/usr/bin/env node`, and the devenv holds no node:
   # `bun run` would stand in a `node` of bun's own written under /tmp, which
@@ -53,6 +56,32 @@ tasks:
     outputs: ['dist']
     deps: ['~:install']
     tags: [check-fast]
+    options: {mutex: 'astro'}
+  # The site's one release archive, site.tar.gz, the component site's
+  # output: its packages from bun.lock, the build, which fails on a broken
+  # internal link, and dist/ packed with the site's root at the archive's
+  # root. No layer: main's gate and each bolt's require it by name, on
+  # linux-x64 on the pool (.config/sluice.toml), whose run job pushes its
+  # cache entry for timber's publish to take. proto sets the pool's machine
+  # up from .prototools alone, with no shell, so there the install takes
+  # each package bun.lock names, frozen, with the network; in the devenv
+  # shell, which gives BOOM_SITE_PACKAGES, it installs as site:install
+  # does, with none
+  # (a-site-installs-its-packages-with-no-network-from-its-lockfile).
+  archive:
+    script: |
+      if [ -n "${BOOM_SITE_PACKAGES:-}" ]; then
+        sh scripts/install.sh
+      else
+        bun install --frozen-lockfile
+      fi
+      bun ./node_modules/astro/bin/astro.mjs build
+      mkdir -p archive
+      tar -czf archive/site.tar.gz -C dist .
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    inputs: ['src/**/*', 'public/**/*', 'astro.config.mjs', 'package.json', 'bun.lock', 'scripts/install.sh', 'tsconfig.json', '/.prototools']
+    outputs: ['archive/site.tar.gz']
     options: {mutex: 'astro'}
   # No layer: it checks nothing, and the tasks that need the packages run
   # it first. It installs bun.lock's packages with no network, from bun's

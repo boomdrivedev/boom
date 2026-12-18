@@ -9,7 +9,8 @@
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
 # the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, the
 # flake's, nix and statix, the crates' cargo-deny, and the site's bun, which
-# the pages job takes too, the versions devenv.nix pins and asserts. A tool
+# .prototools pins too for the pool and timber's job, the versions
+# devenv.nix pins and asserts. A tool
 # found outside its pin, a runner's rustup default say, fails here rather
 # than holding the tree to another version's rules.
 set -eu
@@ -103,8 +104,12 @@ release jq "$(asserted jq)" jq --version
 release cargo-deny "$(asserted cargo-deny)" cargo deny --version
 
 # bun, which runs the site's checks and wrote site/bun.lock, the version
-# devenv.nix asserts of nixpkgs' build, which the pages job's bun-version
-# names too (.github/workflows/pages.yml; nix/tests/pages.nix).
+# devenv.nix asserts of nixpkgs' build, which .prototools pins too: proto
+# installs that pin on the pool that builds the site's archive and in
+# timber.yml's job that deploys it, so the two pins name one release.
+bun_pin=$(sed -n 's/^bun *= *"\(.*\)"$/\1/p' .prototools)
+[ -n "$bun_pin" ] || fail ".prototools pins no bun"
+[ "$bun_pin" = "$(asserted bun)" ] || fail ".prototools pins bun $bun_pin, devenv.nix asserts $(asserted bun)"
 release bun "$(asserted bun)" bun --version
 
 # The flake's checks' tools
