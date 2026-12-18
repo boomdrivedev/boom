@@ -1367,21 +1367,21 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 /// [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
     match act {
-        "registered" => "v1.Registered",
-        "key_added" => "v2.KeyAdded",
-        "key_removed" => "v2.KeyRemoved",
-        "private_name_added" => "v2.PrivateNameAdded",
-        "private_name_removed" => "v2.PrivateNameRemoved",
-        "proposed" => "v1.Proposed",
-        "accepted" => "v1.Accepted",
-        "repository" => "v1.RepositorySet",
-        "rejected" => "v1.Rejected",
-        "withdrawn" => "v1.Withdrawn",
-        "noted" => "v1.Noted",
-        "sent" => "v1.Sent",
-        "approved" => "v1.Approved",
-        "recorded" => "v1.Recorded",
-        _ => "v1.Appended",
+        "registered" => v1::Registered::NAME,
+        "key_added" => v2::KeyAdded::NAME,
+        "key_removed" => v2::KeyRemoved::NAME,
+        "private_name_added" => v2::PrivateNameAdded::NAME,
+        "private_name_removed" => v2::PrivateNameRemoved::NAME,
+        "proposed" => v1::Proposed::NAME,
+        "accepted" => v1::Accepted::NAME,
+        "repository" => v1::RepositorySet::NAME,
+        "rejected" => v1::Rejected::NAME,
+        "withdrawn" => v1::Withdrawn::NAME,
+        "noted" => v1::Noted::NAME,
+        "sent" => v1::Sent::NAME,
+        "approved" => v1::Approved::NAME,
+        "recorded" => v1::Recorded::NAME,
+        _ => v1::Appended::NAME,
     }
 }
 
@@ -1394,21 +1394,21 @@ pub fn event_name(act: &str) -> &'static str {
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
 pub fn events_of(act: &str) -> &'static [&'static str] {
     match act {
-        "accepted" => &["v1.Accepted", "v2.Accepted"],
-        "rejected" => &["v1.Rejected", "v2.Rejected"],
-        "registered" => &["v1.Registered"],
-        "key_added" => &["v2.KeyAdded"],
-        "key_removed" => &["v2.KeyRemoved"],
-        "private_name_added" => &["v2.PrivateNameAdded"],
-        "private_name_removed" => &["v2.PrivateNameRemoved"],
-        "proposed" => &["v1.Proposed"],
-        "repository" => &["v1.RepositorySet"],
-        "withdrawn" => &["v1.Withdrawn"],
-        "noted" => &["v1.Noted"],
-        "sent" => &["v1.Sent"],
-        "approved" => &["v1.Approved"],
-        "recorded" => &["v1.Recorded"],
-        _ => &["v1.Appended"],
+        "accepted" => &[v1::Accepted::NAME, v2::Accepted::NAME],
+        "rejected" => &[v1::Rejected::NAME, v2::Rejected::NAME],
+        "registered" => &[v1::Registered::NAME],
+        "key_added" => &[v2::KeyAdded::NAME],
+        "key_removed" => &[v2::KeyRemoved::NAME],
+        "private_name_added" => &[v2::PrivateNameAdded::NAME],
+        "private_name_removed" => &[v2::PrivateNameRemoved::NAME],
+        "proposed" => &[v1::Proposed::NAME],
+        "repository" => &[v1::RepositorySet::NAME],
+        "withdrawn" => &[v1::Withdrawn::NAME],
+        "noted" => &[v1::Noted::NAME],
+        "sent" => &[v1::Sent::NAME],
+        "approved" => &[v1::Approved::NAME],
+        "recorded" => &[v1::Recorded::NAME],
+        _ => &[v1::Appended::NAME],
     }
 }
 
@@ -1701,28 +1701,29 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
 }
 
 /// The definition in its version's `shared.schema.json` of the signed
-/// part of the event `name`'s entry, named for the event:
-/// `proposed_entry` for `v1.Proposed`, `key_added_entry` for
-/// `v2.KeyAdded`.
+/// part of the event `name`'s entry, named for the event: the `<Name>` of
+/// `v<N>.<Name>` in snake case, with `_entry`, `proposed_entry` for
+/// `v1.Proposed`, `key_added_entry` for `v2.KeyAdded`. None for an event
+/// that the judge does not read.
 pub fn definition_of(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "v1.Registered" => "registered_entry",
-        "v2.KeyAdded" => "key_added_entry",
-        "v2.KeyRemoved" => "key_removed_entry",
-        "v2.PrivateNameAdded" => "private_name_added_entry",
-        "v2.PrivateNameRemoved" => "private_name_removed_entry",
-        "v1.Proposed" => "proposed_entry",
-        "v1.Accepted" | "v2.Accepted" => "accepted_entry",
-        "v1.RepositorySet" => "repository_set_entry",
-        "v1.Rejected" | "v2.Rejected" => "rejected_entry",
-        "v1.Withdrawn" => "withdrawn_entry",
-        "v1.Noted" => "noted_entry",
-        "v1.Sent" => "sent_entry",
-        "v1.Approved" => "approved_entry",
-        "v1.Recorded" => "recorded_entry",
-        "v1.Appended" => "appended_entry",
-        _ => return None,
-    })
+    static DEFINITIONS: std::sync::LazyLock<BTreeMap<&'static str, String>> =
+        std::sync::LazyLock::new(|| {
+            EVENT_NAMES
+                .iter()
+                .map(|event| {
+                    let named = event.split_once('.').map_or(*event, |(_, named)| named);
+                    let mut snake = String::new();
+                    for (at, letter) in named.chars().enumerate() {
+                        if letter.is_ascii_uppercase() && at > 0 {
+                            snake.push('_');
+                        }
+                        snake.push(letter.to_ascii_lowercase());
+                    }
+                    (*event, format!("{snake}_entry"))
+                })
+                .collect()
+        });
+    DEFINITIONS.get(name).map(String::as_str)
 }
 
 /// A validator for the entry of each event, by the event's name, built
