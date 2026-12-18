@@ -406,21 +406,22 @@ until a person accepts it in Boom.
 Every tool runs through the shell, one command at a time:
 `devenv shell -- <command>`. moon runs the checks, tagged by layer
 (`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`
-alone of every branch, for the projects a candidate affects: no test,
-and no cargo, nix or site build, runs in a gate (the user, 2026-12-03).
-The layer `check-fast` is for agents and people to run by hand:
+and `#check-fast` of every branch, for the projects a candidate affects
+(the person, 2026-12-18: "Agents shouldn't be running by hand. They need
+to be part of the merge sluice gate and then they could run by hand
+using `sluice exec`"). No slow tier is in any gate (the user,
+2026-12-03: "we do not want the slow tests running anywhere"):
 
 | tag | what | who requires it |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy and cargo check for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, its crates' licenses), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies and their licenses), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, that check's cases and marketplace | no gate |
+| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, its crates' licenses), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies and their licenses), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, that check's cases and marketplace | main and `bolt/*` |
 
 Run checks through sluice, so the agents on this host take turns under
-its bound. Run the tasks of each project that you changed, the tests
-among them, since no gate runs a test:
-`sluice exec main -- moon run <project>:<task>`. Then submit. The queue
-runs the gate one time for each submission. Do not run
-`sluice exec main` without a command before you submit. The projects are those `.moon/workspace.yml` lists:
+its bound. Run the gate's layers before a submit with `sluice exec main`,
+and one check with `sluice exec main -- moon run <project>:<task>`. Then
+submit. The queue runs the gate one time for each submission. The
+projects are those `.moon/workspace.yml` lists:
 `boom` (`crates/boom`), `judge` (`crates/judge`, which `boom`
 depends on), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
@@ -430,9 +431,10 @@ whole suite and takes no argument after `--`; some of the crate's tests,
 or some of the plugin's test files, run by its `test-files`, which is
 never cached, as `moon run boom:test-files -- --test end_to_end hooks::`
 or `moon run claude-code:test-files -- tests/write.sh`.
-`devenv shell -- moon run :#check-static` runs
-what the gate requires, and `devenv shell -- moon run :#check-fast` the fast
-layer. `devenv shell -- prose` runs Vale over the pages and the README
+Outside sluice's bound, `devenv shell -- moon run :#check-static` runs
+the gate's first layer and `devenv shell -- moon run :#check-fast` its
+second.
+`devenv shell -- prose` runs Vale over the pages and the README
 for their writers; no task or workflow runs it, and none reads a
 Markdown file for its words (`no-task-reads-markdown`).
 

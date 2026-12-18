@@ -848,8 +848,9 @@ tag.
 
 ```sh
 devenv shell -- cargo run -p boom -- --version
-devenv shell -- moon run :#check-static # what every branch's gate requires: format, lint, typecheck
-devenv shell -- moon run :#check-fast   # every check in the fast layer, the tests among them
+sluice exec main                        # what every branch's gate requires, check-static and check-fast, under sluice's bound
+devenv shell -- moon run :#check-static # the gate's first layer: format, lint, typecheck
+devenv shell -- moon run :#check-fast   # the gate's second layer: every check in the fast layer, the tests among them
 devenv shell -- site-build              # the site, through moon
 devenv shell -- prose                   # the prose, through Vale, for its writers
 ```
