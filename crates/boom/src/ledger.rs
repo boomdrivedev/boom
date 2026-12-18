@@ -12,9 +12,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-pub use boom_judge::ledger::{
-    materialize, names, rows_of, state_hash, table_names, Logged, TABLES,
-};
+pub use boom_judge::ledger::{materialize, rows_of, state_hash, table_names, Logged, TABLES};
 use livestore_schema::{EventDef, MaterializeContext, MaterializeError, Schema, SqlStatement};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
