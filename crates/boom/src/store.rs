@@ -2043,9 +2043,6 @@ pub struct VersionView {
     /// The accepted version of another claim that it supersedes, with its
     /// reason.
     pub supersedes: Option<crate::claim::Supersession>,
-    /// The intent versions it came from, each `<name>@<version>`, in
-    /// order.
-    pub intents: Vec<String>,
     /// The repositories its proposal binds.
     pub repositories: Vec<String>,
     /// The contexts its proposal binds, each `<name>@<version>` of the
@@ -2121,7 +2118,6 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             narratives: proposal.narratives,
             cause: proposal.cause,
             supersedes: proposal.supersedes,
-            intents: proposal.intents,
             repositories: from_json(&repositories)?,
             contexts: from_json(&contexts)?,
             proposer: from_json(&proposer)?,

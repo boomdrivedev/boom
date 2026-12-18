@@ -30,7 +30,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 10;
+pub const RULES: u32 = 9;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -97,15 +97,6 @@ pub const KEYS: u32 = 8;
 /// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
 /// counts for nothing.
 pub const PRIVATE_NAMES: u32 = 9;
-
-/// The rule set from which an entry is about an intent of the drive, a
-/// version of it proposed, a person's answer to one, or their mark done,
-/// reopen or cancel, and from which a version of a claim names the intent
-/// versions it came from (boom-keeps-each-intent). They are new acts and
-/// a new field of a version, so their rules are a new rule set
-/// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
-/// counts for nothing.
-pub const INTENTS: u32 = 10;
 
 /// The most characters that a private name holds.
 const LONGEST_PRIVATE_NAME: usize = 200;
@@ -576,9 +567,6 @@ pub struct State {
     /// by the form in which boom compares names
     /// (boom-refuses-a-version-that-names-a-private-name).
     pub private_names: BTreeMap<String, PrivateName>,
-    /// The intents of the drive, by name, apart from the claims
-    /// (an-intent-is-a-record-of-booms-own).
-    pub intents: BTreeMap<String, crate::intent::Intent>,
 }
 
 impl State {
@@ -888,7 +876,6 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
             entry.rules
         ));
     }
-    check_intents_rule_set(entry)?;
     check_form(&entry.act)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
@@ -923,30 +910,6 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
         }
     }
     check_act(state, entry)
-}
-
-/// An entry of an intent, and a version of a claim that names its
-/// intents, come with rule set [`INTENTS`]: one of an earlier rule set
-/// counts for nothing.
-fn check_intents_rule_set(entry: &Entry) -> Result<(), String> {
-    if entry.rules >= INTENTS {
-        return Ok(());
-    }
-    if entry.act.intent_target().is_some() {
-        return Err(format!(
-            "an entry of an intent comes with rule set {INTENTS}: this one is of rule set {}",
-            entry.rules
-        ));
-    }
-    if let Act::Proposed { claim, .. } = &entry.act {
-        if !claim.intents.is_empty() {
-            return Err(format!(
-                "a version names its intents from rule set {INTENTS}: this one is of rule set {}",
-                entry.rules
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// What a signed act of rule set 2 links holds: its `read_up_to` names an
@@ -1078,14 +1041,8 @@ fn check_form(act: &Act) -> Result<(), String> {
                     _ => {}
                 }
             }
-            crate::intent::check_claim_form(&claim.intents)?;
             claim.check(repositories(attach.as_ref()))
         }
-        Act::IntentProposed { .. }
-        | Act::IntentAnswered { .. }
-        | Act::IntentMarkedDone { .. }
-        | Act::IntentReopened { .. }
-        | Act::IntentCanceled { .. } => crate::intent::check_form(act),
         Act::Accepted { versions } => {
             for (at, named) in versions.iter().enumerate() {
                 claim::check_name(&named.name)?;
@@ -1486,11 +1443,8 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
     if !matches!(proof, Proof::Unsigned) {
         return Err("an agent's entry carries no signature".to_owned());
     }
-    if let Some(why) = crate::intent::agents_act(act) {
-        return Err(why.to_owned());
-    }
     let what = match act {
-        Act::Proposed { .. } | Act::IntentProposed { .. } => "proposal",
+        Act::Proposed { .. } => "proposal",
         Act::Withdrawn { .. } => "withdrawal",
         Act::Other { .. } => "entry",
         Act::Recorded { .. } => "change record",
@@ -1536,10 +1490,6 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
         }
         Act::Noted { .. } => return Err("only a person writes a note".to_owned()),
         Act::Sent { .. } => return Err("only a person sends notes".to_owned()),
-        Act::IntentAnswered { .. }
-        | Act::IntentMarkedDone { .. }
-        | Act::IntentReopened { .. }
-        | Act::IntentCanceled { .. } => unreachable!("an agent's act on an intent is refused above"),
         Act::Approved { .. } => {
             return Err(
                 "only a person approves a plan: a person's act needs their signature".to_owned(),
@@ -1579,7 +1529,6 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             if let Some(imported) = imported {
                 check_imported(state, claim, imported)?;
             }
-            crate::intent::check_claim_intents(state, &claim.intents)?;
             check_proposal(state, claim, attach.as_ref(), entry.rules)
         }
         Act::Accepted { versions } => {
@@ -1660,11 +1609,6 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             ..
         } => check_approval(state, plan, links, covers),
         Act::Recorded { change, .. } => check_recorded(state, change),
-        Act::IntentProposed { .. }
-        | Act::IntentAnswered { .. }
-        | Act::IntentMarkedDone { .. }
-        | Act::IntentReopened { .. }
-        | Act::IntentCanceled { .. } => crate::intent::check(state, entry),
     }
 }
 
@@ -3158,11 +3102,6 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             );
         }
         Act::Sent { notes } => mark_sent(state, seq, notes),
-        Act::IntentProposed { .. }
-        | Act::IntentAnswered { .. }
-        | Act::IntentMarkedDone { .. }
-        | Act::IntentReopened { .. }
-        | Act::IntentCanceled { .. } => crate::intent::apply(state, seq, entry),
     }
 }
 

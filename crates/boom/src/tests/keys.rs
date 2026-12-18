@@ -526,18 +526,18 @@ fn a_keys_events() {
     }
 }
 
-/// A key's add and its removal, where the store speaks versions 1, 5, 6
-/// and 7, as every build of boom opens it, are each refused naming version 2,
-/// and append nothing
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
+/// A key's add and its removal, where the store speaks version 1 alone, as
+/// every build of boom opens it until the cloud's pin on main marks version
+/// 2 spoken, are each refused naming version 2, and append nothing
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
 #[test]
-fn a_keys_events_where_the_store_does_not_speak_version_2() {
+fn a_keys_events_where_the_store_speaks_version_1_alone() {
     let mut place = Place::new();
     let (ada, bo, passkey) = bo_registered(&place);
     place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
     let another = place.passkey("bo-passkey-2", 5);
     place.env.store_speaks = boom::store::Speaks::default();
-    assert_eq!(place.location().speaks.0.versions, [1, 5, 6, 7]);
     for args in [
         ["key", "add", "bo", &public(&another), "--key", &ada],
         ["key", "remove", "bo", &public(&bo), "--key", &ada],

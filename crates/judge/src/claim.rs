@@ -163,12 +163,6 @@ pub struct Proposal {
     /// (boom-supersede-retires-an-accepted-claim).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersedes: Option<Supersession>,
-    /// The intent versions it came from, each `<name>@<version>`, each
-    /// intent one time, in the order given; written only where there is
-    /// one, and only from rule set 10
-    /// (everything-done-for-an-intent-names-it-by-version).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub intents: Vec<String>,
 }
 
 /// The accepted version of another claim that a version supersedes, and
@@ -470,7 +464,7 @@ pub fn once<T: PartialEq + Clone>(edges: &[T]) -> Vec<T> {
 /// The content a version is the fingerprint of, in the order it is
 /// written: its history, a term's repository, a term's old words, the
 /// globs of a context and its edges, a narrative's images, the claim it
-/// supersedes, and the intent versions it came from last,
+/// supersedes last, and
 /// each only where present, so a version with none keeps the fingerprint
 /// it had before they were.
 #[derive(Serialize)]
@@ -509,8 +503,6 @@ struct Content<'a> {
     cause: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     supersedes: Option<&'a Supersession>,
-    #[serde(skip_serializing_if = "<[String]>::is_empty")]
-    intents: &'a [String],
 }
 
 impl Proposal {
@@ -553,7 +545,6 @@ impl Proposal {
             narratives: Vec::new(),
             cause: None,
             supersedes: None,
-            intents: Vec::new(),
         };
         proposal.version = proposal.fingerprint(None);
         proposal
@@ -599,8 +590,7 @@ impl Proposal {
     /// `repository` and none for a term of the whole system, the old words of a term, the globs of a context, its
     /// edges `source`, `changes`, `origin` and `includes`, the answers
     /// and the images of a narrative, the view and the narratives of an outline, its
-    /// cause, the claim it supersedes with its reason, and the intent
-    /// versions it came from.
+    /// cause, and the claim it supersedes with its reason.
     pub fn fingerprint(&self, repository: Option<&str>) -> String {
         let content = serde_json::to_string(&Content {
             kind: self.kind,
@@ -623,7 +613,6 @@ impl Proposal {
             narratives: &self.narratives,
             cause: self.cause.as_deref(),
             supersedes: self.supersedes.as_ref(),
-            intents: &self.intents,
         })
         .expect("a version's content is JSON");
         crate::sha256_hex(content.as_bytes())[..12].to_owned()
@@ -1626,133 +1615,5 @@ mod tests {
         );
         let refused = history.check(&[]).unwrap_err();
         assert!(refused.contains("has no base"), "{refused}");
-    }
-
-    /// A version of each kind, as boom proposed it before intents came.
-    fn before_intents() -> Vec<Proposal> {
-        let body = Some("a".repeat(64));
-        let mut narrative = Proposal::new(
-            Kind::Narrative,
-            "money-in-the-ledger",
-            "Money in the ledger",
-            Vec::new(),
-            body.clone(),
-            None,
-            None,
-        );
-        narrative.includes = vec!["money-has-currency@0123456789ab".to_owned()];
-        narrative.version = narrative.fingerprint(None);
-        let mut outline = Proposal::new(
-            Kind::Outline,
-            "the-design-book",
-            "The design book",
-            Vec::new(),
-            None,
-            None,
-            None,
-        );
-        outline.view = Some(BOOK.to_owned());
-        outline.narratives = vec!["money-in-the-ledger@0123456789ab".to_owned()];
-        outline.version = outline.fingerprint(None);
-        vec![
-            Proposal::new(
-                Kind::Invariant,
-                "money-has-currency",
-                "Every amount names its currency.",
-                Vec::new(),
-                None,
-                None,
-                None,
-            ),
-            Proposal::new(
-                Kind::Decision,
-                "amounts-in-cents",
-                "Amounts are kept in cents.",
-                Vec::new(),
-                body,
-                Some("0123456789ab".to_owned()),
-                None,
-            ),
-            Proposal::new(
-                Kind::Assumption,
-                "rates-change-daily",
-                "Exchange rates change once a day.",
-                Vec::new(),
-                None,
-                None,
-                None,
-            ),
-            Proposal::term(
-                "ledger",
-                "The book of every amount.",
-                None,
-                None,
-                Some("boom"),
-                &["journal".to_owned()],
-            ),
-            Proposal::context(
-                "ledger-core",
-                "The core of the ledger.",
-                None,
-                None,
-                &["boom:crates/boom/src/**".to_owned()],
-            ),
-            narrative,
-            outline,
-        ]
-    }
-
-    /// A version that names no intent keeps the fingerprint that boom
-    /// gave it before intents came: each kind's, as boom computed it then,
-    /// and its entry writes no `intents`.
-    #[test]
-    fn a_version_with_no_intent_keeps_its_fingerprint() {
-        let fingerprints: Vec<(&str, String)> = before_intents()
-            .iter()
-            .map(|version| (version.kind.as_str(), version.version.clone()))
-            .collect();
-        assert_eq!(
-            fingerprints,
-            [
-                ("invariant", "c9eb54c4520d".to_owned()),
-                ("decision", "88e82c0ebad1".to_owned()),
-                ("assumption", "f71d96e28511".to_owned()),
-                ("term", "93e260426213".to_owned()),
-                ("context", "b33f57692eec".to_owned()),
-                ("narrative", "ea7540f96104".to_owned()),
-                ("outline", "b9b7fcc368e5".to_owned()),
-            ]
-        );
-        for version in before_intents() {
-            let written = serde_json::to_string(&version).unwrap();
-            assert!(!written.contains("intents"), "{written}");
-        }
-    }
-
-    /// The same words with one more intent give another version: the
-    /// intents are part of its content, and its entry writes them.
-    #[test]
-    fn one_more_intent_gives_another_version() {
-        let mut version = before_intents().remove(0);
-        let before = version.version.clone();
-        version.intents = vec!["orders-ship-in-a-day@0123456789ab".to_owned()];
-        let one = version.fingerprint(None);
-        assert_ne!(one, before);
-        version
-            .intents
-            .push("checkout-in-under-a-minute@ba9876543210".to_owned());
-        let two = version.fingerprint(None);
-        assert_ne!(two, one);
-        assert_ne!(two, before);
-        version.version = two;
-        let written = serde_json::to_string(&version).unwrap();
-        assert!(
-            written.ends_with(
-                r#""intents":["orders-ship-in-a-day@0123456789ab","checkout-in-under-a-minute@ba9876543210"]}"#
-            ),
-            "{written}"
-        );
-        let read: Proposal = serde_json::from_str(&written).unwrap();
-        assert_eq!(read, version);
     }
 }

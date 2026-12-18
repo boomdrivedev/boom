@@ -466,7 +466,7 @@ impl Place {
             boom_drive: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
-            store_speaks: SPEAKS_1_2_5_6_AND_7,
+            store_speaks: SPEAKS_1_AND_2,
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
             identity: boom::host::Identity::own(),
@@ -826,35 +826,16 @@ impl Drop for RawHold {
     }
 }
 
-/// boom's store speaking version 1 alone, as a store that the cloud
-/// speaks only at version 1 opens.
-pub const SPEAKS_1: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
-    versions: &[1],
-    check: boom::events::check,
-    makers: &[],
-});
-
-/// boom's store speaking versions 1 and 2, the events of a key's and a
-/// private name's add and removal, and not the versions of an intent.
+/// boom's store speaking versions 1 and 2, as each place's commands open
+/// it, so that a test commits a key's add and its removal, the events of
+/// version 2, which [`boom::ledger::SPOKEN`] does not name until the
+/// cloud's pin on main marks version 2 spoken
+/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
 pub const SPEAKS_1_AND_2: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
     versions: &[1, 2],
     check: boom::events::check,
     makers: &[],
 });
-
-/// boom's store speaking versions 1, 2, 5, 6 and 7, as each place's
-/// commands open it, so that a test commits each event of the schema: a
-/// key's add and its removal, the events of version 2, which
-/// [`boom::ledger::SPOKEN`] does not name
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole),
-/// and the version of a claim and the acts of an intent, of versions 5,
-/// 6 and 7.
-pub const SPEAKS_1_2_5_6_AND_7: boom::store::Speaks =
-    boom::store::Speaks(weir_resident::check::Spoken {
-        versions: &[1, 2, 5, 6, 7],
-        check: boom::events::check,
-        makers: &[],
-    });
 
 /// boom's store as an older boom's weir spoke it, which checked no event
 /// of a commit.
