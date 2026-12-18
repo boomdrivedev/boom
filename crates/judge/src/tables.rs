@@ -10,8 +10,7 @@ use std::collections::BTreeSet;
 use crate::binds;
 use crate::claim::{Kind, Origin, Proposal};
 use crate::db::{Db, Writes};
-use crate::entry::{self, Act, Actor, Blob, Entry, Event, File, IntentAnswer, IntentVersion};
-use crate::intent::{Held, Intent, IntentState, Moved};
+use crate::entry::{self, Act, Actor, Blob, Entry, Event, File};
 use crate::judge::{self, Claim, Judgment, Person, State, Status, Version};
 use crate::ledger::Logged;
 use crate::Failure;
@@ -90,9 +89,6 @@ pub struct Scope {
     /// The persons whose acts are judged, whose last signed acts the
     /// judge reads.
     pub signers: BTreeSet<String>,
-    /// The intents named, by name: an act on an intent's, with the two
-    /// that a split makes, and each that a version of a claim names.
-    pub intents: BTreeSet<String>,
 }
 
 impl Scope {
@@ -115,7 +111,6 @@ impl Scope {
             if let Actor::Person(person) = &entry.actor {
                 scope.signers.insert(person.clone());
             }
-            scope.intents.extend(crate::intent::names_of(&entry.act));
             match &entry.act {
                 // Every person, every key and every private name is read
                 // for each entry.
@@ -202,12 +197,7 @@ impl Scope {
                 Act::Sent { notes } => {
                     scope.notes.extend(notes.iter().cloned());
                 }
-                Act::Repository { .. }
-                | Act::IntentProposed { .. }
-                | Act::IntentAnswered { .. }
-                | Act::IntentMarkedDone { .. }
-                | Act::IntentReopened { .. }
-                | Act::IntentCanceled { .. } => {}
+                Act::Repository { .. } => {}
             }
         }
         scope
@@ -456,17 +446,6 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             }
         }
         Act::Repository { name, .. } => write_repository(writes, &state.repositories[name]),
-        Act::IntentProposed { .. }
-        | Act::IntentAnswered { .. }
-        | Act::IntentMarkedDone { .. }
-        | Act::IntentReopened { .. }
-        | Act::IntentCanceled { .. } => {
-            for name in crate::intent::names_of(&entry.act) {
-                if let Some(intent) = state.intents.get(&name) {
-                    write_intent(writes, intent);
-                }
-            }
-        }
         Act::Noted {
             name,
             version,
@@ -891,7 +870,7 @@ fn write_claim(writes: &mut Writes, claim: &Claim) -> Result<(), Failure> {
         "DELETE FROM versions WHERE name = ? AND term = ?",
         binds![&claim.name, term],
     );
-    for table in ["edges", "paths", "bindings", "claim_intents"] {
+    for table in ["edges", "paths", "bindings"] {
         writes.exec(
             &format!("DELETE FROM {table} WHERE name = ? AND term = ?"),
             binds![&claim.name, term],
@@ -931,172 +910,8 @@ fn write_claim(writes: &mut Writes, claim: &Claim) -> Result<(), Failure> {
         );
         write_edges(writes, &claim.name, term, &version.proposal);
         write_scope(writes, &claim.name, term, version);
-        for (position, stored) in version.proposal.intents.iter().enumerate() {
-            let (intent, intent_version) = stored.split_once('@').unwrap_or((stored, ""));
-            writes.exec(
-                "INSERT INTO claim_intents (name, term, version, position, intent, intent_version) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
-                binds![
-                    &claim.name,
-                    term,
-                    &version.proposal.version,
-                    position,
-                    intent,
-                    intent_version
-                ],
-            );
-        }
     }
     Ok(())
-}
-
-/// Writes the rows of `intent`: its row of `intents` and a row of
-/// `intent_versions` for each of its versions.
-fn write_intent(writes: &mut Writes, intent: &Intent) {
-    writes.exec(
-        "DELETE FROM intent_versions WHERE name = ?",
-        binds![&intent.name],
-    );
-    writes.exec(
-        "INSERT OR REPLACE INTO intents (name, state, words, first_in, changed_in) \
-         VALUES (?, ?, ?, ?, ?)",
-        binds![
-            &intent.name,
-            intent.state.as_str(),
-            &intent.words,
-            intent.first_in,
-            intent.changed_in
-        ],
-    );
-    for held in &intent.versions {
-        writes.exec(
-            "INSERT INTO intent_versions (name, version, base, subject, body, split_from, \
-             proposer, proposed_in, status, answer, answered_by, answered_in) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            binds![
-                &intent.name,
-                &held.intent.version,
-                &held.intent.base,
-                &held.intent.subject,
-                &held.intent.body,
-                held.intent
-                    .split_from
-                    .as_ref()
-                    .map(|from| format!("{}@{}", from.name, from.version)),
-                to_json(&held.proposer),
-                held.proposed_in,
-                held.status.as_str(),
-                held.answer.map(IntentAnswer::as_str),
-                &held.answered_by,
-                held.answered_in
-            ],
-        );
-    }
-}
-
-/// Reads into `state` the intents that `filter` selects from `intents`,
-/// each with its versions and the mark done, reopen or cancel that last
-/// moved it.
-pub fn load_intents(
-    db: &dyn Db,
-    state: &mut State,
-    filter: &str,
-    params: &[crate::db::SqlValue],
-) -> Result<(), Failure> {
-    let rows = db.rows(
-        &format!(
-            "SELECT name, state, words, first_in, changed_in FROM intents {filter} \
-             ORDER BY first_in, name"
-        ),
-        params,
-    )?;
-    for row in rows {
-        let name: String = row.get(0)?;
-        if state.intents.contains_key(&name) {
-            continue;
-        }
-        let named: String = row.get(1)?;
-        let intent_state = IntentState::from_name(&named).ok_or_else(|| {
-            Failure::not_run(format!(
-                "a view could not be read: no intent's state {named}"
-            ))
-        })?;
-        let changed_in: u64 = row.get(4)?;
-        let mut intent = Intent {
-            name: name.clone(),
-            state: intent_state,
-            words: row.get(2)?,
-            first_in: row.get(3)?,
-            changed_in,
-            versions: Vec::new(),
-            last: moved_in(db, changed_in)?,
-        };
-        for row in db.rows(
-            "SELECT version, base, subject, body, split_from, proposer, proposed_in, status, \
-             answer, answered_by, answered_in FROM intent_versions WHERE name = ? \
-             ORDER BY proposed_in, version",
-            &binds![&name],
-        )? {
-            let split_from: Option<String> = row.get(4)?;
-            let proposer: String = row.get(5)?;
-            let status: String = row.get(7)?;
-            let answer: Option<String> = row.get(8)?;
-            intent.versions.push(Held {
-                intent: IntentVersion {
-                    name: name.clone(),
-                    version: row.get(0)?,
-                    base: row.get(1)?,
-                    subject: row.get(2)?,
-                    body: row.get(3)?,
-                    split_from: split_from.as_deref().and_then(|from| {
-                        from.split_once('@').map(|(name, version)| entry::Named {
-                            name: name.to_owned(),
-                            version: version.to_owned(),
-                        })
-                    }),
-                },
-                proposer: from_json(&proposer)?,
-                proposed_in: row.get(6)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
-                answer: answer
-                    .map(|answer| from_json(&serde_json::Value::String(answer).to_string()))
-                    .transpose()?,
-                answered_by: row.get(9)?,
-                answered_in: row.get(10)?,
-            });
-        }
-        state.intents.insert(name, intent);
-    }
-    Ok(())
-}
-
-/// The mark done, reopen or cancel of the counted entry `seq`, where it
-/// is one, which a repeat of it reads.
-fn moved_in(db: &dyn Db, seq: u64) -> Result<Option<Moved>, Failure> {
-    let Some(row) = db.row(
-        "SELECT signed FROM acts WHERE seq = ? AND counted = 1 \
-         AND act IN ('intent_marked_done', 'intent_reopened', 'intent_canceled')",
-        &binds![seq],
-    )?
-    else {
-        return Ok(None);
-    };
-    let signed: String = row.get(0)?;
-    let Ok(entry) = Entry::parse(&signed) else {
-        return Ok(None);
-    };
-    let (Actor::Person(person), Some((_, version))) = (&entry.actor, entry.act.intent_target())
-    else {
-        return Ok(None);
-    };
-    Ok(Some(Moved {
-        act: entry.act.name().to_owned(),
-        person: person.clone(),
-        version: version.to_owned(),
-        seq,
-    }))
 }
 
 /// The words of `claim` in the table `search` where it stands, which a
@@ -1377,7 +1192,6 @@ pub fn load_state(db: &dyn Db) -> Result<State, Failure> {
     load_claims(db, &mut state, "", &[], Reading::Whole)?;
     load_notes(db, &mut state, "", &[])?;
     load_acts(db, &mut state, "", &[])?;
-    load_intents(db, &mut state, "", &[])?;
     load_approvals(db, &mut state)?;
     for (repository, name) in change_names(db, "", &[])? {
         load_change(db, &mut state, &repository, &name)?;
@@ -1492,9 +1306,6 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     }
     for (repository, name) in &scope.changes {
         load_change(db, &mut state, repository, name)?;
-    }
-    for name in &scope.intents {
-        load_intents(db, &mut state, "WHERE name = ?", &binds![name])?;
     }
     load_approvals(db, &mut state)?;
     read_all_paragraphs(db, &mut state);
@@ -1886,7 +1697,6 @@ fn read_short_versions(
                     narratives: Vec::new(),
                     cause: None,
                     supersedes: None,
-                    intents: Vec::new(),
                 },
                 repositories: from_json(&repositories)?,
                 contexts: from_json(&contexts)?,
@@ -1932,365 +1742,5 @@ pub fn blob(db: &dyn Db, fingerprint: &str) -> Result<Vec<u8>, Failure> {
         None => Err(Failure::not_run(format!(
             "the blob {fingerprint} is unreadable: the store does not hold it"
         ))),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db::{Row, SqlValue};
-    use crate::entry::Named;
-
-    /// The store's tables in SQLite in memory, read as a [`Db`].
-    struct Memory(rusqlite::Connection);
-
-    fn to_sql(value: &SqlValue) -> rusqlite::types::Value {
-        match value {
-            SqlValue::Null => rusqlite::types::Value::Null,
-            SqlValue::Integer(number) => rusqlite::types::Value::Integer(*number),
-            SqlValue::Real(real) => rusqlite::types::Value::Real(*real),
-            SqlValue::Text(text) => rusqlite::types::Value::Text(text.clone()),
-            SqlValue::Blob(bytes) => rusqlite::types::Value::Blob(bytes.clone()),
-        }
-    }
-
-    impl Memory {
-        fn new() -> Memory {
-            let conn = rusqlite::Connection::open_in_memory().unwrap();
-            for table in crate::ledger::TABLES.iter() {
-                for statement in table.ddl() {
-                    conn.execute_batch(&statement).unwrap();
-                }
-            }
-            Memory(conn)
-        }
-
-        fn run(&self, writes: Writes) {
-            for statement in writes.0 {
-                self.0
-                    .execute(
-                        &statement.sql,
-                        rusqlite::params_from_iter(statement.binds.iter().map(to_sql)),
-                    )
-                    .unwrap();
-            }
-        }
-    }
-
-    impl Db for Memory {
-        fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
-            let mut statement = self.0.prepare(sql).unwrap();
-            let columns = statement.column_count();
-            let rows = statement
-                .query_map(
-                    rusqlite::params_from_iter(binds.iter().map(to_sql)),
-                    |row| {
-                        (0..columns)
-                            .map(|at| {
-                                Ok(match row.get_ref(at)? {
-                                    rusqlite::types::ValueRef::Null => serde_json::Value::Null,
-                                    rusqlite::types::ValueRef::Integer(number) => number.into(),
-                                    rusqlite::types::ValueRef::Real(real) => real.into(),
-                                    rusqlite::types::ValueRef::Text(text) => {
-                                        String::from_utf8_lossy(text).into()
-                                    }
-                                    rusqlite::types::ValueRef::Blob(_) => serde_json::Value::Null,
-                                })
-                            })
-                            .collect::<rusqlite::Result<Vec<_>>>()
-                            .map(Row)
-                    },
-                )
-                .unwrap()
-                .collect::<Result<Vec<_>, _>>()
-                .unwrap();
-            Ok(rows)
-        }
-    }
-
-    /// A version of `name` held by the store.
-    #[allow(clippy::too_many_arguments)]
-    fn held(
-        name: &str,
-        subject: &str,
-        base: Option<&str>,
-        proposer: Actor,
-        proposed_in: u64,
-        status: Status,
-        answer: Option<(IntentAnswer, &str, u64)>,
-        split_from: Option<Named>,
-    ) -> Held {
-        Held {
-            intent: crate::intent::version(
-                name,
-                base.map(str::to_owned),
-                subject,
-                proposed_in.is_multiple_of(2).then(|| "b".repeat(64)),
-                split_from,
-            ),
-            proposer,
-            proposed_in,
-            status,
-            answer: answer.map(|(answer, _, _)| answer),
-            answered_by: answer.map(|(_, person, _)| person.to_owned()),
-            answered_in: answer.map(|(_, _, seq)| seq),
-        }
-    }
-
-    fn agent() -> Actor {
-        Actor::Agent {
-            provenance: "run-1".to_owned(),
-        }
-    }
-
-    fn ada() -> Actor {
-        Actor::Person("ada".to_owned())
-    }
-
-    /// An intent of each state, as the judge holds it.
-    fn intents() -> Vec<Intent> {
-        let proposed = held(
-            "a-proposed-one",
-            "A proposed one.",
-            None,
-            agent(),
-            2,
-            Status::Proposed,
-            None,
-            None,
-        );
-        let first = held(
-            "an-intent-in-progress",
-            "One in progress.",
-            None,
-            agent(),
-            3,
-            Status::Superseded,
-            None,
-            None,
-        );
-        let second = held(
-            "an-intent-in-progress",
-            "One in progress, sharper.",
-            Some(&first.intent.version),
-            agent(),
-            4,
-            Status::Accepted,
-            Some((IntentAnswer::Accept, "ada", 5)),
-            None,
-        );
-        let done = held(
-            "a-done-one",
-            "A done one.",
-            None,
-            ada(),
-            6,
-            Status::Accepted,
-            None,
-            None,
-        );
-        let canceled = held(
-            "a-canceled-one",
-            "A canceled one.",
-            None,
-            ada(),
-            8,
-            Status::Accepted,
-            None,
-            None,
-        );
-        let rejected = held(
-            "a-rejected-one",
-            "A rejected one.",
-            None,
-            agent(),
-            10,
-            Status::Rejected,
-            Some((IntentAnswer::Reject, "bo", 11)),
-            None,
-        );
-        let split = held(
-            "a-split-one",
-            "A split one.",
-            None,
-            agent(),
-            12,
-            Status::Rejected,
-            Some((IntentAnswer::Split, "ada", 13)),
-            None,
-        );
-        let half = held(
-            "a-half",
-            "A half.",
-            None,
-            ada(),
-            13,
-            Status::Proposed,
-            None,
-            Some(Named {
-                name: "a-split-one".to_owned(),
-                version: split.intent.version.clone(),
-            }),
-        );
-        let intent = |name: &str,
-                      state,
-                      words: Option<&Held>,
-                      first_in,
-                      changed_in,
-                      versions: Vec<Held>,
-                      last| Intent {
-            name: name.to_owned(),
-            state,
-            words: words.map(|held| held.intent.version.clone()),
-            first_in,
-            changed_in,
-            versions,
-            last,
-        };
-        let moved = |act: &str, held: &Held, seq| Moved {
-            act: act.to_owned(),
-            person: "ada".to_owned(),
-            version: held.intent.version.clone(),
-            seq,
-        };
-        vec![
-            intent(
-                "a-proposed-one",
-                IntentState::Proposed,
-                None,
-                2,
-                2,
-                vec![proposed],
-                None,
-            ),
-            intent(
-                "an-intent-in-progress",
-                IntentState::InProgress,
-                Some(&second),
-                3,
-                5,
-                vec![first, second.clone()],
-                None,
-            ),
-            intent(
-                "a-done-one",
-                IntentState::Done,
-                Some(&done),
-                6,
-                7,
-                vec![done.clone()],
-                Some(moved("intent_marked_done", &done, 7)),
-            ),
-            intent(
-                "a-canceled-one",
-                IntentState::Canceled,
-                Some(&canceled),
-                8,
-                9,
-                vec![canceled.clone()],
-                Some(moved("intent_canceled", &canceled, 9)),
-            ),
-            intent(
-                "a-rejected-one",
-                IntentState::Rejected,
-                None,
-                10,
-                11,
-                vec![rejected],
-                None,
-            ),
-            intent(
-                "a-split-one",
-                IntentState::Split,
-                None,
-                12,
-                13,
-                vec![split],
-                None,
-            ),
-            intent(
-                "a-half",
-                IntentState::Proposed,
-                None,
-                13,
-                13,
-                vec![half],
-                None,
-            ),
-        ]
-    }
-
-    /// One intent of each state, with its versions, written to the
-    /// tables and read back, the mark done and the cancel that last moved
-    /// two of them read from their counted acts.
-    #[test]
-    fn the_intents_read_back() {
-        let db = Memory::new();
-        let mut writes = Writes::default();
-        let written = intents();
-        for intent in &written {
-            write_intent(&mut writes, intent);
-            if let Some(last) = &intent.last {
-                let entry = Entry {
-                    at: 1_763_424_600,
-                    rules: crate::judge::INTENTS,
-                    actor: ada(),
-                    read: None,
-                    act: if last.act == "intent_marked_done" {
-                        Act::IntentMarkedDone {
-                            name: intent.name.clone(),
-                            version: last.version.clone(),
-                        }
-                    } else {
-                        Act::IntentCanceled {
-                            name: intent.name.clone(),
-                            version: last.version.clone(),
-                        }
-                    },
-                };
-                write_act(
-                    &mut writes,
-                    last.seq,
-                    &entry.signed_part(),
-                    Some(&entry),
-                    true,
-                    Some("ada"),
-                    None,
-                );
-            }
-        }
-        db.run(writes);
-        let states: Vec<String> = db
-            .rows("SELECT state FROM intents ORDER BY first_in, name", &[])
-            .unwrap()
-            .into_iter()
-            .map(|row| row.get(0).unwrap())
-            .collect();
-        assert_eq!(
-            states,
-            [
-                "proposed",
-                "in_progress",
-                "done",
-                "canceled",
-                "rejected",
-                "split",
-                "proposed"
-            ]
-        );
-        let mut state = State::default();
-        load_intents(&db, &mut state, "", &[]).unwrap();
-        assert_eq!(state.intents.len(), written.len());
-        for intent in &written {
-            assert_eq!(
-                state.intents.get(&intent.name),
-                Some(intent),
-                "{}",
-                intent.name
-            );
-        }
-        let mut one = State::default();
-        load_intents(&db, &mut one, "WHERE name = ?", &binds!["a-done-one"]).unwrap();
-        assert_eq!(one.intents.keys().collect::<Vec<_>>(), ["a-done-one"]);
     }
 }

@@ -220,19 +220,20 @@ fn a_version_2_reject_with_a_field_that_it_does_not_hold() {
     assert_eq!(place.status(MONEY, &money), "proposed");
 }
 
-/// Where the store speaks versions 1, 5, 6 and 7, as every build of boom
-/// opens it, a member's accept as a `v2.Accepted` event is refused at its
-/// commit, naming version 2, and the store holds the same events
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
+/// Where the store speaks version 1 alone, as every build of boom opens
+/// it until the cloud's pin on main marks version 2 spoken, a member's
+/// accept as a `v2.Accepted` event is refused at its commit, naming
+/// version 2, and the store holds the same events
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks).
 #[test]
-fn a_members_act_where_the_store_does_not_speak_version_2() {
+fn a_members_act_where_the_store_speaks_version_1_alone() {
     let mut place = Place::new();
     let (_, bo) = bo_with_a_passkey(&place);
     let money = place.proposed(MONEY, "Every amount names its currency.");
     let written = written(&place, Ending::Accept, MONEY, &money, "bo");
     let signature = passkey_signed(&place, &bo, &written.signed);
     place.env.store_speaks = boom::store::Speaks::default();
-    assert_eq!(place.location().speaks.0.versions, [1, 5, 6, 7]);
+    assert_eq!(place.location().speaks.0.versions, [1]);
     let before = place.log();
     let refused = place
         .opened()
@@ -250,7 +251,7 @@ fn a_members_act_where_the_store_does_not_speak_version_2() {
 fn an_accept_on_a_machine_where_the_store_speaks_version_2() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
-    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6, 7]);
+    assert_eq!(place.location().speaks.0.versions, [1, 2]);
     let money = place.proposed(MONEY, "Every amount names its currency.");
     let events = place.opened().last().unwrap();
     place.accepted(MONEY, &money, &chuck);
@@ -266,7 +267,7 @@ fn an_accept_on_a_machine_where_the_store_speaks_version_2() {
 fn a_send_back_on_a_machine_where_the_store_speaks_version_2() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
-    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6, 7]);
+    assert_eq!(place.location().speaks.0.versions, [1, 2]);
     place.proposed(STATUS, "A record never holds its status.");
     let story = place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS])["version"]
         .as_str()

@@ -10,10 +10,9 @@
 // example's accepter not yet sent, of the sends after entry 0, of the
 // design book, of the levels and of the act of each `asked` of the
 // example's acts, with the authors of its signed part, compared with the
-// example's rows, the intents' among them, its `waiting`, its `closed`,
-// its `pages`, its `unsent`, its `sends`, its `book`, its `levels` and its
-// `acts`, and the module's authors of a person's act held to the judge's
-// words
+// example's rows, its `waiting`, its `closed`, its `pages`, its `unsent`,
+// its `sends`, its `book`, its `levels` and its `acts`, and the module's
+// authors of a person's act held to the judge's words
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
@@ -308,15 +307,6 @@ describe("the WebAssembly judge", () => {
       ).toBeNull();
     });
   }
-
-  test("makes the rows of intents, intent_versions and claim_intents of the example intents", () => {
-    const example = examples.find((one) => one.name === "intents");
-    const made = replay(example.events, example.accepter, example.pages, example.acts);
-    for (const table of ["intents", "intent_versions", "claim_intents"]) {
-      expect(example.tables[table].length).toBeGreaterThan(0);
-      expect(made.tables[table]).toEqual(example.tables[table]);
-    }
-  });
 
   test("names the example, the table and the row where a row is not the judge's", () => {
     const example = examples.find((one) => one.name === "claims");
