@@ -1,0 +1,54 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 82,
+  "branch": "bolt/boom-holds-only-the-pool-and-timber-workflows",
+  "head": "9ecb2f24975cd380506fa2f18e70fb550c37c4b1",
+  "from": {
+    "agent": "chore/boom-holds-only-the-pool-and-timber-workflows",
+    "worktree": "chore/boom-holds-only-the-pool-and-timber-workflows",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-holds-only-the-pool-and-timber-workflows",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-18T23:26:06Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "5815d74e9f5f01c5ca5b29fd42944f667dc0c3af",
+    "on": "ffcfa6cec4f4cfa4e0fd6e1518b92885b2003e10",
+    "submissions": [
+      82
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "site:install",
+      "hash": "e41db589cb219b007f93ade1fc42ce2ee2edc8eb3adf309dde1b442f0dd42fe6",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice-remote/origin/.logs/bolt/boom-holds-only-the-pool-and-timber-workflows/c1/site:install.log"
+    },
+    {
+      "task": "site:typecheck",
+      "failed_by": [
+        "site:install"
+      ]
+    }
+  ],
+  "run_logs": [
+    {
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice-remote/origin/.logs/bolt/boom-holds-only-the-pool-and-timber-workflows/c1/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-18T23:42:19Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 84000,
+  "span": "00-45e691c13d383b5662243789d816875c-3648c09a8e8272f4-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-18T23:27:32Z"
+  }
+}
