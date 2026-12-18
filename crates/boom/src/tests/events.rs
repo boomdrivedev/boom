@@ -221,6 +221,30 @@ fn boom_offers_version_1_alone() {
     assert_eq!(boom::cli::Env::from_process().store_speaks.0.versions, [1]);
 }
 
+/// The events that boom's store materializes, and the events that
+/// `ledger::raw` gives `boom host` to commit, are the events of the Rust
+/// that weir writes, by their generated names, and `ledger::raw` gives
+/// none for a name that is none of the schema's
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+#[test]
+fn the_stores_events_are_the_generated_names() {
+    let schema = boom::ledger::schema();
+    let mut materialized: Vec<&str> = schema
+        .events()
+        .iter()
+        .map(|event| event.name.as_str())
+        .collect();
+    materialized.sort_unstable();
+    let mut names = boom::events::NAMES.to_vec();
+    names.sort_unstable();
+    assert_eq!(materialized, names);
+    for name in boom::events::NAMES {
+        let event = boom::ledger::raw(name, json!({}));
+        assert_eq!(event.as_ref().map(|event| event.name()), Some(*name));
+    }
+    assert!(boom::ledger::raw("v1.Example", json!({})).is_none());
+}
+
 /// Each event of the store's log, `(number, name, arguments)`, as the
 /// store's event log holds it.
 fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {

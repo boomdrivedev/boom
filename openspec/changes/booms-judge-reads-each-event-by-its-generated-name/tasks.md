@@ -10,7 +10,7 @@
 
 ## 2. The store's events by their generated names
 
-- [ ] 2.1 `crates/boom/src/ledger.rs`: `raw` matches each name against the `NAME` of its raw type, `<Registered as livestore_schema::Event>::NAME` and the like, and gives none for another name; `schema` keeps its seventeen `materialize` calls (design, decision 5). The test `tests::events::the_stores_events_are_the_generated_names` proves `ledger-events`' "The store's events held to the Rust's names": the sorted names of `ledger::schema().events()` are the sorted `boom::events::NAMES`, `ledger::raw` gives an event for each of those names, and none for `v1.Example`: `devenv shell -- moon run boom:test-files -- --lib tests::events::the_stores_events_are_the_generated_names` passes
+- [x] 2.1 `crates/boom/src/ledger.rs`: `raw` matches each name against the `NAME` of its raw type, `<Registered as livestore_schema::Event>::NAME` and the like, and gives none for another name; `schema` keeps its seventeen `materialize` calls (design, decision 5). The test `tests::events::the_stores_events_are_the_generated_names` proves `ledger-events`' "The store's events held to the Rust's names": the sorted names of `ledger::schema().events()` are the sorted `boom::events::NAMES`, `ledger::raw` gives an event for each of those names, and none for `v1.Example`: `devenv shell -- moon run boom:test-files -- --lib tests::events::the_stores_events_are_the_generated_names` passes
 
 ## 3. The tests' selections by name
 
