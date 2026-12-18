@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 77,
+  "branch": "bolt/boom-keeps-each-intent",
+  "head": "5cccb73054ecc6399f790d60732e9da1b744e0cc",
+  "from": {
+    "agent": "fix/boom-keeps-each-intent-1",
+    "worktree": "fix/boom-keeps-each-intent-1",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/fix--boom-keeps-each-intent-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-18T13:36:38Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "856f0b9c4a143f6f0c6983e3f75290a748d41523",
+    "on": "0f4635972ea39caed8ff3fa8a4591d95650d3c62",
+    "submissions": [
+      77
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d86ee0b50f09d7bdc1a5bbbd99635e02b0261b84",
+  "drive": "local",
+  "under_test_ms": 76000,
+  "span": "00-94cad4291476df09ed047170a9420fb4-96084dcef32481c9-01"
+}

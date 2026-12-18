@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-keeps-each-intent",
+  "log": "sluice/log@1",
+  "base": "d86ee0b50f09d7bdc1a5bbbd99635e02b0261b84",
+  "verified": true,
+  "covered_by": {
+    "at": "d86ee0b50f09d7bdc1a5bbbd99635e02b0261b84",
+    "result": "passed",
+    "ran": 15,
+    "replayed": 1
+  },
+  "window": 2,
+  "next_place": 4,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "d86ee0b50f09d7bdc1a5bbbd99635e02b0261b84",
+  "kept": "2026-12-18T13:38:19Z"
+}
