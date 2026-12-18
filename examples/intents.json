@@ -1,12 +1,12 @@
 {
-  "description": "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, saying yes to one and dropping the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, to which an agent's unsigned yes counts for nothing.",
+  "description": "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept, and an answer in the words of version 6 of the store, leave waiting.",
   "accepter": "ada",
   "events": [
     {
       "number": 1,
       "parent": 0,
       "name": "v1.Registered",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
@@ -19,7 +19,7 @@
       "number": 2,
       "parent": 1,
       "name": "v6.IntentProposed",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
@@ -32,7 +32,7 @@
       "number": 3,
       "parent": 2,
       "name": "v6.IntentProposed",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [
@@ -49,60 +49,60 @@
     {
       "number": 4,
       "parent": 3,
-      "name": "v6.IntentAnswered",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNUyw+F1cJn7Tk\nAEjaZIll17iDyHyzzlc6aKY0qpBqVF1Y+ruNA9AFspwE/DPi3Nl3F9z0FODNlj9LnswNEh\niwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":3,\"head\":\"7e2db9b5cb3cb07b10605ed56338630a090f5c495f63d863d5bc48f0b3174e4f\"},\"signers_last_act\":\"443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}}]}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMLjNZpOlb1mv1\nUG4ND84I2YrcDJPLUm4NI862m1tz9LqlhfZSF1NUZA98GDDWnZfNkuIt24kQLAUO0GWXNV\n7woBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":3,\"head\":\"45a681ad037393c44d2dd3daa47faa1590b7c90b7d3b2fd364f242f828ee8365\"},\"signers_last_act\":\"443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}}]}"
       }
     },
     {
       "number": 5,
       "parent": 4,
-      "name": "v6.IntentAnswered",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLETHOh1bYvMN7\nLLI2o6sP6LmW6UPaAERT6HgxKPjwOx+08x8ZrSL3Oqz0fpbgIULGQdZRjyT0Hp2WMWqGsq\nIwUBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"d11a0dd3848a4a4815d3d69d7a5ac4a50d1c6920002e1aad5fd98eec49b78f8a\"},\"signers_last_act\":\"eb6a10cd2a6d3f46d045574839268178b396f2262611418b6ff76fa8ae567fd3\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"answer\":\"yes\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLnRBPfM6qUIOO\nYDxYAm2TwTVPCfVHiRXEFngUB730uoo5656S6U6nHnUTIIHXqYn7ggnPyArjbjKxbpMM4n\nHAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e0f7098c073ef7dae78d56d9984a0e31380ae400cfc9972303ea268bdb955fcb\"},\"signers_last_act\":\"11b3d70eb52f7a3bf0c6f5e39b5668ca797b8988972f3a743483846b01753ef3\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"answer\":\"accept\"}"
       }
     },
     {
       "number": 6,
       "parent": 5,
-      "name": "v6.IntentAnswered",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEr747489JwREn\nZ5yWkfahlcwWEP3vQNTKwliB4j1A6oY8nX4v45UxrhplCHZmenoYtFSzv4+NrUhyQ/Uyvo\ncQQBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"ad9d45e748c9aeaf29b5e14f521b26c5fdc42c9cc5f95bd331732fb6a5bf7a22\"},\"signers_last_act\":\"73ab007ff27b58903eb2584f2d4e78499dba9f7a11ec5e0682a442ae512252b0\",\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"answer\":\"drop\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJj3/4BxycOMJS\nCJDpilFiXH0V2QnpUKwOWL0gHL+AAohMt+8JgATL3MZFIV543YNH5CzvDeeYIRB1VTClG5\njAgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"6e7b1b7d04f248a3c18b872e6256346f4cb0958367a76787ec6a02e3edb62a51\"},\"signers_last_act\":\"464c31cf768aa7869215223caf7fc0e042d42f18e5d5b0612a1ca5334d206b49\",\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"answer\":\"reject\"}"
       }
     },
     {
       "number": 7,
       "parent": 6,
       "name": "v6.IntentProposed",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQASNeEW948We6m\nacfKbleKPfmoCyt13JHgTusv35Uk6iOdXX4ETpYpF/ZPLL48Bi6tZlq1SLJETUk4b3bzw4\n6wQBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"5c21bf4b48fb43d30c0839f4669ab1a2713bbd61707ab70866818ab58428e8a5\"},\"signers_last_act\":\"15bf335ff521011f6ffc98f69a373a93aaf522e10f471bc7d02ee2cdfbf0e3ae\",\"intent\":{\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\",\"base\":null,\"subject\":\"Each order ships within a day.\",\"body\":null}}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEyjrymklMTSMb\nB5Rw3076HHm8mcLLSjDRtqaVPCcqGMYxOx5r344F8FTKmFnrFoDx+80weMZE+DMajfYqQf\njg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"d51bbca7d5a27955d368716f138ed398e02605d88390ead79155609ab4134152\"},\"signers_last_act\":\"bc63177532781729467ec8ff3fe3eccecbc7e78af96804e406123da55214226f\",\"intent\":{\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\",\"base\":null,\"subject\":\"Each order ships within a day.\",\"body\":null}}"
       }
     },
     {
       "number": 8,
       "parent": 7,
       "name": "v5.Proposed",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
@@ -115,72 +115,72 @@
       "number": 9,
       "parent": 8,
       "name": "v6.IntentMarkedDone",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBIrv2HMDiPV9g\nK7lmSh0RiJRFSS4R9+2XXnAAqIteZ2C6b0zYGSpDy0ioi2EvbRtQ2iYtIggRoRN6AKTmwW\nrAwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"2c76959a051a8970e03a6f4e811eac711f105597c4e1c8c83b4cf896f4a44344\"},\"signers_last_act\":\"5534858c9333567312b36e2db63b0c0fe3887e861e6f7932e39c767756a04faa\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQF3h8zoRElqjAh\nngqPESD9nIpPmtifgUe3aBA4+S+VZHNscj4KVpMjGfbWA2IakeiDo2eujEtXVBv2Z1ylTq\nfg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735\"},\"signers_last_act\":\"66faed4f89e7750c1b3d849c301d2bb61bc68e523e4dc4951a2a596462b84fd9\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
       }
     },
     {
       "number": 10,
       "parent": 9,
       "name": "v6.IntentReopened",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFfUgOFJS7rzo4\nHVIfsgVFDr2+sF6S/R6d8RIY3YMrMCiUZ6qWppGB5tBpDmv6geWOvg7kncE/+7HZ7xIUg5\nBAMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"6deba5933d6776558830892a4f709427c22d834c46740ee668273763975fc78a\"},\"signers_last_act\":\"a0af4fc65bcc44cc06060363bb33bfb69fe88fa66507fbd1d098fd57ad78e6f0\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLVMKoiMeK5E8A\n/df5V/AZDX1DTpukq0K8M8AMBCKPo0Xvf13e6eQCD3MMjA1Nh8644qhI0hK64wxHpqKq37\ndwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"72bb7d032d05a5a6d6474600d08168f3ef64ab073f3a29309c11e9548a687b4c\"},\"signers_last_act\":\"aba7d651e6194c7fce35a0f832c94501db0ec6a809791c35904d79c8cbc321de\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
       }
     },
     {
       "number": 11,
       "parent": 10,
       "name": "v6.IntentMarkedDone",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQP4l96uyjp+pm1\ntVt3PVI3NQ648WdCvPbM8C8D+iacoY7PxPQqE3RsLjvtX0p8t3QcLCMjT/l+COipXjwFxX\nXQsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"26ca2cab7920f9ef4bad1283301c7f23a10d62d38145a8842ea402c4358cc203\"},\"signers_last_act\":\"fac7674543218103ef269a5579be672b10c2ea71cb4376652041c5b549150eb5\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGSpSIgfToioOW\n2bM6eNlsovABSf06SfruGF3AofRnCrIICdMxxY3JC4IfEgSKctwR8hg21C9L3/BekAb+Tu\nCw8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"f3640e91d49223f588ca1540308997aac3edf62c62bb0af5e1d56e6d06087d86\"},\"signers_last_act\":\"c7451f123661f0b5dbb3d36abc7ef074bcb95b157b66031c6c3c2989e5b8f51a\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
       }
     },
     {
       "number": 12,
       "parent": 11,
       "name": "v6.IntentProposed",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMwxXRQgsTy5UT\nRTSfu1wqqHHhFLZEP6UVnimExXMplvTARYhCkx+9s1TeMOkJ481cfJ5ElnSmNFqjbNjmuE\nNQQBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"c86be89b00589838182d900ce26dcd4ca908181719898e8bc1ff8a27ecabdd1e\"},\"signers_last_act\":\"bcf0015f84440d4506519c091fdac8d4bcba78c955f8320947d4ee03bea140ce\",\"intent\":{\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\",\"base\":null,\"subject\":\"A buyer wraps a gift at checkout.\",\"body\":null}}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKcrfUN5uKZ22m\n3TMIEc8uxbXBZghQTflKDXx29vynh5TNPbFMuG/HK6EVaCTtFalM/L00arnymFPUi9QCP1\nYQEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"4a073097bdf44da8bdec6afe05b83c1d4f2d1c0bad699587037329acc207c461\"},\"signers_last_act\":\"8969d6aefe90d53cb45f8bfb4ab55662d2307c245751312a3d427ccac5cd8a55\",\"intent\":{\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\",\"base\":null,\"subject\":\"A buyer wraps a gift at checkout.\",\"body\":null}}"
       }
     },
     {
       "number": 13,
       "parent": 12,
       "name": "v6.IntentCanceled",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGh5ZZ8TQHjEmM\nAz/3m62l1jKVI//Pq/GTMbyhLFTsO8UPiV3tE1K6gCdZfsE53a+m3/JGdZeOqFdePikVUM\n2QcBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"09d133436e43ec9d494689965457b1230ed4a6fee53f8a94d25c65443ab832f0\"},\"signers_last_act\":\"787a69ba73b0f2c1344ed6e2ef4727ccefa42ec801f8460d08ed2641803cf053\",\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\"}"
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGO4LK904ms4FR\njjsc1AkadM3y96k6mmTfyecyXnSqX8NKvR3fOolriNpmqG1xY32Zs+QSlbk3YtRjiB+Set\nRwABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"a6830616b9f9411c786f8ddfec9e1a530af24dc7a31ebced84461a418171cf98\"},\"signers_last_act\":\"f42afcf1d2a32f078d8923bae1c670d143fa7d8644ed324856f44f403528abc1\",\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\"}"
       }
     },
     {
       "number": 14,
       "parent": 13,
       "name": "v6.IntentProposed",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
@@ -193,13 +193,26 @@
       "number": 15,
       "parent": 14,
       "name": "v6.IntentAnswered",
-      "client": "d4d9eae495cac312d37f3dba808c90ea",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424060,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
+        "signature": null,
+        "blobs": [],
+        "files": []
+      }
+    },
+    {
+      "number": 16,
+      "parent": 15,
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
       "args": {
         "blobs": [],
         "files": [],
         "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}"
       }
     }
   ],
@@ -324,6 +337,11 @@
       {
         "seq": 15,
         "counted": 0,
+        "reason": "its event v6.IntentAnswered is none that boom reads: an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it"
+      },
+      {
+        "seq": 16,
+        "counted": 0,
         "reason": "only a person answers an intent: a person's act needs their signature"
       }
     ],
@@ -361,39 +379,39 @@
       },
       {
         "seq": 4,
-        "act_hash": "eb6a10cd2a6d3f46d045574839268178b396f2262611418b6ff76fa8ae567fd3",
+        "act_hash": "11b3d70eb52f7a3bf0c6f5e39b5668ca797b8988972f3a743483846b01753ef3",
         "act": "intent_answered",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":3,\"head\":\"7e2db9b5cb3cb07b10605ed56338630a090f5c495f63d863d5bc48f0b3174e4f\"},\"signers_last_act\":\"443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}}]}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNUyw+F1cJn7Tk\nAEjaZIll17iDyHyzzlc6aKY0qpBqVF1Y+ruNA9AFspwE/DPi3Nl3F9z0FODNlj9LnswNEh\niwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":3,\"head\":\"45a681ad037393c44d2dd3daa47faa1590b7c90b7d3b2fd364f242f828ee8365\"},\"signers_last_act\":\"443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}}]}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMLjNZpOlb1mv1\nUG4ND84I2YrcDJPLUm4NI862m1tz9LqlhfZSF1NUZA98GDDWnZfNkuIt24kQLAUO0GWXNV\n7woBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 5,
-        "act_hash": "73ab007ff27b58903eb2584f2d4e78499dba9f7a11ec5e0682a442ae512252b0",
+        "act_hash": "464c31cf768aa7869215223caf7fc0e042d42f18e5d5b0612a1ca5334d206b49",
         "act": "intent_answered",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"d11a0dd3848a4a4815d3d69d7a5ac4a50d1c6920002e1aad5fd98eec49b78f8a\"},\"signers_last_act\":\"eb6a10cd2a6d3f46d045574839268178b396f2262611418b6ff76fa8ae567fd3\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"answer\":\"yes\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLETHOh1bYvMN7\nLLI2o6sP6LmW6UPaAERT6HgxKPjwOx+08x8ZrSL3Oqz0fpbgIULGQdZRjyT0Hp2WMWqGsq\nIwUBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e0f7098c073ef7dae78d56d9984a0e31380ae400cfc9972303ea268bdb955fcb\"},\"signers_last_act\":\"11b3d70eb52f7a3bf0c6f5e39b5668ca797b8988972f3a743483846b01753ef3\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"answer\":\"accept\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLnRBPfM6qUIOO\nYDxYAm2TwTVPCfVHiRXEFngUB730uoo5656S6U6nHnUTIIHXqYn7ggnPyArjbjKxbpMM4n\nHAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 6,
-        "act_hash": "15bf335ff521011f6ffc98f69a373a93aaf522e10f471bc7d02ee2cdfbf0e3ae",
+        "act_hash": "bc63177532781729467ec8ff3fe3eccecbc7e78af96804e406123da55214226f",
         "act": "intent_answered",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"ad9d45e748c9aeaf29b5e14f521b26c5fdc42c9cc5f95bd331732fb6a5bf7a22\"},\"signers_last_act\":\"73ab007ff27b58903eb2584f2d4e78499dba9f7a11ec5e0682a442ae512252b0\",\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"answer\":\"drop\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEr747489JwREn\nZ5yWkfahlcwWEP3vQNTKwliB4j1A6oY8nX4v45UxrhplCHZmenoYtFSzv4+NrUhyQ/Uyvo\ncQQBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"6e7b1b7d04f248a3c18b872e6256346f4cb0958367a76787ec6a02e3edb62a51\"},\"signers_last_act\":\"464c31cf768aa7869215223caf7fc0e042d42f18e5d5b0612a1ca5334d206b49\",\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"answer\":\"reject\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJj3/4BxycOMJS\nCJDpilFiXH0V2QnpUKwOWL0gHL+AAohMt+8JgATL3MZFIV543YNH5CzvDeeYIRB1VTClG5\njAgBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 7,
-        "act_hash": "5534858c9333567312b36e2db63b0c0fe3887e861e6f7932e39c767756a04faa",
+        "act_hash": "66faed4f89e7750c1b3d849c301d2bb61bc68e523e4dc4951a2a596462b84fd9",
         "act": "intent_proposed",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"5c21bf4b48fb43d30c0839f4669ab1a2713bbd61707ab70866818ab58428e8a5\"},\"signers_last_act\":\"15bf335ff521011f6ffc98f69a373a93aaf522e10f471bc7d02ee2cdfbf0e3ae\",\"intent\":{\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\",\"base\":null,\"subject\":\"Each order ships within a day.\",\"body\":null}}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQASNeEW948We6m\nacfKbleKPfmoCyt13JHgTusv35Uk6iOdXX4ETpYpF/ZPLL48Bi6tZlq1SLJETUk4b3bzw4\n6wQBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"d51bbca7d5a27955d368716f138ed398e02605d88390ead79155609ab4134152\"},\"signers_last_act\":\"bc63177532781729467ec8ff3fe3eccecbc7e78af96804e406123da55214226f\",\"intent\":{\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\",\"base\":null,\"subject\":\"Each order ships within a day.\",\"body\":null}}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEyjrymklMTSMb\nB5Rw3076HHm8mcLLSjDRtqaVPCcqGMYxOx5r344F8FTKmFnrFoDx+80weMZE+DMajfYqQf\njg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 8,
@@ -406,48 +424,48 @@
       },
       {
         "seq": 9,
-        "act_hash": "a0af4fc65bcc44cc06060363bb33bfb69fe88fa66507fbd1d098fd57ad78e6f0",
+        "act_hash": "aba7d651e6194c7fce35a0f832c94501db0ec6a809791c35904d79c8cbc321de",
         "act": "intent_marked_done",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"2c76959a051a8970e03a6f4e811eac711f105597c4e1c8c83b4cf896f4a44344\"},\"signers_last_act\":\"5534858c9333567312b36e2db63b0c0fe3887e861e6f7932e39c767756a04faa\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBIrv2HMDiPV9g\nK7lmSh0RiJRFSS4R9+2XXnAAqIteZ2C6b0zYGSpDy0ioi2EvbRtQ2iYtIggRoRN6AKTmwW\nrAwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735\"},\"signers_last_act\":\"66faed4f89e7750c1b3d849c301d2bb61bc68e523e4dc4951a2a596462b84fd9\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQF3h8zoRElqjAh\nngqPESD9nIpPmtifgUe3aBA4+S+VZHNscj4KVpMjGfbWA2IakeiDo2eujEtXVBv2Z1ylTq\nfg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 10,
-        "act_hash": "fac7674543218103ef269a5579be672b10c2ea71cb4376652041c5b549150eb5",
+        "act_hash": "c7451f123661f0b5dbb3d36abc7ef074bcb95b157b66031c6c3c2989e5b8f51a",
         "act": "intent_reopened",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"6deba5933d6776558830892a4f709427c22d834c46740ee668273763975fc78a\"},\"signers_last_act\":\"a0af4fc65bcc44cc06060363bb33bfb69fe88fa66507fbd1d098fd57ad78e6f0\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFfUgOFJS7rzo4\nHVIfsgVFDr2+sF6S/R6d8RIY3YMrMCiUZ6qWppGB5tBpDmv6geWOvg7kncE/+7HZ7xIUg5\nBAMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"72bb7d032d05a5a6d6474600d08168f3ef64ab073f3a29309c11e9548a687b4c\"},\"signers_last_act\":\"aba7d651e6194c7fce35a0f832c94501db0ec6a809791c35904d79c8cbc321de\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLVMKoiMeK5E8A\n/df5V/AZDX1DTpukq0K8M8AMBCKPo0Xvf13e6eQCD3MMjA1Nh8644qhI0hK64wxHpqKq37\ndwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 11,
-        "act_hash": "bcf0015f84440d4506519c091fdac8d4bcba78c955f8320947d4ee03bea140ce",
+        "act_hash": "8969d6aefe90d53cb45f8bfb4ab55662d2307c245751312a3d427ccac5cd8a55",
         "act": "intent_marked_done",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"26ca2cab7920f9ef4bad1283301c7f23a10d62d38145a8842ea402c4358cc203\"},\"signers_last_act\":\"fac7674543218103ef269a5579be672b10c2ea71cb4376652041c5b549150eb5\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQP4l96uyjp+pm1\ntVt3PVI3NQ648WdCvPbM8C8D+iacoY7PxPQqE3RsLjvtX0p8t3QcLCMjT/l+COipXjwFxX\nXQsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"f3640e91d49223f588ca1540308997aac3edf62c62bb0af5e1d56e6d06087d86\"},\"signers_last_act\":\"c7451f123661f0b5dbb3d36abc7ef074bcb95b157b66031c6c3c2989e5b8f51a\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGSpSIgfToioOW\n2bM6eNlsovABSf06SfruGF3AofRnCrIICdMxxY3JC4IfEgSKctwR8hg21C9L3/BekAb+Tu\nCw8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 12,
-        "act_hash": "787a69ba73b0f2c1344ed6e2ef4727ccefa42ec801f8460d08ed2641803cf053",
+        "act_hash": "f42afcf1d2a32f078d8923bae1c670d143fa7d8644ed324856f44f403528abc1",
         "act": "intent_proposed",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"c86be89b00589838182d900ce26dcd4ca908181719898e8bc1ff8a27ecabdd1e\"},\"signers_last_act\":\"bcf0015f84440d4506519c091fdac8d4bcba78c955f8320947d4ee03bea140ce\",\"intent\":{\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\",\"base\":null,\"subject\":\"A buyer wraps a gift at checkout.\",\"body\":null}}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMwxXRQgsTy5UT\nRTSfu1wqqHHhFLZEP6UVnimExXMplvTARYhCkx+9s1TeMOkJ481cfJ5ElnSmNFqjbNjmuE\nNQQBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"4a073097bdf44da8bdec6afe05b83c1d4f2d1c0bad699587037329acc207c461\"},\"signers_last_act\":\"8969d6aefe90d53cb45f8bfb4ab55662d2307c245751312a3d427ccac5cd8a55\",\"intent\":{\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\",\"base\":null,\"subject\":\"A buyer wraps a gift at checkout.\",\"body\":null}}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKcrfUN5uKZ22m\n3TMIEc8uxbXBZghQTflKDXx29vynh5TNPbFMuG/HK6EVaCTtFalM/L00arnymFPUi9QCP1\nYQEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 13,
-        "act_hash": "d9f7a35f25310b85265d15439caf2d4d7dbfe6d5fc34047502831109ac6e17a1",
+        "act_hash": "e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76",
         "act": "intent_canceled",
         "counted": 1,
         "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"09d133436e43ec9d494689965457b1230ed4a6fee53f8a94d25c65443ab832f0\"},\"signers_last_act\":\"787a69ba73b0f2c1344ed6e2ef4727ccefa42ec801f8460d08ed2641803cf053\",\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGh5ZZ8TQHjEmM\nAz/3m62l1jKVI//Pq/GTMbyhLFTsO8UPiV3tE1K6gCdZfsE53a+m3/JGdZeOqFdePikVUM\n2QcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"a6830616b9f9411c786f8ddfec9e1a530af24dc7a31ebced84461a418171cf98\"},\"signers_last_act\":\"f42afcf1d2a32f078d8923bae1c670d143fa7d8644ed324856f44f403528abc1\",\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGO4LK904ms4FR\njjsc1AkadM3y96k6mmTfyecyXnSqX8NKvR3fOolriNpmqG1xY32Zs+QSlbk3YtRjiB+Set\nRwABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       },
       {
         "seq": 14,
@@ -460,11 +478,20 @@
       },
       {
         "seq": 15,
-        "act_hash": "2238b1665e5ec9a91406b7bd4d49b9b1b6dffc3bc705b4c8416ba885540ef4d7",
+        "act_hash": "9f9711b6be0a400d5a0c517b97996a6c3ff77f91e11ce5197477a1eba9c12184",
         "act": "intent_answered",
         "counted": 0,
         "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424060,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
+        "signature": null
+      },
+      {
+        "seq": 16,
+        "act_hash": "c1356bfb745d364b21d741a895f573823c606ef0e3e76d838bc453272320da0b",
+        "act": "intent_answered",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}",
         "signature": null
       }
     ],
@@ -528,7 +555,7 @@
       },
       {
         "name": "wallet-checkout-in-under-a-minute",
-        "state": "dropped",
+        "state": "rejected",
         "words": null,
         "first_in": 4,
         "changed_in": 6
@@ -545,7 +572,7 @@
         "proposer": "{\"person\":\"ada\"}",
         "proposed_in": 4,
         "status": "accepted",
-        "answer": "yes",
+        "answer": "accept",
         "answered_by": "ada",
         "answered_in": 5
       },
@@ -629,7 +656,7 @@
         "proposer": "{\"person\":\"ada\"}",
         "proposed_in": 4,
         "status": "rejected",
-        "answer": "drop",
+        "answer": "reject",
         "answered_by": "ada",
         "answered_in": 6
       }
@@ -655,96 +682,89 @@
     "tree": [
       {
         "number": 1,
-        "leaf": "b8a19769170d8623556b33833dcaf3a8133b054dea3a6dfb2e3ce563f68cb81e",
-        "head": "b8a19769170d8623556b33833dcaf3a8133b054dea3a6dfb2e3ce563f68cb81e"
+        "leaf": "5abc001e35562b5a63f8e9f02835a6f1b1939e00d00a251a1622e0e8ec9167e6",
+        "head": "5abc001e35562b5a63f8e9f02835a6f1b1939e00d00a251a1622e0e8ec9167e6"
       },
       {
         "number": 2,
-        "leaf": "5db6e301d74c4012cfa14150c172da716cac6f409b5483c948087dfe23cb7f7f",
-        "head": "087ea4ea64e12997f5198730be275bf586f78fd12d4d4686e525a2e8b20cc85c"
+        "leaf": "84d66abe33f287262a2e88ce274e380a6e590ed3f1c2c3ea3a1d66ff3916d88b",
+        "head": "5eb32b09bbafb2ad7e38a28545aee0d7f9f7d08409ec76093f9609f559db1880"
       },
       {
         "number": 3,
-        "leaf": "11cb30678ba5fb5d6672987d791531e1cb502454a065e798b1cbca859b604f34",
-        "head": "7e2db9b5cb3cb07b10605ed56338630a090f5c495f63d863d5bc48f0b3174e4f"
+        "leaf": "7f3d97ca2c31b123506b68a7a5030c20c57329be6cc1fd9e0e46f8dd5e8a14b4",
+        "head": "45a681ad037393c44d2dd3daa47faa1590b7c90b7d3b2fd364f242f828ee8365"
       },
       {
         "number": 4,
-        "leaf": "3d245b4dd46f9ca175eed30adf98f9283e17271affb6b27e08876de3fc992781",
-        "head": "d11a0dd3848a4a4815d3d69d7a5ac4a50d1c6920002e1aad5fd98eec49b78f8a"
+        "leaf": "e1190908bb72d8b31717c4dc5040633de912df421c6b88417cc5790ff2517df6",
+        "head": "e0f7098c073ef7dae78d56d9984a0e31380ae400cfc9972303ea268bdb955fcb"
       },
       {
         "number": 5,
-        "leaf": "b64fd0f1613da0ab5a7bdfbdefa177376dfbfac7d3e54941537eea8a8b4ac3dc",
-        "head": "ad9d45e748c9aeaf29b5e14f521b26c5fdc42c9cc5f95bd331732fb6a5bf7a22"
+        "leaf": "c54f2af6c54bccba2771aeb761075c32e90959a3fa9b1443ccd186bc03259bfc",
+        "head": "6e7b1b7d04f248a3c18b872e6256346f4cb0958367a76787ec6a02e3edb62a51"
       },
       {
         "number": 6,
-        "leaf": "61f8a5900166587f61c79e55734746abe188cc06eb457706be6dfd04578094a7",
-        "head": "5c21bf4b48fb43d30c0839f4669ab1a2713bbd61707ab70866818ab58428e8a5"
+        "leaf": "1e45f75ecb5d5476451b572f631eeccdd5d78303a591453fd7274d97a9ba743d",
+        "head": "d51bbca7d5a27955d368716f138ed398e02605d88390ead79155609ab4134152"
       },
       {
         "number": 7,
-        "leaf": "14906d82cd2f710fba05d147b33f73aab3a7ce1ef9904df5aae6205c426e6b17",
-        "head": "0373d829c05d765ec6af24d5f04eb6ea7bcbbd87f11f1560c50edfe8b09d168f"
+        "leaf": "273342b2f86dfda77243e86f245fd044b7ee1976e98f021dafd770af3631391b",
+        "head": "6ef74a3de558e28790255ed016e0fb06d9658fc042b955be66671c17728d4ccc"
       },
       {
         "number": 8,
-        "leaf": "cb92968a7708e18e050be32c34b79fc2970ccfff55b68ec7e240526bf89a0c34",
-        "head": "2c76959a051a8970e03a6f4e811eac711f105597c4e1c8c83b4cf896f4a44344"
+        "leaf": "60bf8835fdf661a1722f2765d048b2fd8f5543ed59452f9d81f2bbe33912b5f9",
+        "head": "8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735"
       },
       {
         "number": 9,
-        "leaf": "0c5b89a75124626e962826bce9ef1462219de9084158cde979d1a9b05b5524c6",
-        "head": "6deba5933d6776558830892a4f709427c22d834c46740ee668273763975fc78a"
+        "leaf": "1c241af664fea1d180eb06e933400c69dfe0ce601a2af2515f06ff4075e01a61",
+        "head": "72bb7d032d05a5a6d6474600d08168f3ef64ab073f3a29309c11e9548a687b4c"
       },
       {
         "number": 10,
-        "leaf": "562c20e8c9e9742ae834a217d59b0ac3370772c98caed9b5f5d53047555f21ac",
-        "head": "26ca2cab7920f9ef4bad1283301c7f23a10d62d38145a8842ea402c4358cc203"
+        "leaf": "efc6c2c780183a6f8255be98fbd7b2c01872abb5b7a6f0405249bff861762b26",
+        "head": "f3640e91d49223f588ca1540308997aac3edf62c62bb0af5e1d56e6d06087d86"
       },
       {
         "number": 11,
-        "leaf": "a8485e1c4ad742a3ea226e1f49fb9d96342bc9c4a008968aa168374b9c0cc634",
-        "head": "c86be89b00589838182d900ce26dcd4ca908181719898e8bc1ff8a27ecabdd1e"
+        "leaf": "ca5c5cefc89f2dea65e60b97ba4f1cb97c3fcbb82aab0a39ffc49f0c05bf0a43",
+        "head": "4a073097bdf44da8bdec6afe05b83c1d4f2d1c0bad699587037329acc207c461"
       },
       {
         "number": 12,
-        "leaf": "6a7ac59829d5d0f6e5dafef412e5dca5d31e9dbcd79b0e4b5ffa61eedaecdc06",
-        "head": "09d133436e43ec9d494689965457b1230ed4a6fee53f8a94d25c65443ab832f0"
+        "leaf": "1fffae2e420084b02d080ec5714664dec4d677f55e5e86d98a6ea62dc51a0f21",
+        "head": "a6830616b9f9411c786f8ddfec9e1a530af24dc7a31ebced84461a418171cf98"
       },
       {
         "number": 13,
-        "leaf": "f3a77caa5208f514789068c9288a0bb1bbd947ae7fcebb5e330784d8d2fec1b0",
-        "head": "5faedd607ffb704dabfb3550c777dc53bba84ab29a9e09da96636d953ea81535"
+        "leaf": "8a42b569a52c37fa26b6ae1124064e36b3ac231539738730f816550c03b808e2",
+        "head": "3b2c570d62ddb4346490b5980b8cad2284be3a49125a586e34f1f6cf171e19ee"
       },
       {
         "number": 14,
-        "leaf": "533bc5575dc9626e70252d5ad044a944da086aa2f0eba164089eed2b29cdc509",
-        "head": "890713456edb95cebab506936a33292b959bd5c82bcd902a23265aa0c3334525"
+        "leaf": "2b6ed5405d28145adb0ba14328e46ce1ee0d271b1fe9393fc3e251f326b77b09",
+        "head": "f1170ad46c6d5d7ef3464538b88e7db8595663bc2aef83c5628b302cb7a03359"
       },
       {
         "number": 15,
-        "leaf": "7339d637badf6ea17aca2e9a589518c73170b1d339f6a8362d9410027d52704f",
-        "head": "78027d6b95ae9c9b33dac08ec0f38f2fdf733ac231b4d35528dd087e7f1eea0f"
+        "leaf": "ecbc25341b7c10e05e73aec6746d40c93a3ad6f9e6b0aab2213f204ec56a467e",
+        "head": "1afa691f9c82a7cb85f494e3ac0aeef52af9c958431ee1020981aa2ed56c9fd8"
+      },
+      {
+        "number": 16,
+        "leaf": "e4dc7c6281287bc231eca8d1967e3cc4d9932f1499f8f6695d78a71e809409a5",
+        "head": "afeaf486a08aaddaedd11dfc2a190abbb76b9d72714f622a53634175ab61352b"
       }
     ],
     "tree_edge": [
       {
-        "level": 0,
-        "hash": "7339d637badf6ea17aca2e9a589518c73170b1d339f6a8362d9410027d52704f"
-      },
-      {
-        "level": 1,
-        "hash": "d1d041172c02b0c469460a6e871917f19817898b3e09312c4770ec9aeb45b576"
-      },
-      {
-        "level": 2,
-        "hash": "a8d3e70466ac2fd7ab4834789f00eb058cc37e6a578fa971d8d1375e3db31f4d"
-      },
-      {
-        "level": 3,
-        "hash": "2c76959a051a8970e03a6f4e811eac711f105597c4e1c8c83b4cf896f4a44344"
+        "level": 4,
+        "hash": "afeaf486a08aaddaedd11dfc2a190abbb76b9d72714f622a53634175ab61352b"
       }
     ]
   },
@@ -814,11 +834,11 @@
         "version": "11695a46abce",
         "person": "ada",
         "at": 1763424000,
-        "fixed": 15,
+        "fixed": 16,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"78027d6b95ae9c9b33dac08ec0f38f2fdf733ac231b4d35528dd087e7f1eea0f\"},\"signers_last_act\":\"d9f7a35f25310b85265d15439caf2d4d7dbfe6d5fc34047502831109ac6e17a1\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECV3d8Dhx23pUB5cVH77rce3MsWgTvvk3ca_La72HwJyiQv2jixGbI83rKYt7H5BpEFgqynVVvfs-VLMqdvLfey",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"afeaf486a08aaddaedd11dfc2a190abbb76b9d72714f622a53634175ab61352b\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDFKtuHGXmVjpYzzCevTkSfVJp2nEPBkYLPaq6iYn3dxCyeW8HLrF4hy5n1BBKIXoj27OHa3mMsIjJQT6PbSFyV",
       "authors": {
         "person": "ada",
         "versions": [
@@ -842,11 +862,11 @@
         "version": "11695a46abce",
         "person": "ada",
         "at": 1763424000,
-        "fixed": 15,
+        "fixed": 16,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"78027d6b95ae9c9b33dac08ec0f38f2fdf733ac231b4d35528dd087e7f1eea0f\"},\"signers_last_act\":\"d9f7a35f25310b85265d15439caf2d4d7dbfe6d5fc34047502831109ac6e17a1\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDKmA3bgpN-4piw044m92ffzMx7nrqJOtdYZsVV3wbrFoTJFsVKGO8ZF0NdYGZ9CNlXdi1F0q8rExJUnfc9a8j0",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"afeaf486a08aaddaedd11dfc2a190abbb76b9d72714f622a53634175ab61352b\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECbK7Pc5q6L3gtFUp0hRzk06EyTHb-y9bsRwj5I30GCbkn_fiEwuHFgce-ZgsVM0JtgBx3mh4wfyCxQ_Bqwn-md",
       "authors": {
         "person": "ada",
         "versions": [
@@ -870,11 +890,11 @@
         "version": "11695a46abce",
         "person": "ada",
         "at": 1763424000,
-        "fixed": 15,
+        "fixed": 16,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"78027d6b95ae9c9b33dac08ec0f38f2fdf733ac231b4d35528dd087e7f1eea0f\"},\"signers_last_act\":\"d9f7a35f25310b85265d15439caf2d4d7dbfe6d5fc34047502831109ac6e17a1\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBuD8Kk8CU86nCOQKVWKLeIoVeaSPANCwpqG1PXr28CatQMRN5kdx5hiXkGkduPTrrmaFvrLpSqeczOlv6BYF6G",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"afeaf486a08aaddaedd11dfc2a190abbb76b9d72714f622a53634175ab61352b\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECKuM380PHU0iRJSjHqMg_AJg_LAPgsAWbmi23X9cgdkGWNPc1vzk3K2jygl8zrVBG5poRdfsODdO46K2hjXM1X",
       "authors": {
         "person": "ada",
         "versions": [

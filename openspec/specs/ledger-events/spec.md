@@ -10,7 +10,7 @@ writes from that schema.
 
 ### Requirement: One event for each act
 
-Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded`, `KeyRemoved`, `PrivateNameAdded` and `PrivateNameRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent; `v5.Proposed` for a version that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event whose name is not its act's SHALL count for nothing.
+Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded`, `KeyRemoved`, `PrivateNameAdded` and `PrivateNameRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, and `v7.IntentAnswered` for its answer; `v5.Proposed` for a version that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event whose name is not its act's SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -44,8 +44,8 @@ Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for
 
 #### Scenario: An intent's events
 
-- **WHEN** an agent proposes an intent, and ada says yes to it, marks it done, reopens it and cancels it
-- **THEN** the store holds five new events, named `v6.IntentProposed`, `v6.IntentAnswered`, `v6.IntentMarkedDone`, `v6.IntentReopened` and `v6.IntentCanceled`, and `boom log --json` gives them as `intent_proposed`, `intent_answered`, `intent_marked_done`, `intent_reopened` and `intent_canceled` entries that count
+- **WHEN** an agent proposes an intent, and ada accepts it, marks it done, reopens it and cancels it
+- **THEN** the store holds five new events, named `v6.IntentProposed`, `v7.IntentAnswered`, `v6.IntentMarkedDone`, `v6.IntentReopened` and `v6.IntentCanceled`, and `boom log --json` gives them as `intent_proposed`, `intent_answered`, `intent_marked_done`, `intent_reopened` and `intent_canceled` entries that count
 
 #### Scenario: A version that names its intents
 
@@ -110,7 +110,7 @@ Boom SHALL check each event against its file of boom's store schema, as JSON Sch
 
 ### Requirement: The schema names each event and its permission
 
-Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/`, `schema/v2/`, `schema/v5/` and `schema/v6/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions: eleven events in version 1, six in version 2, `Proposed` in version 5 and five in version 6.
+Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/`, `schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions: eleven events in version 1, six in version 2, `Proposed` in version 5, five in version 6 and two in version 7.
 
 #### Scenario: The schema read by weir
 
@@ -120,7 +120,7 @@ Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for e
 #### Scenario: The events of each version
 
 - **WHEN** boom's tests read each version's folder
-- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, `schema/v5/` holds `Proposed`, `schema/v6/` holds `IntentProposed`, `IntentAnswered`, `IntentMarkedDone`, `IntentReopened` and `IntentCanceled`, and each example of each event reads through its Rust and writes back as it was
+- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, `schema/v5/` holds `Proposed`, `schema/v6/` holds `IntentProposed`, `IntentAnswered`, `IntentMarkedDone`, `IntentReopened` and `IntentCanceled`, `schema/v7/` holds `IntentAnswered` and `RepositorySet`, and each example of each event reads through its Rust and writes back as it was
 
 ### Requirement: The Rust is what weir writes from the schema
 
@@ -355,9 +355,9 @@ Boom SHALL open each store speaking only versions 1, 5, 6 and 7: the versions of
 - **WHEN** one byte of `schema/v6/shared.schema.json` changes
 - **THEN** the test of the published folders fails, naming the file
 
-### Requirement: An intent's act is an event of version 6
+### Requirement: An intent's act is an event of version 6, and its answer of version 7
 
-Each entry of an intent SHALL be the event of version 6 of its act: `intent_proposed` a `v6.IntentProposed`, `intent_answered` a `v6.IntentAnswered`, `intent_marked_done` a `v6.IntentMarkedDone`, `intent_reopened` a `v6.IntentReopened`, and `intent_canceled` a `v6.IntentCanceled`. Its signed part SHALL hold to the definition of its event's entry in `schema/v6/shared.schema.json`.
+Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.IntentProposed`, `intent_answered` a `v7.IntentAnswered`, `intent_marked_done` a `v6.IntentMarkedDone`, `intent_reopened` a `v6.IntentReopened`, and `intent_canceled` a `v6.IntentCanceled`. Its signed part SHALL hold to the definition of its event's entry in the `shared.schema.json` of its event's version.
 
 #### Scenario: Every intent entry that boom writes
 
@@ -368,6 +368,15 @@ Each entry of an intent SHALL be the event of version 6 of its act: `intent_prop
 
 - **WHEN** another program commits a `v6.IntentMarkedDone` event whose signed part holds a field `reason`
 - **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `intent_marked_done_entry`
+
+### Requirement: Boom reads no answer of version 6
+
+Boom SHALL read no `v6.IntentAnswered`, whose answer is `yes`, `drop` or `split`, and no `v7.RepositorySet`, whose settings it writes and reads as a `v1.RepositorySet`. Each such event SHALL count for nothing, and boom SHALL say that it does not read it.
+
+#### Scenario: An answer of version 6
+
+- **WHEN** an agent's version of `checkout-in-under-a-minute` waits, and another program commits a `v6.IntentAnswered` event that answers it `yes`
+- **THEN** the entry counts for nothing, `boom log --json` says that boom does not read `v6.IntentAnswered`, and the version and the intent stay `proposed`
 
 ### Requirement: A version that names its intents is a v5.Proposed
 

@@ -401,13 +401,9 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
         .collect()
 }
 
-/// The events of the published versions that boom holds whole and
-/// writes no entry as: version 7's answer to an intent's version and its
-/// repository's settings that name their teams.
-const UNWRITTEN: [&str; 2] = ["v7.IntentAnswered", "v7.RepositorySet"];
-
 /// weir's reader takes the schema with no finding, the twenty-three
-/// events of each act and the events of [`UNWRITTEN`], `v2.Accepted` and
+/// events of each act and the two that boom does not read,
+/// `v6.IntentAnswered` and `v7.RepositorySet`, `v2.Accepted` and
 /// `v2.Rejected` with the permission `boomdrive.record.accept` and each
 /// other event, those of versions 5, 6 and 7 among them, with
 /// `boomdrive.host.report`; `shared.schema.json` defines
@@ -440,7 +436,9 @@ fn the_schema_read_by_weir() {
     let mut names: Vec<&str> = events.iter().map(|(name, _)| name.as_str()).collect();
     names.sort_unstable();
     let mut acts = boom::entry::EVENT_NAMES.to_vec();
-    acts.extend(UNWRITTEN);
+    let unread = boom::entry::UNREAD.map(|(event, _)| event);
+    assert_eq!(unread, ["v6.IntentAnswered", "v7.RepositorySet"]);
+    acts.extend(unread);
     acts.sort_unstable();
     assert_eq!(names, acts);
     assert_eq!(names.len(), 25);
@@ -464,7 +462,8 @@ fn definition_of(event: &str) -> String {
 }
 
 /// Each of the twenty-three events' files, of `schema/v1/`, `schema/v2/`,
-/// `schema/v5/` and `schema/v6/`, names in its description the definition
+/// `schema/v5/`, `schema/v6/` and `schema/v7/`, names in its description
+/// the definition
 /// named for its event, and the `shared.schema.json` of its version
 /// defines it.
 #[test]
@@ -495,7 +494,7 @@ fn a_definition_for_each_event() {
         .collect();
     versions.sort_unstable();
     versions.dedup();
-    assert_eq!(versions, ["v1", "v2", "v5", "v6"]);
+    assert_eq!(versions, ["v1", "v2", "v5", "v6", "v7"]);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -1551,8 +1550,8 @@ impl Seeded {
             }
             15 => {
                 let answer = match self.below(3) {
-                    0 => boom::entry::IntentAnswer::Yes,
-                    1 => boom::entry::IntentAnswer::Drop,
+                    0 => boom::entry::IntentAnswer::Accept,
+                    1 => boom::entry::IntentAnswer::Reject,
                     _ => boom::entry::IntentAnswer::Split,
                 };
                 let answered = self.named();
@@ -1789,8 +1788,8 @@ fn every_entry_that_boom_writes() {
         ("v1.Recorded", "/change/files", "change_file"),
         ("v6.IntentProposed", "/intent", "intent"),
         ("v6.IntentProposed", "/intent/split_from", "named"),
-        ("v6.IntentAnswered", "/into", "intent"),
-        ("v6.IntentAnswered", "/into/split_from", "named"),
+        ("v7.IntentAnswered", "/into", "intent"),
+        ("v7.IntentAnswered", "/into/split_from", "named"),
     ] {
         objects.push((event, path.to_owned(), definition));
     }

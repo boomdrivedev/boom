@@ -201,8 +201,8 @@ The store SHALL keep `intents`, a row for each intent with its state, its words 
 
 #### Scenario: An intent answered
 
-- **WHEN** an agent proposes `checkout-in-under-a-minute`, and ada says yes to it
-- **THEN** `intents` holds one row for it with the state `in_progress` and its words, and `intent_versions` holds its version with the status `accepted`, the answer `yes`, ada and the entry of the yes
+- **WHEN** an agent proposes `checkout-in-under-a-minute`, and ada accepts it
+- **THEN** `intents` holds one row for it with the state `in_progress` and its words, and `intent_versions` holds its version with the status `accepted`, the answer `accept`, ada and the entry of the accept
 
 #### Scenario: A claim that names two intents
 

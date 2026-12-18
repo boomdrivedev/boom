@@ -371,7 +371,7 @@ fn no_provenance() {
     );
 }
 
-// A person's own version is their yes
+// A person's own version is their accept
 
 /// ada's own first version is in progress at once, its version accepted
 /// and the intent's words.
@@ -471,14 +471,14 @@ fn a_first_version_of_a_name_that_an_intent_holds() {
     );
 }
 
-/// A version that amends the version of a dropped intent is refused.
+/// A version that amends the version of a rejected intent is refused.
 #[test]
-fn a_new_version_of_a_dropped_intent() {
+fn a_new_version_of_a_rejected_intent() {
     let place = Place::new();
     let ada = place.made();
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
-    place.json(&["intent", "drop", CHECKOUT, "--key", &ada]);
-    assert_eq!(state_of(&place, CHECKOUT), "dropped");
+    place.json(&["intent", "reject", CHECKOUT, "--key", &ada]);
+    assert_eq!(state_of(&place, CHECKOUT), "rejected");
     place.refused(
         &[
             "intent",
@@ -490,14 +490,14 @@ fn a_new_version_of_a_dropped_intent() {
             "--provenance",
             "run-1",
         ],
-        &format!("the intent {CHECKOUT} is dropped"),
+        &format!("the intent {CHECKOUT} is rejected"),
     );
 }
 
 // An act on an intent is answered with its state
 
 /// An agent's version answered as JSON: `boom-intent-act/1`, the version
-/// and the intent proposed, and the command of a person's yes.
+/// and the intent proposed, and the command of a person's accept.
 #[test]
 fn an_agents_version_answered_as_json() {
     let place = Place::new();
@@ -510,25 +510,31 @@ fn an_agents_version_answered_as_json() {
     assert_eq!(answer["status"], "proposed");
     assert_eq!(answer["state"], "proposed");
     assert_eq!(
-        answer["yes"],
-        format!("boom intent yes {CHECKOUT}@{v} --key <key>")
+        answer["accept"],
+        format!("boom intent accept {CHECKOUT}@{v} --key <key>")
     );
     assert_eq!(answer["entry"], 2);
 }
 
-/// ada's yes answered as JSON: the answer, the version accepted, the
-/// intent in progress, and no yes to give.
+/// ada's accept answered as JSON: the answer, the version accepted, the
+/// intent in progress, and no accept to give.
 #[test]
-fn a_yes_answered_as_json() {
+fn an_accept_answered_as_json() {
     let place = Place::new();
     let ada = place.made();
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
-    let answer = place.json(&["intent", "yes", &format!("{CHECKOUT}@{v}"), "--key", &ada]);
+    let answer = place.json(&[
+        "intent",
+        "accept",
+        &format!("{CHECKOUT}@{v}"),
+        "--key",
+        &ada,
+    ]);
     assert_eq!(answer["format"], "boom-intent-act/1");
     assert_eq!(answer["act"], "intent_answered");
     assert_eq!(answer["status"], "accepted");
     assert_eq!(answer["state"], "in_progress");
-    assert_eq!(answer["yes"], Value::Null);
+    assert_eq!(answer["accept"], Value::Null);
 }
 
 /// A store that speaks version 1 alone refuses an intent's version,
@@ -555,41 +561,55 @@ fn an_intents_act_where_the_store_speaks_version_1_alone() {
 
 // A person answers a version that waits
 
-/// ada's yes to an agent's version that waits: the version is accepted
-/// and the intent's words, and the intent is in progress.
+/// ada's accept of an agent's version that waits: the version is
+/// accepted and the intent's words, and the intent is in progress.
 #[test]
-fn a_yes() {
+fn an_accept() {
     let place = Place::new();
     let ada = place.made();
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
-    let outcome = place.run(&["intent", "yes", &format!("{CHECKOUT}@{v}"), "--key", &ada]);
+    let outcome = place.run(&[
+        "intent",
+        "accept",
+        &format!("{CHECKOUT}@{v}"),
+        "--key",
+        &ada,
+    ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(status_of(&place, CHECKOUT, &v), "accepted");
     assert_eq!(words_of(&place, CHECKOUT), Some(v.clone()));
     assert_eq!(state_of(&place, CHECKOUT), "in_progress");
     let row = version_row(&place, CHECKOUT, &v);
-    assert_eq!(row[9], "yes");
+    assert_eq!(row[9], "accept");
     assert_eq!(row[10], "ada");
 }
 
-/// ada's drop of an agent's first version that waits: the version is
-/// rejected, and the intent dropped.
+/// ada's reject of an agent's first version that waits: the version and
+/// the intent are rejected.
 #[test]
-fn a_drop_of_a_proposed_intent() {
+fn a_reject_of_a_proposed_intent() {
     let place = Place::new();
     let ada = place.made();
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
-    let answer = place.json(&["intent", "drop", &format!("{CHECKOUT}@{v}"), "--key", &ada]);
+    let answer = place.json(&[
+        "intent",
+        "reject",
+        &format!("{CHECKOUT}@{v}"),
+        "--key",
+        &ada,
+    ]);
     assert_eq!(answer["status"], "rejected");
-    assert_eq!(answer["state"], "dropped");
+    assert_eq!(answer["state"], "rejected");
     assert_eq!(status_of(&place, CHECKOUT, &v), "rejected");
-    assert_eq!(state_of(&place, CHECKOUT), "dropped");
+    assert_eq!(state_of(&place, CHECKOUT), "rejected");
+    let row = version_row(&place, CHECKOUT, &v);
+    assert_eq!(row[9], "reject");
 }
 
-/// ada's drop of an agent's new words of an intent in progress: the
+/// ada's reject of an agent's new words of an intent in progress: the
 /// version is rejected, and the intent stays in progress with its words.
 #[test]
-fn a_drop_of_new_words() {
+fn a_reject_of_new_words() {
     let place = Place::new();
     let ada = place.made();
     let v1 = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
@@ -599,13 +619,13 @@ fn a_drop_of_new_words() {
         "Each order ships the same day.",
         Some(&v1),
     ));
-    place.json(&["intent", "drop", ORDERS, "--key", &ada]);
+    place.json(&["intent", "reject", ORDERS, "--key", &ada]);
     assert_eq!(status_of(&place, ORDERS, &v2), "rejected");
     assert_eq!(state_of(&place, ORDERS), "in_progress");
     assert_eq!(words_of(&place, ORDERS), Some(v1));
 }
 
-/// A yes to a version that is accepted, which ada did not answer, is
+/// An accept of a version that is accepted, which ada did not answer, is
 /// refused, naming its status.
 #[test]
 fn an_answer_to_a_version_that_does_not_wait() {
@@ -613,7 +633,7 @@ fn an_answer_to_a_version_that_does_not_wait() {
     let ada = place.made();
     let v = version(&person_proposes(&place, ORDERS, ORDERS_SUBJECT, None, &ada));
     place.refused(
-        &["intent", "yes", &format!("{ORDERS}@{v}"), "--key", &ada],
+        &["intent", "accept", &format!("{ORDERS}@{v}"), "--key", &ada],
         "is accepted and waits on no answer",
     );
 }
@@ -643,16 +663,16 @@ fn a_mark_done_repeated() {
 
 // A person's act signs with the key of the settings
 
-/// With Boom's settings naming ada's key, `boom intent yes` with no
+/// With Boom's settings naming ada's key, `boom intent accept` with no
 /// `--key` signs with it, one time, and the answer names ada.
 #[test]
-fn a_yes_to_an_intent_with_no_key() {
+fn an_accept_of_an_intent_with_no_key() {
     let place = Place::new();
     let ada = place.made();
     place.settings_key(&ada);
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
     let before = place.keys.signatures();
-    let outcome = place.run(&["intent", "yes", &format!("{CHECKOUT}@{v}")]);
+    let outcome = place.run(&["intent", "accept", &format!("{CHECKOUT}@{v}")]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(place.keys.signatures(), before + 1);
     let logged = place.log().pop().unwrap();
@@ -709,7 +729,7 @@ fn only_version(place: &Place, name: &str) -> Value {
 }
 
 /// ada's split of an agent's first version that waits: one
-/// `v6.IntentAnswered` event, the intent split, and the two new intents
+/// `v7.IntentAnswered` event, the intent split, and the two new intents
 /// proposed, each with a version split from the version answered.
 #[test]
 fn a_split() {
@@ -723,7 +743,7 @@ fn a_split() {
     assert_eq!(answer["state"], "split");
     let names = event_names(&place);
     assert_eq!(names.len(), events + 1);
-    assert_eq!(names.last().map(String::as_str), Some("v6.IntentAnswered"));
+    assert_eq!(names.last().map(String::as_str), Some("v7.IntentAnswered"));
     assert_eq!(state_of(&place, CHECKOUT), "split");
     assert_eq!(status_of(&place, CHECKOUT, &v), "rejected");
     for made in [CARD, WALLET] {
@@ -735,15 +755,14 @@ fn a_split() {
     }
 }
 
-/// ada, who split an intent, says yes to one of the two: it is in
-/// progress.
+/// ada, who split an intent, accepts one of the two: it is in progress.
 #[test]
-fn a_yes_by_the_person_who_split() {
+fn an_accept_by_the_person_who_split() {
     let place = Place::new();
     let ada = place.made();
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
     split(&place, &ada, &v);
-    let answer = place.json(&["intent", "yes", CARD, "--key", &ada]);
+    let answer = place.json(&["intent", "accept", CARD, "--key", &ada]);
     assert_eq!(answer["state"], "in_progress");
     assert_eq!(state_of(&place, CARD), "in_progress");
     assert_eq!(state_of(&place, WALLET), "proposed");
@@ -932,7 +951,7 @@ fn an_agents_version_of_a_done_intent() {
     assert_eq!(status_of(&place, ORDERS, &v2), "proposed");
 }
 
-/// A `v6.IntentAnswered` event that says yes, whose actor is an agent
+/// A `v7.IntentAnswered` event that says accept, whose actor is an agent
 /// and whose signature is null, committed by another program, counts for
 /// nothing: only a person answers an intent.
 #[test]
@@ -950,7 +969,7 @@ fn an_answer_with_no_signature() {
         act: Act::IntentAnswered {
             name: CHECKOUT.to_owned(),
             version: v.clone(),
-            answer: boom::entry::IntentAnswer::Yes,
+            answer: boom::entry::IntentAnswer::Accept,
             into: Vec::new(),
         },
     };
@@ -961,7 +980,7 @@ fn an_answer_with_no_signature() {
     signed["read_up_to"] = serde_json::json!({"number": 1, "head": "ab".repeat(32)});
     signed["signers_last_act"] = Value::Null;
     args["signed"] = Value::String(signed.to_string());
-    let event = Event::read("v6.IntentAnswered", &args).unwrap();
+    let event = Event::read("v7.IntentAnswered", &args).unwrap();
     place.commit_by_hand(&[event]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["counted"], false, "{logged}");
@@ -973,24 +992,71 @@ fn an_answer_with_no_signature() {
     assert_eq!(state_of(&place, CHECKOUT), "proposed");
 }
 
-// An intent's act is an event of version 6
+/// A `v6.IntentAnswered` event that says yes, in the words that version
+/// 7 replaces, committed by another program, counts for nothing: boom
+/// reads a person's answer to an intent's version only as a
+/// `v7.IntentAnswered`, and the intent stays proposed
+/// (a-person-accepts-rejects-or-splits-an-intents-version).
+#[test]
+fn an_answer_of_version_6() {
+    let place = Place::new();
+    place.made();
+    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
+    let signed = serde_json::json!({
+        "format": "boom-entry/1",
+        "act": "intent_answered",
+        "at": 1_763_424_700,
+        "rules": boom::judge::RULES,
+        "actor": {"person": "ada"},
+        "read_up_to": {"number": 2, "head": "ab".repeat(32)},
+        "signers_last_act": null,
+        "name": CHECKOUT,
+        "version": v,
+        "answer": "yes",
+    });
+    let args = serde_json::json!({
+        "signed": signed.to_string(),
+        "signature": null,
+        "blobs": [],
+        "files": [],
+    });
+    let before = place.log().len();
+    place
+        .opened()
+        .commit_inputs(vec![boom::ledger::raw("v6.IntentAnswered", args).unwrap()])
+        .unwrap();
+    let log = place.log();
+    assert_eq!(log.len(), before + 1);
+    let logged = log.last().unwrap();
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("its event v6.IntentAnswered is none that boom reads"),
+        "{reason}"
+    );
+    assert_eq!(state_of(&place, CHECKOUT), "proposed");
+    assert_eq!(status_of(&place, CHECKOUT, &v), "proposed");
+}
 
-/// An agent's proposal of an intent, and ada's yes, mark done, reopen and
-/// cancel of it: five events of version 6, each an entry that counts.
+// An intent's act is an event of version 6, and an answer of version 7
+
+/// An agent's proposal of an intent, and ada's accept, mark done, reopen
+/// and cancel of it: four events of version 6 and the accept of version 7,
+/// each an entry that counts.
 #[test]
 fn an_intents_events() {
     let place = Place::new();
     let ada = place.made();
     let before = event_names(&place).len();
     agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None);
-    for act in ["yes", "done", "reopen", "cancel"] {
+    for act in ["accept", "done", "reopen", "cancel"] {
         place.json(&["intent", act, CHECKOUT, "--key", &ada]);
     }
     assert_eq!(
         event_names(&place)[before..],
         [
             "v6.IntentProposed",
-            "v6.IntentAnswered",
+            "v7.IntentAnswered",
             "v6.IntentMarkedDone",
             "v6.IntentReopened",
             "v6.IntentCanceled",
@@ -1011,23 +1077,23 @@ fn an_intents_events() {
 
 // The intents are tables
 
-/// An agent's proposal of `checkout-in-under-a-minute` and ada's yes:
+/// An agent's proposal of `checkout-in-under-a-minute` and ada's accept:
 /// `intents` holds it in progress with its words, and `intent_versions`
-/// its version accepted, by ada's yes in its entry.
+/// its version accepted, by ada's accept in its entry.
 #[test]
 fn an_intent_answered_in_the_tables() {
     let place = Place::new();
     let ada = place.made();
     let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
-    let yes = place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    let accept = place.json(&["intent", "accept", CHECKOUT, "--key", &ada]);
     let row = intent_row(&place, CHECKOUT).unwrap();
     assert_eq!(row[1], "in_progress");
     assert_eq!(row[2], v.as_str());
     let held = version_row(&place, CHECKOUT, &v);
     assert_eq!(held[8], "accepted");
-    assert_eq!(held[9], "yes");
+    assert_eq!(held[9], "accept");
     assert_eq!(held[10], "ada");
-    assert_eq!(held[11], yes["entry"]);
+    assert_eq!(held[11], accept["entry"]);
 }
 
 /// An invariant proposed with two `--intent`: `claim_intents` holds two
@@ -1150,9 +1216,9 @@ fn a_store_with_no_intent() {
 
 // boom intent show gives one intent
 
-/// An agent's version with a body, and ada's yes: `boom intent show`
+/// An agent's version with a body, and ada's accept: `boom intent show`
 /// gives the intent in progress, its version with its body's text,
-/// accepted, and the proposal and the yes as its acts.
+/// accepted, and the proposal and the accept as its acts.
 #[test]
 fn an_intent_shown() {
     let place = Place::new();
@@ -1168,7 +1234,7 @@ fn an_intent_shown() {
         "--provenance",
         "run-1",
     ]));
-    place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    place.json(&["intent", "accept", CHECKOUT, "--key", &ada]);
     let shown = place.json(&["intent", "show", CHECKOUT]);
     assert_eq!(shown["format"], "boom-intent/1");
     assert_eq!(shown["state"], "in_progress");
@@ -1180,7 +1246,7 @@ fn an_intent_shown() {
         "Checkout takes one page and one tap.\n"
     );
     assert_eq!(versions[0]["status"], "accepted");
-    assert_eq!(versions[0]["answer"], "yes");
+    assert_eq!(versions[0]["answer"], "accept");
     let acts: Vec<(&str, Value)> = shown["acts"]
         .as_array()
         .unwrap()
@@ -1210,7 +1276,7 @@ fn a_name_that_no_intent_holds() {
 // boom intent acts gives the acts after a reader's position
 
 /// The log: ada's registration, two claims, an agent's intent as entry
-/// 4, a claim, ada's yes as entry 6, two claims, ada's mark done as entry
+/// 4, a claim, ada's accept as entry 6, two claims, ada's mark done as entry
 /// 9 and a claim as entry 10.
 fn acts_at_their_entries(place: &Place) {
     let ada = place.made();
@@ -1222,7 +1288,7 @@ fn acts_at_their_entries(place: &Place) {
     let four = agent_proposes(place, CHECKOUT, CHECKOUT_SUBJECT, None);
     assert_eq!(four["entry"], 4);
     place.proposed("prices-are-shown", "Each price is shown with its tax.");
-    let six = place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
+    let six = place.json(&["intent", "accept", CHECKOUT, "--key", &ada]);
     assert_eq!(six["entry"], 6);
     place.proposed("orders-are-paid", "Each order is paid before it ships.");
     place.proposed("carts-expire", "A cart expires after a day.");

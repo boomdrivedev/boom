@@ -336,8 +336,8 @@ enum Command {
         after: u64,
     },
     /// An intent of the drive, apart from the claims: propose a version of
-    /// one, answer a version that waits with a yes, a drop or a split, or
-    /// mark one done, reopen it or cancel it.
+    /// one, answer a version that waits with an accept, a reject or a
+    /// split, or mark one done, reopen it or cancel it.
     Intent {
         #[command(subcommand)]
         what: IntentCommand,
@@ -347,7 +347,7 @@ enum Command {
     /// version that waits and the claims that name it. It writes nothing.
     Intents {
         /// Keep only the intents in this state: proposed, in_progress,
-        /// done, canceled, dropped or split; any number of times.
+        /// done, canceled, rejected or split; any number of times.
         #[arg(long, value_name = "STATE", value_parser = intent_state)]
         state: Vec<String>,
     },
@@ -883,7 +883,7 @@ enum PrivateNamesCommand {
 enum IntentCommand {
     /// Propose a version of an intent: an agent's, naming its provenance,
     /// which waits on a person's answer, or a person's, signed with their
-    /// key, which is their yes.
+    /// key, which is their accept.
     Propose {
         /// The intent's name, kebab case, its own for life.
         name: String,
@@ -902,10 +902,10 @@ enum IntentCommand {
         #[arg(long)]
         key: Option<PathBuf>,
     },
-    /// Say yes to a version of an intent that waits, as a person, signed
-    /// with their key: the version is the intent's words, and a proposed
-    /// intent is in progress.
-    Yes {
+    /// Accept a version of an intent that waits, as a person, signed with
+    /// their key: the version is the intent's words, and a proposed intent
+    /// is in progress.
+    Accept {
         /// The intent, `<name>` for its version that waits, or
         /// `<name>@<version>`.
         target: String,
@@ -914,9 +914,9 @@ enum IntentCommand {
         #[arg(long)]
         key: Option<PathBuf>,
     },
-    /// Drop a version of an intent that waits, as a person, signed with
-    /// their key: an intent with no accepted version is dropped.
-    Drop {
+    /// Reject a version of an intent that waits, as a person, signed with
+    /// their key: an intent with no accepted version is rejected.
+    Reject {
         /// The intent, `<name>` for its version that waits, or
         /// `<name>@<version>`.
         target: String,
@@ -994,7 +994,7 @@ fn intent_state(given: &str) -> Result<String, String> {
         .map(|state| state.as_str().to_owned())
         .ok_or_else(|| {
             format!(
-                "an intent's state is one of proposed, in_progress, done, canceled, dropped and split: {given} is not"
+                "an intent's state is one of proposed, in_progress, done, canceled, rejected and split: {given} is not"
             )
         })
 }
@@ -2575,8 +2575,8 @@ fn intent_command(
             let key = key.as_deref().map(|key| given_key(key, env));
             return intent_propose(path, &given, key.as_ref(), keys, env);
         }
-        IntentCommand::Yes { target, key } => (IntentMove::Yes, target, Vec::new(), key),
-        IntentCommand::Drop { target, key } => (IntentMove::Drop, target, Vec::new(), key),
+        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, Vec::new(), key),
+        IntentCommand::Reject { target, key } => (IntentMove::Reject, target, Vec::new(), key),
         IntentCommand::Split { target, into, key } => (IntentMove::Split, target, into, key),
         IntentCommand::Done { target, key } => (IntentMove::Done, target, Vec::new(), key),
         IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, Vec::new(), key),
@@ -2797,7 +2797,7 @@ struct IntentProposed {
 
 /// `boom intent propose`: an agent's version of an intent, with its
 /// provenance and no signature, which waits on a person's answer, or a
-/// person's, signed with their key, which is their yes
+/// person's, signed with their key, which is their accept
 /// (what-a-member-makes-is-approved-by-their-act). Its texts are held to
 /// the drive's private list before the judge and before any key signs
 /// (boom-refuses-a-version-that-names-a-private-name).
@@ -2868,7 +2868,7 @@ fn intent_propose(
             },
         };
         let told = format!(
-            "This version of the intent {}@{} is your yes: {}\n",
+            "This version of the intent {}@{} is your accept: {}\n",
             intent.name, intent.version, intent.subject
         );
         Ok((
@@ -2899,8 +2899,8 @@ fn intent_propose(
 /// move of the intent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum IntentMove {
-    Yes,
-    Drop,
+    Accept,
+    Reject,
     Split,
     Done,
     Reopen,
@@ -2911,8 +2911,8 @@ impl IntentMove {
     /// The command, `boom intent <word>`, as a refusal names it.
     fn word(self) -> &'static str {
         match self {
-            IntentMove::Yes => "yes",
-            IntentMove::Drop => "drop",
+            IntentMove::Accept => "accept",
+            IntentMove::Reject => "reject",
             IntentMove::Split => "split",
             IntentMove::Done => "done",
             IntentMove::Reopen => "reopen",
@@ -2923,7 +2923,10 @@ impl IntentMove {
     /// Whether it answers a version that waits, rather than naming the
     /// intent's words.
     fn answers(self) -> bool {
-        matches!(self, IntentMove::Yes | IntentMove::Drop | IntentMove::Split)
+        matches!(
+            self,
+            IntentMove::Accept | IntentMove::Reject | IntentMove::Split
+        )
     }
 }
 
@@ -3002,10 +3005,11 @@ fn split_into(
 }
 
 /// A person's answer to a version of an intent that waits, `boom intent
-/// yes`, `drop` or `split`, or their mark done, reopen or cancel, `boom
-/// intent done`, `reopen` or `cancel`: one entry that their key signs,
-/// with `--key` or the key of Boom's settings
-/// (an-intent-is-proposed-in-progress-done-or-canceled).
+/// accept`, `reject` or `split`, or their mark done, reopen or cancel,
+/// `boom intent done`, `reopen` or `cancel`: one entry that their key
+/// signs, with `--key` or the key of Boom's settings
+/// (a-person-accepts-rejects-or-splits-an-intents-version;
+/// an-intent-is-proposed-in-progress-done-or-canceled).
 fn intent_act(
     path: &Location,
     act: IntentMove,
@@ -3065,19 +3069,16 @@ fn intent_act(
         }
         let person = person_of(state, signer.as_ref(), key)?;
         let (entry_act, told) = match act {
-            IntentMove::Yes | IntentMove::Drop | IntentMove::Split => {
-                let answer = match act {
-                    IntentMove::Yes => crate::entry::IntentAnswer::Yes,
-                    IntentMove::Drop => crate::entry::IntentAnswer::Drop,
-                    _ => crate::entry::IntentAnswer::Split,
+            IntentMove::Accept | IntentMove::Reject | IntentMove::Split => {
+                let (answer, does) = match act {
+                    IntentMove::Accept => (crate::entry::IntentAnswer::Accept, "accepts"),
+                    IntentMove::Reject => (crate::entry::IntentAnswer::Reject, "rejects"),
+                    _ => (crate::entry::IntentAnswer::Split, "splits"),
                 };
-                let mut told = format!(
-                    "This answer says {} to the intent {name}@{version}",
-                    answer.as_str()
-                );
+                let mut told = format!("This act {does} the intent {name}@{version}");
                 if !made.is_empty() {
                     told.push_str(&format!(
-                        ", splitting it into {}",
+                        " into {}",
                         made.iter()
                             .map(|made| format!("{}@{}", made.name, made.version))
                             .collect::<Vec<_>>()
@@ -3145,7 +3146,7 @@ fn intent_act(
 /// The answer of a version of an intent or of an act on one,
 /// `boom-intent-act/1`: the act, its entry, the intent version it names,
 /// the version's status, the intent's state after it, and the command
-/// with which a person says yes to a version that waits.
+/// with which a person accepts a version that waits.
 fn intent_act_answer(
     path: &Location,
     act: &str,
@@ -3160,8 +3161,8 @@ fn intent_act_answer(
         .and_then(|intent| intent.version(version))
         .map_or("", |held| held.status.as_str());
     let intent_state = intent.map_or(crate::intent::IntentState::Proposed, |intent| intent.state);
-    let yes =
-        (status == "proposed").then(|| format!("boom intent yes {name}@{version} --key <key>"));
+    let accept =
+        (status == "proposed").then(|| format!("boom intent accept {name}@{version} --key <key>"));
     let mut words = format!(
         "{act} {name}@{version}: the version is {status} and the intent is {}, by entry {seq}\n",
         intent_state.words()
@@ -3172,8 +3173,8 @@ fn intent_act_answer(
             made.name, made.version, made.subject
         ));
     }
-    if let Some(yes) = &yes {
-        words.push_str(&format!("a person says yes with: {yes}\n"));
+    if let Some(accept) = &accept {
+        words.push_str(&format!("a person accepts with: {accept}\n"));
     }
     Answer {
         json: json!({
@@ -3185,7 +3186,7 @@ fn intent_act_answer(
             "version": version,
             "status": status,
             "state": intent_state.as_str(),
-            "yes": yes,
+            "accept": accept,
         }),
         words,
     }

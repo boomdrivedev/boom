@@ -269,10 +269,10 @@ Boom SHALL count an entry of an intent, and a `proposed` entry whose claim names
 
 `boom log` SHALL give each entry of an intent on a line of its own: its number, its act, the intent version that it names as `<name>@<version>`, for an answer the answer and the versions that a split makes, and its actor, as a proposal's line names it. With `--json`, each such entry SHALL give that intent version as `target`, and in `targets`.
 
-#### Scenario: An intent's proposal and its yes
+#### Scenario: An intent's proposal and its accept
 
-- **WHEN** an agent proposes `checkout-in-under-a-minute` as entry 2, ada says yes to it as entry 3, and `boom log` runs
-- **THEN** line 2 starts with `2 intent_proposed checkout-in-under-a-minute@<version> by an agent`, and line 3 is `3 intent_answered checkout-in-under-a-minute@<version> yes by ada`
+- **WHEN** an agent proposes `checkout-in-under-a-minute` as entry 2, ada accepts it as entry 3, and `boom log` runs
+- **THEN** line 2 starts with `2 intent_proposed checkout-in-under-a-minute@<version> by an agent`, and line 3 is `3 intent_answered checkout-in-under-a-minute@<version> accept by ada`
 
 #### Scenario: A split's line
 
@@ -282,4 +282,4 @@ Boom SHALL count an entry of an intent, and a `proposed` entry whose claim names
 #### Scenario: An intent's entry as JSON
 
 - **WHEN** `boom log --json` runs on that store
-- **THEN** the yes gives `target` `checkout-in-under-a-minute@<version>`
+- **THEN** the accept gives `target` `checkout-in-under-a-minute@<version>`

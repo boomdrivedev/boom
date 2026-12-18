@@ -21,7 +21,7 @@ use serde_json::Value;
 use weir_resident::check::Spoken;
 
 use crate::db::{self, Query};
-use crate::events::{v1, v2, v5, v6};
+use crate::events::{v1, v2, v5, v6, v7};
 use crate::Failure;
 
 /// The event that a materializer is given, as the log holds it.
@@ -101,7 +101,9 @@ raw_event!(Recorded, v1::Recorded);
 raw_event!(Appended, v1::Appended);
 raw_event!(V5Proposed, v5::Proposed);
 raw_event!(IntentProposed, v6::IntentProposed);
-raw_event!(IntentAnswered, v6::IntentAnswered);
+raw_event!(IntentAnswered, v7::IntentAnswered);
+raw_event!(V6IntentAnswered, v6::IntentAnswered);
+raw_event!(V7RepositorySet, v7::RepositorySet);
 raw_event!(IntentMarkedDone, v6::IntentMarkedDone);
 raw_event!(IntentReopened, v6::IntentReopened);
 raw_event!(IntentCanceled, v6::IntentCanceled);
@@ -130,7 +132,9 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         "v1.Appended" => Appended(args).into(),
         "v5.Proposed" => V5Proposed(args).into(),
         "v6.IntentProposed" => IntentProposed(args).into(),
-        "v6.IntentAnswered" => IntentAnswered(args).into(),
+        "v7.IntentAnswered" => IntentAnswered(args).into(),
+        "v6.IntentAnswered" => V6IntentAnswered(args).into(),
+        "v7.RepositorySet" => V7RepositorySet(args).into(),
         "v6.IntentMarkedDone" => IntentMarkedDone(args).into(),
         "v6.IntentReopened" => IntentReopened(args).into(),
         "v6.IntentCanceled" => IntentCanceled(args).into(),
@@ -165,7 +169,11 @@ pub const SPOKEN: Spoken = Spoken {
 };
 
 /// The store's LiveStore schema: its tables, and the materializer of each
-/// event.
+/// event. Version 6's answer to an intent's version, in the words that
+/// version 7 replaces, and version 7's repository settings are
+/// materialized too, so the log holds each entry that syncs to the store,
+/// and the judge counts each for nothing, as none that boom reads
+/// ([`boom_judge::entry::UNREAD`]).
 pub fn schema() -> Arc<Schema> {
     let mut builder = Schema::builder();
     for table in TABLES.iter() {
@@ -192,6 +200,8 @@ pub fn schema() -> Arc<Schema> {
         .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V6IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V7RepositorySet, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentReopened, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentCanceled, _>(|raw, context| materialize_in(raw.0, context))

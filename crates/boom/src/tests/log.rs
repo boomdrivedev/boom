@@ -394,8 +394,8 @@ fn a_private_names_entry_in_the_log() {
 const CHECKOUT: &str = "checkout-in-under-a-minute";
 
 /// An agent's proposal of `checkout-in-under-a-minute` as entry 2, and
-/// ada's yes to it as entry 3: ada's key and the version.
-fn an_intent_said_yes_to(place: &Place) -> (String, String) {
+/// ada's accept of it as entry 3: ada's key and the version.
+fn an_intent_accepted(place: &Place) -> (String, String) {
     let ada = place.made();
     let proposed = place.json(&[
         "intent",
@@ -407,15 +407,15 @@ fn an_intent_said_yes_to(place: &Place) -> (String, String) {
     ]);
     assert_eq!(proposed["entry"], 2);
     let version = proposed["version"].as_str().unwrap().to_owned();
-    let yes = place.json(&["intent", "yes", CHECKOUT, "--key", &ada]);
-    assert_eq!(yes["entry"], 3);
+    let accept = place.json(&["intent", "accept", CHECKOUT, "--key", &ada]);
+    assert_eq!(accept["entry"], 3);
     (ada, version)
 }
 
 #[test]
-fn an_intents_proposal_and_its_yes() {
+fn an_intents_proposal_and_its_accept() {
     let place = Place::new();
-    let (_, version) = an_intent_said_yes_to(&place);
+    let (_, version) = an_intent_accepted(&place);
     let log = place.run(&["log"]);
     assert_eq!(log.code, 0, "{log:?}");
     let lines: Vec<&str> = log.stdout.lines().collect();
@@ -427,7 +427,7 @@ fn an_intents_proposal_and_its_yes() {
     );
     assert_eq!(
         lines[2],
-        format!("3 intent_answered {CHECKOUT}@{version} yes by ada")
+        format!("3 intent_answered {CHECKOUT}@{version} accept by ada")
     );
 }
 
@@ -478,7 +478,7 @@ fn a_splits_line() {
 #[test]
 fn an_intents_entry_as_json() {
     let place = Place::new();
-    let (_, version) = an_intent_said_yes_to(&place);
+    let (_, version) = an_intent_accepted(&place);
     let log = place.log();
     let target = format!("{CHECKOUT}@{version}");
     for entry in &log[1..] {
