@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use livestore::{create_store, make_shutdown_deferred, InMemoryAdapter, StoreOptions};
+use livestore_schema::Event as _;
 use livestore_sync::testing::{
     ClientIdentity, EventFactory, MockSyncBackend, MockSyncBackendOptions, Sequence,
 };
@@ -3160,7 +3161,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     let mut missing = Vec::new();
-    for event in boom::entry::EVENT_NAMES {
+    for &event in boom::events::NAMES {
         if !events.contains(event) {
             missing.push(format!("the event {event}"));
         }
@@ -3296,7 +3297,7 @@ fn what_the_examples_hold() {
     );
     for (_, example) in &mut examples {
         if let Some(events) = example["events"].as_array_mut() {
-            events.retain(|event| event["name"] != "v2.Rejected");
+            events.retain(|event| event["name"] != boom::events::v2::Rejected::NAME);
         }
     }
     assert_eq!(not_held(&examples), ["the event v2.Rejected"]);
@@ -3318,7 +3319,10 @@ fn a_members_acts_among_the_examples() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|event| event["name"] == "v2.Accepted" || event["name"] == "v2.Rejected")
+        .filter(|event| {
+            event["name"] == boom::events::v2::Accepted::NAME
+                || event["name"] == boom::events::v2::Rejected::NAME
+        })
         .map(|event| {
             let signed = signed_of(event);
             let number = event["number"].as_u64().unwrap();
@@ -3711,7 +3715,7 @@ fn a_removal_that_no_example_holds() {
     let mut examples = examples();
     for (_, example) in &mut examples {
         if let Some(events) = example["events"].as_array_mut() {
-            events.retain(|event| event["name"] != "v2.PrivateNameRemoved");
+            events.retain(|event| event["name"] != boom::events::v2::PrivateNameRemoved::NAME);
         }
     }
     assert_eq!(
@@ -3737,7 +3741,7 @@ fn a_name_that_is_not_an_examples() {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|event| event["name"] == "v2.PrivateNameAdded")
+        .find(|event| event["name"] == boom::events::v2::PrivateNameAdded::NAME)
         .unwrap();
     let number = event["number"].as_u64().unwrap();
     let signed = event["args"]["signed"]
