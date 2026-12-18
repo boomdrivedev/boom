@@ -1528,100 +1528,26 @@ impl Blob {
     }
 }
 
-/// Version 1 of the store's schema as the crate holds it: each event's
-/// file by the event's name, and the definitions they share.
-const SCHEMA_V1: &[(&str, &str)] = &[
-    (
-        "Registered",
-        include_str!("../../../schema/v1/Registered.schema.json"),
-    ),
-    (
-        "Proposed",
-        include_str!("../../../schema/v1/Proposed.schema.json"),
-    ),
-    (
-        "Accepted",
-        include_str!("../../../schema/v1/Accepted.schema.json"),
-    ),
-    (
-        "RepositorySet",
-        include_str!("../../../schema/v1/RepositorySet.schema.json"),
-    ),
-    (
-        "Rejected",
-        include_str!("../../../schema/v1/Rejected.schema.json"),
-    ),
-    (
-        "Withdrawn",
-        include_str!("../../../schema/v1/Withdrawn.schema.json"),
-    ),
-    (
-        "Noted",
-        include_str!("../../../schema/v1/Noted.schema.json"),
-    ),
-    ("Sent", include_str!("../../../schema/v1/Sent.schema.json")),
-    (
-        "Approved",
-        include_str!("../../../schema/v1/Approved.schema.json"),
-    ),
-    (
-        "Recorded",
-        include_str!("../../../schema/v1/Recorded.schema.json"),
-    ),
-    (
-        "Appended",
-        include_str!("../../../schema/v1/Appended.schema.json"),
-    ),
-];
-const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
-
-/// Version 2 of the store's schema as the crate holds it: the events of a
-/// key's add and its removal, of a private name's add and its removal,
-/// and of a member's accept and reject, and the definitions they share.
-const SCHEMA_V2: &[(&str, &str)] = &[
-    (
-        "KeyAdded",
-        include_str!("../../../schema/v2/KeyAdded.schema.json"),
-    ),
-    (
-        "KeyRemoved",
-        include_str!("../../../schema/v2/KeyRemoved.schema.json"),
-    ),
-    (
-        "PrivateNameAdded",
-        include_str!("../../../schema/v2/PrivateNameAdded.schema.json"),
-    ),
-    (
-        "PrivateNameRemoved",
-        include_str!("../../../schema/v2/PrivateNameRemoved.schema.json"),
-    ),
-    (
-        "Accepted",
-        include_str!("../../../schema/v2/Accepted.schema.json"),
-    ),
-    (
-        "Rejected",
-        include_str!("../../../schema/v2/Rejected.schema.json"),
-    ),
-];
-const SHARED_V2: &str = include_str!("../../../schema/v2/shared.schema.json");
-
-/// A version's events' files, each by its event's name.
-type Files = &'static [(&'static str, &'static str)];
-
-/// Each version of the store's schema as the crate holds it: its number,
-/// its events' files and its shared definitions.
-const VERSIONS: &[(u32, Files, &str)] = &[(1, SCHEMA_V1, SHARED_V1), (2, SCHEMA_V2, SHARED_V2)];
+/// Each version of boom's store schema as the Rust that weir writes from
+/// `schema/` holds it: its number, the text of its `shared.schema.json`
+/// and the text of each event's file, by the event's `<Name>`. The judge
+/// keeps no list of the schema's files or versions of its own, and a test
+/// holds these to the generated `VERSIONS`
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+const SCHEMAS: [weir_instance::Version<'static>; 2] =
+    [crate::events::v1::SCHEMA, crate::events::v2::SCHEMA];
 
 /// The registry of each version's shared definitions, each at
 /// `json-schema:///v<N>/shared.schema.json`.
 fn registry() -> jsonschema::Registry<'static> {
     jsonschema::Registry::new()
-        .extend(VERSIONS.iter().map(|(version, _, shared)| {
-            (
-                format!("json-schema:///v{version}/shared.schema.json"),
-                parse(shared),
-            )
+        .extend(SCHEMAS.iter().filter_map(|version| {
+            version.shared.map(|shared| {
+                (
+                    format!("json-schema:///v{}/shared.schema.json", version.number),
+                    parse(shared),
+                )
+            })
         }))
         .and_then(|registry| registry.prepare())
         .expect("the crate's schema resolves")
@@ -1638,12 +1564,13 @@ fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
         std::sync::OnceLock::new();
     VALIDATORS.get_or_init(|| {
         let registry = registry();
-        VERSIONS
+        SCHEMAS
             .iter()
-            .flat_map(|(version, events, _)| {
-                events
+            .flat_map(|version| {
+                version
+                    .files
                     .iter()
-                    .map(move |(name, text)| (*version, *name, *text))
+                    .map(move |(name, text)| (version.number, *name, *text))
             })
             .map(|(version, name, text)| {
                 let validator = jsonschema::options()
@@ -2590,6 +2517,20 @@ mod tests {
             assert!(entry.act.targets().is_empty());
             assert!(entry.act.links().is_empty());
         }
+    }
+
+    /// The judge holds each event to the files of each version that the
+    /// Rust that weir writes holds, and to no other version
+    /// (a-reader-names-each-event-by-its-stores-generated-definition).
+    #[test]
+    fn the_judges_versions_are_the_generated_versions() {
+        let numbers: Vec<u32> = SCHEMAS.iter().map(|version| version.number).collect();
+        assert_eq!(numbers, crate::events::VERSIONS);
+        let mut keys: Vec<&str> = validators().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        let mut names = crate::events::NAMES.to_vec();
+        names.sort_unstable();
+        assert_eq!(keys, names);
     }
 
     /// Each event of the Rust that weir writes is one that the judge reads
