@@ -366,12 +366,20 @@ one thing, reconcile them into one design with one owner the others call
 or cite, and say so in the design. Never fix one tool alone when the
 cause is that the tools differ.
 
-**Specs.** `openspec/specs/` changes only through an OpenSpec change: a
-proposal, a delta spec, and tasks, validated with
-`openspec validate --strict` and archived with `openspec archive`, so
-the spec reconciles. This holds for a fix or a chore too. Where the
-work changes a requirement, it carries that change in the same branch.
-Never edit a spec file directly.
+**Specs.** A change, new behavior designed as one, alters
+`openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
+and tasks, validated with `openspec validate --strict` and archived
+with `openspec archive`, so the spec reconciles. Where the change
+alters a requirement, it carries that delta in the same branch. A fix
+or a chore that changes what a spec states edits that spec's text in
+the same commit as the fix. It writes no OpenSpec change: no proposal,
+no design, no tasks and no archive
+(`every-change-comes-from-an-approved-plan`). The spec that it edits
+still passes `openspec validate --strict`
+(`the-gate-validates-specs-strictly`). The person, 2026-12-18, after a
+timber fix wrote a whole OpenSpec change for a version-rule fix: "It
+just seems ridiculous to write an OpenSpec change for what amounts to
+one tiny config version fix".
 
 ## Rules and decisions
 
