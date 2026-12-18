@@ -17,12 +17,11 @@
 
 use std::sync::LazyLock;
 
-use livestore_schema::{Column, Event as _, SqlStatement, Table};
+use livestore_schema::{Column, SqlStatement, Table};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::db::{Db, Writes};
-use crate::events::{v1, v2};
 use crate::Failure;
 
 fn text(name: &str) -> Column {
@@ -334,27 +333,4 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
         .into_iter()
         .map(|row| Value::Array(row.0))
         .collect())
-}
-
-/// Each typed event of the schema, for the tests to name.
-pub fn names() -> [&'static str; 17] {
-    [
-        v1::Registered::NAME,
-        v2::KeyAdded::NAME,
-        v2::KeyRemoved::NAME,
-        v2::PrivateNameAdded::NAME,
-        v2::PrivateNameRemoved::NAME,
-        v1::Proposed::NAME,
-        v1::Accepted::NAME,
-        v2::Accepted::NAME,
-        v1::RepositorySet::NAME,
-        v1::Rejected::NAME,
-        v2::Rejected::NAME,
-        v1::Withdrawn::NAME,
-        v1::Noted::NAME,
-        v1::Sent::NAME,
-        v1::Approved::NAME,
-        v1::Recorded::NAME,
-        v1::Appended::NAME,
-    ]
 }

@@ -643,7 +643,7 @@ describe("the WebAssembly judge", () => {
     const [act] = example.acts;
     const note = examples
       .find((one) => one.name === "narratives")
-      .events.find((event) => event.name === "v1.Noted").args.signed;
+      .events.find((event) => JSON.parse(event.args.signed).act === "noted").args.signed;
     const cases = {
       "text that is not an entry": "an act",
       "a note's signed part": note,

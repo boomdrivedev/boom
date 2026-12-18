@@ -10,9 +10,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 
 use crate::claim::Proposal;
+use crate::events::{v1, v2};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -1365,21 +1367,21 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 /// [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
     match act {
-        "registered" => "v1.Registered",
-        "key_added" => "v2.KeyAdded",
-        "key_removed" => "v2.KeyRemoved",
-        "private_name_added" => "v2.PrivateNameAdded",
-        "private_name_removed" => "v2.PrivateNameRemoved",
-        "proposed" => "v1.Proposed",
-        "accepted" => "v1.Accepted",
-        "repository" => "v1.RepositorySet",
-        "rejected" => "v1.Rejected",
-        "withdrawn" => "v1.Withdrawn",
-        "noted" => "v1.Noted",
-        "sent" => "v1.Sent",
-        "approved" => "v1.Approved",
-        "recorded" => "v1.Recorded",
-        _ => "v1.Appended",
+        "registered" => v1::Registered::NAME,
+        "key_added" => v2::KeyAdded::NAME,
+        "key_removed" => v2::KeyRemoved::NAME,
+        "private_name_added" => v2::PrivateNameAdded::NAME,
+        "private_name_removed" => v2::PrivateNameRemoved::NAME,
+        "proposed" => v1::Proposed::NAME,
+        "accepted" => v1::Accepted::NAME,
+        "repository" => v1::RepositorySet::NAME,
+        "rejected" => v1::Rejected::NAME,
+        "withdrawn" => v1::Withdrawn::NAME,
+        "noted" => v1::Noted::NAME,
+        "sent" => v1::Sent::NAME,
+        "approved" => v1::Approved::NAME,
+        "recorded" => v1::Recorded::NAME,
+        _ => v1::Appended::NAME,
     }
 }
 
@@ -1392,44 +1394,119 @@ pub fn event_name(act: &str) -> &'static str {
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
 pub fn events_of(act: &str) -> &'static [&'static str] {
     match act {
-        "accepted" => &["v1.Accepted", "v2.Accepted"],
-        "rejected" => &["v1.Rejected", "v2.Rejected"],
-        "registered" => &["v1.Registered"],
-        "key_added" => &["v2.KeyAdded"],
-        "key_removed" => &["v2.KeyRemoved"],
-        "private_name_added" => &["v2.PrivateNameAdded"],
-        "private_name_removed" => &["v2.PrivateNameRemoved"],
-        "proposed" => &["v1.Proposed"],
-        "repository" => &["v1.RepositorySet"],
-        "withdrawn" => &["v1.Withdrawn"],
-        "noted" => &["v1.Noted"],
-        "sent" => &["v1.Sent"],
-        "approved" => &["v1.Approved"],
-        "recorded" => &["v1.Recorded"],
-        _ => &["v1.Appended"],
+        "accepted" => &[v1::Accepted::NAME, v2::Accepted::NAME],
+        "rejected" => &[v1::Rejected::NAME, v2::Rejected::NAME],
+        "registered" => &[v1::Registered::NAME],
+        "key_added" => &[v2::KeyAdded::NAME],
+        "key_removed" => &[v2::KeyRemoved::NAME],
+        "private_name_added" => &[v2::PrivateNameAdded::NAME],
+        "private_name_removed" => &[v2::PrivateNameRemoved::NAME],
+        "proposed" => &[v1::Proposed::NAME],
+        "repository" => &[v1::RepositorySet::NAME],
+        "withdrawn" => &[v1::Withdrawn::NAME],
+        "noted" => &[v1::Noted::NAME],
+        "sent" => &[v1::Sent::NAME],
+        "approved" => &[v1::Approved::NAME],
+        "recorded" => &[v1::Recorded::NAME],
+        _ => &[v1::Appended::NAME],
     }
 }
 
-/// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 17] = [
-    "v1.Registered",
-    "v2.KeyAdded",
-    "v2.KeyRemoved",
-    "v2.PrivateNameAdded",
-    "v2.PrivateNameRemoved",
-    "v1.Proposed",
-    "v1.Accepted",
-    "v2.Accepted",
-    "v1.RepositorySet",
-    "v1.Rejected",
-    "v2.Rejected",
-    "v1.Withdrawn",
-    "v1.Noted",
-    "v1.Sent",
-    "v1.Approved",
-    "v1.Recorded",
-    "v1.Appended",
+/// LiveStore's input of an event of the generated type `E`, from its
+/// arguments `args`: refused, saying why, where they do not hold to `E`.
+fn typed<E: livestore_schema::Event>(
+    args: serde_json::Value,
+) -> Result<livestore_schema::EventInput, String> {
+    serde_json::from_value::<E>(args)
+        .map(Into::into)
+        .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
+}
+
+/// Holds the arguments `args` of an event to the generated type `E`:
+/// refused, saying why, where they do not hold to it.
+fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
+    serde_json::from_value::<E>(args.clone())
+        .map(|_| ())
+        .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
+}
+
+/// How the judge reads an event of boom's store, from the event's type
+/// that weir writes from the schema: its name, LiveStore's input of it
+/// and its arguments held to its type
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+#[derive(Clone, Copy)]
+struct Reading {
+    /// The event's name, `v<N>.<Name>`, as the generated type gives it.
+    name: &'static str,
+    /// LiveStore's input of the event, from its arguments.
+    input: fn(serde_json::Value) -> Result<livestore_schema::EventInput, String>,
+    /// The event's arguments held to its generated type.
+    read: fn(&serde_json::Value) -> Result<(), String>,
+}
+
+/// The reading of the event of the generated type `E`.
+const fn reading<E: livestore_schema::Event>() -> Reading {
+    Reading {
+        name: E::NAME,
+        input: typed::<E>,
+        read: held::<E>,
+    }
+}
+
+/// Each event that the judge reads, in the order of the acts.
+const READINGS: [Reading; 17] = [
+    reading::<v1::Registered>(),
+    reading::<v2::KeyAdded>(),
+    reading::<v2::KeyRemoved>(),
+    reading::<v2::PrivateNameAdded>(),
+    reading::<v2::PrivateNameRemoved>(),
+    reading::<v1::Proposed>(),
+    reading::<v1::Accepted>(),
+    reading::<v2::Accepted>(),
+    reading::<v1::RepositorySet>(),
+    reading::<v1::Rejected>(),
+    reading::<v2::Rejected>(),
+    reading::<v1::Withdrawn>(),
+    reading::<v1::Noted>(),
+    reading::<v1::Sent>(),
+    reading::<v1::Approved>(),
+    reading::<v1::Recorded>(),
+    reading::<v1::Appended>(),
 ];
+
+/// The reading of the event `name`: refused, saying so, where the judge
+/// does not read it.
+fn reading_of(name: &str) -> Result<Reading, String> {
+    READINGS
+        .iter()
+        .find(|reading| reading.name == name)
+        .copied()
+        .ok_or_else(|| format!("boom's judge does not read its event {name}"))
+}
+
+/// The name of each event of boom's store that the judge reads, in the
+/// order of the acts.
+pub const EVENT_NAMES: [&str; 17] = {
+    let mut names = [""; 17];
+    let mut at = 0;
+    while at < READINGS.len() {
+        names[at] = READINGS[at].name;
+        at += 1;
+    }
+    names
+};
+
+/// Each event of the Rust that weir writes from boom's store schema that
+/// carries nothing for the judge, by its generated name: none, since the
+/// judge reads every event of versions 1 and 2. Each event of boom's
+/// store schema is in this list or in [`EVENT_NAMES`], and a test holds
+/// the two, together, to the schema's names, each once, so an event that
+/// a new version adds is never passed over unread
+/// (a-reader-names-each-event-by-its-stores-generated-definition,
+/// a-gate-check-fails-what-it-cannot-read). The judge has no reading of
+/// an event of this list, so an entry of one counts for nothing, saying
+/// that boom's judge does not read its event.
+pub const CARRIES_NOTHING: [&str; 0] = [];
 
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
@@ -1451,100 +1528,26 @@ impl Blob {
     }
 }
 
-/// Version 1 of the store's schema as the crate holds it: each event's
-/// file by the event's name, and the definitions they share.
-const SCHEMA_V1: &[(&str, &str)] = &[
-    (
-        "Registered",
-        include_str!("../../../schema/v1/Registered.schema.json"),
-    ),
-    (
-        "Proposed",
-        include_str!("../../../schema/v1/Proposed.schema.json"),
-    ),
-    (
-        "Accepted",
-        include_str!("../../../schema/v1/Accepted.schema.json"),
-    ),
-    (
-        "RepositorySet",
-        include_str!("../../../schema/v1/RepositorySet.schema.json"),
-    ),
-    (
-        "Rejected",
-        include_str!("../../../schema/v1/Rejected.schema.json"),
-    ),
-    (
-        "Withdrawn",
-        include_str!("../../../schema/v1/Withdrawn.schema.json"),
-    ),
-    (
-        "Noted",
-        include_str!("../../../schema/v1/Noted.schema.json"),
-    ),
-    ("Sent", include_str!("../../../schema/v1/Sent.schema.json")),
-    (
-        "Approved",
-        include_str!("../../../schema/v1/Approved.schema.json"),
-    ),
-    (
-        "Recorded",
-        include_str!("../../../schema/v1/Recorded.schema.json"),
-    ),
-    (
-        "Appended",
-        include_str!("../../../schema/v1/Appended.schema.json"),
-    ),
-];
-const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
-
-/// Version 2 of the store's schema as the crate holds it: the events of a
-/// key's add and its removal, of a private name's add and its removal,
-/// and of a member's accept and reject, and the definitions they share.
-const SCHEMA_V2: &[(&str, &str)] = &[
-    (
-        "KeyAdded",
-        include_str!("../../../schema/v2/KeyAdded.schema.json"),
-    ),
-    (
-        "KeyRemoved",
-        include_str!("../../../schema/v2/KeyRemoved.schema.json"),
-    ),
-    (
-        "PrivateNameAdded",
-        include_str!("../../../schema/v2/PrivateNameAdded.schema.json"),
-    ),
-    (
-        "PrivateNameRemoved",
-        include_str!("../../../schema/v2/PrivateNameRemoved.schema.json"),
-    ),
-    (
-        "Accepted",
-        include_str!("../../../schema/v2/Accepted.schema.json"),
-    ),
-    (
-        "Rejected",
-        include_str!("../../../schema/v2/Rejected.schema.json"),
-    ),
-];
-const SHARED_V2: &str = include_str!("../../../schema/v2/shared.schema.json");
-
-/// A version's events' files, each by its event's name.
-type Files = &'static [(&'static str, &'static str)];
-
-/// Each version of the store's schema as the crate holds it: its number,
-/// its events' files and its shared definitions.
-const VERSIONS: &[(u32, Files, &str)] = &[(1, SCHEMA_V1, SHARED_V1), (2, SCHEMA_V2, SHARED_V2)];
+/// Each version of boom's store schema as the Rust that weir writes from
+/// `schema/` holds it: its number, the text of its `shared.schema.json`
+/// and the text of each event's file, by the event's `<Name>`. The judge
+/// keeps no list of the schema's files or versions of its own, and a test
+/// holds these to the generated `VERSIONS`
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+const SCHEMAS: [weir_instance::Version<'static>; 2] =
+    [crate::events::v1::SCHEMA, crate::events::v2::SCHEMA];
 
 /// The registry of each version's shared definitions, each at
 /// `json-schema:///v<N>/shared.schema.json`.
 fn registry() -> jsonschema::Registry<'static> {
     jsonschema::Registry::new()
-        .extend(VERSIONS.iter().map(|(version, _, shared)| {
-            (
-                format!("json-schema:///v{version}/shared.schema.json"),
-                parse(shared),
-            )
+        .extend(SCHEMAS.iter().filter_map(|version| {
+            version.shared.map(|shared| {
+                (
+                    format!("json-schema:///v{}/shared.schema.json", version.number),
+                    parse(shared),
+                )
+            })
         }))
         .and_then(|registry| registry.prepare())
         .expect("the crate's schema resolves")
@@ -1561,12 +1564,13 @@ fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
         std::sync::OnceLock::new();
     VALIDATORS.get_or_init(|| {
         let registry = registry();
-        VERSIONS
+        SCHEMAS
             .iter()
-            .flat_map(|(version, events, _)| {
-                events
+            .flat_map(|version| {
+                version
+                    .files
                     .iter()
-                    .map(move |(name, text)| (*version, *name, *text))
+                    .map(move |(name, text)| (version.number, *name, *text))
             })
             .map(|(version, name, text)| {
                 let validator = jsonschema::options()
@@ -1624,28 +1628,29 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
 }
 
 /// The definition in its version's `shared.schema.json` of the signed
-/// part of the event `name`'s entry, named for the event:
-/// `proposed_entry` for `v1.Proposed`, `key_added_entry` for
-/// `v2.KeyAdded`.
+/// part of the event `name`'s entry, named for the event: the `<Name>` of
+/// `v<N>.<Name>` in snake case, with `_entry`, `proposed_entry` for
+/// `v1.Proposed`, `key_added_entry` for `v2.KeyAdded`. None for an event
+/// that the judge does not read.
 pub fn definition_of(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "v1.Registered" => "registered_entry",
-        "v2.KeyAdded" => "key_added_entry",
-        "v2.KeyRemoved" => "key_removed_entry",
-        "v2.PrivateNameAdded" => "private_name_added_entry",
-        "v2.PrivateNameRemoved" => "private_name_removed_entry",
-        "v1.Proposed" => "proposed_entry",
-        "v1.Accepted" | "v2.Accepted" => "accepted_entry",
-        "v1.RepositorySet" => "repository_set_entry",
-        "v1.Rejected" | "v2.Rejected" => "rejected_entry",
-        "v1.Withdrawn" => "withdrawn_entry",
-        "v1.Noted" => "noted_entry",
-        "v1.Sent" => "sent_entry",
-        "v1.Approved" => "approved_entry",
-        "v1.Recorded" => "recorded_entry",
-        "v1.Appended" => "appended_entry",
-        _ => return None,
-    })
+    static DEFINITIONS: std::sync::LazyLock<BTreeMap<&'static str, String>> =
+        std::sync::LazyLock::new(|| {
+            EVENT_NAMES
+                .iter()
+                .map(|event| {
+                    let named = event.split_once('.').map_or(*event, |(_, named)| named);
+                    let mut snake = String::new();
+                    for (at, letter) in named.chars().enumerate() {
+                        if letter.is_ascii_uppercase() && at > 0 {
+                            snake.push('_');
+                        }
+                        snake.push(letter.to_ascii_lowercase());
+                    }
+                    (*event, format!("{snake}_entry"))
+                })
+                .collect()
+        });
+    DEFINITIONS.get(name).map(String::as_str)
 }
 
 /// A validator for the entry of each event, by the event's name, built
@@ -1838,38 +1843,9 @@ impl Event {
     /// writes from the schema: refused, saying why, where it does not
     /// hold to its schema.
     pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
-        use crate::events::{v1, v2};
         let args = self.args();
         held_to_schema(&self.name, &args)?;
-        fn typed<E: livestore_schema::Event>(
-            args: serde_json::Value,
-        ) -> Result<livestore_schema::EventInput, String> {
-            serde_json::from_value::<E>(args)
-                .map(Into::into)
-                .map_err(|error| {
-                    format!("its event {} does not hold to its schema: {error}", E::NAME)
-                })
-        }
-        match self.name.as_str() {
-            "v1.Registered" => typed::<v1::Registered>(args),
-            "v2.KeyAdded" => typed::<v2::KeyAdded>(args),
-            "v2.KeyRemoved" => typed::<v2::KeyRemoved>(args),
-            "v2.PrivateNameAdded" => typed::<v2::PrivateNameAdded>(args),
-            "v2.PrivateNameRemoved" => typed::<v2::PrivateNameRemoved>(args),
-            "v1.Proposed" => typed::<v1::Proposed>(args),
-            "v1.Accepted" => typed::<v1::Accepted>(args),
-            "v2.Accepted" => typed::<v2::Accepted>(args),
-            "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
-            "v1.Rejected" => typed::<v1::Rejected>(args),
-            "v2.Rejected" => typed::<v2::Rejected>(args),
-            "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
-            "v1.Noted" => typed::<v1::Noted>(args),
-            "v1.Sent" => typed::<v1::Sent>(args),
-            "v1.Approved" => typed::<v1::Approved>(args),
-            "v1.Recorded" => typed::<v1::Recorded>(args),
-            "v1.Appended" => typed::<v1::Appended>(args),
-            other => Err(format!("its event {other} is none of boom's schema")),
-        }
+        (reading_of(&self.name)?.input)(args)
     }
 
     /// Reads the event `name` back from its arguments `args`, held to its
@@ -1877,35 +1853,8 @@ impl Event {
     /// why, where the event is not one of the schema's, or does not hold
     /// to it.
     pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        use crate::events::{v1, v2};
-        fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
-            serde_json::from_value::<E>(args.clone())
-                .map(|_| ())
-                .map_err(|error| {
-                    format!("its event {} does not hold to its schema: {error}", E::NAME)
-                })
-        }
         held_to_schema(name, args)?;
-        match name {
-            "v1.Registered" => held::<v1::Registered>(args),
-            "v2.KeyAdded" => held::<v2::KeyAdded>(args),
-            "v2.KeyRemoved" => held::<v2::KeyRemoved>(args),
-            "v2.PrivateNameAdded" => held::<v2::PrivateNameAdded>(args),
-            "v2.PrivateNameRemoved" => held::<v2::PrivateNameRemoved>(args),
-            "v1.Proposed" => held::<v1::Proposed>(args),
-            "v1.Accepted" => held::<v1::Accepted>(args),
-            "v2.Accepted" => held::<v2::Accepted>(args),
-            "v1.RepositorySet" => held::<v1::RepositorySet>(args),
-            "v1.Rejected" => held::<v1::Rejected>(args),
-            "v2.Rejected" => held::<v2::Rejected>(args),
-            "v1.Withdrawn" => held::<v1::Withdrawn>(args),
-            "v1.Noted" => held::<v1::Noted>(args),
-            "v1.Sent" => held::<v1::Sent>(args),
-            "v1.Approved" => held::<v1::Approved>(args),
-            "v1.Recorded" => held::<v1::Recorded>(args),
-            "v1.Appended" => held::<v1::Appended>(args),
-            other => Err(format!("its event {other} is none of boom's schema")),
-        }?;
+        (reading_of(name)?.read)(args)?;
         let field = |name: &str| args.get(name).cloned().unwrap_or_default();
         let signed = field("signed").as_str().unwrap_or_default().to_owned();
         let signature = field("signature").as_str().map(str::to_owned);
@@ -2568,6 +2517,37 @@ mod tests {
             assert!(entry.act.targets().is_empty());
             assert!(entry.act.links().is_empty());
         }
+    }
+
+    /// The judge holds each event to the files of each version that the
+    /// Rust that weir writes holds, and to no other version
+    /// (a-reader-names-each-event-by-its-stores-generated-definition).
+    #[test]
+    fn the_judges_versions_are_the_generated_versions() {
+        let numbers: Vec<u32> = SCHEMAS.iter().map(|version| version.number).collect();
+        assert_eq!(numbers, crate::events::VERSIONS);
+        let mut keys: Vec<&str> = validators().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        let mut names = crate::events::NAMES.to_vec();
+        names.sort_unstable();
+        assert_eq!(keys, names);
+    }
+
+    /// Each event of the Rust that weir writes is one that the judge reads
+    /// or one that carries nothing for it, each once
+    /// (a-reader-names-each-event-by-its-stores-generated-definition,
+    /// a-gate-check-fails-what-it-cannot-read).
+    #[test]
+    fn each_event_of_booms_store_is_read_or_carries_nothing() {
+        let mut classed: Vec<&str> = EVENT_NAMES
+            .iter()
+            .chain(CARRIES_NOTHING.iter())
+            .copied()
+            .collect();
+        classed.sort_unstable();
+        let mut names = crate::events::NAMES.to_vec();
+        names.sort_unstable();
+        assert_eq!(classed, names);
     }
 
     /// Each act's events: boom writes an accept and a reject as version

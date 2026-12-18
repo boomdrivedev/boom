@@ -12,9 +12,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-pub use boom_judge::ledger::{
-    materialize, names, rows_of, state_hash, table_names, Logged, TABLES,
-};
+pub use boom_judge::ledger::{materialize, rows_of, state_hash, table_names, Logged, TABLES};
 use livestore_schema::{EventDef, MaterializeContext, MaterializeError, Schema, SqlStatement};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -102,26 +100,28 @@ raw_event!(Appended, v1::Appended);
 
 /// The event `name` with the arguments `args` as they are, for another
 /// program's commit of an event that boom would not write, as a test
-/// commits one; none for a name that is not one of boom's events.
+/// commits one, found by the name that weir's Rust gives its event
+/// (a-reader-names-each-event-by-its-stores-generated-definition); none
+/// for a name that is not one of boom's events.
 pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
     Some(match name {
-        "v1.Registered" => Registered(args).into(),
-        "v2.KeyAdded" => KeyAdded(args).into(),
-        "v2.KeyRemoved" => KeyRemoved(args).into(),
-        "v2.PrivateNameAdded" => PrivateNameAdded(args).into(),
-        "v2.PrivateNameRemoved" => PrivateNameRemoved(args).into(),
-        "v1.Proposed" => Proposed(args).into(),
-        "v1.Accepted" => Accepted(args).into(),
-        "v2.Accepted" => V2Accepted(args).into(),
-        "v1.RepositorySet" => RepositorySet(args).into(),
-        "v1.Rejected" => Rejected(args).into(),
-        "v2.Rejected" => V2Rejected(args).into(),
-        "v1.Withdrawn" => Withdrawn(args).into(),
-        "v1.Noted" => Noted(args).into(),
-        "v1.Sent" => Sent(args).into(),
-        "v1.Approved" => Approved(args).into(),
-        "v1.Recorded" => Recorded(args).into(),
-        "v1.Appended" => Appended(args).into(),
+        <Registered as livestore_schema::Event>::NAME => Registered(args).into(),
+        <KeyAdded as livestore_schema::Event>::NAME => KeyAdded(args).into(),
+        <KeyRemoved as livestore_schema::Event>::NAME => KeyRemoved(args).into(),
+        <PrivateNameAdded as livestore_schema::Event>::NAME => PrivateNameAdded(args).into(),
+        <PrivateNameRemoved as livestore_schema::Event>::NAME => PrivateNameRemoved(args).into(),
+        <Proposed as livestore_schema::Event>::NAME => Proposed(args).into(),
+        <Accepted as livestore_schema::Event>::NAME => Accepted(args).into(),
+        <V2Accepted as livestore_schema::Event>::NAME => V2Accepted(args).into(),
+        <RepositorySet as livestore_schema::Event>::NAME => RepositorySet(args).into(),
+        <Rejected as livestore_schema::Event>::NAME => Rejected(args).into(),
+        <V2Rejected as livestore_schema::Event>::NAME => V2Rejected(args).into(),
+        <Withdrawn as livestore_schema::Event>::NAME => Withdrawn(args).into(),
+        <Noted as livestore_schema::Event>::NAME => Noted(args).into(),
+        <Sent as livestore_schema::Event>::NAME => Sent(args).into(),
+        <Approved as livestore_schema::Event>::NAME => Approved(args).into(),
+        <Recorded as livestore_schema::Event>::NAME => Recorded(args).into(),
+        <Appended as livestore_schema::Event>::NAME => Appended(args).into(),
         _ => return None,
     })
 }
