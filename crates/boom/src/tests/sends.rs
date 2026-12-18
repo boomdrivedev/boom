@@ -113,9 +113,20 @@ impl Machine {
         host
     }
 
+    /// Writes the host's own `host.toml` beside the machine's accounts
+    /// folder, naming `drives` and `cloud`'s origin.
+    pub(super) fn host_own(&self, cloud: &Cloud, drives: &[&str]) {
+        cloud::host_own_at(self.dir.path(), &cloud.origin, drives);
+    }
+
+    /// The files kept beside the store of `drive`.
+    pub(super) fn files(&self, drive: &str) -> boom::files::Files {
+        boom::files::Files::at(&boom::store::Location::new(&self.folder(), drive).store())
+    }
+
     /// Keeps `files` beside the store of `drive`.
     pub(super) fn keep(&self, drive: &str, files: &[Vec<u8>]) {
-        boom::files::Files::at(&boom::store::Location::new(&self.folder(), drive).store())
+        self.files(drive)
             .keep(files.iter().map(Vec::as_slice))
             .unwrap();
     }
@@ -346,6 +357,61 @@ mod at_a_commit {
         assert_eq!(cloud.token_asks(), 0);
         assert!(cloud.upload_asks().is_empty());
         assert!(cloud.puts().is_empty());
+    }
+
+    /// A commit of a file for the drive `d-2` on `machine`, through its
+    /// `boom host`, makes no call to `cloud`, and `d-2`'s own
+    /// `files.sqlite` keeps the file.
+    fn committed_on_the_machine_alone(machine: &Machine, cloud: &Cloud) {
+        let listed = file(1);
+        machine.keep("d-2", std::slice::from_ref(&listed));
+        runtime().block_on(async {
+            let mut host = machine.host(BRIEF);
+            let committed = host
+                .commit(
+                    "d-2",
+                    0,
+                    vec![listing("a-claim", std::slice::from_ref(&listed))],
+                )
+                .await
+                .unwrap();
+            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(last(&mut host, "d-2").await, 1);
+            host.shut().await;
+            machine.end().await;
+        });
+        assert_eq!(cloud.token_asks(), 0);
+        assert!(cloud.upload_asks().is_empty());
+        assert!(cloud.puts().is_empty());
+        assert_eq!(
+            machine
+                .files("d-2")
+                .bytes(&boom::sha256_hex(&listed))
+                .unwrap(),
+            Some(listed)
+        );
+    }
+
+    /// A commit to a drive that no account holds, on a host whose
+    /// account's `host.toml` names another drive at a cloud that answers,
+    /// makes no call to the cloud, and the drive's own `files.sqlite`
+    /// keeps the file.
+    #[test]
+    fn a_commit_to_a_drive_that_no_account_holds() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        committed_on_the_machine_alone(&machine, &cloud);
+    }
+
+    /// A commit to a drive that the host's own `host.toml` names, with
+    /// the origin of a cloud that answers, and that no account's
+    /// `host.toml` names, makes no call to the cloud.
+    #[test]
+    fn a_commit_to_a_drive_of_the_hosts_own_host_toml() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        machine.host_own(&cloud, &["d-2"]);
+        committed_on_the_machine_alone(&machine, &cloud);
     }
 }
 

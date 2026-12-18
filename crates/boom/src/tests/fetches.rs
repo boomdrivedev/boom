@@ -112,7 +112,8 @@ async fn committed_through_the_socket(
 
 /// boom host fetches each file that the store lists and the machine lacks,
 /// asks for no file that the machine keeps or has fetched, asks for 64
-/// files at a time, and fetches nothing for a drive with no cloud.
+/// files at a time, and fetches nothing for a drive with no cloud, a
+/// drive that no account holds among them.
 mod lacking {
     use super::*;
 
@@ -276,6 +277,35 @@ mod lacking {
             machine.end().await;
         });
         assert!(!kept(&machine, "local", &listed));
+        assert_eq!(cloud.token_asks(), 0);
+        assert!(cloud.download_asks().is_empty());
+        assert!(cloud.gets().is_empty());
+    }
+
+    /// Where boom host holds the store of the drive `d-2`, which no
+    /// account holds, on a host whose account's `host.toml` names `d-1` at
+    /// a cloud that holds a file that `d-2`'s table `files` lists and its
+    /// `files.sqlite` does not keep, it makes no call to the cloud, and
+    /// keeps nothing under the file's fingerprint.
+    #[test]
+    fn a_drive_that_no_account_holds_fetches_nothing() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        let fingerprint = boom::sha256_hex(&listed);
+        cloud.object(&fingerprint, &listed);
+        runtime().block_on(async {
+            pulled(&machine, "d-2", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(BRIEF);
+            host.store("d-2").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            // Three times the wait between fetches, at a look each second.
+            tokio::time::sleep(BRIEF.between * 3).await;
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+        assert_eq!(files_of(&machine, "d-2").bytes(&fingerprint).unwrap(), None);
         assert_eq!(cloud.token_asks(), 0);
         assert!(cloud.download_asks().is_empty());
         assert!(cloud.gets().is_empty());

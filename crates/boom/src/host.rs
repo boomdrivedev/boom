@@ -2,14 +2,19 @@
 //! (boom-host-leads-booms-store-and-a-command-opens-it-alone-where-none-answers):
 //! the one process of a host that leads boom's store for each drive that
 //! a command asks of it, each opened through `weir-resident`, and synced
-//! with the drive's object while a `host.toml` of the host names the
-//! drive. For such a drive it sends each file that a commit's events
-//! list to the cloud before it commits them, and the files of each event
-//! that waits to push, until the cloud holds them
+//! with the drive's object while an account's `host.toml` names the
+//! drive (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! For such a drive it sends each file that a commit's events list to
+//! the cloud before it commits them, and the files of each event that
+//! waits to push, until the cloud holds them
 //! (boom-host-sends-an-entrys-files-before-it-commits-and-again-while-its-event-waits),
 //! and fetches each file that the store lists and the machine lacks,
 //! keeping it once its bytes match its size and fingerprint
 //! (boom-host-fetches-each-file-that-a-drive-lacks-and-keeps-it-once-its-bytes-match).
+//! A drive that no account holds, whatever its id, syncs with nothing:
+//! boom host sends none of its files and fetches none, and they stay in
+//! the drive's own `files.sqlite`
+//! (a-host-with-no-account-keeps-each-of-its-drives-on-the-host).
 //!
 //! It listens on `host.sock` in the folder of boom's stores, and speaks
 //! JSON lines: a `hello` with boom's version first, then `read`, SQL that
@@ -229,7 +234,10 @@ impl KeyStore for HostCredentials {
 /// Where the host's attachments lie, as sluice finds them: flume's
 /// accounts folder, each account's `host.toml` in a folder of its own
 /// (a-hosts-attachment-lies-in-flumes-configuration-folder), with the
-/// store of the host's key and the calls' labels.
+/// store of the host's key and the calls' labels. Only an account's
+/// `host.toml` attaches a drive: the host's own `host.toml`, beside the
+/// accounts folder, lists the drives that no account holds, and attaches
+/// none (a-host-with-no-account-keeps-each-of-its-drives-on-the-host).
 #[derive(Clone)]
 pub struct Accounts {
     /// The accounts folder.
@@ -251,11 +259,14 @@ impl Accounts {
         }
     }
 
-    /// The `host.toml` that names `drive`: the first of the accounts, in
-    /// the order of their folders, that reads and names it; none for the
-    /// drive `local`, or where none names it.
+    /// The account's `host.toml` that names `drive`: the first of the
+    /// accounts, in the order of their folders, that reads and names it
+    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive);
+    /// none for a drive that no account holds, and none for a drive
+    /// whose stores weir says never sync. It reads only the `host.toml`
+    /// of each folder under the accounts folder, never the host's own.
     pub fn naming(&self, drive: &str) -> Option<PathBuf> {
-        if drive == crate::store::LOCAL {
+        if weir_resident::store::DriveId::new(drive).is_ok_and(|drive| drive.is_local()) {
             return None;
         }
         let mut folders: Vec<PathBuf> = std::fs::read_dir(&self.folder)
@@ -273,7 +284,8 @@ impl Accounts {
             })
     }
 
-    /// What attaches `drive`'s store, where a `host.toml` names it.
+    /// What attaches `drive`'s store, where an account's `host.toml`
+    /// names it.
     fn attached(&self, drive: &str) -> Option<Attached> {
         let host_toml = self.naming(drive)?;
         let tokens = AttachedTokens::new(&host_toml, self.keys.clone(), self.labels.clone());
@@ -378,8 +390,8 @@ impl Host {
     }
 
     /// The store of `drive`, opened at its first ask and held while the
-    /// host runs: with the backend of the `host.toml` that names the
-    /// drive, and none otherwise.
+    /// host runs: with the backend of the account's `host.toml` that
+    /// names the drive, and none for a drive that no account holds.
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
             let mut opening = Opening::new(

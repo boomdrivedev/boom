@@ -68,6 +68,18 @@ let
       ]
       ++ modules;
     };
+
+  # Whether `line` names `word`, standing on its own.
+  names =
+    word: line:
+    builtins.match ".*(^|[^A-Za-z0-9_-])${inputs.nixpkgs.lib.escapeRegex word}([^A-Za-z0-9_-]|$).*" line
+    != null;
+  named =
+    words: found: what:
+    if builtins.any (line: builtins.all (word: names word line) words) found then
+      [ ]
+    else
+      [ "no finding names ${builtins.concatStringsSep " and " words} ${what}" ];
 in
 {
   inherit
@@ -107,6 +119,11 @@ in
 
   # A failure where `holds` is false, as a list of what fails.
   expect = holds: what: if holds then [ ] else [ what ];
+
+  # A failure, where no line of `found` names each word of `words`, each
+  # standing on its own: a word's letters, digits, `_` and `-` never run
+  # on into it. A case that plants a break holds its findings to it so.
+  inherit named;
 
   # A nix-darwin system of aarch64-darwin with the flake's module and Boom
   # on, and the module `given`.

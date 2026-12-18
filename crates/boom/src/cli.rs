@@ -407,6 +407,35 @@ enum Command {
         /// person the store registers.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
+        /// How many seconds the page waits for a key's touch before it
+        /// lets the signature go: 120, unless a test gives fewer.
+        #[arg(
+            long,
+            hide = true,
+            value_name = "SECONDS",
+            default_value_t = crate::sign::TOUCH_FOR.as_secs(),
+            value_parser = clap::value_parser!(u64).range(1..)
+        )]
+        touch_for: u64,
+    },
+    /// Sign the bytes on standard input with a person's key through their
+    /// ssh-keygen, and print one JSON object: the signature, or why the
+    /// key did not sign. boom page runs it as a process of its own, which
+    /// it ends with each program that it started once it lets the
+    /// signature go.
+    #[command(hide = true)]
+    Sign {
+        /// The private key file; its public half is beside it, `<key>.pub`.
+        key: PathBuf,
+        /// The program that gives the key's passphrase.
+        #[arg(long, value_name = "PROGRAM")]
+        askpass: Option<PathBuf>,
+        /// The ssh-keygen that signs.
+        #[arg(long, value_name = "PROGRAM", default_value = "ssh-keygen")]
+        program: PathBuf,
+        /// The namespace of the signature.
+        #[arg(long, default_value = crate::sign::NAMESPACE)]
+        namespace: String,
     },
     /// Accept one or more versions, as a person, in one entry that their
     /// security key signs one time: every version, or none. A narrative
@@ -598,8 +627,10 @@ enum Command {
     },
     /// Show the log's entries in order, each with whether it counts.
     Log,
-    /// Check the log's whole chain, replay the whole log, and build the
-    /// views again from it, naming each view that differed.
+    /// Check each entry of the log against its leaf in the store's hash
+    /// tree, and the tree's head that each signed act names, replay the
+    /// whole log, and build the views again from it, naming each view
+    /// that differed.
     Verify,
     /// Give every claim that stands for a repository, as the person
     /// accepted it: words an agent's harness can put in its context as
@@ -1146,6 +1177,32 @@ where
             Err(failure) => failed(false, failure),
         };
     }
+    if let Command::Sign {
+        key,
+        askpass,
+        program,
+        namespace,
+    } = &cli.command
+    {
+        let mut act = Vec::new();
+        if let Err(error) = input.read_to_end(&mut act) {
+            return failed(
+                false,
+                Failure::not_run(format!("boom sign could not read the act: {error}")),
+            );
+        }
+        let key = crate::sign::Key {
+            path: key.clone(),
+            askpass: askpass.clone(),
+        };
+        let answer = crate::sign::sign_apart(program.clone(), &key, namespace, &act);
+        return Outcome {
+            bytes: None,
+            code: 0,
+            stdout: serde_json::to_string(&answer).unwrap_or_default(),
+            stderr: String::new(),
+        };
+    }
     if let Command::Page {
         target,
         view,
@@ -1153,6 +1210,7 @@ where
         no_open,
         idle,
         person,
+        touch_for,
     } = &cli.command
     {
         if cli.json {
@@ -1169,6 +1227,7 @@ where
             open: !*no_open,
             idle: *idle,
             person: person.clone(),
+            touch_for: std::time::Duration::from_secs(*touch_for),
         };
         return match path.and_then(|path| crate::page::serve(&path, &options, env)) {
             Ok(()) => Outcome {
@@ -1863,6 +1922,7 @@ fn execute(
         }
         Command::Sends { after } => sends(&path?, after),
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
+        Command::Sign { .. } => unreachable!("boom sign answers before a command answers"),
         Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
         Command::Host => unreachable!("boom host serves before a command answers"),
         Command::Accept {

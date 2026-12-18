@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers what Boom holds, each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
@@ -10,16 +10,64 @@ what the system is and does, and why. A person reads it, and accepts it
 or rejects it with a key. Write each claim so that the person can accept
 it as it is.
 
+## What Boom holds
+
+Boom holds mostly invariants
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+An invariant is a rule that makes each repository's OpenSpec designs come
+out as the person wants. An agent that designs a change reads the
+invariants, and its design keeps them. An invariant stays true after the
+change that found it is archived.
+
+Boom holds a decision only in two cases:
+
+- The decision binds the whole system or a context. A context can span
+  repositories.
+- The person wants the decision outside OpenSpec.
+
+What one change builds and decides goes into that change's OpenSpec
+design. It never goes into a decision record of its own. A claim that
+repeats a requirement of a spec belongs to OpenSpec, even when it reads
+as a rule.
+
+One question tests each claim: would an agent that does a different
+change in this scope make a mistake without it? When the answer is no,
+the finding is not a claim.
+
+The best claim records the lesson of a mistake. Its body names the
+mistake that the claim prevents.
+
+A term and a narrative keep their place. A term goes to Boom where many
+changes of its repository use it. A narrative goes to Boom where it
+explains a design that guides other work.
+
+These never become a claim, because OpenSpec holds each of them:
+
+- a function, an encoding, a key name or a cache key;
+- a test layout;
+- the fields of an event, the version number of a store or the columns
+  of a table;
+- an algorithm;
+- the flags and words of a command;
+- the name and layout of a file;
+- how one change built its feature.
+
 ## Before you propose
 
-1. Run `boom search <subject>` and `boom search --all <subject>`. When a
+1. Decide which of three the finding is: an invariant that guides other
+   work in its scope, a decision of the whole system or a context, or a
+   decision that the person wants outside OpenSpec (above). A finding
+   that is none of the three goes into the change's OpenSpec design. Do
+   not propose it. A term, a context, an assumption and a narrative keep
+   the place that the section above and [the kinds](kinds.md) give them.
+2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
-2. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
+3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
    its fields, and examples from a store.
-3. Choose the narrowest level that the claim binds (below).
-4. Write the statement and the body in Plain (below).
-5. Find the claims that it rests on, and where it came from (below).
-6. Put it in a batch with the others of its cause (below).
+4. Choose the narrowest level that the claim binds (below).
+5. Write the statement and the body in Plain (below).
+6. Find the claims that it rests on, and where it came from (below).
+7. Put it in a batch with the others of its cause (below).
 
 ## The kinds, in short
 

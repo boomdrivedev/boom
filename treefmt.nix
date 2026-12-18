@@ -105,7 +105,7 @@ in
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
   # JSON, boom's store schema and its example ledgers, the crate's page
-  # script and browser test, and the judge's test of its WebAssembly
+  # script, its browser test and that test's key, and the judge's test of its WebAssembly
   # module, by the settings biome.json holds, the ones site:format,
   # claude-code:format, boom:format, judge:format and their lint tasks
   # check by, so the two never differ. Biome is the package devenv.nix
@@ -134,6 +134,7 @@ in
       "examples/*.json"
       "crates/boom/*.js"
       "crates/boom/*.cjs"
+      "crates/boom/*.mjs"
       "crates/judge/*.mjs"
     ];
   };

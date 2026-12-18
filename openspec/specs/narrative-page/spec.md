@@ -338,7 +338,7 @@ Where more than one batch waits, the view SHALL give one command for each batch 
 
 ### Requirement: The person picks batches into one command
 
-Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<shape>-<name>` of its head. A form SHALL send `GET` to `<base>/waiting` with each box checked. Above the batches, the view SHALL then give the one command for the picked batches, in their order. Each picked box SHALL stay checked. A value that names no batch that waits SHALL be passed over. The view SHALL hold no `<script>` element.
+Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<shape>-<name>` of its head. A form SHALL send `GET` to `<base>/waiting` with each box checked. Above the batches, the view SHALL then give the one command for the picked batches, in their order. Each picked box SHALL stay checked. A value that names no batch that waits SHALL be passed over.
 
 #### Scenario: Two batches picked
 
@@ -348,7 +348,7 @@ Each batch that Boom does not refuse SHALL have a box, `pick`, whose value is `<
 #### Scenario: Nothing picked
 
 - **WHEN** `<base>/waiting` is asked for with no `pick`
-- **THEN** the view gives a box on each batch that Boom does not refuse, no command of picked batches, and no `<script>` element
+- **THEN** the view gives a box on each batch that Boom does not refuse, and no command of picked batches
 
 ### Requirement: boom serves its page script from itself
 
@@ -369,9 +369,9 @@ Boom SHALL hold its page script, the file `crates/boom/assets/page/page.js`, in 
 - **WHEN** a browser opens the page of a narrative that holds three diagrams, and a reader shows each figure in turn and closes the viewer
 - **THEN** the browser has asked for the page, `page.js` and Mermaid's script alone, and its storage and its cookies for the page's origin are empty
 
-### Requirement: A narrative's page loads the page script
+### Requirement: A page with a form that a key signs loads the page script
 
-Each narrative's page SHALL load boom's page script once, as `<script src="<base>/page.js">`, whether or not it holds a figure. No other page that boom serves SHALL load it.
+Each narrative's page, each claim's page and the view "Waiting on you" SHALL load boom's page script once, as `<script src="<base>/page.js">`, whether or not it holds a figure or a form. Where the page gives a form that the person's key signs, it SHALL hold one `<template class="asking">` of the box that the script shows at that form. No other page that boom serves SHALL load the script.
 
 #### Scenario: A narrative's page with no figure
 
@@ -382,6 +382,11 @@ Each narrative's page SHALL load boom's page script once, as `<script src="<base
 
 - **WHEN** a narrative's body holds a fenced `mermaid` code block, and its page is asked for
 - **THEN** the page holds two `<script>` elements, whose sources are `/<token>/page.js` and `/<token>/mermaid-11.17.2.min.js`
+
+#### Scenario: A claim's page and the view "Waiting on you"
+
+- **WHEN** an invariant's version waits, and its page and `<base>/waiting` are asked for, first with no key in Boom's settings and then with chuck's key there
+- **THEN** each page holds one `<script>` element, whose source is `/<token>/page.js`, first with no `<template class="asking">` and then with one
 
 #### Scenario: The book page and the page of a search
 
@@ -562,12 +567,12 @@ The page of a version SHALL give each image whose address is `blob:sha256-<hex>`
 
 ### Requirement: The view "Waiting on you" gives the acts that end a round
 
-Where Boom's settings name a key that the store registers to a person, each batch SHALL have a form that sends `POST` to `<base>/waiting/act`, with `batch`, its `<shape>-<name>`, a field `reason` and three buttons of the field `act`: `accept`, given only where the judge takes the batch; `send-back`, with the count of the notes that the judge's batch gives as `notes`; and `drop`. The view SHALL hold no `<script>` element.
+Where Boom's settings name a key that the store registers to a person, each batch SHALL have a form that sends `POST` to `<base>/waiting/act`, with `batch`, its `<shape>-<name>`, a field `reason` and three buttons of the field `act`: `accept`, given only where the judge takes the batch; `send-back`, with the count of the notes that the judge's batch gives as `notes`; and `drop`.
 
 #### Scenario: Three acts under a narrative batch
 
 - **WHEN** the settings name chuck's key, a narrative batch with two open notes waits, and `<base>/waiting` is asked for
-- **THEN** the batch has a form with Accept, "Send back, 2 open notes" and Drop, and the view holds no `<script>` element
+- **THEN** the batch has a form with Accept, "Send back, 2 open notes" and Drop, which says "Your security key will ask for a touch." beside its buttons, and the view loads boom's page script
 
 #### Scenario: A batch that the judge refuses
 
@@ -581,17 +586,17 @@ Where Boom's settings name a key that the store registers to a person, each batc
 
 ### Requirement: An act sent from the page
 
-A `POST` of `<base>/waiting/act` SHALL append, for the batch that it names, the entry that the batch's accept command appends, or a reject of each proposed version of the batch that `--send-back` or `--drop` appends, with the reason given. The key of Boom's settings SHALL sign it. Boom SHALL then answer 303 to `<base>/waiting`. Boom SHALL answer 400 with its words for a refusal or a batch that waits no more, and 403 for an `Origin` that is not the page's own.
+A `POST` of `<base>/waiting/act` SHALL append, for the batch that it names, the entry that the batch's accept command appends, or a reject of each proposed version of the batch that `--send-back` or `--drop` appends, with the reason given. The key of Boom's settings SHALL sign it. Boom SHALL then answer 303 to `<base><back>#<batch>`, `back` the page that the form names, else `/waiting`. Boom SHALL answer 400 for a refusal or a batch that waits no more, and 403 for another `Origin`.
 
 #### Scenario: Send back from the page
 
 - **WHEN** the settings name chuck's key, and the form of a narrative batch with two open notes sends `act=send-back`
-- **THEN** the log gets one `rejected` entry of chuck that says `send_back`, names each version of the batch and the two notes, and boom answers 303 to `<base>/waiting`, which gives the batch no more
+- **THEN** the log gets one `rejected` entry of chuck that says `send_back`, names each version of the batch and the two notes, and boom answers 303 to `<base>/waiting#narrative-<name>`, whose view gives the batch no more
 
 #### Scenario: Accept from the page
 
 - **WHEN** the settings name chuck's key, and the form of a ruling sends `act=accept`
-- **THEN** the log gets one `accepted` entry of chuck that names the ruling's version, and boom answers 303 to `<base>/waiting`
+- **THEN** the log gets one `accepted` entry of chuck that names the ruling's version, and boom answers 303 to `<base>/waiting#ruling-<name>`
 
 #### Scenario: Drop from the page
 
@@ -626,25 +631,6 @@ The page of a proposed version of a narrative that heads a waiting batch SHALL g
 - **WHEN** the settings name chuck's key, chuck wrote one note on `boom-end-to-end@<v>`, which waits, and its page is asked for
 - **THEN** under "To accept" the page gives the form that sends `POST` to `<base>/waiting/act` with `batch` `narrative-boom-end-to-end`, with Accept, "Send back, 1 open note" and Drop
 
-### Requirement: A note form takes the selected words
-
-Each note form of the page SHALL have a field `selected`. Where it is not empty, the `POST` SHALL write the note with those selected words, as `boom note --selected` writes it, and a refusal of the words SHALL answer 400 with Boom's words and append nothing. The box of a note that holds selected words SHALL give them marked, with the words before and after them.
-
-#### Scenario: A note on selected words sent from the page
-
-- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the form of paragraph 2 sends `selected` `never changed` and the words "Say who could change it."
-- **THEN** the log gets one `noted` entry of chuck for paragraph 2 that holds the selected words `never changed`, and boom answers 303 to the page at `#p2`
-
-#### Scenario: Selected words that the paragraph does not hold, sent from the page
-
-- **WHEN** the form of paragraph 2 sends `selected` `always changed`, which paragraph 2 does not hold
-- **THEN** boom answers 400, says that paragraph 2 does not hold `always changed`, and appends nothing
-
-#### Scenario: Selected words in a note's box
-
-- **WHEN** chuck wrote a note on paragraph 2 with the selected words `never changed`, and the page of the version is asked for
-- **THEN** the note's box gives `<mark>never changed</mark>` between the words before and after it
-
 ### Requirement: A note written on a claim's page
 
 The page of a version of a claim, `<base>/claims/<name>@<version>`, SHALL give its statement and each paragraph of its body with the anchor `#p<n>`, each with the notes of the version on it and the note form that a narrative's page gives. A `POST` of the form SHALL write the note as a narrative's page writes it, and Boom SHALL then send the browser to the claim's page at `#p<n>`.
@@ -656,8 +642,8 @@ The page of a version of a claim, `<base>/claims/<name>@<version>`, SHALL give i
 
 #### Scenario: A note sent on a decision's paragraph
 
-- **WHEN** the form of paragraph 2 on the page of a decision's version sends `selected` `the other option` and the words "Name it."
-- **THEN** the log gets one `noted` entry for paragraph 2 that holds the selected words, and boom answers 303 to the claim's page at `#p2`, which gives the note after paragraph 2
+- **WHEN** the form of paragraph 2 on the page of a decision's version sends the words "Name it."
+- **THEN** the log gets one `noted` entry for paragraph 2 that holds no selected words, and boom answers 303 to the claim's page at `#p2`, which gives the note after paragraph 2
 
 #### Scenario: A claim's page with no key
 
@@ -740,3 +726,171 @@ The entry that a `POST` of `<base>/waiting/act` appends SHALL hold, as written, 
 
 - **WHEN** the settings name chuck's key, a narrative batch with two open notes waits, boom's test asks the judge for chuck's send back of it at the clock's time, read up to the log's last entry, and the form of that batch then sends `act=send-back`
 - **THEN** the entry appended holds the signed part that the judge gave, and it counts
+
+### Requirement: The page asks for the key's touch where the act was made
+
+Each act of the page that the person's key signs SHALL sign on a thread of its own, one at a time, and boom SHALL answer its form once the act has ended, while it answers each other request. No page SHALL reload itself while a key waits. Each form SHALL say beside its button "Your security key will ask for a touch." While the key waits, the place of the act SHALL say "Touch your security key to sign the <act>." Another act meanwhile SHALL be answered 409, and append nothing.
+
+#### Scenario: A key that waits for a touch
+
+- **WHEN** the settings name chuck's key, the form of paragraph 3 sends a note, and the key waits for a touch
+- **THEN** boom has not answered the form, the page asked for meanwhile says at paragraph 3 "Touch your security key to sign the note.", names the key, and holds no `http-equiv="refresh"`, and the log gets no `noted` entry
+
+#### Scenario: A key that answers while the page asks
+
+- **WHEN** the note's key waits for a touch, and then signs within the bound
+- **THEN** boom answers the form 303 to the page at `#p3`, the log gets one `noted` entry, signed by the key once, and the page shows the note and no box
+
+#### Scenario: Another act while the key waits
+
+- **WHEN** a note's key waits for a touch, and the form of paragraph 2 sends a note
+- **THEN** boom answers 409, and appends nothing
+
+#### Scenario: A form says that the key will ask
+
+- **WHEN** the settings name chuck's key, and the page of a narrative's version is asked for
+- **THEN** each note form says "Your security key will ask for a touch." beside its button
+
+#### Scenario: A form sent with the script off
+
+- **WHEN** a browser with its scripts off sends a note from the form of paragraph 2 of a claim's page, and Accept from the form of a ruling on "Waiting on you", and the key signs each after a touch
+- **THEN** each form says "Your security key will ask for a touch." beside its button, the browser waits on each `POST`, and then shows the note at paragraph 2, and the view with the ruling no more
+
+### Requirement: The page lets a signature go at its bound
+
+Once the key of an act of the page has waited its bound, 120 seconds or the seconds of `boom page --touch-for`, boom SHALL let its signature go, end each program that it started for the act, append nothing, and answer the act's form 303 to its place. The place SHALL say "The signature timed out." once, with the act's form again, its words, and Try again. A signature that the key makes after the bound SHALL append nothing. The page SHALL then take another act.
+
+#### Scenario: A key that never answers
+
+- **WHEN** a note's key waits past the bound
+- **THEN** boom answers the form 303 to the page at `#p3`, paragraph 3 says "The signature timed out." and that no note was written, gives the note's words in a form that sends them again with Try again, holds no refresh, and the log gets no `noted` entry
+
+#### Scenario: Another note after the timeout
+
+- **WHEN** the signature of a note timed out, and the form of paragraph 2 sends a note whose key signs
+- **THEN** the log gets that `noted` entry
+
+#### Scenario: A touch after the bound
+
+- **WHEN** the key of a note that timed out signs after the bound
+- **THEN** the log gets no `noted` entry for it
+
+#### Scenario: An accept whose key never answers
+
+- **WHEN** the form of a ruling on the view "Waiting on you" sends `act=accept`, and its key waits past the bound
+- **THEN** the ruling's batch first says "Touch your security key to sign the accept.", then boom answers the form 303 to the batch, which says that no accept was written, with Try again and the form's `batch`, `act` and `back`, and the log gets no entry
+
+### Requirement: The wait names the key as the person knows it
+
+While a key waits, the place of the act SHALL say "Touch your security key when it blinks", with the key's kind as `ssh-keygen` names it, such as `ECDSA-SK`, its fingerprint, `SHA256:<base64>`, and the key of Boom's settings by its path. Where the settings name a passphrase program, the place SHALL name it and say that the touch signs; where they name none, it SHALL say that a prompt of another program, such as 1Password, is not Boom's. It SHALL give the bound.
+
+#### Scenario: The key named while it waits
+
+- **WHEN** Boom's settings name chuck's key, a security key of the type `sk-ssh-ed25519@openssh.com`, with no passphrase program, and its note waits for a touch
+- **THEN** paragraph 3 says "Touch your security key when it blinks", `ED25519-SK`, the key's fingerprint and its path, that a prompt of another program, such as 1Password, is not Boom's, and the bound
+
+#### Scenario: The passphrase program named while the key waits
+
+- **WHEN** Boom's settings name chuck's key with the passphrase program `~/bin/askpass`, and its note waits for a touch
+- **THEN** paragraph 3 names `~/bin/askpass`, says that it may ask first, and that only the touch of the key signs the note
+
+### Requirement: The page signs through a process that it ends
+
+boom page SHALL sign each act with the person's `ssh-keygen` through `boom sign`, a process of boom's own in a process group of its own, which signs through weir-sign the act on its standard input and writes the signature on its standard output. At the bound, boom SHALL end that group, with each program that it started, before it answers the act's form, so the person's key is free for the next act.
+
+#### Scenario: The key free after the timeout
+
+- **WHEN** `boom page --touch-for 3` signs through an `ssh-keygen` that holds the security key until it is touched, and a note's key waits past the bound
+- **THEN** boom ends that `ssh-keygen` and each program that it started, and the next note's key signs, and the log gets that `noted` entry
+
+#### Scenario: Nothing left after a timeout on a claim's page
+
+- **WHEN** `boom page --touch-for 4` signs through an `ssh-keygen` that starts a program of its own and waits for a touch, and a note's key on paragraph 1 of a claim's page waits past the bound
+- **THEN** paragraph 1 says "The signature timed out." with the note's words and Try again, neither that `ssh-keygen` nor the program that it started is left, and Try again with a touch writes the note
+
+### Requirement: The page says what failed where the key's program failed
+
+Where the key's program fails after the key began to wait, boom SHALL answer the act's form 303 to its place. The place SHALL say once, in the person's words, that the act was not written, with the program's own words under them, and the act's form again with its words and Try again. For "device not found" it SHALL say "Boom couldn't reach your security key. Check that it's plugged in, then try again."; for another failure, "Your security key did not sign the <act>."
+
+#### Scenario: A key that is not plugged in
+
+- **WHEN** the note's key program ends with "Couldn't sign message: device not found"
+- **THEN** boom answers the form 303 to the page at `#p3`, paragraph 3 says "Boom couldn't reach your security key. Check that it's plugged in, then try again.", gives `device not found` under it, gives the note's words in a form with Try again, and the log gets no `noted` entry
+
+#### Scenario: Another failure of the key's program
+
+- **WHEN** the note's key program ends with "Couldn't sign message: invalid format"
+- **THEN** paragraph 3 says "Your security key did not sign the note.", gives `invalid format` under it, and gives the note's words in a form with Try again
+
+### Requirement: The page script holds the page while a key waits
+
+On each page that loads the page script, when a note form or an act form is sent, the script SHALL show at it the box that asks for the touch, and disable each other note form and act form until the answer comes. It SHALL send with the form, as `keep` and `keep-words`, the words of each other open note form and the reason of each other batch's form that holds one. The page of the answer SHALL give each such form again with them, one time.
+
+#### Scenario: The touch asked at the form
+
+- **WHEN** in a browser the person sends a note on paragraph 3, and the key waits for a touch
+- **THEN** paragraph 3 says "Touch your security key to sign the note.", the form of paragraph 2 is disabled, and after 3 seconds the page has not reloaded
+
+#### Scenario: An open form survives a waiting key
+
+- **WHEN** in a browser the person opened the form of paragraph 2 and typed words in it, and then sent a note on paragraph 3 whose key waits and then signs
+- **THEN** the page shows the note after paragraph 3, and the form of paragraph 2 is open, with its words
+
+#### Scenario: A form kept by the page of the answer
+
+- **WHEN** the form of paragraph 3 sends a note with `keep` `p2` and `keep-words` "Name it.", and its key signs
+- **THEN** the page at `#p3` gives the form of paragraph 2 open, with "Name it." in its box, and the page asked for after it gives that form closed and empty
+
+#### Scenario: A note on a claim's page whose key waits
+
+- **WHEN** in a browser the person opened the form of paragraph 2 of a claim's page and typed words in it, and then sent a note on paragraph 3 whose key waits
+- **THEN** paragraph 3 says "Touch your security key to sign the note." with the key's kind and fingerprint, inside the window's width, the form of paragraph 2 is disabled, and no page loads; once the key signs, the page shows the note at paragraph 3, and the form of paragraph 2 open with its words
+
+#### Scenario: An accept whose key waits
+
+- **WHEN** in a browser the person wrote a reason on the form of one batch of "Waiting on you", and sent Accept from the form of a ruling whose key waits
+- **THEN** the ruling's batch says "Touch your security key to sign the accept.", inside the window's width, and each other batch's form is disabled; once the key signs, the view gives the ruling no more, and the other batch's form holds its reason
+
+#### Scenario: A reason kept by the view of the answer
+
+- **WHEN** the form of a ruling sends `act=accept` with `keep` `ruling-<other>` and `keep-words` "Not yet: name the owner.", and its key signs
+- **THEN** the view gives the form of `<other>` with "Not yet: name the owner." in its reason, and the view asked for after it gives that reason empty
+
+#### Scenario: Try again holds the page
+
+- **WHEN** in a browser the accept of a ruling on "Waiting on you" timed out, and the person presses Try again in the ruling's box, and the key waits
+- **THEN** the ruling's batch says "Touch your security key to sign the accept.", the other batches' forms are disabled, and once the key signs the view gives the ruling no more
+
+### Requirement: A note form is on a whole paragraph
+
+Each note form SHALL hold one text box, the note, with the visible label "Your note on ¶<n>", and no field `selected` and no quote. A note sent from the page SHALL be on its whole paragraph: boom SHALL take no selected words from the form. The page SHALL select, anchor and highlight no words of a paragraph's text. The box of a note that holds selected words, which `boom note --selected` writes, SHALL give them marked, with the words before and after them.
+
+#### Scenario: The note form has one box
+
+- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the page of a narrative's version is asked for
+- **THEN** the form of paragraph 2 holds one `textarea`, `words`, labelled "Your note on ¶2", the hidden `paragraph`, and no field `selected` and no quote
+
+#### Scenario: A note sent from the page is on its whole paragraph
+
+- **WHEN** the store registers chuck only, Boom's settings name chuck's key, and the form of paragraph 2 sends the words "Say who could change it." with `selected` `never changed`, words that paragraph 2 holds
+- **THEN** the log gets one `noted` entry of chuck for paragraph 2 that holds no selected words, boom answers 303 to the page at `#p2`, and the note's box marks no words
+
+#### Scenario: Words selected before the form opens
+
+- **WHEN** in a browser the person selects words of paragraph 1, opens its note form, and sends a note from it
+- **THEN** the form shows its one box and no quote, and the note's box after paragraph 1 marks no words
+
+#### Scenario: The note form with the script off
+
+- **WHEN** a browser with its scripts off opens a narrative's page and the note form of paragraph 3
+- **THEN** the form shows one text box, labelled "Your note on ¶3", and no field `selected` and no quote
+
+#### Scenario: The note form at a phone's width
+
+- **WHEN** in a browser 390 pixels wide the person opens the note form of the statement, and sends a note whose key waits for a touch
+- **THEN** the form shows its one box, and the box, its button and the words that ask for the touch lie inside the window's width, with no scroll across the page
+
+#### Scenario: Selected words in a note's box
+
+- **WHEN** chuck wrote a note on paragraph 2 with `boom note --selected "never changed"`, and the page of the version is asked for
+- **THEN** the note's box gives `<mark>never changed</mark>` between the words before and after it
