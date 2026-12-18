@@ -10,9 +10,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 
 use crate::claim::Proposal;
+use crate::events::{v1, v2};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -1410,26 +1412,89 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
     }
 }
 
-/// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 17] = [
-    "v1.Registered",
-    "v2.KeyAdded",
-    "v2.KeyRemoved",
-    "v2.PrivateNameAdded",
-    "v2.PrivateNameRemoved",
-    "v1.Proposed",
-    "v1.Accepted",
-    "v2.Accepted",
-    "v1.RepositorySet",
-    "v1.Rejected",
-    "v2.Rejected",
-    "v1.Withdrawn",
-    "v1.Noted",
-    "v1.Sent",
-    "v1.Approved",
-    "v1.Recorded",
-    "v1.Appended",
+/// LiveStore's input of an event of the generated type `E`, from its
+/// arguments `args`: refused, saying why, where they do not hold to `E`.
+fn typed<E: livestore_schema::Event>(
+    args: serde_json::Value,
+) -> Result<livestore_schema::EventInput, String> {
+    serde_json::from_value::<E>(args)
+        .map(Into::into)
+        .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
+}
+
+/// Holds the arguments `args` of an event to the generated type `E`:
+/// refused, saying why, where they do not hold to it.
+fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
+    serde_json::from_value::<E>(args.clone())
+        .map(|_| ())
+        .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
+}
+
+/// How the judge reads an event of boom's store, from the event's type
+/// that weir writes from the schema: its name, LiveStore's input of it
+/// and its arguments held to its type
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+#[derive(Clone, Copy)]
+struct Reading {
+    /// The event's name, `v<N>.<Name>`, as the generated type gives it.
+    name: &'static str,
+    /// LiveStore's input of the event, from its arguments.
+    input: fn(serde_json::Value) -> Result<livestore_schema::EventInput, String>,
+    /// The event's arguments held to its generated type.
+    read: fn(&serde_json::Value) -> Result<(), String>,
+}
+
+/// The reading of the event of the generated type `E`.
+const fn reading<E: livestore_schema::Event>() -> Reading {
+    Reading {
+        name: E::NAME,
+        input: typed::<E>,
+        read: held::<E>,
+    }
+}
+
+/// Each event that the judge reads, in the order of the acts.
+const READINGS: [Reading; 17] = [
+    reading::<v1::Registered>(),
+    reading::<v2::KeyAdded>(),
+    reading::<v2::KeyRemoved>(),
+    reading::<v2::PrivateNameAdded>(),
+    reading::<v2::PrivateNameRemoved>(),
+    reading::<v1::Proposed>(),
+    reading::<v1::Accepted>(),
+    reading::<v2::Accepted>(),
+    reading::<v1::RepositorySet>(),
+    reading::<v1::Rejected>(),
+    reading::<v2::Rejected>(),
+    reading::<v1::Withdrawn>(),
+    reading::<v1::Noted>(),
+    reading::<v1::Sent>(),
+    reading::<v1::Approved>(),
+    reading::<v1::Recorded>(),
+    reading::<v1::Appended>(),
 ];
+
+/// The reading of the event `name`: refused, saying so, where the judge
+/// does not read it.
+fn reading_of(name: &str) -> Result<Reading, String> {
+    READINGS
+        .iter()
+        .find(|reading| reading.name == name)
+        .copied()
+        .ok_or_else(|| format!("boom's judge does not read its event {name}"))
+}
+
+/// The name of each event of boom's store that the judge reads, in the
+/// order of the acts.
+pub const EVENT_NAMES: [&str; 17] = {
+    let mut names = [""; 17];
+    let mut at = 0;
+    while at < READINGS.len() {
+        names[at] = READINGS[at].name;
+        at += 1;
+    }
+    names
+};
 
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
@@ -1838,38 +1903,9 @@ impl Event {
     /// writes from the schema: refused, saying why, where it does not
     /// hold to its schema.
     pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
-        use crate::events::{v1, v2};
         let args = self.args();
         held_to_schema(&self.name, &args)?;
-        fn typed<E: livestore_schema::Event>(
-            args: serde_json::Value,
-        ) -> Result<livestore_schema::EventInput, String> {
-            serde_json::from_value::<E>(args)
-                .map(Into::into)
-                .map_err(|error| {
-                    format!("its event {} does not hold to its schema: {error}", E::NAME)
-                })
-        }
-        match self.name.as_str() {
-            "v1.Registered" => typed::<v1::Registered>(args),
-            "v2.KeyAdded" => typed::<v2::KeyAdded>(args),
-            "v2.KeyRemoved" => typed::<v2::KeyRemoved>(args),
-            "v2.PrivateNameAdded" => typed::<v2::PrivateNameAdded>(args),
-            "v2.PrivateNameRemoved" => typed::<v2::PrivateNameRemoved>(args),
-            "v1.Proposed" => typed::<v1::Proposed>(args),
-            "v1.Accepted" => typed::<v1::Accepted>(args),
-            "v2.Accepted" => typed::<v2::Accepted>(args),
-            "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
-            "v1.Rejected" => typed::<v1::Rejected>(args),
-            "v2.Rejected" => typed::<v2::Rejected>(args),
-            "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
-            "v1.Noted" => typed::<v1::Noted>(args),
-            "v1.Sent" => typed::<v1::Sent>(args),
-            "v1.Approved" => typed::<v1::Approved>(args),
-            "v1.Recorded" => typed::<v1::Recorded>(args),
-            "v1.Appended" => typed::<v1::Appended>(args),
-            other => Err(format!("its event {other} is none of boom's schema")),
-        }
+        (reading_of(&self.name)?.input)(args)
     }
 
     /// Reads the event `name` back from its arguments `args`, held to its
@@ -1877,35 +1913,8 @@ impl Event {
     /// why, where the event is not one of the schema's, or does not hold
     /// to it.
     pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        use crate::events::{v1, v2};
-        fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
-            serde_json::from_value::<E>(args.clone())
-                .map(|_| ())
-                .map_err(|error| {
-                    format!("its event {} does not hold to its schema: {error}", E::NAME)
-                })
-        }
         held_to_schema(name, args)?;
-        match name {
-            "v1.Registered" => held::<v1::Registered>(args),
-            "v2.KeyAdded" => held::<v2::KeyAdded>(args),
-            "v2.KeyRemoved" => held::<v2::KeyRemoved>(args),
-            "v2.PrivateNameAdded" => held::<v2::PrivateNameAdded>(args),
-            "v2.PrivateNameRemoved" => held::<v2::PrivateNameRemoved>(args),
-            "v1.Proposed" => held::<v1::Proposed>(args),
-            "v1.Accepted" => held::<v1::Accepted>(args),
-            "v2.Accepted" => held::<v2::Accepted>(args),
-            "v1.RepositorySet" => held::<v1::RepositorySet>(args),
-            "v1.Rejected" => held::<v1::Rejected>(args),
-            "v2.Rejected" => held::<v2::Rejected>(args),
-            "v1.Withdrawn" => held::<v1::Withdrawn>(args),
-            "v1.Noted" => held::<v1::Noted>(args),
-            "v1.Sent" => held::<v1::Sent>(args),
-            "v1.Approved" => held::<v1::Approved>(args),
-            "v1.Recorded" => held::<v1::Recorded>(args),
-            "v1.Appended" => held::<v1::Appended>(args),
-            other => Err(format!("its event {other} is none of boom's schema")),
-        }?;
+        (reading_of(name)?.read)(args)?;
         let field = |name: &str| args.get(name).cloned().unwrap_or_default();
         let signed = field("signed").as_str().unwrap_or_default().to_owned();
         let signature = field("signature").as_str().map(str::to_owned);
