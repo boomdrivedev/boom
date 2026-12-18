@@ -319,21 +319,21 @@ The signed part of a `private_name_added` or a `private_name_removed` entry SHAL
 
 ### Requirement: Boom speaks the published versions that it holds whole
 
-Boom SHALL open each store speaking only versions 1, 5 and 6: the versions of boom's store that `boomdrivedev/schemas` publishes marked stable, which production speaks, and whose folder boom holds as published. Version 2 SHALL stay in the schema and its Rust, and unoffered, since boom's folder holds events that the published version 2 does not. Boom SHALL refuse to commit an event of a version that the store does not speak, naming the version, and the store SHALL NOT change.
+Boom SHALL open each store speaking only versions 1, 5, 6 and 7: the versions of boom's store that `boomdrivedev/schemas` publishes marked stable, which production speaks, and whose folder boom holds as published. Version 2 SHALL stay in the schema and its Rust, and unoffered, since boom's folder holds events that the published version 2 does not. Boom SHALL refuse to commit an event of a version that the store does not speak, naming the version, and the store SHALL NOT change.
 
-#### Scenario: Boom offers versions 1, 5 and 6
+#### Scenario: Boom offers versions 1, 5, 6 and 7
 
 - **WHEN** boom's tests read the versions of the schema, and the versions that a command and `boom host` open a store speaking
-- **THEN** the schema holds versions 1, 2, 5 and 6, and a store opens speaking versions 1, 5 and 6
+- **THEN** the schema holds versions 1, 2, 5, 6 and 7, and a store opens speaking versions 1, 5, 6 and 7
 
 #### Scenario: A key's act where the store does not speak version 2
 
-- **WHEN** the store speaks versions 1, 5 and 6, as every build of boom opens it, and ada runs `boom key add` or `boom key remove` for bo
+- **WHEN** the store speaks versions 1, 5, 6 and 7, as every build of boom opens it, and ada runs `boom key add` or `boom key remove` for bo
 - **THEN** boom refuses, naming version 2, and appends nothing, and bo holds the same keys as before
 
 #### Scenario: A member's act where the store does not speak version 2
 
-- **WHEN** the store speaks versions 1, 5 and 6, and another program commits bo's accept of a ruling as a `v2.Accepted` event
+- **WHEN** the store speaks versions 1, 5, 6 and 7, and another program commits bo's accept of a ruling as a `v2.Accepted` event
 - **THEN** the commit is refused, naming version 2, and the store holds the same events as before
 
 #### Scenario: An intent's act where the store speaks version 1 alone
@@ -341,14 +341,14 @@ Boom SHALL open each store speaking only versions 1, 5 and 6: the versions of bo
 - **WHEN** a store speaks version 1 alone, and an agent runs `boom intent propose` on it
 - **THEN** boom refuses, naming version 6, and appends nothing
 
-### Requirement: Versions 5 and 6 are the published folders whole
+### Requirement: Versions 5, 6 and 7 are the published folders whole
 
-`schema/v5/` and `schema/v6/` SHALL be the folders `stores/boom/v5/` and `stores/boom/v6/` of `boomdrivedev/schemas`, byte for byte, at the commit whose `marks.json` marks them stable. A test SHALL hold each of their files to the SHA-256 of its published bytes, and SHALL fail where a file differs, is missing or is added.
+`schema/v5/`, `schema/v6/` and `schema/v7/` SHALL be the folders `stores/boom/v5/`, `stores/boom/v6/` and `stores/boom/v7/` of `boomdrivedev/schemas`, byte for byte, at the commit whose `marks.json` marks them stable. A test SHALL hold each of their files to the SHA-256 of its published bytes, and SHALL fail where a file differs, is missing or is added.
 
 #### Scenario: The published folders held
 
 - **WHEN** boom's tests run
-- **THEN** the test of the published folders passes, and each file of `schema/v5/` and `schema/v6/` has the SHA-256 of its published bytes
+- **THEN** the test of the published folders passes, and each file of `schema/v5/`, `schema/v6/` and `schema/v7/` has the SHA-256 of its published bytes
 
 #### Scenario: A byte changed
 

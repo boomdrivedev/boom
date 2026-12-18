@@ -142,8 +142,8 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// gives beside [`schema`], so that weir checks each event of a commit as
 /// the cloud would check its push. Its versions are those of boom's store
 /// that `boomdrivedev/schemas` publishes marked stable, which production
-/// speaks, and whose folder boom holds as published: 1, 5 and 6, and not
-/// the generated `VERSIONS`
+/// speaks, and whose folder boom holds as published: 1, 5, 6 and 7, and
+/// not the generated `VERSIONS`
 /// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
 /// Version 2, the events of a key's add and its removal, of a private
 /// name's add and its removal, and of a member's accept and reject, which
@@ -159,7 +159,7 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// cloud's definition of boom's store names none: a person's authority is
 /// the signature in `signed`.
 pub const SPOKEN: Spoken = Spoken {
-    versions: &[1, 5, 6],
+    versions: &[1, 5, 6, 7],
     check: crate::events::check,
     makers: &[],
 };

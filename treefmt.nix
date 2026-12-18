@@ -46,12 +46,13 @@ in
     # SHA-256.
     "crates/boom/assets/mermaid/mermaid.min.js"
     "crates/boom/assets/mermaid/LICENSE"
-    # Versions 5 and 6 of boom's store schema, the folders that
+    # Versions 5, 6 and 7 of boom's store schema, the folders that
     # boomdrivedev/schemas publishes byte for byte, in the cloud's layout;
     # a test holds each file to the SHA-256 of its published bytes
     # (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
     "schema/v5/**"
     "schema/v6/**"
+    "schema/v7/**"
     # boom's two licenses, each license's text as its steward gives it,
     # with MadSwan LLC's copyright line in LICENSE-MIT
     # (each-tool-is-licensed-mit-or-apache-2-0;
