@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "What version 6's events share: an entry's signed part as boom wrote it, its signature, the bodies that it names first, the files that it names first, a version of an intent, and the signed part of a version of an intent and of each member's act on one. Version 6 holds an intent's versions, a member's answer to a proposed intent, and their mark done, reopen and cancel. A version of a claim that names the intent versions it came from is a `v5.Proposed`.",
+  "$defs": {
+    "signed": {
+      "description": "The entry's signed part, one JSON object as one string, exactly as boom wrote it: a signature covers these bytes. It holds no number of the log and no hash of another event. The definition named for each event, in snake case with `_entry`, describes what its signed part holds: `intent_answered_entry` for `v6.IntentAnswered`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "signature": {
+      "description": "The entry's armored SSH signature over its signed part, in the namespace boom, or null for an entry that a person or an agent makes with no signature.",
+      "type": ["string", "null"]
+    },
+    "blobs": {
+      "description": "The body of each version that the entry names and that no event before it carries, each once. An event of an older boom, with no files, carries each blob that its entry names first here, a body or a file.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/blob"
+      }
+    },
+    "blob": {
+      "description": "A blob that an event carries: a body, or a file that an older boom's event carried, named by its fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "bytes"],
+      "properties": {
+        "fingerprint": {
+          "description": "The SHA-256 of the blob's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "description": "The blob's bytes in base64.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        }
+      }
+    },
+    "files": {
+      "description": "Each file that the entry names and that no event before it names, each once: a file of an origin, a narrative's image or a file of a change record. Its bytes are not in the event: they lie beside the store, by their fingerprint.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "file": {
+      "description": "A file that an entry names, by its fingerprint, and its size.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "size"],
+      "properties": {
+        "fingerprint": {
+          "description": "The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "description": "The file's size in bytes.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "actor": {
+      "description": "Who made an entry: a person, by their name, whose act is signed, or an agent, by its provenance. It names one of `person` and `agent`, and never both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "person": {
+          "description": "The person, by the name the store registers, kebab case.",
+          "type": "string"
+        },
+        "agent": {
+          "description": "An agent, by the session or run that it names.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provenance"],
+          "properties": {
+            "provenance": {
+              "description": "The session or run.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "read_up_to": {
+      "description": "How far a signer had read the log: the number of the newest event that the store had fixed, and the tree's head there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "head"],
+      "properties": {
+        "number": {
+          "description": "The event's number, 0 for a log of no event.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "head": {
+          "description": "The tree's head at that event.",
+          "type": "string"
+        }
+      }
+    },
+    "named": {
+      "description": "A version of an intent, by its name and its version.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "description": "The intent's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version.",
+          "type": "string"
+        }
+      }
+    },
+    "intent": {
+      "description": "A version of an intent: its name, its version, the version it amends, its subject and the fingerprint of the rest of its words, and, for a first version that a split made, the intent version it was split from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "subject"],
+      "properties": {
+        "name": {
+          "description": "The intent's name for life, kebab case, made from its first words. No later version of it changes it.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version: the fingerprint of the rest, which Boom computes.",
+          "type": "string"
+        },
+        "base": {
+          "description": "The version it amends, or null or absent for a first version.",
+          "type": ["string", "null"]
+        },
+        "subject": {
+          "description": "The intent in one line: the state of the world that the drive works towards, and the name that each surface shows of it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "description": "The fingerprint of the rest of its words, which an event carries in `blobs`, or null or absent where it has none.",
+          "type": ["string", "null"]
+        },
+        "split_from": {
+          "description": "For a first version that a split made, the intent version it was split from; absent otherwise.",
+          "$ref": "#/$defs/named"
+        }
+      }
+    },
+    "intent_proposed_entry": {
+      "description": "The signed part of a `v6.IntentProposed` event: a version of an intent, proposed by an agent with no signature or by a person signed by their key.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "act", "at", "rules", "actor", "intent"],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "intent_proposed"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. No rule set before 9 writes an entry of an intent.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "For a person's signed version, how far its signer had read. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "For a person's signed version, the act hash of its signer's last signed act, or null where they signed none. A signed act names both `read_up_to` and `signers_last_act`, or neither.",
+          "type": ["string", "null"]
+        },
+        "intent": {
+          "description": "The version proposed.",
+          "$ref": "#/$defs/intent"
+        }
+      }
+    },
+    "intent_answered_entry": {
+      "description": "The signed part of a `v6.IntentAnswered` event: a person's answer to a proposed version of an intent, signed by their key: a yes, a drop, or a split, which holds the two intents that replace the one it splits. `into` comes only with `answer` `split`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "name",
+        "version",
+        "answer"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "intent_answered"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. No rule set before 9 writes an entry of an intent.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: the person whose act it is.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read, which a person's signed act names.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none, which a person's signed act names.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The intent's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The proposed version it answers.",
+          "type": "string"
+        },
+        "answer": {
+          "description": "The answer: a yes, a drop, or a split into the two intents of `into`.",
+          "type": "string",
+          "enum": ["yes", "drop", "split"]
+        },
+        "into": {
+          "description": "The two intents that replace the one it splits, each a first version whose `split_from` names the version answered, in the order given; only with `answer` `split`.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/intent"
+          }
+        }
+      }
+    },
+    "intent_marked_done_entry": {
+      "description": "The signed part of a `v6.IntentMarkedDone` event: a person's mark done of an intent, signed by their key, naming the intent version it acts on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "intent_marked_done"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. No rule set before 9 writes an entry of an intent.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: the person whose act it is.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read, which a person's signed act names.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none, which a person's signed act names.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The intent's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version it acts on.",
+          "type": "string"
+        }
+      }
+    },
+    "intent_reopened_entry": {
+      "description": "The signed part of a `v6.IntentReopened` event: a person's reopen of an intent, signed by their key, naming the intent version it acts on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "intent_reopened"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. No rule set before 9 writes an entry of an intent.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: the person whose act it is.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read, which a person's signed act names.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none, which a person's signed act names.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The intent's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version it acts on.",
+          "type": "string"
+        }
+      }
+    },
+    "intent_canceled_entry": {
+      "description": "The signed part of a `v6.IntentCanceled` event: a person's cancel of an intent, signed by their key, naming the intent version it acts on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "act",
+        "at",
+        "rules",
+        "actor",
+        "read_up_to",
+        "signers_last_act",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "format": {
+          "description": "The format of every entry.",
+          "type": "string",
+          "const": "boom-entry/1"
+        },
+        "act": {
+          "description": "The act.",
+          "type": "string",
+          "const": "intent_canceled"
+        },
+        "at": {
+          "description": "When it was made, in Unix seconds, as its maker's clock read.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rules": {
+          "description": "The rule set it was written under, by which boom judges it. No rule set before 9 writes an entry of an intent.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who made it: the person whose act it is.",
+          "$ref": "#/$defs/actor"
+        },
+        "read_up_to": {
+          "description": "How far its signer had read, which a person's signed act names.",
+          "$ref": "#/$defs/read_up_to"
+        },
+        "signers_last_act": {
+          "description": "The act hash of its signer's last signed act, or null where they signed none, which a person's signed act names.",
+          "type": ["string", "null"]
+        },
+        "name": {
+          "description": "The intent's name, kebab case.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "description": "The version it acts on.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

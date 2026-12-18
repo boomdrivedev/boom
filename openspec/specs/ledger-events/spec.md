@@ -10,7 +10,7 @@ writes from that schema.
 
 ### Requirement: One event for each act
 
-Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: `v2.KeyAdded`, `v2.KeyRemoved`, `v2.PrivateNameAdded` and `v2.PrivateNameRemoved`; `v1.Accepted` or `v2.Accepted` for an accept, and `v1.Rejected` or `v2.Rejected` for a reject; and `v1.<Name>` for `Registered`, `Proposed`, `RepositorySet`, `Withdrawn`, `Noted`, `Sent`, `Approved`, `Recorded`, and `Appended`, another tool's entry. An event whose name is not its act's SHALL count for nothing.
+Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded`, `KeyRemoved`, `PrivateNameAdded` and `PrivateNameRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, and `v7.IntentAnswered` for its answer; `v5.Proposed` for a version that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event whose name is not its act's SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -41,6 +41,21 @@ Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for
 
 - **WHEN** the store speaks versions 1 and 2, and ada, an owner, adds a name to the drive's private list with `boom private-names add`, and then removes it with `boom private-names remove`
 - **THEN** the store holds two new events, named `v2.PrivateNameAdded` and `v2.PrivateNameRemoved`, and `boom log --json` gives them as a `private_name_added` and a `private_name_removed` entry that count
+
+#### Scenario: An intent's events
+
+- **WHEN** an agent proposes an intent, and ada accepts it, marks it done, reopens it and cancels it
+- **THEN** the store holds five new events, named `v6.IntentProposed`, `v7.IntentAnswered`, `v6.IntentMarkedDone`, `v6.IntentReopened` and `v6.IntentCanceled`, and `boom log --json` gives them as `intent_proposed`, `intent_answered`, `intent_marked_done`, `intent_reopened` and `intent_canceled` entries that count
+
+#### Scenario: A version that names its intents
+
+- **WHEN** an agent proposes an invariant with `--intent orders-ship-in-a-day@<version>`
+- **THEN** the store holds one new event, named `v5.Proposed`, and `boom log --json` gives it as a `proposed` entry that counts
+
+#### Scenario: A version that names its intents in version 1
+
+- **WHEN** another program commits a `v1.Proposed` event whose claim names `intents`
+- **THEN** the entry counts for nothing, and `boom log --json` says that a version that names its intents is a `v5.Proposed`
 
 ### Requirement: An event holds the signed part as written
 
@@ -95,7 +110,7 @@ Boom SHALL check each event against its file of boom's store schema, as JSON Sch
 
 ### Requirement: The schema names each event and its permission
 
-Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/` and `schema/v2/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions. `schema/v2/` SHALL hold `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, and `schema/v1/` its eleven events, `Accepted` and `Rejected` among them.
+Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/`, `schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions: eleven events in version 1, six in version 2, `Proposed` in version 5, five in version 6 and two in version 7.
 
 #### Scenario: The schema read by weir
 
@@ -105,7 +120,7 @@ Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for e
 #### Scenario: The events of each version
 
 - **WHEN** boom's tests read each version's folder
-- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, and each example of each event reads through its Rust and writes back as it was
+- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `PrivateNameAdded`, `PrivateNameRemoved`, `Accepted` and `Rejected`, `schema/v5/` holds `Proposed`, `schema/v6/` holds `IntentProposed`, `IntentAnswered`, `IntentMarkedDone`, `IntentReopened` and `IntentCanceled`, `schema/v7/` holds `IntentAnswered` and `RepositorySet`, and each example of each event reads through its Rust and writes back as it was
 
 ### Requirement: The Rust is what weir writes from the schema
 
@@ -151,8 +166,8 @@ Boom's store schema SHALL define the signed part of each event's entry in the `s
 
 #### Scenario: A definition for each event
 
-- **WHEN** boom's tests read `schema/v1/` and `schema/v2/`
-- **THEN** each of the seventeen events' files names in its description the definition named for its event, and the `shared.schema.json` of its version defines it
+- **WHEN** boom's tests read `schema/v1/`, `schema/v2/`, `schema/v5/` and `schema/v6/`
+- **THEN** each of the twenty-three events' files names in its description the definition named for its event, and the `shared.schema.json` of its version defines it
 
 ### Requirement: An entry's definition takes each form that boom wrote
 
@@ -224,11 +239,11 @@ Where boom counts an entry for nothing because its signed part breaks its form, 
 
 ### Requirement: Each whole number of the schema gives a maximum
 
-Each `integer` of each file of `schema/v1/` and `schema/v2/` SHALL give the `maximum` 9007199254740991, 2^53 − 1, the largest integer that JavaScript holds exactly, in version 1 itself, with no new version. An event that gives a whole number past its maximum SHALL count for nothing where boom reads it, and boom SHALL name the place and the keyword `maximum`.
+Each `integer` of each file of each version's folder of `schema/` SHALL give the `maximum` 9007199254740991, 2^53 − 1, the largest integer that JavaScript holds exactly, in its own version, with no new version. An event that gives a whole number past its maximum SHALL count for nothing where boom reads it, and boom SHALL name the place and the keyword `maximum`.
 
 #### Scenario: Each whole number's maximum
 
-- **WHEN** boom's tests read each file of `schema/v1/` and of `schema/v2/`
+- **WHEN** boom's tests read each file of `schema/v1/`, `schema/v2/`, `schema/v5/` and `schema/v6/`
 - **THEN** each `integer` gives the `maximum` 9007199254740991
 
 #### Scenario: A file's size past the maximum
@@ -249,25 +264,6 @@ The signed part of a `key_added` or a `key_removed` entry SHALL hold, beside the
 
 - **WHEN** another program commits a `v2.KeyRemoved` event whose signed part holds a field `reason`
 - **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `key_removed_entry`
-
-### Requirement: Boom offers only the versions that the cloud's pin marks spoken
-
-Boom SHALL open each store speaking only the versions that boomdrive-cloud's pin of boom's store on main marks spoken: version 1 alone. Version 2 SHALL stay in the schema and its Rust, and unoffered until that pin marks it spoken. Boom SHALL refuse to commit an event of a version that the store does not speak, naming the version, and the store SHALL NOT change.
-
-#### Scenario: Boom offers version 1 alone
-
-- **WHEN** boom's tests read the versions of the schema, and the versions that a command and `boom host` open a store speaking
-- **THEN** the schema holds versions 1 and 2, and a store opens speaking version 1 alone
-
-#### Scenario: A key's act where the store speaks version 1 alone
-
-- **WHEN** the store speaks version 1 alone, as every build of boom opens it, and ada runs `boom key add` or `boom key remove` for bo
-- **THEN** boom refuses, naming version 2, and appends nothing, and bo holds the same keys as before
-
-#### Scenario: A member's act where the store speaks version 1 alone
-
-- **WHEN** the store speaks version 1 alone, and another program commits bo's accept of a ruling as a `v2.Accepted` event
-- **THEN** the commit is refused, naming version 2, and the store holds the same events as before
 
 ### Requirement: A member's act in version 2 is the act of version 1
 
@@ -320,6 +316,81 @@ The signed part of a `private_name_added` or a `private_name_removed` entry SHAL
 
 - **WHEN** another program commits a `v2.PrivateNameRemoved` event whose signed part holds a field `reason`
 - **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `private_name_removed_entry`
+
+### Requirement: Boom speaks the published versions that it holds whole
+
+Boom SHALL open each store speaking only versions 1, 5, 6 and 7: the versions of boom's store that `boomdrivedev/schemas` publishes marked stable, which production speaks, and whose folder boom holds as published. Version 2 SHALL stay in the schema and its Rust, and unoffered, since boom's folder holds events that the published version 2 does not. Boom SHALL refuse to commit an event of a version that the store does not speak, naming the version, and the store SHALL NOT change.
+
+#### Scenario: Boom offers versions 1, 5, 6 and 7
+
+- **WHEN** boom's tests read the versions of the schema, and the versions that a command and `boom host` open a store speaking
+- **THEN** the schema holds versions 1, 2, 5, 6 and 7, and a store opens speaking versions 1, 5, 6 and 7
+
+#### Scenario: A key's act where the store does not speak version 2
+
+- **WHEN** the store speaks versions 1, 5, 6 and 7, as every build of boom opens it, and ada runs `boom key add` or `boom key remove` for bo
+- **THEN** boom refuses, naming version 2, and appends nothing, and bo holds the same keys as before
+
+#### Scenario: A member's act where the store does not speak version 2
+
+- **WHEN** the store speaks versions 1, 5, 6 and 7, and another program commits bo's accept of a ruling as a `v2.Accepted` event
+- **THEN** the commit is refused, naming version 2, and the store holds the same events as before
+
+#### Scenario: An intent's act where the store speaks version 1 alone
+
+- **WHEN** a store speaks version 1 alone, and an agent runs `boom intent propose` on it
+- **THEN** boom refuses, naming version 6, and appends nothing
+
+### Requirement: Versions 5, 6 and 7 are the published folders whole
+
+`schema/v5/`, `schema/v6/` and `schema/v7/` SHALL be the folders `stores/boom/v5/`, `stores/boom/v6/` and `stores/boom/v7/` of `boomdrivedev/schemas`, byte for byte, at the commit whose `marks.json` marks them stable. A test SHALL hold each of their files to the SHA-256 of its published bytes, and SHALL fail where a file differs, is missing or is added.
+
+#### Scenario: The published folders held
+
+- **WHEN** boom's tests run
+- **THEN** the test of the published folders passes, and each file of `schema/v5/`, `schema/v6/` and `schema/v7/` has the SHA-256 of its published bytes
+
+#### Scenario: A byte changed
+
+- **WHEN** one byte of `schema/v6/shared.schema.json` changes
+- **THEN** the test of the published folders fails, naming the file
+
+### Requirement: An intent's act is an event of version 6, and its answer of version 7
+
+Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.IntentProposed`, `intent_answered` a `v7.IntentAnswered`, `intent_marked_done` a `v6.IntentMarkedDone`, `intent_reopened` a `v6.IntentReopened`, and `intent_canceled` a `v6.IntentCanceled`. Its signed part SHALL hold to the definition of its event's entry in the `shared.schema.json` of its event's version.
+
+#### Scenario: Every intent entry that boom writes
+
+- **WHEN** boom's property test writes entries of each act on an intent, with each field that may be left out both written and left out
+- **THEN** each entry's signed part holds to the definition of its event's entry
+
+#### Scenario: A mark done with a field that it does not hold
+
+- **WHEN** another program commits a `v6.IntentMarkedDone` event whose signed part holds a field `reason`
+- **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `intent_marked_done_entry`
+
+### Requirement: Boom reads no answer of version 6
+
+Boom SHALL read no `v6.IntentAnswered`, whose answer is `yes`, `drop` or `split`, and no `v7.RepositorySet`, whose settings it writes and reads as a `v1.RepositorySet`. Each such event SHALL count for nothing, and boom SHALL say that it does not read it.
+
+#### Scenario: An answer of version 6
+
+- **WHEN** an agent's version of `checkout-in-under-a-minute` waits, and another program commits a `v6.IntentAnswered` event that answers it `yes`
+- **THEN** the entry counts for nothing, `boom log --json` says that boom does not read `v6.IntentAnswered`, and the version and the intent stay `proposed`
+
+### Requirement: A version that names its intents is a v5.Proposed
+
+Boom SHALL write a `proposed` entry whose claim names its intents as a `v5.Proposed`, and one whose claim names none as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that it holds no relationship.
+
+#### Scenario: A version of version 5 that names no intent
+
+- **WHEN** another program commits a `v5.Proposed` event of an invariant that names no intent, of rule set 10
+- **THEN** the entry counts, and the invariant's version is `proposed`
+
+#### Scenario: A relationship
+
+- **WHEN** another program commits a `v5.Proposed` event of the kind `relationship`
+- **THEN** the entry counts for nothing, and `boom log --json` says that this boom holds no relationship
 
 ### Requirement: Each drive keeps its files in its own files.sqlite
 

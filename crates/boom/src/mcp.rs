@@ -36,6 +36,9 @@ pub(crate) const SERVED: &[&str] = &[
     "search",
     "import adr",
     "import rules",
+    "intent propose",
+    "intents",
+    "intent show",
 ];
 
 /// Each command no tool serves, by its words, with why
@@ -154,6 +157,34 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "wait",
         "the tool that runs the work waits on the person's round with boom wait, and an agent does not wait by itself",
     ),
+    (
+        "intent accept",
+        "an answer to an intent, and its mark done, reopen and cancel, are a person's acts, signed with their key",
+    ),
+    (
+        "intent reject",
+        "an answer to an intent, and its mark done, reopen and cancel, are a person's acts, signed with their key",
+    ),
+    (
+        "intent split",
+        "an answer to an intent, and its mark done, reopen and cancel, are a person's acts, signed with their key",
+    ),
+    (
+        "intent done",
+        "an answer to an intent, and its mark done, reopen and cancel, are a person's acts, signed with their key",
+    ),
+    (
+        "intent reopen",
+        "an answer to an intent, and its mark done, reopen and cancel, are a person's acts, signed with their key",
+    ),
+    (
+        "intent cancel",
+        "an answer to an intent, and its mark done, reopen and cancel, are a person's acts, signed with their key",
+    ),
+    (
+        "intent acts",
+        "the tool that runs the work reads the acts after its own position with boom intent acts, and an agent keeps no position",
+    ),
 ];
 
 /// The arguments of a served command no tool takes, with why: no key
@@ -193,7 +224,15 @@ reading, with Send on the page that boom page serves or with boom \
 send.";
 
 /// The tools that only read, as flume marks `status`.
-const READ_ONLY: &[&str] = &["show", "log", "lineage", "query", "search"];
+const READ_ONLY: &[&str] = &[
+    "show",
+    "log",
+    "lineage",
+    "query",
+    "search",
+    "intents",
+    "intent show",
+];
 
 /// What a tool's property is, read from its argument's action: a switch
 /// a boolean, a flag taken again and again an array of strings, any

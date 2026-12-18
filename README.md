@@ -31,20 +31,33 @@ claims that hold.
   first, each by its fingerprint and size. boom never changes or removes
   an event.
 - **A schema that each reader reads.** The store's schema, one folder
-  for each version, `schema/v1/` and `schema/v2/`, gives each event,
-  and describes the signed part of each event's entry in a definition
-  named for its event: `proposed_entry` for `v1.Proposed`. Version 2
+  for each version, `schema/v1/`, `schema/v2/`, `schema/v5/`,
+  `schema/v6/` and `schema/v7/`, gives each event, and describes the signed part of each
+  event's entry in a definition named for its event: `proposed_entry`
+  for `v1.Proposed`. Version 2
   holds a key's add and its removal, a private name's add and its
   removal, and a member's accept and reject,
   `v2.Accepted` and `v2.Rejected` under the permission
   `boomdrive.record.accept`, which the cloud writes; version 1 keeps
-  the tree that the cloud speaks. An accept is a `v1.Accepted` or a
+  the tree that the cloud speaks. Version 5 holds `v5.Proposed`, the
+  version of a claim that names the intents it came from, version 6
+  the five events of an intent, and version 7 `v7.IntentAnswered`, a
+  person's accept, reject or split of an intent's version, which boom
+  writes in place of version 6's answer, and `v7.RepositorySet`, which
+  boom does not read yet. `schema/v5/`, `schema/v6/` and `schema/v7/`
+  are the folders that `boomdrivedev/schemas` publishes, byte for byte, and a
+  test holds each file to the SHA-256 of its published bytes. An accept
+  is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
   a person's act on a machine as version 1, which their host reports,
-  and reads both. boom offers the cloud only the versions that the
-  cloud's pin of boom's store on main marks spoken, version 1 alone, so
-  boom refuses a key's or a private name's add or removal until that pin marks version 2. The cloud and the page read an entry with the
+  and reads both. boom opens each store speaking versions 1, 5, 6 and
+  7, the published versions of its store that it holds whole, and a
+  `v6.IntentAnswered` or a `v7.RepositorySet` counts for nothing.
+  Version 2
+  stays unspoken, since boom's folder holds a private name's events,
+  which the published version 2 does not, so boom refuses a key's or a
+  private name's add or removal. The cloud and the page read an entry with the
   schema alone. The signed part stays one string, since a signature
   covers its bytes. Each whole number gives the maximum
   9007199254740991, the largest integer that JavaScript holds exactly,
@@ -66,7 +79,8 @@ claims that hold.
   part that boom's judge writes, the bytes that a signature signs
   over it, and the authors of the versions that it names. The example
   `cloud-acts` holds a member's accept, send back and drop as the cloud
-  writes them, in `v2.Accepted` and `v2.Rejected`. Each image of a page keeps the address that its body
+  writes them, in `v2.Accepted` and `v2.Rejected`, and the example
+  `intents` holds each act on an intent and each of its states. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
   book, its levels and its acts, so a reader that makes boom's tables holds itself
@@ -196,6 +210,27 @@ claims that hold.
   its words, across a line break, or joined in code. The refusal names
   each place, such as `line 12 of the body`, and never the name. No
   marker allows a name.
+- **Boom keeps each intent of a drive.** An intent is a record of
+  boom's own, apart from the claims: a name for life, kebab case, and
+  versions, each a subject of one line and a body. From rule set 10 an
+  agent proposes a version with `boom intent propose <name> "<subject>"`
+  and its `--provenance`, and it waits on a person's answer; a person's
+  own version, signed with `--key`, is their accept. A person answers a
+  version that waits with `boom intent accept`, `boom intent reject` or
+  `boom intent split <name>@<version> --into <name>=<subject> --into
+  <name>=<subject>`, the words that answer a version of a claim, and
+  moves an intent with `boom intent done`, `boom intent reopen` and
+  `boom intent cancel`, each signed with their key. Each answer is one
+  `v7.IntentAnswered` event, and each other act one event of version 6.
+  An intent is `proposed`, `in_progress`, `done` or `canceled`, or
+  `rejected` or `split` where an answer ends it, and only a person's act moves it. `boom propose` and
+  `boom supersede` take `--intent`, an intent version that the claim came
+  from, any number of times, and a version that names one is a
+  `v5.Proposed`. `boom intents` lists the intents with their state and
+  their claims, `boom intent show <name>` gives one with its versions and
+  acts, and `boom intent acts --after <entry>` gives each act on an
+  intent after a reader's position, with the log's last entry, and
+  writes nothing.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
@@ -627,7 +662,8 @@ claims that hold.
   `~/.config/boom/config.toml` names the private key file and the
   program that gives its passphrase:
   `key = { path = "~/.ssh/id_ed25519_sk", askpass = "~/bin/boom-askpass" }`.
-  `boom accept`, `reject`, `approve`, `register`, `key` and `repo` then sign
+  `boom accept`, `reject`, `approve`, `register`, `key`, `repo` and a
+  person's act on an intent then sign
   with that key when no `--key` is given, and `ssh-keygen` gets the
   passphrase from the program as `SSH_ASKPASS`. The page gives each
   command with no `--key`, and signs a note and the acts of a round with
@@ -677,6 +713,13 @@ boom propose narrative shop-end-to-end "The shop, end to end" --body design.md \
 boom propose outline shop-design-book "The design book of the shop" --view book \
   --narrative shop-end-to-end --provenance run-6
 boom page
+boom intent propose refunds-within-a-day "Each refund reaches its buyer within a day." \
+  --provenance run-7
+boom intent accept refunds-within-a-day
+boom propose invariant refund-within-payment "A refund never exceeds its payment." \
+  --intent refunds-within-a-day --repository shop --provenance run-8
+boom intents --state in_progress
+boom intent acts --after 30
 boom log
 ```
 

@@ -46,6 +46,9 @@ Run each command from the repository. Add `--json` for one JSON object.
 | One version | `boom show <name>@<version>` |
 | The claims that rest on a claim | `boom show <name>` (under `source of:`) |
 | The old words of the accepted terms in files | `boom terms check <file>...` |
+| The intents, each with its state and its claims | `boom intents` |
+| The intents in progress | `boom intents --state in_progress` |
+| One intent, with its versions and its acts | `boom intent show <name>` |
 | The log, entry by entry | `boom log` |
 
 `boom search` gives only the claims that stand, in the words that a
@@ -59,6 +62,22 @@ pages are for the person. You read a narrative with `boom show`.
 Read before you design. Before you write a design, a change or a
 claim, run `boom search` for its subject in the repository and in
 `--all`. A rule that you do not read still binds the work.
+
+## Intents
+
+An intent is the state of the world that the drive works towards, such
+as `orders-ship-in-a-day`. Boom keeps each intent apart from the claims,
+with a name of its own for life and a version for each change of its
+words. An intent is `proposed`, `in_progress`, `done` or `canceled`, or
+`rejected` or `split` where a person's answer ends it. Only a person's
+act moves an intent.
+
+You propose a version of an intent with its provenance:
+`boom intent propose <name> "<subject>" --provenance <run>`, and
+`--amends <version>` for a new version of its newest version. It waits
+on a person's answer. A claim that serves an intent names the intent
+version with `--intent <name>`, as `boom-intent-act/1` and
+`boom intents` give it.
 
 ## How to cite a claim
 
@@ -98,6 +117,11 @@ written in the person's name:
   adds a name to the drive's private list of clients, their machines
   and private people, or removes one, signed with the owner's key. You
   never add or remove a private name, and no command shows the list.
+- `boom intent accept`, `boom intent reject` and `boom intent split`:
+  a person answers a version of an intent that waits, signed with their
+  key. `boom intent done`, `boom intent reopen` and `boom intent
+  cancel`: a person marks an intent done, reopens it or cancels it,
+  signed with their key. You never answer or move an intent.
 - any command with `--key`.
 
 When a version waits on a person, tell the person its name and its
@@ -113,7 +137,9 @@ that the send back names.
 The tool that runs the work, not you, reads the notes that a person
 sends outside a round with `boom sends --after <entry>`, after its own
 position, and saves the log's last entry that it gives as its next
-position. Do not run `boom sends` to find work.
+position. Do not run `boom sends` to find work. In the same way, it
+reads the acts on intents with `boom intent acts --after <entry>`. Do
+not run `boom intent acts` to find work.
 
 A note may be on a version of any claim: an invariant, a decision, an
 assumption, a term, a context, a narrative or an outline. Read the open
@@ -127,7 +153,8 @@ with `--answers <note>=<words>`. Boom refuses a new version that leaves
 a note open.
 
 `boom mcp` serves the same commands that you may run, as tools: propose,
-show, log, query, search and the imports. It serves no person's act.
+show, log, query, search, the imports, intent_propose, intents and
+intent_show. It serves no person's act.
 
 ## What you may write
 
