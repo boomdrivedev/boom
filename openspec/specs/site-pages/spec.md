@@ -1,53 +1,99 @@
 # site-pages Specification
 
 ## Purpose
-How `.github/workflows/pages.yml` builds boom's site for GitHub Pages on a GitHub-hosted runner: with no Nix, with the bun that the devenv shell pins, and from the packages and the command that the site's own checks use.
+How boom's site, its pages, is published and served: as the component `site` of timber's policy, whose archive each gate builds on the pool, and which timber deploys to the site's own Worker at `boom.boomdrive.dev`, with no workflow of the tree's own building or deploying it.
 
 ## Requirements
 
-### Requirement: The pages job installs no Nix
+### Requirement: The site is a component of timber's policy
 
-`.github/workflows/pages.yml` SHALL build boom's site with no Nix. No line of it that is not a comment SHALL hold `nix`, `cachix` or `devenv`, so no step installs Nix, adds devenv, runs a command of Nix or enters a devenv shell (`nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages@0d6f717edaec`).
+`.config/timber.toml` SHALL declare the `[[component]]` `site`, whose one output, `site.tar.gz`, is projected as a `file`, with the prefix `site-v` and paths that hold `site/**` and `.prototools`. So a landing that changes the site makes a version of the site, tagged `site-v<version>`, and no version of boom (`a-site-is-a-component-that-timber-publishes-and-applies@745e48ce99fd`).
 
-#### Scenario: The workflow as it lands
+#### Scenario: The component as it lands
 
-- **WHEN** `nix:test` reads `.github/workflows/pages.yml` line by line
-- **THEN** no line that is not a comment holds `nix`, `cachix` or `devenv`, and the case reports nothing
+- **WHEN** `nix:test` reads `.config/timber.toml` as TOML
+- **THEN** it finds the component `site` with the output, the projection, the prefix and the paths this requirement names, and the case reports nothing
 
-#### Scenario: A workflow that installs Nix
+#### Scenario: A site with another output
 
-- **WHEN** the case reads, each in place of the tree's `pages.yml`, one with a step `uses: cachix/install-nix-action@v31`, one with a step `uses: cachix/cachix-action@v16`, and one with a step `run: devenv shell -- moon run site:build`
-- **THEN** it reports a line for each, naming the line that holds the word
+- **WHEN** the case reads, in place of the tree's policy, one whose site's output is `site.zip`
+- **THEN** it reports a line naming `[[component]]`, `site` and `outputs`
 
-### Requirement: The pages job takes the bun that devenv.nix asserts
+### Requirement: site:archive builds the site's archive
 
-The job `build` of `pages.yml` SHALL get bun by a step `oven-sh/setup-bun@v2` whose `bun-version` is the version that `devenv.nix` asserts of nixpkgs' bun, and the devenv shell's bun SHALL be that version. So the job installs `site/bun.lock` with the release of bun that wrote it, and a check fails where the two pins differ (`tools-at-their-pinned-versions@274efe1244ff`).
+`[build.outputs."site.tar.gz"]` SHALL name the task `site:archive`, which installs `site/bun.lock`, builds the site and packs `dist/` as `site/archive/site.tar.gz`, and no `[build.outputs]` SHALL name an output that no component packs. In the devenv shell the task installs as `site:install` does, with no network; on a machine that proto sets up alone it installs frozen from the registry (`a-site-installs-its-packages-with-no-network-from-its-lockfile@6924d30d5864`).
 
-#### Scenario: The pin as it lands
+#### Scenario: The task as it lands
 
-- **WHEN** `nix:test` reads `pages.yml` and `devenv.nix`
-- **THEN** the job `build` has a step that uses `oven-sh/setup-bun@v2` with `bun-version` the version of the line `assert pkgs.bun.version == "<version>";` of `devenv.nix`, and the case reports nothing
+- **WHEN** `nix:test` reads `.config/timber.toml` and `site/moon.yml`
+- **THEN** `site.tar.gz` is built by `site:archive`, the task `archive` of `site/moon.yml` outputs `archive/site.tar.gz`, and the case reports nothing
 
-#### Scenario: A pin that differs
+#### Scenario: An archive that is not site:archive's
 
-- **WHEN** the case reads, each in place of the tree's `pages.yml`, one whose `bun-version` is a version that `devenv.nix` does not assert, and one with no step that uses `oven-sh/setup-bun@v2`
-- **THEN** it reports a line for each, naming `bun-version` or `oven-sh/setup-bun@v2`
+- **WHEN** the case reads, each in place of the tree's policy, one whose `site.tar.gz` is built by `site:build`, and one whose `[build.outputs]` names `boom.tar.gz`
+- **THEN** it reports a line for each, naming the task and `site:build`, or `[build.outputs]` and `boom.tar.gz`
 
-#### Scenario: The shell's bun
+### Requirement: Each gate builds the site's archive on the pool
+
+The gate of `main` and of each bolt in `.config/sluice.toml` SHALL require `site:archive` on `linux-x64` alone, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`. So a bolt's version carries the same files as main's (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+
+#### Scenario: The gates as they land
+
+- **WHEN** `nix:test` reads `.config/sluice.toml`
+- **THEN** `main` and `bolt/*` each require `site:archive` on `linux-x64` and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
+
+#### Scenario: A gate that does not build the archive on the pool
+
+- **WHEN** the case reads, each in place of the tree's policy, one whose bolts' gate does not require `site:archive`, and one whose main builds it on `macos-arm64`
+- **THEN** it reports a line for each, naming the branch and `required` or `systems_for`
+
+### Requirement: timber accepts the site on the pool's verdict
+
+timber's policy SHALL list the signer `forge` as the workflow `sluice.yml` on `main`, claiming the verdict of `site:archive` alone, and its `[acceptance]` SHALL require that verdict of `forge`. So timber's publish takes the archive from the cache entry that the pool's run job pushed, and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+
+#### Scenario: The signer as it lands
+
+- **WHEN** `nix:test` reads `.config/timber.toml`
+- **THEN** `[signers.forge]` lists the workflow `sluice.yml` on `refs/heads/main` with the check `site:archive` alone, `[acceptance]` requires its verdict of `forge`, and the case reports nothing
+
+#### Scenario: No verdict of the archive
+
+- **WHEN** the case reads, in place of the tree's policy, one whose acceptance asks no verdict of `site:archive`
+- **THEN** it reports a line naming `[acceptance]` and `verdict`
+
+### Requirement: The pool and the shell take one bun
+
+`.prototools` SHALL pin the bun that `devenv.nix` asserts of nixpkgs' bun, so the pool that builds the site's archive and timber's job that deploys it, each set up by proto alone, run the release of bun that wrote `site/bun.lock` (`tools-at-their-pinned-versions@274efe1244ff`).
+
+#### Scenario: The pins as they land
 
 - **WHEN** `root:toolchain` runs in the devenv shell
-- **THEN** it reports that bun is the version that `devenv.nix` asserts, and passes
+- **THEN** it reports that bun is the version that `devenv.nix` asserts, which `.prototools` pins too, and passes
 
-### Requirement: The pages job builds the site as site:build does
+### Requirement: The site's Worker follows beta
 
-The job `build` SHALL install the packages of `site/bun.lock` with `bun install --frozen-lockfile` in `site/`. It SHALL then run in `site/` the command of the task `build` in `site/moon.yml`, with `ASTRO_TELEMETRY_DISABLED` set to `1`, and upload `site/dist`. No step SHALL run `moon` or `bun run`.
+`.config/timber.toml`'s `[installations.site.live]` SHALL follow `beta`, run in CI, `runs = { ci = "github-actions" }`, under `setup = "proto"`, and deploy through timber's `cloudflare_workers` from the folder `site` with the credential `cloudflare-sites` as `CLOUDFLARE_API_TOKEN`. No workflow of the tree SHALL build or deploy the site by steps of its own (`boomdrives-own-sites-deploy-to-cloudflare-workers-through-timber@239a34727949`).
 
-#### Scenario: The steps as they land
+#### Scenario: The installation as it lands
 
-- **WHEN** `nix:test` reads `pages.yml` and `site/moon.yml`
-- **THEN** the steps of the job `build` are, in order, `actions/checkout@v5`, `oven-sh/setup-bun@v2`, `run: bun install --frozen-lockfile` in `site`, a `run:` of the command of the task `build` of `site/moon.yml` in `site` with `ASTRO_TELEMETRY_DISABLED: '1'`, and `actions/upload-pages-artifact@v3` with `path: site/dist`, and the case reports nothing
+- **WHEN** `nix:test` reads `.config/timber.toml`
+- **THEN** `[installations.site.live]` is as this requirement says, and the case reports nothing
 
-#### Scenario: A build that is not the task's
+#### Scenario: A Worker that follows stable
 
-- **WHEN** the case reads, each in place of the tree's `pages.yml`, one whose build step runs `bun run build`, and one whose install step runs `bun install` with no `--frozen-lockfile`
-- **THEN** it reports a line for each, naming the steps of the job `build`
+- **WHEN** the case reads, in place of the tree's policy, one whose installation follows `stable`
+- **THEN** it reports a line naming `[installations.site.live]` and `channel`
+
+### Requirement: The Worker serves the site at boom.boomdrive.dev
+
+`site/wrangler.jsonc` SHALL name the Worker `boom-site` and its one route, `boom.boomdrive.dev`, as a custom domain, and `site/astro.config.mjs` SHALL build the site for `https://boom.boomdrive.dev` under no base (`each-tools-site-is-served-at-its-own-name-under-boomdrive-dev@a300671a0927`).
+
+#### Scenario: The Worker as it lands
+
+- **WHEN** `nix:test` reads `site/wrangler.jsonc` with its comment lines left out, and `site/astro.config.mjs`
+- **THEN** the Worker, its route and the site's address are as this requirement says, and the case reports nothing
+
+#### Scenario: A Worker elsewhere
+
+- **WHEN** the case reads, each in place of the tree's, a `wrangler.jsonc` whose route is `boomdrivedev.github.io`, and an `astro.config.mjs` with `base: "/boom"`
+- **THEN** it reports a line for each, naming `site/wrangler.jsonc` and `routes`, or `site/astro.config.mjs` and `base`
