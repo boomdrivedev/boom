@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 80,
+  "branch": "bolt/booms-judge-names-events-from-its-generated-events",
+  "head": "76e05f663e1412b5604e090047b8cf6ba62e6667",
+  "from": {
+    "agent": "change/booms-judge-reads-each-event-by-its-generated-name",
+    "worktree": "change/booms-judge-reads-each-event-by-its-generated-name",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-judge-reads-each-event-by-its-generated-name",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-18T21:20:20Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a8dfcff093c514d9e74792aa834376d1bff1db09",
+    "on": "ffcfa6cec4f4cfa4e0fd6e1518b92885b2003e10",
+    "submissions": [
+      80
+    ]
+  },
+  "result": "passed",
+  "landed_as": "fdfa4932e305561a449e87ff06a62384fbc1928a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 30000,
+  "span": "00-954701ce988d809b1f6baed55f8af6c9-4b7952a49b7329e8-01"
+}
