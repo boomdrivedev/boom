@@ -15,7 +15,7 @@ claims that hold.
 
 <p align="center"><img src="docs/diagrams/boom.svg" alt="An agent runs boom propose and a person runs boom accept; each appends an event to the ledger, where each record's status is read from its events. The views, the rules for a scope, the decision records, the design book, the context map and boom check, are computed again from the ledger after each accept, and a superseded claim leaves them." width="900"></p>
 
-- **The site:** https://agentplot.github.io/boom
+- **The site:** https://boom.boomdrive.dev
 
 ## What it does
 
@@ -759,9 +759,10 @@ and 3 when it cannot run, and on 2 and 3 it writes nothing.
 
 A version of boom is the name that git-cliff gives a landing of main in
 timber's publish, which tags the commit that main landed as `v<x.y.z>`.
-The workflow `release`, `.github/workflows/release.yml`, runs that
+The workflow `timber`, `.github/workflows/timber.yml`, runs that
 publish at each push to main, by the one step of timber's action,
-`boomdrivedev/timber-action`. A landing makes a version where it changes
+`boomdrivedev/timber-action`, and then releases each version that beta
+takes on GitHub. A landing makes a version where it changes
 what boom's flake builds, or the plugin or the marketplace that a host
 takes at the tag, as `.config/timber.toml` declares. No file of the
 tree carries a version: `boom --version` names the revision that boom
@@ -838,8 +839,10 @@ tag.
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
-| `.config/timber.toml` | timber's policy for boom: one component of no output, its paths, its prefix `v`, its bump and its signer `main`, which `nix:test` holds |
-| `.github/workflows/release.yml` | the workflow `release`: at each push to main, timber's publish of the landing and its follow, by the one step of timber's action, which `nix:test` holds |
+| `.config/timber.toml` | timber's policy for boom: boom, a component of no output, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
+| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast` and the site's archive, and the pool `forge` on GitHub's runner that builds the archive |
+| `.github/workflows/timber.yml` | the workflow `timber`, which `timber init actions` writes: at each push to main, timber's publish of the landing and its follow, and each apply the cloud dispatches, by the one step of timber's action, which `nix:test` holds |
+| `.github/workflows/sluice.yml`, `sluice-pr.yml` | sluice's pool: a gate's run of the site's archive on GitHub's runner, by sluice's action, then its signature, and a pull request's head run |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
 | `LICENSE-MIT`, `LICENSE-APACHE` | boom's two licenses, of which each user takes one |

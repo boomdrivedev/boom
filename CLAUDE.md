@@ -232,12 +232,19 @@ registers, and the server holds no key
 Each landing that changes boom is a version that git-cliff names in
 timber's publish, which tags the commit that main landed; no file of the
 tree carries a version, `cliff.toml` is the template of the notes,
-`.config/timber.toml` declares boom to timber as one component of no
+`.config/timber.toml` declares boom to timber as a component of no
 output, with the paths that version it, the prefix `v` and its bump,
-the workflow `release`, `.github/workflows/release.yml`, publishes each
-landing on main by the one step of timber's action, signed as the
-policy's signer `main`, and boom's flake gives boom and its plugin at
-one revision
+beside the site, the workflow `timber`, `.github/workflows/timber.yml`,
+which `timber init actions` writes, publishes each landing on main by
+the one step of timber's action, signed as the policy's signer `main`,
+and applies each installation that follows beta: boom's GitHub release
+and the site's Worker at `boom.boomdrive.dev`. `.github/workflows/`
+holds sluice's pool, `sluice.yml` and `sluice-pr.yml`, beside it and
+no other workflow; the pool builds the site's archive for each gate
+(`every-merge-and-each-deploy-runs-one-timber-workflow`,
+`sluice-runs-in-a-workflow-by-its-own-action`,
+`a-site-is-a-component-that-timber-publishes-and-applies`). boom's
+flake gives boom and its plugin at one revision
 (`mains-ci-job-runs-timber-follow-after-its-publish`,
 `a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`,
 `no-file-of-a-tree-carries-a-version`,
