@@ -1,15 +1,17 @@
-// boom's site, built by Astro with Starlight and published to GitHub Pages
-// at https://agentplot.github.io/boom by .github/workflows/pages.yml. The SVG
-// diagrams are drawn at build time by src/diagrams/*.ts and inlined, so they
-// follow the theme toggle and need no script.
+// boom's site, built by Astro with Starlight for the root of its own name,
+// https://boom.boomdrive.dev, the custom domain of its Worker
+// (each-tools-site-is-served-at-its-own-name-under-boomdrive-dev). timber
+// publishes it as the component site and deploys it there
+// (.config/timber.toml; wrangler.jsonc). The SVG diagrams are drawn at
+// build time by src/diagrams/*.ts and inlined, so they follow the theme
+// toggle and need no script.
 
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 
 export default defineConfig({
-  site: "https://agentplot.github.io",
-  base: "/boom",
+  site: "https://boom.boomdrive.dev",
   integrations: [
     starlight({
       title: "boom",

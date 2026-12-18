@@ -1,11 +1,14 @@
 # nix:test: timber's policy for boom, .config/timber.toml, read as TOML,
 # holds what the spec versioning says of boom's component, its paths, its
-# bump and its signer: one component, boom, of no output, with the prefix
+# bump, its signer and its GitHub release: two components, boom and the
+# site, which nix/tests/site.nix holds; boom of no output, with the prefix
 # v, whose paths hold each file that a version of boom is made from and no
 # file that no host takes, and the bump that cliff.toml's [bump] gave
-# (`a-version-belongs-to-a-declared-component`); and the signer main, the
-# workflow release on main, whose provenance accepts a version
-# (`timber-signs-in-a-ci-job-by-its-workflow-identity`). One function,
+# (`a-version-belongs-to-a-declared-component`); the signer main, the
+# workflow timber on main, whose provenance accepts a version
+# (`timber-signs-in-a-ci-job-by-its-workflow-identity`); and the
+# installation github, boom's GitHub release, which follows beta
+# (`a-github-release-target-runs-gh-with-a-token-read-at-use`). One function,
 # `findingsBeside`, gives a line for each break, each naming its table or
 # its key and, for a path, the file; the cases run it on the tree's policy
 # beside the tree's workflows, and on copies that each case breaks. timber
@@ -25,8 +28,14 @@ let
     lib.filterAttrs (_: kind: kind == "regular") (builtins.readDir ../../.github/workflows)
   );
 
-  # The listing of the signer main: the workflow release on main.
-  listing = "https://github.com/boomdrivedev/boom/.github/workflows/release.yml@refs/heads/main";
+  # The listing of the signer main: the workflow timber on main.
+  listing = "https://github.com/boomdrivedev/boom/.github/workflows/timber.yml@refs/heads/main";
+
+  # The names of the components the policy declares: boom and the site.
+  declared = [
+    "boom"
+    "site"
+  ];
 
   # The files that a version of boom is made from: what boom's flake
   # builds its packages and its module from, with the plugin and the
@@ -80,29 +89,25 @@ let
   under = paths: file: builtins.filter (path: builtins.match (regexOf path) file != null) paths;
 
   # A line for each break of the versioning requirements `timber's policy
-  # declares boom as one component of no output`, `The component's paths
-  # are what a host takes of boom at its tag`, `timber's policy gives
-  # boom's bump` and `timber's policy lists the workflow release as its
-  # signer main` in `policy`, beside the workflows `beside`, the names of
-  # the files of .github/workflows/.
+  # declares boom as a component of no output beside the site`, `The
+  # component's paths are what a host takes of boom at its tag`, `timber's
+  # policy gives boom's bump`, `timber's policy lists the workflow timber as
+  # its signer main` and `boom's GitHub release follows beta` in `policy`,
+  # beside the workflows `beside`, the names of the files of
+  # .github/workflows/.
   findingsBeside =
     beside: policy:
     let
       components = policy.component or [ ];
       booms = builtins.filter (component: (component.name or null) == "boom") components;
       # The component that the policy declares for boom: the one named
-      # boom, else its one component under another name.
-      boom =
-        if booms != [ ] then
-          builtins.head booms
-        else if builtins.length components == 1 then
-          builtins.head components
-        else
-          null;
+      # boom, else none.
+      boom = if booms != [ ] then builtins.head booms else null;
       name = toString (boom.name or "with no name");
       paths = boom.paths or [ ];
       version = policy.version or { };
       signer = (policy.signers or { }).main or null;
+      github = ((policy.installations or { }).boom or { }).github or null;
       kinds = signer.kinds or [ ];
       # The file of .github/workflows/ that the signer's listing names, on
       # any ref.
@@ -111,18 +116,18 @@ let
       );
       json = builtins.toJSON;
     in
-    # The one component, boom.
-    t.expect (
-      builtins.length components == 1
-    ) "[[component]] is declared ${toString (builtins.length components)} times, not once, as boom"
+    # Two components, boom and the site.
+    t.expect (builtins.length components == 2)
+      "[[component]] is declared ${toString (builtins.length components)} times, not twice, as boom and site"
+    ++ t.expect (boom != null) "[[component]] boom is not declared"
     ++ lib.concatMap (
       component:
       let
         other = toString (component.name or "with no name");
       in
-      t.expect (
-        (component.name or null) == "boom"
-      ) "[[component]] ${other}: name is ${json (component.name or null)}, not \"boom\""
+      t.expect (lib.elem (component.name or null)
+        declared
+      ) "[[component]] ${other}: name is ${json (component.name or null)}, not \"boom\" or \"site\""
     ) components
     ++ lib.optionals (boom != null) (
       t.expect (
@@ -149,10 +154,6 @@ let
         ) "[[component]] ${name}: paths hold ${file} under ${json (under paths file)}, which no host takes"
       ) noHost
     )
-    # No task builds an output.
-    ++
-      t.expect (!(policy.build or { } ? outputs))
-        "[build.outputs] is declared, ${json policy.build.outputs}, where boom packs no output for a task to build"
     # Its bump, the one cliff.toml's [bump] gave.
     ++
       t.expect ((version.features_always_bump_minor or null) == true)
@@ -164,13 +165,13 @@ let
         "[version] breaking_always_bump_major is ${
           json (version.breaking_always_bump_major or null)
         }, not false: a breaking change makes boom 1.0.0"
-    # Its signer, the workflow release on main, and its acceptance.
+    # Its signer, the workflow timber on main, and its acceptance.
     ++
       t.expect (signer != null)
-        "[signers.main] is not declared: no signer lists the workflow release, so nothing its job signs verifies"
+        "[signers.main] is not declared: no signer lists the workflow timber, so nothing its job signs verifies"
     ++ lib.optionals (signer != null) (
       t.expect ((signer.workflow or null) == listing)
-        "[signers.main] workflow is ${json (signer.workflow or null)}, not the workflow release on refs/heads/main, ${listing}"
+        "[signers.main] workflow is ${json (signer.workflow or null)}, not the workflow timber on refs/heads/main, ${listing}"
       ++
         lib.concatMap
           (
@@ -192,7 +193,31 @@ let
         ) ((policy.acceptance or { }).require or [ ]))
         "[acceptance] requires no provenance of main: ${
           json (policy.acceptance or null)
-        }, so a version that main published is not accepted";
+        }, so a version that main published is not accepted"
+    # Its GitHub release, which follows beta, applied by timber.yml's job
+    # with the job's own token, and carries no asset.
+    ++ t.expect (
+      github != null
+    ) "[installations.boom.github] is not declared: no GitHub release follows beta"
+    ++ lib.optionals (github != null) (
+      t.expect (
+        (github.channel or null) == "beta"
+      ) "[installations.boom.github] channel is ${json (github.channel or null)}, not \"beta\""
+      ++
+        t.expect ((github.runs or null) == { ci = "github-actions"; })
+          "[installations.boom.github] runs is ${json (github.runs or null)}, not { ci = \"github-actions\" }"
+      ++
+        t.expect
+          (
+            (github.target or null) == {
+              github_release = {
+                credential = "boom-releases";
+                assets = [ ];
+              };
+            }
+          )
+          "[installations.boom.github] target is ${json (github.target or null)}, not github_release with the credential boom-releases and no asset"
+    );
 
   # The findings of `policy` beside the tree's workflows.
   findings = findingsBeside workflows;
@@ -227,7 +252,7 @@ in
 {
   "The policy has no finding" = findings policy;
 
-  "A second component" = named [ "[[component]]" "judge" ] (findings (copy {
+  "A third component" = named [ "[[component]]" "judge" ] (findings (copy {
     component = policy.component ++ [
       {
         name = "judge";
@@ -236,11 +261,11 @@ in
         prefix = "judge-v";
       }
     ];
-  })) "where the policy declares a second [[component]], judge";
+  })) "where the policy declares a third [[component]], judge";
 
   "A component named cli" = named [ "[[component]]" "cli" "name" ] (findings (copyBoom {
     name = "cli";
-  })) "where the component is named cli";
+  })) "where the component boom is named cli";
 
   "A component with an output" = named [ "[[component]]" "boom" "outputs" ] (findings (copyBoom {
     outputs = [ "boom.tar.gz" ];
@@ -249,10 +274,6 @@ in
   "A component with another prefix" = named [ "[[component]]" "boom" "prefix" ] (findings (copyBoom {
     prefix = "boom-v";
   })) "where the component's prefix is boom-v";
-
-  "A task that builds an output" = named [ "[build.outputs]" ] (findings (copy {
-    build.outputs."boom.tar.gz".task = "boom:dist";
-  })) "where the policy declares [build.outputs]";
 
   "Paths with no crates" =
     namedFiles
@@ -301,12 +322,12 @@ in
     removeAttrs policy [ "signers" ]
   )) "where the policy declares no [signers.main]";
 
-  "A signer that lists pages.yml" = named [ "[signers.main]" "workflow" ] (findings (copy {
-    signers.main.workflow = "https://github.com/boomdrivedev/boom/.github/workflows/pages.yml@refs/heads/main";
-  })) "where the signer lists pages.yml";
+  "A signer that lists sluice.yml" = named [ "[signers.main]" "workflow" ] (findings (copy {
+    signers.main.workflow = "https://github.com/boomdrivedev/boom/.github/workflows/sluice.yml@refs/heads/main";
+  })) "where the signer lists sluice.yml";
 
   "A signer on refs/heads/release" = named [ "[signers.main]" "workflow" ] (findings (copy {
-    signers.main.workflow = "https://github.com/boomdrivedev/boom/.github/workflows/release.yml@refs/heads/release";
+    signers.main.workflow = "https://github.com/boomdrivedev/boom/.github/workflows/timber.yml@refs/heads/release";
   })) "where the signer lists the workflow on refs/heads/release";
 
   "Kinds with no promotion" = named [ "[signers.main]" "kinds" "promotion" ] (findings (copy {
@@ -318,7 +339,17 @@ in
   )) "where the policy declares no [acceptance]";
 
   "No workflow at the signer's listing" =
-    named [ "[signers.main]" ".github/workflows/release.yml" ]
-      (findingsBeside (lib.remove "release.yml" workflows) policy)
-      "where the tree holds no .github/workflows/release.yml";
+    named [ "[signers.main]" ".github/workflows/timber.yml" ]
+      (findingsBeside (lib.remove "timber.yml" workflows) policy)
+      "where the tree holds no .github/workflows/timber.yml";
+
+  "No GitHub release" = named [ "[installations.boom.github]" ] (findings (
+    policy // { installations = removeAttrs policy.installations [ "boom" ]; }
+  )) "where the policy declares no [installations.boom.github]";
+
+  "A GitHub release that follows stable" = named [ "[installations.boom.github]" "channel" ] (findings
+    (copy {
+      installations.boom.github.channel = "stable";
+    })
+  ) "where the GitHub release follows stable";
 }

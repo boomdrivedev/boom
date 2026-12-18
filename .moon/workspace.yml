@@ -1,13 +1,10 @@
 # moon runs boom's checks: one project per crate, one per plugin, one for
 # the flake and one for the site, each holding its own checks, and the
 # root, holding what spans the tree (each-part-is-a-moon-project). A
-# branch's policy requires checks by tag (.config/sluice.toml):
+# branch's policy requires checks by tag, and every branch requires both
+# (.config/sluice.toml):
 #   check-static  each project's format, lint and typecheck tasks, which
-#                 run no test and no cargo, nix or site build: the one
-#                 tag that every branch of every boomdrive kit requires
-#                 (the user, 2026-12-03)
-# Each check is tagged with its layer too, which agents and people run by
-# hand and no gate requires:
+#                 run no test and no cargo, nix or site build
 #   check-fast    the crate's format, lint, type check and tests; the
 #                 plugin's format, lint, validation and tests; the flake's
 #                 lint, evaluation and cases; the site's format, lint,

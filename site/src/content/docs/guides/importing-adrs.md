@@ -30,7 +30,7 @@ decision-makers: Ada
 ## 2. Import them
 
 With the state repository made as in [Your first
-claims](/boom/guides/first-claims/#1-make-the-ledgers-repository), she
+claims](/guides/first-claims/#1-make-the-ledgers-repository), she
 imports the folder once:
 
 ```console
@@ -64,7 +64,7 @@ $ boom query --kind decision
 
 A MADR file has no scenario, and every claim needs one. How an import
 fills that gap is one of the [open
-questions](/boom/roadmap/#open-questions).
+questions](/roadmap/#open-questions).
 
 ## 3. From now on, boom writes them
 

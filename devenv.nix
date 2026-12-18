@@ -42,9 +42,13 @@ let
       '';
     };
 
-  # The application toolchain .prototools pins (moon and Rust), on PATH.
-  # proto's home is this repository's, in the git common dir so every
-  # worktree shares it, and only this repository's pins are read.
+  # The application toolchain .prototools pins (moon, Rust and bun), on
+  # PATH. proto's home is this repository's, in the git common dir so every
+  # worktree shares it, and only this repository's pins are read. proto
+  # puts bun's folder of global installs, ~/.bun/bin, beside the pinned
+  # bun; a user's own global install there, such as another moon, would
+  # stand before the pins, so the shell leaves that folder off PATH, as
+  # timber's shell does.
   protoHome = ''
     PROTO_HOME="$(${lib.getExe pkgs.git} rev-parse --path-format=absolute --git-common-dir)/proto"
     export PROTO_HOME
@@ -52,6 +56,8 @@ let
   activate = ''
     ${protoHome}
     eval "$(${proto}/bin/proto activate bash --export --no-bin --config-mode upwards 2>/dev/null)"
+    PATH="$(printf '%s' "$PATH" | ${pkgs.gawk}/bin/awk -v RS=: -v ORS=: -v off="$HOME/.bun/bin" '$0 != off' | ${pkgs.gnused}/bin/sed 's/:$//')"
+    export PATH
   '';
 
   # The site's packages as site/bun.lock locks them, fetched by this shell
@@ -191,9 +197,9 @@ let
 
   # bun, which runs the site's checks and wrote site/bun.lock: nixpkgs'
   # build, pinned by devenv.lock and asserted to be this version, which
-  # root:toolchain reads. The pages job takes the same release by the
-  # bun-version of .github/workflows/pages.yml, which nix:test holds to
-  # this line, so the two pins never differ
+  # root:toolchain reads. .prototools pins the same release for the pool
+  # that builds the site's archive and timber's job that deploys it, and
+  # root:toolchain holds the two pins to one version
   # (tools-at-their-pinned-versions).
   bun =
     assert pkgs.bun.version == "1.4.2";

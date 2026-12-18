@@ -22,7 +22,7 @@ const framesOnly = args.includes("--frames-only");
 const onlyPage = args.includes("--page") ? args[args.indexOf("--page") + 1] : null;
 mkdirSync(out, { recursive: true });
 
-const BASE = "/boom";
+const BASE = "";
 const types = {
   ".html": "text/html",
   ".css": "text/css",

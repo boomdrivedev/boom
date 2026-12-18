@@ -72,12 +72,12 @@ $ boom check --answer invoices-final holds --reason "The cache is rebuilt from t
 answered invoices-final for this change: holds
 ```
 
-[A change breaks a claim](/boom/guides/a-change-breaks-a-claim/) walks
+[A change breaks a claim](/guides/a-change-breaks-a-claim/) walks
 through a violation from the agent's run to the merge.
 
 ## A check is not a verdict
 
-A check judges one change. A [verdict](/boom/how-its-used/#verdicts-where-a-repository-stands)
+A check judges one change. A [verdict](/how-its-used/#verdicts-where-a-repository-stands)
 judges a repository at a revision. A check that holds writes no
 verdict, and a violated check moves none, since its change never landed.
 After a change lands, `boom reconcile` writes what the landing did to

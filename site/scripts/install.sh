@@ -7,7 +7,12 @@
 # (flumes-site-installs-its-packages-with-no-network). The store keeps it
 # read-only, and bun copies a folder's mode with it, so a package that holds
 # a nested node_modules could not take one: bun reads a writable copy, in a
-# scratch folder removed after.
+# scratch folder removed after. It runs no package's lifecycle script, as
+# packages.nix builds the cache with none: workerd's, which wrangler brings
+# for timber's cloudflare_workers, runs `node install.js`, and the gate's
+# sandbox holds no node and lets bun write none of its own under /tmp.
+# esbuild and workerd each find their platform's binary package without
+# theirs.
 set -eu
 
 if [ -z "${BOOM_SITE_PACKAGES:-}" ]; then
@@ -19,4 +24,4 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/site-install.XXXXXX")
 trap 'chmod -R u+w "$scratch" && rm -rf "$scratch"' EXIT
 cp -R "$BOOM_SITE_PACKAGES" "$scratch/cache"
 chmod -R u+w "$scratch/cache"
-bun install --frozen-lockfile --offline --cache-dir "$scratch/cache"
+bun install --frozen-lockfile --offline --ignore-scripts --cache-dir "$scratch/cache"
