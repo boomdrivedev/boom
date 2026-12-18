@@ -1496,6 +1496,18 @@ pub const EVENT_NAMES: [&str; 17] = {
     names
 };
 
+/// Each event of the Rust that weir writes from boom's store schema that
+/// carries nothing for the judge, by its generated name: none, since the
+/// judge reads every event of versions 1 and 2. Each event of boom's
+/// store schema is in this list or in [`EVENT_NAMES`], and a test holds
+/// the two, together, to the schema's names, each once, so an event that
+/// a new version adds is never passed over unread
+/// (a-reader-names-each-event-by-its-stores-generated-definition,
+/// a-gate-check-fails-what-it-cannot-read). The judge has no reading of
+/// an event of this list, so an entry of one counts for nothing, saying
+/// that boom's judge does not read its event.
+pub const CARRIES_NOTHING: [&str; 0] = [];
+
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2577,6 +2589,23 @@ mod tests {
             assert!(entry.act.targets().is_empty());
             assert!(entry.act.links().is_empty());
         }
+    }
+
+    /// Each event of the Rust that weir writes is one that the judge reads
+    /// or one that carries nothing for it, each once
+    /// (a-reader-names-each-event-by-its-stores-generated-definition,
+    /// a-gate-check-fails-what-it-cannot-read).
+    #[test]
+    fn each_event_of_booms_store_is_read_or_carries_nothing() {
+        let mut classed: Vec<&str> = EVENT_NAMES
+            .iter()
+            .chain(CARRIES_NOTHING.iter())
+            .copied()
+            .collect();
+        classed.sort_unstable();
+        let mut names = crate::events::NAMES.to_vec();
+        names.sort_unstable();
+        assert_eq!(classed, names);
     }
 
     /// Each act's events: boom writes an accept and a reject as version
