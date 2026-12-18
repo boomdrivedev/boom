@@ -93,7 +93,11 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
 /// The acts that end the round on `batch`: where `context` signs with
 /// the key of Boom's settings, a form that sends `POST` to the page with
 /// Accept, where Boom takes the batch, Send back with the count of the
-/// notes that the judge's batch gives, and Drop; otherwise the commands
+/// notes that the judge's batch gives, and Drop, and the page that it is
+/// on, after the box of an act on the batch whose key waits, or that was
+/// not written, its reason holding the words that the person had given it
+/// where the page keeps them (no-page-loses-what-a-person-has-typed);
+/// otherwise the commands
 /// of a send back and a drop, each naming each proposed version of the
 /// batch
 /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings,
@@ -108,10 +112,14 @@ pub fn acts_html(batch: &Batch, context: &Context) -> String {
             } else {
                 "<button name=\"act\" value=\"accept\">Accept</button>\n"
             };
+            let at = anchor(batch);
             format!(
-                "<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\"></textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n</form>\n",
+                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\" data-at=\"{batch}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\">{reason}</textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n<span class=\"hint touch\">Your security key will ask for a touch.</span>\n</form>\n",
+                asking = context.asking_at(&at),
                 base = context.base,
-                batch = escape(&anchor(batch)),
+                batch = escape(&at),
+                back = escape(&context.back),
+                reason = escape(context.filled_at(&at).map_or("", |filled| filled.words.as_str())),
                 notes = if open == 1 { "note" } else { "notes" },
             )
         }
@@ -328,6 +336,10 @@ pub fn waiting_page(
             "<p class=\"pick\"><button type=\"submit\" form=\"{PICK}\">Give one command for the batches I pick</button></p>"
         );
     }
+    // The box that the page script shows at a batch's form that it sends.
+    if !batches.is_empty() && matches!(context.signing, Signing::Settings { .. }) {
+        main.push_str(&context.asking_template());
+    }
     let page = Shell {
         title: "Waiting on you",
         entry,
@@ -336,7 +348,9 @@ pub fn waiting_page(
         side: (!batches.is_empty()).then(|| side(batches)),
         query: "",
         waiting: batches.len(),
-        script: false,
+        // It holds the page while an act's key waits
+        // (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
+        script: true,
         unsent: context.unsent,
         back: &context.back,
     };

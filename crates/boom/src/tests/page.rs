@@ -624,8 +624,44 @@ fn no_figure_and_no_control() {
     assert!(!html.contains("class=\"figures\""), "{html}");
 }
 
-/// The book page and the page of a search load no page script: only a
-/// narrative's page does.
+/// A claim's page and the view "Waiting on you" load boom's page script
+/// once, with the box that it shows at a form that the person's key
+/// signs; with no key of the person's, the script and no box
+/// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
+#[test]
+fn a_claims_page_and_the_view_waiting_on_you() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let status = place.proposed(STATUS, "A record never holds its status.");
+    let pages = |page: &Served| {
+        [
+            page.at(&format!("claims/{STATUS}@{status}")).body,
+            page.at("waiting").body,
+        ]
+    };
+
+    let page = served(&place, &[]);
+    let script = format!("<script src=\"{}/page.js\"></script>", page.base());
+    for html in pages(&page) {
+        assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+        assert!(html.contains(&script), "{html}");
+        assert!(!html.contains("<template class=\"asking\">"), "{html}");
+    }
+
+    place.settings_key(&chuck);
+    let page = served(&place, &["--person", "chuck"]);
+    for html in pages(&page) {
+        assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
+        assert!(html.contains(&script), "{html}");
+        assert_eq!(
+            html.matches("<template class=\"asking\">").count(),
+            1,
+            "{html}"
+        );
+    }
+}
+
+/// The book page and the page of a search load no page script.
 #[test]
 fn the_book_page_and_the_page_of_a_search() {
     let place = Place::new();
@@ -647,15 +683,16 @@ pub(super) const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 /// The server of `boom page <args>` on the place's store.
 pub(super) struct Served {
     server: boom::page::Server,
-    keys: support::SoftKeys,
     url: String,
     port: u16,
     pub(super) token: String,
 }
 
 /// The server of `boom page <args>` on the place's store: a narrative,
-/// `--view <outline>` and `--person <name>`, as `boom page` reads them.
+/// `--view <outline>`, `--person <name>` and `--drive <id>`, as `boom
+/// page` reads them.
 pub(super) fn served(place: &Place, args: &[&str]) -> Served {
+    let mut location = place.location();
     let mut options = boom::page::Options {
         target: None,
         view: None,
@@ -663,21 +700,39 @@ pub(super) fn served(place: &Place, args: &[&str]) -> Served {
         open: false,
         idle: 60,
         person: None,
+        touch_for: boom::sign::TOUCH_FOR,
     };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match *arg {
             "--view" => options.view = args.next().map(|view| view.to_string()),
             "--person" => options.person = args.next().map(|person| person.to_string()),
+            "--drive" => location.drive = args.next().unwrap().to_string(),
             target => options.target = Some(target.to_owned()),
         }
     }
-    let server = boom::page::Page::checked(&place.location(), &options, &place.env)
+    served_with(
+        place,
+        &location,
+        options,
+        std::sync::Arc::new(place.keys.clone()),
+    )
+}
+
+/// The server of `boom page` with `options` on the store at `location`,
+/// whose acts `keys` sign.
+pub(super) fn served_with(
+    place: &Place,
+    location: &boom::store::Location,
+    options: boom::page::Options,
+    keys: std::sync::Arc<dyn boom::sign::Keys + Send + Sync>,
+) -> Served {
+    let server = boom::page::Page::checked(location, &options, &place.env)
         .unwrap()
-        .server(PORT, format!("/{TOKEN}"));
+        .server(PORT, format!("/{TOKEN}"), keys)
+        .touch_for(options.touch_for);
     Served {
         url: format!("http://127.0.0.1:{PORT}{}", server.first()),
-        keys: place.keys.clone(),
         server,
         port: PORT,
         token: TOKEN.to_owned(),
@@ -707,8 +762,54 @@ impl Served {
         format!("127.0.0.1:{}", self.port)
     }
 
-    /// The answer to `method path` with `headers` and `body`.
+    /// The server with `bound` for the wait of each signature of its
+    /// acts.
+    pub(super) fn touch_for(self, bound: std::time::Duration) -> Served {
+        Served {
+            server: self.server.touch_for(bound),
+            ..self
+        }
+    }
+
+    /// The answer to `method path` with `headers` and `body`, once the
+    /// act that a `POST` started has ended, as a browser that the page
+    /// asks again reads it.
     pub(super) fn send(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> Response {
+        let response = self.answer(method, path, headers, body);
+        if method == "POST" {
+            self.settled();
+        }
+        response
+    }
+
+    /// Returns once no thread of the page signs an act, and fails the
+    /// test after 30 seconds.
+    pub(super) fn settled(&self) {
+        self.settled_but(0);
+    }
+
+    /// Returns once `left` threads of the page, and no more, sign an act,
+    /// and fails the test after 30 seconds.
+    pub(super) fn settled_but(&self, left: usize) {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while self.server.signing() > left {
+            assert!(
+                std::time::Instant::now() < until,
+                "an act of the page still signs"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// The answer to `method path` with `headers` and `body`, as it comes,
+    /// while an act that it started may still sign.
+    pub(super) fn answer(
         &self,
         method: &str,
         path: &str,
@@ -719,9 +820,7 @@ impl Served {
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
             .collect();
-        let reply = self
-            .server
-            .answer(method, path, &headers, body.as_bytes(), &self.keys);
+        let reply = self.server.answer(method, path, &headers, body.as_bytes());
         let bytes = reply.body.to_vec();
         Response {
             status: reply.status,
@@ -2831,7 +2930,6 @@ fn the_person_picks_batches_into_one_command() {
     page_settings(&place, &format!("key = {{ path = \"{chuck}\" }}\n"));
     let page = served(&place, &[]);
     let html = page.at("waiting").body;
-    assert!(!html.contains("<script"), "{html}");
     assert!(
         html.contains(&format!(
             "<form id=\"pick\" class=\"pick\" method=\"get\" action=\"/{}/waiting#picked\">",
@@ -3090,6 +3188,30 @@ fn an_image_that_the_machine_does_not_keep() {
     assert_eq!(response.status, 404);
 }
 
+/// An image of a narrative of a drive that no account holds is served
+/// from that drive's own `files.sqlite`, under the page's token.
+#[test]
+fn an_image_of_a_drive_that_no_account_holds() {
+    let place = Place::new();
+    let chuck = place.key("chuck", 7);
+    let init = place.run(&[
+        "init", "--person", "chuck", "--key", &chuck, "--drive", "d-2",
+    ]);
+    assert_eq!(init.code, 0, "{init:?}");
+    std::fs::write(place.dir.path().join("parts.svg"), PARTS_SVG).unwrap();
+    place.narrative(
+        NAME,
+        TITLE,
+        "# The parts\n\n![The parts](parts.svg)\n",
+        &["--drive", "d-2"],
+    );
+    let hex = boom::sha256_hex(PARTS_SVG.as_bytes());
+    let page = served(&place, &[NAME, "--drive", "d-2"]);
+    let response = page.get(&format!("/{}/images/sha256-{hex}", page.token));
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.bytes, PARTS_SVG.as_bytes());
+}
+
 /// An image of another host in an included claim is shown as
 /// `[image: <its words>]`, and the page loads nothing of that host.
 #[test]
@@ -3258,7 +3380,7 @@ fn the_image_of_a_page_loads() {
     assert_eq!(response.header("Content-Security-Policy"), Some(POLICY));
 }
 
-// A note on the statement, and on the words selected in a paragraph
+// A note on the statement, and on a whole paragraph
 
 #[test]
 fn a_note_on_the_statement() {
@@ -3312,16 +3434,48 @@ fn a_logged_narrative(place: &Place) -> String {
     version(&place.narrative(NAME, TITLE, LOGGED, &[]))
 }
 
+/// The note form holds one text box, the note, with its visible label,
+/// no field of selected words and no quote, and beside its button the
+/// words that the key will ask for a touch
+/// (a-note-on-the-page-is-on-a-whole-paragraph,
+/// each-field-says-what-it-takes-in-the-persons-words).
 #[test]
-fn a_note_on_selected_words_sent_from_the_page() {
+fn the_note_form_has_one_box() {
+    let place = Place::new();
+    let v1 = a_logged_narrative(&place);
+    let page = served(&place, &[NAME]);
+    let html = page.page(&format!("{NAME}@{v1}")).body;
+    let at = paragraph(&html, 2);
+    let form = &at[at.find("<form").unwrap()..at.find("</form>").unwrap()];
+    assert_eq!(form.matches("<textarea").count(), 1, "{form}");
+    assert_eq!(form.matches("<input").count(), 1, "{form}");
+    for words in [
+        "<input type=\"hidden\" name=\"paragraph\" value=\"2\">",
+        "<label for=\"note-2\">Your note on ¶2</label>",
+        "<textarea id=\"note-2\" name=\"words\" required></textarea>",
+        "Your security key will ask for a touch.",
+    ] {
+        assert!(form.contains(words), "{words}: {form}");
+    }
+    assert!(!form.contains("placeholder"), "{form}");
+    assert!(!form.contains("type=\"text\""), "{form}");
+    assert!(!form.contains("selected"), "{form}");
+    assert!(!form.contains("quote"), "{form}");
+    // The page holds the box that its script shows at a form that it
+    // sends, and no refresh.
+    assert!(html.contains("<template class=\"asking\">"), "{html}");
+    assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
+}
+
+/// A note sent from the page is on its whole paragraph: boom takes no
+/// selected words from the form, even words that the paragraph holds
+/// (a-note-on-the-page-is-on-a-whole-paragraph).
+#[test]
+fn a_note_sent_from_the_page_is_on_its_whole_paragraph() {
     let place = Place::new();
     let v1 = a_logged_narrative(&place);
     let page = served(&place, &[NAME]);
     let target = format!("{NAME}@{v1}");
-    assert!(
-        paragraph(&page.page(&target).body, 2).contains("name=\"selected\""),
-        "the form takes the selected words"
-    );
     let origin = format!("http://{}", page.host());
     let response = page.post(
         &target,
@@ -3333,36 +3487,22 @@ fn a_note_on_selected_words_sent_from_the_page() {
         response.header("Location"),
         Some(format!("/{}/n/{target}#p2", page.token).as_str())
     );
-    let signed: Value =
-        serde_json::from_str(place.log().last().unwrap()["signed"].as_str().unwrap()).unwrap();
+    let last = place.log().last().unwrap().clone();
+    assert_eq!(last["counted"], true, "{last}");
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["paragraph"], 2);
-    assert_eq!(signed["selected"]["words"], "never changed");
-}
-
-#[test]
-fn selected_words_that_the_paragraph_does_not_hold_sent_from_the_page() {
-    let place = Place::new();
-    let v1 = a_logged_narrative(&place);
-    let page = served(&place, &[NAME]);
-    let target = format!("{NAME}@{v1}");
-    let before = place.log();
-    let origin = format!("http://{}", page.host());
-    let response = page.post(
-        &target,
-        &origin,
-        "paragraph=2&selected=always+changed&words=Say+who.",
-    );
-    assert_eq!(response.status, 400, "{}", response.body);
+    assert_eq!(signed["words"], "Say who could change it.");
     assert!(
-        response.body.contains("paragraph 2 of boom-end-to-end@")
-            && response.body.contains("does not hold")
-            && response.body.contains("always changed"),
-        "{}",
-        response.body
+        signed.get("selected").is_none_or(Value::is_null),
+        "{signed}"
     );
-    assert_eq!(place.log(), before);
+    let second = paragraph(&page.page(&target).body, 2);
+    assert!(second.contains("Say who could change it."), "{second}");
+    assert!(!second.contains("<mark>"), "{second}");
 }
 
+/// A note that `boom note --selected` wrote gives its selected words in
+/// its box.
 #[test]
 fn selected_words_in_a_notes_box() {
     let place = Place::new();
@@ -3457,11 +3597,7 @@ fn a_note_sent_on_a_decisions_paragraph() {
     let page = served(&place, &[]);
     let target = format!("one-way@{v1}");
     let origin = format!("http://{}", page.host());
-    let response = page.post_on_claim(
-        &target,
-        &origin,
-        "paragraph=2&selected=the+other+option&words=Name+it.",
-    );
+    let response = page.post_on_claim(&target, &origin, "paragraph=2&words=Name+it.");
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
@@ -3470,11 +3606,14 @@ fn a_note_sent_on_a_decisions_paragraph() {
     let signed: Value =
         serde_json::from_str(place.log().last().unwrap()["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["paragraph"], 2);
-    assert_eq!(signed["selected"]["words"], "the other option");
+    assert!(
+        signed.get("selected").is_none_or(Value::is_null),
+        "{signed}"
+    );
     let html = page.at(&format!("claims/{target}")).body;
     let second = paragraph(&html, 2);
     assert!(second.contains("Name it."), "{second}");
-    assert!(second.contains("<mark>the other option</mark>"), "{second}");
+    assert!(!second.contains("<mark>"), "{second}");
     assert!(!paragraph(&html, 1).contains("Name it."));
 }
 

@@ -9,7 +9,7 @@ use boom::store;
 use serde_json::Value;
 use weir_resident::kit::{self, Setup};
 
-use super::support::{self, Place};
+use super::support::{self, Numbers, Place};
 
 /// A log of a case of the tests' support: each event that a store made
 /// by commands holds, its name and its arguments.
@@ -82,119 +82,529 @@ fn words(state: &boom::judge::State) -> String {
 #[test]
 fn each_table_is_what_the_judge_replays() {
     for events in cases() {
-        let (held, rows, logged) = kit::run(Setup::default(), |kit| async move {
-            let store = kit.store(ledger::schema(), ledger::SPOKEN).await;
-            let inputs = events
-                .iter()
-                .map(|(name, args)| ledger::raw(name, args.clone()).unwrap())
-                .collect();
-            store.commit(inputs).await.unwrap();
-            let leader = store.leader().unwrap();
-            let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-            let conn = boom::db::Sqlite(db.state_conn());
-            let held = words(&store::load_state(&conn).unwrap());
-            let rows: Vec<Vec<Value>> = ledger::table_names()
+        held_to_the_judges_replay(in_a_store(events));
+    }
+}
+
+/// What a store holds: the state that its tables hold, as words, the rows
+/// of each of its tables, and its log.
+struct Held {
+    state: String,
+    rows: Vec<Vec<Value>>,
+    logged: Vec<Logged>,
+}
+
+impl Held {
+    /// What the tables that `db` reads hold, of the store whose log is
+    /// `logged`.
+    fn of(db: &dyn boom::db::Db, logged: Vec<Logged>) -> Held {
+        Held {
+            state: words(&store::load_state(db).unwrap()),
+            rows: ledger::table_names()
                 .into_iter()
-                .map(|table| ledger::rows_of(&conn, table).unwrap())
-                .collect();
-            let mut statement = db
-                .eventlog_conn()
-                .prepare(
-                    "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, \
-                     sessionId FROM eventlog ORDER BY seqNumGlobal",
-                )
-                .unwrap();
-            let logged: Vec<Logged> = statement
-                .query_map([], |row| {
-                    Ok(Logged {
-                        number: row.get::<_, i64>(0)? as u64,
-                        parent: row.get::<_, i64>(1)? as u64,
-                        name: row.get(2)?,
-                        args: serde_json::from_str(&row.get::<_, String>(3)?).unwrap(),
-                        client: row.get(4)?,
-                        session: row.get(5)?,
-                    })
-                })
-                .unwrap()
-                .collect::<Result<_, _>>()
-                .unwrap();
-            (held, rows, logged)
-        });
-        // The judge's replay of the same entries, reading each body the
-        // events carry.
-        let read: Vec<boom::entry::Event> = logged
-            .iter()
-            .map(|event| boom::entry::Event::read(&event.name, &event.args).unwrap())
-            .collect();
-        let bodies: std::collections::BTreeMap<String, Vec<u8>> = read
-            .iter()
-            .flat_map(|event| event.blobs.iter())
-            .map(|blob| (blob.fingerprint.clone(), blob.bytes.clone()))
-            .collect();
-        // The tree's heads that the signed acts name, as the store's tree
-        // gives them.
-        let at = ledger::table_names()
-            .iter()
-            .position(|table| *table == "tree")
-            .unwrap();
-        let heads = rows[at]
-            .iter()
-            .map(|row| {
-                (
-                    row[0].as_u64().unwrap(),
-                    row[2].as_str().unwrap().to_owned(),
-                )
-            })
-            .chain([(0, boom::tree::EMPTY.to_owned())])
-            .collect();
-        let seeded = boom::judge::State {
-            heads,
-            ..boom::judge::State::default()
-        };
-        let (replayed, judgments) = boom::judge::replay_from(
-            seeded,
-            read.iter().zip(&logged).map(|(event, logged)| {
-                (
-                    logged.number,
-                    event.signed.as_str(),
-                    event.signature.as_deref(),
-                )
-            }),
-            |state, entry| {
-                if let boom::entry::Act::Proposed { claim, .. } = &entry.act {
-                    if let Some(text) = claim
-                        .body
-                        .as_ref()
-                        .and_then(|body| bodies.get(body))
-                        .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
-                    {
-                        state
-                            .paragraphs
-                            .insert(claim.body.clone().unwrap(), boom::narrative::held(&text));
-                    }
-                }
-            },
-        );
-        assert_eq!(held, words(&replayed));
-        let judged: Vec<Value> = judgments
-            .iter()
-            .map(|(seq, judgment)| {
-                Value::Array(vec![
-                    (*seq).into(),
-                    i64::from(judgment.counted).into(),
-                    judgment.reason.clone().into(),
-                ])
-            })
-            .collect();
-        let at = ledger::table_names()
-            .iter()
-            .position(|table| *table == "judgments")
-            .unwrap();
-        assert_eq!(rows[at], judged);
-        // And each table is the one the same materializers make in memory.
-        let again = ledger::replay(&logged).unwrap();
-        for (table, held) in ledger::table_names().into_iter().zip(&rows) {
-            assert_eq!(held, &ledger::rows_of(&again, table).unwrap(), "{table}");
+                .map(|table| ledger::rows_of(db, table).unwrap())
+                .collect(),
+            logged,
         }
+    }
+}
+
+/// Brings `events` into a store of their own, and gives what it holds.
+fn in_a_store(events: Vec<(String, Value)>) -> Held {
+    kit::run(Setup::default(), |kit| async move {
+        let store = kit.store(ledger::schema(), ledger::SPOKEN).await;
+        let inputs = events
+            .iter()
+            .map(|(name, args)| ledger::raw(name, args.clone()).unwrap())
+            .collect();
+        store.commit(inputs).await.unwrap();
+        let leader = store.leader().unwrap();
+        let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
+        let conn = boom::db::Sqlite(db.state_conn());
+        let mut statement = db
+            .eventlog_conn()
+            .prepare(
+                "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, \
+                 sessionId FROM eventlog ORDER BY seqNumGlobal",
+            )
+            .unwrap();
+        let logged: Vec<Logged> = statement
+            .query_map([], |row| {
+                Ok(Logged {
+                    number: row.get::<_, i64>(0)? as u64,
+                    parent: row.get::<_, i64>(1)? as u64,
+                    name: row.get(2)?,
+                    args: serde_json::from_str(&row.get::<_, String>(3)?).unwrap(),
+                    client: row.get(4)?,
+                    session: row.get(5)?,
+                })
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        Held::of(&conn, logged)
+    })
+}
+
+/// Holds what a store holds to the state that the judge's replay of the
+/// same entries builds in memory, which reads no table, to its
+/// judgments and its design book, and to the tables that the same
+/// materializers make in memory.
+fn held_to_the_judges_replay(held: Held) {
+    let Held {
+        state: held,
+        rows,
+        logged,
+    } = held;
+    // The judge's replay of the same entries, reading each body the
+    // events carry.
+    let read: Vec<boom::entry::Event> = logged
+        .iter()
+        .map(|event| boom::entry::Event::read(&event.name, &event.args).unwrap())
+        .collect();
+    let bodies: std::collections::BTreeMap<String, Vec<u8>> = read
+        .iter()
+        .flat_map(|event| event.blobs.iter())
+        .map(|blob| (blob.fingerprint.clone(), blob.bytes.clone()))
+        .collect();
+    // The tree's heads that the signed acts name, as the store's tree
+    // gives them.
+    let at = ledger::table_names()
+        .iter()
+        .position(|table| *table == "tree")
+        .unwrap();
+    let heads = rows[at]
+        .iter()
+        .map(|row| {
+            (
+                row[0].as_u64().unwrap(),
+                row[2].as_str().unwrap().to_owned(),
+            )
+        })
+        .chain([(0, boom::tree::EMPTY.to_owned())])
+        .collect();
+    let seeded = boom::judge::State {
+        heads,
+        ..boom::judge::State::default()
+    };
+    let (replayed, judgments) = boom::judge::replay_from(
+        seeded,
+        read.iter().zip(&logged).map(|(event, logged)| {
+            (
+                logged.number,
+                event.signed.as_str(),
+                event.signature.as_deref(),
+            )
+        }),
+        |state, entry| {
+            if let boom::entry::Act::Proposed { claim, .. } = &entry.act {
+                if let Some(text) = claim
+                    .body
+                    .as_ref()
+                    .and_then(|body| bodies.get(body))
+                    .and_then(|bytes| String::from_utf8(bytes.clone()).ok())
+                {
+                    state
+                        .paragraphs
+                        .insert(claim.body.clone().unwrap(), boom::narrative::held(&text));
+                }
+            }
+        },
+    );
+    assert_eq!(held, words(&replayed));
+    // The design book is the one that the replayed state gives.
+    let at = ledger::table_names()
+        .iter()
+        .position(|table| *table == "book")
+        .unwrap();
+    assert_eq!(rows[at], support::book_rows(&replayed));
+    let judged: Vec<Value> = judgments
+        .iter()
+        .map(|(seq, judgment)| {
+            Value::Array(vec![
+                (*seq).into(),
+                i64::from(judgment.counted).into(),
+                judgment.reason.clone().into(),
+            ])
+        })
+        .collect();
+    let at = ledger::table_names()
+        .iter()
+        .position(|table| *table == "judgments")
+        .unwrap();
+    assert_eq!(rows[at], judged);
+    // And each table is the one the same materializers make in memory.
+    let again = ledger::replay(&logged).unwrap();
+    for (table, held) in ledger::table_names().into_iter().zip(&rows) {
+        assert_eq!(held, &ledger::rows_of(&again, table).unwrap(), "{table}");
+    }
+}
+
+/// A version that the generator made: its claim, its version, and the
+/// person who proposed it, or none for an agent.
+struct Made {
+    name: String,
+    version: String,
+    author: Option<usize>,
+}
+
+/// The newest version made of one of the claims whose names start with
+/// `prefix`, which `numbers` picks.
+fn newest_of<'a>(made: &'a [Made], prefix: &str, numbers: &mut Numbers) -> Option<&'a Made> {
+    let names: std::collections::BTreeSet<&str> = made
+        .iter()
+        .filter(|made| made.name.starts_with(prefix))
+        .map(|made| made.name.as_str())
+        .collect();
+    let name = *names.iter().nth(numbers.below(names.len().max(1)))?;
+    made.iter().rfind(|made| made.name == name)
+}
+
+/// The notes on the claim `name` that no version answers, as `boom show`
+/// gives them.
+fn open_notes(place: &Place, name: &str) -> Vec<String> {
+    place.show(name)["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|note| note["status"] == "open")
+        .map(|note| note["note"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// The arguments of the proposal of a version of the narrative `name`,
+/// written at `act`, that amends `base` where there is one, answers each
+/// open note of the narrative and includes each of `included`.
+fn narrative_args(
+    place: &Place,
+    name: &str,
+    base: Option<&str>,
+    included: &[String],
+    act: usize,
+) -> Vec<String> {
+    let file = place.file(&format!("{name}-{act}.md"), support::NARRATIVE);
+    let mut args: Vec<String> = ["propose", "narrative", name, "A narrative", "--body", &file]
+        .map(str::to_owned)
+        .to_vec();
+    if let Some(base) = base {
+        args.extend(["--amends".to_owned(), base.to_owned()]);
+        for note in open_notes(place, name) {
+            args.push("--answers".to_owned());
+            args.push(format!("{note}=The generator answered it at {act}."));
+        }
+    }
+    for included in included {
+        args.extend(["--includes".to_owned(), included.clone()]);
+    }
+    args
+}
+
+/// The arguments of the proposal of a version of the outline of the
+/// book, with the newest version made of each narrative, amending the
+/// newest version made of the outline where there is one.
+fn outline_args(made: &[Made]) -> Vec<String> {
+    let mut newest: Vec<String> = Vec::new();
+    for narrative in made
+        .iter()
+        .filter(|made| made.name.starts_with("narrative-"))
+    {
+        let held = format!("{}@", narrative.name);
+        newest.retain(|kept| !kept.starts_with(&held));
+        newest.push(format!("{}@{}", narrative.name, narrative.version));
+    }
+    let mut args: Vec<String> = [
+        "propose",
+        "outline",
+        "the-design-book",
+        "The design book",
+        "--view",
+        "book",
+        "--provenance",
+        "the-generator",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    for narrative in newest {
+        args.extend(["--narrative".to_owned(), narrative]);
+    }
+    if let Some(base) = made.iter().rfind(|made| made.name == "the-design-book") {
+        args.extend(["--amends".to_owned(), base.version.clone()]);
+    }
+    args
+}
+
+/// The log that the generator seeded with `seed` makes, in a store that
+/// ada and bea hold: proposals of invariants by agents and by persons,
+/// each citing up to two versions made before; amendments; accepts and
+/// rejects, by the versions' authors and by others; withdrawals by their
+/// authors; supersessions; narratives that include versions made before,
+/// with notes, and new versions of them that answer the notes; and
+/// versions of the outline of the book, one of them the log's last
+/// entry. Each act runs as a command; an accept that a command refuses is
+/// committed by hand, and counts for nothing.
+fn generated(seed: u64) -> Place {
+    let place = Place::new();
+    let ada = place.made();
+    let bea = place.registered(&ada, "bea", 2);
+    let persons = [("ada", ada.as_str()), ("bea", bea.as_str())];
+    let mut numbers = Numbers(seed);
+    let mut made: Vec<Made> = Vec::new();
+    // The claims that a person accepted a version of, which may stand
+    // still.
+    let mut accepted: Vec<String> = Vec::new();
+    // A command whose refusal the generator takes as an act that does
+    // not happen.
+    let tried = |args: &[&str]| -> Option<Value> {
+        let mut all = args.to_vec();
+        all.push("--json");
+        let outcome = place.run(&all);
+        match outcome.code {
+            0 => Some(serde_json::from_str(&outcome.stdout).unwrap()),
+            2 => None,
+            _ => panic!("{args:?}: {outcome:?}"),
+        }
+    };
+    for act in 0..60 {
+        let author = numbers.below(3).checked_sub(1);
+        let by: Vec<&str> = match author {
+            Some(person) => vec!["--key", persons[person].1],
+            None => vec!["--provenance", "the-generator"],
+        };
+        let cited: Vec<String> = (0..numbers.below(3))
+            .filter(|_| !made.is_empty())
+            .map(|_| {
+                let at = numbers.below(made.len());
+                format!("{}@{}", made[at].name, made[at].version)
+            })
+            .collect();
+        match numbers.below(9) {
+            // A first version of an invariant, or a new version of one.
+            0 | 1 => {
+                let amended = if numbers.below(2) == 0 {
+                    newest_of(&made, "claim-", &mut numbers)
+                        .map(|made| (made.name.clone(), made.version.clone()))
+                } else {
+                    None
+                };
+                let (name, base) = amended.map_or_else(
+                    || (format!("claim-{act}"), None),
+                    |(name, base)| (name, Some(base)),
+                );
+                let statement = format!("A claim that the generator wrote at {act}.");
+                let mut args = vec!["propose", "invariant", &name, &statement];
+                match &base {
+                    Some(base) => args.extend(["--amends", base]),
+                    None if numbers.below(2) == 0 => args.extend(["--repository", "shop"]),
+                    None => args.push("--system"),
+                }
+                let own = format!("{name}@");
+                for source in cited.iter().filter(|source| !source.starts_with(&own)) {
+                    args.extend(["--source", source]);
+                }
+                args.extend(&by);
+                if let Some(answer) = tried(&args) {
+                    made.push(Made {
+                        name,
+                        version: answer["version"].as_str().unwrap().to_owned(),
+                        author,
+                    });
+                }
+            }
+            // An accept by one of the two, by hand where the command
+            // refuses it.
+            2 | 3 => {
+                if made.is_empty() {
+                    continue;
+                }
+                let target = &made[numbers.below(made.len())];
+                let (person, key) = persons[numbers.below(2)];
+                let named = format!("{}@{}", target.name, target.version);
+                if tried(&["accept", &named, "--key", key]).is_some() {
+                    accepted.push(target.name.clone());
+                } else {
+                    place.append_by_hand(
+                        &support::accept_entry(person, &target.name, &target.version),
+                        Some(std::path::Path::new(key)),
+                    );
+                }
+            }
+            // A reject by one of the two.
+            4 => {
+                if made.is_empty() {
+                    continue;
+                }
+                let target = &made[numbers.below(made.len())];
+                let named = format!("{}@{}", target.name, target.version);
+                let key = persons[numbers.below(2)].1;
+                tried(&["reject", &named, "--reason", "the generator", "--key", key]);
+            }
+            // A withdrawal by its author.
+            5 => {
+                if made.is_empty() {
+                    continue;
+                }
+                let target = &made[numbers.below(made.len())];
+                let named = format!("{}@{}", target.name, target.version);
+                let mut args = vec!["withdraw", &named, "--reason", "the generator"];
+                match target.author {
+                    Some(person) => args.extend(["--person", persons[person].0]),
+                    None => args.extend(["--provenance", "the-generator"]),
+                }
+                tried(&args);
+            }
+            // A version of a new claim that supersedes an invariant that a
+            // person accepted, where it stands still.
+            6 => {
+                let targets: Vec<&String> = accepted
+                    .iter()
+                    .filter(|name| name.starts_with("claim-"))
+                    .collect();
+                if targets.is_empty() {
+                    continue;
+                }
+                let target = targets[numbers.below(targets.len())].clone();
+                let name = format!("supersedes-{act}");
+                let mut args = vec![
+                    "supersede",
+                    &target,
+                    &name,
+                    "A claim that supersedes another.",
+                    "--reason",
+                    "the generator",
+                ];
+                args.extend(&by);
+                if let Some(answer) = tried(&args) {
+                    made.push(Made {
+                        name,
+                        version: answer["version"].as_str().unwrap().to_owned(),
+                        author,
+                    });
+                }
+            }
+            // A narrative that includes versions made before, or a new
+            // version of one that answers each of its open notes.
+            7 => {
+                let amended = if numbers.below(2) == 0 {
+                    newest_of(&made, "narrative-", &mut numbers)
+                        .map(|made| (made.name.clone(), made.version.clone()))
+                } else {
+                    None
+                };
+                let (name, base) = amended.map_or_else(
+                    || (format!("narrative-{act}"), None),
+                    |(name, base)| (name, Some(base)),
+                );
+                let included: Vec<String> = cited
+                    .into_iter()
+                    .filter(|cited| !cited.starts_with("narrative-"))
+                    .collect();
+                let mut args = narrative_args(&place, &name, base.as_deref(), &included, act);
+                args.extend(by.iter().map(|&arg| arg.to_owned()));
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                if let Some(answer) = tried(&args) {
+                    made.push(Made {
+                        name,
+                        version: answer["version"].as_str().unwrap().to_owned(),
+                        author,
+                    });
+                }
+            }
+            // A version of the outline of the book, or a note on a
+            // version of a narrative.
+            _ => {
+                let narratives: Vec<&Made> = made
+                    .iter()
+                    .filter(|made| made.name.starts_with("narrative-"))
+                    .collect();
+                if narratives.len() >= 2 && numbers.below(3) == 0 {
+                    let args = outline_args(&made);
+                    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                    if let Some(answer) = tried(&args) {
+                        made.push(Made {
+                            name: "the-design-book".to_owned(),
+                            version: answer["version"].as_str().unwrap().to_owned(),
+                            author: None,
+                        });
+                    }
+                } else if !narratives.is_empty() {
+                    let target = narratives[numbers.below(narratives.len())];
+                    let named = format!("{}@{}", target.name, target.version);
+                    let paragraph = (1 + numbers.below(3)).to_string();
+                    let words = format!("A note that the generator wrote at {act}.");
+                    let (person, key) = persons[numbers.below(2)];
+                    tried(&[
+                        "note",
+                        &named,
+                        "--paragraph",
+                        &paragraph,
+                        &words,
+                        "--person",
+                        person,
+                        "--key",
+                        key,
+                    ]);
+                }
+            }
+        }
+    }
+    // Last, a new version of each narrative with open notes, which
+    // answers them, and then a version of the outline: the book that the
+    // tables end with is the one that the outline's proposal wrote, which
+    // reads the narratives it holds short.
+    let noted: std::collections::BTreeSet<String> = made
+        .iter()
+        .filter(|made| made.name.starts_with("narrative-"))
+        .map(|made| made.name.clone())
+        .filter(|name| !open_notes(&place, name).is_empty())
+        .collect();
+    for name in noted {
+        let base = made.iter().rfind(|made| made.name == name).unwrap();
+        let mut args = narrative_args(&place, &name, Some(&base.version), &[], 60);
+        args.extend(["--provenance".to_owned(), "the-generator".to_owned()]);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let answer = place.json(&args);
+        made.push(Made {
+            name,
+            version: answer["version"].as_str().unwrap().to_owned(),
+            author: None,
+        });
+    }
+    if made.iter().any(|made| made.name.starts_with("narrative-")) {
+        let args = outline_args(&made);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        place.json(&args);
+    }
+    place
+}
+
+#[test]
+fn a_generated_log_folds_to_what_the_judge_replays() {
+    // Each log in the store that its commands wrote, whose tree's heads
+    // its persons' acts name.
+    let logs: Vec<Held> = [20_261_216, 7, 1_763_424_600]
+        .into_iter()
+        .map(|seed| {
+            let place = generated(seed);
+            let logged = place.opened().events().unwrap();
+            Held::of(&place.sqlite(), logged)
+        })
+        .collect();
+    // The logs hold each act that the generator makes.
+    let acts: std::collections::BTreeSet<&str> = logs
+        .iter()
+        .flat_map(|held| &held.logged)
+        .map(|event| event.name.as_str())
+        .collect();
+    for act in [
+        "v1.Proposed",
+        "v1.Accepted",
+        "v1.Rejected",
+        "v1.Withdrawn",
+        "v1.Noted",
+    ] {
+        assert!(acts.contains(act), "no {act} in {acts:?}");
+    }
+    for held in logs {
+        held_to_the_judges_replay(held);
     }
 }

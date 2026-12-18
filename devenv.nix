@@ -189,6 +189,16 @@ let
     assert pkgs.jq.version == "1.8.2";
     pkgs.jq;
 
+  # bun, which runs the site's checks and wrote site/bun.lock: nixpkgs'
+  # build, pinned by devenv.lock and asserted to be this version, which
+  # root:toolchain reads. The pages job takes the same release by the
+  # bun-version of .github/workflows/pages.yml, which nix:test holds to
+  # this line, so the two pins never differ
+  # (tools-at-their-pinned-versions).
+  bun =
+    assert pkgs.bun.version == "1.4.2";
+    pkgs.bun;
+
   # cargo-deny, which the crates' lint tasks run over the licence of each
   # crate that the build resolves, by deny.toml
   # (a-tools-dependencies-leave-its-license-free;
@@ -279,7 +289,7 @@ in
     proto
     openspec
     vale
-    pkgs.bun
+    bun
     pkgs.biome
     pkgs.playwright-test
     # The plugin's checks: Claude Code validates the plugin and the

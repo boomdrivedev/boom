@@ -63,12 +63,22 @@ boom SHALL order two versions by their release numbers, major first. A boom of n
 
 ### Requirement: The tree makes no version and no tag
 
-No script, workflow or task of the tree SHALL reckon a version, write one into a file, commit a release, tag, push a tag or make a GitHub release. A version of boom SHALL be the name that git-cliff gives a landing of main in timber's publish, and its tag SHALL be timber's, on the commit that main landed.
+No script, workflow or task of the tree SHALL reckon a version, write one into a file, commit a release, tag, push a tag or make a GitHub release by a command of its own. A version of boom SHALL be the name that git-cliff gives a landing of main in timber's publish, which the workflow `release` runs through timber's action, and its tag SHALL be timber's, on the commit that main landed.
 
 #### Scenario: The workflows and the tasks
 
 - **WHEN** the tree's workflows, scripts and moon tasks are read
-- **THEN** none runs git-cliff, `git tag`, a push of `refs/tags/` or `gh release`, none names `set-version`, `.github/workflows/` holds `pages.yml` alone, and the root project has no task `versions` and no task `release`
+- **THEN** none runs git-cliff, `git tag`, a push of `refs/tags/` or `gh release`, none names `set-version`, `.github/workflows/` holds `pages.yml` and `release.yml` alone, and the root project has no task `versions` and no task `release`
+
+#### Scenario: The workflows as nix:test reads them
+
+- **WHEN** `nix:test` reads the files of `.github/workflows/` and each line of them
+- **THEN** it finds `pages.yml` and `release.yml` alone, no line runs git-cliff, `git tag`, a push of `refs/tags/` or `gh release`, and none names `set-version`, and the case reports nothing
+
+#### Scenario: A workflow that tags
+
+- **WHEN** the case reads, each in place of the tree's workflows, the workflows with a third, `tag.yml`, and the workflows with `pages.yml` holding a line `run: git tag "v$VERSION"`
+- **THEN** it reports a line for each, naming `tag.yml`, or naming `pages.yml` and `git tag`
 
 ### Requirement: cliff.toml is the template of boom's notes
 
@@ -92,3 +102,83 @@ No script, workflow or task of the tree SHALL reckon a version, write one into a
 
 - **WHEN** `cliff.toml` is read
 - **THEN** its `[changelog]` names no `output`, and the tree holds no `CHANGELOG.md`
+
+### Requirement: timber's policy declares boom as one component of no output
+
+`.config/timber.toml` SHALL declare one `[[component]]`, named `boom`, with no output, no projection and the prefix `v`, and SHALL declare no `[build.outputs]`, so that a version of boom is a name and a tag on the commit that main landed. A case of `nix:test` SHALL hold the policy to this, with a line that names the table or the key for each break (`a-version-belongs-to-a-declared-component@599ce9146994`).
+
+#### Scenario: The component as it lands
+
+- **WHEN** `nix:test` reads the tree's `.config/timber.toml` as TOML
+- **THEN** it finds one `[[component]]`, `boom`, with `outputs = []`, no `projections` and `prefix = "v"`, and no `[build.outputs]`, and the case reports nothing
+
+#### Scenario: A policy that is not one component of no output
+
+- **WHEN** the case reads, each in place of the tree's policy, a policy with a second `[[component]]`, the component named `cli`, `outputs = ["boom.tar.gz"]`, `prefix = "boom-v"`, and a `[build.outputs]` table
+- **THEN** it reports a line for each, naming `[[component]]` with the component's name and the key, or naming `[build.outputs]`
+
+### Requirement: The component's paths are what a host takes of boom at its tag
+
+The paths of the component `boom` SHALL hold each file that boom's flake builds its packages and its module from, with boom's plugins and the marketplace that a host takes at the tag, and SHALL hold no file of the site, the specs, the examples or the docs, and neither `cliff.toml` nor the policy. A path matches as timber matches it, `*` matching `/` too. A case of `nix:test` SHALL report each file that falls on the wrong side.
+
+#### Scenario: The files that a version is made from
+
+- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `crates/boom/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
+- **THEN** each lies under a path, and the case reports nothing
+
+#### Scenario: The files that no host takes
+
+- **WHEN** `nix:test` matches `README.md`, `CLAUDE.md`, `site/package.json`, `openspec/config.yaml`, `examples/claims.json`, `cliff.toml`, `.config/timber.toml`, `devenv.nix` and `moon.yml` against the paths of the tree's policy
+- **THEN** none lies under a path, and the case reports nothing
+
+#### Scenario: Paths that leave out what a version is made from
+
+- **WHEN** the case reads, each in place of the tree's policy, the component's paths with `crates/**` left out, with `schema/**` left out, with `plugins/**` left out, and with `"**"` added
+- **THEN** it reports a line for each, naming the file that lies under no path, or the file that lies under one
+
+### Requirement: timber's policy gives boom's bump
+
+`.config/timber.toml`'s `[version]` SHALL give `features_always_bump_minor = true` and `breaking_always_bump_major = false`, the bump that `cliff.toml`'s `[bump]` gave each version up to `v0.43.3`: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. A case of `nix:test` SHALL report each key that the table does not give so.
+
+#### Scenario: The bump as it lands
+
+- **WHEN** `nix:test` reads the tree's `.config/timber.toml`
+- **THEN** its `[version]` gives both keys as this requirement says, and the case reports nothing
+
+#### Scenario: Another bump
+
+- **WHEN** the case reads, each in place of the tree's policy, a policy with no `[version]`, one with `breaking_always_bump_major = true`, and one with `features_always_bump_minor = false`
+- **THEN** it reports a line for each, naming `[version]` and the key
+
+### Requirement: The workflow release publishes each landing through timber's action
+
+`.github/workflows/release.yml` SHALL run on each push to `main` alone, with its own permissions `contents: read` and one job, `publish`, granted `contents: write`, `id-token: write` and `packages: write`, one run at a time and none cancelled. Its one step SHALL be `boomdrivedev/timber-action@v1`, given `vars.TIMBER_REGISTRY` and `vars.TIMBER_DRIVE`, and no line SHALL run a command (`mains-ci-job-runs-timber-follow-after-its-publish@32704d75221d`).
+
+#### Scenario: The workflow as it lands
+
+- **WHEN** `nix:test` reads `.github/workflows/release.yml`
+- **THEN** it runs on a push to `main` and on no other event, its own permissions are `contents: read`, its one job `publish` is granted the three permissions in the concurrency group `timber-publish` with `cancel-in-progress: false`, its one step uses `boomdrivedev/timber-action@v1` with `registry: ${{ vars.TIMBER_REGISTRY }}` and `drive: ${{ vars.TIMBER_DRIVE }}`, no line holds `run:`, and the case reports nothing
+
+#### Scenario: A workflow that is not the action's one step
+
+- **WHEN** the case reads, each in place of the tree's `release.yml`, one that also runs on `pull_request`, one whose job `publish` is granted no `id-token: write`, one with a second job `build`, one whose step uses `boomdrivedev/timber-action@main`, and one with a step `run: timber publish "$GITHUB_SHA"`
+- **THEN** it reports a line for each, naming the events, the permissions, the jobs, the steps or the line that runs a command
+
+### Requirement: timber's policy lists the workflow release as its signer main
+
+`.config/timber.toml` SHALL list the signer `main` as `https://github.com/boomdrivedev/boom/.github/workflows/release.yml@refs/heads/main`, of the kinds `provenance` and `promotion`, and its `[acceptance]` SHALL require a `provenance` claim of `main`. A case of `nix:test` SHALL report each break, naming the table and the key, and the workflow that the listing names where the tree holds no such file (`timber-signs-in-a-ci-job-by-its-workflow-identity@e93c0bf8dc9e`).
+
+#### Scenario: The signer as it lands
+
+- **WHEN** `nix:test` reads the tree's `.config/timber.toml` and the files of `.github/workflows/`
+- **THEN** `[signers.main]` lists the workflow `release` on `refs/heads/main` with both kinds, `[acceptance]` requires a `provenance` of `main`, the tree holds `release.yml`, and the case reports nothing
+
+#### Scenario: Another signer, or no acceptance
+
+- **WHEN** the case reads, each in place of the tree's policy, a policy with no `[signers.main]`, one that lists `pages.yml`, one that lists the workflow on `refs/heads/release`, one whose kinds leave out `promotion`, and one with no `[acceptance]`
+- **THEN** it reports a line for each, naming `[signers.main]` and `workflow` or `kinds`, or naming `[acceptance]`
+
+#### Scenario: No workflow at the signer's listing
+
+- **WHEN** the case reads the tree's policy beside workflows that hold no `release.yml`
+- **THEN** it reports a line naming `[signers.main]` and `.github/workflows/release.yml`

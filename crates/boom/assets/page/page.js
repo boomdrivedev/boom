@@ -1,7 +1,12 @@
-// boom's page script: the viewer of a narrative's figures and mdBook's
-// keys, on a narrative's page alone. It reads the page it runs on and
-// nothing else, asks for no resource and writes no storage
-// (boom-page-shows-each-figure-full-screen-and-steps-through-them).
+// boom's page script, on a narrative's page, a claim's page and the view
+// "Waiting on you": the viewer of a page's figures and mdBook's keys, and
+// the page held while the person's key waits for a touch. It reads the
+// page it runs on and nothing else, asks for no resource and writes no
+// storage: each form is the browser's own request
+// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you,
+// boom-page-shows-each-figure-full-screen-and-steps-through-them,
+// no-page-loses-what-a-person-has-typed,
+// a-wait-or-a-failure-shows-where-the-person-acted).
 (() => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: a classic script, which `<script src>` runs outside strict mode, not a module.
   "use strict";
@@ -259,5 +264,101 @@
     if (viewer?.dialog.open) {
       fit();
     }
+  });
+
+  // The page's note forms, each one box on its whole paragraph, and its
+  // act forms, each a batch's, and a batch's Try again. The script reads
+  // no selection (a-note-on-the-page-is-on-a-whole-paragraph).
+  const noteForms = () => Array.from(main.querySelectorAll("details.write form"));
+  const actForms = () => Array.from(main.querySelectorAll("form.round"));
+
+  // While a form's act waits for the key, the form shows the box that
+  // asks for the touch, and each other note and act form is disabled
+  // until the answer comes, so nothing that the person starts there is
+  // lost. The form takes with it the words of each other note form that
+  // is open, which the page of the answer draws open again, and the
+  // reason of each other batch's form that holds one, which it draws in
+  // that form again.
+  const asking = document.querySelector("template.asking");
+  let sent = null;
+  const acts = { accept: "accept", "send-back": "send back", drop: "drop" };
+  const add = (form, name, value) => {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    input.dataset.kept = "";
+    form.append(input);
+  };
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (
+      !(form instanceof HTMLFormElement) ||
+      !(noteForms().includes(form) || actForms().includes(form))
+    ) {
+      return;
+    }
+    if (sent) {
+      event.preventDefault();
+      return;
+    }
+    sent = form;
+    for (const other of noteForms()) {
+      const details = other.closest("details");
+      const words = other.elements.words.value;
+      if (other !== form && details?.open && words.trim() !== "") {
+        add(form, "keep", other.dataset.at);
+        add(form, "keep-words", words);
+      }
+    }
+    for (const other of actForms()) {
+      const reason = other.elements.reason?.value ?? "";
+      if (other !== form && other.dataset.at && reason.trim() !== "") {
+        add(form, "keep", other.dataset.at);
+        add(form, "keep-words", reason);
+      }
+    }
+    if (asking) {
+      const box = asking.content.firstElementChild.cloneNode(true);
+      const act = form.dataset.act ?? acts[event.submitter?.value] ?? "act";
+      for (const word of box.querySelectorAll(".act")) {
+        word.textContent = act;
+      }
+      box.dataset.sent = "";
+      form.append(box);
+    }
+    for (const other of [...noteForms(), ...actForms()]) {
+      if (other !== form) {
+        for (const control of other.elements) {
+          control.disabled = true;
+        }
+      }
+    }
+    // The form's own controls are disabled once the browser has read
+    // them for the request.
+    window.setTimeout(() => {
+      for (const control of form.elements) {
+        if (control instanceof HTMLButtonElement) {
+          control.disabled = true;
+        }
+      }
+    }, 0);
+  });
+
+  // A page that the browser shows again from its history takes forms
+  // again.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted || !sent) {
+      return;
+    }
+    for (const kept of sent.querySelectorAll("[data-kept], [data-sent]")) {
+      kept.remove();
+    }
+    for (const form of [...noteForms(), ...actForms()]) {
+      for (const control of form.elements) {
+        control.disabled = false;
+      }
+    }
+    sent = null;
   });
 })();

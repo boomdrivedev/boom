@@ -323,6 +323,13 @@ pub struct Claim {
     pub standing: Option<String>,
     /// Its versions, in the order proposed.
     pub versions: Vec<Version>,
+    /// Whether its versions were read whole, each with its proposer and
+    /// its proposal, or made from an entry's act. A claim read short holds
+    /// of each version only what the other columns of `versions` hold: no
+    /// proposer, and no part of its proposal but its name, its kind, its
+    /// version, its base, its statement, its scenarios and its body
+    /// (booms-judge-reads-a-claim-that-an-event-only-cites-without-its-proposals).
+    pub whole: bool,
 }
 
 impl Version {
@@ -3053,6 +3060,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                     repository: term.clone(),
                     standing: None,
                     versions: Vec::new(),
+                    whole: true,
                 });
             entry_claim.versions.push(Version {
                 proposal: (**claim).clone(),
@@ -3371,6 +3379,7 @@ mod tests {
                     standing: (status == Status::Accepted)
                         .then_some(version.proposal.version.clone()),
                     versions: vec![version],
+                    whole: true,
                 },
             );
         };

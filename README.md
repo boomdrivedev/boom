@@ -93,18 +93,22 @@ claims that hold.
   the WebAssembly module.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
-  in an event. boom keeps it by its fingerprint in its database of
-  files, `files.sqlite` in the store's folder, before it commits the
-  event that lists it, so each event stays small enough for the store's
-  sync. On a machine attached to the cloud, `boom host` sends each file
+  in an event. boom keeps it by its fingerprint in the drive's own
+  database of files, `stores/boom_<drive>/files.sqlite`, before it
+  commits the event that lists it, so each event stays small enough for
+  the store's sync. Each drive has its own, a drive that no account
+  holds among them, and boom reads a drive's files from it alone. For a
+  drive that an account's `host.toml` names, `boom host` sends each file
   that a new entry names to the cloud before it commits the entry's
   event, since the drive's store in the cloud takes an event only once
   it holds the event's files. It also fetches each file that its store
   lists and the machine lacks, such as the image of an entry made on
   another machine, and keeps the file only once its bytes match its size
-  and fingerprint. A machine with no cloud keeps its files as before, and
-  sends and fetches none. An event that an older boom wrote carries its
-  files with it, and boom reads them from there.
+  and fingerprint. The files of a drive that no account holds, whatever
+  its id, stay on the machine: nothing sends or fetches them, and
+  `files.sqlite` is their only home. The host's own `host.toml`, which
+  lists those drives, attaches none. An event that an older boom wrote
+  carries its files with it, and boom reads them from there.
 - **A hash tree proves the log.** Each event is a leaf of the hash tree
   of Certificate Transparency, in the log's order, and the store keeps
   the tree with each event. No entry carries the hash of another, so a
@@ -357,9 +361,10 @@ claims that hold.
   and refuses each other ask. A read that finds the store held reads
   through it, and a write waits up to 30 seconds for the store. A
   command closes its connection to `boom host`, or to the command that
-  holds the store, before a person's key signs, and opens the store
-  again once the key has signed, so `boom host` may end while the
-  person touches the key and the act still commits. A
+  holds the store, and lets go of a store that it holds alone, before a
+  person's key signs, and opens the store again once the key has
+  signed, so `boom host` may end and other commands write while the
+  person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
   events sync. A read starts none. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
@@ -508,17 +513,20 @@ claims that hold.
   with its number, each included claim after the first paragraph that
   names it, and each note at its paragraph, with its selected words
   marked. It draws the paragraphs, the place of each included claim and
-  each note from the page that boom's judge gives. The title and each paragraph
-  have a form for a note, with a field for the selected words. The page
-  of a claim gives its statement and each paragraph of its body with
-  the same form. The page signs the note of its form with the key of
+  each note from the page that boom's judge gives. The title and each
+  paragraph have a form for a note, with one box, "Your note on ¶<n>".
+  A note from the page is on its whole paragraph, and the page selects
+  no words: a person who means a few words quotes them in the note. The
+  page of a claim gives its statement and each paragraph of its body
+  with the same form. The page signs the note of its form with the key of
   Boom's settings, and gives no form where they name none of the
   person's. boom computes the page
   from the log for each request, and no file holds it. The page loads
   nothing from another host. A `mermaid` code block in a body shows as a
   picture, drawn by Mermaid's script, which boom holds in its binary and
-  serves itself. A narrative's page runs boom's own script beside
-  Mermaid's, which boom serves the same way. The page shows each image
+  serves itself. A narrative's page, a claim's page and "Waiting on
+  you" run boom's own script, which boom serves the same way. The page
+  shows each image
   that the version names, and boom serves the image that this machine
   keeps under the token at `images/sha256-<hex>`, with the type that its
   bytes give and a policy
@@ -612,6 +620,22 @@ claims that hold.
   it gives the command of each. The page of a proposed narrative that
   heads a batch gives the same acts. Rule set 4 lets a reject say
   `send_back` or `drop`.
+- **The page asks for the touch.** `boom page` signs each act on a
+  thread of its own, one at a time, and the form's answer waits for it
+  while the page answers each other request; no page reloads itself.
+  The paragraph or the batch where the act was made says "Touch your
+  security key to sign the note." and "Touch your security key when it
+  blinks", with the key's kind, its fingerprint and its path. On a
+  narrative's page, a claim's page and "Waiting on you", the other forms
+  wait meanwhile, each note form that the person had open comes back
+  open with its words, and each reason written on another batch comes
+  back in its form. Once the key
+  has waited 120 seconds, the page lets the signature go, ends the
+  `ssh-keygen` that it started, so the key is free, writes no act, and
+  says that the signature timed out, with the form and its words and
+  Try again. Where the key's program fails, the place says what to do,
+  as "Boom couldn't reach your security key. Check that it's plugged in,
+  then try again.", with the program's own words under it.
 - **boom wait returns when the round ends.** `boom wait
   <name>@<version>` reads the log until the person's round on that
   version, or on the newest draft of its line, ends. `boom wait --origin
@@ -778,8 +802,13 @@ and 3 when it cannot run, and on 2 and 3 it writes nothing.
 
 A version of boom is the name that git-cliff gives a landing of main in
 timber's publish, which tags the commit that main landed as `v<x.y.z>`.
-No file of the tree carries a version: `boom --version` names the
-revision that boom was built from and the build that made it.
+The workflow `release`, `.github/workflows/release.yml`, runs that
+publish at each push to main, by the one step of timber's action,
+`boomdrivedev/timber-action`. A landing makes a version where it changes
+what boom's flake builds, or the plugin or the marketplace that a host
+takes at the tag, as `.config/timber.toml` declares. No file of the
+tree carries a version: `boom --version` names the revision that boom
+was built from and the build that made it.
 
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's
@@ -852,6 +881,8 @@ tag.
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
+| `.config/timber.toml` | timber's policy for boom: one component of no output, its paths, its prefix `v`, its bump and its signer `main`, which `nix:test` holds |
+| `.github/workflows/release.yml` | the workflow `release`: at each push to main, timber's publish of the landing and its follow, by the one step of timber's action, which `nix:test` holds |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
 | `LICENSE-MIT`, `LICENSE-APACHE` | boom's two licenses, of which each user takes one |

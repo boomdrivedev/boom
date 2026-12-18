@@ -1,10 +1,11 @@
 # git-cliff's template of boom's notes: timber's publish renders the
 # notes of each version of boom under its [changelog] and [git] tables
 # (a-versions-notes-are-rendered-by-the-version-rules-tool). timber's
-# version rule gives the bump, the initial version and the prefix of the
-# tag, so this file names none of them. It names no output, so timber's
-# publish makes no release commit for boom, and the tree keeps no
-# changelog (a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs).
+# policy, .config/timber.toml, gives the bump and the prefix of the tag,
+# so this file names neither, nor the initial version, which timber's
+# version rule gives. It names no output, so timber's publish makes no
+# release commit for boom, and the tree keeps no changelog
+# (a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs).
 #
 # sluice's cliff.toml at boomdrivedev/sluice b6c30e78, for boom: its
 # addresses are boom's repository's.

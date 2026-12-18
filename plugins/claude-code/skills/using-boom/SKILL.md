@@ -160,7 +160,8 @@ intent_show. It serves no person's act.
 
 You may propose versions. Load the skill `proposing-claims` before you
 propose an invariant, a decision, an assumption, a term or a context.
-Load it too before you run `boom supersede`. Run it only for a
+`proposing-claims` also says whether a finding is a claim at all, or
+goes into the change's OpenSpec design. Load it too before you run `boom supersede`. Run it only for a
 duplicate, or for a claim that another claim replaces, and never to get
 your own change through. When your work breaks an accepted claim, tell
 the person.
