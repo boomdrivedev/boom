@@ -56,7 +56,7 @@ record 0011).
 #### Scenario: Each command served or absent
 
 - **WHEN** boom reads its commands from the definition of its command line
-- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Boom names `terms check`, `approve`, `append`, `host`, `import ledger`, `intent yes`, `intent drop`, `intent split`, `intent done`, `intent reopen`, `intent cancel` and `intent acts` as absent. Each argument of a served command is an argument of its tool, except `key`, `store`, `drive` and `json`
+- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Boom names `terms check`, `approve`, `append`, `host`, `import ledger`, `intent accept`, `intent reject`, `intent split`, `intent done`, `intent reopen`, `intent cancel` and `intent acts` as absent. Each argument of a served command is an argument of its tool, except `key`, `store`, `drive` and `json`
 
 #### Scenario: A term proposed through its tool
 
@@ -265,12 +265,12 @@ No tool SHALL write a note, send a person's notes or serve a page. Boom SHALL na
 
 ### Requirement: No tool acts on an intent for a person
 
-`boom mcp` SHALL serve no `intent yes`, `intent drop`, `intent split`, `intent done`, `intent reopen` or `intent cancel`, each a person's act signed with their key, and no `intent acts`, which the tool that runs the work reads at its own position. A call of one SHALL be answered with the JSON-RPC error `-32602`, naming the tool and saying why, and the log SHALL be as it was.
+`boom mcp` SHALL serve no `intent accept`, `intent reject`, `intent split`, `intent done`, `intent reopen` or `intent cancel`, each a person's act signed with their key, and no `intent acts`, which the tool that runs the work reads at its own position. A call of one SHALL be answered with the JSON-RPC error `-32602`, naming the tool and saying why, and the log SHALL be as it was.
 
-#### Scenario: A yes asked of the server
+#### Scenario: An intent's accept asked of the server
 
-- **WHEN** an agent calls `intent_yes` with the version of an intent that waits
-- **THEN** boom answers with the JSON-RPC error `-32602` naming `intent_yes` and saying that an answer to an intent is a person's act, signed with their key, and the intent stays `proposed`
+- **WHEN** an agent calls `intent_accept` with the version of an intent that waits
+- **THEN** boom answers with the JSON-RPC error `-32602` naming `intent_accept` and saying that an answer to an intent is a person's act, signed with their key, and the intent stays `proposed`
 
 #### Scenario: The intent acts asked of the server
 

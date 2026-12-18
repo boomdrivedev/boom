@@ -4,10 +4,11 @@
 //! an-intent-is-proposed-in-progress-done-or-canceled).
 //!
 //! An intent's state is `proposed`, `in_progress`, `done` or `canceled`,
-//! or `dropped` or `split` where a person's answer ends it. A version's
+//! or `rejected` or `split` where a person's answer ends it. A version's
 //! status is `proposed`, while it waits on a person's answer, `accepted`,
-//! a person's own version or a yes, `rejected`, by a drop or a split, or
-//! `superseded`, where a newer version amended it while it waited. Only a
+//! a person's own version or an accept, `rejected`, by a reject or a
+//! split, or `superseded`, where a newer version amended it while it
+//! waited (a-person-accepts-rejects-or-splits-an-intents-version). Only a
 //! person's act moves an intent; an agent proposes a version, which
 //! waits.
 
@@ -24,14 +25,14 @@ use crate::Failure;
 pub enum IntentState {
     /// Its first version waits on a person's answer.
     Proposed,
-    /// A person's version or yes made it the drive's work.
+    /// A person's own version or accept made it the drive's work.
     InProgress,
     /// A person marked it done.
     Done,
     /// A person canceled it.
     Canceled,
-    /// A person dropped its only versions.
-    Dropped,
+    /// A person rejected its only versions.
+    Rejected,
     /// A person split it into two intents (a-split-intent-reads-split).
     Split,
 }
@@ -43,7 +44,7 @@ impl IntentState {
         IntentState::InProgress,
         IntentState::Done,
         IntentState::Canceled,
-        IntentState::Dropped,
+        IntentState::Rejected,
         IntentState::Split,
     ];
 
@@ -54,7 +55,7 @@ impl IntentState {
             IntentState::InProgress => "in_progress",
             IntentState::Done => "done",
             IntentState::Canceled => "canceled",
-            IntentState::Dropped => "dropped",
+            IntentState::Rejected => "rejected",
             IntentState::Split => "split",
         }
     }
@@ -450,7 +451,7 @@ pub fn check(state: &State, entry: &Entry) -> Result<Verdict, String> {
 
 /// A version of an intent: a first version of a name that no intent
 /// holds, or a version that amends the intent's head, of an intent that
-/// is not dropped or split. The same version again repeats it.
+/// is not rejected or split. The same version again repeats it.
 fn check_proposed(state: &State, proposed: &IntentVersion) -> Result<Verdict, String> {
     let name = &proposed.name;
     let Some(intent) = state.intents.get(name) else {
@@ -464,7 +465,7 @@ fn check_proposed(state: &State, proposed: &IntentVersion) -> Result<Verdict, St
     if let Some(held) = intent.version(&proposed.version) {
         return Ok(Verdict::Repeats(held.proposed_in));
     }
-    if matches!(intent.state, IntentState::Dropped | IntentState::Split) {
+    if matches!(intent.state, IntentState::Rejected | IntentState::Split) {
         return Err(format!(
             "the intent {name} is {}: no new version of it is proposed",
             intent.state.words()
@@ -484,7 +485,7 @@ fn check_proposed(state: &State, proposed: &IntentVersion) -> Result<Verdict, St
     }
 }
 
-/// A person's answer to a version that waits: a yes, a drop, or a split
+/// A person's answer to a version that waits: an accept, a reject, or a split
 /// of a proposed intent into two new names. The same answer of the same
 /// person on the same version repeats it.
 fn check_answered(
@@ -630,7 +631,7 @@ pub fn apply(state: &mut State, seq: u64, entry: &Entry) {
                 answered_by: None,
                 answered_in: None,
             });
-            // A person's own version is their yes
+            // A person's own version is their accept
             // (what-a-member-makes-is-approved-by-their-act).
             if person.is_some() {
                 intent.words = Some(proposed.version.clone());
@@ -654,25 +655,25 @@ pub fn apply(state: &mut State, seq: u64, entry: &Entry) {
                 held.answered_by.clone_from(&person);
                 held.answered_in = Some(seq);
                 held.status = match answer {
-                    IntentAnswer::Yes => Status::Accepted,
-                    IntentAnswer::Drop | IntentAnswer::Split => Status::Rejected,
+                    IntentAnswer::Accept => Status::Accepted,
+                    IntentAnswer::Reject | IntentAnswer::Split => Status::Rejected,
                 };
             }
             match answer {
-                IntentAnswer::Yes => {
+                IntentAnswer::Accept => {
                     intent.words = Some(version.clone());
                     if intent.state == IntentState::Proposed {
                         intent.state = IntentState::InProgress;
                         intent.changed_in = seq;
                     }
                 }
-                IntentAnswer::Drop => {
+                IntentAnswer::Reject => {
                     let accepted = intent
                         .versions
                         .iter()
                         .any(|held| held.status == Status::Accepted);
                     if !accepted {
-                        intent.state = IntentState::Dropped;
+                        intent.state = IntentState::Rejected;
                         intent.changed_in = seq;
                     }
                 }
@@ -1305,7 +1306,7 @@ mod tests {
     }
 
     #[test]
-    fn a_yes_makes_the_version_the_words() {
+    fn an_accept_makes_the_version_the_words() {
         let mut log = Log::new();
         let v = log.proposed(
             None,
@@ -1314,12 +1315,12 @@ mod tests {
             "Users complete checkout in under a minute.",
         );
         assert_eq!(
-            log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Yes),
+            log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Accept),
             Ok(Verdict::Counts)
         );
         let held = log.intent(CHECKOUT).version(&v).unwrap().clone();
         assert_eq!(held.status, Status::Accepted);
-        assert_eq!(held.answer, Some(IntentAnswer::Yes));
+        assert_eq!(held.answer, Some(IntentAnswer::Accept));
         assert_eq!(held.answered_by.as_deref(), Some("ada"));
         assert_eq!(held.answered_in, Some(4));
         let intent = log.intent(CHECKOUT);
@@ -1329,7 +1330,7 @@ mod tests {
     }
 
     #[test]
-    fn a_drop_of_a_proposed_intent_drops_it() {
+    fn a_reject_of_a_proposed_intent_rejects_it() {
         let mut log = Log::new();
         let v = log.proposed(
             None,
@@ -1337,14 +1338,14 @@ mod tests {
             None,
             "Users complete checkout in under a minute.",
         );
-        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Drop)
+        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Reject)
             .unwrap();
         assert_eq!(log.status(CHECKOUT, &v), Status::Rejected);
-        assert_eq!(log.intent(CHECKOUT).state, IntentState::Dropped);
+        assert_eq!(log.intent(CHECKOUT).state, IntentState::Rejected);
     }
 
     #[test]
-    fn a_drop_of_new_words_leaves_the_intent_and_its_words() {
+    fn a_reject_of_new_words_leaves_the_intent_and_its_words() {
         let mut log = Log::new();
         let v1 = log.opened(ORDERS);
         let v2 = log.proposed(
@@ -1353,7 +1354,7 @@ mod tests {
             Some(&v1),
             "Each order ships within a day, weekends too.",
         );
-        log.answer(Some("ada"), ORDERS, &v2, IntentAnswer::Drop)
+        log.answer(Some("ada"), ORDERS, &v2, IntentAnswer::Reject)
             .unwrap();
         assert_eq!(log.status(ORDERS, &v2), Status::Rejected);
         let intent = log.intent(ORDERS);
@@ -1405,7 +1406,7 @@ mod tests {
             .intent
             .version
             .clone();
-        log.answer(Some("ada"), into[0].0, &card, IntentAnswer::Yes)
+        log.answer(Some("ada"), into[0].0, &card, IntentAnswer::Accept)
             .unwrap();
         assert_eq!(log.intent(into[0].0).state, IntentState::InProgress);
     }
@@ -1445,10 +1446,10 @@ mod tests {
             .1,
             Ok(Verdict::Repeats(3))
         );
-        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Yes)
+        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Accept)
             .unwrap();
         assert_eq!(
-            log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Yes),
+            log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Accept),
             Ok(Verdict::Repeats(4))
         );
         log.moved("done", CHECKOUT, &v).unwrap();
@@ -1496,7 +1497,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_version_of_a_dropped_or_split_intent() {
+    fn a_new_version_of_a_rejected_or_split_intent() {
         let mut log = Log::new();
         let v = log.proposed(
             None,
@@ -1504,12 +1505,12 @@ mod tests {
             None,
             "Users complete checkout in under a minute.",
         );
-        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Drop)
+        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Reject)
             .unwrap();
         let why = refused(log.propose(None, CHECKOUT, Some(&v), "Checkout is fast.").1);
         assert_eq!(
             why,
-            format!("the intent {CHECKOUT} is dropped: no new version of it is proposed")
+            format!("the intent {CHECKOUT} is rejected: no new version of it is proposed")
         );
         let s = log.proposed(None, "checkout-is-fast", None, "Checkout is fast.");
         log.split(
@@ -1553,24 +1554,24 @@ mod tests {
             None,
             "Users complete checkout in under a minute.",
         );
-        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Yes)
+        log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Accept)
             .unwrap();
-        let why = refused(log.answer(Some("bo"), CHECKOUT, &v, IntentAnswer::Yes));
+        let why = refused(log.answer(Some("bo"), CHECKOUT, &v, IntentAnswer::Accept));
         assert_eq!(
             why,
             format!("the version {CHECKOUT}@{v} is accepted and waits on no answer")
         );
-        let why = refused(log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Drop));
+        let why = refused(log.answer(Some("ada"), CHECKOUT, &v, IntentAnswer::Reject));
         assert_eq!(
             why,
             format!("the version {CHECKOUT}@{v} is accepted and waits on no answer")
         );
         assert_eq!(
-            refused(log.answer(Some("ada"), "no-such-intent", &v, IntentAnswer::Yes)),
+            refused(log.answer(Some("ada"), "no-such-intent", &v, IntentAnswer::Accept)),
             "no intent holds the name no-such-intent"
         );
         assert_eq!(
-            refused(log.answer(Some("ada"), CHECKOUT, "0123456789ab", IntentAnswer::Yes)),
+            refused(log.answer(Some("ada"), CHECKOUT, "0123456789ab", IntentAnswer::Accept)),
             format!("the intent {CHECKOUT} holds no version 0123456789ab")
         );
     }
@@ -1626,18 +1627,18 @@ mod tests {
             refused(astray),
             format!("a split's intent names the version it was split from, {CHECKOUT}@{v}: a-one does not")
         );
-        let yes_into = log.act(
+        let accept_into = log.act(
             Some("ada"),
             Act::IntentAnswered {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
-                answer: IntentAnswer::Yes,
+                answer: IntentAnswer::Accept,
                 into: vec![version("a-one", None, "One.", None, None)],
             },
         );
         assert_eq!(
-            refused(yes_into),
-            "only a split names the intents it makes: this answer says yes"
+            refused(accept_into),
+            "only a split names the intents it makes: this answer says accept"
         );
         assert_eq!(log.intent(CHECKOUT).state, IntentState::Proposed);
     }
@@ -1700,7 +1701,7 @@ mod tests {
             "Users complete checkout in under a minute.",
         );
         assert_eq!(
-            refused(log.answer(None, CHECKOUT, &v, IntentAnswer::Yes)),
+            refused(log.answer(None, CHECKOUT, &v, IntentAnswer::Accept)),
             "only a person answers an intent: a person's act needs their signature"
         );
         assert_eq!(
@@ -1718,7 +1719,7 @@ mod tests {
             Act::IntentAnswered {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
-                answer: IntentAnswer::Yes,
+                answer: IntentAnswer::Accept,
                 into: Vec::new(),
             },
         );

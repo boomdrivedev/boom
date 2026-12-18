@@ -294,12 +294,12 @@ Together, Boom's examples SHALL hold an owner's add of a name to the drive's pri
 
 ### Requirement: The examples hold each state of an intent
 
-Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_progress`, `done`, `canceled`, `dropped` and `split`, a person's own first version, an agent's version that a newer version supersedes, a reopen, a claim's version that names two intents, and an act on an intent that counts for nothing.
+Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_progress`, `done`, `canceled`, `rejected` and `split`, a person's own first version, an agent's version that a newer version supersedes, a reopen, a claim's version that names two intents, an act on an intent that counts for nothing, and a `v6.IntentAnswered`, which counts for nothing.
 
 #### Scenario: Intents among the examples
 
 - **WHEN** boom's tests read every example
-- **THEN** they find a row of `intents` in each of the six states, a `v6.IntentReopened` event that counts, an `intent_versions` row with the status `superseded`, a `claim_intents` row at position 1, and an entry of an intent that counts for nothing
+- **THEN** they find a row of `intents` in each of the six states, a `v6.IntentReopened` event that counts, an `intent_versions` row with the status `superseded`, a `claim_intents` row at position 1, an entry of an intent that counts for nothing, and a `v6.IntentAnswered` that counts for nothing
 
 #### Scenario: A state that no example holds
 

@@ -217,7 +217,7 @@ Besides the commands that the command line lists, Boom SHALL offer `private-name
 
 ### Requirement: The commands of an intent
 
-Besides the commands that the command line lists, Boom SHALL offer `intent propose`, `intent yes`, `intent drop`, `intent split`, `intent done`, `intent reopen` and `intent cancel`, which write an intent's version or an act on one, `intent show`, which gives one intent, `intent acts`, which reads the intent acts after a position, and `intents`, which lists the intents. Each SHALL take `--json`, and each SHALL be a thin command line over the library's engine.
+Besides the commands that the command line lists, Boom SHALL offer `intent propose`, `intent accept`, `intent reject`, `intent split`, `intent done`, `intent reopen` and `intent cancel`, which write an intent's version or an act on one, `intent show`, which gives one intent, `intent acts`, which reads the intent acts after a position, and `intents`, which lists the intents. Each SHALL take `--json`, and each SHALL be a thin command line over the library's engine.
 
 #### Scenario: An intent's version answered as JSON
 

@@ -954,7 +954,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "intents",
-        description: "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, saying yes to one and dropping the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, to which an agent's unsigned yes counts for nothing.",
+        description: "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept, and an answer in the words of version 6 of the store, leave waiting.",
         run: intents,
     }]
 }
@@ -1484,7 +1484,8 @@ fn the_examples_folder() {
 
 /// Each example's numbers run from 1 with no gap, each `parent` is the number before it, each
 /// event holds to its schema, and each signed part to its entry's
-/// definition.
+/// definition; an event that boom does not read
+/// ([`boom::entry::UNREAD`]) holds to its published file.
 #[test]
 fn the_events_of_each_example() {
     let mut wrong = Vec::new();
@@ -1503,6 +1504,15 @@ fn the_events_of_each_example() {
                     "{name}: event {number} names the parent {}",
                     event["parent"]
                 ));
+            }
+            if boom::entry::UNREAD
+                .iter()
+                .any(|(unread, _)| *unread == event_name)
+            {
+                if let Err(why) = boom::events::check(event_name, &event["args"]) {
+                    wrong.push(format!("{name}: event {number}: {why:?}"));
+                }
+                continue;
             }
             if let Err(why) = boom::entry::held_to_schema(event_name, &event["args"]) {
                 wrong.push(format!("{name}: event {number}: {why}"));
@@ -2158,13 +2168,15 @@ fn older_forms(place: &Place) -> &'static str {
 }
 
 /// The example `intents`: an agent proposes `checkout-in-under-a-minute`
-/// and a newer draft of it, which ada splits into two intents, saying yes
-/// to one and dropping the other; ada opens `orders-ship-in-a-day` by her
+/// and a newer draft of it, which ada splits into two intents, accepting
+/// one and rejecting the other; ada opens `orders-ship-in-a-day` by her
 /// own version, an agent proposes an invariant that names both intents in
 /// progress, and ada marks `orders-ship-in-a-day` done, reopens it and
 /// marks it done again; ada opens `gift-wrap-at-checkout` and cancels it;
 /// an agent proposes `returns-within-a-month`, which waits, and an agent's
-/// unsigned yes to it counts for nothing (boom-keeps-each-intent).
+/// unsigned accept of it counts for nothing, as does ada's answer `yes` as
+/// a `v6.IntentAnswered`, which boom does not read (boom-keeps-each-intent;
+/// a-person-accepts-rejects-or-splits-an-intents-version).
 fn intents(place: &Place) -> &'static str {
     let ada = place.made();
     let checkout = "checkout-in-under-a-minute";
@@ -2217,7 +2229,7 @@ fn intents(place: &Place) -> &'static str {
         place,
         &[
             "intent",
-            "yes",
+            "accept",
             "card-checkout-in-under-a-minute",
             "--key",
             &ada,
@@ -2227,7 +2239,7 @@ fn intents(place: &Place) -> &'static str {
         place,
         &[
             "intent",
-            "drop",
+            "reject",
             "wallet-checkout-in-under-a-minute",
             "--key",
             &ada,
@@ -2292,8 +2304,32 @@ fn intents(place: &Place) -> &'static str {
             "run-2",
         ],
     ));
-    // An agent's yes, with no signature, which only a person gives.
-    let yes = boom::entry::Entry {
+    // ada's answer in the words that version 7 replaces, as a
+    // `v6.IntentAnswered` that another program commits.
+    let signed = serde_json::json!({
+        "format": "boom-entry/1",
+        "act": "intent_answered",
+        "at": 1_763_424_060,
+        "rules": boom::judge::RULES,
+        "actor": {"person": "ada"},
+        "read_up_to": {"number": 1, "head": "ab".repeat(32)},
+        "signers_last_act": null,
+        "name": "returns-within-a-month",
+        "version": waits.clone(),
+        "answer": "yes",
+    });
+    let args = serde_json::json!({
+        "signed": signed.to_string(),
+        "signature": null,
+        "blobs": [],
+        "files": [],
+    });
+    place
+        .opened()
+        .commit_inputs(vec![boom::ledger::raw("v6.IntentAnswered", args).unwrap()])
+        .unwrap();
+    // An agent's accept, with no signature, which only a person gives.
+    let accept = boom::entry::Entry {
         at: 1_763_424_000,
         rules: boom::judge::RULES,
         read: Some(boom::entry::Read {
@@ -2309,11 +2345,11 @@ fn intents(place: &Place) -> &'static str {
         act: boom::entry::Act::IntentAnswered {
             name: "returns-within-a-month".to_owned(),
             version: waits,
-            answer: boom::entry::IntentAnswer::Yes,
+            answer: boom::entry::IntentAnswer::Accept,
             into: Vec::new(),
         },
     };
-    place.commit_by_hand(&[boom::entry::Event::of(&yes.signed_part(), None, &[])]);
+    place.commit_by_hand(&[boom::entry::Event::of(&accept.signed_part(), None, &[])]);
     "ada"
 }
 
@@ -4022,10 +4058,17 @@ fn a_name_that_is_not_an_examples() {
 
 // The examples hold each state of an intent
 
+/// Whether the event `name` is one of an intent that boom reads: version
+/// 6's, but for its answer, and version 7's answer.
+fn of_an_intent(name: &str) -> bool {
+    (name.starts_with("v6.") && name != "v6.IntentAnswered") || name == "v7.IntentAnswered"
+}
+
 /// Together, the examples hold a row of `intents` in each of the six
 /// states, a `v6.IntentReopened` event that counts, an `intent_versions`
 /// row with the status `superseded`, a `claim_intents` row at position 1,
-/// and an entry of an intent that counts for nothing.
+/// an entry of an intent that counts for nothing, and a
+/// `v6.IntentAnswered`, which counts for nothing.
 #[test]
 fn intents_among_the_examples() {
     let examples = examples();
@@ -4049,9 +4092,9 @@ fn intents_among_the_examples() {
         [
             "canceled",
             "done",
-            "dropped",
             "in_progress",
             "proposed",
+            "rejected",
             "split"
         ]
         .into_iter()
@@ -4064,13 +4107,15 @@ fn intents_among_the_examples() {
     assert!(rows("claim_intents").iter().any(|row| row["position"] == 1));
     let mut reopened = false;
     let mut uncounted = false;
+    let mut unread = false;
     for (_, example) in &examples {
         let counted = counted_of(example);
         for event in example["events"].as_array().into_iter().flatten() {
             let number = event["number"].as_u64().unwrap();
             let name = event["name"].as_str().unwrap();
             reopened |= name == "v6.IntentReopened" && counted.contains(&number);
-            uncounted |= name.starts_with("v6.") && !counted.contains(&number);
+            uncounted |= of_an_intent(name) && !counted.contains(&number);
+            unread |= name == "v6.IntentAnswered" && !counted.contains(&number);
         }
     }
     assert!(reopened, "no example holds a reopen that counts");
@@ -4078,6 +4123,7 @@ fn intents_among_the_examples() {
         uncounted,
         "no example holds an entry of an intent that counts for nothing"
     );
+    assert!(unread, "no example holds a v6.IntentAnswered");
     assert!(not_held(&examples).is_empty());
 }
 
@@ -4186,7 +4232,7 @@ fn the_intent_acts_of_the_example() {
     let counted = counted_of(&example);
     let entries: Vec<u64> = events
         .iter()
-        .filter(|event| event["name"].as_str().unwrap().starts_with("v6."))
+        .filter(|event| of_an_intent(event["name"].as_str().unwrap()))
         .map(|event| event["number"].as_u64().unwrap())
         .filter(|number| counted.contains(number))
         .collect();

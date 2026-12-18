@@ -51,7 +51,7 @@ An intent SHALL be a record of boom's store apart from the claims, named for lif
 - **WHEN** `boom intent propose` runs with neither `--provenance` nor `--key`
 - **THEN** boom exits 2, says that an agent's proposal names its provenance, and appends nothing
 
-### Requirement: A person's own version is their yes
+### Requirement: A person's own version is their accept
 
 A person SHALL propose a version of an intent with `--key`, signed by their key. Their version SHALL take the status `accepted` at once and be the intent's words. Their first version SHALL make the intent `in_progress` at once, and their version of a `proposed` intent SHALL make it `in_progress`.
 
@@ -67,7 +67,7 @@ A person SHALL propose a version of an intent with `--key`, signed by their key.
 
 ### Requirement: A new version amends the intent's newest version
 
-A version SHALL name with `--amends` the intent's newest version that is `accepted` or `proposed`. A version that waits SHALL take the status `superseded` once a new version amends it. Boom SHALL refuse, naming the newest version, a version that amends another one. It SHALL refuse a first version of a name that an intent holds, and a version of an intent that is `dropped` or `split`.
+A version SHALL name with `--amends` the intent's newest version that is `accepted` or `proposed`. A version that waits SHALL take the status `superseded` once a new version amends it. Boom SHALL refuse, naming the newest version, a version that amends another one. It SHALL refuse a first version of a name that an intent holds, and a version of an intent that is `rejected` or `split`.
 
 #### Scenario: A draft replaced by a newer draft
 
@@ -84,33 +84,33 @@ A version SHALL name with `--amends` the intent's newest version that is `accept
 - **WHEN** the store holds the intent `checkout-in-under-a-minute`, and an agent proposes a first version of `checkout-in-under-a-minute`
 - **THEN** boom exits 2, says that an intent holds the name, and appends nothing
 
-#### Scenario: A new version of a dropped intent
+#### Scenario: A new version of a rejected intent
 
-- **WHEN** a person dropped `checkout-in-under-a-minute`, and an agent proposes a version that amends its version
-- **THEN** boom exits 2, says that the intent is `dropped`, and appends nothing
+- **WHEN** a person rejected `checkout-in-under-a-minute`, and an agent proposes a version that amends its version
+- **THEN** boom exits 2, says that the intent is `rejected`, and appends nothing
 
 ### Requirement: A person answers a version that waits
 
-`boom intent yes` and `boom intent drop` SHALL each write a person's signed answer to a version that is `proposed`. A yes SHALL make the version `accepted` and the intent's words, and a `proposed` intent `in_progress`. A drop SHALL make the version `rejected`, and an intent with no `accepted` version `dropped`. Boom SHALL refuse an answer to a version that is not `proposed`, naming its status.
+A person SHALL answer a version of an intent that is `proposed` with an accept, a reject or a split. `boom intent accept` and `boom intent reject` SHALL each write a person's signed answer. An accept SHALL make the version `accepted` and the intent's words, and a `proposed` intent `in_progress`. A reject SHALL make the version `rejected`, and an intent with no `accepted` version `rejected`. Boom SHALL refuse an answer to a version that is not `proposed`, naming its status.
 
-#### Scenario: A yes
+#### Scenario: An accept
 
-- **WHEN** an agent's version of `checkout-in-under-a-minute` waits, and ada runs `boom intent yes checkout-in-under-a-minute@<version> --key <ada's key>`
-- **THEN** boom exits 0, the version is `accepted` and the intent's words, and the intent is `in_progress`
+- **WHEN** an agent's version of `checkout-in-under-a-minute` waits, and ada runs `boom intent accept checkout-in-under-a-minute@<version> --key <ada's key>`
+- **THEN** boom exits 0, the version is `accepted` and the intent's words, the intent is `in_progress`, and the version's answer is `accept`
 
-#### Scenario: A drop of a proposed intent
+#### Scenario: A reject of a proposed intent
 
-- **WHEN** an agent's first version of an intent waits, and ada drops it with her key
-- **THEN** the version is `rejected`, and the intent is `dropped`
+- **WHEN** an agent's first version of an intent waits, and ada runs `boom intent reject` on it with her key
+- **THEN** the version and the intent are `rejected`, and the version's answer is `reject`
 
-#### Scenario: A drop of new words
+#### Scenario: A reject of new words
 
-- **WHEN** `orders-ship-in-a-day` is `in_progress` with its words `<v1>`, an agent's version `<v2>` waits, and ada drops `<v2>`
+- **WHEN** `orders-ship-in-a-day` is `in_progress` with its words `<v1>`, an agent's version `<v2>` waits, and ada rejects `<v2>`
 - **THEN** `<v2>` is `rejected`, the intent stays `in_progress`, and its words stay `<v1>`
 
 #### Scenario: An answer to a version that does not wait
 
-- **WHEN** ada runs `boom intent yes` on a version that is `accepted`, and she did not make that yes
+- **WHEN** ada runs `boom intent accept` on a version that is `accepted`, and she did not make that accept
 - **THEN** boom exits 2, says that the version is `accepted` and waits on no answer, and appends nothing
 
 ### Requirement: A split replaces a proposed intent with two
@@ -120,11 +120,11 @@ A version SHALL name with `--amends` the intent's newest version that is `accept
 #### Scenario: A split
 
 - **WHEN** an agent's first version `<v>` of `checkout-in-under-a-minute` waits, and ada splits it into `card-checkout-in-under-a-minute` and `wallet-checkout-in-under-a-minute`
-- **THEN** the store holds one `v6.IntentAnswered` event, `checkout-in-under-a-minute` is `split`, and the two new intents are `proposed`, each with a version that names `checkout-in-under-a-minute@<v>` as the version it was split from
+- **THEN** the store holds one `v7.IntentAnswered` event, `checkout-in-under-a-minute` is `split`, and the two new intents are `proposed`, each with a version that names `checkout-in-under-a-minute@<v>` as the version it was split from
 
-#### Scenario: A yes by the person who split
+#### Scenario: An accept by the person who split
 
-- **WHEN** ada split an intent into two, and ada says yes to the version of one of them
+- **WHEN** ada split an intent into two, and ada accepts the version of one of them
 - **THEN** that intent is `in_progress`
 
 ### Requirement: Boom refuses a split it cannot make
@@ -177,7 +177,7 @@ Boom SHALL refuse a split of an intent that is not `proposed`, a split with `--i
 
 ### Requirement: Only a person's act moves an intent
 
-An intent's state SHALL change only by a counted act of a person: their own version, a yes, a drop, a split, mark done, reopen or cancel. An answer, a mark done, a reopen or a cancel with no signature, or by an agent, SHALL count for nothing. An agent's version SHALL leave the intent's state as it was.
+An intent's state SHALL change only by a counted act of a person: their own version, an accept, a reject, a split, mark done, reopen or cancel. An answer, a mark done, a reopen or a cancel with no signature, or by an agent, SHALL count for nothing. An agent's version SHALL leave the intent's state as it was.
 
 #### Scenario: An agent's version of a done intent
 
@@ -186,7 +186,7 @@ An intent's state SHALL change only by a counted act of a person: their own vers
 
 #### Scenario: An answer with no signature
 
-- **WHEN** another program commits a `v6.IntentAnswered` event that says `yes`, whose actor is an agent and whose signature is null
+- **WHEN** another program commits a `v7.IntentAnswered` event that says `accept`, whose actor is an agent and whose signature is null
 - **THEN** the entry counts for nothing, `boom log --json` says that only a person answers an intent, and the intent stays `proposed`
 
 ### Requirement: An act on an intent repeated adds nothing
@@ -200,17 +200,17 @@ Where a person runs again an act on an intent that the log holds from them, with
 
 ### Requirement: An act on an intent is answered with its state
 
-Each command that writes an intent's version or an act on one SHALL answer, with `--json`, one JSON object whose format is `boom-intent-act/1`: `act`, `entry`, `intent`, `version`, `status`, the version's status, `state`, the intent's state after the act, and `yes`, the command with which a person says yes to a version that waits, or null.
+Each command that writes an intent's version or an act on one SHALL answer, with `--json`, one JSON object whose format is `boom-intent-act/1`: `act`, `entry`, `intent`, `version`, `status`, the version's status, `state`, the intent's state after the act, and `accept`, the command with which a person accepts a version that waits, or null.
 
 #### Scenario: An agent's version answered as JSON
 
 - **WHEN** an agent runs `boom intent propose checkout-in-under-a-minute "<subject>" --provenance run-1 --json`
-- **THEN** the answer's format is `boom-intent-act/1`, `status` is `proposed`, `state` is `proposed`, and `yes` is `boom intent yes checkout-in-under-a-minute@<version> --key <key>`
+- **THEN** the answer's format is `boom-intent-act/1`, `status` is `proposed`, `state` is `proposed`, and `accept` is `boom intent accept checkout-in-under-a-minute@<version> --key <key>`
 
-#### Scenario: A yes answered as JSON
+#### Scenario: An accept answered as JSON
 
-- **WHEN** ada says yes to that version with `--json`
-- **THEN** the answer's `act` is `intent_answered`, `status` is `accepted`, `state` is `in_progress`, and `yes` is null
+- **WHEN** ada accepts that version with `--json`
+- **THEN** the answer's `act` is `intent_answered`, `status` is `accepted`, `state` is `in_progress`, and `accept` is null
 
 ### Requirement: boom intents lists the intents with their state and claims
 
@@ -237,8 +237,8 @@ Each command that writes an intent's version or an act on one SHALL answer, with
 
 #### Scenario: An intent shown
 
-- **WHEN** an agent proposed `checkout-in-under-a-minute` with a body, ada said yes to it, and `boom intent show checkout-in-under-a-minute --json` runs
-- **THEN** boom exits 0, the format is `boom-intent/1`, `state` is `in_progress`, `versions` gives the version with its body's text and `accepted`, and `acts` gives the proposal, then ada's yes
+- **WHEN** an agent proposed `checkout-in-under-a-minute` with a body, ada accepted it, and `boom intent show checkout-in-under-a-minute --json` runs
+- **THEN** boom exits 0, the format is `boom-intent/1`, `state` is `in_progress`, `versions` gives the version with its body's text, `accepted` and the answer `accept`, and `acts` gives the proposal, then ada's accept
 
 #### Scenario: A name that no intent holds
 
@@ -251,7 +251,7 @@ Each command that writes an intent's version or an act on one SHALL answer, with
 
 #### Scenario: The acts after a position
 
-- **WHEN** an agent's proposal is entry 4, ada's yes is entry 6, ada's mark done is entry 9, the log ends at entry 10, and `boom intent acts --after 6 --json` runs
+- **WHEN** an agent's proposal is entry 4, ada's accept is entry 6, ada's mark done is entry 9, the log ends at entry 10, and `boom intent acts --after 6 --json` runs
 - **THEN** boom exits 0, `acts` gives the mark done of entry 9 alone, `head` is 10, and the log is as it was
 
 #### Scenario: A reader at the head

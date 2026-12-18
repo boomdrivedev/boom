@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use boom::events::{v1, v2, v5, v6};
+use boom::events::{v1, v2, v5, v6, v7};
 use livestore_schema::Event;
 use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
@@ -67,7 +67,7 @@ fn rust_that_weir_did_not_write_is_found() {
 }
 
 /// The file `<name>.schema.json` of the version `version`, `v1`, `v2`,
-/// `v5` or `v6`, read as JSON.
+/// `v5`, `v6` or `v7`, read as JSON.
 fn file(version: &str, name: &str) -> Value {
     let path = schema().join(format!("{version}/{name}.schema.json"));
     serde_json::from_slice(&std::fs::read(&path).unwrap())
@@ -150,9 +150,10 @@ fn permission_of(event: &str) -> &'static str {
     }
 }
 
-/// The SHA-256 of each file of `stores/boom/v5/` and `stores/boom/v6/` of
-/// `boomdrivedev/schemas` at `19d09f427c23`, whose `marks.json` marks
-/// versions 5 and 6 stable, by its path under `schema/`
+/// The SHA-256 of each file of `stores/boom/v5/`, `stores/boom/v6/` and
+/// `stores/boom/v7/` of `boomdrivedev/schemas` at `ac3cdcf11df0`, whose
+/// `marks.json` marks versions 5, 6 and 7 stable, by its path under
+/// `schema/`
 /// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
 /// a-released-schema-version-never-changes).
 const PUBLISHED: &[(&str, &str)] = &[
@@ -188,7 +189,22 @@ const PUBLISHED: &[(&str, &str)] = &[
         "v6/shared.schema.json",
         "04af0c4f648d143e9882948508a17b2eb237a6b5577c0cf975adf2930b271c23",
     ),
+    (
+        "v7/IntentAnswered.schema.json",
+        "62eccf47441195b57e5dfc4e9c12bb6df7c13c3cd09952e0435f620a4e42c3b4",
+    ),
+    (
+        "v7/RepositorySet.schema.json",
+        "f5fe3a7f3607377b55c7e461c7fe6a22aa7efac1853c003ee08079a2f943e25e",
+    ),
+    (
+        "v7/shared.schema.json",
+        "704825db6c6ea4abb9ac5091d32d55c48fa95c9faf13462130c3f6bcc6a1265f",
+    ),
 ];
+
+/// The folders under `schema/` that boom holds as published.
+const PUBLISHED_VERSIONS: [&str; 3] = ["v5", "v6", "v7"];
 
 /// Each file of the published folders under `schema` that differs from
 /// the bytes that the set publishes, is missing or is added, named by its
@@ -197,7 +213,7 @@ fn published_differences(schema: &Path) -> Vec<String> {
     use sha2::{Digest, Sha256};
     let mut found = Vec::new();
     let mut held = std::collections::BTreeSet::new();
-    for version in ["v5", "v6"] {
+    for version in PUBLISHED_VERSIONS {
         let Ok(entries) = std::fs::read_dir(schema.join(version)) else {
             continue;
         };
@@ -229,8 +245,8 @@ fn published_differences(schema: &Path) -> Vec<String> {
     found
 }
 
-/// `schema/v5/` and `schema/v6/` are the published folders byte for
-/// byte: each file has the SHA-256 of its published bytes, and no file
+/// `schema/v5/`, `schema/v6/` and `schema/v7/` are the published folders
+/// byte for byte: each file has the SHA-256 of its published bytes, and no file
 /// is missing or added.
 #[test]
 fn the_published_versions_are_copied_whole() {
@@ -243,7 +259,7 @@ fn the_published_versions_are_copied_whole() {
 #[test]
 fn a_byte_changed_in_a_published_version() {
     let copy = tempfile::tempdir().unwrap();
-    for version in ["v5", "v6"] {
+    for version in PUBLISHED_VERSIONS {
         std::fs::create_dir(copy.path().join(version)).unwrap();
         for entry in std::fs::read_dir(schema().join(version)).unwrap() {
             let path = entry.unwrap().path();
@@ -272,9 +288,11 @@ fn a_byte_changed_in_a_published_version() {
 /// Each event of each version is one of an act: version 1 holds eleven,
 /// version 2 a key's add and its removal and a private name's, which
 /// version 1 does not hold, and a member's accept and reject, version 5
-/// the version of a claim that names its intents, and version 6 the five
-/// acts on an intent. Each example reads through its Rust and writes back
-/// as it was, and each event names its permission.
+/// the version of a claim that names its intents, version 6 the five
+/// acts on an intent, and version 7 a person's answer to an intent's
+/// version and a repository's settings that name their teams. Each
+/// example reads through its Rust and writes back as it was, and each
+/// event names its permission.
 #[test]
 fn each_example_reads_and_writes_back() {
     let files = event_files();
@@ -304,6 +322,8 @@ fn each_example_reads_and_writes_back() {
             "v6.IntentMarkedDone",
             "v6.IntentProposed",
             "v6.IntentReopened",
+            "v7.IntentAnswered",
+            "v7.RepositorySet",
         ]
     );
     for event in &files {
@@ -336,22 +356,25 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v6::IntentMarkedDone>();
     reads_and_writes_back::<v6::IntentProposed>();
     reads_and_writes_back::<v6::IntentReopened>();
+    reads_and_writes_back::<v7::IntentAnswered>();
+    reads_and_writes_back::<v7::RepositorySet>();
 }
 
-/// boom's schema holds versions 1, 2, 5 and 6, and boom offers the cloud
-/// versions 1, 5 and 6: the published versions that it holds whole, and
+/// boom's schema holds versions 1, 2, 5, 6 and 7, and boom offers the
+/// cloud versions 1, 5, 6 and 7: the published versions that it holds
+/// whole, and
 /// not version 2, whose folder holds events that the published version 2
 /// does not
 /// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
 /// the-cloud-leads-each-stores-schema).
 #[test]
-fn boom_offers_versions_1_5_and_6() {
-    assert_eq!(boom::events::VERSIONS, [1, 2, 5, 6]);
-    assert_eq!(boom::ledger::SPOKEN.versions, [1, 5, 6]);
-    assert_eq!(boom::store::Speaks::default().0.versions, [1, 5, 6]);
+fn boom_offers_versions_1_5_6_and_7() {
+    assert_eq!(boom::events::VERSIONS, [1, 2, 5, 6, 7]);
+    assert_eq!(boom::ledger::SPOKEN.versions, [1, 5, 6, 7]);
+    assert_eq!(boom::store::Speaks::default().0.versions, [1, 5, 6, 7]);
     assert_eq!(
         boom::cli::Env::from_process().store_speaks.0.versions,
-        [1, 5, 6]
+        [1, 5, 6, 7]
     );
 }
 
@@ -379,11 +402,13 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
 }
 
 /// weir's reader takes the schema with no finding, the twenty-three
-/// events of each act, `v2.Accepted` and `v2.Rejected` with the
-/// permission `boomdrive.record.accept` and each other event, those of
-/// versions 5 and 6 among them, with `boomdrive.host.report`;
-/// `shared.schema.json` defines `proposed_entry`, and the description of
-/// `v1/Proposed.schema.json` names it.
+/// events of each act and the two that boom does not read,
+/// `v6.IntentAnswered` and `v7.RepositorySet`, `v2.Accepted` and
+/// `v2.Rejected` with the permission `boomdrive.record.accept` and each
+/// other event, those of versions 5, 6 and 7 among them, with
+/// `boomdrive.host.report`; `shared.schema.json` defines
+/// `proposed_entry`, and the description of `v1/Proposed.schema.json`
+/// names it.
 #[test]
 fn the_schema_read_by_weir() {
     let shared = file("v1", "shared");
@@ -411,9 +436,12 @@ fn the_schema_read_by_weir() {
     let mut names: Vec<&str> = events.iter().map(|(name, _)| name.as_str()).collect();
     names.sort_unstable();
     let mut acts = boom::entry::EVENT_NAMES.to_vec();
+    let unread = boom::entry::UNREAD.map(|(event, _)| event);
+    assert_eq!(unread, ["v6.IntentAnswered", "v7.RepositorySet"]);
+    acts.extend(unread);
     acts.sort_unstable();
     assert_eq!(names, acts);
-    assert_eq!(names.len(), 23);
+    assert_eq!(names.len(), 25);
     for (name, permission) in &events {
         assert_eq!(permission.as_deref(), Some(permission_of(name)), "{name}");
     }
@@ -434,7 +462,8 @@ fn definition_of(event: &str) -> String {
 }
 
 /// Each of the twenty-three events' files, of `schema/v1/`, `schema/v2/`,
-/// `schema/v5/` and `schema/v6/`, names in its description the definition
+/// `schema/v5/`, `schema/v6/` and `schema/v7/`, names in its description
+/// the definition
 /// named for its event, and the `shared.schema.json` of its version
 /// defines it.
 #[test]
@@ -465,7 +494,7 @@ fn a_definition_for_each_event() {
         .collect();
     versions.sort_unstable();
     versions.dedup();
-    assert_eq!(versions, ["v1", "v2", "v5", "v6"]);
+    assert_eq!(versions, ["v1", "v2", "v5", "v6", "v7"]);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -508,7 +537,7 @@ fn an_event_that_names_another_act() {
         },
     }
     .signed_part();
-    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6]);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6, 7]);
     for (signed, name, act) in [
         (&proposal, "v1.Accepted", "proposed"),
         (&reject, "v2.Accepted", "rejected"),
@@ -1144,12 +1173,12 @@ fn whole_numbers(value: &Value, at: &str, found: &mut Vec<(String, Option<Value>
 }
 
 /// Each whole number of each file of each version's folder, `schema/v1/`,
-/// `schema/v2/`, `schema/v5/` and `schema/v6/`, gives the maximum
-/// 9007199254740991.
+/// `schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`, gives the
+/// maximum 9007199254740991.
 #[test]
 fn each_whole_number_gives_its_maximum() {
     let mut found = Vec::new();
-    for version in ["v1", "v2", "v5", "v6"] {
+    for version in ["v1", "v2", "v5", "v6", "v7"] {
         let before = found.len();
         for entry in std::fs::read_dir(schema().join(version)).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
@@ -1521,8 +1550,8 @@ impl Seeded {
             }
             15 => {
                 let answer = match self.below(3) {
-                    0 => boom::entry::IntentAnswer::Yes,
-                    1 => boom::entry::IntentAnswer::Drop,
+                    0 => boom::entry::IntentAnswer::Accept,
+                    1 => boom::entry::IntentAnswer::Reject,
                     _ => boom::entry::IntentAnswer::Split,
                 };
                 let answered = self.named();
@@ -1759,8 +1788,8 @@ fn every_entry_that_boom_writes() {
         ("v1.Recorded", "/change/files", "change_file"),
         ("v6.IntentProposed", "/intent", "intent"),
         ("v6.IntentProposed", "/intent/split_from", "named"),
-        ("v6.IntentAnswered", "/into", "intent"),
-        ("v6.IntentAnswered", "/into/split_from", "named"),
+        ("v7.IntentAnswered", "/into", "intent"),
+        ("v7.IntentAnswered", "/into/split_from", "named"),
     ] {
         objects.push((event, path.to_owned(), definition));
     }

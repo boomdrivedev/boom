@@ -1032,8 +1032,8 @@ fn each_command_served_or_absent() {
         "append",
         "host",
         "import ledger",
-        "intent yes",
-        "intent drop",
+        "intent accept",
+        "intent reject",
         "intent split",
         "intent done",
         "intent reopen",
@@ -1053,8 +1053,8 @@ fn each_command_served_or_absent() {
     }
     let listed = tools(&place);
     for name in [
-        "intent_yes",
-        "intent_drop",
+        "intent_accept",
+        "intent_reject",
         "intent_split",
         "intent_done",
         "intent_reopen",
@@ -1132,7 +1132,7 @@ fn a_claim_proposed_from_an_intent_through_its_tool() {
 }
 
 #[test]
-fn a_yes_asked_of_the_server() {
+fn an_intents_accept_asked_of_the_server() {
     let place = Place::new();
     place.made();
     let intent = place.json(&[
@@ -1149,7 +1149,7 @@ fn a_yes_asked_of_the_server() {
         request(
             2,
             "tools/call",
-            json!({"name": "intent_yes", "arguments": {
+            json!({"name": "intent_accept", "arguments": {
                 "target": format!(
                     "checkout-in-under-a-minute@{}",
                     intent["version"].as_str().unwrap()
@@ -1159,7 +1159,7 @@ fn a_yes_asked_of_the_server() {
     ]);
     assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
     let message = answers[1]["error"]["message"].as_str().unwrap();
-    assert!(message.contains("intent_yes"), "{message}");
+    assert!(message.contains("intent_accept"), "{message}");
     assert!(
         message.contains("an answer to an intent") && message.contains("a person's act"),
         "{message}"

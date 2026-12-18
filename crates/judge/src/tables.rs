@@ -1884,7 +1884,7 @@ mod tests {
             agent(),
             4,
             Status::Accepted,
-            Some((IntentAnswer::Yes, "ada", 5)),
+            Some((IntentAnswer::Accept, "ada", 5)),
             None,
         );
         let done = held(
@@ -1907,14 +1907,14 @@ mod tests {
             None,
             None,
         );
-        let dropped = held(
-            "a-dropped-one",
-            "A dropped one.",
+        let rejected = held(
+            "a-rejected-one",
+            "A rejected one.",
             None,
             agent(),
             10,
             Status::Rejected,
-            Some((IntentAnswer::Drop, "bo", 11)),
+            Some((IntentAnswer::Reject, "bo", 11)),
             None,
         );
         let split = held(
@@ -1999,12 +1999,12 @@ mod tests {
                 Some(moved("intent_canceled", &canceled, 9)),
             ),
             intent(
-                "a-dropped-one",
-                IntentState::Dropped,
+                "a-rejected-one",
+                IntentState::Rejected,
                 None,
                 10,
                 11,
-                vec![dropped],
+                vec![rejected],
                 None,
             ),
             intent(
@@ -2081,7 +2081,7 @@ mod tests {
                 "in_progress",
                 "done",
                 "canceled",
-                "dropped",
+                "rejected",
                 "split",
                 "proposed"
             ]

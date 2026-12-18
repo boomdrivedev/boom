@@ -12,9 +12,9 @@ through `weir-resident`. The drive is `--drive <id>`, else
 signed part as written, its signature and the blobs it names first, and
 a hash tree of Certificate Transparency over the events proves the log.
 The store's schema, one folder for each version, `schema/v1/`,
-`schema/v2/`, `schema/v5/` and `schema/v6/`, describes the signed part
-of each event's entry in a definition named for its event,
-`proposed_entry` for `v1.Proposed`.
+`schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`, describes
+the signed part of each event's entry in a definition named for its
+event, `proposed_entry` for `v1.Proposed`.
 Version 2 holds a key's add and its removal, `v2.KeyAdded` and
 `v2.KeyRemoved`, a private name's, `v2.PrivateNameAdded` and
 `v2.PrivateNameRemoved`, and a member's accept and reject, `v2.Accepted` and
@@ -24,13 +24,18 @@ and version 1 keeps the tree that the cloud speaks. An accept is a
 `v2.Rejected`, one act judged by the same rules: boom writes a person's
 act on a machine as version 1, which its host reports, and reads both.
 Version 5 holds `v5.Proposed`, the version of a claim that names the
-intents it came from, and version 6 the five events of an intent;
-`schema/v5/` and `schema/v6/` are the folders that
+intents it came from, version 6 the five events of an intent, and
+version 7 `v7.IntentAnswered`, a person's accept, reject or split of an
+intent's version, which boom writes in place of version 6's answer,
+and `v7.RepositorySet`, which boom does not read yet; `schema/v5/`,
+`schema/v6/` and `schema/v7/` are the folders that
 `boomdrivedev/schemas` publishes, byte for byte, which a test holds to
-their SHA-256. Boom opens each store speaking versions 1, 5 and 6,
+their SHA-256. Boom opens each store speaking versions 1, 5, 6 and 7,
 `ledger::SPOKEN`, the published versions of its store that it holds
-whole; version 2 stays unspoken, since boom's folder holds a private
-name's events, which the published version 2 does not, so weir refuses
+whole, and a `v6.IntentAnswered` or a `v7.RepositorySet` counts for
+nothing (`a-person-accepts-rejects-or-splits-an-intents-version`);
+version 2 stays unspoken, since boom's folder holds a private name's
+events, which the published version 2 does not, so weir refuses
 a key's or a private name's add or removal. `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
@@ -271,13 +276,15 @@ its origin, and `boom query --elaboration <repository>/<name>` gives the
 open notes of that elaboration. No tool of `boom mcp` writes a note or
 serves a page.
 Boom keeps each intent of a drive apart from the claims, as events of
-version 6 from rule set 10 (`boom-keeps-each-intent`,
-`an-intent-is-a-record-of-booms-own`): `boom intent propose <name>
-"<subject>"`, an agent's version with its provenance, which waits, or a
-person's signed with `--key`, which is their yes; a person's `boom
-intent yes`, `drop` and `split`, which answer a version that waits, and
-`done`, `reopen` and `cancel`, each signed with their key, as the
-judge's `intent.rs` holds each to the intent's state
+version 6, and its answers of version 7, from rule set 10
+(`boom-keeps-each-intent`, `an-intent-is-a-record-of-booms-own`):
+`boom intent propose <name> "<subject>"`, an agent's version with its
+provenance, which waits, or a person's signed with `--key`, which is
+their accept; a person's `boom intent accept`, `reject` and `split`,
+which answer a version that waits
+(`a-person-accepts-rejects-or-splits-an-intents-version`), and `done`,
+`reopen` and `cancel`, each signed with their key, as the judge's
+`intent.rs` holds each to the intent's state
 (`an-intent-is-proposed-in-progress-done-or-canceled`). `boom propose`
 and `boom supersede` take `--intent`, and a version that names its
 intents is a `v5.Proposed`. `boom intents` lists the intents with their

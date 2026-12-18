@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::db::{Db, Writes};
-use crate::events::{v1, v2, v5, v6};
+use crate::events::{v1, v2, v5, v6, v7};
 use crate::Failure;
 
 fn text(name: &str) -> Column {
@@ -390,7 +390,7 @@ pub fn names() -> [&'static str; 23] {
         v1::Approved::NAME,
         v1::Recorded::NAME,
         v6::IntentProposed::NAME,
-        v6::IntentAnswered::NAME,
+        v7::IntentAnswered::NAME,
         v6::IntentMarkedDone::NAME,
         v6::IntentReopened::NAME,
         v6::IntentCanceled::NAME,

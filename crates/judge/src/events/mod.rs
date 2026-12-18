@@ -1,11 +1,12 @@
-// Written by `weir schema gen` from versions 1, 2, 5 and 6 of the store's schema. Do not edit it by hand.
+// Written by `weir schema gen` from versions 1, 2, 5, 6 and 7 of the store's schema. Do not edit it by hand.
 #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
 pub mod v2;
 pub mod v5;
 pub mod v6;
+pub mod v7;
 /// The number of each version of the schema, in order.
-pub const VERSIONS: &[u32] = &[1, 2, 5, 6];
+pub const VERSIONS: &[u32] = &[1, 2, 5, 6, 7];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
 pub const NAMES: &[&str] = &[
@@ -32,6 +33,8 @@ pub const NAMES: &[&str] = &[
     "v6.IntentMarkedDone",
     "v6.IntentProposed",
     "v6.IntentReopened",
+    "v7.IntentAnswered",
+    "v7.RepositorySet",
 ];
 /// The text of each version's files.
 const SCHEMA: &[::weir_instance::Version<'static>] = &[
@@ -39,6 +42,7 @@ const SCHEMA: &[::weir_instance::Version<'static>] = &[
     v2::SCHEMA,
     v5::SCHEMA,
     v6::SCHEMA,
+    v7::SCHEMA,
 ];
 /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
 /// check does: every limit and format of the file, with the
@@ -76,6 +80,8 @@ pub enum Event {
     IntentMarkedDone(v6::IntentMarkedDone),
     IntentProposed(v6::IntentProposed),
     IntentReopened(v6::IntentReopened),
+    V7IntentAnswered(v7::IntentAnswered),
+    V7RepositorySet(v7::RepositorySet),
 }
 impl ::std::convert::From<v1::Accepted> for Event {
     fn from(event: v1::Accepted) -> Self {
@@ -192,6 +198,16 @@ impl ::std::convert::From<v6::IntentReopened> for Event {
         Event::IntentReopened(event)
     }
 }
+impl ::std::convert::From<v7::IntentAnswered> for Event {
+    fn from(event: v7::IntentAnswered) -> Self {
+        Event::V7IntentAnswered(event)
+    }
+}
+impl ::std::convert::From<v7::RepositorySet> for Event {
+    fn from(event: v7::RepositorySet) -> Self {
+        Event::V7RepositorySet(event)
+    }
+}
 impl Event {
     /// The name `v<N>.<Name>` of each event, by version and then by
     /// name.
@@ -222,6 +238,8 @@ impl Event {
             Event::IntentMarkedDone(_) => "v6.IntentMarkedDone",
             Event::IntentProposed(_) => "v6.IntentProposed",
             Event::IntentReopened(_) => "v6.IntentReopened",
+            Event::V7IntentAnswered(_) => "v7.IntentAnswered",
+            Event::V7RepositorySet(_) => "v7.RepositorySet",
         }
     }
     /// The number of the event's version.
@@ -250,6 +268,8 @@ impl Event {
             Event::IntentMarkedDone(_) => 6,
             Event::IntentProposed(_) => 6,
             Event::IntentReopened(_) => 6,
+            Event::V7IntentAnswered(_) => 7,
+            Event::V7RepositorySet(_) => 7,
         }
     }
     /// The event's arguments, the JSON its type writes: null where
@@ -279,6 +299,8 @@ impl Event {
             Event::IntentMarkedDone(event) => ::serde_json::to_value(event),
             Event::IntentProposed(event) => ::serde_json::to_value(event),
             Event::IntentReopened(event) => ::serde_json::to_value(event),
+            Event::V7IntentAnswered(event) => ::serde_json::to_value(event),
+            Event::V7RepositorySet(event) => ::serde_json::to_value(event),
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
@@ -395,6 +417,16 @@ impl Event {
                     .map(Event::IntentReopened)
                     .map_err(|_| unread())
             }
+            "v7.IntentAnswered" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V7IntentAnswered)
+                    .map_err(|_| unread())
+            }
+            "v7.RepositorySet" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V7RepositorySet)
+                    .map_err(|_| unread())
+            }
             _ => {
                 Err(::weir_instance::Refused::Unknown {
                     name: name.to_string(),
@@ -477,6 +509,12 @@ impl Event {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::IntentReopened(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::V7IntentAnswered(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::V7RepositorySet(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
             },

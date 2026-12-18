@@ -144,17 +144,18 @@ pub struct IntentVersion {
     pub split_from: Option<Named>,
 }
 
-/// A person's answer to a version of an intent that waits: a yes, a drop,
-/// or a split into two intents
-/// (an-intent-is-proposed-in-progress-done-or-canceled;
+/// A person's answer to a version of an intent that waits: an accept, a
+/// reject, or a split into two intents, the words that answer a version
+/// of a claim (a-person-accepts-rejects-or-splits-an-intents-version;
+/// an-intent-is-proposed-in-progress-done-or-canceled;
 /// a-split-intent-reads-split).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum IntentAnswer {
-    /// The version is the intent's words.
-    Yes,
-    /// The version is dropped.
-    Drop,
+    /// The version is accepted and is the intent's words.
+    Accept,
+    /// The version is rejected.
+    Reject,
     /// The intent is split into the two intents that the answer holds.
     Split,
 }
@@ -163,8 +164,8 @@ impl IntentAnswer {
     /// The answer as an entry writes it.
     pub fn as_str(self) -> &'static str {
         match self {
-            IntentAnswer::Yes => "yes",
-            IntentAnswer::Drop => "drop",
+            IntentAnswer::Accept => "accept",
+            IntentAnswer::Reject => "reject",
             IntentAnswer::Split => "split",
         }
     }
@@ -323,15 +324,15 @@ pub enum Act {
     },
     /// A version of an intent proposed, from rule set 10: an agent's,
     /// with no signature, which waits on a person's answer, or a person's,
-    /// signed, which is their yes (boom-keeps-each-intent).
+    /// signed, which is their accept (boom-keeps-each-intent).
     IntentProposed {
         /// The version, boxed so the act is no larger than the others by
         /// much.
         intent: Box<IntentVersion>,
     },
     /// A person's signed answer to a version of an intent that waits,
-    /// from rule set 10: a yes, a drop, or a split into the two intents of
-    /// `into`.
+    /// from rule set 10: an accept, a reject, or a split into the two
+    /// intents of `into`.
     IntentAnswered {
         /// The intent's name.
         name: String,
@@ -340,7 +341,7 @@ pub enum Act {
         /// The answer.
         answer: IntentAnswer,
         /// For a split, the two first versions that replace the intent, in
-        /// the order given; none for a yes or a drop.
+        /// the order given; none for an accept or a reject.
         into: Vec<IntentVersion>,
     },
     /// A person's signed mark done of an intent in progress, naming its
@@ -1658,7 +1659,9 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 /// by the act's name as an entry writes it; another tool's act is
 /// `v1.Appended`. A key's add and its removal, and a private name's, are
 /// events of version 2, which version 1 does not hold; each act on an
-/// intent is its event of version 6 (boom-keeps-each-intent); each other
+/// intent is its event of version 6 (boom-keeps-each-intent), and a
+/// person's answer to an intent's version is version 7's
+/// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
 /// [`Event::of`] writes one whose claim names its intents as a
 /// `v5.Proposed`. boom writes a person's accept and reject as version 1,
@@ -1681,7 +1684,7 @@ pub fn event_name(act: &str) -> &'static str {
         "approved" => "v1.Approved",
         "recorded" => "v1.Recorded",
         "intent_proposed" => "v6.IntentProposed",
-        "intent_answered" => "v6.IntentAnswered",
+        "intent_answered" => "v7.IntentAnswered",
         "intent_marked_done" => "v6.IntentMarkedDone",
         "intent_reopened" => "v6.IntentReopened",
         "intent_canceled" => "v6.IntentCanceled",
@@ -1714,7 +1717,7 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         "approved" => &["v1.Approved"],
         "recorded" => &["v1.Recorded"],
         "intent_proposed" => &["v6.IntentProposed"],
-        "intent_answered" => &["v6.IntentAnswered"],
+        "intent_answered" => &["v7.IntentAnswered"],
         "intent_marked_done" => &["v6.IntentMarkedDone"],
         "intent_reopened" => &["v6.IntentReopened"],
         "intent_canceled" => &["v6.IntentCanceled"],
@@ -1742,7 +1745,7 @@ pub const EVENT_NAMES: [&str; 23] = [
     "v1.Approved",
     "v1.Recorded",
     "v6.IntentProposed",
-    "v6.IntentAnswered",
+    "v7.IntentAnswered",
     "v6.IntentMarkedDone",
     "v6.IntentReopened",
     "v6.IntentCanceled",
@@ -1856,15 +1859,12 @@ const SCHEMA_V5: &[(&str, &str)] = &[(
 const SHARED_V5: &str = include_str!("../../../schema/v5/shared.schema.json");
 
 /// Version 6 of the store's schema as the crate holds it, as published:
-/// the events of an intent, and the definitions they share.
+/// the events of an intent that the crate reads, its versions and a
+/// person's mark done, reopen and cancel, and the definitions they share.
 const SCHEMA_V6: &[(&str, &str)] = &[
     (
         "IntentProposed",
         include_str!("../../../schema/v6/IntentProposed.schema.json"),
-    ),
-    (
-        "IntentAnswered",
-        include_str!("../../../schema/v6/IntentAnswered.schema.json"),
     ),
     (
         "IntentMarkedDone",
@@ -1881,6 +1881,34 @@ const SCHEMA_V6: &[(&str, &str)] = &[
 ];
 const SHARED_V6: &str = include_str!("../../../schema/v6/shared.schema.json");
 
+/// Version 7 of the store's schema as the crate holds it, as published:
+/// a person's answer to a version of an intent, in the words that answer
+/// a version of a claim. Version 6's answer, in the words that version 7
+/// replaces, and version 7's repository settings are none of the events
+/// that the crate reads
+/// (a-person-accepts-rejects-or-splits-an-intents-version).
+const SCHEMA_V7: &[(&str, &str)] = &[(
+    "IntentAnswered",
+    include_str!("../../../schema/v7/IntentAnswered.schema.json"),
+)];
+const SHARED_V7: &str = include_str!("../../../schema/v7/shared.schema.json");
+
+/// The events of the published versions that boom holds whole and does
+/// not read, each with why: the store materializes each, and the judge
+/// counts each for nothing. boom reads only the newest form of a person's
+/// answer to an intent's version, and keeps no reader of version 6's
+/// (a-person-accepts-rejects-or-splits-an-intents-version).
+pub const UNREAD: [(&str, &str); 2] = [
+    (
+        "v6.IntentAnswered",
+        "an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it",
+    ),
+    (
+        "v7.RepositorySet",
+        "boom writes and reads a repository's settings as a v1.RepositorySet",
+    ),
+];
+
 /// A version's events' files, each by its event's name.
 type Files = &'static [(&'static str, &'static str)];
 
@@ -1891,6 +1919,7 @@ const VERSIONS: &[(u32, Files, &str)] = &[
     (2, SCHEMA_V2, SHARED_V2),
     (5, SCHEMA_V5, SHARED_V5),
     (6, SCHEMA_V6, SHARED_V6),
+    (7, SCHEMA_V7, SHARED_V7),
 ];
 
 /// The registry of each version's shared definitions, each at
@@ -1959,6 +1988,9 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 /// hold to it.
 pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
     let Some(validator) = validators().get(name) else {
+        if let Some((_, why)) = UNREAD.iter().find(|(unread, _)| *unread == name) {
+            return Err(format!("its event {name} is none that boom reads: {why}"));
+        }
         return Err(format!("its event {name} is none of boom's schema"));
     };
     let mut places: Vec<String> = validator
@@ -1983,7 +2015,7 @@ pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String
 /// The definition in its version's `shared.schema.json` of the signed
 /// part of the event `name`'s entry, named for the event:
 /// `proposed_entry` for `v1.Proposed` and `v5.Proposed`, `key_added_entry`
-/// for `v2.KeyAdded`, `intent_answered_entry` for `v6.IntentAnswered`.
+/// for `v2.KeyAdded`, `intent_answered_entry` for `v7.IntentAnswered`.
 pub fn definition_of(name: &str) -> Option<&'static str> {
     Some(match name {
         "v1.Registered" => "registered_entry",
@@ -2002,7 +2034,7 @@ pub fn definition_of(name: &str) -> Option<&'static str> {
         "v1.Recorded" => "recorded_entry",
         "v1.Appended" => "appended_entry",
         "v6.IntentProposed" => "intent_proposed_entry",
-        "v6.IntentAnswered" => "intent_answered_entry",
+        "v7.IntentAnswered" => "intent_answered_entry",
         "v6.IntentMarkedDone" => "intent_marked_done_entry",
         "v6.IntentReopened" => "intent_reopened_entry",
         "v6.IntentCanceled" => "intent_canceled_entry",
@@ -2212,7 +2244,7 @@ impl Event {
     /// writes from the schema: refused, saying why, where it does not
     /// hold to its schema.
     pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
-        use crate::events::{v1, v2, v5, v6};
+        use crate::events::{v1, v2, v5, v6, v7};
         let args = self.args();
         held_to_schema(&self.name, &args)?;
         fn typed<E: livestore_schema::Event>(
@@ -2244,7 +2276,7 @@ impl Event {
             "v1.Appended" => typed::<v1::Appended>(args),
             "v5.Proposed" => typed::<v5::Proposed>(args),
             "v6.IntentProposed" => typed::<v6::IntentProposed>(args),
-            "v6.IntentAnswered" => typed::<v6::IntentAnswered>(args),
+            "v7.IntentAnswered" => typed::<v7::IntentAnswered>(args),
             "v6.IntentMarkedDone" => typed::<v6::IntentMarkedDone>(args),
             "v6.IntentReopened" => typed::<v6::IntentReopened>(args),
             "v6.IntentCanceled" => typed::<v6::IntentCanceled>(args),
@@ -2257,7 +2289,7 @@ impl Event {
     /// why, where the event is not one of the schema's, or does not hold
     /// to it.
     pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        use crate::events::{v1, v2, v5, v6};
+        use crate::events::{v1, v2, v5, v6, v7};
         fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
             serde_json::from_value::<E>(args.clone())
                 .map(|_| ())
@@ -2286,7 +2318,7 @@ impl Event {
             "v1.Appended" => held::<v1::Appended>(args),
             "v5.Proposed" => held::<v5::Proposed>(args),
             "v6.IntentProposed" => held::<v6::IntentProposed>(args),
-            "v6.IntentAnswered" => held::<v6::IntentAnswered>(args),
+            "v7.IntentAnswered" => held::<v7::IntentAnswered>(args),
             "v6.IntentMarkedDone" => held::<v6::IntentMarkedDone>(args),
             "v6.IntentReopened" => held::<v6::IntentReopened>(args),
             "v6.IntentCanceled" => held::<v6::IntentCanceled>(args),
@@ -3362,10 +3394,11 @@ mod tests {
     }
 
     /// Each act on an intent writes its signed part in the order of its
-    /// event's entry, holds to the definition of that entry, is the event
-    /// of version 6 of its act, and reads back as it was; a split holds
-    /// its two intents in `into`, each naming the version it was split
-    /// from, and a yes names no `into`.
+    /// event's entry, holds to the definition of that entry, is its act's
+    /// event, of version 7 for an answer and of version 6 for each other
+    /// act, and reads back as it was; a split holds its two intents in
+    /// `into`, each naming the version it was split from, and an accept
+    /// names no `into`.
     #[test]
     fn each_act_on_an_intent_reads_back_from_its_signed_part() {
         let first = crate::intent::version(
@@ -3412,11 +3445,11 @@ mod tests {
                     Act::IntentAnswered {
                         name: named().0,
                         version: named().1,
-                        answer: IntentAnswer::Yes,
+                        answer: IntentAnswer::Accept,
                         into: Vec::new(),
                     },
                 ),
-                "v6.IntentAnswered",
+                "v7.IntentAnswered",
             ),
             (
                 on_an_intent(
@@ -3428,7 +3461,7 @@ mod tests {
                         into: into.clone(),
                     },
                 ),
-                "v6.IntentAnswered",
+                "v7.IntentAnswered",
             ),
             (
                 on_an_intent(
@@ -3482,13 +3515,13 @@ mod tests {
             )
         );
         assert_eq!(entries[0].0.bodies_named(), ["c".repeat(64)]);
-        let yes = entries[1].0.signed_part();
+        let accept = entries[1].0.signed_part();
         assert!(
-            yes.ends_with(&format!(
-                r#""signers_last_act":null,"name":"checkout-in-under-a-minute","version":"{}","answer":"yes"}}"#,
+            accept.ends_with(&format!(
+                r#""signers_last_act":null,"name":"checkout-in-under-a-minute","version":"{}","answer":"accept"}}"#,
                 first.version
             )),
-            "{yes}"
+            "{accept}"
         );
         let split = entries[2].0.signed_part();
         assert!(
