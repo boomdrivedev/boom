@@ -215,22 +215,144 @@ impl Location {
             .is_file()
     }
 
-    /// Why there is no store: none made, with the command that makes it,
-    /// or the one that moves the ledger file beside it where one is.
+    /// The store of the drive `drive` in the same folder.
+    pub fn of_drive(&self, drive: &str) -> Location {
+        Location {
+            drive: drive.to_owned(),
+            ..self.clone()
+        }
+    }
+
+    /// The stores of the other drives that the folder holds, each made,
+    /// in the order of their drives' ids.
+    pub fn others(&self) -> Vec<Location> {
+        let prefix = format!("{STORE}_");
+        let Ok(folders) = std::fs::read_dir(self.folder.join(weir_resident::store::STORES)) else {
+            return Vec::new();
+        };
+        let mut drives: Vec<String> = folders
+            .filter_map(Result::ok)
+            .filter_map(|folder| {
+                let name = folder.file_name();
+                let drive = name.to_str()?.strip_prefix(&prefix)?;
+                (drive != self.drive && weir_resident::store::DriveId::new(drive).is_ok())
+                    .then(|| drive.to_owned())
+            })
+            .collect();
+        drives.sort();
+        drives
+            .iter()
+            .map(|drive| self.of_drive(drive))
+            .filter(Location::made)
+            .collect()
+    }
+
+    /// The act hash of the first entry of the drive's store, reading that
+    /// entry alone: none where the store holds no entry.
+    pub fn first_act(&self) -> Result<Option<String>, Failure> {
+        let mut store = Store {
+            location: self.clone(),
+            access: held(self, false)?,
+            touch: Touch::default(),
+        };
+        let first = store.read(|db| row_at(db, 1))?;
+        Ok(first.map(|row| entry::act_hash(&row.signed)))
+    }
+
+    /// The store of another drive of the folder whose first entry is the
+    /// entry with the act hash `first`, which holds the entries of the
+    /// ledger that begins with that entry
+    /// (a-link-is-the-hash-of-the-signed-part-it-names). It reads only the
+    /// first entry of each store. Not run, naming the store, where no
+    /// store holds that entry and one does not read.
+    pub fn holder(&self, first: &str) -> Result<Option<Location>, Failure> {
+        holder_among(&self.others(), first)
+    }
+
+    /// Why there is no store: none made for the drive, which it names,
+    /// with the stores of the other drives that the folder holds and the
+    /// one of them that holds the entries of the ledger file beside them.
+    /// It names the command that moves that file into the store where the
+    /// file is and no store of the folder holds its entries, and
+    /// otherwise the command that makes one
+    /// (boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
     fn none(&self) -> Failure {
         let old = self.old_ledger();
-        if old.is_file() {
-            Failure::not_run(format!(
-                "no store at {}: boom import ledger {} moves that file into the store",
-                self.store().display(),
-                old.display()
-            ))
-        } else {
-            Failure::not_run(format!(
-                "no store at {}: boom init makes one",
-                self.store().display()
-            ))
+        let others = self.others();
+        let mut after = String::new();
+        if !others.is_empty() {
+            let drives: Vec<&str> = others.iter().map(|other| other.drive.as_str()).collect();
+            after.push_str(&format!(
+                " The folder holds the store of each of these drives, which BOOM_DRIVE=<drive> reads: {}.",
+                drives.join(", ")
+            ));
         }
+        let moves = old.is_file()
+            && match Location::holder_of_file(&old, &others) {
+                Ok(None) => true,
+                Ok(Some(holder)) => {
+                    after.push_str(&format!(
+                        " The store of the drive {} holds the entries of {}.",
+                        holder.drive,
+                        old.display()
+                    ));
+                    false
+                }
+                Err(Failure::Refused(why) | Failure::NotRun(why)) => {
+                    after.push_str(&format!(" {}.", why.trim_end_matches('.')));
+                    false
+                }
+            };
+        let then = if moves {
+            format!(
+                "boom import ledger {} moves that file into the store",
+                old.display()
+            )
+        } else {
+            "boom init makes one".to_owned()
+        };
+        Failure::not_run(format!(
+            "no store at {} for the drive {}: {then}.{after}",
+            self.store().display(),
+            self.drive
+        ))
+    }
+
+    /// The store of `others` that holds the entries of the ledger file
+    /// `file`, by its first entry; none where `others` is empty or the
+    /// file has no first entry that reads, which no store then holds.
+    fn holder_of_file(file: &Path, others: &[Location]) -> Result<Option<Location>, Failure> {
+        if others.is_empty() {
+            return Ok(None);
+        }
+        match crate::ledger_file::first_act(file) {
+            Ok(Some(first)) => holder_among(others, &first),
+            Ok(None) | Err(_) => Ok(None),
+        }
+    }
+}
+
+/// The store of `others` whose first entry has the act hash `first`,
+/// reading only the first entry of each; not run, naming the store, where
+/// none of them holds it and one does not read.
+fn holder_among(others: &[Location], first: &str) -> Result<Option<Location>, Failure> {
+    let mut unread = None;
+    for other in others {
+        match other.first_act() {
+            Ok(Some(act)) if act == first => return Ok(Some(other.clone())),
+            Ok(_) => {}
+            Err(Failure::Refused(why) | Failure::NotRun(why)) => {
+                unread.get_or_insert((other, why));
+            }
+        }
+    }
+    match unread {
+        Some((other, why)) => Err(Failure::not_run(format!(
+            "the store of the drive {} at {} did not read: {why}",
+            other.drive,
+            other.store().display()
+        ))),
+        None => Ok(None),
     }
 }
 

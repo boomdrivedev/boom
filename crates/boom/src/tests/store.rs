@@ -232,7 +232,7 @@ fn an_old_ledger_file_beside_it_is_named() {
     assert!(
         outcome
             .stderr
-            .contains(&format!("boom import ledger {file}")),
+            .contains(&format!("for the drive local: boom import ledger {file}")),
         "{outcome:?}"
     );
 }

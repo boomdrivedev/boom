@@ -156,7 +156,11 @@ and fetched by nothing; the host's own `host.toml`, which lists those
 drives, attaches none.
 `boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
-store, each entry at its number, and leaves the file as it was.
+store, each entry at its number, and leaves the file as it was. It
+refuses a file whose first entry is the first entry of another drive's
+store in the same folder, naming that store, and where a drive has no
+store, boom's words name the folder's stores by drive, with
+`BOOM_DRIVE`, and offer the move only of a file that no store holds.
 It imports a repository's MADR records and rules page once, proposing each in its
 file's own words for a person to accept together, attached to that
 repository. A version binds the repositories its proposal names, or the

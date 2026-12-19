@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use crate::db::Db;
 use crate::entry::{self, Blob, Entry, Event, File};
@@ -125,6 +125,51 @@ fn read(conn: &Connection, path: &Path) -> Result<(Vec<Kept>, Blobs), Failure> {
         .collect::<Result<BTreeMap<_, _>, _>>()
         .map_err(unread)?;
     Ok((entries, blobs))
+}
+
+/// The act hash of the first entry of the ledger file at `path`, reading
+/// that entry alone: none where the file holds no entry.
+pub fn first_act(path: &Path) -> Result<Option<String>, Failure> {
+    let conn = open_to_read(path)?;
+    conn.query_row("SELECT signed FROM log WHERE seq = 1", [], |row| {
+        row.get::<_, String>(0)
+    })
+    .optional()
+    .map(|signed| signed.map(|signed| entry::act_hash(&signed)))
+    .map_err(|error| {
+        Failure::not_run(format!(
+            "{} is not a ledger file of boom: {error}",
+            path.display()
+        ))
+    })
+}
+
+/// Refuses a move into the drive's store where the store of another
+/// drive of the folder holds the file's entries, by its first entry: a
+/// ledger moves into one drive's store
+/// (boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
+/// Not run where one of those stores does not read, so no move makes a
+/// second copy.
+fn held_elsewhere(file: &Path, location: &Location, entries: &[Kept]) -> Result<(), Failure> {
+    let Some(first) = entries.first() else {
+        return Ok(());
+    };
+    let unread = |why: String| {
+        Failure::not_run(format!(
+            "{why}, so boom cannot tell whether it holds the entries of {}",
+            file.display()
+        ))
+    };
+    match location.holder(&entry::act_hash(&first.signed)) {
+        Ok(None) => Ok(()),
+        Ok(Some(holder)) => Err(Failure::refused(format!(
+            "the store of the drive {drive} at {store} holds the entries of {file}: a ledger moves into one drive's store, and BOOM_DRIVE={drive} reads that one",
+            drive = holder.drive,
+            store = holder.store().display(),
+            file = file.display()
+        ))),
+        Err(Failure::Refused(why) | Failure::NotRun(why)) => Err(unread(why)),
+    }
 }
 
 /// Checks each entry's `prev` against the hash of the one before it, and
@@ -267,6 +312,7 @@ pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
     let (entries, blobs) = read(&conn, file)?;
     drop(conn);
     check_chain(file, &entries)?;
+    held_elsewhere(file, location, &entries)?;
     let (events, listed, unnamed) = events_of(&entries, &blobs);
     let before = judged_in_the_file(&entries, &blobs);
     let after = judged_in_the_store(&events)?;
