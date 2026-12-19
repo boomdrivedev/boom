@@ -189,6 +189,20 @@ onEach "The modules given" (
   t.expect (t.failures on == [ ]) "the ${platform} system fails: ${toString (t.failures on)}"
   ++ installs on "the flake's boom for ${p.host}" (flakes p "boom")
 )
+// onEach "The flake's boom at a version" (
+  # A host that takes boom at a version's tag gives the module the flake's
+  # withVersion, which carries the package's revision, so the plugin of
+  # the same revision passes beside it
+  # (a-tool-reads-its-version-from-the-package-that-installed-it).
+  platform: p:
+  let
+    versioned = (flakes p "boom").withVersion "98.76.54";
+    at = p.system { services.boom.package = versioned; };
+  in
+  t.expect (t.failures at == [ ]) "the ${platform} system fails: ${toString (t.failures at)}"
+  ++ installs at "the flake's boom 98.76.54 for ${p.host}" versioned
+  ++ installsNo at "the flake's boom of no version" (flakes p "boom")
+)
 // onEach "A host's own boom" (
   platform: p:
   let

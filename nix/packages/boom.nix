@@ -4,10 +4,18 @@
 # It carries the flake's revision and no version, and its build takes
 # nothing from outside its tree but that revision, as BOOM_REVISION
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree;
-# no-file-of-a-tree-carries-a-version).
+# no-file-of-a-tree-carries-a-version). `withVersion "<x.y.z>"` gives the
+# same files at that version, with `bin/boom.version` beside the binary,
+# which a running boom reads, for an installer that takes a version's tag,
+# as flume's and sluice's flakes give theirs
+# (a-tool-reads-its-version-from-the-package-that-installed-it). So a
+# command of a newer version asks an older `boom host` to end, and an
+# older command uses a newer one as it is
+# (an-older-client-never-ends-a-newer-resident).
 {
   lib,
   stdenv,
+  stdenvNoCC,
   makeRustPlatform,
   rust,
   src,
@@ -20,7 +28,7 @@ let
     rustc = rust;
   };
 in
-platform.buildRustPackage {
+platform.buildRustPackage (finalAttrs: {
   name = "boom";
   inherit src;
   # Each git package of Cargo.lock at the revision the lock names, by the
@@ -53,7 +61,31 @@ platform.buildRustPackage {
   doCheck = false;
   # The flake's revision, which the binary's build reads.
   env.BOOM_REVISION = revision;
-  passthru = { inherit revision; };
+  passthru = {
+    inherit revision;
+    # The package at `version`, three release numbers: its files copied
+    # whole, so bin/boom is the same bytes and no link into a package of no
+    # version, since a running boom finds its executable through every link
+    # before it reads the version beside it, and bin/boom.version beside it.
+    # It compiles nothing, and carries the package's revision, which
+    # services.boom holds to its plugin's.
+    withVersion =
+      version:
+      if builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" version == null then
+        throw "boom's withVersion takes three release numbers, and ${version} is not"
+      else
+        stdenvNoCC.mkDerivation {
+          pname = "boom";
+          inherit version;
+          inherit (finalAttrs) src meta;
+          passthru = { inherit revision; };
+          buildCommand = ''
+            cp -R ${finalAttrs.finalPackage}/. "$out"
+            chmod -R u+w "$out"
+            printf '%s\n' ${version} > "$out/bin/boom.version"
+          '';
+        };
+  };
   meta = {
     description = "A ledger of what a project has claimed about itself";
     homepage = "https://github.com/boomdrivedev/boom";
@@ -63,4 +95,4 @@ platform.buildRustPackage {
     ];
     mainProgram = "boom";
   };
-}
+})
