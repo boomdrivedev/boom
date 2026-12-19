@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 87,
+  "branch": "main",
+  "head": "c88c5ea34564a1634769a45702792f5df30e59ff",
+  "from": {
+    "agent": "fix/main--booms-build-names-its-version",
+    "worktree": "pull/123",
+    "head": "fix/main--booms-build-names-its-version"
+  },
+  "submitted": "2026-12-19T19:09:32Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "58e5ed8b627abc9a926175d20ed3e72abd9b725d",
+    "on": "8981f2d574043ae3a5e7b9152f0b53556541dcd0",
+    "submissions": [
+      87
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c3f2f7630d841157e67bdfcead9fb0eeb6bcad52",
+  "subject": "fix/main--booms-build-names-its-version",
+  "under_test_ms": 757000,
+  "span": "00-7e1a62e8bd7e8963e1771bf9cd553e1e-08b86a00eb40d0b7-01"
+}

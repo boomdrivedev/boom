@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 34,
+  "branch": "main",
+  "head": "a5080c2e177ac6126b514a0476f4459063bd2b3e",
+  "from": {
+    "agent": "bolt/booms-store-takes-a-persons-act-in-version-2",
+    "worktree": "pull/96",
+    "head": "bolt/booms-store-takes-a-persons-act-in-version-2"
+  },
+  "submitted": "2026-12-10T00:04:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "62caa2a37f1fdc3ae2b57582243a25e1a48c0e8b",
+    "on": "4ad5fa018afc66af8c418bb648371cb3e7a63742",
+    "submissions": [
+      34
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c2e8baa395944abf80dc5bb7dd18d2de6bc0af3d",
+  "subject": "bolt/booms-store-takes-a-persons-act-in-version-2",
+  "under_test_ms": 24000
+}

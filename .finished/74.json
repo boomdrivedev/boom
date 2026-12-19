@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 74,
+  "branch": "main",
+  "head": "21ee51a9d95bda256516226739b720e00dcb18e3",
+  "from": {
+    "agent": "bolt/booms-skill-proposes-only-guiding-claims",
+    "worktree": "pull/116",
+    "head": "bolt/booms-skill-proposes-only-guiding-claims"
+  },
+  "submitted": "2026-12-17T19:23:15Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c3c6925ff729927e0076b18212c0972c10f8ba22",
+    "on": "3df6ea5e187dc2e21afe14c96b1554543511edac",
+    "submissions": [
+      74
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e8ad1a6c7d76e810da8a11125bbd256914d24fca",
+  "subject": "bolt/booms-skill-proposes-only-guiding-claims",
+  "under_test_ms": 29000,
+  "span": "00-4aef5f47887942b75ac23ed497888630-565dd5ba9fd48cc5-01"
+}

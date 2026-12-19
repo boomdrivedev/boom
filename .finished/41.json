@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 41,
+  "branch": "main",
+  "head": "ddb84cadde1a1e6466ea53593ea2fca0f42994e8",
+  "from": {
+    "agent": "bolt/boom-is-licensed",
+    "worktree": "pull/102",
+    "head": "bolt/boom-is-licensed"
+  },
+  "submitted": "2026-12-12T15:24:32Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4bac5aef38aa259705380afb2f4e3785815e3822",
+    "on": "c66e191e14a79dfa1cc7b982759ad8cc9cba1022",
+    "submissions": [
+      41
+    ]
+  },
+  "result": "passed",
+  "landed_as": "aeab020fbec57fa3f8c1e6cc1c41dc8e03bc3b3d",
+  "subject": "bolt/boom-is-licensed",
+  "under_test_ms": 102000,
+  "span": "00-a097df7f23fd5b8d702c7592d2182edd-151139f1f00b5ee1-01"
+}

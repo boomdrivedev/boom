@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 81,
+  "branch": "main",
+  "head": "fdfa4932e305561a449e87ff06a62384fbc1928a",
+  "from": {
+    "agent": "bolt/booms-judge-names-events-from-its-generated-events",
+    "worktree": "pull/120",
+    "head": "bolt/booms-judge-names-events-from-its-generated-events"
+  },
+  "submitted": "2026-12-18T21:45:48Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "93457cfceaa2eb4bf8e1150f397dbe6dde411f6e",
+    "on": "ffcfa6cec4f4cfa4e0fd6e1518b92885b2003e10",
+    "submissions": [
+      81
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ea6f60d082c6a498769fd54695a47610049461be",
+  "subject": "bolt/booms-judge-names-events-from-its-generated-events",
+  "under_test_ms": 24000,
+  "span": "00-fd3ed4a49fdc2c07f76b78fcd360dc2f-6af47416c873e287-01"
+}

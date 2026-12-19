@@ -1,0 +1,45 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 48,
+  "branch": "main",
+  "head": "41d38090e8429209bbec6a1c908b7de7a9ac9a53",
+  "from": {
+    "agent": "bolt/booms-page-module-gives-each-level-with-its-claims",
+    "worktree": "pull/104",
+    "head": "bolt/booms-page-module-gives-each-level-with-its-claims"
+  },
+  "submitted": "2026-12-13T19:31:01Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "openspec/specs/judge/spec.md"
+    ],
+    "with": [
+      {
+        "id": 47,
+        "from": {
+          "agent": "bolt/boom-is-released-by-timbers-publish",
+          "worktree": "pull/103",
+          "head": "bolt/boom-is-released-by-timbers-publish"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-13T20:35:00Z"
+  },
+  "subject": "bolt/booms-page-module-gives-each-level-with-its-claims",
+  "beside": {
+    "behind": 47,
+    "why": "conflict"
+  },
+  "span": "00-99a7acb833e61d44931f0f37b6683a7c-0ca1b96dd4bd1782-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-13T19:31:13Z"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 84,
+  "branch": "main",
+  "head": "f05f742b415d0ee5bd9b3d3348c1841be862f8a0",
+  "from": {
+    "agent": "bolt/boom-holds-only-the-pool-and-timber-workflows",
+    "worktree": "pull/121",
+    "head": "bolt/boom-holds-only-the-pool-and-timber-workflows"
+  },
+  "submitted": "2026-12-18T23:46:30Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b344b47f00eddb494f1b3cab61e481b738ee1105",
+    "on": "ea6f60d082c6a498769fd54695a47610049461be",
+    "submissions": [
+      84
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5655826cacc8028f52887f3ce515116f5a5e2bde",
+  "subject": "bolt/boom-holds-only-the-pool-and-timber-workflows",
+  "under_test_ms": 75000,
+  "span": "00-8eaca7dd79c49ebebe1df83136341af5-6c884b3e730ae97f-01"
+}

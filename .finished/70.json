@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 70,
+  "branch": "main",
+  "head": "acb79c55366fc51e3fd14053189f4c76f31b2b42",
+  "from": {
+    "agent": "bolt/booms-pages-are-built-without-nix",
+    "worktree": "pull/114",
+    "head": "bolt/booms-pages-are-built-without-nix"
+  },
+  "submitted": "2026-12-16T14:25:47Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "33cbee3e3a1dfe2c6fdfb3d53589a5d9fb2592c9",
+    "on": "58f77a2535e4c214a401059c50b1994d9c795b88",
+    "submissions": [
+      70
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d11d67d2373955eff23890df13cd7323719063fd",
+  "subject": "bolt/booms-pages-are-built-without-nix",
+  "under_test_ms": 33000,
+  "span": "00-abb9d7e0d4592049c8563002ab156ee6-c6d2c412b89041dd-01"
+}
