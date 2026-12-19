@@ -34,7 +34,15 @@ struct Ledger {
 
 impl Ledger {
     fn new(place: &Place) -> Ledger {
-        let path = place.dir.path().join("old/boom.sqlite");
+        Ledger::at(place.dir.path().join("old/boom.sqlite"))
+    }
+
+    /// An old ledger file where boom kept it, beside the stores.
+    fn beside(place: &Place) -> Ledger {
+        Ledger::at(place.store.join(boom::store::OLD_LEDGER))
+    }
+
+    fn at(path: PathBuf) -> Ledger {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.pragma_update(None, "user_version", 1).unwrap();
@@ -127,7 +135,11 @@ fn proposal(name: &str, statement: &str, body: Option<&str>) -> Act {
 /// A file of ada's registration, a proposal with a body, and its signed
 /// accept; ada's key and the version.
 fn three(place: &Place) -> (Ledger, String, String) {
-    let ledger = Ledger::new(place);
+    three_in(place, Ledger::new(place))
+}
+
+/// [`three`] in the file `ledger`.
+fn three_in(place: &Place, ledger: Ledger) -> (Ledger, String, String) {
     let key = place.key("ada", 1);
     let registered = Act::Registered {
         person: "ada".to_owned(),
@@ -636,4 +648,148 @@ fn an_entry_that_would_count_differently() {
     );
     // It judged before it made the store: the store holds no event.
     assert!(!place.store_folder().join("eventlog.db").exists());
+}
+
+// One ledger, one drive's store
+
+/// The drive whose store the ledger beside the stores is moved into.
+const MOVED_INTO: &str = "boomdrive";
+
+/// A drive of the same folder with no store.
+const ANOTHER: &str = "afterthought";
+
+/// The store of `drive` in the place's folder.
+fn of_drive(place: &Place, drive: &str) -> boom::store::Location {
+    place.location().of_drive(drive)
+}
+
+/// A three-entry ledger file beside the stores, moved into the store of
+/// the drive `boomdrive`, with the store of the drive `local` made by
+/// `boom init`, which holds another ledger.
+fn moved_beside(place: &Place) -> Ledger {
+    let (ledger, _, _) = three_in(place, Ledger::beside(place));
+    let moved = place.run(&["import", "ledger", &ledger.arg(), "--drive", MOVED_INTO]);
+    assert_eq!(moved.code, 0, "{moved:?}");
+    place.made();
+    ledger
+}
+
+/// A drive with no store is offered no other drive's ledger: the words
+/// name the drive and the stores of the folder, by drive, with
+/// `BOOM_DRIVE`, and the store that holds the ledger beside them, and
+/// offer no move.
+#[test]
+fn a_drive_with_no_store_is_offered_no_other_drives_ledger() {
+    let place = Place::new();
+    let ledger = moved_beside(&place);
+    let outcome = place.run(&["show", "money-has-currency", "--drive", ANOTHER]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    let store = of_drive(&place, ANOTHER).store();
+    let words = &outcome.stderr;
+    assert!(
+        words.contains(&format!(
+            "no store at {} for the drive {ANOTHER}: boom init makes one.",
+            support::path_arg(&store)
+        )),
+        "{words}"
+    );
+    assert!(
+        words.contains(&format!(
+            "The folder holds the store of each of these drives, which BOOM_DRIVE=<drive> reads: {MOVED_INTO}, local."
+        )),
+        "{words}"
+    );
+    assert!(
+        words.contains(&format!(
+            "The store of the drive {MOVED_INTO} holds the entries of {}.",
+            ledger.arg()
+        )),
+        "{words}"
+    );
+    assert!(!words.contains("boom import ledger"), "{words}");
+    assert!(!store.exists());
+}
+
+/// A move of a ledger whose entries the store of another drive holds is
+/// refused, naming that store and its drive, and moves nothing.
+#[test]
+fn a_ledger_that_another_drives_store_holds() {
+    let place = Place::new();
+    let ledger = moved_beside(&place);
+    let moved = of_drive(&place, MOVED_INTO);
+    let log = |drive: &str| place.json(&["log", "--drive", drive]);
+    let before = log(MOVED_INTO);
+    let refused = place.run(&["import", "ledger", &ledger.arg(), "--drive", ANOTHER]);
+    assert_eq!(refused.code, 2, "{refused:?}");
+    assert!(
+        refused.stderr.contains(&format!(
+            "the store of the drive {MOVED_INTO} at {} holds the entries of {}: a ledger moves into one drive's store, and BOOM_DRIVE={MOVED_INTO} reads that one",
+            support::path_arg(&moved.store()),
+            ledger.arg()
+        )),
+        "{refused:?}"
+    );
+    assert!(!of_drive(&place, ANOTHER).store().exists());
+    assert_eq!(log(MOVED_INTO), before);
+}
+
+/// A ledger that no store of the folder holds is offered to a drive with
+/// no store, beside a store that holds another ledger, and moves into it.
+#[test]
+fn a_ledger_that_no_store_holds_is_offered() {
+    let place = Place::new();
+    let (ledger, _, _) = three_in(&place, Ledger::beside(&place));
+    place.made();
+    let outcome = place.run(&["show", "money-has-currency", "--drive", ANOTHER]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome.stderr.contains(&format!(
+            "no store at {} for the drive {ANOTHER}: boom import ledger {} moves that file into the store. The folder holds the store of each of these drives, which BOOM_DRIVE=<drive> reads: local.",
+            support::path_arg(&of_drive(&place, ANOTHER).store()),
+            ledger.arg()
+        )),
+        "{outcome:?}"
+    );
+    let answer = place.json(&["import", "ledger", &ledger.arg(), "--drive", ANOTHER]);
+    assert_eq!(answer["moved"], 3);
+}
+
+/// Where a store of the folder does not read, no move goes on and no
+/// move is offered: boom cannot tell whether that store holds the
+/// ledger's entries.
+#[test]
+fn a_store_that_does_not_read() {
+    let mut place = Place::new();
+    place.env.store_wait = support::SHORT_WAIT;
+    let (ledger, _, _) = three_in(&place, Ledger::beside(&place));
+    let moved = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(moved.code, 0, "{moved:?}");
+    let held = place.held_raw();
+    let unread = format!(
+        "the store of the drive local at {} did not read",
+        support::path_arg(&place.store_folder())
+    );
+    let refused = place.run(&["import", "ledger", &ledger.arg(), "--drive", ANOTHER]);
+    assert_eq!(refused.code, 3, "{refused:?}");
+    assert!(refused.stderr.contains(&unread), "{refused:?}");
+    assert!(
+        refused.stderr.contains(&format!(
+            "so boom cannot tell whether it holds the entries of {}",
+            ledger.arg()
+        )),
+        "{refused:?}"
+    );
+    assert!(!of_drive(&place, ANOTHER).store().exists());
+    let outcome = place.run(&["show", "money-has-currency", "--drive", ANOTHER]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(outcome.stderr.contains(&unread), "{outcome:?}");
+    assert!(
+        outcome.stderr.contains("boom init makes one"),
+        "{outcome:?}"
+    );
+    assert!(
+        !outcome.stderr.contains("boom import ledger"),
+        "{outcome:?}"
+    );
+    drop(held);
 }

@@ -36,6 +36,20 @@ signature still verifies.
 - **WHEN** the drive's store holds the first 2 entries of a three-entry ledger file, and `boom import ledger <file>` runs
 - **THEN** boom commits entry 3 alone, and exits 0
 
+### Requirement: A ledger moves into one drive's store
+
+Where the store of another drive of the same folder holds the file's entries, its first entry with the act hash of the file's first entry, `boom import ledger` SHALL refuse, exit 2, name that store and its drive, and commit nothing. Where such a store does not read, boom SHALL exit 3 naming it, and commit nothing. Boom SHALL read only the first entry of each store to tell.
+
+#### Scenario: A ledger that another drive's store holds
+
+- **WHEN** a ledger file was moved into the store of the drive A, and `boom import ledger <file> --drive B` runs
+- **THEN** boom exits 2, names the store of the drive A and `BOOM_DRIVE=A`, and makes no store for the drive B
+
+#### Scenario: A store that does not read
+
+- **WHEN** a ledger file was moved into the store of the drive A, another process holds that store and answers no read, and `boom import ledger <file> --drive B` runs
+- **THEN** boom exits 3, names the store of the drive A, and makes no store for the drive B
+
 ### Requirement: Each moved entry counts as it did
 
 Before it commits any event, boom SHALL judge the moved entries as the store will judge them. Where an entry would count in the store and not in the file, or count in the file and not in the store, boom SHALL name each such entry, exit 3 and commit nothing.

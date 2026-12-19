@@ -33,10 +33,19 @@ boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened t
 - **WHEN** `boom propose` runs where the drive's store holds no event
 - **THEN** it exits 3 naming the store and saying `boom init` makes one, and no folder is made
 
+### Requirement: A drive with no store is told the stores of its folder
+
+Where the drive's store holds no event, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.
+
 #### Scenario: An old ledger file beside it
 
-- **WHEN** `boom show <name>` runs where the drive's store holds no event and the folder holds a ledger file `boom.sqlite`
-- **THEN** it exits 3 and says that `boom import ledger <folder>/boom.sqlite` moves that file into the store
+- **WHEN** `boom show <name>` runs where the drive's store holds no event, the folder holds a ledger file `boom.sqlite`, and no store of the folder holds its entries
+- **THEN** it exits 3, names the drive, and says that `boom import ledger <folder>/boom.sqlite` moves that file into the store
+
+#### Scenario: An old ledger file that another drive's store holds
+
+- **WHEN** the ledger file `boom.sqlite` beside the stores was moved into the store of the drive A, and `boom show <name> --drive B` runs where the drive B has no store
+- **THEN** it exits 3, names the drive B, names the drive A among the stores of the folder with `BOOM_DRIVE=<drive>`, says that the store of the drive A holds the entries of `boom.sqlite`, says that `boom init` makes one, offers no `boom import ledger`, and makes no folder
 
 ### Requirement: The views are the store's tables
 
