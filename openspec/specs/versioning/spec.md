@@ -54,7 +54,7 @@ A running boom SHALL read its version from the file `boom.version` in the folder
 
 ### Requirement: The flake's withVersion writes the version beside the binary
 
-The flake's `boom` package of each system SHALL give `withVersion`, which takes three release numbers and gives the package `boom` at that version, as flume's and sluice's flakes give theirs. It SHALL hold each file of the package, `bin/boom` as the same bytes, and `bin/boom.version` holding the version, and carry the package's `revision`. It SHALL build nothing of boom's. A version that is not three release numbers SHALL fail its evaluation, naming it. An installer that takes boom at a version's tag SHALL give that tag's version, with no `v`, to `withVersion`.
+The flake's `boom` package of each system SHALL give `withVersion`, which takes three release numbers and gives the package `boom` at that version, as flume's and sluice's flakes give theirs. It SHALL hold each file of the package, `bin/boom` as the same bytes, and `bin/boom.version` holding the version, and carry the package's `revision`. It SHALL build nothing of boom's. A version that is not three release numbers SHALL fail its evaluation, naming it.
 
 #### Scenario: A version's tag
 
@@ -65,6 +65,10 @@ The flake's `boom` package of each system SHALL give `withVersion`, which takes 
 
 - **WHEN** `packages.<system>.boom.withVersion "0.88"` is evaluated
 - **THEN** the evaluation fails, naming `0.88`
+
+### Requirement: A package at a newer version ends an older package's boom host
+
+An installer that takes boom at a version's tag SHALL give that tag's version, with no `v`, to `withVersion`. A command of that package SHALL then ask a `boom host` of an older package to end, and use a `boom host` of a newer package as it is.
 
 #### Scenario: A newer package's command ends an older package's boom host
 
