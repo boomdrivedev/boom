@@ -789,6 +789,19 @@ imports = [ inputs.boom.darwinModules.boom ];
 services.boom.enable = true;
 ```
 
+The package names no version: its binary names the flake's revision. To
+install it at the version of the tag you took, give the module the
+package's `withVersion` with that version, which gives the same binary
+with `boom.version` beside it and builds nothing again. A running boom
+reads that file, so a command of a newer version ends an older
+`boom host`, and a command of an older version uses a newer one as it
+is:
+
+```nix
+services.boom.package =
+  inputs.boom.packages.${pkgs.stdenv.hostPlatform.system}.boom.withVersion "<x.y.z>";
+```
+
 The module puts boom in the system profile. It links the plugin at
 `/run/current-system/sw/share/boom/claude-code`, and each login's shell
 puts that folder on `CLAUDE_CODE_PLUGIN_DIRS`. So each Claude Code

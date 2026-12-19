@@ -15,6 +15,10 @@
 # none. boom's build takes nothing from outside its tree, and is handed that
 # revision as BOOM_REVISION
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+# boom's withVersion, as flume's and sluice's, gives the same binary with
+# the version a tag names beside it, which a running boom reads
+# (a-tool-reads-its-version-from-the-package-that-installed-it), for an
+# installer that takes a version's tag.
 # services.boom, the nix-darwin and
 # NixOS module, darwinModules.boom and nixosModules.boom, installs both on a
 # host whose configuration turns Boom on, boom in the system profile and its

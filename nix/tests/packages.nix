@@ -2,7 +2,9 @@
 # (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
 # each system's boom, carrying the flake's revision and no version, and
 # handing its build that revision and nothing else
-# (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree); its
+# (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree), and
+# its withVersion, the same files with the version beside the binary
+# (a-tool-reads-its-version-from-the-package-that-installed-it); its
 # plugin at that same revision, the tree's plugins/claude-code; its
 # WebAssembly judge at that same revision, built by the script that
 # judge:test builds it with, with the wasm-bindgen CLI at
@@ -96,6 +98,39 @@ in
       )
     ) (lib.filter (system: at.packages ? ${system}) systems)
   ) revisions;
+
+  # withVersion gives boom at a version's tag, as flume's and sluice's give
+  # theirs: the package's files copied, bin/boom.version beside the binary,
+  # the package's revision, nothing compiled again, and a refusal of what
+  # is not three release numbers
+  # (a-tool-reads-its-version-from-the-package-that-installed-it).
+  "withVersion writes the version beside the binary" = lib.concatMap (
+    system:
+    let
+      boom = package system "boom";
+      name = "packages.${system}.boom.withVersion";
+      versioned = boom.withVersion "98.76.54";
+      # Its build and the package's path as words, read with no store path
+      # they refer to.
+      inherit (builtins) unsafeDiscardStringContext;
+      build = unsafeDiscardStringContext (versioned.buildCommand or "");
+      copied = unsafeDiscardStringContext boom.outPath;
+      refused = builtins.tryEval (boom.withVersion "0.88").drvPath;
+    in
+    t.expect (versioned.pname == "boom") "${name}'s pname is ${versioned.pname}, not boom"
+    ++ t.expect (
+      versioned.version == "98.76.54"
+    ) "${name} \"98.76.54\" gives the version ${versioned.version}"
+    ++ t.expect (
+      (versioned.revision or "none") == boom.revision
+    ) "${name} carries the revision ${versioned.revision or "none"}, not its boom's ${boom.revision}"
+    ++ t.expect (lib.hasInfix "cp -R ${copied}/. \"$out\"" build) "${name} copies no file of the package: ${build}"
+    ++ t.expect (lib.hasInfix "printf '%s\\n' 98.76.54 > \"$out/bin/boom.version\"" build) "${name} writes no bin/boom.version of 98.76.54: ${build}"
+    ++ t.expect (
+      !(versioned.drvAttrs ? cargoDeps) && !(lib.hasInfix "cargo" build)
+    ) "${name} builds boom again: ${build}"
+    ++ t.expect (!refused.success) "${name} \"0.88\" evaluates"
+  ) given;
 
   "The plugin is at boom's revision" = lib.concatMap (
     system:

@@ -44,6 +44,11 @@ Where Boom is on, `services.boom.package` SHALL be in the system profile. Its de
 - **WHEN** Boom is on, with no package given, on each platform
 - **THEN** the system profile holds the flake's `boom` package for that system
 
+#### Scenario: The flake's boom at a version
+
+- **WHEN** Boom is on, with `services.boom.package` the flake's `boom.withVersion "98.76.54"` and no plugin given, on each platform
+- **THEN** the system profile holds that package and not the flake's `boom` of no version, and the module fails no assertion, since the package carries the plugin's revision
+
 #### Scenario: A host's own boom
 
 - **WHEN** Boom is on, and the host gives its own package

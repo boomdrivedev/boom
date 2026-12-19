@@ -52,6 +52,30 @@ A running boom SHALL read its version from the file `boom.version` in the folder
 - **WHEN** a link in another folder names a copy of the built binary that has `boom.version` beside it holding `9.8.7`, and boom runs through the link
 - **THEN** its version is `9.8.7`
 
+### Requirement: The flake's withVersion writes the version beside the binary
+
+The flake's `boom` package of each system SHALL give `withVersion`, which takes three release numbers and gives the package `boom` at that version, as flume's and sluice's flakes give theirs. It SHALL hold each file of the package, `bin/boom` as the same bytes, and `bin/boom.version` holding the version, and carry the package's `revision`. It SHALL build nothing of boom's. A version that is not three release numbers SHALL fail its evaluation, naming it. An installer that takes boom at a version's tag SHALL give that tag's version, with no `v`, to `withVersion`.
+
+#### Scenario: A version's tag
+
+- **WHEN** `packages.<system>.boom.withVersion "98.76.54"` is evaluated
+- **THEN** its `version` is `98.76.54`, its `revision` is the package's, its build copies the package's files and writes `98.76.54` to `bin/boom.version`, and it compiles nothing ("withVersion writes the version beside the binary" in `nix/tests/packages.nix`)
+
+#### Scenario: Not a version
+
+- **WHEN** `packages.<system>.boom.withVersion "0.88"` is evaluated
+- **THEN** the evaluation fails, naming `0.88`
+
+#### Scenario: A newer package's command ends an older package's boom host
+
+- **WHEN** a `boom host` runs from a package whose `boom.version` holds `0.44.0`, and a command of a package whose `boom.version` holds `0.45.0` reads the same folder's store
+- **THEN** the command asks that `boom host` to end and reads the store alone, and `boom host`'s log says that a command asked it to end
+
+#### Scenario: An older package's command uses a newer package's boom host
+
+- **WHEN** a `boom host` runs from a package whose `boom.version` holds `0.45.0`, and a command of a package whose `boom.version` holds `0.44.0` reads the same folder's store
+- **THEN** the command reads through that `boom host`, which runs on
+
 ### Requirement: Versions are ordered by their release numbers, and no version is the oldest
 
 boom SHALL order two versions by their release numbers, major first. A boom of no version SHALL be older than a boom of any version, and two booms of no version SHALL be of one age.
