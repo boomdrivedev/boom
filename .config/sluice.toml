@@ -64,6 +64,30 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 github = { workflow = ".github/workflows/sluice.yml", action = "1d8f0b597d684172bf3a7cf15592889d1210b481" }
 signer = "forge"
 runners = { linux-x64 = "ubuntu-24.04" }
+# The pool's machines take their tools from .prototools: their setup is
+# proto, which sluice's action installs from the release and digest that
+# sluice's setup crate holds. The one check the pool runs, the site's
+# archive, builds no Nix package, so no Nix goes on its runner
+# (`a-pool-names-the-setup-of-its-machines`,
+# `nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages`).
+setup = "proto"
+
+# Where each check may run: the person, 2026-12-20, "Cheap on the host;
+# Linux and heavy tests on GitHub's pool"
+# (`a-policy-lists-where-a-check-may-run@45e88444965b`). A key names a
+# check as a gate requires it, by its tag or its task. Each project's
+# format, lint and typecheck, #check-static, and its tests and the tree's
+# fast checks, #check-fast, run on the hosts. The flake's tasks, nix:*,
+# stay on the hosts too, should a gate name one by its task, since the
+# pool's runner takes no Nix for a check
+# (`nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages@13f8d66e317d`).
+# The site's archive, the gate's one check on linux-x64 and its one heavy
+# tier, runs on the pool alone.
+[place]
+"#check-static" = ["hosts"]
+"#check-fast" = ["hosts"]
+"nix:*" = ["hosts"]
+"site:archive" = ["forge"]
 
 # A bolt is gated as main is, and trusts the replays main trusts: its
 # checks require the same output task, the site's archive, so a bolt's
