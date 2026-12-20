@@ -379,15 +379,17 @@ cause is that the tools differ.
 
 **Specs.** A change, new behavior designed as one, alters
 `openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
-and tasks, validated with `openspec validate --strict` and archived
-with `openspec archive`, so the spec reconciles. Where the change
+and tasks, validated with `sluice exec main -- openspec validate --strict`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`) and
+archived with `openspec archive`, so the spec reconciles. Where the change
 alters a requirement, it carries that delta in the same branch. A fix
 or a chore that changes what a spec states edits that spec's text in
 the same commit as the fix. It writes no OpenSpec change: no proposal,
 no design, no tasks and no archive
 (`every-change-comes-from-an-approved-plan`). The spec that it edits
-still passes `openspec validate --strict`
-(`the-gate-validates-specs-strictly`). The person, 2026-12-18, after a
+still passes `sluice exec main -- openspec validate --strict`
+(`the-gate-validates-specs-strictly`,
+`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). The person, 2026-12-18, after a
 timber fix wrote a whole OpenSpec change for a version-rule fix: "It
 just seems ridiculous to write an OpenSpec change for what amounts to
 one tiny config version fix".
@@ -415,7 +417,9 @@ until a person accepts it in Boom.
 ## Checks
 
 Every tool runs through the shell, one command at a time:
-`devenv shell -- <command>`. moon runs the checks, tagged by layer
+`devenv shell -- <command>`, and each build, check or test through
+sluice, `sluice exec main -- <command>`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). moon runs the checks, tagged by layer
 (`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`
 and `#check-fast` of every branch, for the projects a candidate affects
 (the person, 2026-12-18: "Agents shouldn't be running by hand. They need
@@ -437,17 +441,22 @@ projects are those `.moon/workspace.yml` lists:
 depends on), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
 `README.md`) and `root`. A quick, narrow call, `cargo check` or one
-unit test, is fine to run directly. A project's `test` always runs its
-whole suite and takes no argument after `--`; some of the crate's tests,
-or some of the plugin's test files, run by its `test-files`, which is
-never cached, as `moon run boom:test-files -- --test end_to_end hooks::`
-or `moon run claude-code:test-files -- tests/write.sh`.
-Outside sluice's bound, `devenv shell -- moon run :#check-static` runs
-the gate's first layer and `devenv shell -- moon run :#check-fast` its
-second.
-`devenv shell -- prose` runs Vale over the pages and the README
-for their writers; no task or workflow runs it, and none reads a
-Markdown file for its words (`no-task-reads-markdown`).
+unit test, goes through sluice too, as `sluice exec main -- cargo check`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). A
+project's `test` always runs its whole suite and takes no argument after
+`--`; some of the crate's tests, or some of the plugin's test files, run
+by its `test-files`, which is never cached, as
+`sluice exec main -- moon run boom:test-files -- --test end_to_end hooks::`
+or `sluice exec main -- moon run claude-code:test-files -- tests/write.sh`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
+`sluice exec main -- moon run :#check-static` runs the gate's first
+layer alone and `sluice exec main -- moon run :#check-fast` its second
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
+`sluice exec main -- prose` runs Vale over the pages and the README
+for their writers
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`); no task
+or workflow runs it, and none reads a Markdown file for its words
+(`no-task-reads-markdown`).
 
 ## Commits
 
