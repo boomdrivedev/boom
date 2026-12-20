@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "An intent's version proposed",
+  "description": "An agent or a person proposed a version of an intent. The event carries the body that the entry names first. Its `signed` holds the entry that `shared.schema.json#/$defs/intent_proposed_entry` describes.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1765411200,\"rules\":9,\"actor\":{\"agent\":{\"provenance\":\"curation-run-1\"}},\"intent\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"7c41d0e2a9b3\",\"base\":null,\"subject\":\"Users complete checkout in under a minute.\",\"body\":\"645d954abad5b203a05a2299a6d520ba03c9207d78c35ae3ee5c1dbad26cbf9e\"}}",
+      "signature": null,
+      "blobs": [
+        {
+          "fingerprint": "645d954abad5b203a05a2299a6d520ba03c9207d78c35ae3ee5c1dbad26cbf9e",
+          "bytes": "IyBDaGVja291dAoKQSB1c2VyIHdobyBzdGFydHMgY2hlY2tvdXQgY29tcGxldGVzIGl0IGluIHVuZGVyIGEgbWludXRlLgo="
+        }
+      ],
+      "files": []
+    }
+  ]
+}

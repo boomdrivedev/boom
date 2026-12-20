@@ -14,7 +14,7 @@ use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 
 use crate::claim::Proposal;
-use crate::events::{v1, v2};
+use crate::events::{v1, v2, v5, v6, v7};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -115,6 +115,62 @@ pub struct Selected {
     pub before: String,
     /// The words of the paragraph after them, 32 characters or fewer.
     pub after: String,
+}
+
+/// A version of an intent: its name for life, its version, the version
+/// it amends, its subject, the fingerprint of its body, and, for a first
+/// version that a split made, the intent version it was split from
+/// (an-intent-is-a-record-of-booms-own;
+/// an-intent-has-versions-and-work-keeps-the-version-it-started-with).
+/// A first version writes `base` null, a version with no body writes
+/// `body` null, and only a split's intent writes `split_from`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct IntentVersion {
+    /// The intent's name, kebab case, its own for life.
+    pub name: String,
+    /// The version: the fingerprint of the rest
+    /// ([`crate::intent::fingerprint`]).
+    pub version: String,
+    /// The version it amends; none for a first version.
+    #[serde(default)]
+    pub base: Option<String>,
+    /// The intent in one line.
+    pub subject: String,
+    /// The fingerprint of its body, where it has one.
+    #[serde(default)]
+    pub body: Option<String>,
+    /// For a first version that a split made, the intent version it was
+    /// split from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_from: Option<Named>,
+}
+
+/// A person's answer to a version of an intent that waits: an accept, a
+/// reject, or a split into two intents, the words that answer a version
+/// of a claim (a-person-accepts-rejects-or-splits-an-intents-version;
+/// an-intent-is-proposed-in-progress-done-or-canceled;
+/// a-split-intent-reads-split).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum IntentAnswer {
+    /// The version is accepted and is the intent's words.
+    Accept,
+    /// The version is rejected.
+    Reject,
+    /// The intent is split into the two intents that the answer holds.
+    Split,
+}
+
+impl IntentAnswer {
+    /// The answer as an entry writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            IntentAnswer::Accept => "accept",
+            IntentAnswer::Reject => "reject",
+            IntentAnswer::Split => "split",
+        }
+    }
 }
 
 /// What an entry does.
@@ -268,6 +324,52 @@ pub enum Act {
         /// `git:<repository>@<commit>:<path>`, out of the version.
         origin: Option<String>,
     },
+    /// A version of an intent proposed, from rule set 10: an agent's,
+    /// with no signature, which waits on a person's answer, or a person's,
+    /// signed, which is their accept (boom-keeps-each-intent).
+    IntentProposed {
+        /// The version, boxed so the act is no larger than the others by
+        /// much.
+        intent: Box<IntentVersion>,
+    },
+    /// A person's signed answer to a version of an intent that waits,
+    /// from rule set 10: an accept, a reject, or a split into the two
+    /// intents of `into`.
+    IntentAnswered {
+        /// The intent's name.
+        name: String,
+        /// The version it answers.
+        version: String,
+        /// The answer.
+        answer: IntentAnswer,
+        /// For a split, the two first versions that replace the intent, in
+        /// the order given; none for an accept or a reject.
+        into: Vec<IntentVersion>,
+    },
+    /// A person's signed mark done of an intent in progress, naming its
+    /// words, from rule set 10.
+    IntentMarkedDone {
+        /// The intent's name.
+        name: String,
+        /// The version it acts on: the intent's words.
+        version: String,
+    },
+    /// A person's signed reopen of a done intent, naming its words, from
+    /// rule set 10.
+    IntentReopened {
+        /// The intent's name.
+        name: String,
+        /// The version it acts on: the intent's words.
+        version: String,
+    },
+    /// A person's signed cancel of an intent in progress, naming its
+    /// words, from rule set 10.
+    IntentCanceled {
+        /// The intent's name.
+        name: String,
+        /// The version it acts on: the intent's words.
+        version: String,
+    },
     /// An entry of a type that another tool owns, `<tool>.<type>`, which
     /// boom judges by its form, its actor and its links alone
     /// (boom-takes-an-entry-of-another-tools-type-and-judges-only-its-form-and-links).
@@ -300,13 +402,33 @@ impl Act {
             Act::Repository { .. } => "repository",
             Act::Noted { .. } => "noted",
             Act::Sent { .. } => "sent",
+            Act::IntentProposed { .. } => "intent_proposed",
+            Act::IntentAnswered { .. } => "intent_answered",
+            Act::IntentMarkedDone { .. } => "intent_marked_done",
+            Act::IntentReopened { .. } => "intent_reopened",
+            Act::IntentCanceled { .. } => "intent_canceled",
+        }
+    }
+
+    /// The intent version that an act on an intent names, as its name
+    /// and its version: a proposal's version, and an answer's, a mark
+    /// done's, a reopen's or a cancel's; none for any other act.
+    pub fn intent_target(&self) -> Option<(&str, &str)> {
+        match self {
+            Act::IntentProposed { intent } => Some((&intent.name, &intent.version)),
+            Act::IntentAnswered { name, version, .. }
+            | Act::IntentMarkedDone { name, version }
+            | Act::IntentReopened { name, version }
+            | Act::IntentCanceled { name, version } => Some((name, version)),
+            _ => None,
         }
     }
 
     /// The versions the act names, each as its claim's name and its
     /// version: a proposal's or a note's one, an accept's, a reject's or a
     /// withdrawal's each, and none for a registration, a key's or a
-    /// private name's add or removal, or a send, which names notes.
+    /// private name's add or removal, a send, which names notes, or an act
+    /// on an intent, which names an intent ([`Act::intent_target`]).
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
@@ -318,7 +440,12 @@ impl Act {
             | Act::Other { .. }
             | Act::Approved { .. }
             | Act::Recorded { .. }
-            | Act::Sent { .. } => Vec::new(),
+            | Act::Sent { .. }
+            | Act::IntentProposed { .. }
+            | Act::IntentAnswered { .. }
+            | Act::IntentMarkedDone { .. }
+            | Act::IntentReopened { .. }
+            | Act::IntentCanceled { .. } => Vec::new(),
             Act::Proposed { claim, .. } => vec![(&claim.name, &claim.version)],
             Act::Accepted { versions }
             | Act::Rejected { versions, .. }
@@ -879,6 +1006,77 @@ struct WithdrawnPart {
     reason: String,
 }
 
+/// A version of an intent proposed: the version, after the fields of
+/// each signed act.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentProposedPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    intent: Box<IntentVersion>,
+}
+
+/// A person's answer to a version of an intent: the version, the answer
+/// and, for a split alone, `into`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentAnsweredPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    name: String,
+    version: String,
+    answer: IntentAnswer,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    into: Option<Vec<IntentVersion>>,
+}
+
+/// A person's mark done, reopen or cancel of an intent: the version it
+/// acts on, after the fields of each signed act.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentActPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    name: String,
+    version: String,
+}
+
 /// The versions of an accept or a reject: `name` and `version` for one,
 /// `versions` for several, never both and never one in `versions`.
 fn one_or_several(
@@ -1112,6 +1310,47 @@ impl Entry {
                 change: change.clone(),
                 origin: origin.clone(),
             }),
+            Act::IntentProposed { intent } => serde_json::to_string(&IntentProposedPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
+                intent: intent.clone(),
+            }),
+            Act::IntentAnswered {
+                name,
+                version,
+                answer,
+                into,
+            } => serde_json::to_string(&IntentAnsweredPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
+                name: name.clone(),
+                version: version.clone(),
+                answer: *answer,
+                into: Some(into.clone()).filter(|into| !into.is_empty()),
+            }),
+            Act::IntentMarkedDone { name, version }
+            | Act::IntentReopened { name, version }
+            | Act::IntentCanceled { name, version } => serde_json::to_string(&IntentActPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
+                name: name.clone(),
+                version: version.clone(),
+            }),
             Act::Other { links, content, .. } => serde_json::to_string(&OtherPart {
                 format,
                 act,
@@ -1186,6 +1425,20 @@ impl Entry {
                 })
             }
             Some("proposed") => {
+                // Version 5 holds a relationship, which this boom reads and
+                // does not hold
+                // (a-relationship-is-proposed-in-version-5-of-booms-store).
+                if value
+                    .get("claim")
+                    .and_then(|claim| claim.get("kind"))
+                    .and_then(serde_json::Value::as_str)
+                    == Some("relationship")
+                {
+                    return Err(
+                        "it proposes a relationship, and this boom holds no relationship"
+                            .to_owned(),
+                    );
+                }
                 let part: ProposedPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
                     at: part.at,
@@ -1308,6 +1561,54 @@ impl Entry {
                     },
                 })
             }
+            Some("intent_proposed") => {
+                let part: IntentProposedPart = serde_json::from_str(signed).map_err(form)?;
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: Act::IntentProposed {
+                        intent: part.intent,
+                    },
+                })
+            }
+            Some("intent_answered") => {
+                let part: IntentAnsweredPart = serde_json::from_str(signed).map_err(form)?;
+                if part.into.as_ref().is_some_and(Vec::is_empty) {
+                    return Err(
+                        "its form: an answer names `into` only with the two intents of a split"
+                            .to_owned(),
+                    );
+                }
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: Act::IntentAnswered {
+                        name: part.name,
+                        version: part.version,
+                        answer: part.answer,
+                        into: part.into.unwrap_or_default(),
+                    },
+                })
+            }
+            Some(act @ ("intent_marked_done" | "intent_reopened" | "intent_canceled")) => {
+                let part: IntentActPart = serde_json::from_str(signed).map_err(form)?;
+                let (name, version) = (part.name, part.version);
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: match act {
+                        "intent_marked_done" => Act::IntentMarkedDone { name, version },
+                        "intent_reopened" => Act::IntentReopened { name, version },
+                        _ => Act::IntentCanceled { name, version },
+                    },
+                })
+            }
             Some(other) if other.contains('.') => {
                 let part: OtherPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
@@ -1323,7 +1624,7 @@ impl Entry {
                 })
             }
             Some(other) => Err(format!(
-                "its act is {other}, none of registered, key_added, key_removed, private_name_added, private_name_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved and recorded, nor another tool's <tool>.<type>"
+                "its act is {other}, none of registered, key_added, key_removed, private_name_added, private_name_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved, recorded, intent_proposed, intent_answered, intent_marked_done, intent_reopened and intent_canceled, nor another tool's <tool>.<type>"
             )),
             None => Err("it names no act".to_owned()),
         }
@@ -1359,12 +1660,15 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 /// The name of the event that boom writes for each act, `v<N>.<Name>`,
 /// by the act's name as an entry writes it; another tool's act is
 /// `v1.Appended`. A key's add and its removal, and a private name's, are
-/// events of version 2, which version 1 does not hold; each other act's
-/// event is of version 1
-/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
-/// boom writes a person's accept and reject as version 1, which their
-/// host reports; the cloud writes a member's as version 2, which
-/// [`events_of`] names too.
+/// events of version 2, which version 1 does not hold; each act on an
+/// intent is its event of version 6 (boom-keeps-each-intent), and a
+/// person's answer to an intent's version is version 7's
+/// (a-person-accepts-rejects-or-splits-an-intents-version); each other
+/// act's event is of version 1. A proposal is `v1.Proposed` here, and
+/// [`Event::of`] writes one whose claim names its intents as a
+/// `v5.Proposed`. boom writes a person's accept and reject as version 1,
+/// which their host reports; the cloud writes a member's as version 2,
+/// which [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
     match act {
         "registered" => v1::Registered::NAME,
@@ -1381,14 +1685,20 @@ pub fn event_name(act: &str) -> &'static str {
         "sent" => v1::Sent::NAME,
         "approved" => v1::Approved::NAME,
         "recorded" => v1::Recorded::NAME,
+        "intent_proposed" => v6::IntentProposed::NAME,
+        "intent_answered" => v7::IntentAnswered::NAME,
+        "intent_marked_done" => v6::IntentMarkedDone::NAME,
+        "intent_reopened" => v6::IntentReopened::NAME,
+        "intent_canceled" => v6::IntentCanceled::NAME,
         _ => v1::Appended::NAME,
     }
 }
 
 /// The events that an entry of the act `act` may be, the one that boom
 /// writes first: an accept is `v1.Accepted` or `v2.Accepted`, a reject
-/// `v1.Rejected` or `v2.Rejected`, one act in two events, and each other
-/// act is the one event of [`event_name`]. Version 2's accept and reject
+/// `v1.Rejected` or `v2.Rejected`, one act in two events, a proposal
+/// `v1.Proposed` or `v5.Proposed`, and each other act is the one event of
+/// [`event_name`]. Version 2's accept and reject
 /// are a member's act that the cloud writes under the member's own
 /// permission
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
@@ -1401,13 +1711,18 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         "key_removed" => &[v2::KeyRemoved::NAME],
         "private_name_added" => &[v2::PrivateNameAdded::NAME],
         "private_name_removed" => &[v2::PrivateNameRemoved::NAME],
-        "proposed" => &[v1::Proposed::NAME],
+        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
         "noted" => &[v1::Noted::NAME],
         "sent" => &[v1::Sent::NAME],
         "approved" => &[v1::Approved::NAME],
         "recorded" => &[v1::Recorded::NAME],
+        "intent_proposed" => &[v6::IntentProposed::NAME],
+        "intent_answered" => &[v7::IntentAnswered::NAME],
+        "intent_marked_done" => &[v6::IntentMarkedDone::NAME],
+        "intent_reopened" => &[v6::IntentReopened::NAME],
+        "intent_canceled" => &[v6::IntentCanceled::NAME],
         _ => &[v1::Appended::NAME],
     }
 }
@@ -1454,13 +1769,14 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 17] = [
+const READINGS: [Reading; 23] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
     reading::<v2::PrivateNameAdded>(),
     reading::<v2::PrivateNameRemoved>(),
     reading::<v1::Proposed>(),
+    reading::<v5::Proposed>(),
     reading::<v1::Accepted>(),
     reading::<v2::Accepted>(),
     reading::<v1::RepositorySet>(),
@@ -1471,6 +1787,11 @@ const READINGS: [Reading; 17] = [
     reading::<v1::Sent>(),
     reading::<v1::Approved>(),
     reading::<v1::Recorded>(),
+    reading::<v6::IntentProposed>(),
+    reading::<v7::IntentAnswered>(),
+    reading::<v6::IntentMarkedDone>(),
+    reading::<v6::IntentReopened>(),
+    reading::<v6::IntentCanceled>(),
     reading::<v1::Appended>(),
 ];
 
@@ -1486,8 +1807,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 17] = {
-    let mut names = [""; 17];
+pub const EVENT_NAMES: [&str; 23] = {
+    let mut names = [""; 23];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -1496,17 +1817,41 @@ pub const EVENT_NAMES: [&str; 17] = {
     names
 };
 
+/// The events of the published versions that boom holds whole and does
+/// not read, each with why: the store materializes each, and the judge
+/// counts each for nothing. boom reads only the newest form of a person's
+/// answer to an intent's version, and keeps no reader of version 6's
+/// (a-person-accepts-rejects-or-splits-an-intents-version).
+pub const UNREAD: [(&str, &str); 2] = [
+    (
+        v6::IntentAnswered::NAME,
+        "an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it",
+    ),
+    (
+        v7::RepositorySet::NAME,
+        "boom writes and reads a repository's settings as a v1.RepositorySet",
+    ),
+];
+
 /// Each event of the Rust that weir writes from boom's store schema that
-/// carries nothing for the judge, by its generated name: none, since the
-/// judge reads every event of versions 1 and 2. Each event of boom's
-/// store schema is in this list or in [`EVENT_NAMES`], and a test holds
-/// the two, together, to the schema's names, each once, so an event that
-/// a new version adds is never passed over unread
+/// carries nothing for the judge, by its generated name: the events of
+/// [`UNREAD`]. Each event of boom's store schema is in this list or in
+/// [`EVENT_NAMES`], and a test holds the two, together, to the schema's
+/// names, each once, so an event that a new version adds is never passed
+/// over unread
 /// (a-reader-names-each-event-by-its-stores-generated-definition,
 /// a-gate-check-fails-what-it-cannot-read). The judge has no reading of
 /// an event of this list, so an entry of one counts for nothing, saying
-/// that boom's judge does not read its event.
-pub const CARRIES_NOTHING: [&str; 0] = [];
+/// why [`UNREAD`] gives.
+pub const CARRIES_NOTHING: [&str; 2] = {
+    let mut names = [""; 2];
+    let mut at = 0;
+    while at < UNREAD.len() {
+        names[at] = UNREAD[at].0;
+        at += 1;
+    }
+    names
+};
 
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
@@ -1534,8 +1879,13 @@ impl Blob {
 /// keeps no list of the schema's files or versions of its own, and a test
 /// holds these to the generated `VERSIONS`
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-const SCHEMAS: [weir_instance::Version<'static>; 2] =
-    [crate::events::v1::SCHEMA, crate::events::v2::SCHEMA];
+const SCHEMAS: [weir_instance::Version<'static>; 5] = [
+    crate::events::v1::SCHEMA,
+    crate::events::v2::SCHEMA,
+    crate::events::v5::SCHEMA,
+    crate::events::v6::SCHEMA,
+    crate::events::v7::SCHEMA,
+];
 
 /// The registry of each version's shared definitions, each at
 /// `json-schema:///v<N>/shared.schema.json`.
@@ -1605,6 +1955,9 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 /// which keyword, where the event is none of the schema's or does not
 /// hold to it.
 pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
+    if let Some((_, why)) = UNREAD.iter().find(|(unread, _)| *unread == name) {
+        return Err(format!("its event {name} is none that boom reads: {why}"));
+    }
     let Some(validator) = validators().get(name) else {
         return Err(format!("its event {name} is none of boom's schema"));
     };
@@ -1781,10 +2134,22 @@ impl Event {
     /// carries, each once, listing no file: [`Event::listing`] gives its
     /// files.
     pub fn of(signed: &str, signature: Option<&str>, blobs: &[Blob]) -> Event {
-        let act = serde_json::from_str::<serde_json::Value>(signed)
-            .ok()
+        let value = serde_json::from_str::<serde_json::Value>(signed).ok();
+        let act = value
+            .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
+        // A version of a claim that names its intents is a `v5.Proposed`,
+        // and one that names none a `v1.Proposed`.
+        let names_intents = value
+            .as_ref()
+            .and_then(|value| value.get("claim")?.get("intents")?.as_array())
+            .is_some_and(|intents| !intents.is_empty());
+        let name = if act == "proposed" && names_intents {
+            v5::Proposed::NAME
+        } else {
+            event_name(&act)
+        };
         let mut carried: Vec<Blob> = Vec::new();
         for blob in blobs {
             if !carried
@@ -1795,7 +2160,7 @@ impl Event {
             }
         }
         Event {
-            name: event_name(&act).to_owned(),
+            name: name.to_owned(),
             signed: signed.to_owned(),
             signature: signature.map(str::to_owned),
             blobs: carried,
@@ -1901,7 +2266,8 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, each blob it carries hashes to
+    /// name is one of the entry's act's, a version that names its intents
+    /// a `v5.Proposed`, each blob it carries hashes to
     /// its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
     /// file it lists is one its entry names, listed once. An event that
@@ -1915,6 +2281,14 @@ impl Event {
                 entry.act.name(),
                 named.join(" or ")
             ));
+        }
+        if let Act::Proposed { claim, .. } = &entry.act {
+            if self.name == v1::Proposed::NAME && !claim.intents.is_empty() {
+                return Err(
+                    "it is a v1.Proposed whose claim names intents: a version that names its intents is a v5.Proposed"
+                        .to_owned(),
+                );
+            }
         }
         for blob in &self.blobs {
             if crate::sha256_hex(&blob.bytes) != blob.fingerprint {
@@ -1979,11 +2353,22 @@ impl Entry {
         named
     }
 
-    /// The fingerprint of the body that the entry names, a proposal's,
-    /// where it names one.
+    /// The fingerprint of each body that the entry names: a proposal's, a
+    /// version of an intent's, or each of a split's intents', where it
+    /// names one.
     pub fn bodies_named(&self) -> Vec<String> {
         match &self.act {
             Act::Proposed { claim, .. } => claim.body.iter().cloned().collect(),
+            Act::IntentProposed { intent } => intent.body.iter().cloned().collect(),
+            Act::IntentAnswered { into, .. } => {
+                let mut named: Vec<String> = Vec::new();
+                for body in into.iter().filter_map(|intent| intent.body.as_ref()) {
+                    if !named.contains(body) {
+                        named.push(body.clone());
+                    }
+                }
+                named
+            }
             _ => Vec::new(),
         }
     }
@@ -2556,7 +2941,7 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 17);
+        assert_eq!(EVENT_NAMES.len(), 23);
         for (act, written, events, definition) in [
             (
                 "accepted",
@@ -2569,6 +2954,12 @@ mod tests {
                 "v1.Rejected",
                 ["v1.Rejected", "v2.Rejected"],
                 "rejected_entry",
+            ),
+            (
+                "proposed",
+                "v1.Proposed",
+                ["v1.Proposed", "v5.Proposed"],
+                "proposed_entry",
             ),
         ] {
             assert_eq!(event_name(act), written);
@@ -2583,9 +2974,13 @@ mod tests {
             "key_added",
             "private_name_added",
             "private_name_removed",
-            "proposed",
             "noted",
             "sent",
+            "intent_proposed",
+            "intent_answered",
+            "intent_marked_done",
+            "intent_reopened",
+            "intent_canceled",
         ] {
             assert_eq!(events_of(act), [event_name(act)]);
         }
@@ -2899,5 +3294,220 @@ mod tests {
         );
         assert!(!signed.contains("imported"), "{signed}");
         assert_eq!(Entry::parse(&signed), Ok(proposal()));
+    }
+
+    /// An act on an intent by `actor`, of rule set 10, a person's naming
+    /// how far they had read.
+    fn on_an_intent(person: bool, act: Act) -> Entry {
+        Entry {
+            at: 1_763_424_600,
+            rules: 10,
+            read: person.then(|| Read {
+                read_up_to: ReadUpTo {
+                    number: 4,
+                    head: "ab".repeat(32),
+                },
+                signers_last_act: None,
+            }),
+            actor: if person {
+                Actor::Person("ada".to_owned())
+            } else {
+                Actor::Agent {
+                    provenance: "run-1".to_owned(),
+                }
+            },
+            act,
+        }
+    }
+
+    /// Each act on an intent writes its signed part in the order of its
+    /// event's entry, holds to the definition of that entry, is its act's
+    /// event, of version 7 for an answer and of version 6 for each other
+    /// act, and reads back as it was; a split holds its two intents in
+    /// `into`, each naming the version it was split from, and an accept
+    /// names no `into`.
+    #[test]
+    fn each_act_on_an_intent_reads_back_from_its_signed_part() {
+        let first = crate::intent::version(
+            "checkout-in-under-a-minute",
+            None,
+            "Users complete checkout in under a minute.",
+            Some("c".repeat(64)),
+            None,
+        );
+        let from = Named {
+            name: first.name.clone(),
+            version: first.version.clone(),
+        };
+        let into = vec![
+            crate::intent::version(
+                "card-checkout-in-under-a-minute",
+                None,
+                "A card payment completes checkout in under a minute.",
+                None,
+                Some(from.clone()),
+            ),
+            crate::intent::version(
+                "wallet-checkout-in-under-a-minute",
+                None,
+                "A wallet payment completes checkout in under a minute.",
+                None,
+                Some(from.clone()),
+            ),
+        ];
+        let named = || (first.name.clone(), first.version.clone());
+        let entries = [
+            (
+                on_an_intent(
+                    false,
+                    Act::IntentProposed {
+                        intent: Box::new(first.clone()),
+                    },
+                ),
+                "v6.IntentProposed",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentAnswered {
+                        name: named().0,
+                        version: named().1,
+                        answer: IntentAnswer::Accept,
+                        into: Vec::new(),
+                    },
+                ),
+                "v7.IntentAnswered",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentAnswered {
+                        name: named().0,
+                        version: named().1,
+                        answer: IntentAnswer::Split,
+                        into: into.clone(),
+                    },
+                ),
+                "v7.IntentAnswered",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentMarkedDone {
+                        name: named().0,
+                        version: named().1,
+                    },
+                ),
+                "v6.IntentMarkedDone",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentReopened {
+                        name: named().0,
+                        version: named().1,
+                    },
+                ),
+                "v6.IntentReopened",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentCanceled {
+                        name: named().0,
+                        version: named().1,
+                    },
+                ),
+                "v6.IntentCanceled",
+            ),
+        ];
+        for (entry, event) in &entries {
+            let signed = entry.signed_part();
+            assert_eq!(Entry::parse(&signed).as_ref(), Ok(entry), "{signed}");
+            assert_eq!(event_name(entry.act.name()), *event);
+            assert_eq!(Event::of(&signed, None, &[]).name, *event);
+            assert_eq!(held_to_definition(event, &signed), Ok(()), "{signed}");
+            assert_eq!(
+                entry.act.intent_target(),
+                Some((first.name.as_str(), first.version.as_str()))
+            );
+            assert!(entry.act.targets().is_empty());
+        }
+        assert_eq!(
+            entries[0].0.signed_part(),
+            format!(
+                r#"{{"format":"boom-entry/1","act":"intent_proposed","at":1763424600,"rules":10,"actor":{{"agent":{{"provenance":"run-1"}}}},"intent":{{"name":"checkout-in-under-a-minute","version":"{}","base":null,"subject":"Users complete checkout in under a minute.","body":"{}"}}}}"#,
+                first.version,
+                "c".repeat(64)
+            )
+        );
+        assert_eq!(entries[0].0.bodies_named(), ["c".repeat(64)]);
+        let accept = entries[1].0.signed_part();
+        assert!(
+            accept.ends_with(&format!(
+                r#""signers_last_act":null,"name":"checkout-in-under-a-minute","version":"{}","answer":"accept"}}"#,
+                first.version
+            )),
+            "{accept}"
+        );
+        let split = entries[2].0.signed_part();
+        assert!(
+            split.ends_with(&format!(
+                r#""answer":"split","into":[{{"name":"card-checkout-in-under-a-minute","version":"{}","base":null,"subject":"A card payment completes checkout in under a minute.","body":null,"split_from":{{"name":"checkout-in-under-a-minute","version":"{v}"}}}},{{"name":"wallet-checkout-in-under-a-minute","version":"{}","base":null,"subject":"A wallet payment completes checkout in under a minute.","body":null,"split_from":{{"name":"checkout-in-under-a-minute","version":"{v}"}}}}]}}"#,
+                into[0].version,
+                into[1].version,
+                v = first.version
+            )),
+            "{split}"
+        );
+        let Act::IntentAnswered { into: read, .. } = Entry::parse(&split).unwrap().act else {
+            panic!("a split reads as an answer");
+        };
+        assert_eq!(read, into);
+        let done = entries[3].0.signed_part();
+        assert!(
+            done.ends_with(&format!(
+                r#""name":"checkout-in-under-a-minute","version":"{}"}}"#,
+                first.version
+            )),
+            "{done}"
+        );
+    }
+
+    /// A version of a claim that names its intents is a `v5.Proposed`, and
+    /// one that names none a `v1.Proposed`; a `v1.Proposed` whose claim
+    /// names intents does not hold, and a relationship reads as none that
+    /// this boom holds.
+    #[test]
+    fn a_version_that_names_its_intents_is_a_v5_proposed() {
+        let mut named = proposal();
+        named.rules = 10;
+        let Act::Proposed { claim, .. } = &mut named.act else {
+            panic!("a proposal");
+        };
+        claim.intents = vec!["orders-ship-in-a-day@0123456789ab".to_owned()];
+        claim.version = claim.fingerprint(None);
+        let signed = named.signed_part();
+        let event = Event::of(&signed, None, &[]);
+        assert_eq!(event.name, "v5.Proposed");
+        assert_eq!(event.check(&named), Ok(()));
+        assert_eq!(held_to_definition("v5.Proposed", &signed), Ok(()));
+        assert_eq!(
+            Event::of(&proposal().signed_part(), None, &[]).name,
+            "v1.Proposed"
+        );
+        let in_version_1 = Event {
+            name: "v1.Proposed".to_owned(),
+            ..event
+        };
+        assert_eq!(
+            in_version_1.check(&named),
+            Err("it is a v1.Proposed whose claim names intents: a version that names its intents is a v5.Proposed".to_owned())
+        );
+        let relationship = signed.replace(r#""kind":"invariant""#, r#""kind":"relationship""#);
+        assert_eq!(
+            Entry::parse(&relationship),
+            Err("it proposes a relationship, and this boom holds no relationship".to_owned())
+        );
     }
 }

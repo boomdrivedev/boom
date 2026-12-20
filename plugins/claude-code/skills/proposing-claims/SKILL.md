@@ -163,10 +163,17 @@ binds what its base binds.
 | `--changes <claim>` | A claim that a decision changes | A decision that changes a rule. Its body says Before and Now in plain words |
 | `--origin <file>` | A file, or `git:<repository>@<commit>:<path>` | The exploration, mockup or session output that the claim came from |
 | `--cause <claim>` | The claim whose change forced this version | Each version of a revision |
+| `--intent <intent>` | An intent version that the claim came from | Each intent version that the elaboration served |
 | `--provenance <text>` | Your session | Your place, your session id, and the person's words with their date |
 
 A name stores the accepted version of a claim, or its newest version
 when none is accepted. Name `<name>@<version>` to link another version.
+
+A claim of an elaboration names each intent version that it served with
+`--intent`, any number of times. A name stores the intent's words, or
+its newest version where none is accepted. `boom intents` gives each
+intent with its state. The intents are part of the version's content,
+so a new version names only the intents that you give it.
 
 The provenance carries the person's words: `the user, 2026-11-24: "<the
 words>"`. A ruling's statement is the person's approved sentence.

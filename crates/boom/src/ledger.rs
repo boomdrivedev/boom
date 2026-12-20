@@ -19,7 +19,7 @@ use serde_json::Value;
 use weir_resident::check::Spoken;
 
 use crate::db::{self, Query};
-use crate::events::{v1, v2};
+use crate::events::{v1, v2, v5, v6, v7};
 use crate::Failure;
 
 /// The event that a materializer is given, as the log holds it.
@@ -97,6 +97,14 @@ raw_event!(Sent, v1::Sent);
 raw_event!(Approved, v1::Approved);
 raw_event!(Recorded, v1::Recorded);
 raw_event!(Appended, v1::Appended);
+raw_event!(V5Proposed, v5::Proposed);
+raw_event!(IntentProposed, v6::IntentProposed);
+raw_event!(IntentAnswered, v7::IntentAnswered);
+raw_event!(V6IntentAnswered, v6::IntentAnswered);
+raw_event!(V7RepositorySet, v7::RepositorySet);
+raw_event!(IntentMarkedDone, v6::IntentMarkedDone);
+raw_event!(IntentReopened, v6::IntentReopened);
+raw_event!(IntentCanceled, v6::IntentCanceled);
 
 /// The event `name` with the arguments `args` as they are, for another
 /// program's commit of an event that boom would not write, as a test
@@ -122,39 +130,50 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         <Approved as livestore_schema::Event>::NAME => Approved(args).into(),
         <Recorded as livestore_schema::Event>::NAME => Recorded(args).into(),
         <Appended as livestore_schema::Event>::NAME => Appended(args).into(),
+        <V5Proposed as livestore_schema::Event>::NAME => V5Proposed(args).into(),
+        <IntentProposed as livestore_schema::Event>::NAME => IntentProposed(args).into(),
+        <IntentAnswered as livestore_schema::Event>::NAME => IntentAnswered(args).into(),
+        <V6IntentAnswered as livestore_schema::Event>::NAME => V6IntentAnswered(args).into(),
+        <V7RepositorySet as livestore_schema::Event>::NAME => V7RepositorySet(args).into(),
+        <IntentMarkedDone as livestore_schema::Event>::NAME => IntentMarkedDone(args).into(),
+        <IntentReopened as livestore_schema::Event>::NAME => IntentReopened(args).into(),
+        <IntentCanceled as livestore_schema::Event>::NAME => IntentCanceled(args).into(),
         _ => return None,
     })
 }
 
 /// boom's store as the cloud speaks it, which each opening of the store
 /// gives beside [`schema`], so that weir checks each event of a commit as
-/// the cloud would check its push. Its versions are those that the cloud's
-/// pin of boom's schema, `stores/boom/pin.json` of boomdrive-cloud, marks
-/// spoken, and no other, and not the generated `VERSIONS`, since the schema
-/// may hold a version that the cloud does not speak yet
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
-/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+/// the cloud would check its push. Its versions are those of boom's store
+/// that `boomdrivedev/schemas` publishes marked stable, which production
+/// speaks, and whose folder boom holds as published: 1, 5, 6 and 7, and
+/// not the generated `VERSIONS`
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
 /// Version 2, the events of a key's add and its removal, of a private
 /// name's add and its removal, and of a member's accept and reject, which
 /// the cloud writes under the member's own permission, is in the schema
-/// and its Rust, and weir refuses each of its events, so no commit of
-/// boom's records a key's or a private name's add or removal, or a
-/// member's act as version 2, until the cloud's pin on main marks it
-/// spoken and a change of boom's names it here. boom materializes each
-/// event of version 2 that syncs to it all the same, since weir checks a
-/// commit and never a pull
+/// and its Rust, and weir refuses each of its events, since boom's folder
+/// holds a private name's events, which the published version 2 does not:
+/// no commit of boom's records a key's or a private name's add or
+/// removal, or a member's act as version 2. boom materializes each event
+/// of version 2 that syncs to it all the same, since weir checks a commit
+/// and never a pull
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission). Its check is the one that weir
 /// writes from `schema/`. No event of boom's names its maker, as the
 /// cloud's definition of boom's store names none: a person's authority is
 /// the signature in `signed`.
 pub const SPOKEN: Spoken = Spoken {
-    versions: &[1],
+    versions: &[1, 5, 6, 7],
     check: crate::events::check,
     makers: &[],
 };
 
 /// The store's LiveStore schema: its tables, and the materializer of each
-/// event.
+/// event. Version 6's answer to an intent's version, in the words that
+/// version 7 replaces, and version 7's repository settings are
+/// materialized too, so the log holds each entry that syncs to the store,
+/// and the judge counts each for nothing, as none that boom reads
+/// ([`boom_judge::entry::UNREAD`]).
 pub fn schema() -> Arc<Schema> {
     let mut builder = Schema::builder();
     for table in TABLES.iter() {
@@ -178,6 +197,14 @@ pub fn schema() -> Arc<Schema> {
         .materialize::<Approved, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Recorded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Appended, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V6IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V7RepositorySet, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentReopened, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<IntentCanceled, _>(|raw, context| materialize_in(raw.0, context))
         .build()
 }
 
