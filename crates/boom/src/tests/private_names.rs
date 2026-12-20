@@ -463,16 +463,15 @@ fn a_name_added_under_rule_set_8() {
 
 // A private name's act needs a store that speaks version 2
 
-/// An add where the store speaks version 1 alone, as every build of boom
-/// opens it until the cloud's pin on main marks version 2 spoken, is
-/// refused naming version 2, and appends nothing
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
-/// a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
+/// An add where the store speaks version 1 alone is refused naming
+/// version 2, and appends nothing; every build of boom opens a store
+/// speaking versions 1, 5, 6 and 7, which refuses it the same way
+/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
 #[test]
 fn a_name_added_to_a_store_that_speaks_version_1_alone() {
     let mut place = Place::new();
     let ada = place.made();
-    place.env.store_speaks = boom::store::Speaks::default();
+    place.env.store_speaks = support::SPEAKS_1;
     let before = place.log();
     let outcome = place.run(&["private-names", "add", "Example Client", "--key", &ada]);
     assert_ne!(outcome.code, 0, "{outcome:?}");
@@ -1310,4 +1309,71 @@ fn an_import_of_a_record_that_names_a_client() {
         assert!(!holds(&outcome.stdout, "Example Client"), "{outcome:?}");
     }
     assert!(!place.acts().contains(&"proposed".to_owned()));
+}
+
+// Boom refuses an intent's version that holds a name of the list
+
+/// On a store that speaks versions 1, 2, 5, 6 and 7, an agent's intent whose
+/// subject holds `Example Client` is refused, naming the subject and never
+/// the name, and appends nothing.
+#[test]
+fn an_intent_whose_subject_names_a_client() {
+    let place = Place::new();
+    listed_client(&place);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6, 7]);
+    let outcome = place.refused(
+        &[
+            "intent",
+            "propose",
+            "checkout-in-under-a-minute",
+            "Example Client completes checkout in under a minute.",
+            "--provenance",
+            "run-1",
+        ],
+        "the subject holds a name from the drive's private list",
+    );
+    assert_eq!(outcome.stderr, refused_words(&["the subject"]));
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+}
+
+/// On a store that speaks versions 1, 2, 5, 6 and 7, ada's split of a
+/// proposed intent into `card-checkout`, whose subject holds `Example
+/// Client`, is refused, naming the subject of `card-checkout` and never
+/// the name, and no key signs.
+#[test]
+fn a_split_into_an_intent_whose_subject_names_a_client() {
+    let place = Place::new();
+    let ada = listed_client(&place);
+    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6, 7]);
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        "checkout-in-under-a-minute",
+        "Users complete checkout in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    let version = proposed["version"].as_str().unwrap();
+    let signed = place.keys.signatures();
+    let outcome = place.refused(
+        &[
+            "intent",
+            "split",
+            &format!("checkout-in-under-a-minute@{version}"),
+            "--into",
+            "card-checkout=Example Client pays by card in under a minute.",
+            "--into",
+            "wallet-checkout=A wallet payment completes checkout in under a minute.",
+            "--key",
+            &ada,
+        ],
+        "the subject of card-checkout holds a name from the drive's private list",
+    );
+    assert_eq!(
+        outcome.stderr,
+        refused_words(&["the subject of card-checkout"])
+    );
+    assert!(!holds(&outcome.stderr, "Example Client"), "{outcome:?}");
+    assert_eq!(place.keys.signatures(), signed, "the key signed");
+    assert_eq!(place.keys.told(), "", "the key was asked to sign");
 }

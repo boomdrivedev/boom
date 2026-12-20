@@ -248,6 +248,7 @@ dependencies = [
  "livestore-schema",
  "p256",
  "pulldown-cmark",
+ "rusqlite",
  "serde",
  "serde_json",
  "serde_json_canonicalizer",

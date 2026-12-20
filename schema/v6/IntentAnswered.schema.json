@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A proposed intent answered",
+  "description": "A member answered a proposed version of an intent with a yes, a drop or a split, by one act signed by their key. A split carries the bodies of the two intents that it makes that no event before it carries. Its `signed` holds the entry that `shared.schema.json#/$defs/intent_answered_entry` describes.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1765411260,\"rules\":9,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":7,\"head\":\"c63276ce1bf41b60facad5e780e152d72cfa0d6ee802cab73eb940c7ddb290ee\"},\"signers_last_act\":null,\"name\":\"checkout-in-under-a-minute\",\"version\":\"7c41d0e2a9b3\",\"answer\":\"yes\"}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAW4Wz42G9dIkwyerSnijlX/aUz\njyIay9XBMdZR/1MrYAAAAEYm9vbQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUx\nOQAAAED36Ei8Vvmn7q2yjFooKn+H5c9bUWaL99CZfmnckGZM9gub00kvFCoeFkAeytyiU4\nxPKVZzvEYTuBRqMXQkNiIE\n-----END SSH SIGNATURE-----\n",
+      "blobs": [],
+      "files": []
+    },
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1765411320,\"rules\":9,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":7,\"head\":\"c63276ce1bf41b60facad5e780e152d72cfa0d6ee802cab73eb940c7ddb290ee\"},\"signers_last_act\":\"7675f05da282bc0eb3cc35a3f4cb158dd10d8d138ebf1991c17f286c7a8fb043\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"7c41d0e2a9b3\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"3e8a1f5c7d20\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"7c41d0e2a9b3\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"9b6d2c4e1a73\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"7c41d0e2a9b3\"}}]}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAW4Wz42G9dIkwyerSnijlX/aUz\njyIay9XBMdZR/1MrYAAAAEYm9vbQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUx\nOQAAAEBqJSbrCU47AprpF8PVv3fTEYhA1T9XEuE1P2i/zCgYr2pp/nRG4F1Nf/nyB0+Obu\nWpzbCb9ma3UGmc70ry8UwI\n-----END SSH SIGNATURE-----\n",
+      "blobs": [],
+      "files": []
+    }
+  ]
+}

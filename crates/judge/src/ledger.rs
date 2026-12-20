@@ -33,7 +33,8 @@ fn int(name: &str) -> Column {
 }
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
-/// words of the claims that stand, what waits on a person, and the tree.
+/// words of the claims that stand, what waits on a person, the intents,
+/// and the tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -211,6 +212,41 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("author"))
             .column(int("proposed_in"))
             .index("waiting_proposed_in", &["proposed_in"]),
+        // Each intent of the drive, apart from the claims, with its state,
+        // its words, the entry of its first version and the entry of its
+        // last change of state (an-intent-is-a-record-of-booms-own).
+        Table::new("intents")
+            .column(text("name").primary_key())
+            .column(text("state"))
+            .column(text("words").nullable())
+            .column(int("first_in"))
+            .column(int("changed_in")),
+        // Each counted version of an intent: its base, its subject, its
+        // body's fingerprint, the version it was split from, who proposed
+        // it, its entry, its status and the answer that a person gave it.
+        Table::new("intent_versions")
+            .column(text("name").primary_key())
+            .column(text("version").primary_key())
+            .column(text("base").nullable())
+            .column(text("subject"))
+            .column(text("body").nullable())
+            .column(text("split_from").nullable())
+            .column(text("proposer"))
+            .column(int("proposed_in"))
+            .column(text("status"))
+            .column(text("answer").nullable())
+            .column(text("answered_by").nullable())
+            .column(int("answered_in").nullable()),
+        // Each intent version that a version of a claim names, in its
+        // order (everything-done-for-an-intent-names-it-by-version).
+        Table::new("claim_intents")
+            .column(text("name").primary_key())
+            .column(text("term"))
+            .column(text("version").primary_key())
+            .column(int("position").primary_key())
+            .column(text("intent"))
+            .column(text("intent_version"))
+            .index("claim_intents_intent", &["intent"]),
         Table::new("tree")
             .column(int("number").primary_key())
             .column(text("leaf"))

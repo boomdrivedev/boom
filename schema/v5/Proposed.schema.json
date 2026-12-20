@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A version proposed, of any kind",
+  "description": "An agent or a person proposed a version of a claim of any kind, a relationship among them. The event carries the body that the entry names first and lists the files that it names first. Its `signed` holds the entry that `shared.schema.json#/$defs/proposed_entry` describes.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1765584000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-5\"}},\"claim\":{\"name\":\"checkout-is-a-customer-of-payments\",\"kind\":\"relationship\",\"version\":\"6d2a9c41e7b5\",\"base\":null,\"statement\":\"Payments serves the payments that checkout asks for, and plans each change of them with checkout.\",\"body\":null,\"source\":[\"each-payment-is-taken-once@3b8e1f0c6a27\"],\"upstream\":\"payments@9c4e2a7b1d03\",\"downstream\":\"checkout@51f7d3e8a2c6\",\"pattern\":\"customer_supplier\",\"terms\":[{\"term\":\"payment@e4a09b6c3f18\",\"side\":\"upstream\"}]},\"attach\":{\"repositories\":[\"shop\"]}}",
+      "signature": null,
+      "blobs": [],
+      "files": []
+    }
+  ]
+}

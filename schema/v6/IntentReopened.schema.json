@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "An intent reopened",
+  "description": "A member reopened an intent, by one act signed by their key. Its `signed` holds the entry that `shared.schema.json#/$defs/intent_reopened_entry` describes.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1765411440,\"rules\":9,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":7,\"head\":\"c63276ce1bf41b60facad5e780e152d72cfa0d6ee802cab73eb940c7ddb290ee\"},\"signers_last_act\":\"7675f05da282bc0eb3cc35a3f4cb158dd10d8d138ebf1991c17f286c7a8fb043\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"7c41d0e2a9b3\"}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAW4Wz42G9dIkwyerSnijlX/aUz\njyIay9XBMdZR/1MrYAAAAEYm9vbQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUx\nOQAAAEARNny+YTnWhJaNqu8UEtR6y1xfgC1cSkhc8wUCIy26HLRdQxInXd2zCr7VudUPwZ\njL6nMd08rtC9tdVhZ4Zn0D\n-----END SSH SIGNATURE-----\n",
+      "blobs": [],
+      "files": []
+    }
+  ]
+}

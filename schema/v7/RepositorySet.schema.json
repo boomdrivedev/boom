@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A repository set",
+  "description": "An owner registered a repository, or set its settings: its name, its remote, whether a session gets its claims when it starts, and the teams whose members accept its claims, or none. Its `signed` holds the entry that `shared.schema.json#/$defs/repository_set_entry` describes.",
+  "x-permission": "boomdrive.host.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["signed", "signature", "blobs"],
+  "properties": {
+    "signed": {
+      "$ref": "shared.schema.json#/$defs/signed"
+    },
+    "signature": {
+      "$ref": "shared.schema.json#/$defs/signature"
+    },
+    "blobs": {
+      "$ref": "shared.schema.json#/$defs/blobs"
+    },
+    "files": {
+      "$ref": "shared.schema.json#/$defs/files"
+    }
+  },
+  "examples": [
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"repository\",\"at\":1765411320,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"4f1c0a7be2d9836c5a1e0f9b8d7c6a5b4e3f2a1d0c9b8a7f6e5d4c3b2a1f0e9d\"},\"signers_last_act\":\"7675f05da282bc0eb3cc35a3f4cb158dd10d8d138ebf1991c17f286c7a8fb043\",\"name\":\"shop\",\"remote\":\"github.com/example/shop\",\"session\":true,\"approvers\":[\"@design\"]}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgzgIOLle/NqbqKPX5aPlwomnv0v\nEzMUsgQQkBzQQBhAMAAAAEYm9vbQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUx\nOQAAAEAj4ZYh3iYgsfXLnJ5jRx//DvBccBsG6bdsOC+W/VO5oF4GgKqi7INbcCKXgSHOR2\nDATCJ+UWm7vr9oP+6u27YG\n-----END SSH SIGNATURE-----\n",
+      "blobs": [],
+      "files": []
+    },
+    {
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"repository\",\"at\":1765411380,\"rules\":9,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"4f1c0a7be2d9836c5a1e0f9b8d7c6a5b4e3f2a1d0c9b8a7f6e5d4c3b2a1f0e9d\"},\"signers_last_act\":\"7675f05da282bc0eb3cc35a3f4cb158dd10d8d138ebf1991c17f286c7a8fb043\",\"name\":\"shop\",\"remote\":\"github.com/example/shop\",\"session\":true,\"approvers\":[]}",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgzgIOLle/NqbqKPX5aPlwomnv0v\nEzMUsgQQkBzQQBhAMAAAAEYm9vbQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUx\nOQAAAEAEFCkMhDfBHd5DcZy7unfqgGSlLef4TRgJyYB8cGh6OLK6uvelam5MQla6/iGkvy\njlmxdh+owJVF489an5AbQO\n-----END SSH SIGNATURE-----\n",
+      "blobs": [],
+      "files": []
+    }
+  ]
+}

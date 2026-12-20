@@ -1,0 +1,951 @@
+{
+  "description": "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept, and an answer in the words of version 6 of the store, leave waiting; and a repository's settings in the words of version 7 of the store, which count for nothing.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQPJM/CJF50XGku\nU+PGeGChyVfnF1egtAlJ4m5zejcMhCAV44mnpXHm/HVPbrjPh3jS8a6w74j81FR2uj7zhd\n7wMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v6.IntentProposed",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"intent\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"83025bffc47e\",\"base\":null,\"subject\":\"Users complete checkout in under a minute.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v6.IntentProposed",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "Q2hlY2tvdXQgdGFrZXMgb25lIHBhZ2UsIGFuZCBlYWNoIHBheW1lbnQgb25lIHRhcC4K",
+            "fingerprint": "6d70ef27b0485a1c5b177ac4e74af5d44e1276acff9ace6fda6b4693cd7544de"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"intent\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"base\":\"83025bffc47e\",\"subject\":\"Users complete checkout in under a minute, on any device.\",\"body\":\"6d70ef27b0485a1c5b177ac4e74af5d44e1276acff9ace6fda6b4693cd7544de\"}}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMLjNZpOlb1mv1\nUG4ND84I2YrcDJPLUm4NI862m1tz9LqlhfZSF1NUZA98GDDWnZfNkuIt24kQLAUO0GWXNV\n7woBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":3,\"head\":\"45a681ad037393c44d2dd3daa47faa1590b7c90b7d3b2fd364f242f828ee8365\"},\"signers_last_act\":\"443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}}]}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLnRBPfM6qUIOO\nYDxYAm2TwTVPCfVHiRXEFngUB730uoo5656S6U6nHnUTIIHXqYn7ggnPyArjbjKxbpMM4n\nHAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e0f7098c073ef7dae78d56d9984a0e31380ae400cfc9972303ea268bdb955fcb\"},\"signers_last_act\":\"11b3d70eb52f7a3bf0c6f5e39b5668ca797b8988972f3a743483846b01753ef3\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"answer\":\"accept\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJj3/4BxycOMJS\nCJDpilFiXH0V2QnpUKwOWL0gHL+AAohMt+8JgATL3MZFIV543YNH5CzvDeeYIRB1VTClG5\njAgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"6e7b1b7d04f248a3c18b872e6256346f4cb0958367a76787ec6a02e3edb62a51\"},\"signers_last_act\":\"464c31cf768aa7869215223caf7fc0e042d42f18e5d5b0612a1ca5334d206b49\",\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"answer\":\"reject\"}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v6.IntentProposed",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEyjrymklMTSMb\nB5Rw3076HHm8mcLLSjDRtqaVPCcqGMYxOx5r344F8FTKmFnrFoDx+80weMZE+DMajfYqQf\njg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"d51bbca7d5a27955d368716f138ed398e02605d88390ead79155609ab4134152\"},\"signers_last_act\":\"bc63177532781729467ec8ff3fe3eccecbc7e78af96804e406123da55214226f\",\"intent\":{\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\",\"base\":null,\"subject\":\"Each order ships within a day.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v5.Proposed",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-paid-order-ships-in-a-day\",\"kind\":\"invariant\",\"version\":\"11695a46abce\",\"base\":null,\"statement\":\"Each paid order ships within a day of its payment.\",\"body\":null,\"intents\":[\"orders-ship-in-a-day@11aa504e968a\",\"card-checkout-in-under-a-minute@da16729acd3b\"]}}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v6.IntentMarkedDone",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQF3h8zoRElqjAh\nngqPESD9nIpPmtifgUe3aBA4+S+VZHNscj4KVpMjGfbWA2IakeiDo2eujEtXVBv2Z1ylTq\nfg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735\"},\"signers_last_act\":\"66faed4f89e7750c1b3d849c301d2bb61bc68e523e4dc4951a2a596462b84fd9\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v6.IntentReopened",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLVMKoiMeK5E8A\n/df5V/AZDX1DTpukq0K8M8AMBCKPo0Xvf13e6eQCD3MMjA1Nh8644qhI0hK64wxHpqKq37\ndwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"72bb7d032d05a5a6d6474600d08168f3ef64ab073f3a29309c11e9548a687b4c\"},\"signers_last_act\":\"aba7d651e6194c7fce35a0f832c94501db0ec6a809791c35904d79c8cbc321de\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
+      }
+    },
+    {
+      "number": 11,
+      "parent": 10,
+      "name": "v6.IntentMarkedDone",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGSpSIgfToioOW\n2bM6eNlsovABSf06SfruGF3AofRnCrIICdMxxY3JC4IfEgSKctwR8hg21C9L3/BekAb+Tu\nCw8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"f3640e91d49223f588ca1540308997aac3edf62c62bb0af5e1d56e6d06087d86\"},\"signers_last_act\":\"c7451f123661f0b5dbb3d36abc7ef074bcb95b157b66031c6c3c2989e5b8f51a\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}"
+      }
+    },
+    {
+      "number": 12,
+      "parent": 11,
+      "name": "v6.IntentProposed",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKcrfUN5uKZ22m\n3TMIEc8uxbXBZghQTflKDXx29vynh5TNPbFMuG/HK6EVaCTtFalM/L00arnymFPUi9QCP1\nYQEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"4a073097bdf44da8bdec6afe05b83c1d4f2d1c0bad699587037329acc207c461\"},\"signers_last_act\":\"8969d6aefe90d53cb45f8bfb4ab55662d2307c245751312a3d427ccac5cd8a55\",\"intent\":{\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\",\"base\":null,\"subject\":\"A buyer wraps a gift at checkout.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 13,
+      "parent": 12,
+      "name": "v6.IntentCanceled",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGO4LK904ms4FR\njjsc1AkadM3y96k6mmTfyecyXnSqX8NKvR3fOolriNpmqG1xY32Zs+QSlbk3YtRjiB+Set\nRwABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"a6830616b9f9411c786f8ddfec9e1a530af24dc7a31ebced84461a418171cf98\"},\"signers_last_act\":\"f42afcf1d2a32f078d8923bae1c670d143fa7d8644ed324856f44f403528abc1\",\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\"}"
+      }
+    },
+    {
+      "number": 14,
+      "parent": 13,
+      "name": "v6.IntentProposed",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"intent\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"base\":null,\"subject\":\"A buyer returns an order within a month.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 15,
+      "parent": 14,
+      "name": "v6.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424060,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
+        "signature": null,
+        "blobs": [],
+        "files": []
+      }
+    },
+    {
+      "number": 16,
+      "parent": 15,
+      "name": "v7.RepositorySet",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"repository\",\"at\":1763424120,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"shop\",\"remote\":\"github.com/example/shop\",\"session\":true,\"approvers\":[]}"
+      }
+    },
+    {
+      "number": 17,
+      "parent": 16,
+      "name": "v7.IntentAnswered",
+      "client": "d3ca25b9972e26014a08788e1d0e9afa",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "keys": [
+      {
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "person": "ada",
+        "added_in": 1,
+        "removed_in": null
+      }
+    ],
+    "private_names": [],
+    "claims": [
+      {
+        "name": "each-paid-order-ships-in-a-day",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      }
+    ],
+    "versions": [
+      {
+        "name": "each-paid-order-ships-in-a-day",
+        "term": "",
+        "version": "11695a46abce",
+        "base": null,
+        "statement": "Each paid order ships within a day of its payment.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"each-paid-order-ships-in-a-day\",\"kind\":\"invariant\",\"version\":\"11695a46abce\",\"base\":null,\"statement\":\"Each paid order ships within a day of its payment.\",\"body\":null,\"intents\":[\"orders-ship-in-a-day@11aa504e968a\",\"card-checkout-in-under-a-minute@da16729acd3b\"]}"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 11,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 12,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 13,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 14,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 15,
+        "counted": 0,
+        "reason": "its event v6.IntentAnswered is none that boom reads: an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it"
+      },
+      {
+        "seq": 16,
+        "counted": 0,
+        "reason": "its event v7.RepositorySet is none that boom reads: boom writes and reads a repository's settings as a v1.RepositorySet"
+      },
+      {
+        "seq": 17,
+        "counted": 0,
+        "reason": "only a person answers an intent: a person's act needs their signature"
+      }
+    ],
+    "edges": [],
+    "paths": [],
+    "bindings": [],
+    "notes": [],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQPJM/CJF50XGku\nU+PGeGChyVfnF1egtAlJ4m5zejcMhCAV44mnpXHm/HVPbrjPh3jS8a6w74j81FR2uj7zhd\n7wMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "2cc3bddc0f745713fe4a753c8ccab135c12cfa7126b2e19c0952207c77b278b1",
+        "act": "intent_proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"intent\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"83025bffc47e\",\"base\":null,\"subject\":\"Users complete checkout in under a minute.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "c866c1b0b8167e2adfb4d091f3640fd77fb3ed6e109ec4f553e359ac1d76e7b0",
+        "act": "intent_proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"intent\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"base\":\"83025bffc47e\",\"subject\":\"Users complete checkout in under a minute, on any device.\",\"body\":\"6d70ef27b0485a1c5b177ac4e74af5d44e1276acff9ace6fda6b4693cd7544de\"}}",
+        "signature": null
+      },
+      {
+        "seq": 4,
+        "act_hash": "11b3d70eb52f7a3bf0c6f5e39b5668ca797b8988972f3a743483846b01753ef3",
+        "act": "intent_answered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":3,\"head\":\"45a681ad037393c44d2dd3daa47faa1590b7c90b7d3b2fd364f242f828ee8365\"},\"signers_last_act\":\"443442bdcb573b33f2a02480b6696c92c9653a025eed041721c015c4f1f4a5f3\",\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\",\"answer\":\"split\",\"into\":[{\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"base\":null,\"subject\":\"A card payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}},{\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"base\":null,\"subject\":\"A wallet payment completes checkout in under a minute.\",\"body\":null,\"split_from\":{\"name\":\"checkout-in-under-a-minute\",\"version\":\"89a1f426591e\"}}]}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMLjNZpOlb1mv1\nUG4ND84I2YrcDJPLUm4NI862m1tz9LqlhfZSF1NUZA98GDDWnZfNkuIt24kQLAUO0GWXNV\n7woBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 5,
+        "act_hash": "464c31cf768aa7869215223caf7fc0e042d42f18e5d5b0612a1ca5334d206b49",
+        "act": "intent_answered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e0f7098c073ef7dae78d56d9984a0e31380ae400cfc9972303ea268bdb955fcb\"},\"signers_last_act\":\"11b3d70eb52f7a3bf0c6f5e39b5668ca797b8988972f3a743483846b01753ef3\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\",\"answer\":\"accept\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLnRBPfM6qUIOO\nYDxYAm2TwTVPCfVHiRXEFngUB730uoo5656S6U6nHnUTIIHXqYn7ggnPyArjbjKxbpMM4n\nHAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "bc63177532781729467ec8ff3fe3eccecbc7e78af96804e406123da55214226f",
+        "act": "intent_answered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"6e7b1b7d04f248a3c18b872e6256346f4cb0958367a76787ec6a02e3edb62a51\"},\"signers_last_act\":\"464c31cf768aa7869215223caf7fc0e042d42f18e5d5b0612a1ca5334d206b49\",\"name\":\"wallet-checkout-in-under-a-minute\",\"version\":\"f385abee1463\",\"answer\":\"reject\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJj3/4BxycOMJS\nCJDpilFiXH0V2QnpUKwOWL0gHL+AAohMt+8JgATL3MZFIV543YNH5CzvDeeYIRB1VTClG5\njAgBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 7,
+        "act_hash": "66faed4f89e7750c1b3d849c301d2bb61bc68e523e4dc4951a2a596462b84fd9",
+        "act": "intent_proposed",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"d51bbca7d5a27955d368716f138ed398e02605d88390ead79155609ab4134152\"},\"signers_last_act\":\"bc63177532781729467ec8ff3fe3eccecbc7e78af96804e406123da55214226f\",\"intent\":{\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\",\"base\":null,\"subject\":\"Each order ships within a day.\",\"body\":null}}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEyjrymklMTSMb\nB5Rw3076HHm8mcLLSjDRtqaVPCcqGMYxOx5r344F8FTKmFnrFoDx+80weMZE+DMajfYqQf\njg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 8,
+        "act_hash": "5a4e7003d19054c9fec7468ab8bb75bcb6e7e1d849c5ca91ffa72f1d72ee00f1",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-paid-order-ships-in-a-day\",\"kind\":\"invariant\",\"version\":\"11695a46abce\",\"base\":null,\"statement\":\"Each paid order ships within a day of its payment.\",\"body\":null,\"intents\":[\"orders-ship-in-a-day@11aa504e968a\",\"card-checkout-in-under-a-minute@da16729acd3b\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "aba7d651e6194c7fce35a0f832c94501db0ec6a809791c35904d79c8cbc321de",
+        "act": "intent_marked_done",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735\"},\"signers_last_act\":\"66faed4f89e7750c1b3d849c301d2bb61bc68e523e4dc4951a2a596462b84fd9\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQF3h8zoRElqjAh\nngqPESD9nIpPmtifgUe3aBA4+S+VZHNscj4KVpMjGfbWA2IakeiDo2eujEtXVBv2Z1ylTq\nfg0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 10,
+        "act_hash": "c7451f123661f0b5dbb3d36abc7ef074bcb95b157b66031c6c3c2989e5b8f51a",
+        "act": "intent_reopened",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"72bb7d032d05a5a6d6474600d08168f3ef64ab073f3a29309c11e9548a687b4c\"},\"signers_last_act\":\"aba7d651e6194c7fce35a0f832c94501db0ec6a809791c35904d79c8cbc321de\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLVMKoiMeK5E8A\n/df5V/AZDX1DTpukq0K8M8AMBCKPo0Xvf13e6eQCD3MMjA1Nh8644qhI0hK64wxHpqKq37\ndwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 11,
+        "act_hash": "8969d6aefe90d53cb45f8bfb4ab55662d2307c245751312a3d427ccac5cd8a55",
+        "act": "intent_marked_done",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"f3640e91d49223f588ca1540308997aac3edf62c62bb0af5e1d56e6d06087d86\"},\"signers_last_act\":\"c7451f123661f0b5dbb3d36abc7ef074bcb95b157b66031c6c3c2989e5b8f51a\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGSpSIgfToioOW\n2bM6eNlsovABSf06SfruGF3AofRnCrIICdMxxY3JC4IfEgSKctwR8hg21C9L3/BekAb+Tu\nCw8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 12,
+        "act_hash": "f42afcf1d2a32f078d8923bae1c670d143fa7d8644ed324856f44f403528abc1",
+        "act": "intent_proposed",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"4a073097bdf44da8bdec6afe05b83c1d4f2d1c0bad699587037329acc207c461\"},\"signers_last_act\":\"8969d6aefe90d53cb45f8bfb4ab55662d2307c245751312a3d427ccac5cd8a55\",\"intent\":{\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\",\"base\":null,\"subject\":\"A buyer wraps a gift at checkout.\",\"body\":null}}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKcrfUN5uKZ22m\n3TMIEc8uxbXBZghQTflKDXx29vynh5TNPbFMuG/HK6EVaCTtFalM/L00arnymFPUi9QCP1\nYQEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 13,
+        "act_hash": "e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76",
+        "act": "intent_canceled",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"a6830616b9f9411c786f8ddfec9e1a530af24dc7a31ebced84461a418171cf98\"},\"signers_last_act\":\"f42afcf1d2a32f078d8923bae1c670d143fa7d8644ed324856f44f403528abc1\",\"name\":\"gift-wrap-at-checkout\",\"version\":\"1e66b42d681b\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQGO4LK904ms4FR\njjsc1AkadM3y96k6mmTfyecyXnSqX8NKvR3fOolriNpmqG1xY32Zs+QSlbk3YtRjiB+Set\nRwABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 14,
+        "act_hash": "04b7bdc88f879ba1dcd40a5d5565ed841c707a98da7c5984757be9f5d9d87657",
+        "act": "intent_proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"intent\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"base\":null,\"subject\":\"A buyer returns an order within a month.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 15,
+        "act_hash": "9f9711b6be0a400d5a0c517b97996a6c3ff77f91e11ce5197477a1eba9c12184",
+        "act": "intent_answered",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424060,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
+        "signature": null
+      },
+      {
+        "seq": 16,
+        "act_hash": "f3affcf91d66cd553dcbfd31253a3b0dcfd590d0336d34168cdc796d46fe2f25",
+        "act": "repository",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"repository\",\"at\":1763424120,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"shop\",\"remote\":\"github.com/example/shop\",\"session\":true,\"approvers\":[]}",
+        "signature": null
+      },
+      {
+        "seq": 17,
+        "act_hash": "c1356bfb745d364b21d741a895f573823c606ef0e3e76d838bc453272320da0b",
+        "act": "intent_answered",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [
+      {
+        "fingerprint": "6d70ef27b0485a1c5b177ac4e74af5d44e1276acff9ace6fda6b4693cd7544de",
+        "bytes": "Q2hlY2tvdXQgdGFrZXMgb25lIHBhZ2UsIGFuZCBlYWNoIHBheW1lbnQgb25lIHRhcC4K"
+      }
+    ],
+    "files": [],
+    "book": [],
+    "search": [],
+    "waiting": [
+      {
+        "name": "each-paid-order-ships-in-a-day",
+        "term": "",
+        "version": "11695a46abce",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8
+      }
+    ],
+    "intents": [
+      {
+        "name": "card-checkout-in-under-a-minute",
+        "state": "in_progress",
+        "words": "da16729acd3b",
+        "first_in": 4,
+        "changed_in": 5
+      },
+      {
+        "name": "checkout-in-under-a-minute",
+        "state": "split",
+        "words": null,
+        "first_in": 2,
+        "changed_in": 4
+      },
+      {
+        "name": "gift-wrap-at-checkout",
+        "state": "canceled",
+        "words": "1e66b42d681b",
+        "first_in": 12,
+        "changed_in": 13
+      },
+      {
+        "name": "orders-ship-in-a-day",
+        "state": "done",
+        "words": "11aa504e968a",
+        "first_in": 7,
+        "changed_in": 11
+      },
+      {
+        "name": "returns-within-a-month",
+        "state": "proposed",
+        "words": null,
+        "first_in": 14,
+        "changed_in": 14
+      },
+      {
+        "name": "wallet-checkout-in-under-a-minute",
+        "state": "rejected",
+        "words": null,
+        "first_in": 4,
+        "changed_in": 6
+      }
+    ],
+    "intent_versions": [
+      {
+        "name": "card-checkout-in-under-a-minute",
+        "version": "da16729acd3b",
+        "base": null,
+        "subject": "A card payment completes checkout in under a minute.",
+        "body": null,
+        "split_from": "checkout-in-under-a-minute@89a1f426591e",
+        "proposer": "{\"person\":\"ada\"}",
+        "proposed_in": 4,
+        "status": "accepted",
+        "answer": "accept",
+        "answered_by": "ada",
+        "answered_in": 5
+      },
+      {
+        "name": "checkout-in-under-a-minute",
+        "version": "83025bffc47e",
+        "base": null,
+        "subject": "Users complete checkout in under a minute.",
+        "body": null,
+        "split_from": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "superseded",
+        "answer": null,
+        "answered_by": null,
+        "answered_in": null
+      },
+      {
+        "name": "checkout-in-under-a-minute",
+        "version": "89a1f426591e",
+        "base": "83025bffc47e",
+        "subject": "Users complete checkout in under a minute, on any device.",
+        "body": "6d70ef27b0485a1c5b177ac4e74af5d44e1276acff9ace6fda6b4693cd7544de",
+        "split_from": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 3,
+        "status": "rejected",
+        "answer": "split",
+        "answered_by": "ada",
+        "answered_in": 4
+      },
+      {
+        "name": "gift-wrap-at-checkout",
+        "version": "1e66b42d681b",
+        "base": null,
+        "subject": "A buyer wraps a gift at checkout.",
+        "body": null,
+        "split_from": null,
+        "proposer": "{\"person\":\"ada\"}",
+        "proposed_in": 12,
+        "status": "accepted",
+        "answer": null,
+        "answered_by": null,
+        "answered_in": null
+      },
+      {
+        "name": "orders-ship-in-a-day",
+        "version": "11aa504e968a",
+        "base": null,
+        "subject": "Each order ships within a day.",
+        "body": null,
+        "split_from": null,
+        "proposer": "{\"person\":\"ada\"}",
+        "proposed_in": 7,
+        "status": "accepted",
+        "answer": null,
+        "answered_by": null,
+        "answered_in": null
+      },
+      {
+        "name": "returns-within-a-month",
+        "version": "1106102d1dbb",
+        "base": null,
+        "subject": "A buyer returns an order within a month.",
+        "body": null,
+        "split_from": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 14,
+        "status": "proposed",
+        "answer": null,
+        "answered_by": null,
+        "answered_in": null
+      },
+      {
+        "name": "wallet-checkout-in-under-a-minute",
+        "version": "f385abee1463",
+        "base": null,
+        "subject": "A wallet payment completes checkout in under a minute.",
+        "body": null,
+        "split_from": "checkout-in-under-a-minute@89a1f426591e",
+        "proposer": "{\"person\":\"ada\"}",
+        "proposed_in": 4,
+        "status": "rejected",
+        "answer": "reject",
+        "answered_by": "ada",
+        "answered_in": 6
+      }
+    ],
+    "claim_intents": [
+      {
+        "name": "each-paid-order-ships-in-a-day",
+        "term": "",
+        "version": "11695a46abce",
+        "position": 0,
+        "intent": "orders-ship-in-a-day",
+        "intent_version": "11aa504e968a"
+      },
+      {
+        "name": "each-paid-order-ships-in-a-day",
+        "term": "",
+        "version": "11695a46abce",
+        "position": 1,
+        "intent": "card-checkout-in-under-a-minute",
+        "intent_version": "da16729acd3b"
+      }
+    ],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "5abc001e35562b5a63f8e9f02835a6f1b1939e00d00a251a1622e0e8ec9167e6",
+        "head": "5abc001e35562b5a63f8e9f02835a6f1b1939e00d00a251a1622e0e8ec9167e6"
+      },
+      {
+        "number": 2,
+        "leaf": "84d66abe33f287262a2e88ce274e380a6e590ed3f1c2c3ea3a1d66ff3916d88b",
+        "head": "5eb32b09bbafb2ad7e38a28545aee0d7f9f7d08409ec76093f9609f559db1880"
+      },
+      {
+        "number": 3,
+        "leaf": "7f3d97ca2c31b123506b68a7a5030c20c57329be6cc1fd9e0e46f8dd5e8a14b4",
+        "head": "45a681ad037393c44d2dd3daa47faa1590b7c90b7d3b2fd364f242f828ee8365"
+      },
+      {
+        "number": 4,
+        "leaf": "e1190908bb72d8b31717c4dc5040633de912df421c6b88417cc5790ff2517df6",
+        "head": "e0f7098c073ef7dae78d56d9984a0e31380ae400cfc9972303ea268bdb955fcb"
+      },
+      {
+        "number": 5,
+        "leaf": "c54f2af6c54bccba2771aeb761075c32e90959a3fa9b1443ccd186bc03259bfc",
+        "head": "6e7b1b7d04f248a3c18b872e6256346f4cb0958367a76787ec6a02e3edb62a51"
+      },
+      {
+        "number": 6,
+        "leaf": "1e45f75ecb5d5476451b572f631eeccdd5d78303a591453fd7274d97a9ba743d",
+        "head": "d51bbca7d5a27955d368716f138ed398e02605d88390ead79155609ab4134152"
+      },
+      {
+        "number": 7,
+        "leaf": "273342b2f86dfda77243e86f245fd044b7ee1976e98f021dafd770af3631391b",
+        "head": "6ef74a3de558e28790255ed016e0fb06d9658fc042b955be66671c17728d4ccc"
+      },
+      {
+        "number": 8,
+        "leaf": "60bf8835fdf661a1722f2765d048b2fd8f5543ed59452f9d81f2bbe33912b5f9",
+        "head": "8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735"
+      },
+      {
+        "number": 9,
+        "leaf": "1c241af664fea1d180eb06e933400c69dfe0ce601a2af2515f06ff4075e01a61",
+        "head": "72bb7d032d05a5a6d6474600d08168f3ef64ab073f3a29309c11e9548a687b4c"
+      },
+      {
+        "number": 10,
+        "leaf": "efc6c2c780183a6f8255be98fbd7b2c01872abb5b7a6f0405249bff861762b26",
+        "head": "f3640e91d49223f588ca1540308997aac3edf62c62bb0af5e1d56e6d06087d86"
+      },
+      {
+        "number": 11,
+        "leaf": "ca5c5cefc89f2dea65e60b97ba4f1cb97c3fcbb82aab0a39ffc49f0c05bf0a43",
+        "head": "4a073097bdf44da8bdec6afe05b83c1d4f2d1c0bad699587037329acc207c461"
+      },
+      {
+        "number": 12,
+        "leaf": "1fffae2e420084b02d080ec5714664dec4d677f55e5e86d98a6ea62dc51a0f21",
+        "head": "a6830616b9f9411c786f8ddfec9e1a530af24dc7a31ebced84461a418171cf98"
+      },
+      {
+        "number": 13,
+        "leaf": "8a42b569a52c37fa26b6ae1124064e36b3ac231539738730f816550c03b808e2",
+        "head": "3b2c570d62ddb4346490b5980b8cad2284be3a49125a586e34f1f6cf171e19ee"
+      },
+      {
+        "number": 14,
+        "leaf": "2b6ed5405d28145adb0ba14328e46ce1ee0d271b1fe9393fc3e251f326b77b09",
+        "head": "f1170ad46c6d5d7ef3464538b88e7db8595663bc2aef83c5628b302cb7a03359"
+      },
+      {
+        "number": 15,
+        "leaf": "ecbc25341b7c10e05e73aec6746d40c93a3ad6f9e6b0aab2213f204ec56a467e",
+        "head": "1afa691f9c82a7cb85f494e3ac0aeef52af9c958431ee1020981aa2ed56c9fd8"
+      },
+      {
+        "number": 16,
+        "leaf": "8cf8957feb36b1d1c7fce069836d2eaecf274cdd9a9332edd914d880abf6d39d",
+        "head": "96ac1a80d703d45c49aa73cc75565f1e8b28488e63f25e768ed837d358ee32dc"
+      },
+      {
+        "number": 17,
+        "leaf": "de18de69c2d7ba731be79e7c9ba82a2b4d4cd0d46c58b11f5469c57f731f4632",
+        "head": "569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 0,
+        "hash": "de18de69c2d7ba731be79e7c9ba82a2b4d4cd0d46c58b11f5469c57f731f4632"
+      },
+      {
+        "level": 4,
+        "hash": "96ac1a80d703d45c49aa73cc75565f1e8b28488e63f25e768ed837d358ee32dc"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "each-paid-order-ships-in-a-day",
+      "version": "11695a46abce",
+      "kind": "invariant",
+      "title": "Each paid order ships within a day of its payment.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "each-paid-order-ships-in-a-day",
+          "version": "11695a46abce",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": []
+    }
+  ],
+  "closed": [],
+  "pages": [],
+  "unsent": [],
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": [
+        {
+          "claim": "each-paid-order-ships-in-a-day",
+          "kind": "invariant",
+          "version": "11695a46abce",
+          "statement": "Each paid order ships within a day of its payment.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 17,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAag-gaSXB6zTNjr9isQdYvYUFGomO_3ndBeP7A_0vEeSFJZm_0v5qxrPufbH4vSkCseZSzmCJXTnx-L3gRHziF",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-paid-order-ships-in-a-day",
+            "version": "11695a46abce",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 17,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDovIGgkjfrcx47tiyFDFWHbwVv5zCsICoi3n_ceI-u7sr2Y5hQcB9GeCDhPA07HS2nZ1Zj4KMdrdhbs8N3dewR",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-paid-order-ships-in-a-day",
+            "version": "11695a46abce",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 17,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDn2NkZX14iPIqhgxYJdZzHhxgYg-IPK-NMEcst4LxeAZxfT3tI55_RopGazHufkQlHgaEiaXecCNbElogo15FS",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-paid-order-ships-in-a-day",
+            "version": "11695a46abce",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    }
+  ]
+}
