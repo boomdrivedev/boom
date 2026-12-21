@@ -366,7 +366,14 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none. For a drive of the cloud, `boom host`
+  events sync. A read starts none. A command of a newer version than the
+  `boom host` that answers it has it take over, one time, and goes on as
+  where none answers once it has ended. An older command, and one of no
+  version, uses it as it is and never ends it, and `boom host` refuses
+  an ask to end from them, naming why. A write from a boom older than
+  the newest version that has run as `boom host` starts none, says why
+  on its standard error, and commits with the store opened alone; the
+  next `boom host` of that version or newer sends its events. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
   for at most 15 seconds, and commits where it cannot send them. It
   sends the files of each event that waits to push, each minute until
@@ -845,9 +852,9 @@ with `boom.version` beside it and builds nothing again. `withVersion`
 takes a SemVer version with no build metadata, as a running boom reads
 `boom.version`: a release, such as `0.45.3`, or a bolt's prerelease,
 such as `0.45.3-pre.2`. It refuses any other text, naming it. A running
-boom reads that file, so a command of a newer version ends an older
-`boom host`, and a command of an older version uses a newer one as it
-is:
+boom reads that file, so a command of a newer version has an older
+`boom host` take over, and a command of an older version, or of no
+version, uses a newer one as it is and never ends it:
 
 ```nix
 services.boom.package =

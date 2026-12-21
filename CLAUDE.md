@@ -135,7 +135,12 @@ is weir-resident's, with the folder of boom's stores as its state
 folder: boom host keeps the newest version that has run as it in
 `resident/newest` there, and a `boom host` older than it, or of no
 version where it is there, starts none, says why and exits 3
-(`an-older-client-never-ends-a-newer-resident`). A command that holds the store
+(`an-older-client-never-ends-a-newer-resident`). A command of a newer
+version than the `boom host` that answers has it take over, and an older
+command, and one of no version, uses it as it is and never ends it;
+boom host refuses an ask to end from them, and a write from a boom older
+than the newest starts no boom host, says why and commits with the store
+opened alone. A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
 write waits for the store. A command closes its connection to boom host
