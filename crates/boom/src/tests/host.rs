@@ -186,11 +186,7 @@ impl Serving {
 
 impl Drop for Serving {
     fn drop(&mut self) {
-        if let Some(mut client) =
-            host::Client::connect(&host::socket(&self.folder), &boom::host::Identity::own())
-        {
-            client.end(&self.folder);
-        }
+        super::support::end_host(&self.folder);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -255,7 +251,7 @@ fn command_of(version: Option<&str>) -> host::Identity {
 }
 
 /// The revision that each stand-in of another boom names.
-const ANOTHER_REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
+pub(super) const ANOTHER_REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// A stand-in `boom host` of the place's folder on `host.sock`: it
 /// answers a `hello` as a `boom host` of the version and the revision it
@@ -263,7 +259,7 @@ const ANOTHER_REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
 /// the test that leads the place's store, and keeps each ask in order.
 /// It ends on `end`, as the one behind it does, or when the test lets it
 /// go.
-struct StandIn {
+pub(super) struct StandIn {
     asks: Arc<Mutex<Vec<serde_json::Value>>>,
     ended: Arc<std::sync::atomic::AtomicBool>,
     stop: tokio_util::sync::CancellationToken,
@@ -272,13 +268,14 @@ struct StandIn {
 }
 
 impl StandIn {
-    fn of(place: &Place, version: &str, revision: &str) -> StandIn {
+    pub(super) fn of(place: &Place, version: &str, revision: &str) -> StandIn {
         use std::sync::atomic::{AtomicBool, Ordering};
         let stop = tokio_util::sync::CancellationToken::new();
         let behind_folder = place.dir.path().join("behind");
         std::fs::create_dir_all(&behind_folder).unwrap();
         let behind = {
             let (store, at, stop) = (place.store.clone(), behind_folder.clone(), stop.clone());
+            let version = version.to_owned();
             std::thread::spawn(move || {
                 let runtime = tokio::runtime::Builder::new_multi_thread()
                     .enable_all()
@@ -288,7 +285,10 @@ impl StandIn {
                     let tasks = tokio_util::task::TaskTracker::new();
                     let listener = host::bind(&at).unwrap();
                     let host = Host::new(&store, None, &tasks, &stop);
-                    host::serve(host, listener, host::IDLE, stop.clone())
+                    // Its run is of the stand-in's version, in a folder of
+                    // its own, so the place's folder holds no record of it.
+                    let run = super::support::run_of(&at, &version);
+                    host::serve(host, run, listener, host::IDLE, stop.clone())
                         .await
                         .unwrap();
                     stop.cancel();
@@ -351,7 +351,7 @@ impl StandIn {
     }
 
     /// The asks that came, by their names, in order.
-    fn asked(&self) -> Vec<String> {
+    pub(super) fn asked(&self) -> Vec<String> {
         self.asks
             .lock()
             .unwrap()
@@ -361,7 +361,7 @@ impl StandIn {
     }
 
     /// The asks that came, whole, in order.
-    fn asks(&self) -> Vec<serde_json::Value> {
+    pub(super) fn asks(&self) -> Vec<serde_json::Value> {
         self.asks.lock().unwrap().clone()
     }
 }
@@ -380,7 +380,8 @@ impl Drop for StandIn {
 }
 
 /// One connection of a [`StandIn`]: it answers a `hello` with `hello`,
-/// and passes each other ask to the `boom host` on `behind`.
+/// and passes each other ask to the `boom host` on `behind`, and ends
+/// where that host ends at an ask to end or to take over.
 fn stand_in_connection(
     stream: std::os::unix::net::UnixStream,
     hello: &serde_json::Value,
@@ -408,7 +409,7 @@ fn stand_in_connection(
             writer.write_all(format!("{line}\n").as_bytes()).unwrap();
             let mut back = String::new();
             reader.read_line(&mut back).unwrap();
-            if ask["ask"] == "end" {
+            if ask["ask"] == "end" && back.contains("\"ending\"") {
                 ended.store(true, std::sync::atomic::Ordering::SeqCst);
             }
             back.trim_end().to_owned()
@@ -466,56 +467,6 @@ fn the_hello() {
     );
     drop((reader, writer));
     drop(serving);
-}
-
-/// A boom host of an older version than the command's is asked to end,
-/// and the command then opens the store alone and commits there
-/// (an-older-client-never-ends-a-newer-resident).
-#[test]
-fn a_boom_host_of_another_version_ends() {
-    let mut place = Place::new();
-    place.made();
-    place.env.identity = command_of(Some("0.44.0"));
-    let stand_in = StandIn::of(&place, "0.43.0", ANOTHER_REVISION);
-    place.proposed("money-has-currency", "Every amount names its currency.");
-    assert_eq!(stand_in.asked(), ["hello", "end"]);
-    drop(stand_in);
-    assert_eq!(place.acts(), ["registered", "proposed"]);
-}
-
-/// A boom host of a newer version than the command's is not asked to
-/// end, and the command commits through it
-/// (an-older-client-never-ends-a-newer-resident).
-#[test]
-fn a_newer_boom_host_runs_on() {
-    let mut place = Place::new();
-    place.made();
-    place.env.identity = command_of(Some("0.43.0"));
-    let stand_in = StandIn::of(&place, "0.44.0", ANOTHER_REVISION);
-    place.proposed("money-has-currency", "Every amount names its currency.");
-    let asked = stand_in.asked();
-    assert!(!asked.contains(&"end".to_owned()), "{asked:?}");
-    assert!(asked.contains(&"commit".to_owned()), "{asked:?}");
-    drop(stand_in);
-    assert_eq!(place.acts(), ["registered", "proposed"]);
-}
-
-/// A command of no version asks no `boom host` to end, of a version or
-/// of none, and commits through it.
-#[test]
-fn a_command_of_no_version_ends_no_boom_host() {
-    for theirs in ["0.43.0", ""] {
-        let mut place = Place::new();
-        place.made();
-        place.env.identity = command_of(None);
-        let stand_in = StandIn::of(&place, theirs, ANOTHER_REVISION);
-        place.proposed("money-has-currency", "Every amount names its currency.");
-        let asked = stand_in.asked();
-        assert!(!asked.contains(&"end".to_owned()), "{theirs}: {asked:?}");
-        assert!(asked.contains(&"commit".to_owned()), "{theirs}: {asked:?}");
-        drop(stand_in);
-        assert_eq!(place.acts(), ["registered", "proposed"], "{theirs}");
-    }
 }
 
 /// Two proposals at once through boom host both count, and a commit at a
@@ -598,9 +549,7 @@ fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
-        .expect("boom host runs")
-        .end(&place.store);
+    super::support::end_host(&place.store);
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );
@@ -690,9 +639,7 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
     // `boom init` started one; it ends, so the proposal finds none.
-    host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
-        .expect("boom host runs")
-        .end(&place.store);
+    super::support::end_host(&place.store);
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );
@@ -720,7 +667,7 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
         client.read("d-1", "DELETE FROM acts", &[]),
         Err(boom::Failure::Refused(_))
     ));
-    client.end(&place.store);
+    client.end(&place.store, &super::support::ender()).unwrap();
 }
 
 /// A read of a drive that `host.toml` names starts no boom host.
@@ -824,12 +771,22 @@ fn boom_host_ends_when_idle() {
         host.store("local").await.unwrap();
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
-        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop));
+        let lines = super::resident::Lines::default();
+        let run = host::Resident {
+            identity: host::Identity::own(),
+            log: host::Log::to(lines.clone()),
+        }
+        .start(&folder)
+        .unwrap();
+        let served = tokio::spawn(host::serve(host, run, listener, host::IDLE, stop));
         tokio::time::sleep(host::IDLE - std::time::Duration::from_secs(60)).await;
         assert!(!served.is_finished(), "it ended before ten minutes");
         tokio::time::sleep(std::time::Duration::from_secs(120)).await;
         assert!(served.is_finished(), "it runs on past ten minutes");
         served.await.unwrap().unwrap();
+        // Its last line names why it ends, in weir-resident's words.
+        let last = lines.last();
+        assert!(last.ends_with(" boom host: ends: idle for 600s"), "{last}");
         // The store is free.
         let mut again = Host::new(&folder, None, tasks.tracker(), tasks.token());
         again.store("local").await.unwrap();
@@ -860,7 +817,8 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
         assert!(host.waits_to_sync());
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
-        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop.clone()));
+        let run = super::support::run_in(&folder);
+        let served = tokio::spawn(host::serve(host, run, listener, host::IDLE, stop.clone()));
         tokio::time::sleep(host::IDLE * 2).await;
         assert!(
             !served.is_finished(),
@@ -896,8 +854,10 @@ fn boom_host_ends_once_the_event_syncs() {
         let synced = taken.clone();
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
+        let run = super::support::run_in(&folder);
         let served = tokio::spawn(host::serve_while(
             host,
+            run,
             listener,
             host::IDLE,
             stop,
@@ -914,7 +874,8 @@ fn boom_host_ends_once_the_event_syncs() {
     });
 }
 
-/// boom host ends on the ask `end`.
+/// boom host ends on the ask `end` of a command of a version, as a
+/// boom host of no version, where no record is there, takes it.
 #[test]
 fn boom_host_ends_on_end() {
     kit::run(Setup::default(), |kit| async move {
@@ -925,14 +886,15 @@ fn boom_host_ends_on_end() {
         let host = Host::new(&folder, None, tasks.tracker(), tasks.token());
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
-        let served = tokio::spawn(host::serve(host, listener, host::IDLE, stop));
+        let run = super::support::run_in(&folder);
+        let served = tokio::spawn(host::serve(host, run, listener, host::IDLE, stop));
         let stream = tokio::net::UnixStream::connect(folder.join(host::SOCKET))
             .await
             .unwrap();
         let (read, mut write) = stream.into_split();
         let mut lines = tokio::io::BufReader::new(read).lines();
         write
-            .write_all(b"{\"ask\":\"hello\",\"version\":\"x\"}\n{\"ask\":\"end\"}\n")
+            .write_all(b"{\"ask\":\"hello\",\"version\":\"0.45.0\"}\n{\"ask\":\"end\"}\n")
             .await
             .unwrap();
         let hello: serde_json::Value =
@@ -1136,7 +1098,8 @@ fn a_store_that_moves_under_each_commit() {
     ]);
     host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
         .unwrap()
-        .end(&place.store);
+        .end(&place.store, &crate::tests::support::ender())
+        .unwrap();
     let commits = moving.join().unwrap();
     let _ = std::fs::remove_file(socket);
     assert_eq!(outcome.code, 3, "{outcome:?}");
@@ -1285,7 +1248,8 @@ fn serving_idle(folder: &Path, idle: std::time::Duration) -> std::thread::JoinHa
             let stop = tokio_util::sync::CancellationToken::new();
             let listener = host::bind(&at).unwrap();
             let host = Host::new(&at, None, &tasks, &stop);
-            host::serve(host, listener, idle, stop.clone())
+            let run = super::support::run_in(&at);
+            host::serve(host, run, listener, idle, stop.clone())
                 .await
                 .unwrap();
             stop.cancel();

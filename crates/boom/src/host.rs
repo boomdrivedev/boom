@@ -21,10 +21,23 @@
 //! reads the tables of a drive's store, which it refuses where a
 //! statement writes; `commit`, events at the base the command read,
 //! which it commits only where the store's last event is still that base;
-//! and `end`. One `boom host` runs for each folder: it holds `host.lock`
-//! while it runs. It ends once no ask has come for ten minutes and none
-//! of its stores holds an event that waits to sync, on `end`, and when it
-//! is stopped, and it shuts each store before it exits.
+//! and `end`, an ask to end or, with `take_over`, to take over. One
+//! `boom host` runs for each folder: it holds `host.lock` while it runs.
+//! It ends once no ask has come for ten minutes and none of its stores
+//! holds an event that waits to sync, when a command's ask to end or to
+//! take over passes, and when it is stopped, and it shuts each store
+//! before it exits.
+//!
+//! Its run is weir-resident's, with the folder that `--store` names as
+//! the resident's state folder: it keeps the newest version that has run
+//! as `boom host` in `resident/newest` there, starts none older than it,
+//! answers each ask to end or to take over by weir-resident's rule, and
+//! ends with weir-resident's one line of why
+//! (an-older-client-never-ends-a-newer-resident,
+//! a-resident-writes-why-it-ends,
+//! one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership). A
+//! command reaches it by weir-resident's reach: a newer command has it
+//! take over, and an older one, or one of no version, uses it as it is.
 //!
 //! A send asks the cloud, on a sync token of the drive's store, for an
 //! upload of each file that boom host has not sent since it started,
@@ -55,9 +68,8 @@
 //! nothing for [`SEND_AGAIN_AFTER`], then looks again, and a refused token
 //! holds its fetches for [`REFUSAL_HELD_FOR`], as it holds its sends.
 //!
-//! boom writes the socket, its start and its end here, until
-//! `weir-resident` gives a resident's socket, as flume and sluice will
-//! take it (one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
+//! The socket, its `hello` and the reading of each ask stay boom's, as
+//! weir-resident leaves them to each tool.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
@@ -76,8 +88,11 @@ use weir_attach::{
     HostKey, KeyError, KeyName, KeyStore, StoreFile, SyncToken, FILES_PER_ASK,
 };
 use weir_bounded::Halt;
+use weir_resident::run::{Ask, Run, Why};
 use weir_resident::store::OpenStore;
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
+use weir_resident::tasks::Clock;
+use weir_resident::version::Reach;
 
 use crate::db::{Db, Row, SqlValue};
 use crate::files::Files;
@@ -100,6 +115,9 @@ pub fn socket(folder: &Path) -> PathBuf {
 
 /// The lock that one `boom host` holds in the folder of boom's stores.
 pub const LOCK: &str = "host.lock";
+
+/// The resident's name, as its run's lines name it.
+pub const NAME: &str = "boom host";
 
 /// How long `boom host` waits for an ask before it ends, where none of its
 /// stores holds an event that waits to sync.
@@ -333,6 +351,7 @@ pub struct Host {
     stop: CancellationToken,
     say: Say,
     heard: Heard,
+    identity: Identity,
 }
 
 impl Host {
@@ -354,7 +373,14 @@ impl Host {
             stop: stop.clone(),
             say: crate::host_log::nowhere(),
             heard: Heard::default(),
+            identity: Identity::own(),
         }
+    }
+
+    /// Answers each `hello` as `identity`, in place of this process's
+    /// own: the seam where a test's host is of a version.
+    pub fn set_identity(&mut self, identity: Identity) {
+        self.identity = identity;
     }
 
     /// Says each line of the host's work through `say`, in place of
@@ -940,16 +966,20 @@ pub(crate) fn read_tables(
 
 /// The answer to `ask` where it is a `hello` or a `read`, as `boom host`
 /// and a command that holds a store alone both give it: a `hello` with
-/// boom's version, its revision and its build, and for a `read` the rows
+/// the version, the revision and the build of `identity`, and for a `read` the rows
 /// and the newest fixed event that `read` gives for the ask's drive,
 /// statement and binds. None for any other ask.
-pub(crate) async fn hello_or_read<Read, Fut>(ask: &Value, read: Read) -> Option<Value>
+pub(crate) async fn hello_or_read<Read, Fut>(
+    ask: &Value,
+    identity: &Identity,
+    read: Read,
+) -> Option<Value>
 where
     Read: FnOnce(String, String, Vec<SqlValue>) -> Fut,
     Fut: std::future::Future<Output = Result<(Vec<Row>, u64), Failure>>,
 {
     match ask["ask"].as_str() {
-        Some("hello") => Some(Identity::own().hello(json!({"answer": "hello"}))),
+        Some("hello") => Some(identity.hello(json!({"answer": "hello"}))),
         Some("read") => {
             let drive = ask["drive"]
                 .as_str()
@@ -1055,42 +1085,162 @@ pub fn bind(folder: &Path) -> Result<UnixListener, Failure> {
 /// When `boom host` last had an ask.
 type Asked = Arc<std::sync::Mutex<tokio::time::Instant>>;
 
-/// Serves `host` on `listener` until `stop` is cancelled, an `end` comes,
-/// or no ask has come for `idle` and none of its stores holds an event
-/// that waits to sync; then shuts each store. At each look it starts the
-/// sends of the files of the events that wait to push
-/// ([`Host::send_waiting`]) and the fetches of the files that each drive
-/// lacks ([`Host::fetch_lacking`]).
+/// The [`Why`] of the ask to end or to take over that passed, which a
+/// connection keeps for the serve to end the run with.
+type Passed = Arc<std::sync::Mutex<Option<Why>>>;
+
+/// The run that each connection answers its asks to end by. Its log
+/// writes from one thread at a time.
+type Shared = Arc<std::sync::Mutex<Run>>;
+
+/// Where `boom host` writes its lines, its run's among them: its standard
+/// error, which the command that starts it gives `host.log`, or what a
+/// test gives. Each write is whole, so lines of two writers never mix.
+#[derive(Clone)]
+pub struct Log(Arc<std::sync::Mutex<Box<dyn Write + Send>>>);
+
+impl Log {
+    /// The process's standard error.
+    pub fn stderr() -> Log {
+        Log::to(std::io::stderr())
+    }
+
+    /// `writer`, as a test gives it.
+    pub fn to(writer: impl Write + Send + 'static) -> Log {
+        Log(Arc::new(std::sync::Mutex::new(Box::new(writer))))
+    }
+
+    /// Says each line of the host's work on this log, after its time in
+    /// UTC and `boom host:`.
+    pub fn say(&self) -> Say {
+        let log = self.clone();
+        Arc::new(move |words| {
+            let line = crate::host_log::line(time::OffsetDateTime::now_utc(), words);
+            let mut writer = log.writer();
+            let _ = writer
+                .write_all(line.as_bytes())
+                .and_then(|()| writer.flush());
+        })
+    }
+
+    fn writer(&self) -> MutexGuard<'_, Box<dyn Write + Send>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.writer().write(bytes)
+    }
+
+    fn write_all(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        self.writer().write_all(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.writer().flush()
+    }
+}
+
+/// Who `boom host` is and where it writes its lines: the version, the
+/// revision and the build that its `hello` and its run name, and its log.
+/// [`Resident::own`] is this process's own on its standard error; a test
+/// gives a host its version and its log here, as [`Identity`] is a
+/// command's seam.
+#[derive(Clone)]
+pub struct Resident {
+    /// Who the host is.
+    pub identity: Identity,
+    /// Where it writes its lines.
+    pub log: Log,
+}
+
+impl Resident {
+    /// This process's own, on its standard error.
+    pub fn own() -> Resident {
+        Resident {
+            identity: Identity::own(),
+            log: Log::stderr(),
+        }
+    }
+
+    /// The run of this resident in the state folder `folder`, which the
+    /// caller holds the lock of: weir-resident's start, which refuses a
+    /// host older than the newest version that has run there, writing
+    /// why to the log, and raises the record otherwise
+    /// (an-older-client-never-ends-a-newer-resident). Not run, with
+    /// weir-resident's words, where it refuses.
+    pub fn start(&self, folder: &Path) -> Result<Run, Failure> {
+        Run::start(
+            folder,
+            NAME,
+            &self.identity.word(),
+            Clock::system(),
+            Box::new(self.log.clone()),
+        )
+        .map_err(|error| Failure::not_run(error.to_string()))
+    }
+}
+
+/// Serves `host` on `listener` as the run `run` until it is stopped, a
+/// command's ask to end or to take over passes, or no ask has come for
+/// `idle` and none of its stores holds an event that waits to sync; then
+/// shuts each store and ends the run with its one line of why
+/// (a-resident-writes-why-it-ends). At each look it starts the sends of
+/// the files of the events that wait to push ([`Host::send_waiting`]) and
+/// the fetches of the files that each drive lacks
+/// ([`Host::fetch_lacking`]).
 pub async fn serve(
     host: Host,
+    run: Run,
     listener: UnixListener,
     idle: Duration,
     stop: CancellationToken,
 ) -> Result<(), Failure> {
-    serve_while(host, listener, idle, stop, Host::waits_to_sync).await
+    serve_while(host, run, listener, idle, stop, Host::waits_to_sync).await
 }
 
 /// Serves `host` as [`serve`] does, with `waits` telling whether one of
 /// its stores holds an event that waits to sync: the seam where a test
 /// stands in for the object that takes the event.
+///
+/// The run ends with the [`Why`] of its end: [`Why::Idle`] with `idle`; a
+/// [`Why::Signal`] with the number of the signal that came, an interrupt
+/// or a termination; the `Why` of an ask to end or to take over that
+/// passed; or, where its caller cancels `stop` with no signal, as a
+/// test's caller does, [`Why::Error`] with words that say so. boom says
+/// none of its own words of an end.
 pub async fn serve_while(
     host: Host,
+    run: Run,
     listener: UnixListener,
     idle: Duration,
     stop: CancellationToken,
     waits: impl Fn(&Host) -> bool,
 ) -> Result<(), Failure> {
     let host = Arc::new(tokio::sync::Mutex::new(host));
+    let run: Shared = Arc::new(std::sync::Mutex::new(run));
     let asked: Asked = Arc::new(std::sync::Mutex::new(tokio::time::Instant::now()));
+    let passed: Passed = Arc::default();
     let ended = stop.child_token();
     let connections = TaskTracker::new();
     let mut look = tokio::time::interval(LOOK_EVERY);
-    loop {
+    let signal = stopped();
+    tokio::pin!(signal);
+    let why = loop {
         tokio::select! {
-            () = ended.cancelled() => break,
+            () = ended.cancelled() => break None,
+            number = &mut signal => break Some(Why::Signal(number)),
             accepted = listener.accept() => {
                 if let Ok((stream, _)) = accepted {
-                    connections.spawn(connection(host.clone(), stream, asked.clone(), ended.clone()));
+                    connections.spawn(connection(
+                        host.clone(),
+                        stream,
+                        asked.clone(),
+                        ended.clone(),
+                        run.clone(),
+                        passed.clone(),
+                    ));
                 }
             }
             _ = look.tick() => {
@@ -1104,41 +1254,49 @@ pub async fn serve_while(
                 }
                 let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
                 if since >= idle && !waits(&*host.lock().await) {
-                    let host = host.lock().await;
-                    (host.say)(&format!(
-                        "boom host ends: no ask came for {} seconds, and no event waits to sync",
-                        idle.as_secs()
-                    ));
-                    break;
+                    break Some(Why::Idle(idle));
                 }
             }
         }
-    }
-    if ended.is_cancelled() {
-        let host = host.lock().await;
-        (host.say)(if stop.is_cancelled() {
-            "boom host ends: it was stopped"
-        } else {
-            "boom host ends: a command asked it to end"
-        });
-    }
+    };
+    let why = why
+        .or_else(|| passed.lock().unwrap_or_else(PoisonError::into_inner).take())
+        .unwrap_or_else(|| Why::Error("its caller stopped it with no signal".to_owned()));
     ended.cancel();
     connections.close();
     connections.wait().await;
     host.lock().await.shut().await;
+    if let Some(run) =
+        Arc::into_inner(run).map(|run| run.into_inner().unwrap_or_else(PoisonError::into_inner))
+    {
+        // Where the log does not take the line, the run's mark stays, and
+        // the next start says that this run ended with no line.
+        let _ = run.end(why);
+    }
     Ok(())
 }
 
 /// Answers the asks of one connection, one line each, until it closes or
-/// an `end` comes.
+/// an ask to end or to take over passes. The client's process id is read
+/// from the socket's peer credentials, and the version of an ask that
+/// names none is the version that the connection's `hello` named.
 async fn connection(
     host: Arc<tokio::sync::Mutex<Host>>,
     stream: tokio::net::UnixStream,
     asked: Asked,
     ended: CancellationToken,
+    run: Shared,
+    passed: Passed,
 ) {
+    let pid = stream
+        .peer_cred()
+        .ok()
+        .and_then(|cred| cred.pid())
+        .and_then(|pid| u32::try_from(pid).ok())
+        .unwrap_or(0);
     let (read, mut write) = stream.into_split();
     let mut lines = tokio::io::BufReader::new(read).lines();
+    let mut hello: Option<String> = None;
     loop {
         let line = tokio::select! {
             () = ended.cancelled() => return,
@@ -1148,36 +1306,70 @@ async fn connection(
             return;
         };
         *asked.lock().unwrap_or_else(PoisonError::into_inner) = tokio::time::Instant::now();
-        let (answer, end) = answer(&host, &line).await;
+        let (answer, why) = match serde_json::from_str::<Value>(&line) {
+            Ok(ask) if ask["ask"] == "end" => {
+                let run = run.lock().unwrap_or_else(PoisonError::into_inner);
+                end(&run, &ask, hello.as_deref(), pid)
+            }
+            Ok(ask) => {
+                if ask["ask"] == "hello" {
+                    hello = Some(ask["version"].as_str().unwrap_or_default().to_owned());
+                }
+                (answer(&host, &ask).await, None)
+            }
+            Err(_) => (failed(Failure::refused("an ask is one JSON object")), None),
+        };
         let mut text = answer.to_string();
         text.push('\n');
         if write.write_all(text.as_bytes()).await.is_err() {
             return;
         }
-        if end {
+        if let Some(why) = why {
+            *passed.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
             ended.cancel();
             return;
         }
     }
 }
 
-/// The answer to the ask `line`, and whether the host ends.
-async fn answer(host: &tokio::sync::Mutex<Host>, line: &str) -> (Value, bool) {
-    let Ok(ask) = serde_json::from_str::<Value>(line) else {
-        return (failed(Failure::refused("an ask is one JSON object")), false);
+/// The answer of the run `run` to the ask `end` of a client of the process
+/// id `pid`: with `take_over`, an ask to take over, and else an ask to
+/// end, of the version that the ask names, else the version that the
+/// connection's `hello` named, `hello`. weir-resident's run passes or
+/// refuses it (an-older-client-never-ends-a-newer-resident): a pass
+/// answers `ending`, with the [`Why`] that the run ends with, and a
+/// refusal answers why, and the host runs on.
+fn end(run: &Run, ask: &Value, hello: Option<&str>, pid: u32) -> (Value, Option<Why>) {
+    let version = ask["version"]
+        .as_str()
+        .or(hello)
+        .unwrap_or_default()
+        .to_owned();
+    let ask = if ask["take_over"].as_bool() == Some(true) {
+        Ask::TakeOver { version }
+    } else {
+        Ask::End { version, pid }
     };
+    match run.answer(&ask) {
+        Ok(why) => (json!({"answer": "ending"}), Some(why)),
+        Err(refused) => (failed(Failure::refused(refused.to_string())), None),
+    }
+}
+
+/// The answer to the ask `ask` that is not `end`.
+async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
+    let identity = host.lock().await.identity.clone();
     let read = |drive: String, sql: String, binds: Vec<SqlValue>| async move {
         host.lock().await.read(&drive, &sql, &binds).await
     };
-    if let Some(answer) = hello_or_read(&ask, read).await {
-        return (answer, false);
+    if let Some(answer) = hello_or_read(ask, &identity, read).await {
+        return answer;
     }
     let drive = ask["drive"]
         .as_str()
         .unwrap_or(crate::store::LOCAL)
         .to_owned();
     match ask["ask"].as_str() {
-        Some("end") => (json!({"answer": "ending"}), true),
         Some("commit") => {
             let base = ask["base"].as_u64().unwrap_or(0);
             let events: Vec<(String, Value)> = ask["events"]
@@ -1196,25 +1388,21 @@ async fn answer(host: &tokio::sync::Mutex<Host>, line: &str) -> (Value, bool) {
                 .unwrap_or_default();
             let committed = host.lock().await.commit(&drive, base, events).await;
             match committed {
-                Ok(Committed::Committed(last)) => {
-                    (json!({"answer": "committed", "last": last}), false)
-                }
-                Ok(Committed::Moved(last)) => (json!({"answer": "moved", "last": last}), false),
-                Err(failure) => (failed(failure), false),
+                Ok(Committed::Committed(last)) => json!({"answer": "committed", "last": last}),
+                Ok(Committed::Moved(last)) => json!({"answer": "moved", "last": last}),
+                Err(failure) => failed(failure),
             }
         }
-        _ => (
-            failed(Failure::refused(
-                "boom host answers hello, read, commit and end",
-            )),
-            false,
-        ),
+        _ => failed(Failure::refused(
+            "boom host answers hello, read, commit and end",
+        )),
     }
 }
 
 /// `boom host --store <folder>`: leads boom's stores of the folder until
 /// it ends, attached through `accounts`. Not run where another `boom host`
-/// runs for the folder.
+/// runs for the folder, or where it is older than the newest version that
+/// has run as `boom host` there.
 pub fn run(folder: &Path, accounts: Option<Accounts>) -> Result<(), Failure> {
     run_with_waits(folder, accounts, Waits::default())
 }
@@ -1225,24 +1413,43 @@ pub fn run_with_waits(
     accounts: Option<Accounts>,
     waits: Waits,
 ) -> Result<(), Failure> {
+    run_as(folder, accounts, waits, &Resident::own())
+}
+
+/// `boom host` as [`run_with_waits`] runs it, as the resident `resident`:
+/// its version and its log, the seam where a test's host is of a version.
+/// Once it holds the folder's lock, it starts weir-resident's run with the
+/// folder as its state folder, which refuses a host older than the newest
+/// version that has run there, writing why, and binds no socket then
+/// (an-older-client-never-ends-a-newer-resident). Where it fails after the
+/// run's start, the run ends with the failure's words.
+pub fn run_as(
+    folder: &Path,
+    accounts: Option<Accounts>,
+    waits: Waits,
+    resident: &Resident,
+) -> Result<(), Failure> {
     let lock = lock(folder)?;
     let runtime = weir_resident::tasks::runtime(64)
         .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
     let answered = runtime.block_on(async {
+        let run = resident.start(folder)?;
+        let listener = match bind(folder) {
+            Ok(listener) => listener,
+            Err(failure) => {
+                let _ = run.end(Why::Error(words(&failure)));
+                return Err(failure);
+            }
+        };
         let tasks = TaskTracker::new();
         let stop = CancellationToken::new();
-        let stopping = stop.clone();
-        tokio::spawn(async move {
-            stopped().await;
-            stopping.cancel();
-        });
-        let listener = bind(folder)?;
-        let say = crate::host_log::on_stderr();
-        say(&first_line(&Identity::own(), folder));
+        let say = resident.log.say();
+        say(&first_line(&resident.identity, folder));
         let mut host = Host::new(folder, accounts, &tasks, &stop);
+        host.set_identity(resident.identity.clone());
         host.set_waits(waits);
         host.set_say(say);
-        let served = serve(host, listener, IDLE, stop.clone()).await;
+        let served = serve(host, run, listener, IDLE, stop.clone()).await;
         stop.cancel();
         tasks.close();
         tasks.wait().await;
@@ -1254,17 +1461,18 @@ pub fn run_with_waits(
     answered
 }
 
-/// Returns once the process is told to stop: an interrupt or a
-/// termination.
-async fn stopped() {
-    let mut terminate =
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(signal) => signal,
-            Err(_) => return std::future::pending().await,
-        };
+/// Returns once the process is told to stop, with the number of the
+/// signal that told it: an interrupt or a termination. Never, where the
+/// signals cannot be listened for.
+async fn stopped() -> i32 {
+    use tokio::signal::unix::{signal, SignalKind};
+    let (interrupt, terminate) = (SignalKind::interrupt(), SignalKind::terminate());
+    let (Ok(mut interrupted), Ok(mut terminated)) = (signal(interrupt), signal(terminate)) else {
+        return std::future::pending().await;
+    };
     tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        _ = terminate.recv() => {}
+        _ = interrupted.recv() => interrupt.as_raw_value(),
+        _ = terminated.recv() => terminate.as_raw_value(),
     }
 }
 
@@ -1299,13 +1507,9 @@ pub enum Greeted {
     /// A process of the command's version and revision, on this
     /// connection.
     Answers(Client),
-    /// A process of an older version than the command's: one of no
-    /// version where the command has one.
-    Older(Client),
-    /// A process of any other version or revision: a newer version, the
-    /// same version and another revision, or of no version as the command
-    /// is.
-    Another(Client),
+    /// A process of any other version or revision, on this connection,
+    /// with the version that its `hello` named, empty for none.
+    Another(Client, String),
     /// No process answered.
     Silent,
 }
@@ -1313,25 +1517,44 @@ pub enum Greeted {
 impl Client {
     /// The process that answers the socket `socket` to a command of
     /// `identity`: `boom host` on `host.sock`, or the command that holds a
-    /// store alone on its `reads.sock`. Only an older `boom host` is asked
-    /// to end, and none answers then; a `boom host` of any other version
-    /// or revision answers as it is
-    /// (an-older-client-never-ends-a-newer-resident). A holder answers
-    /// only where it is of the command's version and revision, and is a
-    /// command and no resident, so it is asked nothing more otherwise.
+    /// store alone on its `reads.sock`. A `boom host` of another version
+    /// or revision is reached by weir-resident's reach, against the newest
+    /// version that has run as `boom host` in the socket's folder: a
+    /// command newer than it, and not older than that newest, asks it one
+    /// time to take over, and none answers once it has gone; any other
+    /// command uses it as it is, and asks it nothing that ends it
+    /// (an-older-client-never-ends-a-newer-resident). A `boom host` that
+    /// refuses the take-over runs on, and answers as it is. A holder
+    /// answers only where it is of the command's version and revision, and
+    /// is a command and no resident, so it is asked nothing more otherwise.
     pub fn connect(socket: &Path, identity: &Identity) -> Option<Client> {
         match Client::greet(socket, identity) {
             Greeted::Answers(client) => Some(client),
-            Greeted::Another(client) => is_hosts(socket).then_some(client),
-            Greeted::Older(mut client) => {
-                if let (Some(folder), true) = (socket.parent(), is_hosts(socket)) {
-                    let _ = client.ask(&json!({"ask": "end"}));
-                    drop(client);
-                    gone(folder);
+            Greeted::Another(client, theirs) => match socket.parent() {
+                Some(folder) if is_hosts(socket) => client.reached(folder, identity, &theirs),
+                _ => None,
+            },
+            Greeted::Silent => None,
+        }
+    }
+
+    /// This connection to the `boom host` of the folder `folder`, whose
+    /// `hello` named the version `theirs`, as a command of `identity`
+    /// reaches it: used as it is, or asked one time to take over, and none
+    /// once it has gone.
+    fn reached(mut self, folder: &Path, identity: &Identity, theirs: &str) -> Option<Client> {
+        let own = identity.word();
+        match weir_resident::version::reach(folder, &own, Some(theirs)) {
+            Reach::TakeOver => {
+                let asked = self.ask(&json!({"ask": "end", "version": own, "take_over": true}));
+                if asked.is_err() && !self.lost {
+                    return Some(self);
                 }
+                drop(self);
+                gone(folder);
                 None
             }
-            Greeted::Silent => None,
+            Reach::Use | Reach::Start | Reach::StartNone(_) => Some(self),
         }
     }
 
@@ -1348,10 +1571,8 @@ impl Client {
         let word = hello["version"].as_str().unwrap_or_default();
         if word == identity.word() && hello["revision"] == identity.revision.as_str() {
             Greeted::Answers(client)
-        } else if crate::version::Version::parse(word) < identity.version {
-            Greeted::Older(client)
         } else {
-            Greeted::Another(client)
+            Greeted::Another(client, word.to_owned())
         }
     }
 
@@ -1479,12 +1700,19 @@ impl Client {
         }
     }
 
-    /// Asks `boom host` to end, and returns once it has let its socket
-    /// go.
-    pub fn end(&mut self, folder: &Path) {
-        let _ = self.ask(&json!({"ask": "end"}));
+    /// Asks `boom host` of the folder `folder` to end, as a command of
+    /// `identity`, and returns once it has let its socket go. Refused,
+    /// with its words, where `boom host` refuses the ask: it runs on
+    /// (an-older-client-never-ends-a-newer-resident).
+    pub fn end(&mut self, folder: &Path, identity: &Identity) -> Result<(), Failure> {
+        if let Err(Failure::Refused(why)) =
+            self.ask(&json!({"ask": "end", "version": identity.word()}))
+        {
+            return Err(Failure::Refused(why));
+        }
         let _ = self.writer.shutdown(std::net::Shutdown::Both);
         gone(folder);
+        Ok(())
     }
 
     /// Closes the connection, as before a wait on the person: the
@@ -1613,9 +1841,11 @@ impl Hosted {
             .commit_raw(&self.drive, base, events)
     }
 
-    /// Asks `boom host` to end, and returns once it has gone.
-    pub fn end(&self, folder: &Path) {
-        self.client.borrow_mut().end(folder);
+    /// Asks `boom host` to end, as a command of `identity`, and returns
+    /// once it has gone: refused, with its words, where it refuses
+    /// ([`Client::end`]).
+    pub fn end(&self, folder: &Path, identity: &Identity) -> Result<(), Failure> {
+        self.client.borrow_mut().end(folder, identity)
     }
 
     /// Closes the connection ([`Client::let_go`]).

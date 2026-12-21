@@ -1380,3 +1380,46 @@ pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
         })
         .collect()
 }
+
+/// A command of a version newer than each version that a test gives a
+/// `boom host`, whose ask to end each of the tests' hosts takes
+/// (an-older-client-never-ends-a-newer-resident).
+pub fn ender() -> boom::host::Identity {
+    boom::host::Identity {
+        version: boom::version::Version::parse("999.0.0"),
+        ..boom::host::Identity::own()
+    }
+}
+
+/// Asks the `boom host` of `folder` to end, as [`ender`], and returns once
+/// it has gone: it fails the test where none answers or it refuses.
+pub fn end_host(folder: &Path) {
+    let identity = ender();
+    let mut client = match boom::host::Client::greet(&boom::host::socket(folder), &identity) {
+        boom::host::Greeted::Answers(client) | boom::host::Greeted::Another(client, _) => client,
+        boom::host::Greeted::Silent => panic!("no boom host answers at {}", folder.display()),
+    };
+    client.end(folder, &identity).unwrap();
+}
+
+/// The run of a `boom host` of `version`, the empty text for none, in the
+/// state folder `folder`, its log going nowhere: for a host that a test
+/// serves on a runtime of its own.
+pub fn run_of(folder: &Path, version: &str) -> weir_resident::run::Run {
+    std::fs::create_dir_all(folder).unwrap();
+    boom::host::Resident {
+        identity: boom::host::Identity {
+            version: boom::version::Version::parse(version),
+            ..boom::host::Identity::own()
+        },
+        log: boom::host::Log::to(std::io::sink()),
+    }
+    .start(folder)
+    .unwrap()
+}
+
+/// The run of a `boom host` of this process's own version, of none in a
+/// test, in the state folder `folder` ([`run_of`]).
+pub fn run_in(folder: &Path) -> weir_resident::run::Run {
+    run_of(folder, &boom::version::word())
+}

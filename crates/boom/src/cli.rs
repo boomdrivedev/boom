@@ -1108,6 +1108,21 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
 {
+    // What the store says on the command's standard error, as where it
+    // starts no boom host, comes before the answer's own words.
+    store::saying();
+    let mut outcome = run_given(args, keys, env, input);
+    outcome.stderr.insert_str(0, &store::said());
+    outcome
+}
+
+/// Runs boom as [`run_with_input`] does, with no words of the store's
+/// before its answer's.
+fn run_given<I, A>(args: I, keys: &dyn Keys, env: &Env, input: &mut dyn std::io::Read) -> Outcome
+where
+    I: IntoIterator<Item = A>,
+    A: Into<OsString>,
+{
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
     let json = args.iter().any(|arg| arg == "--json");
     let argv = std::iter::once(OsString::from("boom")).chain(args);
