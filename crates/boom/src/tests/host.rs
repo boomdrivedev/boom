@@ -32,7 +32,7 @@ impl KeyStore for MemoryKeys {
 }
 
 /// An origin of this machine that refuses every connection.
-const REFUSING: &str = "http://127.0.0.1:9";
+pub(super) const REFUSING: &str = "http://127.0.0.1:9";
 
 /// An attachment of the host to the account `account`'s cloud at
 /// `origin` for `drives`, each of which lists boom's store.
@@ -55,7 +55,7 @@ fn attachment(account: &str, origin: &str, drives: &[&str]) -> weir_attach::Atta
 
 /// Writes the account `account`'s `host.toml` in `accounts`, attaching the
 /// host to the cloud at `origin` for `drives`.
-fn attach(accounts: &Path, account: &str, origin: &str, drives: &[&str]) {
+pub(super) fn attach(accounts: &Path, account: &str, origin: &str, drives: &[&str]) {
     let folder = accounts.join(account);
     std::fs::create_dir_all(&folder).unwrap();
     weir_attach::write_attachment(
@@ -80,7 +80,7 @@ fn host_own(accounts: &Path, origin: &str, drives: &[&str]) {
 }
 
 /// The accounts of the folder `folder`, with keys in memory.
-fn accounts(folder: &Path) -> Accounts {
+pub(super) fn accounts(folder: &Path) -> Accounts {
     Accounts {
         folder: folder.to_path_buf(),
         keys: Arc::new(MemoryKeys::default()),

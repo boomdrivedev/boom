@@ -621,6 +621,17 @@ impl Place {
             .collect()
     }
 
+    /// The file name of the store's tables, `state<hash>.db`, whose hash
+    /// is the fingerprint of the tables of this build, weir's table
+    /// `build` among them (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    pub fn tables_file(&self) -> String {
+        self.state_files()
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .find(|name| name.ends_with(".db"))
+            .expect("the store's state database")
+    }
+
     /// Makes the store's tables of another shape, as a boom whose tables
     /// had another shape made them: its state database under the name of
     /// another shape, which the next opening of the store leaves, building

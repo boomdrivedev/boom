@@ -88,12 +88,14 @@ fn the_store_does_not_change() {
     // Tables of an older shape: each hook answers from the tables built
     // again from the log, and commits nothing. The test reads the log's
     // events itself, so no command of its own builds the tables first.
+    let tables = place.tables_file();
+    let stem = tables.trim_end_matches(".db");
     let current = || {
         place.state_files().iter().any(|path| {
             path.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with(&format!("state{}", boom::ledger::state_hash()))
+                .starts_with(stem)
         })
     };
     let before = place.rows();
@@ -604,11 +606,10 @@ fn a_file_in_no_registered_repository() {
 
 /// The store's tables are not a database, so the store does not open.
 fn unreadable(place: &Place) {
+    let tables = place.tables_file();
     place.tables_deleted();
     std::fs::write(
-        place
-            .store_folder()
-            .join(format!("state{}.db", boom::ledger::state_hash())),
+        place.store_folder().join(tables),
         b"not a database, of any SQLite",
     )
     .unwrap();

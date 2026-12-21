@@ -1,7 +1,7 @@
 //! A stand-in for the cloud on 127.0.0.1, served on threads of the test:
 //! the Worker's calls that a send and a fetch of boom host make,
-//! `POST /host/v1/sync-token`, `POST /host/v1/file-uploads` and
-//! `POST /host/v1/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
+//! `POST /host/v3/sync-token`, `POST /host/v3/file-uploads` and
+//! `POST /host/v3/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
 //! of each upload that it gives, and R2's `GET /r2/<fingerprint>`, the URL
 //! of each download that it gives; and the store's `/sync`, which it
 //! answers 404, so each event waits to push. It answers each body in the
@@ -403,7 +403,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     match (request.method.as_str(), path.as_str()) {
-        ("POST", "/host/v1/sync-token") => {
+        ("POST", "/host/v3/sync-token") => {
             shared.token_asks += 1;
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             match shared.tokens {
@@ -423,7 +423,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 ),
             }
         }
-        ("POST", "/host/v1/file-uploads") => {
+        ("POST", "/host/v3/file-uploads") => {
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             let files = asked["files"].as_array().cloned().unwrap_or_default();
             shared.upload_asks.push(
@@ -453,7 +453,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 Uploads::Silent => shared.unanswered.push(stream),
             }
         }
-        ("POST", "/host/v1/file-downloads") => {
+        ("POST", "/host/v3/file-downloads") => {
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             let files = asked["files"].as_array().cloned().unwrap_or_default();
             shared.download_asks.push(
