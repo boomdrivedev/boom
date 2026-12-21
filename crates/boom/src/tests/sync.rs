@@ -73,7 +73,8 @@ async fn ordered_by_the_object(held: Vec<(String, Value)>) {
         }),
         ..InMemoryAdapter::default()
     };
-    let mut options = StoreOptions::new(boom::ledger::schema(), adapter.build(), "boom_d-1");
+    let mut options =
+        StoreOptions::new(boom::ledger::schema().build(), adapter.build(), "boom_d-1");
     options.shutdown_deferred = Some(make_shutdown_deferred());
     let store = create_store(options).await.unwrap();
 

@@ -267,7 +267,8 @@ pub fn host_own_at(folder: &Path, origin: &str, drives: &[&str]) -> PathBuf {
 }
 
 /// Writes `host.toml` in `folder`, attaching the host to the account
-/// `account`'s cloud at `origin` for `drives`, and gives its path.
+/// `account`'s cloud at `origin` for `drives`, each of which lists
+/// boom's store, and gives its path.
 fn written(folder: &Path, account: &str, origin: &str, drives: &[&str]) -> PathBuf {
     std::fs::create_dir_all(folder).unwrap();
     let attachment = weir_attach::Attachment {
@@ -279,6 +280,7 @@ fn written(folder: &Path, account: &str, origin: &str, drives: &[&str]) -> PathB
             .map(|id| weir_attach::Drive {
                 id: (*id).to_string(),
                 name: None,
+                stores: vec![boom::store::STORE.to_owned()],
             })
             .collect(),
         tools: Default::default(),

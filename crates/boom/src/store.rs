@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_resident::store::{CommitError, OpenError, OpenStore, Opening};
+use weir_resident::store::{Build, CommitError, Folders, OpenError, OpenStore, Opening};
 
 pub use boom_judge::context::accepted_globs;
 // The judge's reads and writes of the store's tables, at their paths in
@@ -56,9 +56,40 @@ use crate::Failure;
 /// The store's name: a drive's boom store is `boom_<drive>`.
 pub const STORE: &str = "boom";
 
-/// The drive whose store never syncs, and the one a command uses where
-/// none is named (boom-takes-its-drive-from-drive-boom-drive-or-local).
-pub const LOCAL: &str = weir_resident::store::LOCAL;
+/// The drive that a command uses where none is named
+/// (boom-takes-its-drive-from-drive-boom-drive-or-local). It is a drive
+/// like any other: its store syncs where an account's `host.toml` names
+/// it and lists the store, as weir says of every drive
+/// (a-drive-is-the-same-with-or-without-the-cloud).
+pub const LOCAL: &str = "local";
+
+/// The opening of the store of `drive` in the folder of boom's stores
+/// `folder`, speaking `spoken`, with no backend until its caller attaches
+/// one. The folder is both weir-resident's data folder and its state
+/// folder, so each store, made new or made before and whatever its
+/// backend, lies in `stores/boom_<drive>/` of the folder that `--store`
+/// names, where boom keeps its `files.sqlite` and `reads.sock` beside it
+/// (a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder).
+/// This departs from a-history-that-only-its-host-holds-lives-in-the-data-folder,
+/// which makes a store with the cloud as its backend in the state folder,
+/// for boom's paths under `--store` would lose a copy made elsewhere. Its
+/// build is boom's revision and build, so each new build of boom fills
+/// its tables from the log at its first opening
+/// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
+pub fn opening(folder: &Path, drive: &str, spoken: weir_resident::check::Spoken) -> Opening {
+    let folders = Folders {
+        data: folder.to_path_buf(),
+        state: folder.to_path_buf(),
+    };
+    Opening::new(
+        &folders,
+        STORE,
+        drive,
+        ledger::schema(),
+        spoken,
+        Build::new(crate::version::REVISION, crate::version::BUILD),
+    )
+}
 
 /// How long a command waits for a store that another process holds.
 pub const WAIT: Duration = Duration::from_secs(30);
@@ -235,7 +266,7 @@ impl Location {
             .filter_map(|folder| {
                 let name = folder.file_name();
                 let drive = name.to_str()?.strip_prefix(&prefix)?;
-                (drive != self.drive && weir_resident::store::DriveId::new(drive).is_ok())
+                (drive != self.drive && weir_drive_id::DriveId::new(drive).is_ok())
                     .then(|| drive.to_owned())
             })
             .collect();
@@ -404,8 +435,7 @@ pub fn resolve(
         .or(boom_drive.filter(|drive| !drive.is_empty()))
         .unwrap_or(LOCAL)
         .to_owned();
-    weir_resident::store::DriveId::new(&drive)
-        .map_err(|error| Failure::refused(error.to_string()))?;
+    weir_drive_id::DriveId::new(&drive).map_err(|error| Failure::refused(error.to_string()))?;
     Ok(Location {
         folder,
         drive,
@@ -476,18 +506,11 @@ impl Alone {
             .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
         let tasks = TaskTracker::new();
         let stop = CancellationToken::new();
-        let schema = ledger::schema();
         let until = Instant::now() + location.wait.0;
         let reads = location.store().join(crate::host::READS);
         let mut ask_holder = !writes;
         loop {
-            let opening = Opening::new(
-                &location.folder,
-                STORE,
-                &location.drive,
-                schema.clone(),
-                location.speaks.0,
-            );
+            let opening = opening(&location.folder, &location.drive, location.speaks.0);
             let opened = runtime.block_on(weir_resident::store::open(
                 opening,
                 &tasks,

@@ -26,6 +26,9 @@ fn cloud(connected: bool, waiting: usize, failure: Option<(&str, i64)>) -> SyncH
         }),
         token_refusal: None,
         push_refusal: None,
+        caught_up: false,
+        heads: Default::default(),
+        last_answer: None,
     })
 }
 
@@ -112,6 +115,9 @@ fn the_log_says_a_refused_push() {
             reason: "v1.Proposed lists a file that the cloud does not hold".into(),
             since: at(1_796_879_078),
         }),
+        caught_up: false,
+        heads: Default::default(),
+        last_answer: None,
     });
     let lines = heard.sync("d-1", &refused, now);
     assert!(

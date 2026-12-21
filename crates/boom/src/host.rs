@@ -76,7 +76,7 @@ use weir_attach::{
     HostKey, KeyError, KeyName, KeyStore, StoreFile, SyncToken, FILES_PER_ASK,
 };
 use weir_bounded::Halt;
-use weir_resident::store::{OpenStore, Opening};
+use weir_resident::store::OpenStore;
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
 
 use crate::db::{Db, Row, SqlValue};
@@ -261,14 +261,15 @@ impl Accounts {
 
     /// The account's `host.toml` that names `drive`: the first of the
     /// accounts, in the order of their folders, that reads and names it
+    /// with boom's store among its stores, as weir syncs a store
     /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive);
-    /// none for a drive that no account holds, and none for a drive
-    /// whose stores weir says never sync. It reads only the `host.toml`
-    /// of each folder under the accounts folder, never the host's own.
+    /// none for a drive that no account holds. Every drive is alike, so
+    /// boom keeps no rule of its own on which drive never syncs
+    /// (a-drive-is-the-same-with-or-without-the-cloud,
+    /// a-rule-two-tools-apply-has-one-owner). It reads only the
+    /// `host.toml` of each folder under the accounts folder, never the
+    /// host's own.
     pub fn naming(&self, drive: &str) -> Option<PathBuf> {
-        if weir_resident::store::DriveId::new(drive).is_ok_and(|drive| drive.is_local()) {
-            return None;
-        }
         let mut folders: Vec<PathBuf> = std::fs::read_dir(&self.folder)
             .ok()?
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -280,7 +281,7 @@ impl Accounts {
             .map(|folder| folder.join(HOST_TOML))
             .find(|path| {
                 matches!(read_attachment(path), Ok(Some(attachment))
-                if attachment.drives.iter().any(|named| named.id == drive))
+                if attachment.syncs(STORE, drive))
             })
     }
 
@@ -394,13 +395,7 @@ impl Host {
     /// names the drive, and none for a drive that no account holds.
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
-            let mut opening = Opening::new(
-                &self.folder,
-                STORE,
-                drive,
-                crate::ledger::schema(),
-                crate::ledger::SPOKEN,
-            );
+            let mut opening = crate::store::opening(&self.folder, drive, crate::ledger::SPOKEN);
             let attached = self
                 .accounts
                 .as_ref()

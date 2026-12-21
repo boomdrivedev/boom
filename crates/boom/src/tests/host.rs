@@ -35,7 +35,7 @@ impl KeyStore for MemoryKeys {
 const REFUSING: &str = "http://127.0.0.1:9";
 
 /// An attachment of the host to the account `account`'s cloud at
-/// `origin` for `drives`.
+/// `origin` for `drives`, each of which lists boom's store.
 fn attachment(account: &str, origin: &str, drives: &[&str]) -> weir_attach::Attachment {
     weir_attach::Attachment {
         host_id: "hst-21fe31dfa154a261626bf854046fd227".into(),
@@ -46,6 +46,7 @@ fn attachment(account: &str, origin: &str, drives: &[&str]) -> weir_attach::Atta
             .map(|id| weir_attach::Drive {
                 id: (*id).to_string(),
                 name: None,
+                stores: vec![boom::store::STORE.to_owned()],
             })
             .collect(),
         tools: Default::default(),

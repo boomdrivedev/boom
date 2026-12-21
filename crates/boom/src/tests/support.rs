@@ -694,13 +694,7 @@ impl Place {
         let tasks = tokio_util::task::TaskTracker::new();
         let stop = tokio_util::sync::CancellationToken::new();
         runtime.block_on(async {
-            let opening = weir_resident::store::Opening::new(
-                &location.folder,
-                boom::store::STORE,
-                &location.drive,
-                boom::ledger::schema(),
-                UNCHECKED,
-            );
+            let opening = boom::store::opening(&location.folder, &location.drive, UNCHECKED);
             let open = weir_resident::store::open(opening, &tasks, stop.child_token())
                 .await
                 .unwrap();
@@ -728,13 +722,7 @@ impl Place {
             .unwrap();
         let tasks = tokio_util::task::TaskTracker::new();
         let stop = tokio_util::sync::CancellationToken::new();
-        let opening = weir_resident::store::Opening::new(
-            &location.folder,
-            boom::store::STORE,
-            &location.drive,
-            boom::ledger::schema(),
-            location.speaks.0,
-        );
+        let opening = boom::store::opening(&location.folder, &location.drive, location.speaks.0);
         let open = runtime
             .block_on(weir_resident::store::open(
                 opening,
