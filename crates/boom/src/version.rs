@@ -7,11 +7,16 @@
 //! A running boom reads its version from the package that installed it,
 //! the file `boom.version` beside its executable, and has none where the
 //! package names none
-//! (`a-tool-reads-its-version-from-the-package-that-installed-it`).
+//! (`a-tool-reads-its-version-from-the-package-that-installed-it`). The
+//! version is weir-resident's: a SemVer version with no build metadata, a
+//! prerelease among them, ordered by SemVer precedence, and no version
+//! older than every version, so boom keeps no reading and no order of its
+//! own (`one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership`).
 
-use std::fmt;
 use std::path::Path;
 use std::sync::OnceLock;
+
+pub use weir_resident::version::Version;
 
 /// The revision this binary was built from: the one the build was given,
 /// else the commit at HEAD of its checkout, else `unknown`.
@@ -33,45 +38,10 @@ pub const LINE: &str = concat!(
 /// package that installed it.
 pub const FILE: &str = "boom.version";
 
-/// A version of boom: three release numbers, ordered major first. `None`
-/// in an `Option<Version>` is no version, older than every version.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Version {
-    pub major: u64,
-    pub minor: u64,
-    pub patch: u64,
-}
-
-impl Version {
-    /// The version that `text` names: three release numbers and nothing
-    /// else, as `boom.version` and a `hello` give them.
-    pub fn parse(text: &str) -> Option<Version> {
-        let mut parts = text.split('.');
-        let mut number = || -> Option<u64> {
-            let part = parts.next()?;
-            (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| part.parse().ok())
-                .flatten()
-        };
-        let version = Version {
-            major: number()?,
-            minor: number()?,
-            patch: number()?,
-        };
-        parts.next().is_none().then_some(version)
-    }
-}
-
-impl fmt::Display for Version {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
-    }
-}
-
 /// The version that `boom.version` in the folder of `executable`, found
-/// through every link, names: one line of three release numbers, a
-/// newline after it allowed. None where the file is absent or holds
-/// anything else.
+/// through every link, names: one line of a SemVer version with no build
+/// metadata, a newline after it allowed, as weir-resident reads it. None
+/// where the file is absent or holds anything else.
 pub fn beside(executable: &Path) -> Option<Version> {
     let real = std::fs::canonicalize(executable).ok()?;
     let text = std::fs::read_to_string(real.parent()?.join(FILE)).ok()?;
@@ -81,7 +51,8 @@ pub fn beside(executable: &Path) -> Option<Version> {
 /// This process's own version, read once beside its executable.
 pub fn own() -> Option<Version> {
     static OWN: OnceLock<Option<Version>> = OnceLock::new();
-    *OWN.get_or_init(|| std::env::current_exe().ok().and_then(|exe| beside(&exe)))
+    OWN.get_or_init(|| std::env::current_exe().ok().and_then(|exe| beside(&exe)))
+        .clone()
 }
 
 /// This process's own version as text, the empty string where it has
@@ -157,31 +128,37 @@ mod tests {
         (dir, executable)
     }
 
-    fn v(major: u64, minor: u64, patch: u64) -> Version {
-        Version {
-            major,
-            minor,
-            patch,
-        }
+    /// The version that `text` writes.
+    fn v(text: &str) -> Version {
+        Version::parse(text).unwrap()
     }
 
+    /// A Version beside the binary, and a prerelease beside it: one line,
+    /// a newline after it allowed, which reads back as it was written.
     #[test]
     fn a_version_beside_the_executable() {
         let (_dir, executable) = package(Some("9.8.7\n"));
-        assert_eq!(beside(&executable), Some(v(9, 8, 7)));
+        assert_eq!(beside(&executable), Some(Version::new(9, 8, 7)));
         let (_dir, executable) = package(Some("9.8.7"));
-        assert_eq!(beside(&executable), Some(v(9, 8, 7)));
-        assert_eq!(v(9, 8, 7).to_string(), "9.8.7");
+        assert_eq!(beside(&executable), Some(Version::new(9, 8, 7)));
+        assert_eq!(Version::new(9, 8, 7).to_string(), "9.8.7");
+        let (_dir, executable) = package(Some("0.45.3-pre.2\n"));
+        let read = beside(&executable).unwrap();
+        assert_eq!(read, v("0.45.3-pre.2"));
+        assert_eq!(read.to_string(), "0.45.3-pre.2");
     }
 
+    /// No version: the file is absent, or holds what is no SemVer version
+    /// with no build metadata on one line.
     #[test]
     fn no_version() {
         for text in [
             Some("9.8"),
-            Some("9.8.7-pre.1"),
+            Some("v9.8.7"),
+            Some("9.8.7+build.1"),
+            Some("09.8.7"),
             Some("9.8.7\n\n"),
             Some(" 9.8.7"),
-            Some("v9.8.7"),
             Some("9.8.7.6"),
             Some(""),
             None,
@@ -198,18 +175,76 @@ mod tests {
         let elsewhere = tempfile::tempdir().unwrap();
         let link = elsewhere.path().join("boom");
         std::os::unix::fs::symlink(&executable, &link).unwrap();
-        assert_eq!(beside(&link), Some(v(9, 8, 7)));
+        assert_eq!(beside(&link), Some(Version::new(9, 8, 7)));
     }
 
+    /// The order: release numbers major first, and no version older than
+    /// every version and of one age with no version.
     #[test]
     fn the_order() {
-        let older = Some(v(0, 43, 0));
-        let newer = Some(v(0, 44, 0));
+        let older = Some(v("0.43.0"));
+        let newer = Some(v("0.44.0"));
         assert!(older < newer);
-        assert_eq!(older, Some(v(0, 43, 0)));
-        assert!(None < Some(v(0, 1, 0)));
+        assert_eq!(older, Some(v("0.43.0")));
+        assert!(None < Some(v("0.1.0")));
         assert_eq!(None::<Version>, None);
-        assert!(Some(v(1, 0, 0)) > Some(v(0, 99, 99)));
-        assert!(Some(v(0, 10, 0)) > Some(v(0, 9, 0)));
+        assert!(Some(v("1.0.0")) > Some(v("0.99.99")));
+        assert!(Some(v("0.10.0")) > Some(v("0.9.0")));
+    }
+
+    /// A prerelease lies below its release and above the release before
+    /// it, and its numbers order as numbers: a bolt's prerelease lies
+    /// between main's last release and the coming one
+    /// (a-bolts-version-is-the-coming-version-the-bolts-name-and-a-count).
+    #[test]
+    fn a_prerelease() {
+        let pre = v("0.45.3-pre.2");
+        assert!(pre > v("0.45.2"));
+        assert!(pre < v("0.45.3"));
+        assert!(pre < v("0.45.3-pre.10"));
+        let bolt = v("0.31.0-bolt.flume-reads-its-store.2");
+        assert!(bolt > v("0.30.2"));
+        assert!(bolt < v("0.31.0"));
+    }
+
+    /// The table of cases that the flake's withVersion is held to,
+    /// `nix/tests/versions.toml`: each case's text and whether it is a
+    /// version.
+    #[derive(serde::Deserialize)]
+    struct Cases {
+        cases: Vec<Case>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Case {
+        text: String,
+        version: bool,
+    }
+
+    /// boom reads as a version exactly the texts that the flake's table
+    /// marks a version, in `boom.version` beside its executable, so the
+    /// flake's withVersion takes what a running boom reads
+    /// (a-tool-reads-its-version-from-the-package-that-installed-it).
+    #[test]
+    fn the_flakes_cases_are_what_boom_reads() {
+        let table = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/versions.toml");
+        let cases: Cases = toml::from_str(&std::fs::read_to_string(&table).unwrap()).unwrap();
+        assert!(cases.cases.iter().any(|case| case.version));
+        assert!(cases.cases.iter().any(|case| !case.version));
+        for case in &cases.cases {
+            assert_eq!(
+                Version::parse(&case.text).is_some(),
+                case.version,
+                "{:?}",
+                case.text
+            );
+            let (_dir, executable) = package(Some(&format!("{}\n", case.text)));
+            assert_eq!(
+                beside(&executable).is_some(),
+                case.version,
+                "{:?}",
+                case.text
+            );
+        }
     }
 }

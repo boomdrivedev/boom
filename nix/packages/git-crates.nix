@@ -39,27 +39,35 @@
     hash = "sha256-xty8D/x79vKqFaaip14B9lIQFM25SILwKBTH+XaM90k=";
   };
   "weir-attach-0.0.0" = {
-    rev = "966eb7f14525c12def9af3320b90912ef1aa7659";
-    hash = "sha256-F1ZrSTdqE1qOcelLJd2Lcx1a6CrRqNC6fWZ9phtoeAc=";
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
   };
   "weir-bounded-0.0.0" = {
-    rev = "966eb7f14525c12def9af3320b90912ef1aa7659";
-    hash = "sha256-F1ZrSTdqE1qOcelLJd2Lcx1a6CrRqNC6fWZ9phtoeAc=";
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
+  };
+  "weir-branch-0.0.0" = {
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
+  };
+  "weir-drive-id-0.0.0" = {
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
   };
   "weir-instance-0.0.0" = {
-    rev = "966eb7f14525c12def9af3320b90912ef1aa7659";
-    hash = "sha256-F1ZrSTdqE1qOcelLJd2Lcx1a6CrRqNC6fWZ9phtoeAc=";
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
   };
   "weir-resident-0.0.0" = {
-    rev = "966eb7f14525c12def9af3320b90912ef1aa7659";
-    hash = "sha256-F1ZrSTdqE1qOcelLJd2Lcx1a6CrRqNC6fWZ9phtoeAc=";
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
   };
   "weir-schema-0.0.0" = {
-    rev = "966eb7f14525c12def9af3320b90912ef1aa7659";
-    hash = "sha256-F1ZrSTdqE1qOcelLJd2Lcx1a6CrRqNC6fWZ9phtoeAc=";
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
   };
   "weir-sign-0.0.0" = {
-    rev = "966eb7f14525c12def9af3320b90912ef1aa7659";
-    hash = "sha256-F1ZrSTdqE1qOcelLJd2Lcx1a6CrRqNC6fWZ9phtoeAc=";
+    rev = "d9d6029e01f858e326396da167ea8517b31f0780";
+    hash = "sha256-lD6OcRLrqcoSSeFq+cg3h/TFBjoGx/T6wSWpLh1uGmA=";
   };
 }

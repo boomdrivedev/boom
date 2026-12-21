@@ -52,6 +52,41 @@ let
   # Each system the flake gives, with its packages.
   given = lib.filter (system: outputs.packages ? ${system}) systems;
   package = system: name: outputs.packages.${system}.${name} or { };
+
+  # What fails of system's boom at `version` through withVersion: its
+  # pname, its version, its revision, its copy of the package's files,
+  # `version` written to bin/boom.version, nothing compiled; and a refusal
+  # of each text of `refused`, which is no version.
+  written =
+    system: version: refused:
+    let
+      boom = package system "boom";
+      name = "packages.${system}.boom.withVersion";
+      versioned = boom.withVersion version;
+      # Its build and the package's path as words, read with no store path
+      # they refer to.
+      inherit (builtins) unsafeDiscardStringContext;
+      build = unsafeDiscardStringContext (versioned.buildCommand or "");
+      copied = unsafeDiscardStringContext boom.outPath;
+    in
+    t.expect (versioned.pname == "boom") "${name}'s pname is ${versioned.pname}, not boom"
+    ++ t.expect (
+      versioned.version == version
+    ) "${name} \"${version}\" gives the version ${versioned.version}"
+    ++ t.expect (
+      (versioned.revision or "none") == boom.revision
+    ) "${name} carries the revision ${versioned.revision or "none"}, not its boom's ${boom.revision}"
+    ++ t.expect (lib.hasInfix "cp -R ${copied}/. \"$out\"" build) "${name} copies no file of the package: ${build}"
+    ++ t.expect (lib.hasInfix "printf '%s\\n' ${version} > \"$out/bin/boom.version\"" build) "${name} writes no bin/boom.version of ${version}: ${build}"
+    ++ t.expect (
+      !(versioned.drvAttrs ? cargoDeps) && !(lib.hasInfix "cargo" build)
+    ) "${name} builds boom again: ${build}"
+    ++ lib.concatMap (
+      text:
+      t.expect (
+        !(builtins.tryEval (boom.withVersion text).drvPath).success
+      ) "${name} \"${text}\" evaluates"
+    ) refused;
 in
 {
   "The packages name no version" = lib.concatMap (
@@ -99,37 +134,47 @@ in
     ) (lib.filter (system: at.packages ? ${system}) systems)
   ) revisions;
 
-  # withVersion gives boom at a version's tag, as flume's and sluice's give
-  # theirs: the package's files copied, bin/boom.version beside the binary,
-  # the package's revision, nothing compiled again, and a refusal of what
-  # is not three release numbers
+  # withVersion gives boom at a version's tag, or at a bolt's prerelease:
+  # the package's files copied, bin/boom.version beside the binary, the
+  # package's revision, nothing compiled again, and a refusal of each text
+  # that a running boom reads as no version
   # (a-tool-reads-its-version-from-the-package-that-installed-it).
   "withVersion writes the version beside the binary" = lib.concatMap (
     system:
+    written system "98.76.54" [
+      "0.88"
+      "v0.45.3"
+      "0.45.3+build.1"
+    ]
+  ) given;
+
+  "withVersion writes a prerelease beside the binary" = lib.concatMap (
+    system: written system "0.45.3-pre.2" [ "0.45.3-pre.2+build.1" ]
+  ) given;
+
+  # Each case of nix/tests/versions.toml, which boom's own test holds
+  # weir-resident's reading of boom.version to: withVersion takes each text
+  # that the table marks a version and refuses each other, so it takes
+  # exactly what a running boom reads.
+  "withVersion takes what boom reads" = lib.concatMap (
+    system:
     let
       boom = package system "boom";
-      name = "packages.${system}.boom.withVersion";
-      versioned = boom.withVersion "98.76.54";
-      # Its build and the package's path as words, read with no store path
-      # they refer to.
-      inherit (builtins) unsafeDiscardStringContext;
-      build = unsafeDiscardStringContext (versioned.buildCommand or "");
-      copied = unsafeDiscardStringContext boom.outPath;
-      refused = builtins.tryEval (boom.withVersion "0.88").drvPath;
+      inherit ((builtins.fromTOML (builtins.readFile ./versions.toml))) cases;
     in
-    t.expect (versioned.pname == "boom") "${name}'s pname is ${versioned.pname}, not boom"
-    ++ t.expect (
-      versioned.version == "98.76.54"
-    ) "${name} \"98.76.54\" gives the version ${versioned.version}"
-    ++ t.expect (
-      (versioned.revision or "none") == boom.revision
-    ) "${name} carries the revision ${versioned.revision or "none"}, not its boom's ${boom.revision}"
-    ++ t.expect (lib.hasInfix "cp -R ${copied}/. \"$out\"" build) "${name} copies no file of the package: ${build}"
-    ++ t.expect (lib.hasInfix "printf '%s\\n' 98.76.54 > \"$out/bin/boom.version\"" build) "${name} writes no bin/boom.version of 98.76.54: ${build}"
-    ++ t.expect (
-      !(versioned.drvAttrs ? cargoDeps) && !(lib.hasInfix "cargo" build)
-    ) "${name} builds boom again: ${build}"
-    ++ t.expect (!refused.success) "${name} \"0.88\" evaluates"
+    t.expect (cases != [ ]) "nix/tests/versions.toml holds no case"
+    ++ lib.concatMap (
+      case:
+      let
+        taken = (builtins.tryEval (builtins.seq (boom.withVersion case.text) true)).success;
+      in
+      t.expect (taken == case.version) (
+        if case.version then
+          "packages.${system}.boom.withVersion refuses \"${case.text}\", which boom reads as a version"
+        else
+          "packages.${system}.boom.withVersion takes \"${case.text}\", which boom reads as no version"
+      )
+    ) cases
   ) given;
 
   "The plugin is at boom's revision" = lib.concatMap (

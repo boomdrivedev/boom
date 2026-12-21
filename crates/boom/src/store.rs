@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_resident::store::{CommitError, OpenError, OpenStore, Opening};
+use weir_resident::store::{Build, CommitError, Folders, OpenError, OpenStore, Opening};
 
 pub use boom_judge::context::accepted_globs;
 // The judge's reads and writes of the store's tables, at their paths in
@@ -56,9 +56,40 @@ use crate::Failure;
 /// The store's name: a drive's boom store is `boom_<drive>`.
 pub const STORE: &str = "boom";
 
-/// The drive whose store never syncs, and the one a command uses where
-/// none is named (boom-takes-its-drive-from-drive-boom-drive-or-local).
-pub const LOCAL: &str = weir_resident::store::LOCAL;
+/// The drive that a command uses where none is named
+/// (boom-takes-its-drive-from-drive-boom-drive-or-local). It is a drive
+/// like any other: its store syncs where an account's `host.toml` names
+/// it and lists the store, as weir says of every drive
+/// (a-drive-is-the-same-with-or-without-the-cloud).
+pub const LOCAL: &str = "local";
+
+/// The opening of the store of `drive` in the folder of boom's stores
+/// `folder`, speaking `spoken`, with no backend until its caller attaches
+/// one. The folder is both weir-resident's data folder and its state
+/// folder, so each store, made new or made before and whatever its
+/// backend, lies in `stores/boom_<drive>/` of the folder that `--store`
+/// names, where boom keeps its `files.sqlite` and `reads.sock` beside it
+/// (a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder).
+/// This departs from a-history-that-only-its-host-holds-lives-in-the-data-folder,
+/// which makes a store with the cloud as its backend in the state folder,
+/// for boom's paths under `--store` would lose a copy made elsewhere. Its
+/// build is boom's revision and build, so each new build of boom fills
+/// its tables from the log at its first opening
+/// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
+pub fn opening(folder: &Path, drive: &str, spoken: weir_resident::check::Spoken) -> Opening {
+    let folders = Folders {
+        data: folder.to_path_buf(),
+        state: folder.to_path_buf(),
+    };
+    Opening::new(
+        &folders,
+        STORE,
+        drive,
+        ledger::schema(),
+        spoken,
+        Build::new(crate::version::REVISION, crate::version::BUILD),
+    )
+}
 
 /// How long a command waits for a store that another process holds.
 pub const WAIT: Duration = Duration::from_secs(30);
@@ -235,7 +266,7 @@ impl Location {
             .filter_map(|folder| {
                 let name = folder.file_name();
                 let drive = name.to_str()?.strip_prefix(&prefix)?;
-                (drive != self.drive && weir_resident::store::DriveId::new(drive).is_ok())
+                (drive != self.drive && weir_drive_id::DriveId::new(drive).is_ok())
                     .then(|| drive.to_owned())
             })
             .collect();
@@ -404,8 +435,7 @@ pub fn resolve(
         .or(boom_drive.filter(|drive| !drive.is_empty()))
         .unwrap_or(LOCAL)
         .to_owned();
-    weir_resident::store::DriveId::new(&drive)
-        .map_err(|error| Failure::refused(error.to_string()))?;
+    weir_drive_id::DriveId::new(&drive).map_err(|error| Failure::refused(error.to_string()))?;
     Ok(Location {
         folder,
         drive,
@@ -476,18 +506,11 @@ impl Alone {
             .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
         let tasks = TaskTracker::new();
         let stop = CancellationToken::new();
-        let schema = ledger::schema();
         let until = Instant::now() + location.wait.0;
         let reads = location.store().join(crate::host::READS);
         let mut ask_holder = !writes;
         loop {
-            let opening = Opening::new(
-                &location.folder,
-                STORE,
-                &location.drive,
-                schema.clone(),
-                location.speaks.0,
-            );
+            let opening = opening(&location.folder, &location.drive, location.speaks.0);
             let opened = runtime.block_on(weir_resident::store::open(
                 opening,
                 &tasks,
@@ -518,9 +541,7 @@ impl Alone {
                             crate::host::Greeted::Answers(client) => {
                                 return Ok(Way::Holder(client))
                             }
-                            crate::host::Greeted::Older(_) | crate::host::Greeted::Another(_) => {
-                                ask_holder = false
-                            }
+                            crate::host::Greeted::Another(..) => ask_holder = false,
                             crate::host::Greeted::Silent => {}
                         }
                     }
@@ -735,7 +756,7 @@ async fn holders_answer(
         }
         crate::host::read_tables(leader, &sql, &binds)
     };
-    crate::host::hello_or_read(&ask, read)
+    crate::host::hello_or_read(&ask, &crate::host::Identity::own(), read)
         .await
         .unwrap_or_else(|| {
             crate::host::failed(Failure::refused(
@@ -750,6 +771,44 @@ thread_local! {
     /// holds, as one process leads a store.
     static HELD: std::cell::RefCell<std::collections::HashMap<PathBuf, std::rc::Weak<Alone>>> =
         std::cell::RefCell::default();
+}
+
+thread_local! {
+    /// What a command of this thread says on its standard error, while
+    /// [`saying`] keeps it for the command's answer: none where the thread
+    /// keeps nothing, and its words are written at once.
+    static SAID: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Keeps what the commands of this thread say on their standard error,
+/// for [`said`] to give, as `boom`'s command line does for each command.
+pub fn saying() {
+    SAID.with(|said| *said.borrow_mut() = Some(String::new()));
+}
+
+/// What the commands of this thread said on their standard error since
+/// [`saying`], each line ended, and keeps nothing more.
+pub fn said() -> String {
+    SAID.with(|said| said.borrow_mut().take())
+        .unwrap_or_default()
+}
+
+/// Says `words` on the command's standard error, as one line: kept for
+/// its answer where this thread keeps them ([`saying`]), and else written
+/// at once.
+fn say(words: &str) {
+    let kept = SAID.with(|said| {
+        said.borrow_mut()
+            .as_mut()
+            .map(|said| {
+                said.push_str(words);
+                said.push('\n');
+            })
+            .is_some()
+    });
+    if !kept {
+        eprintln!("{words}");
+    }
 }
 
 /// How a command reaches its store: alone, through `boom host`, or
@@ -812,7 +871,13 @@ fn kept(location: &Location) -> Option<Access> {
 /// the one that `boom host` leads where it answers, else the store
 /// opened alone, or for a read, read through the command that holds it
 /// alone. For a write to a drive that an account's `host.toml` names,
-/// where no `boom host` answers, it starts one. Nothing else starts
+/// where no `boom host` answers, it starts one, unless weir-resident's
+/// reach says that this boom starts none, as one older than the newest
+/// version that has run as `boom host` in the folder, or of no version
+/// where that version is recorded: it then says why on the command's
+/// standard error and opens the store alone, so its events wait on the
+/// machine for the next `boom host` to send
+/// (an-older-client-never-ends-a-newer-resident). Nothing else starts
 /// `boom host`.
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(kept) = kept(location) {
@@ -823,6 +888,12 @@ fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
         return Ok(hosted(client, location));
     }
     if writes && location.attached() {
+        if let weir_resident::version::Reach::StartNone(refused) =
+            weir_resident::version::reach(&location.folder, &location.identity.word(), None)
+        {
+            say(&format!("boom starts no boom host: {refused}"));
+            return alone(location, writes);
+        }
         (location.start.0)(&location.folder, location.accounts.as_deref())?;
         let client = crate::host::Client::connect(&host, &location.identity).ok_or_else(|| {
             Failure::not_run(format!(
@@ -1033,9 +1104,13 @@ impl Store {
     }
 
     /// The store held alone: where `boom host` leads it, the host is asked
-    /// to end first, for a command that reads the log's events or builds
-    /// the tables again. Where the command read through the command that
-    /// holds the store alone, it waits for the store as a write waits.
+    /// to end first, with the command's version, for a command that reads
+    /// the log's events or builds the tables again; not run, with its
+    /// words, where `boom host` refuses, as it refuses a command older than
+    /// the newest version that has run as it, or of no version
+    /// (an-older-client-never-ends-a-newer-resident). Where the command
+    /// read through the command that holds the store alone, it waits for
+    /// the store as a write waits.
     fn alone(&mut self) -> Result<std::rc::Rc<Alone>, Failure> {
         if let Access::Holder(_) | Access::LetGo = &self.access {
             self.access = match kept(&self.location) {
@@ -1044,7 +1119,11 @@ impl Store {
             };
         }
         if let Access::Host(hosted) = &self.access {
-            hosted.end(&self.location.folder);
+            hosted
+                .end(&self.location.folder, &self.location.identity)
+                .map_err(|failure| match failure {
+                    Failure::Refused(why) | Failure::NotRun(why) => Failure::not_run(why),
+                })?;
             self.access = alone(&self.location, true)?;
             if let Access::Host(_) = self.access {
                 return Err(Failure::not_run(format!(

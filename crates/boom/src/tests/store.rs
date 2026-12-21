@@ -171,6 +171,102 @@ fn two_drives_that_no_account_holds() {
     assert_eq!(d2.bytes(&of_mockup).unwrap(), None);
 }
 
+/// A store of a drive of the cloud: boom host opens it in
+/// `stores/boom_d-1/` of the folder that `--store` names, as a store with
+/// no backend lies, and its backend is the cloud's `/sync`
+/// (a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder).
+#[test]
+fn a_store_of_a_drive_of_the_cloud_lies_in_the_folder() {
+    use weir_resident::kit::{self, Setup};
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.data().join("boom");
+        let accounts_folder = kit.data().join("accounts");
+        super::host::attach(&accounts_folder, "acc-1", super::host::REFUSING, &["d-1"]);
+        assert!(!folder.join("stores").exists());
+        let tasks = kit.tasks();
+        let mut host = boom::host::Host::new(
+            &folder,
+            Some(super::host::accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        let open = host.store("d-1").await.unwrap();
+        assert_eq!(open.folder(), folder.join("stores/boom_d-1"));
+        let weir_resident::sync::Backend::Cloud { origin, .. } = open.backend().clone() else {
+            panic!("the store of d-1 has the cloud as its backend: {open:?}");
+        };
+        assert_eq!(
+            weir_resident::sync::url_of(&origin).unwrap().path(),
+            "/sync"
+        );
+        let stores: Vec<_> = std::fs::read_dir(folder.join("stores"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(stores, ["boom_d-1"]);
+        host.shut().await;
+    });
+}
+
+/// A store that an earlier boom made, of 3 entries, the last committed by
+/// a build of another revision, opens where it lies: `boom log` gives its
+/// 3 entries, and the folder holds no other store of its drive.
+#[test]
+fn a_store_that_an_earlier_boom_made_opens_where_it_lies() {
+    let place = Place::new();
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    let proposed = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--repository",
+        "shop",
+        "--provenance",
+        "run-1",
+        "--drive",
+        "d-1",
+    ]);
+    assert_eq!(proposed.code, 0, "{proposed:?}");
+    // The third entry, committed by an earlier build.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let tasks = tokio_util::task::TaskTracker::new();
+    let stop = tokio_util::sync::CancellationToken::new();
+    runtime.block_on(async {
+        let mut opening = boom::store::opening(&place.store, "d-1", boom::ledger::SPOKEN);
+        opening.build = weir_resident::store::Build::new(
+            "0123456789abcdef0123456789abcdef01234567",
+            "rustc 1.0.0 (0000000 2015-05-15) for an earlier boom",
+        );
+        let open = weir_resident::store::open(opening, &tasks, stop.child_token())
+            .await
+            .unwrap();
+        assert_eq!(open.folder(), place.store.join("stores/boom_d-1"));
+        open.commit(vec![proposal_event("prices-are-rounded").input().unwrap()])
+            .await
+            .unwrap();
+        open.shut().await.unwrap();
+    });
+    stop.cancel();
+    tasks.close();
+    runtime.block_on(tasks.wait());
+
+    let log = place.run(&["log", "--drive", "d-1", "--json"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let log: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
+    assert_eq!(log["entries"].as_array().unwrap().len(), 3, "{log}");
+    let stores: Vec<_> = std::fs::read_dir(place.store.join("stores"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(stores, ["boom_d-1"]);
+}
+
 /// `boom show --artifact` writes a kept file of a drive that no account
 /// holds from that drive's own `files.sqlite`, and another drive has no
 /// artifact of its fingerprint.

@@ -336,7 +336,11 @@ async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String)
         }),
         ..InMemoryAdapter::default()
     };
-    let mut options = StoreOptions::new(boom::ledger::schema(), adapter.build(), "boom_examples");
+    let mut options = StoreOptions::new(
+        boom::ledger::schema().build(),
+        adapter.build(),
+        "boom_examples",
+    );
     options.shutdown_deferred = Some(make_shutdown_deferred());
     let store = create_store(options).await.unwrap();
     let object: Vec<_> = events

@@ -110,6 +110,7 @@ impl Signer for Apart<'_> {
             weir_bounded::GRACE,
             LARGEST_ANSWER,
             self.touch.halt(),
+            &weir_bounded::Count::default(),
             |_| {},
         )
         .map_err(|error| not_signed(format!("could not be run as boom sign: {error}")))?;

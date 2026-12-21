@@ -604,7 +604,9 @@ mod apart {
 
         assert_eq!(cloud.gets().len(), 1, "the fetch still waits");
         assert!(!kept_at(&place.store, "d-1", &image));
-        client.end(&place.store);
+        client
+            .end(&place.store, &crate::tests::support::ender())
+            .unwrap();
         serving.join().unwrap().unwrap();
     }
 
