@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-keeps-the-residents-version-rule",
+  "log": "sluice/log@1",
+  "base": "659de3fae27762767f27548e25c3f61c352354ad",
+  "verified": true,
+  "covered_by": {
+    "at": "659de3fae27762767f27548e25c3f61c352354ad",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 23
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "659de3fae27762767f27548e25c3f61c352354ad",
+  "made_from": "main",
+  "kept": "2026-12-21T16:38:40Z"
+}

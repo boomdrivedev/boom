@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 91,
+  "branch": "bolt/boom-keeps-the-residents-version-rule",
+  "head": "16f2bb4093fb06f8d987e024b6855ae6747f07f4",
+  "from": {
+    "agent": "change/boom-keeps-the-residents-version-rule-and-end-log-through-weir-resident",
+    "worktree": "change/boom-keeps-the-residents-version-rule-and-end-log-through-weir-resident",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-keeps-the-residents-version-rule-and-end-log-through-weir-resident",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-21T16:36:15Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "13905957ad951f788d70f171021eb6aba517b614",
+    "on": "28a9b0a13c29da5d84dda31283551fd89c822d8d",
+    "submissions": [
+      91
+    ]
+  },
+  "result": "passed",
+  "landed_as": "659de3fae27762767f27548e25c3f61c352354ad",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 133000,
+  "span": "00-2eee82454d07d76427688e23efd68dcf-2e215d80e951ad70-01"
+}
