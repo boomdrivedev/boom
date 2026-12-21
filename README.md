@@ -835,8 +835,11 @@ services.boom.enable = true;
 The package names no version: its binary names the flake's revision. To
 install it at the version of the tag you took, give the module the
 package's `withVersion` with that version, which gives the same binary
-with `boom.version` beside it and builds nothing again. A running boom
-reads that file, so a command of a newer version ends an older
+with `boom.version` beside it and builds nothing again. `withVersion`
+takes a SemVer version with no build metadata, as a running boom reads
+`boom.version`: a release, such as `0.45.3`, or a bolt's prerelease,
+such as `0.45.3-pre.2`. It refuses any other text, naming it. A running
+boom reads that file, so a command of a newer version ends an older
 `boom host`, and a command of an older version uses a newer one as it
 is:
 
