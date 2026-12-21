@@ -68,22 +68,15 @@ fn boom_host_started_as_its_own_process() {
     let _slot = super::slot();
     let place = Place::new();
     std::fs::create_dir_all(&place.store).unwrap();
-    boom::host::start_process_of(
-        std::path::Path::new(env!("CARGO_BIN_EXE_boom")),
-        &place.store,
-    )
-    .unwrap();
-    let mut client = boom::host::Client::connect(
-        &boom::host::socket(&place.store),
-        &boom::host::Identity::own(),
-    )
-    .expect("boom host answers");
-    client.end(&place.store);
-    assert!(boom::host::Client::connect(
-        &boom::host::socket(&place.store),
-        &boom::host::Identity::own()
-    )
-    .is_none());
+    // A package of a version, so a command of that version's ask to end
+    // passes (an-older-client-never-ends-a-newer-resident).
+    let program = packaged(&place, "0.45.0");
+    boom::host::start_process_of(&program, &place.store).unwrap();
+    let ours = command_of("0.45.0");
+    let mut client = boom::host::Client::connect(&boom::host::socket(&place.store), &ours)
+        .expect("boom host answers");
+    client.end(&place.store, &ours).unwrap();
+    assert!(boom::host::Client::connect(&boom::host::socket(&place.store), &ours).is_none());
     // The process ends and lets its folder go.
     let since = std::time::Instant::now();
     while boom::host::lock(&place.store).is_err() {
@@ -97,31 +90,28 @@ fn boom_host_started_as_its_own_process() {
     let log = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
     let lines: Vec<&str> = log.lines().collect();
     assert_eq!(lines.len(), 2, "{log}");
-    // The built binary has no boom.version beside it, so no version.
     assert!(
         lines[0].ends_with(&format!(
-            " boom host: boom host of no version, revision {}, leads the stores of {}",
+            " boom host: boom host 0.45.0, revision {}, leads the stores of {}",
             boom::version::REVISION,
             place.store.display()
         )),
         "{log}"
     );
+    // Its last line names why it ends, in weir-resident's words
+    // (a-resident-writes-why-it-ends).
     assert!(
-        lines[1].ends_with(" boom host: boom host ends: a command asked it to end"),
+        lines[1].ends_with(&format!(
+            " boom host: ends: asked to end by 0.45.0, pid {}",
+            std::process::id()
+        )),
         "{log}"
     );
     // A second boom host keeps the first one's log as host.log.1.
-    boom::host::start_process_of(
-        std::path::Path::new(env!("CARGO_BIN_EXE_boom")),
-        &place.store,
-    )
-    .unwrap();
-    let mut client = boom::host::Client::connect(
-        &boom::host::socket(&place.store),
-        &boom::host::Identity::own(),
-    )
-    .expect("boom host answers");
-    client.end(&place.store);
+    boom::host::start_process_of(&program, &place.store).unwrap();
+    let mut client = boom::host::Client::connect(&boom::host::socket(&place.store), &ours)
+        .expect("boom host answers");
+    client.end(&place.store, &ours).unwrap();
     assert_eq!(
         std::fs::read_to_string(place.store.join(boom::host_log::PREVIOUS_LOG)).unwrap(),
         log
@@ -209,9 +199,9 @@ impl Drop for HostProcess {
 }
 
 /// Two packages of boom, as the flake's `withVersion` gives them: a
-/// command of the newer asks the older's `boom host` to end, which ends at
-/// that ask and no kill, and reads the store alone; a command of the older
-/// reads through the newer's `boom host`, which runs on
+/// command of the newer has the older's `boom host` take over, which ends
+/// at that ask and no kill, and reads the store alone; a command of the
+/// older reads through the newer's `boom host`, which runs on
 /// (an-older-client-never-ends-a-newer-resident;
 /// a-tool-reads-its-version-from-the-package-that-installed-it).
 #[test]
@@ -239,7 +229,7 @@ fn a_newer_packages_command_ends_an_older_packages_boom_host() {
         lines
             .last()
             .unwrap()
-            .ends_with(" boom host: boom host ends: a command asked it to end"),
+            .ends_with(" boom host: ends: 0.45.0 takes over"),
         "{said}"
     );
     drop(host);
@@ -258,5 +248,109 @@ fn a_newer_packages_command_ends_an_older_packages_boom_host() {
     );
     assert_eq!(HostProcess::version(&place), "0.45.0");
     let said = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
-    assert!(!said.contains("boom host ends"), "{said}");
+    assert!(!said.contains(" boom host: ends: "), "{said}");
+}
+
+/// A command of the package of `version`, as its `hello` and its asks
+/// name it.
+fn command_of(version: &str) -> boom::host::Identity {
+    boom::host::Identity {
+        version: boom::version::Version::parse(version),
+        ..boom::host::Identity::own()
+    }
+}
+
+/// Asks the `boom host` of the place's folder to end, as a command of
+/// `version`, and returns once it has let its socket go.
+fn ended_by(place: &Place, version: &str) {
+    let identity = command_of(version);
+    let mut client = match boom::host::Client::greet(&boom::host::socket(&place.store), &identity) {
+        boom::host::Greeted::Answers(client) | boom::host::Greeted::Another(client, _) => client,
+        boom::host::Greeted::Silent => panic!("no boom host answers"),
+    };
+    client.end(&place.store, &identity).unwrap();
+}
+
+/// A `boom host` of a package of 0.45.0 has run and ended, and one of a
+/// package of 0.44.0 starts for the same folder: it exits 3, naming 0.45.0
+/// (an-older-client-never-ends-a-newer-resident).
+#[test]
+fn an_older_packages_boom_host_after_a_newer_one() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let older = packaged(&place, "0.44.0");
+    let newer = packaged(&place, "0.45.0");
+    let mut host = HostProcess::of(&place, &newer);
+    ended_by(&place, "0.45.0");
+    assert!(host.ended(), "the newer boom host runs on");
+    drop(host);
+
+    let started = in_place(&place, &older)
+        .args(["host", "--store"])
+        .arg(&place.store)
+        .output()
+        .unwrap();
+    assert_eq!(started.status.code(), Some(3), "{started:?}");
+    let said = String::from_utf8_lossy(&started.stderr);
+    assert!(said.contains("0.44.0 is older than 0.45.0"), "{said}");
+    assert!(said.contains("resident/newest"), "{said}");
+    assert!(!boom::host::socket(&place.store).exists());
+}
+
+/// `boom host` is sent `SIGTERM`: it exits 0, and the last line of its log
+/// is `ends: signal SIGTERM` (a-resident-writes-why-it-ends).
+#[test]
+fn boom_host_writes_why_it_ends_at_a_signal() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let mut host = HostProcess::of(&place, &program);
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &host.0.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    assert!(host.ended(), "boom host runs on past SIGTERM");
+    assert_eq!(host.0.wait().unwrap().code(), Some(0));
+    let said = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
+    assert!(
+        said.lines()
+            .last()
+            .unwrap()
+            .ends_with(" boom host: ends: signal SIGTERM"),
+        "{said}"
+    );
+}
+
+/// A `boom host` of 0.45.0 is killed with `SIGKILL`, and a command starts
+/// another in the same folder: the second's log says that the last run, of
+/// 0.45.0, with the first one's process id and its start, ended with no
+/// line (a-resident-writes-why-it-ends).
+#[test]
+fn a_boom_host_after_a_run_that_left_no_line() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let mut first = HostProcess::of(&place, &program);
+    let pid = first.0.id();
+    first.0.kill().unwrap();
+    first.0.wait().unwrap();
+    drop(first);
+
+    boom::host::start_process_of(&program, &place.store).unwrap();
+    let said = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
+    let line = said
+        .lines()
+        .find(|line| line.contains("ended with no line"))
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(
+        line.contains(&format!(
+            " boom host: the last run, of 0.45.0, pid {pid}, started 20"
+        )),
+        "{line}"
+    );
+    ended_by(&place, "0.45.0");
 }

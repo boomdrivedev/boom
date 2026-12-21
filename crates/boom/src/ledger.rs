@@ -10,10 +10,12 @@
 //! schema counts for nothing, where LiveStore would refuse to materialize
 //! it, and the store would stop.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
 pub use boom_judge::ledger::{materialize, rows_of, state_hash, table_names, Logged, TABLES};
-use livestore_schema::{EventDef, MaterializeContext, MaterializeError, Schema, SqlStatement};
+use livestore_schema::{
+    EventDef, MaterializeContext, MaterializeError, Schema, SchemaBuilder, SqlStatement,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use weir_resident::check::Spoken;
@@ -173,8 +175,10 @@ pub const SPOKEN: Spoken = Spoken {
 /// version 7 replaces, and version 7's repository settings are
 /// materialized too, so the log holds each entry that syncs to the store,
 /// and the judge counts each for nothing, as none that boom reads
-/// ([`boom_judge::entry::UNREAD`]).
-pub fn schema() -> Arc<Schema> {
+/// ([`boom_judge::entry::UNREAD`]). It is given unbuilt, as weir-resident's
+/// opening takes it, which adds its table of the build and builds it
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+pub fn schema() -> SchemaBuilder {
     let mut builder = Schema::builder();
     for table in TABLES.iter() {
         builder = builder.table(table.clone());
@@ -205,7 +209,6 @@ pub fn schema() -> Arc<Schema> {
         .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentReopened, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentCanceled, _>(|raw, context| materialize_in(raw.0, context))
-        .build()
 }
 
 /// A connection in memory holding the store's tables, empty.

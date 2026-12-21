@@ -366,7 +366,14 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none. For a drive of the cloud, `boom host`
+  events sync. A read starts none. A command of a newer version than the
+  `boom host` that answers it has it take over, one time, and goes on as
+  where none answers once it has ended. An older command, and one of no
+  version, uses it as it is and never ends it, and `boom host` refuses
+  an ask to end from them, naming why. A write from a boom older than
+  the newest version that has run as `boom host` starts none, says why
+  on its standard error, and commits with the store opened alone; the
+  next `boom host` of that version or newer sends its events. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
   for at most 15 seconds, and commits where it cannot send them. It
   sends the files of each event that waits to push, each minute until
@@ -377,14 +384,26 @@ claims that hold.
   that drive for a minute. Where the cloud refuses its token, it sends
   and fetches nothing for that drive for an hour. `boom host` ends once
   no command has asked for ten minutes and no event waits to sync.
+  `boom host` keeps the newest version that has run as it in
+  `resident/newest` of the folder of boom's stores, raised at each start
+  and never lowered. A `boom host` older than that version, or of no
+  version where it is recorded, starts none: it says why, naming the
+  newer version and the file, and exits 3. A person removes the file to
+  run an older one on purpose.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each
   change of a store's sync with the cloud, with each failure in its own
   words, each failed send or fetch of a drive's files, and its end. A
-  failure in the same words is said once an hour. A command that starts
-  `boom host` gives it `host.log` in the folder of boom's stores, and
-  keeps the log of the one before it as `host.log.1`.
+  failure in the same words is said once an hour. Its last line names
+  why it ends, in weir-resident's words: `ends: idle for 600s`,
+  `ends: <version> takes over`, `ends: asked to end by <version>, pid
+  <pid>`, `ends: signal SIGTERM`, or an error with its words. A
+  `boom host` that starts where the last run left no such line, as one
+  killed with no warning leaves, says that the last run, with its
+  version, its process id and its start, ended with no line. A command
+  that starts `boom host` gives it `host.log` in the folder of boom's
+  stores, and keeps the log of the one before it as `host.log.1`.
 - **An old ledger moves once.** boom kept its ledger in one SQLite file
   before, `boom/boom.sqlite`. `boom import ledger <file>` moves it whole
   into the drive's store: each entry in order, at its number, with its
@@ -835,10 +854,13 @@ services.boom.enable = true;
 The package names no version: its binary names the flake's revision. To
 install it at the version of the tag you took, give the module the
 package's `withVersion` with that version, which gives the same binary
-with `boom.version` beside it and builds nothing again. A running boom
-reads that file, so a command of a newer version ends an older
-`boom host`, and a command of an older version uses a newer one as it
-is:
+with `boom.version` beside it and builds nothing again. `withVersion`
+takes a SemVer version with no build metadata, as a running boom reads
+`boom.version`: a release, such as `0.45.3`, or a bolt's prerelease,
+such as `0.45.3-pre.2`. It refuses any other text, naming it. A running
+boom reads that file, so a command of a newer version has an older
+`boom host` take over, and a command of an older version, or of no
+version, uses a newer one as it is and never ends it:
 
 ```nix
 services.boom.package =

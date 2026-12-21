@@ -54,6 +54,7 @@ mod plan_words;
 mod private_names;
 mod query;
 mod repositories;
+mod resident;
 mod rounds;
 mod rules;
 mod scale;

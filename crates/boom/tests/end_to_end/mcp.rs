@@ -139,7 +139,8 @@ fn served_version(place: &Place, boom: &Path) -> Value {
 }
 
 /// A copy of the built binary reads its version from `boom.version`
-/// beside it, through a link too, and has none where the file is absent
+/// beside it, a release or a prerelease, through a link too, and has none
+/// where the file is absent
 /// (a-tool-reads-its-version-from-the-package-that-installed-it).
 #[test]
 fn a_boom_reads_its_version_beside_its_executable() {
@@ -160,4 +161,9 @@ fn a_boom_reads_its_version_beside_its_executable() {
     let link = bin.join("boom");
     std::os::unix::fs::symlink(&copy, &link).unwrap();
     assert_eq!(served_version(&place, &link), "9.8.7");
+
+    // A bolt's install gives a prerelease, which a running boom reads.
+    std::fs::write(package.join("boom.version"), "0.45.3-pre.2\n").unwrap();
+    assert_eq!(served_version(&place, &copy), "0.45.3-pre.2");
+    assert_eq!(served_version(&place, &link), "0.45.3-pre.2");
 }

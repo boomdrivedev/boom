@@ -385,7 +385,7 @@ fn boom_offers_versions_1_5_6_and_7() {
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 #[test]
 fn the_stores_events_are_the_generated_names() {
-    let schema = boom::ledger::schema();
+    let schema = boom::ledger::schema().build();
     let mut materialized: Vec<&str> = schema
         .events()
         .iter()

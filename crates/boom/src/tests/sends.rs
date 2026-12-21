@@ -180,7 +180,8 @@ mod at_a_commit {
                 let mut host = Host::new(&at, accounts, &tasks, &stop);
                 *LEADER.lock().unwrap() = host.store("d-1").await.unwrap().leader();
                 let listener = host::bind(&at).unwrap();
-                host::serve(host, listener, host::IDLE, stop.clone())
+                let run = crate::tests::support::run_in(&at);
+                host::serve(host, run, listener, host::IDLE, stop.clone())
                     .await
                     .unwrap();
                 stop.cancel();
@@ -266,7 +267,8 @@ mod at_a_commit {
         assert_eq!(leaders_last(), json!(2));
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
             .expect("boom host runs")
-            .end(&place.store);
+            .end(&place.store, &crate::tests::support::ender())
+            .unwrap();
     }
 
     /// A file that the cloud answers as held is not put, and the commit
@@ -483,7 +485,9 @@ mod a_failed_send {
         let acts: Vec<String> = rows.into_iter().map(|row| row.get(0).unwrap()).collect();
         assert_eq!(acts, ["registered", "proposed"]);
         assert!(fixed < 2, "the proposal waits to sync: {fixed}");
-        client.end(&place.store);
+        client
+            .end(&place.store, &crate::tests::support::ender())
+            .unwrap();
     }
 
     /// Where the cloud never answers the ask for uploads, the commit goes
@@ -589,7 +593,8 @@ pub(super) fn served(
 ) {
     let listener = host::bind(&machine.folder()).unwrap();
     let stop = machine.stop.child_token();
-    let serving = tokio::spawn(host::serve(host, listener, host::IDLE, stop.clone()));
+    let run = crate::tests::support::run_in(&machine.folder());
+    let serving = tokio::spawn(host::serve(host, run, listener, host::IDLE, stop.clone()));
     (serving, stop)
 }
 

@@ -621,6 +621,17 @@ impl Place {
             .collect()
     }
 
+    /// The file name of the store's tables, `state<hash>.db`, whose hash
+    /// is the fingerprint of the tables of this build, weir's table
+    /// `build` among them (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    pub fn tables_file(&self) -> String {
+        self.state_files()
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .find(|name| name.ends_with(".db"))
+            .expect("the store's state database")
+    }
+
     /// Makes the store's tables of another shape, as a boom whose tables
     /// had another shape made them: its state database under the name of
     /// another shape, which the next opening of the store leaves, building
@@ -694,13 +705,7 @@ impl Place {
         let tasks = tokio_util::task::TaskTracker::new();
         let stop = tokio_util::sync::CancellationToken::new();
         runtime.block_on(async {
-            let opening = weir_resident::store::Opening::new(
-                &location.folder,
-                boom::store::STORE,
-                &location.drive,
-                boom::ledger::schema(),
-                UNCHECKED,
-            );
+            let opening = boom::store::opening(&location.folder, &location.drive, UNCHECKED);
             let open = weir_resident::store::open(opening, &tasks, stop.child_token())
                 .await
                 .unwrap();
@@ -728,13 +733,7 @@ impl Place {
             .unwrap();
         let tasks = tokio_util::task::TaskTracker::new();
         let stop = tokio_util::sync::CancellationToken::new();
-        let opening = weir_resident::store::Opening::new(
-            &location.folder,
-            boom::store::STORE,
-            &location.drive,
-            boom::ledger::schema(),
-            location.speaks.0,
-        );
+        let opening = boom::store::opening(&location.folder, &location.drive, location.speaks.0);
         let open = runtime
             .block_on(weir_resident::store::open(
                 opening,
@@ -1380,4 +1379,60 @@ pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
             ])
         })
         .collect()
+}
+
+/// A command of a version newer than each version that a test gives a
+/// `boom host`, whose ask to end each of the tests' hosts takes
+/// (an-older-client-never-ends-a-newer-resident).
+pub fn ender() -> boom::host::Identity {
+    boom::host::Identity {
+        version: boom::version::Version::parse("999.0.0"),
+        ..boom::host::Identity::own()
+    }
+}
+
+/// Asks the `boom host` of `folder` to end, as [`ender`], and returns once
+/// it has gone: it fails the test where none answers or it refuses.
+pub fn end_host(folder: &Path) {
+    assert!(
+        end_any_host(folder),
+        "no boom host answers at {}",
+        folder.display()
+    );
+}
+
+/// Asks the `boom host` of `folder` to end, as [`ender`], where one
+/// answers, and returns once it has gone, giving whether one answered:
+/// for a test's host that may have ended already, as where the test ends
+/// it. It fails the test where the host refuses.
+pub fn end_any_host(folder: &Path) -> bool {
+    let identity = ender();
+    let mut client = match boom::host::Client::greet(&boom::host::socket(folder), &identity) {
+        boom::host::Greeted::Answers(client) | boom::host::Greeted::Another(client, _) => client,
+        boom::host::Greeted::Silent => return false,
+    };
+    client.end(folder, &identity).unwrap();
+    true
+}
+
+/// The run of a `boom host` of `version`, the empty text for none, in the
+/// state folder `folder`, its log going nowhere: for a host that a test
+/// serves on a runtime of its own.
+pub fn run_of(folder: &Path, version: &str) -> weir_resident::run::Run {
+    std::fs::create_dir_all(folder).unwrap();
+    boom::host::Resident {
+        identity: boom::host::Identity {
+            version: boom::version::Version::parse(version),
+            ..boom::host::Identity::own()
+        },
+        log: boom::host::Log::to(std::io::sink()),
+    }
+    .start(folder)
+    .unwrap()
+}
+
+/// The run of a `boom host` of this process's own version, of none in a
+/// test, in the state folder `folder` ([`run_of`]).
+pub fn run_in(folder: &Path) -> weir_resident::run::Run {
+    run_of(folder, &boom::version::word())
 }

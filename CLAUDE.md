@@ -130,7 +130,17 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive an account's `host.toml` names; a command
 asks it first on `host.sock`, else opens the store alone, and only a
-write to a drive that an account's `host.toml` names starts it. A command that holds the store
+write to a drive that an account's `host.toml` names starts it. Its run
+is weir-resident's, with the folder of boom's stores as its state
+folder: boom host keeps the newest version that has run as it in
+`resident/newest` there, and a `boom host` older than it, or of no
+version where it is there, starts none, says why and exits 3
+(`an-older-client-never-ends-a-newer-resident`). A command of a newer
+version than the `boom host` that answers has it take over, and an older
+command, and one of no version, uses it as it is and never ends it;
+boom host refuses an ask to end from them, and a write from a boom older
+than the newest starts no boom host, says why and commits with the store
+opened alone. A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
 write waits for the store. A command closes its connection to boom host
@@ -154,8 +164,11 @@ selects no words
 boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
-words once an hour, and a command that starts it gives it `host.log` in
-the folder of boom's stores, the one before kept as `host.log.1`. For a
+words once an hour, and its last line names why it ends, in
+weir-resident's words; a start after a run that left no such line says
+so (`a-resident-writes-why-it-ends`). A command that starts it gives it
+`host.log` in the folder of boom's stores, the one before kept as
+`host.log.1`. For a
 drive that an account's `host.toml` names, boom host sends each file
 that a new entry names to the cloud before it commits the entry's
 event, and sends the files of each event that waits to push. It fetches
