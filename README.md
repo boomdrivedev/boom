@@ -377,6 +377,12 @@ claims that hold.
   that drive for a minute. Where the cloud refuses its token, it sends
   and fetches nothing for that drive for an hour. `boom host` ends once
   no command has asked for ten minutes and no event waits to sync.
+  `boom host` keeps the newest version that has run as it in
+  `resident/newest` of the folder of boom's stores, raised at each start
+  and never lowered. A `boom host` older than that version, or of no
+  version where it is recorded, starts none: it says why, naming the
+  newer version and the file, and exits 3. A person removes the file to
+  run an older one on purpose.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each

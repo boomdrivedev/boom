@@ -130,7 +130,12 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive an account's `host.toml` names; a command
 asks it first on `host.sock`, else opens the store alone, and only a
-write to a drive that an account's `host.toml` names starts it. A command that holds the store
+write to a drive that an account's `host.toml` names starts it. Its run
+is weir-resident's, with the folder of boom's stores as its state
+folder: boom host keeps the newest version that has run as it in
+`resident/newest` there, and a `boom host` older than it, or of no
+version where it is there, starts none, says why and exits 3
+(`an-older-client-never-ends-a-newer-resident`). A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
 write waits for the store. A command closes its connection to boom host
