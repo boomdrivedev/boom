@@ -158,7 +158,8 @@ impl Default for Waits {
 /// (a-tool-reads-its-version-from-the-package-that-installed-it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Identity {
-    /// The package's version.
+    /// The package's version, weir-resident's, which orders by SemVer
+    /// precedence.
     pub version: Option<crate::version::Version>,
     /// The revision the binary was built from.
     pub revision: String,
@@ -179,7 +180,10 @@ impl Identity {
 
     /// The version as a `hello` names it: the empty string for none.
     pub fn word(&self) -> String {
-        self.version.map(|v| v.to_string()).unwrap_or_default()
+        self.version
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default()
     }
 
     /// The three as a `hello` and its answer name them, after `fields`.
@@ -1269,7 +1273,8 @@ async fn stopped() {
 pub fn first_line(identity: &Identity, folder: &Path) -> String {
     let version = identity
         .version
-        .map_or_else(|| "of no version".to_owned(), |v| v.to_string());
+        .as_ref()
+        .map_or_else(|| "of no version".to_owned(), ToString::to_string);
     format!(
         "boom host {version}, revision {}, leads the stores of {}",
         identity.revision,
