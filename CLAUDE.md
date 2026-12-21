@@ -164,8 +164,11 @@ selects no words
 boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
-words once an hour, and a command that starts it gives it `host.log` in
-the folder of boom's stores, the one before kept as `host.log.1`. For a
+words once an hour, and its last line names why it ends, in
+weir-resident's words; a start after a run that left no such line says
+so (`a-resident-writes-why-it-ends`). A command that starts it gives it
+`host.log` in the folder of boom's stores, the one before kept as
+`host.log.1`. For a
 drive that an account's `host.toml` names, boom host sends each file
 that a new entry names to the cloud before it commits the entry's
 event, and sends the files of each event that waits to push. It fetches

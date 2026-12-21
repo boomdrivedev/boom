@@ -395,9 +395,15 @@ claims that hold.
   `boom host:`: its start, each store it opens with its backend, each
   change of a store's sync with the cloud, with each failure in its own
   words, each failed send or fetch of a drive's files, and its end. A
-  failure in the same words is said once an hour. A command that starts
-  `boom host` gives it `host.log` in the folder of boom's stores, and
-  keeps the log of the one before it as `host.log.1`.
+  failure in the same words is said once an hour. Its last line names
+  why it ends, in weir-resident's words: `ends: idle for 600s`,
+  `ends: <version> takes over`, `ends: asked to end by <version>, pid
+  <pid>`, `ends: signal SIGTERM`, or an error with its words. A
+  `boom host` that starts where the last run left no such line, as one
+  killed with no warning leaves, says that the last run, with its
+  version, its process id and its start, ended with no line. A command
+  that starts `boom host` gives it `host.log` in the folder of boom's
+  stores, and keeps the log of the one before it as `host.log.1`.
 - **An old ledger moves once.** boom kept its ledger in one SQLite file
   before, `boom/boom.sqlite`. `boom import ledger <file>` moves it whole
   into the drive's store: each entry in order, at its number, with its
