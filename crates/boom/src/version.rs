@@ -206,4 +206,45 @@ mod tests {
         assert!(bolt > v("0.30.2"));
         assert!(bolt < v("0.31.0"));
     }
+
+    /// The table of cases that the flake's withVersion is held to,
+    /// `nix/tests/versions.toml`: each case's text and whether it is a
+    /// version.
+    #[derive(serde::Deserialize)]
+    struct Cases {
+        cases: Vec<Case>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Case {
+        text: String,
+        version: bool,
+    }
+
+    /// boom reads as a version exactly the texts that the flake's table
+    /// marks a version, in `boom.version` beside its executable, so the
+    /// flake's withVersion takes what a running boom reads
+    /// (a-tool-reads-its-version-from-the-package-that-installed-it).
+    #[test]
+    fn the_flakes_cases_are_what_boom_reads() {
+        let table = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/versions.toml");
+        let cases: Cases = toml::from_str(&std::fs::read_to_string(&table).unwrap()).unwrap();
+        assert!(cases.cases.iter().any(|case| case.version));
+        assert!(cases.cases.iter().any(|case| !case.version));
+        for case in &cases.cases {
+            assert_eq!(
+                Version::parse(&case.text).is_some(),
+                case.version,
+                "{:?}",
+                case.text
+            );
+            let (_dir, executable) = package(Some(&format!("{}\n", case.text)));
+            assert_eq!(
+                beside(&executable).is_some(),
+                case.version,
+                "{:?}",
+                case.text
+            );
+        }
+    }
 }

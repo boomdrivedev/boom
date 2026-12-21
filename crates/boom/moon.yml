@@ -1,7 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # The binary, boom. Each check is one task, in the fast layer
-# (one-task-per-check).
+# (one-task-per-check). Each names nix/tests/versions.toml among its
+# inputs, the flake's table of versions that boom's own test holds its
+# reading of boom.version to.
 language: 'rust'
 layer: 'application'
 
@@ -15,7 +17,7 @@ tasks:
   # by too (each-tracked-file-has-a-formatter).
   format:
     script: 'cargo fmt --check -p boom && biome format crates/boom/assets/page crates/boom/tests/browser'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # clippy, then the page script and its browser test by Biome, then the
@@ -24,12 +26,12 @@ tasks:
   # (a-tools-dependencies-leave-its-license-free).
   lint:
     script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser && cargo deny --offline --locked --manifest-path crates/boom/Cargo.toml --config deny.toml check licenses'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p boom --all-targets --all-features'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests run the gate's terms script and the plugin's write hook too,
@@ -37,7 +39,7 @@ tasks:
   # after `--` and always runs the whole suite.
   test:
     script: 'cargo test -p boom'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No layer, never cached and never run in CI: it runs the tests named
