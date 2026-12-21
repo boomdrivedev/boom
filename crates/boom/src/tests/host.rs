@@ -186,7 +186,7 @@ impl Serving {
 
 impl Drop for Serving {
     fn drop(&mut self) {
-        super::support::end_host(&self.folder);
+        super::support::end_any_host(&self.folder);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

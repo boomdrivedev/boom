@@ -1394,12 +1394,25 @@ pub fn ender() -> boom::host::Identity {
 /// Asks the `boom host` of `folder` to end, as [`ender`], and returns once
 /// it has gone: it fails the test where none answers or it refuses.
 pub fn end_host(folder: &Path) {
+    assert!(
+        end_any_host(folder),
+        "no boom host answers at {}",
+        folder.display()
+    );
+}
+
+/// Asks the `boom host` of `folder` to end, as [`ender`], where one
+/// answers, and returns once it has gone, giving whether one answered:
+/// for a test's host that may have ended already, as where the test ends
+/// it. It fails the test where the host refuses.
+pub fn end_any_host(folder: &Path) -> bool {
     let identity = ender();
     let mut client = match boom::host::Client::greet(&boom::host::socket(folder), &identity) {
         boom::host::Greeted::Answers(client) | boom::host::Greeted::Another(client, _) => client,
-        boom::host::Greeted::Silent => panic!("no boom host answers at {}", folder.display()),
+        boom::host::Greeted::Silent => return false,
     };
     client.end(folder, &identity).unwrap();
+    true
 }
 
 /// The run of a `boom host` of `version`, the empty text for none, in the

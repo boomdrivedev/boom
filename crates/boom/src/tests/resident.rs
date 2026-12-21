@@ -121,7 +121,7 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         if self.thread.is_some() {
-            support::end_host(&self.folder);
+            support::end_any_host(&self.folder);
             let _ = self.ended();
         }
     }
