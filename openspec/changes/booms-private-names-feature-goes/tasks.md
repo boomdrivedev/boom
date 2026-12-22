@@ -12,7 +12,7 @@ Each command runs in the devenv shell, `devenv shell -- <command>`. A search pas
 ## 2. No command, tool or answer of the feature
 
 - [x] 2.1 `crates/boom/src/cli.rs`: `Command::PrivateNames`, `PrivateNamesCommand`, their arm and `private_name_act` go. `crates/boom/src/mcp.rs`: the two rows of `ABSENT` that name them go, and in `crates/boom/src/tests/mcp.rs` so do `no_act_of_the_list_listed` and `a_private_names_add_asked_of_the_server`: `sluice exec main -- moon run boom:test-files -- tests::mcp::each_command_served_or_absent` passes
-- [ ] 2.2 `crates/boom/src/cli.rs`: `boom log --json` gives `signed` and `signature` of every entry, with no case for an act, and in `crates/boom/src/tests/log.rs` the test `a_private_names_entry_in_the_log` goes: `sluice exec main -- moon run boom:test-files -- tests::log::` passes
+- [x] 2.2 `crates/boom/src/cli.rs`: `boom log --json` gives `signed` and `signature` of every entry, with no case for an act, and in `crates/boom/src/tests/log.rs` the test `a_private_names_entry_in_the_log` goes: `sluice exec main -- moon run boom:test-files -- tests::log::` passes
 
 ## 3. No example of the feature
 

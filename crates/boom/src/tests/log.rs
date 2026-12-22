@@ -353,42 +353,6 @@ fn a_note_is_an_entry() {
     assert_eq!(place.json(&["verify"])["rebuilt"], serde_json::json!([]));
 }
 
-/// `boom log` gives ada's add of a name to the drive's private list by its
-/// number, its act and its owner, and `boom log --json` gives the entry
-/// with no signed part and no signature: neither answer holds the name
-/// (boom-refuses-a-version-that-names-a-private-name).
-#[test]
-fn a_private_names_entry_in_the_log() {
-    let place = Place::new();
-    let ada = place.made();
-    place.json(&["private-names", "add", "Example Client", "--key", &ada]);
-    let words = place.run(&["log"]);
-    assert_eq!(words.code, 0, "{words:?}");
-    assert_eq!(
-        words.stdout.lines().last(),
-        Some("2 private_name_added by ada"),
-        "{words:?}"
-    );
-    let json = place.run(&["log", "--json"]);
-    assert_eq!(json.code, 0, "{json:?}");
-    let answer: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
-    let entry = &answer["entries"][1];
-    assert_eq!(entry["number"], 2);
-    assert_eq!(entry["act"], "private_name_added");
-    assert_eq!(entry["actor"], serde_json::json!({ "person": "ada" }));
-    assert_eq!(entry["rules"], boom::judge::RULES);
-    assert_eq!(entry["counted"], true);
-    assert_eq!(entry["reason"], serde_json::Value::Null);
-    assert_eq!(entry["signed"], serde_json::Value::Null);
-    assert_eq!(entry["signature"], serde_json::Value::Null);
-    for field in ["leaf", "act_hash", "at"] {
-        assert!(!entry[field].is_null(), "{field}: {entry}");
-    }
-    for said in [&words.stdout, &words.stderr, &json.stdout, &json.stderr] {
-        assert!(!said.to_lowercase().contains("example client"), "{said}");
-    }
-}
-
 // Each line of an intent's entry names the intent version
 
 const CHECKOUT: &str = "checkout-in-under-a-minute";

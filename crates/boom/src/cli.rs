@@ -6876,14 +6876,6 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 .as_ref()
                 .map(|entry| entry.act.links().to_vec())
                 .unwrap_or_default();
-            // A private name's entry is given by its act and its owner,
-            // with no signed part and no signature, which hold the name:
-            // its leaf and its act hash still let a reader check the tree
-            // (boom-refuses-a-version-that-names-a-private-name).
-            let private = matches!(
-                field("act").as_str(),
-                Some("private_name_added" | "private_name_removed")
-            );
             entries.push(json!({
                 "number": row.seq,
                 "target": target,
@@ -6896,8 +6888,8 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                 "actor": field("actor"),
                 "at": field("at"),
                 "rules": parsed.as_ref().ok().map(|entry| entry.rules),
-                "signed": if private { None } else { Some(&row.signed) },
-                "signature": if private { None } else { row.signature.as_ref() },
+                "signed": row.signed,
+                "signature": row.signature,
                 "counted": found.counted,
                 "reason": found.reason,
             }));
