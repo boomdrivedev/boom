@@ -286,8 +286,8 @@ fn a_byte_changed_in_a_published_version() {
 }
 
 /// Each event of each version is one of an act: version 1 holds eleven,
-/// version 2 a key's add and its removal and a private name's, which
-/// version 1 does not hold, and a member's accept and reject, version 5
+/// version 2 a key's add and its removal, which version 1 does not hold,
+/// and a member's accept and reject, version 5
 /// the version of a claim that names its intents, version 6 the five
 /// acts on an intent, and version 7 a person's answer to an intent's
 /// version and a repository's settings that name their teams. Each
@@ -313,8 +313,6 @@ fn each_example_reads_and_writes_back() {
             "v2.Accepted",
             "v2.KeyAdded",
             "v2.KeyRemoved",
-            "v2.PrivateNameAdded",
-            "v2.PrivateNameRemoved",
             "v2.Rejected",
             "v5.Proposed",
             "v6.IntentAnswered",
@@ -347,8 +345,6 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<v2::Accepted>();
     reads_and_writes_back::<v2::KeyAdded>();
     reads_and_writes_back::<v2::KeyRemoved>();
-    reads_and_writes_back::<v2::PrivateNameAdded>();
-    reads_and_writes_back::<v2::PrivateNameRemoved>();
     reads_and_writes_back::<v2::Rejected>();
     reads_and_writes_back::<v5::Proposed>();
     reads_and_writes_back::<v6::IntentAnswered>();
@@ -361,12 +357,8 @@ fn each_example_reads_and_writes_back() {
 }
 
 /// boom's schema holds versions 1, 2, 5, 6 and 7, and boom offers the
-/// cloud versions 1, 5, 6 and 7: the published versions that it holds
-/// whole, and
-/// not version 2, whose folder holds events that the published version 2
-/// does not
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
-/// the-cloud-leads-each-stores-schema).
+/// cloud versions 1, 5, 6 and 7, and leaves version 2 unoffered
+/// (the-cloud-leads-each-stores-schema).
 #[test]
 fn boom_offers_versions_1_5_6_and_7() {
     assert_eq!(boom::events::VERSIONS, [1, 2, 5, 6, 7]);
@@ -425,7 +417,7 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
         .collect()
 }
 
-/// weir's reader takes the schema with no finding, the twenty-three
+/// weir's reader takes the schema with no finding, the twenty-one
 /// events of each act and the two that boom does not read,
 /// `v6.IntentAnswered` and `v7.RepositorySet`, `v2.Accepted` and
 /// `v2.Rejected` with the permission `boomdrive.record.accept` and each
@@ -465,7 +457,7 @@ fn the_schema_read_by_weir() {
     acts.extend(unread);
     acts.sort_unstable();
     assert_eq!(names, acts);
-    assert_eq!(names.len(), 25);
+    assert_eq!(names.len(), 23);
     for (name, permission) in &events {
         assert_eq!(permission.as_deref(), Some(permission_of(name)), "{name}");
     }
@@ -485,7 +477,7 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the twenty-three events' files, of `schema/v1/`, `schema/v2/`,
+/// Each of the twenty-one events' files, of `schema/v1/`, `schema/v2/`,
 /// `schema/v5/`, `schema/v6/` and `schema/v7/`, names in its description
 /// the definition
 /// named for its event, and the `shared.schema.json` of its version
@@ -511,7 +503,7 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 21);
     let mut versions: Vec<&str> = boom::entry::EVENT_NAMES
         .iter()
         .map(|event| version_and_name(event).0)
@@ -1560,19 +1552,13 @@ impl Seeded {
                 person: self.kebab(),
                 key: format!("sk-ecdsa-sha2-nistp256@openssh.com AAAA{}", self.hex(20)),
             },
-            12 => Act::PrivateNameAdded {
-                name: format!("Example {}", self.words()),
-            },
-            13 => Act::PrivateNameRemoved {
-                name: format!("Example {}", self.words()),
-            },
-            14 => {
+            12 => {
                 let split_from = self.some(Self::named);
                 Act::IntentProposed {
                     intent: Box::new(self.intent(split_from)),
                 }
             }
-            15 => {
+            13 => {
                 let answer = match self.below(3) {
                     0 => boom::entry::IntentAnswer::Accept,
                     1 => boom::entry::IntentAnswer::Reject,
@@ -1598,15 +1584,15 @@ impl Seeded {
                     into,
                 }
             }
-            16 => Act::IntentMarkedDone {
+            14 => Act::IntentMarkedDone {
                 name: self.kebab(),
                 version: self.hex(12),
             },
-            17 => Act::IntentReopened {
+            15 => Act::IntentReopened {
                 name: self.kebab(),
                 version: self.hex(12),
             },
-            18 => Act::IntentCanceled {
+            16 => Act::IntentCanceled {
                 name: self.kebab(),
                 version: self.hex(12),
             },
@@ -1644,10 +1630,9 @@ impl Seeded {
         });
         let act = self.act(which);
         // A send names its rule set, and names no read: no key signs it.
-        // A key's or a private name's add or removal, and a person's
-        // answer, mark done, reopen or cancel of an intent, names its rule
-        // set and its read: a person's key signs it. A version of an
-        // intent names its rule set.
+        // A key's add or removal, and a person's answer, mark done, reopen
+        // or cancel of an intent, names its rule set and its read: a
+        // person's key signs it. A version of an intent names its rule set.
         let (rules, read) = match act {
             boom::entry::Act::Sent { .. } | boom::entry::Act::IntentProposed { .. } => (
                 rules.max(1),
@@ -1655,8 +1640,6 @@ impl Seeded {
             ),
             boom::entry::Act::KeyAdded { .. }
             | boom::entry::Act::KeyRemoved { .. }
-            | boom::entry::Act::PrivateNameAdded { .. }
-            | boom::entry::Act::PrivateNameRemoved { .. }
             | boom::entry::Act::IntentAnswered { .. }
             | boom::entry::Act::IntentMarkedDone { .. }
             | boom::entry::Act::IntentReopened { .. }
@@ -1740,7 +1723,7 @@ fn every_entry_that_boom_writes() {
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut entries = 0;
-    for which in 0..20 {
+    for which in 0..18 {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
@@ -1846,7 +1829,7 @@ fn every_entry_that_boom_writes() {
         }
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
-    assert_eq!(entries, 4000);
+    assert_eq!(entries, 3600);
 }
 
 /// The signed part of an accept as a boom wrote it before entries named their rule set, with no

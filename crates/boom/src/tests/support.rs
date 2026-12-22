@@ -833,8 +833,8 @@ pub const SPEAKS_1: boom::store::Speaks = boom::store::Speaks(weir_resident::che
     makers: &[],
 });
 
-/// boom's store speaking versions 1 and 2, the events of a key's and a
-/// private name's add and removal, and not the versions of an intent.
+/// boom's store speaking versions 1 and 2, the events of a key's
+/// add and removal, and not the versions of an intent.
 pub const SPEAKS_1_AND_2: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
     versions: &[1, 2],
     check: boom::events::check,
@@ -844,8 +844,7 @@ pub const SPEAKS_1_AND_2: boom::store::Speaks = boom::store::Speaks(weir_residen
 /// boom's store speaking versions 1, 2, 5, 6 and 7, as each place's
 /// commands open it, so that a test commits each event of the schema: a
 /// key's add and its removal, the events of version 2, which
-/// [`boom::ledger::SPOKEN`] does not name
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole),
+/// [`boom::ledger::SPOKEN`] does not name,
 /// and the version of a claim and the acts of an intent, of versions 5,
 /// 6 and 7.
 pub const SPEAKS_1_2_5_6_AND_7: boom::store::Speaks =

@@ -35,8 +35,7 @@ claims that hold.
   `schema/v6/` and `schema/v7/`, gives each event, and describes the signed part of each
   event's entry in a definition named for its event: `proposed_entry`
   for `v1.Proposed`. Version 2
-  holds a key's add and its removal, a private name's add and its
-  removal, and a member's accept and reject,
+  holds a key's add and its removal, and a member's accept and reject,
   `v2.Accepted` and `v2.Rejected` under the permission
   `boomdrive.record.accept`, which the cloud writes; version 1 keeps
   the tree that the cloud speaks. Version 5 holds `v5.Proposed`, the
@@ -52,13 +51,10 @@ claims that hold.
   each with the same signed part, judged by the same rules: boom writes
   a person's act on a machine as version 1, which their host reports,
   and reads both. boom opens each store speaking versions 1, 5, 6 and
-  7, the published versions of its store that it holds whole, and a
-  `v6.IntentAnswered` or a `v7.RepositorySet` counts for nothing.
-  Version 2
-  stays unspoken, since boom's folder holds a private name's events,
-  which the published version 2 does not, so boom refuses a key's or a
-  private name's add or removal. The cloud and the page read an entry with the
-  schema alone. The signed part stays one string, since a signature
+  7, published versions of its store, and a `v6.IntentAnswered` or a
+  `v7.RepositorySet` counts for nothing. Version 2 stays unspoken, so
+  boom refuses a key's add or removal. The cloud and the page read an
+  entry with the schema alone. The signed part stays one string, since a signature
   covers its bytes. Each whole number gives the maximum
   9007199254740991, the largest integer that JavaScript holds exactly,
   so the cloud and the page read each number as boom does.
@@ -193,23 +189,6 @@ claims that hold.
   remove a person's last key. `boom key show [<person>]` gives the
   persons' keys, held and removed, each with its fingerprint and the
   entries that added and removed it.
-- **A drive's store holds a private list of names.** A public design
-  names no client, no client's machine and no private person. From rule
-  set 9 an owner adds a name to the drive's private list with
-  `boom private-names add "Example Client"` and removes one with
-  `boom private-names remove "Example Client"`, each an act that the
-  owner's key signs, as events of version 2 of the store's schema. Boom
-  compares names in any case, with each run of white space as one
-  space. No answer, refusal, page or tool of boom gives a name of the
-  list, and no command shows it: `boom log` gives a private name's entry
-  by its act and its owner, with no signed part. `boom propose`,
-  `boom supersede`, `boom import adr` and `boom import rules` refuse a
-  version that holds a name of the list, before any key signs: in its
-  name, its statement, its body, the text of an SVG image that it names,
-  its provenance or another of its texts, in any case, accent or form of
-  its words, across a line break, or joined in code. The refusal names
-  each place, such as `line 12 of the body`, and never the name. No
-  marker allows a name.
 - **Boom keeps each intent of a drive.** An intent is a record of
   boom's own, apart from the claims: a name for life, kebab case, and
   versions, each a subject of one line and a body. From rule set 10 an

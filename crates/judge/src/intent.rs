@@ -1778,7 +1778,7 @@ mod tests {
     #[test]
     fn an_entry_of_an_intent_before_rule_set_10() {
         let mut log = Log::new();
-        log.rules = crate::judge::PRIVATE_NAMES;
+        log.rules = crate::judge::INTENTS - 1;
         assert_eq!(
             refused(log.propose(None, CHECKOUT, None, "Checkout is fast.").1),
             "an entry of an intent comes with rule set 10: this one is of rule set 9"
@@ -1835,7 +1835,7 @@ mod tests {
                 "a version names each intent by its version, <name>@<version>: {ORDERS} is not one"
             )
         );
-        log.rules = crate::judge::PRIVATE_NAMES;
+        log.rules = crate::judge::INTENTS - 1;
         assert_eq!(
             refused(log.act(None, claim(&[format!("{ORDERS}@{v1}")]))),
             "a version names its intents from rule set 10: this one is of rule set 9"
