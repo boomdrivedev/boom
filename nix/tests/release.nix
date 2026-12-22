@@ -9,10 +9,11 @@
 # (nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages).
 # The workflow timber runs on a push to main and on the cloud's dispatch,
 # with one job, timber, granted the forge's identity token, of one step,
-# timber's own action at v1, given the registry and the drive, and no step
-# that runs a command of its own. Each step of sluice's action names the
-# commit that the pool's `action` names in .config/sluice.toml, or v1 where
-# it names none (a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build).
+# timber's own action at v1 or at a full commit hash, given the registry
+# and the drive, and no step that runs a command of its own. Each step of
+# sluice's action names the commit that the pool's `action` names in
+# .config/sluice.toml, or v1 where it names none
+# (a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build).
 # They are held by their text, read line by line as yamlfmt lays them out.
 # Three functions, `workflows`, `timber` and `pool`, give a line for each
 # break; the cases run each on the tree and on copies that each case
@@ -143,9 +144,18 @@ let
           ]
         )
         "the job timber's permissions are ${json granted}, not contents, deployments, id-token and packages: write"
+    # The action by its major version, or by the full hash of a fix build's
+    # commit while the version is stuck
+    # (a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build@d0b19605ecdb).
+    # The rule's owner is timber check, so this is a copy, which goes once
+    # timber check refuses the break
+    # (each-family-rule-of-a-release-is-a-refusal-of-the-tool-that-owns-it@adeff1638602).
     ++ t.expect (
-      starts == [ "      - uses: boomdrivedev/timber-action@v1" ]
-    ) "the job timber's steps are ${json starts}, not timber-action@v1 alone"
+      builtins.length starts == 1
+      &&
+        builtins.match "      - uses: boomdrivedev/timber-action@(v1|[0-9a-f]{40})" (builtins.head starts)
+        != null
+    ) "the job timber's steps are ${json starts}, not timber-action alone, at v1 or a full commit hash"
     ++
       lib.concatMap
         (
@@ -193,6 +203,16 @@ let
     name: from: to:
     lib.replaceStrings [ from ] [ to ] tree.${name};
   timberWith = replaced "timber.yml";
+
+  # The tree's timber.yml with its step of timber's action at `ref`,
+  # whichever ref the tree names.
+  timberAt =
+    ref:
+    let
+      uses = "      - uses: boomdrivedev/timber-action@";
+      step = lib.findFirst (lib.hasPrefix uses) "${uses}v1" (said tree."timber.yml");
+    in
+    timberWith "${step}\n" "${uses}${ref}\n";
 in
 {
   "The workflows have no finding" = workflows tree;
@@ -240,8 +260,20 @@ in
   )) "where timber.yml has a second job build";
 
   "The action at main" = t.named [ "timber's" "steps" "boomdrivedev/timber-action@main" ] (timber (
-    timberWith "timber-action@v1\n" "timber-action@main\n"
+    timberAt "main"
   )) "where the step uses boomdrivedev/timber-action@main";
+
+  "The action at a short hash" = t.named [
+    "timber's"
+    "steps"
+    "boomdrivedev/timber-action@80a7b3a"
+  ] (timber (timberAt "80a7b3a")) "where the step uses boomdrivedev/timber-action@80a7b3a";
+
+  "The action at its major version has no finding" = timber (timberAt "v1");
+
+  "The action at a full hash has no finding" = timber (
+    timberAt "0123456789abcdef0123456789abcdef01234567"
+  );
 
   "A step that runs timber publish" = t.named [ "command" "timber publish" ] (timber (
     timberWith "    steps:\n" "    steps:\n      - run: timber publish \"$GITHUB_SHA\"\n"

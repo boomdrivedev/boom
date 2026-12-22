@@ -209,17 +209,31 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 ### Requirement: The workflow timber publishes each landing through timber's action
 
-`.github/workflows/timber.yml` SHALL be what `timber init actions` writes from the policy, with the one line `registry: ${{ vars.TIMBER_REGISTRY }}` that timber-action's current major requires. It SHALL run on a push of `main` and on the cloud's dispatch, with one job, `timber`, whose one step is `boomdrivedev/timber-action@v1`, given the registry and `vars.TIMBER_DRIVE`, and no line SHALL run a command (`every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
+`.github/workflows/timber.yml` SHALL be what `timber init actions` writes from the policy, with the one line `registry: ${{ vars.TIMBER_REGISTRY }}` that timber-action's current major requires. It SHALL run on a push of `main` and on the cloud's dispatch, with one job, `timber`, whose one step is `boomdrivedev/timber-action`, given the registry and `vars.TIMBER_DRIVE`, and no line SHALL run a command (`every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
 
 #### Scenario: The workflow as it lands
 
 - **WHEN** `nix:test` reads `.github/workflows/timber.yml`
-- **THEN** it runs on a push of `main` and on `workflow_dispatch` and on no other event, its own permissions are `{}`, its one job `timber` is granted the four permissions, its one step uses `boomdrivedev/timber-action@v1` with `registry: ${{ vars.TIMBER_REGISTRY }}` and `drive: ${{ vars.TIMBER_DRIVE }}`, no line holds `run:`, and the case reports nothing
+- **THEN** it runs on a push of `main` and on `workflow_dispatch` and on no other event, its own permissions are `{}`, its one job `timber` is granted the four permissions, its one step uses `boomdrivedev/timber-action` at `@v1` or at the full hash of its fix build's commit, with `registry: ${{ vars.TIMBER_REGISTRY }}` and `drive: ${{ vars.TIMBER_DRIVE }}`, no line holds `run:`, and the case reports nothing
 
 #### Scenario: A workflow that is not the action's one step
 
 - **WHEN** the case reads, each in place of the tree's `timber.yml`, one that also runs on `pull_request`, one whose job `timber` is granted no `id-token: write`, one with a second job `build`, one whose step uses `boomdrivedev/timber-action@main`, and one with a step `run: timber publish "$GITHUB_SHA"`
 - **THEN** it reports a line for each, naming the events, the permissions, the jobs, the steps or the line that runs a command
+
+### Requirement: The workflow timber names timber's action by its major version or its fix build
+
+The one step of `.github/workflows/timber.yml` SHALL name `boomdrivedev/timber-action` by its major version, `@v1`, or, in a workflow that a stuck version stops, by the full hash of its fix build's commit (`a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build@d0b19605ecdb`).
+
+#### Scenario: A step at the major version or at a full hash
+
+- **WHEN** the case of `nix:test` reads `timber.yml` with its step at `@v1`, and with its step at a commit hash of 40 hexadecimal digits
+- **THEN** it reports nothing for either
+
+#### Scenario: A step at a branch or a short hash
+
+- **WHEN** the case reads `timber.yml` with its step at `@main`, and with its step at `@80a7b3a`
+- **THEN** it reports a line for each, naming the step
 
 ### Requirement: The pool's steps name the commit of sluice's action that the pool names
 
