@@ -1,32 +1,9 @@
-# moon runs boom's checks: one project per crate, one per plugin, one for
-# the flake and one for the site, each holding its own checks, and the
-# root, holding what spans the tree (each-part-is-a-moon-project). A
-# branch's policy requires checks by tag, and every branch requires both
-# (.config/sluice.toml):
-#   check-static  each project's format, lint and typecheck tasks, which
-#                 run no test and no cargo, nix or site build
-#   check-fast    the crate's format, lint, type check and tests; the
-#                 plugin's format, lint, validation and tests; the flake's
-#                 lint, evaluation and cases; the site's format, lint,
-#                 type check, diagrams and build; the models' check; the
-#                 root's format, toolchain, terms, specs, changes, the
-#                 changes check's cases and marketplace
-# No task reads a Markdown file for its words: a page, a README or a record
-# is kept by its writers (no-task-reads-markdown;
-# booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says).
-# A task whose inputs are identical to a run that passed on this host, in
-# any worktree, replays from .moon/cache/outputs (a link into the git common
-# dir, made by devenv.nix) instead of running again.
-# Each test task is a script, to which moon passes no argument after `--`
-# and whose key holds none, so it always runs its whole suite and its
-# replay stands for the whole suite. A run narrowed to some tests is its
-# project's test-files, never cached, whose state is its own: the crate's
-# and the plugin's; nix and the site have none, their runners running no
-# single case. moon 2.6.1, under the read-only cache each agent's login
-# sets (MOON_CACHE=read), still writes a run's logs into its task's
-# state, .moon/cache/states/, and leaves the task's last run as it was,
-# and a later run whose key is that last run's prints those logs as its
-# own cached output.
+# The layers, one tag or both on each check:
+#   check-static  each project's format, lint and typecheck
+#   check-fast    check-static's tasks, each project's tests and the tree's
+#                 other checks
+# A project's test always runs its whole suite; test-files runs the tests named
+# after `--`, never cached.
 $schema: 'https://moonrepo.dev/schemas/workspace.json'
 
 projects:
@@ -38,7 +15,6 @@ projects:
   models: 'models'
   root: '.'
 
-# --affected compares against the merge-base with main.
 vcs:
   client: 'git'
   defaultBranch: 'main'

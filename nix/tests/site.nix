@@ -95,8 +95,8 @@ let
           rule = (gates.branches or { }).${at} or { };
         in
         t.expect (lib.elem archive (
-          rule.required or [ ]
-        )) "[branches.\"${at}\"] required is ${json (rule.required or null)}, without ${archive}"
+          rule.require or [ ]
+        )) "[branches.\"${at}\"] require is ${json (rule.require or null)}, without ${archive}"
         ++
           t.expect (((rule.systems_for or { }).${archive} or null) == [ "linux-x64" ])
             "[branches.\"${at}\".systems_for] ${archive} is ${
@@ -204,11 +204,11 @@ in
       { build.outputs."boom.tar.gz".task = "boom:dist"; }
   ) moon) "where [build.outputs] names boom.tar.gz";
 
-  "A bolt's gate with no archive" = t.named [ "[branches.\"bolt/*\"]" "required" ] (gates (
+  "A bolt's gate with no archive" = t.named [ "[branches.\"bolt/*\"]" "require" ] (gates (
     lib.recursiveUpdate
       sluice
       {
-        branches."bolt/*".required = [
+        branches."bolt/*".require = [
           "#check-static"
           "#check-fast"
         ];

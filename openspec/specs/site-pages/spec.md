@@ -45,7 +45,7 @@ The gate of `main` and of each bolt in `.config/sluice.toml` SHALL require `site
 #### Scenario: A gate that does not build the archive on the pool
 
 - **WHEN** the case reads, each in place of the tree's policy, one whose bolts' gate does not require `site:archive`, and one whose main builds it on `macos-arm64`
-- **THEN** it reports a line for each, naming the branch and `required` or `systems_for`
+- **THEN** it reports a line for each, naming the branch and `require` or `systems_for`
 
 ### Requirement: timber accepts the site on the pool's verdict
 
