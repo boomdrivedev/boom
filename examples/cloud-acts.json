@@ -178,7 +178,6 @@
         "removed_in": null
       }
     ],
-    "private_names": [],
     "claims": [
       {
         "name": "amounts-in-cents",
