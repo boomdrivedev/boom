@@ -53,9 +53,11 @@ let
     ++ t.expect (
       (site.outputs or null) == [ "boom-site.tar.gz" ]
     ) "[[component]] site: outputs is ${json (site.outputs or null)}, not [\"boom-site.tar.gz\"]"
-    ++ t.expect (
-      (site.projections or null) == { "boom-site.tar.gz" = "file"; }
-    ) "[[component]] site: projections is ${json (site.projections or null)}, not boom-site.tar.gz as a file"
+    ++
+      t.expect ((site.projections or null) == { "boom-site.tar.gz" = "file"; })
+        "[[component]] site: projections is ${
+          json (site.projections or null)
+        }, not boom-site.tar.gz as a file"
     ++ t.expect (
       (site.prefix or null) == "site-v"
     ) "[[component]] site: prefix is ${json (site.prefix or null)}, not \"site-v\""
