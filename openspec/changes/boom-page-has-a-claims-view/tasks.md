@@ -45,4 +45,4 @@ Each scenario of the delta spec is one test, named by its scenario, in
 ## 7. The words and the gate
 
 - [x] 7.1 Say in `README.md`, and in the views table of the site's `how-its-used` page, in Plain, that `boom page` gives the rules, the decisions, the terms and every claim. Proved by `root:format`, `root:terms` and `site:build`
-- [ ] 7.2 Run `sluice exec main` for the gate's checks: `boom:format`, `boom:lint`, `boom:typecheck`, `boom:test`, `site:build`, `root:specs`, `root:changes` and `root:terms`
+- [ ] 7.2 Run `sluice exec main` for the gate's checks: `boom:format`, `boom:lint`, `boom:typecheck`, `boom:test`, `site:build`, `root:openspec` and `root:terms`

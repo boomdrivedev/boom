@@ -448,8 +448,8 @@ Every tool runs through the shell, one command at a time:
 `devenv shell -- <command>`, and each build, check or test through
 sluice, `sluice exec main -- <command>`
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). moon runs the checks, tagged by layer
-(`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`
-and `#check-fast` of every branch, for the projects a candidate affects
+(`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`,
+`#check-fast` and `#check-openspec` of every branch, for the projects a candidate affects
 (the person, 2026-12-18: "Agents shouldn't be running by hand. They need
 to be part of the merge sluice gate and then they could run by hand
 using `sluice exec`"). No slow tier is in any gate (the user,
@@ -458,7 +458,8 @@ using `sluice exec`"). No slow tier is in any gate (the user,
 | tag | what | who requires it |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy and cargo check for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, its crates' licenses), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies and their licenses), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, that check's cases and marketplace | main and `bolt/*` |
+| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, its crates' licenses), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies and their licenses), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
+| `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
 
 Run checks through sluice, so the agents on this host take turns under
 its bound. Run the gate's layers before a submit with `sluice exec main`,
@@ -478,7 +479,8 @@ by its `test-files`, which is never cached, as
 or `sluice exec main -- moon run claude-code:test-files -- tests/write.sh`
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
 `sluice exec main -- moon run :#check-static` runs the gate's first
-layer alone and `sluice exec main -- moon run :#check-fast` its second
+layer alone, `sluice exec main -- moon run :#check-fast` its second and
+`sluice exec main -- check-openspec` its check of the specs
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
 `sluice exec main -- prose` runs Vale over the pages and the README
 for their writers

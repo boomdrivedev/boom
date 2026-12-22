@@ -18,4 +18,4 @@ written.
 
 ## 4. The checks of the change
 
-- [x] 4.1 The checks of the projects that the change touches pass: `devenv shell -- sluice exec main -- moon run boom:format`, `devenv shell -- sluice exec main -- moon run boom:lint`, `devenv shell -- sluice exec main -- moon run boom:typecheck`, `devenv shell -- sluice exec main -- moon run boom:test`, `devenv shell -- sluice exec main -- moon run root:changes` and `devenv shell -- sluice exec main -- moon run root:specs`
+- [x] 4.1 The checks of the projects that the change touches pass: `devenv shell -- sluice exec main -- moon run boom:format`, `devenv shell -- sluice exec main -- moon run boom:lint`, `devenv shell -- sluice exec main -- moon run boom:typecheck`, `devenv shell -- sluice exec main -- moon run boom:test` and `devenv shell -- sluice exec main -- check-openspec`
