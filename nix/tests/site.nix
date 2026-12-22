@@ -1,6 +1,6 @@
 # nix:test: the site holds what the spec site-pages says of it. It is the
 # component site of timber's policy, .config/timber.toml, whose one output,
-# site.tar.gz, site:archive builds
+# boom-site.tar.gz, site:archive builds
 # (a-site-is-a-component-that-timber-publishes-and-applies). Each gate of
 # sluice's policy, .config/sluice.toml, builds that archive on linux-x64
 # on the pool, and timber accepts a version on the pool's verdict of it
@@ -51,11 +51,13 @@ let
     in
     t.expect (sites != [ ]) "[[component]] site is not declared"
     ++ t.expect (
-      (site.outputs or null) == [ "site.tar.gz" ]
-    ) "[[component]] site: outputs is ${json (site.outputs or null)}, not [\"site.tar.gz\"]"
-    ++ t.expect (
-      (site.projections or null) == { "site.tar.gz" = "file"; }
-    ) "[[component]] site: projections is ${json (site.projections or null)}, not site.tar.gz as a file"
+      (site.outputs or null) == [ "boom-site.tar.gz" ]
+    ) "[[component]] site: outputs is ${json (site.outputs or null)}, not [\"boom-site.tar.gz\"]"
+    ++
+      t.expect ((site.projections or null) == { "boom-site.tar.gz" = "file"; })
+        "[[component]] site: projections is ${
+          json (site.projections or null)
+        }, not boom-site.tar.gz as a file"
     ++ t.expect (
       (site.prefix or null) == "site-v"
     ) "[[component]] site: prefix is ${json (site.prefix or null)}, not \"site-v\""
@@ -72,16 +74,16 @@ let
           ".prototools"
         ]
     ++
-      t.expect (((outputs."site.tar.gz" or { }).task or null) == archive)
-        "[build.outputs.\"site.tar.gz\"] task is ${
-          json ((outputs."site.tar.gz" or { }).task or null)
+      t.expect (((outputs."boom-site.tar.gz" or { }).task or null) == archive)
+        "[build.outputs.\"boom-site.tar.gz\"] task is ${
+          json ((outputs."boom-site.tar.gz" or { }).task or null)
         }, not ${archive}"
     ++ lib.concatMap (
       output:
       t.expect (lib.elem output packed) "[build.outputs] names ${output}, which no component packs"
     ) (builtins.attrNames outputs)
     ++ t.expect (lib.elem "  archive:" tasks) "site/moon.yml has no task archive"
-    ++ t.expect (lib.elem "    outputs: ['archive/site.tar.gz']" tasks) "site/moon.yml's task archive does not output archive/site.tar.gz";
+    ++ t.expect (lib.elem "    outputs: ['archive/boom-site.tar.gz']" tasks) "site/moon.yml's task archive does not output archive/boom-site.tar.gz";
 
   # A line for each break of the site-pages requirement `Each gate builds
   # the site's archive on the pool` in `gates`, sluice's policy, and
@@ -95,8 +97,8 @@ let
           rule = (gates.branches or { }).${at} or { };
         in
         t.expect (lib.elem archive (
-          rule.required or [ ]
-        )) "[branches.\"${at}\"] required is ${json (rule.required or null)}, without ${archive}"
+          rule.require or [ ]
+        )) "[branches.\"${at}\"] require is ${json (rule.require or null)}, without ${archive}"
         ++
           t.expect (((rule.systems_for or { }).${archive} or null) == [ "linux-x64" ])
             "[branches.\"${at}\".systems_for] ${archive} is ${
@@ -151,11 +153,12 @@ let
           (live.target or null) == {
             cloudflare_workers = {
               folder = "site";
+              archive = "boom-site.tar.gz";
               credentials.CLOUDFLARE_API_TOKEN = "cloudflare-sites";
             };
           }
         )
-        "[installations.site.live] target is ${json (live.target or null)}, not cloudflare_workers from site with the credential cloudflare-sites"
+        "[installations.site.live] target is ${json (live.target or null)}, not cloudflare_workers of boom-site.tar.gz from site with the credential cloudflare-sites"
     ++ t.expect (
       (worker.name or null) == "boom-site"
     ) "site/wrangler.jsonc names the Worker ${json (worker.name or null)}, not \"boom-site\""
@@ -194,7 +197,7 @@ in
   "A site built by site:build" = t.named [ "task" "site:build" ] (component (lib.recursiveUpdate
     timber
     {
-      build.outputs."site.tar.gz".task = "site:build";
+      build.outputs."boom-site.tar.gz".task = "site:build";
     }
   ) moon) "where the site's archive is site:build's";
 
@@ -204,11 +207,11 @@ in
       { build.outputs."boom.tar.gz".task = "boom:dist"; }
   ) moon) "where [build.outputs] names boom.tar.gz";
 
-  "A bolt's gate with no archive" = t.named [ "[branches.\"bolt/*\"]" "required" ] (gates (
+  "A bolt's gate with no archive" = t.named [ "[branches.\"bolt/*\"]" "require" ] (gates (
     lib.recursiveUpdate
       sluice
       {
-        branches."bolt/*".required = [
+        branches."bolt/*".require = [
           "#check-static"
           "#check-fast"
         ];

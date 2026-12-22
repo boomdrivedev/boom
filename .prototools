@@ -1,15 +1,6 @@
-# The application tools, installed by proto and activated by the devenv
-# shell: moon itself, and the Rust toolchain the crate's checks run with
-# (.moon/toolchains.yml reads the pin). The system tools, proto among
-# them, are devenv.nix's.
 moon = "2.6.1"
-# 1.99.1 is the least release that builds LiveStore's Rust client, which
-# boom's store runs on through weir-resident.
+# The least release that builds LiveStore's Rust client.
 rust = "1.99.1"
-# The site's bun: main's gate and each bolt's build the site's archive
-# with it on the pool, and timber's apply installs the site's packages
-# and runs wrangler with it in timber.yml's job, each set up by proto alone
-# (a-site-is-a-component-that-timber-publishes-and-applies). It is the
-# release devenv.nix asserts of nixpkgs' bun for the shell, and
-# root:toolchain holds the two pins to one version.
+# The release devenv.nix asserts of nixpkgs' bun: the pool and timber.yml's job
+# take this one, and the shell takes that one.
 bun = "1.4.2"
