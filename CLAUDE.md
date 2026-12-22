@@ -16,8 +16,7 @@ The store's schema, one folder for each version, `schema/v1/`,
 the signed part of each event's entry in a definition named for its
 event, `proposed_entry` for `v1.Proposed`.
 Version 2 holds a key's add and its removal, `v2.KeyAdded` and
-`v2.KeyRemoved`, a private name's, `v2.PrivateNameAdded` and
-`v2.PrivateNameRemoved`, and a member's accept and reject, `v2.Accepted` and
+`v2.KeyRemoved`, and a member's accept and reject, `v2.Accepted` and
 `v2.Rejected` under `boomdrive.record.accept`, which the cloud writes,
 and version 1 keeps the tree that the cloud speaks. An accept is a
 `v1.Accepted` or a `v2.Accepted` event, a reject a `v1.Rejected` or a
@@ -31,12 +30,10 @@ and `v7.RepositorySet`, which boom does not read yet; `schema/v5/`,
 `schema/v6/` and `schema/v7/` are the folders that
 `boomdrivedev/schemas` publishes, byte for byte, which a test holds to
 their SHA-256. Boom opens each store speaking versions 1, 5, 6 and 7,
-`ledger::SPOKEN`, the published versions of its store that it holds
-whole, and a `v6.IntentAnswered` or a `v7.RepositorySet` counts for
-nothing (`a-person-accepts-rejects-or-splits-an-intents-version`);
-version 2 stays unspoken, since boom's folder holds a private name's
-events, which the published version 2 does not, so weir refuses
-a key's or a private name's add or removal. `examples/` holds the example ledgers, each a
+`ledger::SPOKEN`, published versions of its store, and a
+`v6.IntentAnswered` or a `v7.RepositorySet` counts for nothing
+(`a-person-accepts-rejects-or-splits-an-intents-version`); version 2
+stays unspoken, so weir refuses a key's add or removal. `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
@@ -110,18 +107,7 @@ set 8 an owner adds a key to a person with `boom key add` and removes
 one with `boom key remove`, each an act that the owner's key signs, and
 `boom key show` gives the persons' keys. Boom takes a person's act
 signed by any key that the person held at the act's place, and never
-registers or adds a removed key again. A drive's store holds a private
-list of names, of clients, their machines and private people, which an
-owner keeps from rule set 9 with `boom private-names add` and
-`boom private-names remove`, each an act that the owner's key signs, as
-events of version 2, `v2.PrivateNameAdded` and `v2.PrivateNameRemoved`,
-in the table `private_names`
-(`boom-refuses-a-version-that-names-a-private-name`). No answer of boom
-gives a name of it: `boom log` gives a private name's entry with no
-signed part, and no command shows the list. `boom propose`,
-`boom supersede` and the imports refuse a version that holds a name of
-it, in any of its texts and an SVG image's, before any key signs,
-naming each place and never the name. Every answer is computed from the log:
+registers or adds a removed key again. Every answer is computed from the log:
 the views are the store's tables, which LiveStore's materializers make with boom's judge, the design book,
 the words of a search and what waits on a person among them. Each act
 that a person signs names `read_up_to`, the newest event that the store
