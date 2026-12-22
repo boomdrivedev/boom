@@ -113,10 +113,6 @@ written in the person's name:
 - `boom key add` and `boom key remove`: an owner adds a key to a
   person, such as the key of their passkey, or removes one, signed with
   the owner's key. You never add or remove a person's key.
-- `boom private-names add` and `boom private-names remove`: an owner
-  adds a name to the drive's private list of clients, their machines
-  and private people, or removes one, signed with the owner's key. You
-  never add or remove a private name, and no command shows the list.
 - `boom intent accept`, `boom intent reject` and `boom intent split`:
   a person answers a version of an intent that waits, signed with their
   key. `boom intent done`, `boom intent reopen` and `boom intent

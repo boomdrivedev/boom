@@ -65,14 +65,6 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "a person reads a store's keys from the command line in this release",
     ),
     (
-        "private-names add",
-        "adding a name to the drive's private list is an owner's act, signed with their security key",
-    ),
-    (
-        "private-names remove",
-        "removing a name from the drive's private list is an owner's act, signed with their security key",
-    ),
-    (
         "accept",
         "only a person accepts, in their own terminal, signing with their security key",
     ),

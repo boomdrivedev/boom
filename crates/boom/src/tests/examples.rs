@@ -909,7 +909,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, an owner's add of a key under rule set 7, and an owner's add of a private name under rule set 8.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
         run: refused,
     },
     Scenario {
@@ -946,11 +946,6 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "claims-by-level",
         description: "Two repositories registered; an invariant and an assumption of the whole system, a decision of both repositories, a term of one, a context of one repository and a context of both, each with an invariant that binds it, an accepted narrative of the whole system that includes the system's invariant, an open note on the decision, and a proposed invariant that waits.",
         run: claims_by_level,
-    },
-    Scenario {
-        name: "private-names",
-        description: "An owner who adds two names to the drive's private list and removes one, and a person who is no owner, whose add counts for nothing.",
-        run: private_names,
     },
     Scenario {
         name: "cloud-acts",
@@ -2127,8 +2122,8 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
-    // ada's signed accept of rule set 8, the rule set before an owner adds
-    // or removes a private name, of an agent's proposal of rule set 8.
+    // ada's signed accept of rule set 8, from which an owner adds or
+    // removes a key, of an agent's proposal of rule set 8.
     let symbols = old_proposal(
         "currency-symbols-follow-the-amount",
         "A currency's symbol follows its amount.",
@@ -2152,7 +2147,7 @@ fn older_forms(place: &Place) -> &'static str {
     place.append_by_hand(
         &boom::entry::Entry {
             at: 1_763_424_300,
-            rules: boom::judge::PRIVATE_NAMES,
+            rules: boom::judge::INTENTS - 1,
             read: None,
             actor: boom::entry::Actor::Agent {
                 provenance: "run-1".to_owned(),
@@ -2597,54 +2592,6 @@ fn refused(place: &Place) -> &'static str {
             boom::judge::KEYS - 1,
         ),
         Some(Path::new(&ada)),
-    );
-    // ada's add of a name to the drive's private list under rule set 8:
-    // adding a private name comes with rule set 9.
-    place.append_by_hand(
-        &persons(
-            "ada",
-            Act::PrivateNameAdded {
-                name: "Example Machine".to_owned(),
-            },
-            boom::judge::PRIVATE_NAMES - 1,
-        ),
-        Some(Path::new(&ada)),
-    );
-    "ada"
-}
-
-/// The example `private-names`: ada makes the store and registers bo; an
-/// agent proposes an invariant; ada adds `Example Client` and `Pat
-/// Example` to the drive's private list and removes `Pat Example`; bo's
-/// add of `Example Box`, signed by bo with bo present and committed by
-/// another program, counts for nothing, since bo is no owner
-/// (boom-refuses-a-version-that-names-a-private-name).
-fn private_names(place: &Place) -> &'static str {
-    use boom::entry::Act;
-    let ada = place.made();
-    let bo = place.registered(&ada, "bo", 2);
-    place.proposed("money-has-currency", "Every amount names its currency.");
-    ran(
-        place,
-        &["private-names", "add", "Example Client", "--key", &ada],
-    );
-    ran(
-        place,
-        &["private-names", "add", "Pat Example", "--key", &ada],
-    );
-    ran(
-        place,
-        &["private-names", "remove", "Pat Example", "--key", &ada],
-    );
-    place.append_by_hand(
-        &persons(
-            "bo",
-            Act::PrivateNameAdded {
-                name: "Example Box".to_owned(),
-            },
-            boom::judge::RULES,
-        ),
-        Some(Path::new(&bo)),
     );
     "ada"
 }
@@ -3150,24 +3097,6 @@ fn keys_acts(
     (by_added, by_removed)
 }
 
-/// The persons of `example` that its table `persons` names owners.
-fn owners_of(example: &Value) -> std::collections::BTreeSet<String> {
-    example["tables"]["persons"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|person| person["owner"] == 1)
-        .filter_map(|person| person["name"].as_str().map(str::to_owned))
-        .collect()
-}
-
-/// Whether `name`, a private name of an example, is an invented one: it
-/// holds the word `Example`, in any case.
-fn an_examples_name(name: &Value) -> bool {
-    name.as_str()
-        .is_some_and(|name| name.to_lowercase().contains("example"))
-}
-
 /// The numbers of the entries of `example` that count.
 fn counted_of(example: &Value) -> std::collections::BTreeSet<u64> {
     example["tables"]["judgments"]
@@ -3313,17 +3242,13 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut passkey_act = false;
     let mut added_key_act = false;
     let mut removed_key_act = false;
-    let mut private_name_added = false;
-    let mut private_name_removed = false;
-    let mut private_name_by_no_owner = false;
-    let mut not_examples = Vec::new();
     let mut levels = Levels::default();
     let mut intent_states = BTreeSet::new();
     let mut reopened = false;
     let mut superseded_intent = false;
     let mut second_intent = false;
     let mut uncounted_intent = false;
-    for (name, example) in examples {
+    for (_, example) in examples {
         levels.read(example);
         for row in example["tables"]["intents"]
             .as_array()
@@ -3343,7 +3268,6 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             .flatten()
             .any(|row| row["position"] == 1);
         let counted = counted_of(example);
-        let owners = owners_of(example);
         let (by_added, by_removed) = keys_acts(example);
         added_key_act |= by_added.iter().any(|number| counted.contains(number));
         removed_key_act |= by_removed.iter().any(|number| !counted.contains(number));
@@ -3390,24 +3314,6 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                     uncounted_intent = true;
                 }
             }
-            if let Some(act @ ("private_name_added" | "private_name_removed")) =
-                signed["act"].as_str()
-            {
-                let added = act == "private_name_added";
-                if counted.contains(&number) {
-                    private_name_added |= added;
-                    private_name_removed |= !added;
-                } else if added {
-                    private_name_by_no_owner |= signed["actor"]["person"]
-                        .as_str()
-                        .is_some_and(|person| !owners.contains(person));
-                }
-                if !an_examples_name(&signed["name"]) {
-                    not_examples.push(format!(
-                        "a private name that is not an example's, in entry {number} of {name}"
-                    ));
-                }
-            }
             if signed["act"] == "rejected" {
                 sent_back |= signed["round"] == "send_back"
                     && signed["notes"]
@@ -3419,17 +3325,6 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         for (table, rows) in example["tables"].as_object().into_iter().flatten() {
             if rows.as_array().is_some_and(|rows| !rows.is_empty()) {
                 tables.insert(table.clone());
-            }
-        }
-        for row in example["tables"]["private_names"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            if !an_examples_name(&row["name"]) {
-                not_examples.push(format!(
-                    "a private name that is not an example's, in a row of private_names of {name}"
-                ));
             }
         }
         for judgment in example["tables"]["judgments"]
@@ -3553,18 +3448,6 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             "a person's act signed by a key that an owner added",
         ),
         (removed_key_act, "a person's act signed by a removed key"),
-        (
-            private_name_added,
-            "a counted add to the drive's private list",
-        ),
-        (
-            private_name_removed,
-            "a counted removal from the drive's private list",
-        ),
-        (
-            private_name_by_no_owner,
-            "an add to the drive's private list by a person who is no owner",
-        ),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -3577,7 +3460,6 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a paragraph of the kind {kind}"));
         }
     }
-    missing.extend(not_examples);
     missing.extend(levels.not_held());
     for (held, words) in [
         (diagram, "a diagram"),
@@ -3592,7 +3474,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the twenty-three events, an entry of
+/// Together, the examples hold each of the twenty-one events, an entry of
 /// each rule set from 0 to 10, an intent in each of its six states, with
 /// a reopen that counts, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -3607,9 +3489,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// note of another version; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
-/// that answers a note; a counted add to the drive's private list, a
-/// counted removal from it and an add by a person who is no owner, each
-/// private name an example's; and pages with a paragraph of each of the
+/// that answers a note; and pages with a paragraph of each of the
 /// eight kinds, a diagram, an image, a claim after its paragraph and a
 /// claim that no paragraph names; and levels that hold the whole system,
 /// a repository and a context, each with a claim, a context of two
@@ -3621,7 +3501,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 21);
     assert_eq!(boom::judge::RULES, 10);
     let mut examples = examples();
     let missing = not_held(&examples);
@@ -3985,110 +3865,6 @@ fn selected_words_that_no_example_holds() {
     assert!(
         missing.contains(&"a note that holds selected words".to_owned()),
         "{missing:?}"
-    );
-}
-
-/// The examples hold a counted `private_name_added` entry, a counted
-/// `private_name_removed` entry and a `private_name_added` entry by a
-/// person who is no owner, which counts for nothing, and each name in
-/// their signed parts and in the rows of `private_names` holds the word
-/// `Example` (boom-refuses-a-version-that-names-a-private-name).
-#[test]
-fn a_private_list_among_the_examples() {
-    let examples = examples();
-    let (_, example) = examples
-        .iter()
-        .find(|(name, _)| name == "private-names")
-        .expect("examples/ holds private-names");
-    let counted = counted_of(example);
-    let owners = owners_of(example);
-    let mut acts = Vec::new();
-    for event in example["events"].as_array().unwrap() {
-        let signed = signed_of(event);
-        let act = signed["act"].as_str().unwrap_or_default();
-        if !act.starts_with("private_name_") {
-            continue;
-        }
-        let number = event["number"].as_u64().unwrap();
-        let person = signed["actor"]["person"].as_str().unwrap().to_owned();
-        assert!(an_examples_name(&signed["name"]), "{signed}");
-        acts.push((
-            act.to_owned(),
-            owners.contains(&person),
-            counted.contains(&number),
-        ));
-    }
-    assert_eq!(
-        acts,
-        [
-            ("private_name_added".to_owned(), true, true),
-            ("private_name_added".to_owned(), true, true),
-            ("private_name_removed".to_owned(), true, true),
-            ("private_name_added".to_owned(), false, false),
-        ]
-    );
-    let rows = example["tables"]["private_names"].as_array().unwrap();
-    assert_eq!(rows.len(), 2, "{rows:?}");
-    assert!(
-        rows.iter().all(|row| an_examples_name(&row["name"])),
-        "{rows:?}"
-    );
-    for (name, example) in &examples {
-        let rows = example["tables"]["private_names"].as_array().unwrap();
-        assert!(
-            rows.iter().all(|row| an_examples_name(&row["name"])),
-            "{name}"
-        );
-    }
-}
-
-/// With each `v2.PrivateNameRemoved` event taken out of every example,
-/// the check of what the examples hold names the event, and the counted
-/// removal that it held.
-#[test]
-fn a_removal_that_no_example_holds() {
-    let mut examples = examples();
-    for (_, example) in &mut examples {
-        if let Some(events) = example["events"].as_array_mut() {
-            events.retain(|event| event["name"] != boom::events::v2::PrivateNameRemoved::NAME);
-        }
-    }
-    assert_eq!(
-        not_held(&examples),
-        [
-            "the event v2.PrivateNameRemoved",
-            "a counted removal from the drive's private list"
-        ]
-    );
-}
-
-/// With one `private_name_added` entry's name changed to `Sample Client`,
-/// the check of what the examples hold names the entry whose name is not
-/// an example's.
-#[test]
-fn a_name_that_is_not_an_examples() {
-    let mut examples = examples();
-    let (_, example) = examples
-        .iter_mut()
-        .find(|(name, _)| name == "private-names")
-        .expect("examples/ holds private-names");
-    let event = example["events"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|event| event["name"] == boom::events::v2::PrivateNameAdded::NAME)
-        .unwrap();
-    let number = event["number"].as_u64().unwrap();
-    let signed = event["args"]["signed"]
-        .as_str()
-        .unwrap()
-        .replace(r#""name":"Example Client""#, r#""name":"Sample Client""#);
-    event["args"]["signed"] = Value::String(signed);
-    assert_eq!(
-        not_held(&examples),
-        [format!(
-            "a private name that is not an example's, in entry {number} of private-names"
-        )]
     );
 }
 

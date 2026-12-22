@@ -317,7 +317,6 @@
         "removed_in": null
       }
     ],
-    "private_names": [],
     "claims": [
       {
         "name": "amounts-are-floats",

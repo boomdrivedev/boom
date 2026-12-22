@@ -1,5 +1,5 @@
 {
-  "description": "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, an owner's add of a key under rule set 7, and an owner's add of a private name under rule set 8.",
+  "description": "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
   "accepter": "ada",
   "events": [
     {
@@ -131,19 +131,6 @@
         "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQPYBajTU7OVq07\nhgLKDiW3Fi84sKK5mf9+AtxcB3d+xhqk2v30n0d/1Ud5nlE8GOdj44hXc9uYEFS9BH8/Iw\nnQMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
         "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"c98c02264952447fe3bc92527d68062d7d0a805e42e5cd04a7bccb8ae7c9d6ce\"},\"signers_last_act\":\"6fa5738889839e635bdc7ee35b230266ac4c018527e3c2b1cea1d5c13524ee3d\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}"
       }
-    },
-    {
-      "number": 11,
-      "parent": 10,
-      "name": "v2.PrivateNameAdded",
-      "client": "65950190dd1de8e05962c1d6e8034668",
-      "session": "resident",
-      "args": {
-        "blobs": [],
-        "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFCp8IdqBxIkAV\nG4JGYy2e1CLI2aBAiFO5DmQOHqR3yxPILePeF2l+Wx/DgDcTG0JAJek7cyVF6TUu5y7hWG\nig0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"private_name_added\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942\"},\"signers_last_act\":\"8b8f883df83c09a8845924f7dc401977a24abf94c1f176f37419f323a744c3a7\",\"name\":\"Example Machine\"}"
-      }
     }
   ],
   "tables": {
@@ -173,7 +160,6 @@
         "removed_in": null
       }
     ],
-    "private_names": [],
     "claims": [
       {
         "name": "money-has-currency",
@@ -254,11 +240,6 @@
         "seq": 10,
         "counted": 0,
         "reason": "adding a key comes with rule set 8: this one is of rule set 7"
-      },
-      {
-        "seq": 11,
-        "counted": 0,
-        "reason": "adding a private name comes with rule set 9: this one is of rule set 8"
       }
     ],
     "edges": [],
@@ -355,15 +336,6 @@
         "signer": "ada",
         "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"c98c02264952447fe3bc92527d68062d7d0a805e42e5cd04a7bccb8ae7c9d6ce\"},\"signers_last_act\":\"6fa5738889839e635bdc7ee35b230266ac4c018527e3c2b1cea1d5c13524ee3d\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}",
         "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQPYBajTU7OVq07\nhgLKDiW3Fi84sKK5mf9+AtxcB3d+xhqk2v30n0d/1Ud5nlE8GOdj44hXc9uYEFS9BH8/Iw\nnQMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
-      },
-      {
-        "seq": 11,
-        "act_hash": "c3823d31d73dbbd173e18a79fe7db9dd28b997f0b85bc2d13611dd614ac9bc6e",
-        "act": "private_name_added",
-        "counted": 0,
-        "signer": "ada",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"private_name_added\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942\"},\"signers_last_act\":\"8b8f883df83c09a8845924f7dc401977a24abf94c1f176f37419f323a744c3a7\",\"name\":\"Example Machine\"}",
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFCp8IdqBxIkAV\nG4JGYy2e1CLI2aBAiFO5DmQOHqR3yxPILePeF2l+Wx/DgDcTG0JAJek7cyVF6TUu5y7hWG\nig0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
       }
     ],
     "links": [],
@@ -436,18 +408,9 @@
         "number": 10,
         "leaf": "c0ae05dd01199244034386443dde4ecdf59a1d9c14889d3a1e8c2f3c25d75474",
         "head": "8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942"
-      },
-      {
-        "number": 11,
-        "leaf": "41765787cc8e4423072a9c53ac3bb98b4ce2fd2dd63d1159d4d9e1a624eacef4",
-        "head": "7ef3b095ebe78084a4846a9dbc98910e092c5213f748e9b7d1ad49e46e15ec36"
       }
     ],
     "tree_edge": [
-      {
-        "level": 0,
-        "hash": "41765787cc8e4423072a9c53ac3bb98b4ce2fd2dd63d1159d4d9e1a624eacef4"
-      },
       {
         "level": 1,
         "hash": "e1c05bdb1ad1ac95d9c1823812a69198455c2c15bf295e84171020121f16fafa"
@@ -524,11 +487,11 @@
         "version": "c9eb54c4520d",
         "person": "ada",
         "at": 1763424200,
-        "fixed": 11,
+        "fixed": 10,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"7ef3b095ebe78084a4846a9dbc98910e092c5213f748e9b7d1ad49e46e15ec36\"},\"signers_last_act\":\"c3823d31d73dbbd173e18a79fe7db9dd28b997f0b85bc2d13611dd614ac9bc6e\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED1QkUnGrkq1cRLlvgunriDsBpcvyEuOMkUvDLkxwUSz2MwZo0necGlpVZa1om2qTy-TJKxOM1dTfWk0DSHf5EQ",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942\"},\"signers_last_act\":\"8b8f883df83c09a8845924f7dc401977a24abf94c1f176f37419f323a744c3a7\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBMHUsFsFVHHE4-NqEel9lKgc2jtCxfVPf6il8zTq3w9y1QlF8uPSDjRX9u5L-IM8WbGOSlyuh60APFWzp6gmtB",
       "authors": {
         "person": "ada",
         "versions": [
@@ -552,11 +515,11 @@
         "version": "c9eb54c4520d",
         "person": "ada",
         "at": 1763424200,
-        "fixed": 11,
+        "fixed": 10,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"7ef3b095ebe78084a4846a9dbc98910e092c5213f748e9b7d1ad49e46e15ec36\"},\"signers_last_act\":\"c3823d31d73dbbd173e18a79fe7db9dd28b997f0b85bc2d13611dd614ac9bc6e\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECSx7oTz1BOY0CfbJ8vRBjsEKrOErgvCcBCMeIG7ydpytofn6qJGu3EcfChgoiIA5bOuETsiHllEuAYzfLYYEZE",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942\"},\"signers_last_act\":\"8b8f883df83c09a8845924f7dc401977a24abf94c1f176f37419f323a744c3a7\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA53eKYFTm13umhiEKh28-FqZGlkAJ-L5yU04ROvZadhawLM4VCSB08h0giINeIJ_3vGIgKnYDVyMb5IbBvOdzV",
       "authors": {
         "person": "ada",
         "versions": [
@@ -580,11 +543,11 @@
         "version": "c9eb54c4520d",
         "person": "ada",
         "at": 1763424200,
-        "fixed": 11,
+        "fixed": 10,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"7ef3b095ebe78084a4846a9dbc98910e092c5213f748e9b7d1ad49e46e15ec36\"},\"signers_last_act\":\"c3823d31d73dbbd173e18a79fe7db9dd28b997f0b85bc2d13611dd614ac9bc6e\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDLVP13Z6grY7_bmgFMJcOkri5srBnvuArhuNdeip6Q-h0IM49IRWLC8OB7F1SEdnN9KybT6izqktveX7CeOOQP",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942\"},\"signers_last_act\":\"8b8f883df83c09a8845924f7dc401977a24abf94c1f176f37419f323a744c3a7\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECYLm52lGd2XXVouvIL6Ldvq4i5z8Z4DrekeXQDDoAASvCHVlbzL5Yd_4JColIp1MeqPaWDA2gAM-qXZQ879Vjn",
       "authors": {
         "person": "ada",
         "versions": [

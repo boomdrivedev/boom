@@ -89,51 +89,14 @@ pub const PASSKEYS: u32 = 7;
 /// counts for nothing.
 pub const KEYS: u32 = 8;
 
-/// The rule set from which an owner adds a name to the drive's private
-/// list of clients, their machines and private people, or removes one,
-/// by a signed act, `private_name_added` or `private_name_removed`
-/// (boom-refuses-a-version-that-names-a-private-name). They are new acts,
-/// so their rules are a new rule set
-/// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
-/// counts for nothing.
-pub const PRIVATE_NAMES: u32 = 9;
-
 /// The rule set from which an entry is about an intent of the drive, a
 /// version of it proposed, a person's answer to one, or their mark done,
 /// reopen or cancel, and from which a version of a claim names the intent
 /// versions it came from (boom-keeps-each-intent). They are new acts and
 /// a new field of a version, so their rules are a new rule set
 /// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
-/// counts for nothing.
+/// counts for nothing. Rule set 9 adds no rule over rule set 8.
 pub const INTENTS: u32 = 10;
-
-/// The most characters that a private name holds.
-const LONGEST_PRIVATE_NAME: usize = 200;
-
-/// The form in which boom compares the private name `given`: lowercase,
-/// each run of white space one space, and none at either end. Refused
-/// where `given` is empty or longer than 200 characters, holds no letter
-/// or digit, or holds a control character, a line break among them
-/// (boom-refuses-a-version-that-names-a-private-name). No word of the
-/// refusal names the name.
-pub fn private_name(given: &str) -> Result<String, String> {
-    let length = given.chars().count();
-    if length == 0
-        || length > LONGEST_PRIVATE_NAME
-        || !given.chars().any(char::is_alphanumeric)
-        || given.chars().any(char::is_control)
-    {
-        return Err(
-            "a private name holds a letter or a digit and no control character, in 200 characters or less"
-                .to_owned(),
-        );
-    }
-    Ok(given
-        .split_whitespace()
-        .map(str::to_lowercase)
-        .collect::<Vec<_>>()
-        .join(" "))
-}
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -200,16 +163,6 @@ impl Person {
             .find(|held| held.added_in == self.registered_in)
             .unwrap_or(&self.keys[0])
     }
-}
-
-/// A name of the drive's private list: the entry that added it, and the
-/// entry that removed it, where one did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrivateName {
-    /// The entry that added it.
-    pub added_in: u64,
-    /// The entry that removed it, or none while the list holds it.
-    pub removed_in: Option<u64>,
 }
 
 /// A repository a store registers, with its settings, as the newest
@@ -572,26 +525,12 @@ pub struct State {
     /// The act hash of each person's last signed act, by the person's
     /// name: the newest entry their key signed, counted or not.
     pub signed_last: BTreeMap<String, String>,
-    /// Each name that a counted entry added to the drive's private list,
-    /// by the form in which boom compares names
-    /// (boom-refuses-a-version-that-names-a-private-name).
-    pub private_names: BTreeMap<String, PrivateName>,
     /// The intents of the drive, by name, apart from the claims
     /// (an-intent-is-a-record-of-booms-own).
     pub intents: BTreeMap<String, crate::intent::Intent>,
 }
 
 impl State {
-    /// The names that the drive's private list holds: each that a counted
-    /// entry added and no entry removed, in their form.
-    pub fn private_list(&self) -> Vec<&str> {
-        self.private_names
-            .iter()
-            .filter(|(_, held)| held.removed_in.is_none())
-            .map(|(name, _)| name.as_str())
-            .collect()
-    }
-
     /// The notes on the versions of the claim `name`, in the order
     /// written.
     pub fn notes_of(&self, name: &str) -> Vec<&Note> {
@@ -1052,9 +991,6 @@ fn check_form(act: &Act) -> Result<(), String> {
         Act::KeyRemoved { person, key } => {
             claim::check_name(person)?;
             registered_key(key).map(|_| ())
-        }
-        Act::PrivateNameAdded { name } | Act::PrivateNameRemoved { name } => {
-            private_name(name).map(|_| ())
         }
         Act::Proposed { claim, attach, .. } => {
             check_attach(attach.as_ref())?;
@@ -1522,24 +1458,14 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
                     .to_owned(),
             )
         }
-        Act::PrivateNameAdded { .. } => {
-            return Err(
-                "only an owner adds a name to the drive's private list: a person's act needs their signature"
-                    .to_owned(),
-            )
-        }
-        Act::PrivateNameRemoved { .. } => {
-            return Err(
-                "only an owner removes a name from the drive's private list: a person's act needs their signature"
-                    .to_owned(),
-            )
-        }
         Act::Noted { .. } => return Err("only a person writes a note".to_owned()),
         Act::Sent { .. } => return Err("only a person sends notes".to_owned()),
         Act::IntentAnswered { .. }
         | Act::IntentMarkedDone { .. }
         | Act::IntentReopened { .. }
-        | Act::IntentCanceled { .. } => unreachable!("an agent's act on an intent is refused above"),
+        | Act::IntentCanceled { .. } => {
+            unreachable!("an agent's act on an intent is refused above")
+        }
         Act::Approved { .. } => {
             return Err(
                 "only a person approves a plan: a person's act needs their signature".to_owned(),
@@ -1569,8 +1495,6 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
         }
         Act::KeyAdded { person, key } => check_key_added(state, entry, person, key),
         Act::KeyRemoved { person, key } => check_key_removed(state, entry, person, key),
-        Act::PrivateNameAdded { name } => check_private_name_added(state, entry, name),
-        Act::PrivateNameRemoved { name } => check_private_name_removed(state, entry, name),
         Act::Proposed {
             claim,
             imported,
@@ -2042,58 +1966,6 @@ fn check_key_removed(
         ));
     }
     Ok(Verdict::Counts)
-}
-
-/// An owner's add of `name` to the drive's private list, from rule set
-/// [`PRIVATE_NAMES`]; a name that the list holds, a repeat of the entry
-/// that added it (boom-refuses-a-version-that-names-a-private-name). No
-/// word of a refusal names the name.
-fn check_private_name_added(state: &State, entry: &Entry, name: &str) -> Result<Verdict, String> {
-    if entry.rules < PRIVATE_NAMES {
-        return Err(format!(
-            "adding a private name comes with rule set {PRIVATE_NAMES}: this one is of rule set {}",
-            entry.rules
-        ));
-    }
-    let form = private_name(name)?;
-    let owner = actor_name(&entry.actor).and_then(|name| state.persons.get(name));
-    if !owner.is_some_and(|owner| owner.owner) {
-        return Err("only an owner adds a name to the drive's private list".to_owned());
-    }
-    match state.private_names.get(&form) {
-        Some(PrivateName {
-            added_in,
-            removed_in: None,
-        }) => Ok(Verdict::Repeats(*added_in)),
-        _ => Ok(Verdict::Counts),
-    }
-}
-
-/// An owner's removal of `name` from the drive's private list, from rule
-/// set [`PRIVATE_NAMES`]: a name that the list holds; a name that an entry
-/// removed, and that none added again, a repeat of the entry that removed
-/// it (boom-refuses-a-version-that-names-a-private-name). No word of a
-/// refusal names the name.
-fn check_private_name_removed(state: &State, entry: &Entry, name: &str) -> Result<Verdict, String> {
-    if entry.rules < PRIVATE_NAMES {
-        return Err(format!(
-            "removing a private name comes with rule set {PRIVATE_NAMES}: this one is of rule set {}",
-            entry.rules
-        ));
-    }
-    let form = private_name(name)?;
-    let owner = actor_name(&entry.actor).and_then(|name| state.persons.get(name));
-    if !owner.is_some_and(|owner| owner.owner) {
-        return Err("only an owner removes a name from the drive's private list".to_owned());
-    }
-    match state.private_names.get(&form) {
-        Some(PrivateName {
-            removed_in: Some(removed),
-            ..
-        }) => Ok(Verdict::Repeats(*removed)),
-        Some(_) => Ok(Verdict::Counts),
-        None => Err("the drive's private list holds no such name".to_owned()),
-    }
 }
 
 fn check_registration(
@@ -2951,22 +2823,6 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 });
             }
         }
-        Act::PrivateNameAdded { name } => {
-            let form = private_name(name).expect("a counted add's name reads");
-            state.private_names.insert(
-                form,
-                PrivateName {
-                    added_in: seq,
-                    removed_in: None,
-                },
-            );
-        }
-        Act::PrivateNameRemoved { name } => {
-            let form = private_name(name).expect("a counted removal's name reads");
-            if let Some(held) = state.private_names.get_mut(&form) {
-                held.removed_in = Some(seq);
-            }
-        }
         Act::KeyRemoved { person, key } => {
             let key = registered_key(key).expect("a counted removal's key reads");
             if let Some(held) = state
@@ -3529,35 +3385,5 @@ mod tests {
                     .to_owned()
             )
         );
-    }
-
-    /// Each form of a private name, in which boom compares names, and each
-    /// refusal, whose words name no name.
-    #[test]
-    fn a_private_names_form() {
-        for (given, form) in [
-            ("Example Client", "example client"),
-            ("  example   CLIENT ", "example client"),
-            ("EXAMPLE\u{a0}Client", "example client"),
-            ("Exämple Client", "exämple client"),
-            ("Example-Box 7", "example-box 7"),
-            ("7", "7"),
-            (&"e".repeat(200), &"e".repeat(200)),
-        ] {
-            assert_eq!(private_name(given), Ok(form.to_owned()), "{given:?}");
-        }
-        let refusal = "a private name holds a letter or a digit and no control character, in 200 characters or less";
-        for given in [
-            "",
-            "   ",
-            "-- __ ..",
-            "Example\nClient",
-            "Example\rClient",
-            "Example\tClient",
-            "Example\u{7}Client",
-            &"e".repeat(201),
-        ] {
-            assert_eq!(private_name(given), Err(refusal.to_owned()), "{given:?}");
-        }
     }
 }

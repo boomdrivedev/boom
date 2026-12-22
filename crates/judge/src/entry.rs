@@ -202,19 +202,6 @@ pub enum Act {
         /// The key, an OpenSSH public key line with no comment.
         key: String,
     },
-    /// A name added to the drive's private list of clients, their
-    /// machines and private people by an owner, from rule set 9
-    /// (boom-refuses-a-version-that-names-a-private-name).
-    PrivateNameAdded {
-        /// The name as the owner gave it.
-        name: String,
-    },
-    /// A name removed from the drive's private list by an owner, from
-    /// rule set 9 (boom-refuses-a-version-that-names-a-private-name).
-    PrivateNameRemoved {
-        /// The name as the owner gave it.
-        name: String,
-    },
     /// A version of a claim proposed.
     Proposed {
         /// The claim's version, boxed so a proposal with its edges is no
@@ -393,8 +380,6 @@ impl Act {
             Act::Registered { .. } => "registered",
             Act::KeyAdded { .. } => "key_added",
             Act::KeyRemoved { .. } => "key_removed",
-            Act::PrivateNameAdded { .. } => "private_name_added",
-            Act::PrivateNameRemoved { .. } => "private_name_removed",
             Act::Proposed { .. } => "proposed",
             Act::Accepted { .. } => "accepted",
             Act::Rejected { .. } => "rejected",
@@ -426,16 +411,14 @@ impl Act {
 
     /// The versions the act names, each as its claim's name and its
     /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration, a key's or a
-    /// private name's add or removal, a send, which names notes, or an act
-    /// on an intent, which names an intent ([`Act::intent_target`]).
+    /// withdrawal's each, and none for a registration, a key's add
+    /// or removal, a send, which names notes, or an act on an intent, which
+    /// names an intent ([`Act::intent_target`]).
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
             | Act::KeyAdded { .. }
             | Act::KeyRemoved { .. }
-            | Act::PrivateNameAdded { .. }
-            | Act::PrivateNameRemoved { .. }
             | Act::Repository { .. }
             | Act::Other { .. }
             | Act::Approved { .. }
@@ -725,28 +708,6 @@ struct KeyPart {
     signers_last_act: Option<Option<String>>,
     person: String,
     key: String,
-}
-
-/// A private name's add or removal: the name, after the fields of each
-/// signed act.
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PrivateNamePart {
-    format: String,
-    act: String,
-    at: u64,
-    #[serde(default, skip_serializing_if = "is_zero")]
-    rules: u32,
-    actor: Actor,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    read_up_to: Option<ReadUpTo>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "present"
-    )]
-    signers_last_act: Option<Option<String>>,
-    name: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1137,18 +1098,6 @@ impl Entry {
                     key: key.clone(),
                 })
             }
-            Act::PrivateNameAdded { name } | Act::PrivateNameRemoved { name } => {
-                serde_json::to_string(&PrivateNamePart {
-                    format,
-                    act,
-                    at,
-                    rules,
-                    actor,
-                    read_up_to: read_up_to.clone(),
-                    signers_last_act: signers_last_act.clone(),
-                    name: name.clone(),
-                })
-            }
             Act::Proposed {
                 claim,
                 imported,
@@ -1409,21 +1358,6 @@ impl Entry {
                     },
                 })
             }
-            Some(act @ ("private_name_added" | "private_name_removed")) => {
-                let part: PrivateNamePart = serde_json::from_str(signed).map_err(form)?;
-                let name = part.name;
-                Ok(Entry {
-                    at: part.at,
-                    rules: part.rules,
-                    actor: part.actor,
-                    read: read_of(part.read_up_to, part.signers_last_act)?,
-                    act: if act == "private_name_added" {
-                        Act::PrivateNameAdded { name }
-                    } else {
-                        Act::PrivateNameRemoved { name }
-                    },
-                })
-            }
             Some("proposed") => {
                 // Version 5 holds a relationship, which this boom reads and
                 // does not hold
@@ -1624,7 +1558,7 @@ impl Entry {
                 })
             }
             Some(other) => Err(format!(
-                "its act is {other}, none of registered, key_added, key_removed, private_name_added, private_name_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved, recorded, intent_proposed, intent_answered, intent_marked_done, intent_reopened and intent_canceled, nor another tool's <tool>.<type>"
+                "its act is {other}, none of registered, key_added, key_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved, recorded, intent_proposed, intent_answered, intent_marked_done, intent_reopened and intent_canceled, nor another tool's <tool>.<type>"
             )),
             None => Err("it names no act".to_owned()),
         }
@@ -1659,10 +1593,10 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 
 /// The name of the event that boom writes for each act, `v<N>.<Name>`,
 /// by the act's name as an entry writes it; another tool's act is
-/// `v1.Appended`. A key's add and its removal, and a private name's, are
-/// events of version 2, which version 1 does not hold; each act on an
-/// intent is its event of version 6 (boom-keeps-each-intent), and a
-/// person's answer to an intent's version is version 7's
+/// `v1.Appended`. A key's add and its removal are events of version 2,
+/// which version 1 does not hold; each act on an intent is its event of
+/// version 6 (boom-keeps-each-intent), and a person's answer to an
+/// intent's version is version 7's
 /// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
 /// [`Event::of`] writes one whose claim names its intents as a
@@ -1674,8 +1608,6 @@ pub fn event_name(act: &str) -> &'static str {
         "registered" => v1::Registered::NAME,
         "key_added" => v2::KeyAdded::NAME,
         "key_removed" => v2::KeyRemoved::NAME,
-        "private_name_added" => v2::PrivateNameAdded::NAME,
-        "private_name_removed" => v2::PrivateNameRemoved::NAME,
         "proposed" => v1::Proposed::NAME,
         "accepted" => v1::Accepted::NAME,
         "repository" => v1::RepositorySet::NAME,
@@ -1709,8 +1641,6 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         "registered" => &[v1::Registered::NAME],
         "key_added" => &[v2::KeyAdded::NAME],
         "key_removed" => &[v2::KeyRemoved::NAME],
-        "private_name_added" => &[v2::PrivateNameAdded::NAME],
-        "private_name_removed" => &[v2::PrivateNameRemoved::NAME],
         "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
@@ -1769,12 +1699,10 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 23] = [
+const READINGS: [Reading; 21] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
-    reading::<v2::PrivateNameAdded>(),
-    reading::<v2::PrivateNameRemoved>(),
     reading::<v1::Proposed>(),
     reading::<v5::Proposed>(),
     reading::<v1::Accepted>(),
@@ -1807,8 +1735,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 23] = {
-    let mut names = [""; 23];
+pub const EVENT_NAMES: [&str; 21] = {
+    let mut names = [""; 21];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -2941,7 +2869,7 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 23);
+        assert_eq!(EVENT_NAMES.len(), 21);
         for (act, written, events, definition) in [
             (
                 "accepted",
@@ -2972,8 +2900,6 @@ mod tests {
         for act in [
             "registered",
             "key_added",
-            "private_name_added",
-            "private_name_removed",
             "noted",
             "sent",
             "intent_proposed",
@@ -3022,91 +2948,6 @@ mod tests {
         let signed = key_act(false)
             .signed_part()
             .replace(r#""person":"bo""#, r#""reason":"lost","person":"bo""#);
-        let refused = Entry::parse(&signed).unwrap_err();
-        assert!(refused.contains("unknown field `reason`"), "{refused}");
-    }
-
-    /// Ada's add of a name to the drive's private list, or its removal,
-    /// signed after she read entry 3.
-    fn private_name_act(added: bool) -> Entry {
-        let name = "Example Client".to_owned();
-        Entry {
-            at: 1_763_424_600,
-            rules: crate::judge::RULES,
-            read: Some(Read {
-                read_up_to: ReadUpTo {
-                    number: 3,
-                    head: GENESIS.to_owned(),
-                },
-                signers_last_act: Some(GENESIS.to_owned()),
-            }),
-            actor: Actor::Person("ada".to_owned()),
-            act: if added {
-                Act::PrivateNameAdded { name }
-            } else {
-                Act::PrivateNameRemoved { name }
-            },
-        }
-    }
-
-    #[test]
-    fn a_private_names_add_and_its_removal_read_back_from_their_signed_part() {
-        for (added, act, event, definition) in [
-            (
-                true,
-                "private_name_added",
-                "v2.PrivateNameAdded",
-                "private_name_added_entry",
-            ),
-            (
-                false,
-                "private_name_removed",
-                "v2.PrivateNameRemoved",
-                "private_name_removed_entry",
-            ),
-        ] {
-            let entry = private_name_act(added);
-            let signed = entry.signed_part();
-            assert_eq!(
-                keys(&signed),
-                [
-                    "format",
-                    "act",
-                    "at",
-                    "rules",
-                    "actor",
-                    "read_up_to",
-                    "signers_last_act",
-                    "name"
-                ],
-                "{signed}"
-            );
-            assert!(
-                signed.starts_with(&format!(r#"{{"format":"boom-entry/1","act":"{act}","#)),
-                "{signed}"
-            );
-            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
-            assert_eq!(Entry::parse(&signed).unwrap().signed_part(), signed);
-            assert_eq!(entry.act.name(), act);
-            assert_eq!(event_name(act), event);
-            assert_eq!(events_of(act), [event]);
-            assert!(EVENT_NAMES.contains(&event), "{event}");
-            assert_eq!(definition_of(event), Some(definition));
-            assert_eq!(held_to_definition(event, &signed), Ok(()));
-            assert!(entry.act.targets().is_empty());
-            assert!(entry.act.links().is_empty());
-            let event = Event::of(&signed, Some("signature"), &[]);
-            assert_eq!(event.name, event_name(act));
-            assert_eq!(event.check(&entry), Ok(()));
-        }
-    }
-
-    #[test]
-    fn a_private_names_removal_with_a_reason_is_refused() {
-        let signed = private_name_act(false).signed_part().replace(
-            r#""name":"Example Client""#,
-            r#""reason":"settled","name":"Example Client""#,
-        );
         let refused = Entry::parse(&signed).unwrap_err();
         assert!(refused.contains("unknown field `reason`"), "{refused}");
     }
