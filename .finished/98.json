@@ -1,0 +1,30 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 98,
+  "branch": "bolt/boom-holds-nothing-for-private-names",
+  "head": "2116a1f2e2e754e025f06e538469d05cbf091566",
+  "from": {
+    "agent": "change/booms-private-names-feature-goes",
+    "worktree": "change/booms-private-names-feature-goes",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--booms-private-names-feature-goes",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T09:59:33Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "335c927404fec2cd100851e5bea1b3f3774b5560",
+    "on": "67b487effa8c1d6d9c0e09ec9d17b1e49f7bc849",
+    "submissions": [
+      98
+    ]
+  },
+  "result": "passed",
+  "landed_as": "02a0c244f58c70ba05fcbf2b794d884741a6e36e",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 144000,
+  "runs_with_no_outcome": 2,
+  "span": "00-b4d233f4c6c4da64d737c054342549d8-2f698f28830e435e-01"
+}

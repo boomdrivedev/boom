@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/boom-holds-nothing-for-private-names",
+  "log": "sluice/log@1",
+  "base": "02a0c244f58c70ba05fcbf2b794d884741a6e36e",
+  "verified": true,
+  "covered_by": {
+    "at": "02a0c244f58c70ba05fcbf2b794d884741a6e36e",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 23
+  },
+  "window": 2,
+  "next_place": 5,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "02a0c244f58c70ba05fcbf2b794d884741a6e36e",
+  "made_from": "main",
+  "kept": "2026-12-22T10:02:08Z"
+}
