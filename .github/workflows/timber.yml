@@ -35,4 +35,7 @@ jobs:
           # sign-in.
           registry: ${{ vars.TIMBER_REGISTRY }}
           drive: ${{ vars.TIMBER_DRIVE }}
-          credentials: ${{ secrets.TIMBER_CREDENTIALS }}
+          # A GitHub release's credential is the job's own token.
+          credentials: |
+            ${{ secrets.TIMBER_CREDENTIALS }}
+            boom-releases=${{ github.token }}
