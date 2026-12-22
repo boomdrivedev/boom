@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 95,
+  "branch": "bolt/booms-tree-holds-no-dead-tooling",
+  "head": "15dd256ed28ebfd8fec452fdbb4ea7720445e0c0",
+  "from": {
+    "agent": "chore/boom-drops-copied-skills-and-dead-tooling",
+    "worktree": "chore/boom-drops-copied-skills-and-dead-tooling",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--boom-drops-copied-skills-and-dead-tooling",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T06:34:38Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "60bae51d8a3673e6d3cb535b8546f2be54255308",
+    "on": "67b487effa8c1d6d9c0e09ec9d17b1e49f7bc849",
+    "submissions": [
+      95
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-22T07:51:42Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 954000,
+  "span": "00-c906ca8c8edcdcf395f1dc0b05bd4972-93598ad9c5f4a5aa-01"
+}
