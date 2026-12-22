@@ -6,8 +6,8 @@
 }:
 
 let
-  # proto from its own release build: nixpkgs trails it by minor versions or
-  # more. Linux takes the static musl build, so no loader needs patching.
+  # nixpkgs trails proto by minor versions or more, so this takes its release
+  # build: the static musl one on Linux, which needs no patched loader.
   proto =
     let
       version = "0.63.1";
@@ -42,17 +42,13 @@ let
       '';
     };
 
-  # The application toolchain .prototools pins (moon, Rust and bun), on
-  # PATH. proto's home is this repository's, in the git common dir so every
-  # worktree shares it, and only this repository's pins are read. proto
-  # puts bun's folder of global installs, ~/.bun/bin, beside the pinned
-  # bun; a user's own global install there, such as another moon, would
-  # stand before the pins, so the shell leaves that folder off PATH, as
-  # timber's shell does.
+  # In the git common dir, so every worktree shares one proto home.
   protoHome = ''
     PROTO_HOME="$(${lib.getExe pkgs.git} rev-parse --path-format=absolute --git-common-dir)/proto"
     export PROTO_HOME
   '';
+  # proto's bun puts ~/.bun/bin on PATH, whose global packages would shadow the
+  # pinned tools, so it is dropped again.
   activate = ''
     ${protoHome}
     eval "$(${proto}/bin/proto activate bash --export --no-bin --config-mode upwards 2>/dev/null)"
@@ -60,24 +56,14 @@ let
     export PATH
   '';
 
-  # The site's packages as site/bun.lock locks them, fetched by this shell
-  # outside the gate's sandbox into bun's cache, from which site:install
-  # installs with no network
-  # (the-sites-packages-are-installed-with-no-network-by-flumes-packages-nix).
-  # flume's function at the release devenv.yaml's input `flume` names,
-  # which owns how a site's packages reach a sandboxed gate
-  # (flumes-site-installs-its-packages-with-no-network); a release that
-  # changes its arguments fails this shell's evaluation in the change that
-  # moves it.
+  # A gate's sandbox has no network, so the shell fetches the site's packages.
   sitePackages = import "${inputs.flume}/site/packages.nix" {
     inherit pkgs lib;
     lock = ./site/bun.lock;
     manifest = ./site/package.json;
   };
 
-  # OpenSpec, which root:specs and root:changes validate with: flume's
-  # release, built as nixpkgs builds its older one. Bump the version, then
-  # each hash from the mismatch the build reports.
+  # To bump: the version, then each hash from the mismatch the build reports.
   openspecVersion = "1.14.3";
   openspec = pkgs.openspec.overrideAttrs (
     finalAttrs: _: {
@@ -97,11 +83,7 @@ let
     }
   );
 
-  # Vale, for the pages' writers to run on their prose (.vale.ini,
-  # styles/Boom); no check runs it (no-task-reads-markdown;
-  # booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says).
-  # From its own release: nixpkgs trails it. Bump the version and the four
-  # hashes from the release's checksums file.
+  # To bump: the version, and the four hashes from the release's checksums file.
   valeVersion = "3.24.0";
   valeAssets = {
     aarch64-darwin = {
@@ -133,15 +115,8 @@ let
     installPhase = "install -Dm755 vale $out/bin/vale";
   };
 
-  # Claude Code, run by the plugin's check (claude-code:typecheck) and the
-  # marketplace's (root:marketplace), both through plugins/claude.sh: the
-  # release the hosts run, deneb's, so the plugin is checked against the
-  # engine its users run, every host against one engine, and never the
-  # user's own `claude`, which may be a wrapper adding options of its own
-  # (tools-at-their-pinned-versions). Derived as timber's devenv.nix
-  # derives it, at the release timber pins (boomdrivedev/timber 36747be1).
-  # Bump the version and the four checksums from the release's
-  # manifest.zst.json, as timber's is bumped.
+  # To bump: the version, and the four checksums from the release's
+  # manifest.zst.json.
   claudeVersion = "2.1.327";
   claudeAssets = {
     aarch64-darwin = {
@@ -187,45 +162,19 @@ let
     '';
   };
 
-  # jq, which the plugin's test (claude-code:test) reads the hook's command
-  # with: nixpkgs' build, pinned by devenv.lock and asserted to be this
-  # version, so every host that runs the gate runs the same
-  # (tools-at-their-pinned-versions).
   jq =
     assert pkgs.jq.version == "1.8.2";
     pkgs.jq;
 
-  # bun, which runs the site's checks and wrote site/bun.lock: nixpkgs'
-  # build, pinned by devenv.lock and asserted to be this version, which
-  # root:toolchain reads. .prototools pins the same release for the pool
-  # that builds the site's archive and timber's job that deploys it, and
-  # root:toolchain holds the two pins to one version
-  # (tools-at-their-pinned-versions).
   bun =
     assert pkgs.bun.version == "1.4.2";
     pkgs.bun;
 
-  # cargo-deny, which the crates' lint tasks run over the licence of each
-  # crate that the build resolves, by deny.toml
-  # (a-tools-dependencies-leave-its-license-free;
-  # the-gates-use-cargo-deny-ast-grep-and-gitleaks): nixpkgs' build, pinned
-  # by devenv.lock and asserted to be this version, which root:toolchain
-  # reads (tools-at-their-pinned-versions).
   cargoDeny =
     assert pkgs.cargo-deny.version == "0.20.2";
     pkgs.cargo-deny;
 
-  # The flake's checks' tools
-  # (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
-  # the nix nix:typecheck and nix:test evaluate with, and the statix
-  # nix:lint runs, as timber's are pinned (boomdrivedev/timber 1adfecc7;
-  # timbers-flake-gives-a-module-for-the-bindings-file). nixpkgs'
-  # builds, pinned by devenv.lock and asserted to be these versions, so
-  # every host that runs the gate runs the same
-  # (tools-at-their-pinned-versions). treefmt.nix's nixfmt and deadnix are
-  # from the same nixpkgs. The nix is reached by its path, BOOM_FLAKE_NIX,
-  # and is not on PATH, where the host's own nix, which devenv runs on,
-  # stays.
+  # Reached by BOOM_FLAKE_NIX and not on PATH, where the host's own nix stays.
   flakeNix =
     assert pkgs.nix.version == "2.34.8";
     pkgs.nix;
@@ -233,22 +182,16 @@ let
     assert pkgs.statix.version == "0.5.8-unstable-2026-07-17";
     pkgs.statix;
 
-  # wasm-opt, which builds boom's judge as a WebAssembly module for size
-  # (crates/judge/build-wasm.sh; booms-webassembly-judge-is-built-for-size):
-  # binaryen of the flake's nixpkgs, as flake.lock locks it, the build the
-  # flake's boom-judge-wasm runs, so judge:test and the flake's package run
-  # one wasm-opt. nixpkgs names no binaryen by its release, and this
-  # shell's nixpkgs gives another. Asserted to be this release, which
-  # root:toolchain and nix:test read (tools-at-their-pinned-versions).
+  # The flake's binaryen, so judge:test and the flake's boom-judge-wasm run one
+  # wasm-opt; this shell's nixpkgs gives another release.
   flakePkgs =
     (import ./nix/inputs.nix { }).inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
   binaryen =
     assert flakePkgs.binaryen.version == "133";
     flakePkgs.binaryen;
 
-  # Allium's checker, run by models:typecheck over the design models
-  # (models/). From its own release: nixpkgs holds none. Bump the version
-  # and the four hashes from the release's assets' digests.
+  # nixpkgs holds no Allium. To bump: the version, and the four hashes from the
+  # release's assets' digests.
   alliumVersion = "3.7.2";
   alliumAssets = {
     aarch64-darwin = {
@@ -281,15 +224,7 @@ let
   };
 in
 {
-  # The system tools are this file's, pinned by devenv.lock; moon and Rust
-  # are .prototools', installed by the boom:proto:install task on
-  # entering the shell and activated by enterShell. OpenSpec and Vale are
-  # the releases pinned above, never the host's
-  # (tools-at-their-pinned-versions). The site's tools are bun and Biome,
-  # which treefmt runs too, and Playwright with the one browser it drives,
-  # for the site's screenshots (site/scripts/shots.mjs).
   packages = [
-    # Allium's checker (models:typecheck).
     allium
     pkgs.git
     proto
@@ -298,42 +233,20 @@ in
     bun
     pkgs.biome
     pkgs.playwright-test
-    # The plugin's checks: Claude Code validates the plugin and the
-    # marketplace (claude-code:typecheck, root:marketplace), and jq reads
-    # the hook's command in the plugin's test (claude-code:test).
     claude
     jq
-    # The flake's lint (nix/moon.yml).
     statix
-    # The licence of each crate that the build resolves (boom:lint,
-    # judge:lint; deny.toml).
     cargoDeny
-    # The bindings of boom's judge as a WebAssembly module
-    # (crates/judge/test-wasm.sh): the release of the crate wasm-bindgen
-    # that crates/judge/Cargo.toml pins with `=0.2.127`, which
-    # root:toolchain holds to the version Cargo.lock locks.
+    # The release that crates/judge/Cargo.toml pins: the CLI reads only a module
+    # that the same release of the crate built.
     pkgs.wasm-bindgen-cli_0_2_127
-    # wasm-opt, which builds that module for size, the flake's binaryen.
     binaryen
   ];
 
-  # The flake's checks (nix/check.sh): the pinned nix by its path, and the
-  # flake's inputs as flake.lock locks them (nix/inputs.nix), fetched by
-  # this shell outside the gate's sandbox and given to nix:typecheck and
-  # nix:test by their store paths, which they read with no network and no
-  # nix daemon, so every host evaluates the flake against the inputs the
-  # lock pins (tools-at-their-pinned-versions;
-  # a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision).
   env.BOOM_FLAKE_NIX = "${flakeNix}/bin/nix";
+  # The gate's sandbox reaches no network and no nix daemon, so the shell fetches
+  # what the flake's checks read and gives it by store path.
   env.BOOM_FLAKE_INPUTS = builtins.toJSON (import ./nix/inputs.nix { }).paths;
-  # And each git source of Cargo.lock at the revision it names, by its
-  # tree's store path, fetched by sluice's nix/git-trees.nix at the release
-  # devenv.yaml's input `sluice` names, with sluice's check of the git
-  # crates' hashes against those trees, which nix:typecheck calls on
-  # nix/packages/git-crates.nix
-  # (a-tools-flake-takes-each-git-dependency-from-its-lock). A release
-  # that changes either one's arguments fails nix:typecheck in the change
-  # that moves it.
   env.BOOM_GIT_TREES = builtins.toJSON (
     import "${inputs.sluice}/nix/git-trees.nix" {
       lock = builtins.fromTOML (builtins.readFile ./Cargo.lock);
@@ -341,24 +254,15 @@ in
   );
   env.BOOM_GIT_CRATES_CHECK = "${inputs.sluice}/nix/tests/git-crates.nix";
 
-  # OpenSSH's ssh-keygen, which the test of a passkey's signature holds
-  # boom's reading of the form to (crates/boom/tests/end_to_end/signatures.rs;
-  # a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key): the
-  # release of this shell's nixpkgs, pinned by devenv.lock, which reads the
-  # security key forms. Given by its path and not in `packages`, so the
-  # shell's ssh and ssh-keygen stay the host's.
+  # By its path and not in `packages`, so the shell's ssh stays the host's.
   env.BOOM_SSH_KEYGEN = "${pkgs.openssh}/bin/ssh-keygen";
 
-  # The site's packages, given to site:install by their store path
-  # (site/scripts/install.sh;
-  # the-sites-packages-are-installed-with-no-network-by-flumes-packages-nix).
   env.BOOM_SITE_PACKAGES = "${sitePackages}";
 
   env.PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
 
-  # moon's task archives (.moon/cache/outputs) are a link into the git common
-  # dir, so every worktree shares them. The rest of .moon/cache records the
-  # checkout's absolute paths and stays its own.
+  # Only .moon/cache/outputs is shared between worktrees: the rest of .moon/cache
+  # records the checkout's absolute paths.
   enterShell = ''
     if _moon_root="$(git rev-parse --show-toplevel 2>/dev/null)" &&
       _moon_common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
@@ -369,33 +273,26 @@ in
         rm -rf "$_moon_cache/outputs"
         ln -s "$_moon_common/moon-outputs" "$_moon_cache/outputs"
       fi
-      # moon puts $MOON_HOME/bin on every task's PATH too: this repository's,
-      # beside proto's, so no moon of the user's runs in a task.
+      # moon puts $MOON_HOME/bin on every task's PATH, so no moon of the user's
+      # runs in a task.
       MOON_HOME="$_moon_common/moon-home"
       export MOON_HOME
     fi
     unset _moon_root _moon_common _moon_cache
-    # A sluice run is handed its share of the host's cores (SLUICE_JOBS):
-    # cargo builds and runs tests with that many, so the runs the host's
-    # bound lets go at once share its cores rather than each taking them
-    # all. A session's own shell, with no SLUICE_JOBS, keeps every core.
+    # SLUICE_JOBS is a sluice run's share of the host's cores.
     if [ -n "''${SLUICE_JOBS:-}" ]; then
       CARGO_BUILD_JOBS="$SLUICE_JOBS"
       RUST_TEST_THREADS="$SLUICE_JOBS"
       export CARGO_BUILD_JOBS RUST_TEST_THREADS
     fi
-    # Only activates: sluice sources this inside its executor, where
-    # nothing may be installed.
+    # Only activates: sluice sources this where nothing may be installed.
     ${activate}
   '';
 
-  # The versions .prototools lists, installed on entering the shell, before
-  # enterShell activates them and before devenv's own treefmt run formats
-  # with the pinned rustfmt. Rust is rustup's first, with the components
-  # rust-toolchain.toml names: proto's own install of it leaves them out.
-  # A task, not part of enterShell: the script `devenv print-dev-env` prints
-  # holds enterShell and none of the tasks, so a check run sourcing it never
-  # installs.
+  # A task, not part of enterShell: `devenv print-dev-env`, which a check run
+  # sources, prints enterShell and no task, so a check never installs. rustup
+  # installs Rust first, since proto's own install leaves out the components that
+  # rust-toolchain.toml names.
   tasks."boom:proto:install" = {
     exec = ''
       cd "$(${lib.getExe pkgs.git} rev-parse --show-toplevel)"

@@ -1,35 +1,6 @@
-# timber's policy for boom, which timber reads at a landed revision of
-# main (`the-policy-is-read-from-a-landed-revision`). timber's publish
-# names, tags and records each version of boom from it, and nothing of
-# boom's tree does (`no-file-of-a-tree-carries-a-version`): each landing
-# on main that changes a component is a version that git-cliff names
-# under the bump below and renders the notes of under cliff.toml, and
-# timber tags the landed commit
-# (`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`).
-# nix:test's cases, nix/tests/policy.nix, hold this file to the specs
-# versioning and site-pages, and its signers to boom's workflows.
-#
-# timber's one workflow, .github/workflows/timber.yml, which `timber init
-# actions` writes from this file, publishes each landing of main and then
-# follows it, and applies each installation the cloud dispatches, by the
-# one step of timber's action
-# (`every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`),
-# and signs as main below.
-
-# boom. It packs no output: every host takes boom through Boomdrive's
-# flake, which takes boom's own flake at a version's tag and its packages
-# boom and boom-claude-plugin from it unchanged
-# (`the-flakes-set-is-each-tool-at-a-release-tag`,
-# `plugins-come-from-the-tools-flake`), so a version is a name and a tag.
-# Its paths are what boom's flake builds its packages and its module from,
-# the toolchain's pin, the crates, the store's schema and the flake under
-# nix/, with the plugins and the marketplace that a host takes at the tag.
-# So each landing that changes what a version of boom is made from moves
-# its version, and a landing of the site, the specs, the examples or the
-# docs alone makes none. A path names a folder whole where the flake reads
-# a folder, so a file that the flake comes to read in it needs no change
-# here. The prefix `v` carries on from boom's tags, `v0.1.0` to
-# `v0.43.3`, which timber's publish counts on from.
+# boom packs no output: a host takes it through Boomdrive's flake at the
+# version's tag. Its paths are what the flake builds from, the plugins and the
+# marketplace.
 [[component]]
 name = "boom"
 outputs = []
@@ -47,62 +18,32 @@ paths = [
 ]
 prefix = "v"
 
-# The site, https://boom.boomdrive.dev: one archive of the pages
-# site:archive builds, packed in the `file` ecosystem as its own bytes
-# (`a-site-is-a-component-that-timber-publishes-and-applies@745e48ce99fd`).
-# Its paths are the inputs of site:archive: the site's files, moon's
-# workspace and the bun .prototools pins. So a landing that changes the
-# site makes a site version and no version of boom, and one that moves
-# .prototools makes both. Its tags are site-v<version>.
+# The site's paths are site:archive's inputs.
 [[component]]
 name = "site"
-outputs = ["site.tar.gz"]
+outputs = ["boom-site.tar.gz"]
 paths = ["site/**", ".moon/**", ".prototools"]
 prefix = "site-v"
-projections = { "site.tar.gz" = "file" }
+projections = { "boom-site.tar.gz" = "file" }
 
-# boom's bump, which cliff.toml's [bump] gave each version up to
-# `v0.43.3`: a feature bumps the minor version, and while boom's major
-# version is 0, a breaking change does too, where timber's given rule
-# would make boom 1.0.0.
+# While boom's major version is 0, a breaking change bumps the minor version.
 [version]
 features_always_bump_minor = true
 breaking_always_bump_major = false
 
-# The site's archive, which main's gate and each bolt's build on the
-# pool's linux-x64 (.config/sluice.toml), so that each landing's verdict
-# names its build, and a publish takes the cache entry the pool pushed and
-# builds nothing
-# (`a-publish-with-verdicts-asks-the-build-seam-for-nothing`). timber's
-# policy names no component setup that a publish could build it under.
-[build.outputs."site.tar.gz"]
+[build.outputs."boom-site.tar.gz"]
 task = "site:archive"
 
-# boom's Actions pool: the workflow identity of
-# .github/workflows/sluice.yml on main, as .config/sluice.toml's
-# [signers.forge] names it, claiming the verdict of the site's archive
-# alone.
+# The pool's workflow, as .config/sluice.toml's [signers.forge] names it.
 [signers.forge]
 workflow = "https://github.com/boomdrivedev/boom/.github/workflows/sluice.yml@refs/heads/main"
 kinds = ["verdict"]
 checks = ["site:archive"]
 
-# main, the job of the workflow timber on main, which signs each claim and
-# each move with its workflow identity: one workflow on one ref
-# (`timber-signs-in-a-ci-job-by-its-workflow-identity@e93c0bf8dc9e`). It
-# signs the provenance of each version it publishes and each move the
-# policy makes. It claims no verdict, so no job of it judges a build.
-# nix:test holds the listing to the workflow's file.
 [signers.main]
 workflow = "https://github.com/boomdrivedev/boom/.github/workflows/timber.yml@refs/heads/main"
 kinds = ["provenance", "promotion"]
 
-# A version is accepted only with main's provenance of every artifact and
-# the pool's verdict of the site's archive: the archive was built by the
-# build the landing's verdict names. main's counted provenance tells each
-# artifact's output, so the site's archive is asked its own task's verdict
-# alone, and boom, which packs none, is asked none
-# (`the-policy-names-the-artifacts-each-claim-is-asked-of`).
 [acceptance]
 require = [
   { kind = "provenance", signers = [
@@ -113,29 +54,11 @@ require = [
   ] },
 ]
 
-# boom's GitHub release follows beta: each version that beta takes is
-# released by the tag of the landed commit, its notes as its text, as
-# boom's releases were up to `v0.43.3`, and with no asset, since boom packs
-# none, applied by timber.yml's job. stable stays as timber gives it,
-# bound to beta and moved by a person's promotion. The credential is the
-# job's own token, which `timber init actions` gives the step once this
-# table is in main's landed policy, and contents: write lets it make the
-# release in this repository
-# (`a-github-release-target-runs-gh-with-a-token-read-at-use`).
 [installations.boom.github]
 channel = "beta"
 runs = { ci = "github-actions" }
 target.github_release = { credential = "boom-releases", assets = [] }
 
-# The site's Worker, boom-site, in production's Cloudflare account, which
-# holds the zone of boomdrive.dev: it follows beta, so a change goes live
-# when it lands, and timber.yml's job applies it under proto's setup
-# through timber's own cloudflare_workers, from site/, whose
-# wrangler.jsonc names the Worker and its custom domain
-# (`boomdrives-own-sites-deploy-to-cloudflare-workers-through-timber@239a34727949`).
-# The credential cloudflare-sites is a token that deploys Workers in that
-# account alone, the operator's, a line of the TIMBER_CREDENTIALS that the
-# job reads for this installation.
 [installations.site.live]
 channel = "beta"
 runs = { ci = "github-actions" }
@@ -143,4 +66,7 @@ setup = "proto"
 
 [installations.site.live.target.cloudflare_workers]
 folder = "site"
+archive = "boom-site.tar.gz"
+# A token that deploys Workers in the account of boomdrive.dev alone, a line
+# of the secret TIMBER_CREDENTIALS.
 credentials = { CLOUDFLARE_API_TOKEN = "cloudflare-sites" }
