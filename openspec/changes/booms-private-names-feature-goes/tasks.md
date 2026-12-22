@@ -16,7 +16,7 @@ Each command runs in the devenv shell, `devenv shell -- <command>`. A search pas
 
 ## 3. No example of the feature
 
-- [ ] 3.1 `examples/private-names.json` goes. `examples/refused.json` loses its last event, number 11, and the words of its description that name it, and each other event stays byte for byte. In `crates/boom/src/tests/examples.rs`, the scenario `private-names`, the last entry of the scenario `refused` with its words in the description, the three findings of `not_held` on a private list, its search for names that are no example's, the tests `a_private_list_among_the_examples`, `a_removal_that_no_example_holds` and `a_name_that_is_not_an_examples`, and each helper that only they use go: `sluice exec main -- moon run boom:test-files -- tests::examples::the_events_of_each_example` passes
+- [x] 3.1 `examples/private-names.json` goes. `examples/refused.json` loses its last event, number 11, and the words of its description that name it, and each other event stays byte for byte. In `crates/boom/src/tests/examples.rs`, the scenario `private-names`, the last entry of the scenario `refused` with its words in the description, the three findings of `not_held` on a private list, its search for names that are no example's, the tests `a_private_list_among_the_examples`, `a_removal_that_no_example_holds` and `a_name_that_is_not_an_examples`, and each helper that only they use go: `sluice exec main -- moon run boom:test-files -- tests::examples::the_events_of_each_example` passes
 
 ## 4. No event, act or table of the feature
 

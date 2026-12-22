@@ -1,5 +1,5 @@
 {
-  "description": "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, an owner's add of a key under rule set 7, and an owner's add of a private name under rule set 8.",
+  "description": "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
   "accepter": "ada",
   "events": [
     {
@@ -130,19 +130,6 @@
         "files": [],
         "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQPYBajTU7OVq07\nhgLKDiW3Fi84sKK5mf9+AtxcB3d+xhqk2v30n0d/1Ud5nlE8GOdj44hXc9uYEFS9BH8/Iw\nnQMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
         "signed": "{\"format\":\"boom-entry/1\",\"act\":\"key_added\",\"at\":1763424200,\"rules\":7,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":9,\"head\":\"c98c02264952447fe3bc92527d68062d7d0a805e42e5cd04a7bccb8ae7c9d6ce\"},\"signers_last_act\":\"6fa5738889839e635bdc7ee35b230266ac4c018527e3c2b1cea1d5c13524ee3d\",\"person\":\"bo\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAABHNzaDo=\"}"
-      }
-    },
-    {
-      "number": 11,
-      "parent": 10,
-      "name": "v2.PrivateNameAdded",
-      "client": "65950190dd1de8e05962c1d6e8034668",
-      "session": "resident",
-      "args": {
-        "blobs": [],
-        "files": [],
-        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFCp8IdqBxIkAV\nG4JGYy2e1CLI2aBAiFO5DmQOHqR3yxPILePeF2l+Wx/DgDcTG0JAJek7cyVF6TUu5y7hWG\nig0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"private_name_added\",\"at\":1763424200,\"rules\":8,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"8e57e0bc5e5ddc8114a16c7074805271617c2a433f2d5c0d09f95c63839cc942\"},\"signers_last_act\":\"8b8f883df83c09a8845924f7dc401977a24abf94c1f176f37419f323a744c3a7\",\"name\":\"Example Machine\"}"
       }
     }
   ],
