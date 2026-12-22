@@ -5,7 +5,7 @@ Each command runs in the devenv shell, `devenv shell -- <command>`. A search pas
 ## 1. No write checks a text against a list
 
 - [x] 1.1 `crates/boom/src/tests/private_names.rs` goes, with its line in `tests/mod.rs`. In `crates/boom/src/cli.rs`, `boom propose` and `boom supersede` build no texts and call no check: the reading `written_body`, the pairs `answered`, `texts` and the call in the write go, and so do the field `named` of `KeptImages` and the copies that fill it (design, decision 6). `images_beside` still refuses each wrong image: `sluice exec main -- moon run boom:test-files -- tests::images::` passes
-- [ ] 1.2 `crates/boom/src/cli.rs`: `boom intent propose` and `boom intent split` build no texts and call no check, and their comments say nothing of a list: `sluice exec main -- moon run boom:test-files -- tests::intents::a_split` passes
+- [x] 1.2 `crates/boom/src/cli.rs`: `boom intent propose` and `boom intent split` build no texts and call no check, and their comments say nothing of a list: `sluice exec main -- moon run boom:test-files -- tests::intents::a_split` passes
 - [ ] 1.3 `crates/boom/src/cli.rs`: `check_records` and `lines_before` go, with their call in the import, so an import is judged record by record as before: `sluice exec main -- moon run boom:test-files -- tests::import::` passes
 - [ ] 1.4 `crates/boom/src/private_names.rs` goes, with its line in `lib.rs`. In `crates/boom/src/terms.rs`, `TABLE`, `OPEN`, `CLOSE` and `split_names` are private to the module (design, decision 6). Nothing of the crate's library is unused: `sluice exec main -- cargo clippy -p boom --lib --all-features -- -D warnings` passes
 

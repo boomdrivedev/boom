@@ -2873,9 +2873,7 @@ struct IntentProposed {
 /// `boom intent propose`: an agent's version of an intent, with its
 /// provenance and no signature, which waits on a person's answer, or a
 /// person's, signed with their key, which is their accept
-/// (what-a-member-makes-is-approved-by-their-act). Its texts are held to
-/// the drive's private list before the judge and before any key signs
-/// (boom-refuses-a-version-that-names-a-private-name).
+/// (what-a-member-makes-is-approved-by-their-act).
 fn intent_propose(
     path: &Location,
     given: &IntentProposed,
@@ -2911,15 +2909,6 @@ fn intent_propose(
         }
         None => None,
     };
-    let written_body = body
-        .as_deref()
-        .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
-    let texts = crate::private_names::intent_texts(
-        &given.name,
-        &given.subject,
-        written_body.as_deref(),
-        given.provenance.as_deref().filter(|_| key.is_none()),
-    );
     let mut store = Store::open_to_write(path)?;
     let signer = key.map(|key| keys.signer(key)).transpose()?;
     let scope = Scope {
@@ -2935,7 +2924,6 @@ fn intent_propose(
         None,
     );
     let (written, state) = write_told(&mut store, &scope, signer.as_deref(), &blobs, |state| {
-        crate::private_names::check(&state.private_list(), &texts)?;
         let actor = match (&signer, key) {
             (Some(signer), Some(key)) => Actor::Person(person_of(state, signer.as_ref(), key)?),
             _ => Actor::Agent {
@@ -3120,27 +3108,6 @@ fn intent_act(
         let mut made = Vec::new();
         if act == IntentMove::Split {
             made = split_into(&name, &version, into)?;
-            // The name of each intent that a split makes is held to the
-            // drive's private list before its subject, so that no refusal
-            // gives a name of the list as a place.
-            let list = state.private_list();
-            let names: Vec<crate::private_names::Text> = made
-                .iter()
-                .enumerate()
-                .map(|(at, made)| crate::private_names::Text {
-                    place: crate::private_names::Place::SplitName(at + 1),
-                    text: made.name.clone(),
-                })
-                .collect();
-            crate::private_names::check(&list, &names)?;
-            let subjects: Vec<crate::private_names::Text> = made
-                .iter()
-                .map(|made| crate::private_names::Text {
-                    place: crate::private_names::Place::SplitSubject(made.name.clone()),
-                    text: made.subject.clone(),
-                })
-                .collect();
-            crate::private_names::check(&list, &subjects)?;
         }
         let person = person_of(state, signer.as_ref(), key)?;
         let (entry_act, told) = match act {
