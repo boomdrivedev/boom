@@ -49,11 +49,11 @@ tasks:
       fi
       bun ./node_modules/astro/bin/astro.mjs build
       mkdir -p archive
-      tar -czf archive/site.tar.gz -C dist .
+      tar -czf archive/boom-site.tar.gz -C dist .
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     inputs: ['src/**/*', 'public/**/*', 'astro.config.mjs', 'package.json', 'bun.lock', 'scripts/install.sh', 'tsconfig.json', '/.prototools']
-    outputs: ['archive/site.tar.gz']
+    outputs: ['archive/boom-site.tar.gz']
     options: {mutex: 'astro'}
   # In no layer: it checks nothing. The devenv shell fetches the packages, so it
   # needs no network.

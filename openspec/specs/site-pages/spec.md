@@ -7,7 +7,7 @@ How boom's site, its pages, is published and served: as the component `site` of 
 
 ### Requirement: The site is a component of timber's policy
 
-`.config/timber.toml` SHALL declare the `[[component]]` `site`, whose one output, `site.tar.gz`, is projected as a `file`, with the prefix `site-v` and paths that hold `site/**` and `.prototools`. So a landing that changes the site makes a version of the site, tagged `site-v<version>`, and no version of boom (`a-site-is-a-component-that-timber-publishes-and-applies@745e48ce99fd`).
+`.config/timber.toml` SHALL declare the `[[component]]` `site`, whose one output, `boom-site.tar.gz`, is projected as a `file`, with the prefix `site-v` and paths that hold `site/**` and `.prototools`. So a landing that changes the site makes a version of the site, tagged `site-v<version>`, and no version of boom (`a-site-is-a-component-that-timber-publishes-and-applies@745e48ce99fd`).
 
 #### Scenario: The component as it lands
 
@@ -21,16 +21,16 @@ How boom's site, its pages, is published and served: as the component `site` of 
 
 ### Requirement: site:archive builds the site's archive
 
-`[build.outputs."site.tar.gz"]` SHALL name the task `site:archive`, which installs `site/bun.lock`, builds the site and packs `dist/` as `site/archive/site.tar.gz`, and no `[build.outputs]` SHALL name an output that no component packs. In the devenv shell the task installs as `site:install` does, with no network; on a machine that proto sets up alone it installs frozen from the registry (`a-site-installs-its-packages-with-no-network-from-its-lockfile@6924d30d5864`).
+`[build.outputs."boom-site.tar.gz"]` SHALL name the task `site:archive`, which installs `site/bun.lock`, builds the site and packs `dist/` as `site/archive/boom-site.tar.gz`, and no `[build.outputs]` SHALL name an output that no component packs. In the devenv shell the task installs as `site:install` does, with no network; on a machine that proto sets up alone it installs frozen from the registry (`a-site-installs-its-packages-with-no-network-from-its-lockfile@6924d30d5864`).
 
 #### Scenario: The task as it lands
 
 - **WHEN** `nix:test` reads `.config/timber.toml` and `site/moon.yml`
-- **THEN** `site.tar.gz` is built by `site:archive`, the task `archive` of `site/moon.yml` outputs `archive/site.tar.gz`, and the case reports nothing
+- **THEN** `boom-site.tar.gz` is built by `site:archive`, the task `archive` of `site/moon.yml` outputs `archive/boom-site.tar.gz`, and the case reports nothing
 
 #### Scenario: An archive that is not site:archive's
 
-- **WHEN** the case reads, each in place of the tree's policy, one whose `site.tar.gz` is built by `site:build`, and one whose `[build.outputs]` names `boom.tar.gz`
+- **WHEN** the case reads, each in place of the tree's policy, one whose `boom-site.tar.gz` is built by `site:build`, and one whose `[build.outputs]` names `boom.tar.gz`
 - **THEN** it reports a line for each, naming the task and `site:build`, or `[build.outputs]` and `boom.tar.gz`
 
 ### Requirement: Each gate builds the site's archive on the pool
@@ -72,7 +72,7 @@ timber's policy SHALL list the signer `forge` as the workflow `sluice.yml` on `m
 
 ### Requirement: The site's Worker follows beta
 
-`.config/timber.toml`'s `[installations.site.live]` SHALL follow `beta`, run in CI, `runs = { ci = "github-actions" }`, under `setup = "proto"`, and deploy through timber's `cloudflare_workers` from the folder `site` with the credential `cloudflare-sites` as `CLOUDFLARE_API_TOKEN`. No workflow of the tree SHALL build or deploy the site by steps of its own (`boomdrives-own-sites-deploy-to-cloudflare-workers-through-timber@239a34727949`).
+`.config/timber.toml`'s `[installations.site.live]` SHALL follow `beta`, run in CI, `runs = { ci = "github-actions" }`, under `setup = "proto"`, and deploy through timber's `cloudflare_workers` from the folder `site` with the archive `boom-site.tar.gz` and the credential `cloudflare-sites` as `CLOUDFLARE_API_TOKEN`. No workflow of the tree SHALL build or deploy the site by steps of its own (`boomdrives-own-sites-deploy-to-cloudflare-workers-through-timber@239a34727949`).
 
 #### Scenario: The installation as it lands
 

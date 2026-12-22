@@ -21,17 +21,17 @@ prefix = "v"
 # The site's paths are site:archive's inputs.
 [[component]]
 name = "site"
-outputs = ["site.tar.gz"]
+outputs = ["boom-site.tar.gz"]
 paths = ["site/**", ".moon/**", ".prototools"]
 prefix = "site-v"
-projections = { "site.tar.gz" = "file" }
+projections = { "boom-site.tar.gz" = "file" }
 
 # While boom's major version is 0, a breaking change bumps the minor version.
 [version]
 features_always_bump_minor = true
 breaking_always_bump_major = false
 
-[build.outputs."site.tar.gz"]
+[build.outputs."boom-site.tar.gz"]
 task = "site:archive"
 
 # The pool's workflow, as .config/sluice.toml's [signers.forge] names it.
@@ -66,6 +66,7 @@ setup = "proto"
 
 [installations.site.live.target.cloudflare_workers]
 folder = "site"
+archive = "boom-site.tar.gz"
 # A token that deploys Workers in the account of boomdrive.dev alone, a line
 # of the secret TIMBER_CREDENTIALS.
 credentials = { CLOUDFLARE_API_TOKEN = "cloudflare-sites" }
