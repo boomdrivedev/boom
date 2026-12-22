@@ -26,4 +26,4 @@ scenario. Each task names the moon task that proves it, run as written.
 
 ## 5. The checks of the change
 
-- [x] 5.1 The checks of the projects that the change touches pass: `devenv shell -- sluice exec main -- moon run boom:format`, `devenv shell -- sluice exec main -- moon run boom:lint`, `devenv shell -- sluice exec main -- moon run boom:typecheck`, `devenv shell -- sluice exec main -- moon run boom:test`, `devenv shell -- sluice exec main -- moon run claude-code:lint`, `devenv shell -- sluice exec main -- moon run root:changes` and `devenv shell -- sluice exec main -- moon run root:specs`
+- [x] 5.1 The checks of the projects that the change touches pass: `devenv shell -- sluice exec main -- moon run boom:format`, `devenv shell -- sluice exec main -- moon run boom:lint`, `devenv shell -- sluice exec main -- moon run boom:typecheck`, `devenv shell -- sluice exec main -- moon run boom:test`, `devenv shell -- sluice exec main -- moon run claude-code:lint` and `devenv shell -- sluice exec main -- check-openspec`

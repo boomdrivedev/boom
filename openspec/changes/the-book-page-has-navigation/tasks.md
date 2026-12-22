@@ -32,4 +32,4 @@ browser.
 
 - [x] 5.1 A screenshot test in a real browser: on a copy of the store, run `boom page --no-open`, and load the book page, a narrative's page and the page of a search in Chromium with the site's pinned Playwright, at 1280 and at 400 pixels wide. At 400, click "Contents". The shots prove "A narrow window" and "A wide window". Keep the shots out of the tree, and attach them to the change's report
 - [x] 5.2 Say in `README.md`, in Plain, that the page gives a bar of views, the book's contents and a search. Proved by `root:format` and `root:terms`
-- [ ] 5.3 Run `sluice exec main` for the gate's checks: `boom:format`, `boom:lint`, `boom:typecheck`, `boom:test`, `root:specs`, `root:changes` and `root:terms`
+- [ ] 5.3 Run `sluice exec main` for the gate's checks: `boom:format`, `boom:lint`, `boom:typecheck`, `boom:test`, `root:openspec` and `root:terms`
