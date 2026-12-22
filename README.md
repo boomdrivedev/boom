@@ -897,7 +897,7 @@ tag.
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
 | `.config/timber.toml` | timber's policy for boom: boom, a component of no output, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
-| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast` and the site's archive, and the pool `forge` on GitHub's runner that builds the archive |
+| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast`, `#check-openspec` and the site's archive, and the pool `forge` on GitHub's runner that builds the archive |
 | `.github/workflows/timber.yml` | the workflow `timber`, which `timber init actions` writes: at each push to main, timber's publish of the landing and its follow, and each apply the cloud dispatches, by the one step of timber's action, which `nix:test` holds |
 | `.github/workflows/sluice.yml`, `sluice-pr.yml` | sluice's pool: a gate's run of the site's archive on GitHub's runner, by sluice's action, then its signature, and a pull request's head run |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
@@ -908,9 +908,10 @@ tag.
 
 ```sh
 devenv shell -- cargo run -p boom -- --version
-sluice exec main                        # what every branch's gate requires, check-static and check-fast, under sluice's bound
+sluice exec main                        # what every branch's gate requires, check-static, check-fast and check-openspec, under sluice's bound
 devenv shell -- moon run :#check-static # the gate's first layer: format, lint, typecheck
 devenv shell -- moon run :#check-fast   # the gate's second layer: every check in the fast layer, the tests among them
+devenv shell -- check-openspec          # the gate's check of the specs and the open changes
 devenv shell -- site-build              # the site, through moon
 devenv shell -- prose                   # the prose, through Vale, for its writers
 ```

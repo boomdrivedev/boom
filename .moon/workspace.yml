@@ -1,7 +1,8 @@
-# The layers, one tag or both on each check:
-#   check-static  each project's format, lint and typecheck
-#   check-fast    check-static's tasks, each project's tests and the tree's
-#                 other checks
+# The tags, one or more on each check:
+#   check-static    each project's format, lint and typecheck
+#   check-fast      check-static's tasks, each project's tests and the tree's
+#                   other checks
+#   check-openspec  the specs and the open changes
 # A project's test always runs its whole suite; test-files runs the tests named
 # after `--`, never cached.
 $schema: 'https://moonrepo.dev/schemas/workspace.json'
