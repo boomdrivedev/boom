@@ -1,0 +1,810 @@
+te_in_no_known_form_is_refused ... ok
+            boom:test | test tests::repositories::a_person_who_is_not_an_owner_is_refused ... ok
+            boom:test | test tests::query::the_same_log_the_same_answer ... ok
+            boom:test | test tests::repositories::a_remote_taken_is_refused ... ok
+            boom:test | test tests::query::what_stands_for_a_repository ... ok
+            boom:test | test tests::repositories::a_set_changes_the_delivery_and_a_repeat_appends_nothing ... ok
+            boom:test | test tests::repositories::an_agent_is_refused ... ok
+            boom:test | test tests::resident::ends::a_commands_ask_to_end ... ok
+            boom:test | test tests::resident::newest::a_boom_host_of_no_version ... ok
+            boom:test | test tests::repositories::an_owner_registers_a_repository ... ok
+            boom:test | test tests::resident::ends::a_take_over ... ok
+            boom:test | test tests::resident::newest::an_older_boom_host_starts_none ... ok
+            boom:test | test tests::resident::newest::a_boom_host_of_no_version_where_no_record_is_there ... ok
+            boom:test | test tests::resident::newest::a_record_that_a_person_removes ... ok
+            boom:test | test tests::resident::refuses::a_take_over_by_a_command_of_the_same_version ... ok
+            boom:test | test tests::resident::newest::the_record_rises ... ok
+            boom:test | test tests::repositories::the_views_and_a_replay_agree ... ok
+            boom:test | test tests::resident::refuses::a_command_of_no_version_asks_boom_host_to_end ... ok
+            boom:test | test tests::resident::refuses::an_ask_to_end_that_names_no_version ... ok
+            boom:test | test tests::resident::refuses::an_older_command_asks_boom_host_to_end ... ok
+            boom:test | test tests::resident::refuses::an_older_booms_verify ... ok
+            boom:test | test tests::resident::take_over::a_bolts_prerelease ... ok
+            boom:test | test tests::resident::take_over::a_boom_host_of_another_version ... ok
+            boom:test | test tests::resident::take_over::a_boom_host_of_no_version ... ok
+            boom:test | test tests::resident::start::a_write_from_a_boom_older_than_the_newest_boom_host ... ok
+            boom:test | test tests::resident::take_over::a_boom_host_of_the_same_version_and_another_revision ... ok
+▮▮▮▮ boom:test (running for 180s)
+            boom:test | test tests::resident::take_over::a_newer_boom_host ... ok
+            boom:test | test tests::rounds::a_drop_and_a_send_back ... ok
+            boom:test | test tests::resident::take_over::the_hello_of_a_prerelease ... ok
+            boom:test | test tests::resident::take_over::a_command_of_no_version ... ok
+            boom:test | test tests::rounds::a_drop_with_no_reason ... ok
+            boom:test | test tests::rounds::a_narrative_with_two_open_notes ... ok
+            boom:test | test tests::rounds::a_note_of_another_narrative ... ok
+            boom:test | test tests::rounds::a_note_answered_by_a_version_that_stands ... ok
+            boom:test | test tests::rounds::a_reject_that_says_neither ... ok
+            boom:test | test tests::rounds::a_round_under_rule_set_3 ... ok
+            boom:test | test tests::rounds::a_note_whose_answer_is_sent_back ... ok
+            boom:test | test tests::rounds::no_note_and_a_reason ... ok
+            boom:test | test tests::rules::a_decision_that_names_images ... ok
+            boom:test | test tests::rules::a_narrative_of_rule_set_2_with_no_images ... ok
+            boom:test | test tests::rounds::no_note_and_no_reason ... ok
+            boom:test | test tests::rules::a_narrative_that_names_images_under_rule_set_2 ... ok
+            boom:test | test tests::rounds::the_notes_before_the_key ... ok
+            boom:test | test tests::rules::a_proposal_and_its_accept_written_before_a_narrative_bound_one_level_count ... ok
+            boom:test | test tests::rules::a_proposal_written_under_the_rule_that_a_narrative_binds_one_level_is_refused ... ok
+            boom:test | test tests::rules::a_reject_of_a_draft_signed_before_a_newer_draft_superseded_it_counts ... ok
+            boom:test | test tests::rules::an_entry_boom_writes_names_the_rule_set_it_was_written_under ... ok
+            boom:test | test tests::rules::an_entry_of_a_rule_set_this_boom_does_not_hold_is_refused ... ok
+            boom:test | test tests::rules::an_accept_of_a_draft_signed_before_a_newer_draft_superseded_it_counts ... ok
+            boom:test | test tests::rules::an_accept_and_a_reject_of_a_superseded_draft_under_the_rule_are_refused ... ok
+            boom:test | test tests::search::a_limit_of_none_is_refused ... ok
+            boom:test | test tests::search::a_proposal_is_not_given ... ok
+            boom:test | test tests::search::a_repository_and_every_repository_are_refused ... ok
+            boom:test | test tests::search::a_statement_edited_in_the_views ... ok
+            boom:test | test tests::search::a_version_that_came_in_as_history_is_not_given ... ok
+            boom:test | test tests::search::across_every_repository ... ok
+            boom:test | test tests::search::an_altered_body_stops_the_search ... ok
+            boom:test | test tests::search::an_amendment_waiting_gives_the_standing_words ... ok
+            boom:test | test tests::search::answered_as_json ... ok
+            boom:test | test tests::search::answered_in_words ... ok
+            boom:test | test tests::search::declared_by_the_repository ... ok
+            boom:test | test tests::search::equal_matches_by_kind_and_name ... ok
+            boom:test | test tests::search::every_word_is_found ... ok
+            boom:test | test tests::scale::a_command_reads_only_the_versions_it_needs ... ok
+            boom:test | test tests::search::found_by_an_old_versions_scenarios ... ok
+            boom:test | test tests::search::found_by_its_legacy_id ... ok
+            boom:test | test tests::search::found_by_its_section ... ok
+            boom:test | test tests::search::found_by_its_name ... ok
+            boom:test | test tests::search::found_in_its_body ... ok
+            boom:test | test tests::search::found_by_its_statement ... ok
+            boom:test | test tests::search::in_the_repository_it_works_in ... ok
+            boom:test | test tests::search::limited ... ok
+            boom:test | test tests::search::no_word_to_search_is_refused ... ok
+            boom:test | test tests::search::neither_named_declared_nor_all_is_refused ... ok
+            boom:test | test tests::search::nothing_matches ... ok
+            boom:test | test tests::search::nothing_is_kept ... ok
+            boom:test | test tests::search::words_not_a_query_language ... ok
+            boom:test | test tests::send::a_put_sends_the_bytes_and_both_headers ... ok
+            boom:test | test tests::send::the_words_of_a_refused_put_hold_no_part_of_its_url ... ok
+            boom:test | test tests::search::the_same_log_the_same_answer ... ok
+            boom:test | 2026-12-22T06:46:59Z boom host: boom host of no version, revision 60bae51d8a3673e6d3cb535b8546f2be54255308, leads the stores of /private/tmp/sluice-501/d7736ef256/38b7a93833/.tmp0zr4x5/boom
+            boom:test | 2026-12-22T06:46:59Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:9 as hst-b926c1cf30c3b464b6d90b0867f6f650
+            boom:test | test tests::sends::a_failed_send::a_cloud_that_does_not_answer ... ok
+           judge:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 49.18s
+           judge:test |      Running unittests src/lib.rs (target/debug/deps/boom_judge-e3bffe26ac0f6ddd)
+      judge:typecheck |     Checking boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fbooms-tree-holds-no-dead-tooling+2F2/crates/judge)
+            boom:test | test tests::sends::a_failed_send::a_commit_soon_after_a_failed_send ... ok
+            boom:test | test tests::sends::a_failed_send::boom_host_bounds_its_sends_at_15_seconds_and_waits_a_minute ... ok
+            boom:test | 2026-12-22T06:47:01Z boom host: ends: asked to end by 999.0.0, pid 47985
+            boom:test | test tests::sends::a_failed_send::a_cloud_that_refuses_every_connection ... ok
+            boom:test | test tests::sends::at_a_commit::a_commit_to_a_drive_of_the_hosts_own_host_toml ... ok
+            boom:test | test tests::sends::at_a_commit::a_commit_to_a_drive_that_no_account_holds ... ok
+           judge:test | 
+           judge:test | running 120 tests
+           judge:test | test claim::tests::a_name_is_kebab_case ... ok
+           judge:test | test claim::tests::a_history_version_needs_no_scenario ... ok
+           judge:test | test claim::tests::a_history_version_has_no_base ... ok
+           judge:test | test claim::tests::a_new_version_needs_what_its_kind_needs ... ok
+           judge:test | test claim::tests::a_statement_is_one_line ... ok
+           judge:test | test claim::tests::a_context_owns_one_glob_at_least_and_only_a_context_owns_globs ... ok
+           judge:test | test claim::tests::a_version_is_the_fingerprint_of_its_content ... ok
+           judge:test | test claim::tests::a_supersession_has_its_form ... ok
+           judge:test | test claim::tests::a_supersession_is_part_of_the_content ... ok
+           judge:test | test claim::tests::a_version_with_no_intent_keeps_its_fingerprint ... ok
+           judge:test | test claim::tests::an_edge_to_a_claim_in_its_form ... ok
+           judge:test | test claim::tests::an_origin_in_its_form ... ok
+           judge:test | test claim::tests::history_is_part_of_a_versions_content ... ok
+           judge:test | test claim::tests::no_history_keeps_the_fingerprint_it_had ... ok
+           judge:test | test claim::tests::one_more_intent_gives_another_version ... ok
+           judge:test | test claim::tests::the_base_is_part_of_a_versions_content ... ok
+           judge:test | test claim::tests::the_cause_is_part_of_the_content ... ok
+           judge:test | test claim::tests::the_edges_are_part_of_a_versions_content ... ok
+           judge:test | test context::tests::a_binding_in_words ... ok
+           judge:test | test context::tests::a_glob_names_its_repository ... ok
+           judge:test | test context::tests::a_path_names_its_repository ... ok
+           judge:test | test claim::tests::the_globs_of_a_context_are_part_of_its_content ... ok
+           judge:test | test context::tests::globs_are_kept_one_time_sorted ... ok
+           judge:test | test entry::tests::a_binding_to_a_context_follows_the_repositories ... ok
+           judge:test | test entry::tests::a_keys_add_and_its_removal_read_back_from_their_signed_part ... ok
+           judge:test | test entry::tests::a_keys_removal_with_a_reason_is_refused ... ok
+           judge:test | test entry::tests::a_note_with_selected_words_and_one_with_none ... ok
+           judge:test | test entry::tests::a_proposal_with_no_attachment_is_written_as_before ... ok
+           judge:test | test entry::tests::a_private_names_removal_with_a_reason_is_refused ... ok
+           judge:test | test context::tests::a_star_stays_in_one_part_of_a_path ... ok
+           judge:test | test entry::tests::a_proposal_with_nothing_imported_writes_no_imported_field ... ok
+           judge:test | test entry::tests::a_reject_names_notes_only_where_it_sends_back ... ok
+           judge:test | test entry::tests::a_reject_of_one_version_keeps_its_form ... ok
+           judge:test | test entry::tests::a_recorded_version_links_its_approval_and_keeps_its_origin_out ... ok
+           judge:test | test entry::tests::a_reject_of_several_names_them_in_versions ... ok
+           judge:test | test entry::tests::a_send_of_two_notes_reads_back_from_its_signed_part ... ok
+           judge:test | test entry::tests::a_send_with_a_reason_is_refused ... ok
+           judge:test | test entry::tests::a_send_back_a_drop_and_a_reject_that_says_neither_read_back ... ok
+           judge:test | test entry::tests::a_withdrawal_names_its_versions_and_its_reason ... ok
+           judge:test | test entry::tests::an_approval_holds_its_plan_links_outputs_and_covers_in_order ... ok
+           judge:test | test entry::tests::an_attachment_follows_the_claim_in_the_signed_part ... ok
+           judge:test | test entry::tests::an_entrys_hash_chains_the_one_before ... ok
+           judge:test | test entry::tests::an_entry_of_rule_set_0_names_no_rule_set ... ok
+           judge:test | test entry::tests::an_imported_proposal_is_attached_after_imported ... ok
+           judge:test | test entry::tests::an_imported_proposal_keeps_its_origin ... ok
+           judge:test | test entry::tests::another_tools_entry_holds_its_links_and_its_content_as_written ... ok
+           judge:test | test entry::tests::each_acts_event_is_one_of_its_events ... ok
+           judge:test | test entry::tests::each_event_of_booms_store_is_read_or_carries_nothing ... ok
+           judge:test | test entry::tests::the_act_hash_is_the_sha256_of_the_signed_part ... ok
+           judge:test | test entry::tests::the_first_entry_chains_the_hash_of_nothing ... ok
+           judge:test | test entry::tests::a_private_names_add_and_its_removal_read_back_from_their_signed_part ... ok
+           judge:test | test entry::tests::a_version_that_names_its_intents_is_a_v5_proposed ... ok
+           judge:test | test host::tests::no_batch_is_closed_where_no_act_is ... ok
+           judge:test | test entry::tests::the_signed_part_holds_no_number_chain_or_signature ... ok
+           judge:test | test host::tests::no_note_not_yet_sent_and_no_send_where_no_row_is ... ok
+           judge:test | test entry::tests::each_act_on_an_intent_reads_back_from_its_signed_part ... ok
+           judge:test | test host::tests::no_batch_waits_where_no_version_is_proposed ... ok
+           judge:test | test host::tests::the_book_where_no_row_is ... ok
+           judge:test | test host::tests::the_hosts_function_reads_the_tables ... ok
+           judge:test | test host::tests::no_page_where_no_claim_is ... ok
+           judge:test | test host::tests::the_statements_as_json ... ok
+           judge:test | test host::tests::the_levels_where_no_row_is ... ok
+           judge:test | test html::tests::a_diagram_in_a_paragraph ... ok
+           judge:test | test html::tests::a_script_in_a_paragraph ... ok
+           judge:test | test html::tests::an_image_at_the_hosts_address ... ok
+           judge:test | test html::tests::an_image_of_another_host ... ok
+           judge:test | test html::tests::an_image_that_the_version_does_not_name ... ok
+           judge:test | test host::tests::the_tables_as_json ... ok
+            boom:test | test tests::sends::at_a_commit::a_drive_with_no_cloud ... ok
+           judge:test | test html::tests::the_hosts_address_is_escaped ... ok
+           judge:test | test html::tests::raw_html_is_text ... ok
+           judge:test | test intent::tests::a_first_version_of_a_name_that_an_intent_holds ... ok
+           judge:test | test host::tests::the_tables_index_versions_by_claim ... ok
+           judge:test | test intent::tests::a_mark_done_a_reopen_and_a_cancel_move_an_intent ... ok
+           judge:test | test intent::tests::a_move_of_an_intent_in_another_state_or_on_other_words ... ok
+           judge:test | test intent::tests::a_persons_first_version_is_in_progress_at_once ... ok
+           judge:test | test intent::tests::a_new_version_of_a_rejected_or_split_intent ... ok
+           judge:test | test intent::tests::a_persons_later_version_is_the_words_and_moves_a_proposed_intent ... ok
+           judge:test | test intent::tests::a_reject_of_a_proposed_intent_rejects_it ... ok
+           judge:test | test intent::tests::a_split_replaces_a_proposed_intent_with_two ... ok
+           judge:test | test intent::tests::a_reject_of_new_words_leaves_the_intent_and_its_words ... ok
+           judge:test | test intent::tests::a_version_out_of_its_form ... ok
+           judge:test | test intent::tests::a_version_that_amends_an_intent_the_log_does_not_hold ... ok
+           judge:test | test intent::tests::an_accept_makes_the_version_the_words ... ok
+           judge:test | test intent::tests::an_agents_first_version_waits ... ok
+▮▮▮▮ judge:typecheck (running for 60s)
+           judge:test | test intent::tests::an_act_repeated_repeats ... ok
+           judge:test | test intent::tests::an_amendment_of_an_older_version ... ok
+           judge:test | test intent::tests::a_split_it_cannot_make ... ok
+           judge:test | test intent::tests::an_agents_later_version_supersedes_the_one_that_waits_and_leaves_the_state ... ok
+           judge:test | test intent::tests::an_entry_of_an_intent_before_rule_set_10 ... ok
+           judge:test | test intent::tests::an_answer_to_a_version_that_does_not_wait ... ok
+           judge:test | test intent::tests::only_a_persons_act_moves_an_intent ... ok
+           judge:test | test intent::tests::the_fingerprint_of_the_published_examples_content ... ok
+           judge:test | test judge::tests::a_private_names_form ... ok
+           judge:test | test judge::tests::standing_for_a_repository_gives_its_own_and_the_whole_systems ... ok
+           judge:test | test intent::tests::the_intents_that_a_claims_version_names ... ok
+           judge:test | test judge::tests::an_edge_names_a_version_the_state_holds ... ok
+           judge:test | test narrative::tests::a_notes_name_is_the_fingerprint_of_what_it_names ... ok
+           judge:test | test judge::tests::standing_for_a_repository_gives_the_claims_of_the_contexts_named ... ok
+           judge:test | test judge::tests::standing_for_every_repository_gives_each_in_kind_and_name_order ... ok
+           judge:test | test narrative::tests::a_paragraph_names_a_claim_as_a_whole_word ... ok
+           judge:test | test narrative::tests::a_paragraphs_words_are_what_a_person_reads ... ok
+           judge:test | test narrative::tests::each_block_at_the_top_is_a_paragraph ... ok
+           judge:test | test narrative::tests::selected_words_take_whole_words_around_them ... ok
+           judge:test | test narrative::tests::selected_words_the_paragraph_does_not_hold_once ... ok
+           judge:test | test narrative::tests::each_item_of_a_list_at_the_top_is_a_paragraph ... ok
+           judge:test | test narrative::tests::the_same_words_on_other_selected_words_are_two_notes ... ok
+           judge:test | test narrative::tests::the_statement_is_paragraph_0 ... ok
+           judge:test | test repository::tests::three_forms_give_one_remote ... ok
+           judge:test | test round::tests::a_newer_draft_of_another_origin_closes_its_draft_as_superseded ... ok
+           judge:test | test round::tests::a_newer_draft_of_the_same_origin_keeps_the_round ... ok
+           judge:test | test round::tests::an_end_of_each_word ... ok
+           judge:test | test round::tests::no_version_waits_on_nothing ... ok
+           judge:test | test round::tests::one_entry_closes_versions_together ... ok
+           judge:test | test round::tests::the_next_round ... ok
+           judge:test | test round::tests::the_round_ends_on_its_last_version_with_its_acts_in_the_order_of_the_log ... ok
+           judge:test | test round::tests::two_batches_of_one_origin_with_one_closed_wait ... ok
+           judge:test | test entry::tests::the_judges_versions_are_the_generated_versions ... ok
+           judge:test | test tree::tests::the_claims_example_leaf ... ok
+           judge:test | test tables::tests::the_intents_read_back ... ok
+           judge:test | test narrative::tests::selected_words_are_found_where_they_were_selected ... ok
+           judge:test | 
+           judge:test | test result: ok. 120 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+           judge:test | 
+           judge:test |    Doc-tests boom_judge
+            boom:test | test tests::sends::at_a_commit::a_file_that_the_cloud_holds ... ok
+            boom:test | test tests::sends::at_a_commit::more_files_than_one_ask ... ok
+           judge:test | 
+           judge:test | running 0 tests
+           judge:test | 
+           judge:test | test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+           judge:test | 
+           judge:test |    Compiling unicode-ident v1.0.27
+           judge:test |    Compiling proc-macro2 v1.0.107
+           judge:test |    Compiling quote v1.0.47
+           judge:test |    Compiling version_check v0.9.5
+           judge:test |    Compiling cfg-if v1.0.5
+           judge:test |    Compiling wasm-bindgen-shared v0.2.127
+           judge:test |    Compiling typenum v1.20.1
+           judge:test |    Compiling rustversion v1.0.23
+           judge:test |    Compiling once_cell v1.21.4
+           judge:test |    Compiling zeroize v1.9.2
+           judge:test |    Compiling generic-array v0.14.7
+           judge:test |    Compiling syn v2.0.119
+           judge:test |    Compiling bumpalo v3.20.4
+           judge:test |    Compiling wasm-bindgen v0.2.127
+           judge:test |    Compiling wasm-bindgen-macro-support v0.2.127
+           judge:test |    Compiling subtle v2.6.1
+           judge:test |    Compiling const-oid v0.9.6
+           judge:test |    Compiling pin-project-lite v0.2.19
+           judge:test |    Compiling wasm-bindgen-macro v0.2.127
+           judge:test |    Compiling syn v3.0.10
+           judge:test |    Compiling slab v0.4.12
+           judge:test |    Compiling crypto-common v0.1.7
+           judge:test |    Compiling block-buffer v0.10.4
+           judge:test |    Compiling futures-task v0.3.34
+           judge:test |    Compiling digest v0.10.7
+           judge:test |    Compiling futures-core v0.3.34
+           judge:test |    Compiling futures-util v0.3.34
+           judge:test |    Compiling memchr v2.8.3
+           judge:test |    Compiling serde_core v1.0.229
+           judge:test |    Compiling autocfg v1.5.1
+           judge:test |    Compiling num-traits v0.2.19
+            boom:test | test tests::scale::the_views_and_a_full_replay_agree ... ok
+            boom:test | test tests::sends::refused_token::a_refused_token ... ok
+           judge:test |    Compiling serde v1.0.229
+            boom:test | test tests::sends::refused_token::boom_host_holds_a_refused_token_an_hour ... ok
+           judge:test |    Compiling js-sys v0.3.104
+           judge:test |    Compiling serde_derive v1.0.229
+      judge:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.98s
+▮▮▮▮ judge:typecheck (1m 4s 50ms, b19b272b)
+▮▮▮▮ root:specs (1330f390)
+            boom:test | test tests::sends::refused_token::a_token_that_the_ask_for_uploads_refuses_is_dropped ... ok
+           judge:test |    Compiling allocator-api2 v0.2.22
+           root:specs | ✓ spec/agent-tools
+           root:specs | ✓ spec/boom-host
+           root:specs | ✓ spec/change-records
+           root:specs | ✓ spec/claim-attachments
+           root:specs | ✓ spec/claim-edges
+           root:specs | ✓ spec/claim-search
+           root:specs | ✓ spec/claim-versions
+           root:specs | ✓ spec/claude-code-plugin
+           root:specs | ✓ spec/command-line
+           root:specs | ✓ spec/context-claims
+           root:specs | ✓ spec/dependency-licenses
+           root:specs | ✓ spec/host-module
+           root:specs | ✓ spec/intents
+           root:specs | ✓ spec/judge
+           root:specs | ✓ spec/ledger-events
+           root:specs | ✓ spec/ledger-examples
+           root:specs | ✓ spec/ledger-move
+           root:specs | ✓ spec/lineage
+           root:specs | ✓ spec/narrative-notes
+           root:specs | ✓ spec/narrative-page
+           root:specs | ✓ spec/narratives
+           root:specs | ✓ spec/note-sends
+           root:specs | ✓ spec/persons-acts
+           root:specs | ✓ spec/plan-approvals
+           root:specs | ✓ spec/private-names
+           root:specs | ✓ spec/record-import
+           root:specs | ✓ spec/record-log
+           root:specs | ✓ spec/record-store
+           root:specs | ✓ spec/release-version
+           root:specs | ✓ spec/repository-rules
+           root:specs | ✓ spec/repository-settings
+           root:specs | ✓ spec/rounds
+           root:specs | ✓ spec/session-context
+           root:specs | ✓ spec/site-pages
+           root:specs | ✓ spec/term-check
+           root:specs | ✓ spec/term-claims
+           root:specs | ✓ spec/versioning
+           root:specs | ✓ spec/views
+           root:specs | Totals: 38 passed, 0 failed (38 items)
+▮▮▮▮ root:specs (212ms, 1330f390)
+▮▮▮▮ root:marketplace (995277b0)
+           judge:test |    Compiling foldhash v0.2.0
+           root:terms |    Compiling boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fbooms-tree-holds-no-dead-tooling+2F2/crates/judge)
+           judge:test |    Compiling zmij v1.0.23
+           judge:test |    Compiling equivalent v1.0.3
+           judge:test |    Compiling hashbrown v0.17.1
+           judge:test |    Compiling serde_json v1.0.154
+     root:marketplace | Validating marketplace manifest: /private/tmp/sluice-501/d7736ef256/38b7a93833/boom-validate.R7DrbE/copy/.claude-plugin/marketplace.json
+     root:marketplace | 
+     root:marketplace | ✔ Validation passed
+▮▮▮▮ root:marketplace (753ms, 995277b0)
+           judge:test |    Compiling indexmap v2.14.2
+▮▮▮▮ root:toolchain (2a04e2f4)
+           judge:test |    Compiling num-integer v0.1.47
+            boom:test | test tests::sends::waiting_events::a_send_that_failed_at_the_commit ... ok
+            boom:test | test tests::sends::at_a_commit::a_file_that_the_cloud_does_not_hold ... ok
+            boom:test | test tests::signatures::a_key_whose_program_cannot_be_run_does_not_sign ... ok
+       root:toolchain | rustc, cargo, clippy and rustfmt are 1.99.1
+            boom:test | test tests::signatures::a_new_entry_names_its_rule_set ... ok
+            boom:test | test tests::signatures::a_passkeys_signature_verifies ... ok
+           judge:test |    Compiling der v0.7.10
+           judge:test |    Compiling itoa v1.0.19
+           judge:test |    Compiling regex-syntax v0.8.12
+            boom:test | test tests::signatures::a_passkeys_signature_whose_s_is_high_verifies ... ok
+            boom:test | test tests::signatures::a_plain_keys_signature_is_refused ... ok
+            boom:test | test tests::sends::waiting_events::an_event_that_waited_while_boom_host_was_down ... ok
+            boom:test | test tests::signatures::a_security_keys_signature_verifies ... ok
+            boom:test | test tests::signatures::a_signature_in_another_namespace_is_refused ... ok
+            boom:test | test tests::signatures::a_signature_without_presence_is_refused ... ok
+       root:toolchain | openspec is 1.14.3
+            boom:test | test tests::signatures::a_rule_set_that_this_boom_does_not_hold ... ok
+            boom:test | test tests::signatures::a_signed_accept_of_rule_set_1_names_no_read_and_counts ... ok
+            boom:test | test tests::signatures::an_unsigned_note_of_rule_set_1_counts ... ok
+            boom:test | test tests::signatures::ssh_keygen_is_asked_to_sign_in_the_namespace_boom ... ok
+           judge:test |    Compiling aho-corasick v1.1.5
+            boom:test | test tests::signatures::each_refusal_of_a_passkeys_signature ... ok
+            boom:test | test tests::store::a_body_larger_than_256_kib ... ok
+            boom:test | test tests::store::a_body_read_back_is_its_bytes ... ok
+            boom:test | test tests::store::a_drive_named_is_its_own_store ... ok
+            boom:test | test tests::store::a_holder_refuses_a_commit ... ok
+            boom:test | test tests::store::a_holders_socket_goes_with_the_store ... ok
+            boom:test | test tests::store::a_read_goes_on_once_the_holder_lets_go ... ok
+       root:toolchain | vale is 3.24.0
+            boom:test | test tests::store::a_kept_file_of_a_drive_that_no_account_holds ... ok
+       root:toolchain | rust 1.99.1 has the target wasm32-unknown-unknown
+            boom:test | test tests::store::a_read_waits_for_a_holder_of_another_revision ... ok
+       root:toolchain | wasm-bindgen is 0.2.127
+            boom:test | test tests::store::a_read_waits_for_a_holder_of_another_version ... ok
+            boom:test | test tests::store::a_read_while_a_command_holds_the_store ... ok
+       root:toolchain | wasm-opt is 133
+            boom:test | test tests::store::a_store_named_outright_is_used_and_nothing_else_made ... ok
+            boom:test | test tests::store::a_store_of_a_drive_of_the_cloud_lies_in_the_folder ... ok
+       root:toolchain | claude is 2.1.327
+       root:toolchain | jq is 1.8.2
+            boom:test | test tests::store::a_write_after_a_read_through_a_holder_commits_once_the_store_is_free ... ok
+       root:toolchain | cargo-deny is 0.20.2
+            boom:test | test tests::store::a_store_that_an_earlier_boom_made_opens_where_it_lies ... ok
+           judge:test |    Compiling sha2 v0.10.9
+            boom:test | test tests::store::an_altered_blob_is_unreadable ... ok
+            boom:test | test tests::store::an_append_and_its_views_are_one_transaction ... ok
+            boom:test | test tests::store::an_event_that_the_cloud_would_refuse_is_refused_alone ... ok
+            boom:test | test tests::store::an_old_ledger_file_beside_it_is_named ... ok
+            boom:test | test tests::store::no_store_yet_exits_3_and_makes_nothing ... ok
+            boom:test | test tests::store::an_event_whose_file_the_machine_does_not_keep_alone ... ok
+            boom:test | test tests::store::the_default_store_falls_back_to_local_share ... ok
+            boom:test | test tests::store::one_body_two_versions_one_blob ... ok
+            boom:test | test tests::store::the_default_store_is_under_xdg_data_home ... ok
+            boom:test | test tests::sends::waiting_events::a_file_sent_once ... ok
+            boom:test | test tests::store::two_proposals_at_once_both_land ... ok
+            boom:test | test tests::store::two_drives_that_no_account_holds ... ok
+            boom:test | test tests::store::views_behind_the_log_count_the_entry_another_program_commits ... ok
+           judge:test |    Compiling zerocopy v0.8.63
+           judge:test |    Compiling semver v1.0.28
+           judge:test |    Compiling getrandom v0.4.3
+            boom:test | test tests::supersede::a_claim_that_supersedes_itself ... ok
+           judge:test |    Compiling base16ct v0.2.0
+           judge:test |    Compiling sec1 v0.7.3
+            boom:test | test tests::store::views_of_an_older_form_are_built_again ... ok
+            boom:test | test tests::store::views_deleted_change_no_answer ... ok
+       root:toolchain | bun is 1.4.2
+            boom:test | test tests::supersede::a_claim_with_no_accepted_version ... ok
+       root:toolchain | nix is 2.34.8
+       root:toolchain | statix is 0.5.8-unstable-2026-07-17
+▮▮▮▮ root:toolchain (2s 269ms, 2a04e2f4)
+▮▮▮▮ site:typecheck (6acb071f)
+           judge:test |    Compiling rustc_version v0.4.1
+           judge:test |    Compiling regex-automata v0.4.19
+            boom:test | test tests::supersede::a_new_claim_of_another_kind ... ok
+           judge:test |    Compiling num-bigint v0.4.8
+            boom:test | test tests::supersede::a_new_claim_accepted ... ok
+            boom:test | test tests::supersede::a_duplicate_retired_by_the_claim_to_keep ... ok
+           judge:test |    Compiling ahash v0.8.16
+           judge:test |    Compiling parking_lot_core v0.9.12
+            boom:test | test tests::supersede::a_new_claim_replaces_an_invariant ... ok
+            boom:test | test tests::supersede::a_new_claim_with_no_statement ... ok
+            boom:test | test tests::supersede::a_proposal_that_waits ... ok
+           judge:test |    Compiling ref-cast v1.0.27
+           judge:test |    Compiling getrandom v0.3.4
+            boom:test | test tests::supersede::a_superseded_claim_shown ... ok
+            boom:test | test tests::supersede::a_supersession_answered_as_json ... ok
+            boom:test | test tests::supersede::a_term_superseded ... ok
+            boom:test | test tests::supersede::a_supersession_that_answers_a_note ... ok
+           judge:test |    Compiling num-rational v0.4.2
+            boom:test | test tests::supersede::a_supersession_that_leaves_a_note_open ... ok
+            boom:test | test tests::supersede::a_version_no_longer_accepted_from_another_program ... ok
+           judge:test |    Compiling curve25519-dalek v4.1.3
+            boom:test | test tests::supersede::a_version_that_supersedes_shown ... ok
+            boom:test | test tests::supersede::new_words_for_the_claim_to_keep ... ok
+            boom:test | test tests::supersede::an_accepted_claim_of_another_kind ... ok
+            boom:test | test tests::supersede::one_accept_names_both_claims ... ok
+           judge:test |    Compiling num-iter v0.1.46
+           judge:test |    Compiling num-complex v0.4.6
+            boom:test | test tests::supersede::the_accept_lists_the_claim_it_supersedes ... ok
+           judge:test |    Compiling ref-cast-impl v1.0.27
+           judge:test |    Compiling hmac v0.12.1
+            boom:test | test tests::supersede::the_claim_named_moved_on ... ok
+            boom:test | test tests::sync::the_object_orders_the_entries ... ok
+           judge:test |    Compiling hybrid-array v0.4.15
+            boom:test | test tests::supersede::the_duplicate_leaves_force ... ok
+           judge:test |    Compiling smallvec v1.16.6
+            boom:test | test tests::tables::search_reads_its_table ... ok
+           judge:test |    Compiling scopeguard v1.2.0
+           judge:test |    Compiling base64ct v1.8.3
+            boom:test | test tests::tables::what_waits ... ok
+            boom:test | test tests::terms::a_repository_with_its_own_term ... ok
+           judge:test |    Compiling lock_api v0.4.14
+           judge:test |    Compiling pem-rfc7468 v0.7.0
+            boom:test | test tests::tables::the_book_read_from_its_table ... ok
+            boom:test | test tests::terms::a_store_in_a_folder_that_cannot_be_written ... ok
+            boom:test | test tests::terms::a_term_binds_one_repository_or_the_whole_system ... ok
+            boom:test | test tests::terms::a_term_does_not_replace_its_own_word ... ok
+           judge:test |    Compiling rfc6979 v0.4.0
+            boom:test | test tests::terms::a_repository_with_its_own_term_for_the_word ... ok
+            boom:test | test tests::terms::a_term_of_another_repository_is_not_checked ... ok
+           judge:test |    Compiling num v0.4.3
+            boom:test | test tests::terms::a_term_of_the_whole_system ... ok
+            boom:test | test tests::terms::a_term_of_another_repository_is_not_given ... ok
+            boom:test | test tests::terms::a_term_proposed ... ok
+            boom:test | test tests::terms::a_term_of_the_whole_system_in_each_repository ... ok
+            boom:test | test tests::terms::a_term_of_the_whole_system_with_the_name_of_an_invariant ... ok
+            boom:test | test tests::terms::a_term_with_no_body_and_no_replaces ... ok
+           judge:test |    Compiling spki v0.7.3
+            boom:test | test tests::terms::a_word_of_the_whole_system_and_of_a_repository ... ok
+            boom:test | test tests::terms::a_write_in_no_registered_repository ... ok
+            boom:test | test tests::terms::a_version_from_before_terms_keeps_its_fingerprint ... ok
+           judge:test |    Compiling inout v0.1.4
+           judge:test |    Compiling jsonschema-value v0.60.2
+           judge:test |    Compiling getrandom v0.2.17
+            boom:test | test tests::terms::an_amendment_of_a_term_of_the_whole_system ... ok
+            boom:test | test tests::terms::a_write_with_an_old_word ... ok
+            boom:test | test tests::terms::an_amendment_across_bindings ... ok
+           judge:test |    Compiling thiserror v2.0.21
+            boom:test | test tests::terms::an_edit_of_a_file_that_holds_an_old_word ... ok
+            boom:test | test tests::terms::an_old_word_found ... ok
+           judge:test |    Compiling bit-vec v0.8.0
+            boom:test | test tests::terms::an_old_word_found_as_json ... ok
+            boom:test | test tests::terms::another_tool ... ok
+            boom:test | test tests::terms::no_store_when_asked ... ok
+           judge:test |    Compiling rand_core v0.6.4
+           judge:test |    Compiling heck v0.5.0
+            boom:test | test tests::terms::no_old_word ... ok
+            boom:test | test tests::terms::no_repository_found ... ok
+▮▮▮▮ judge:test (running for 60s)
+           judge:test |    Compiling unicode-general-category v1.1.0
+           judge:test |    Compiling borrow-or-share v0.2.4
+           judge:test |    Compiling ff v0.13.1
+           judge:test |    Compiling signature v2.2.0
+            boom:test | test tests::terms::one_name_space_for_the_other_kinds ... ok
+            boom:test | test tests::terms::only_a_term_replaces_words ... ok
+           judge:test |    Compiling group v0.13.0
+           judge:test |    Compiling crypto-bigint v0.5.5
+            boom:test | test tests::terms::one_word_in_two_repositories ... ok
+            boom:test | test tests::terms::one_accept_takes_a_new_version_of_one_word_in_two_repositories ... ok
+           judge:test |    Compiling ed25519 v2.2.3
+            boom:test | test tests::terms::searched_in_a_repository_and_in_all ... ok
+           judge:test |    Compiling fluent-uri v0.4.1
+            boom:test | test tests::terms::the_same_words_in_another_order_give_one_version ... ok
+            boom:test | test tests::terms::the_old_words_stay_in_the_log ... ok
+            boom:test | test tests::terms::the_term_of_the_whole_system_in_a_repository ... ok
+            boom:test | test tests::terms::the_views_behind_the_log_are_not_written ... ok
+           root:terms |    Compiling boom v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fbooms-tree-holds-no-dead-tooling+2F2/crates/boom)
+            boom:test | test tests::tree::a_leaf_computed_from_its_event ... ok
+           judge:test |    Compiling strum_macros v0.28.0
+            boom:test | test tests::terms::two_files_of_two_repositories ... ok
+            boom:test | test tests::verify::a_table_edited_by_hand_is_built_again ... ok
+            boom:test | test tests::verify::an_older_entry_changed_is_found_and_nothing_written ... ok
+            boom:test | test tests::verify::an_entry_changed_and_the_tables_lost_is_found ... ok
+           judge:test |    Compiling regex v1.13.2
+            boom:test | test tests::tree::each_head_is_the_tree_of_rfc_9162 ... ok
+            boom:test | test tests::verify::nothing_differs_where_the_tables_were_kept_in_step ... ok
+            boom:test | test tests::verify::tables_dropped_are_built_again_and_named ... ok
+            boom:test | test tests::verify::verify_answered_as_json_on_a_new_store ... ok
+            boom:test | test tests::verify::the_tables_lost_from_a_log_unchanged ... ok
+           judge:test |    Compiling elliptic-curve v0.13.8
+           judge:test |    Compiling bit-set v0.8.0
+            boom:test | test tests::views::a_book_after_a_rejected_book ... ok
+            boom:test | test tests::views::a_claim_that_is_not_a_narrative ... ok
+            boom:test | test tests::views::a_context_of_two_repositories ... ok
+            boom:test | test tests::views::a_name_that_does_not_resolve ... ok
+            boom:test | test tests::views::a_narrative_given_two_times ... ok
+           judge:test |    Compiling cipher v0.4.4
+           judge:test |    Compiling ecdsa v0.16.9
+           judge:test |    Compiling primeorder v0.13.6
+            boom:test | test tests::views::a_narrative_not_in_the_outline ... ok
+            boom:test | test tests::views::a_narrative_out_of_date ... ok
+            boom:test | test tests::views::a_narrative_that_changes_its_level ... ok
+           judge:test |    Compiling fraction v0.17.0
+           judge:test |    Compiling parking_lot v0.12.5
+           judge:test |    Compiling ssh-encoding v0.2.0
+            boom:test | test tests::views::a_repository_with_no_narrative ... ok
+            boom:test | test tests::views::a_rejected_narrative ... ok
+           judge:test |    Compiling crypto-common v0.2.2
+           judge:test |    Compiling block-buffer v0.12.1
+            boom:test | test tests::views::a_narratives_open_notes_in_the_book ... ok
+            boom:test | test tests::views::a_view_that_boom_does_not_compute ... ok
+            boom:test | test tests::views::a_second_book ... ok
+           judge:test |    Compiling thiserror-impl v2.0.21
+           judge:test |    Compiling bytecount v0.6.9
+            boom:test | test tests::views::an_outline_accepted_with_its_narratives ... ok
+            boom:test | test tests::views::an_outline_proposed ... ok
+           judge:test |    Compiling outref v0.5.2
+           judge:test |    Compiling const-oid v0.10.3
+           judge:test |    Compiling percent-encoding v2.3.2
+            boom:test | test tests::views::an_outline_that_the_tables_do_not_hold ... ok
+            boom:test | test tests::views::an_outline_with_a_repository ... ok
+           judge:test |    Compiling vsimd v0.8.0
+            boom:test | test tests::views::narratives_on_a_decision ... ok
+            boom:test | test tests::views::another_order_is_another_version ... ok
+            boom:test | test tests::views::no_narrative ... ok
+           judge:test |    Compiling micromap v0.3.0
+            boom:test | test tests::views::no_view ... ok
+           judge:test |    Compiling num-cmp v0.1.0
+           judge:test |    Compiling referencing v0.60.2
+            boom:test | test tests::views::proposed_in_a_worktree_of_a_repository ... ok
+            boom:test | test tests::views::the_book_in_words ... ok
+            boom:test | test tests::views::the_book_of_another_outline ... ok
+            boom:test | test tests::views::the_book_shown_as_the_judge_gives_it ... ok
+            boom:test | test tests::views::the_order_of_the_chapters ... ok
+           judge:test |    Compiling uuid-simd v0.8.0
+            boom:test | test tests::views::the_outlines_order ... ok
+           judge:test |    Compiling digest v0.11.3
+           judge:test |    Compiling ssh-cipher v0.2.0
+            boom:test | test tests::views::three_levels ... ok
+            boom:test | test tests::views::the_same_book_from_two_runs ... ok
+            boom:test | test tests::wait::a_drop ... ok
+           judge:test |    Compiling ed25519-dalek v2.2.0
+           judge:test |    Compiling p256 v0.13.2
+           judge:test |    Compiling strum v0.28.0
+            boom:test | test tests::wait::a_newer_draft ... ok
+            boom:test | test tests::wait::a_reject_that_says_neither ... ok
+            boom:test | test tests::wait::a_note_with_no_selected_words ... ok
+            boom:test | test tests::wait::a_send_back ... ok
+           judge:test |    Compiling fancy-regex v0.19.2
+            boom:test | test tests::wait::a_send_back_of_an_invariant_with_a_note_on_selected_words ... ok
+           judge:test |    Compiling jsonschema-regex v0.60.2
+            boom:test | test tests::wait::a_version_accepted_already ... ok
+            boom:test | test tests::wait::a_withdrawal ... ok
+            boom:test | test tests::wait::a_send_back_with_two_notes ... ok
+            boom:test | test tests::wait::each_refusal_of_boom_waits_input ... ok
+            boom:test | test tests::wait::no_store ... ok
+           judge:test |    Compiling email_address v0.2.10
+            boom:test | test tests::wait::an_accept_and_a_drop_of_one_origin ... ok
+           judge:test |    Compiling tracing-attributes v0.1.31
+           judge:test |    Compiling tracing-core v0.1.36
+            boom:test | test tests::wait::an_accept_while_boom_wait_waits_with_no_boom_host ... ok
+            boom:test | test tests::wait::the_person_accepts_while_boom_wait_waits ... ok
+           judge:test |    Compiling data-encoding v2.11.1
+           judge:test |    Compiling base64 v0.22.1
+           judge:test |    Compiling pulldown-cmark v0.13.6
+           judge:test |    Compiling ssh-key v0.6.7
+            boom:test | test tests::wait::the_words_of_a_send_back ... ok
+           judge:test |    Compiling tracing v0.1.44
+            boom:test | test tests::withdraw::a_key_given ... ok
+           judge:test |    Compiling sha2 v0.11.1
+            boom:test | test tests::withdraw::a_narrative_that_includes_a_withdrawn_version ... ok
+           judge:test |    Compiling livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+            boom:test | test tests::withdraw::a_person_withdraws_their_proposal ... ok
+            boom:test | test tests::withdraw::a_signed_withdrawal ... ok
+            boom:test | test tests::wait::the_time_ends ... ok
+            boom:test | test tests::wait::the_rounds_of_an_origin ... ok
+           judge:test |    Compiling bstr v1.14.0
+            boom:test | test tests::withdraw::a_version_that_is_not_proposed ... ok
+            boom:test | test tests::withdraw::a_withdrawal_from_another_program ... ok
+            boom:test | test tests::withdraw::a_withdrawal_with_no_author ... ok
+           judge:test |    Compiling livestore-macros v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+           judge:test |    Compiling jsonschema v0.60.2
+            boom:test | test tests::withdraw::a_withdrawn_version_accepted_or_rejected ... ok
+            boom:test | test tests::withdraw::a_withdrawn_version_amended ... ok
+       site:typecheck | 01:47:17 [content] Syncing content
+            boom:test | test tests::withdraw::a_withdrawn_version_shown ... ok
+            boom:test | test tests::withdraw::an_old_draft_does_not_wait ... ok
+            boom:test | test tests::withdraw::an_agent_withdraws_its_proposal ... ok
+           judge:test |    Compiling ryu-js v1.0.4
+           judge:test |    Compiling unicase v2.10.0
+            boom:test | test tests::withdraw::an_old_draft_withdrawn ... ok
+           judge:test |    Compiling bitflags v2.13.2
+            boom:test | test tests::withdraw::another_authors_proposal ... ok
+            boom:test | test tests::withdraw::no_reason ... ok
+            boom:test | test tests::withdraw::each_version_that_waits ... ok
+           judge:test |    Compiling pulldown-cmark-escape v0.11.0
+            boom:test | test tests::withdraw::no_word_with_no_proposed ... ok
+           judge:test |    Compiling serde_json_canonicalizer v0.4.1
+            boom:test | test tests::withdraw::one_of_several_refused ... ok
+            boom:test | test tests::withdraw::one_of_three_rejects_refused ... ok
+            boom:test | test tests::withdraw::several_withdrawn_together ... ok
+            boom:test | test tests::withdraw::the_age_of_a_version ... ok
+       site:typecheck | 01:47:17 [content] Synced content
+       site:typecheck | 01:47:17 [types] Generated 1.23s
+       site:typecheck | 01:47:17 [check] Getting diagnostics for Astro files in /Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fbooms-tree-holds-no-dead-tooling+2F2/site...
+            boom:test | test tests::withdraw::the_views_and_a_replay_agree ... ok
+            boom:test | test tests::withdraw::two_versions_of_one_claim_rejected ... ok
+            boom:test | test tests::withdraw::three_rejected_together ... ok
+            boom:test | test version::tests::a_prerelease ... ok
+            boom:test | test version::tests::a_version_beside_the_executable ... ok
+            boom:test | test version::tests::no_version ... ok
+            boom:test | test version::tests::the_build_names_the_compiler_and_the_target ... ok
+            boom:test | test version::tests::the_flakes_cases_are_what_boom_reads ... ok
+            boom:test | test version::tests::the_order ... ok
+           judge:test |    Compiling weir-sign v0.0.0 (https://github.com/boomdrivedev/weir?rev=d9d6029e01f858e326396da167ea8517b31f0780#d9d6029e)
+           judge:test |    Compiling livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+            boom:test | test tests::withdraw::words_among_the_versions_that_wait ... ok
+            boom:test | test version::tests::through_a_link ... ok
+            boom:test | test tests::withdraw::withdrawn_again ... ok
+            boom:test | test version::tests::the_revision_given_to_the_build ... ok
+           judge:test |    Compiling globset v0.4.21
+           root:terms |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.65s
+       site:typecheck | Result (15 files): 
+       site:typecheck | - 0 errors
+       site:typecheck | - 0 warnings
+       site:typecheck | - 0 hints
+       site:typecheck | 
+▮▮▮▮ site:typecheck (12s 491ms, 6acb071f)
+▮▮▮▮ site:build (8171f3ca)
+▮▮▮▮ root:terms (running for 30s)
+           site:build | 01:47:21 [starlight-links-validator] Invalidating content layer cache...
+           root:terms | terms: no store, so no term of boom is accepted, and nothing is checked
+▮▮▮▮ root:terms (30s 659ms, 8655b462)
+▮▮▮▮ site:test (0a941225)
+            site:test | diagrams: 4 diagrams, both layouts, hold together
+▮▮▮▮ site:test (82ms, 0a941225)
+           site:build | 01:47:22 [content] Syncing content
+           site:build | 01:47:22 [content] Synced content
+           site:build | 01:47:22 [types] Generated 622ms
+           site:build | 01:47:22 [build] output: "static"
+           site:build | 01:47:22 [build] mode: "static"
+           site:build | 01:47:22 [build] directory: /Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fbooms-tree-holds-no-dead-tooling+2F2/site/dist/
+           site:build | 01:47:22 [build] Collecting build info...
+           site:build | 01:47:22 [build] ✓ Completed in 704ms.
+           site:build | 01:47:22 [build] Building static entrypoints...
+           site:build | 01:47:22 [vite] ✓ built in 341ms
+           site:build | 01:47:22 [vite] ✓ built in 68ms
+           site:build | 01:47:22 [build] Rearranging server assets...
+           site:build | 
+           site:build |  generating static routes 
+           site:build | 01:47:22 [WARN] [content] The collection "i18n" does not exist or is empty. Please check your content config file for errors.
+           site:build | 01:47:22   ├─ /404.html01:47:22 [WARN] [content] Entry docs → 404 was not found.
+           site:build |  (+26ms) 
+           site:build | 01:47:22   ├─ /check/index.html (+9ms) 
+           site:build | 01:47:22   ├─ /commands/index.html (+4ms) 
+           site:build | 01:47:22   ├─ /configuration/index.html (+3ms) 
+           site:build | 01:47:22   ├─ /guides/a-change-breaks-a-claim/index.html (+3ms) 
+           site:build | 01:47:22   ├─ /guides/an-agent-proposes/index.html (+3ms) 
+           site:build | 01:47:22   ├─ /guides/first-claims/index.html (+2ms) 
+           site:build | 01:47:22   ├─ /guides/importing-adrs/index.html (+2ms) 
+           site:build | 01:47:22   ├─ /how-its-used/index.html (+3ms) 
+           site:build | 01:47:22   ├─ /index.html (+5ms) 
+           site:build | 01:47:22   ├─ /integrations/index.html (+4ms) 
+           site:build | 01:47:22   ├─ /roadmap/index.html (+2ms) 
+           site:build | 01:47:22 ✓ Completed in 111ms.
+           site:build | 
+           site:build | 01:47:22 [build] ✓ Completed in 546ms.
+           site:build | 01:47:22 [starlight:pagefind] Building search index with Pagefind...
+▮▮▮▮ boom:test (running for 210s)
+           site:build | 01:47:23 [starlight:pagefind] Found 12 HTML files.
+           site:build | 01:47:23 [starlight:pagefind] Finished building search index in 564ms.
+           site:build | 
+           site:build |  validating links 
+           site:build | 01:47:23 [@astrojs/sitemap] `sitemap-index.xml` created at `dist`
+           site:build | 01:47:23 [build] 12 page(s) built in 1.82s
+           site:build | 01:47:23 [build] Complete!
+           site:build | 
+           site:build | ╭─                             ─╮
+           site:build | · All internal links are valid. ·
+           site:build | ╰─                             ─╯
+           site:build | 
+▮▮▮▮ site:build (2s 485ms, 8171f3ca)
+           judge:test |    Compiling weir-instance v0.0.0 (https://github.com/boomdrivedev/weir?rev=d9d6029e01f858e326396da167ea8517b31f0780#d9d6029e)
+           judge:test |    Compiling boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fbooms-tree-holds-no-dead-tooling+2F2/crates/judge)
+▮▮▮▮ judge:test (running for 90s)
+           judge:test |     Finished `wasm` profile [optimized] target(s) in 43.53s
+           judge:test | bun test v1.4.2 (744846f84)
+           judge:test | 
+           judge:test | crates/judge/tests/wasm/examples.test.mjs:
+           judge:test | (pass) the WebAssembly judge > gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors [2.83ms]
+           judge:test | (pass) the WebAssembly judge > holds no custom section: no debug data, no names, no producers and no target features [0.10ms]
+           judge:test | (pass) the WebAssembly judge > finds the custom section of a module that holds one [0.18ms]
+           judge:test | (pass) the WebAssembly judge > gives the statements of an example's first event, which bun's SQLite runs [132.11ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example accepts-and-rejects [61.09ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example claims-by-level [44.77ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example claims [27.60ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example cloud-acts [32.87ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example intents [14.72ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example keys [15.82ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example lineage [8.76ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example narratives [27.12ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example older-forms [32.52ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example pages [9.77ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example passkeys [6.75ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example private-names [10.32ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example refused [13.04ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example rounds [18.12ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of each table, the batches that wait with their notes, the closed batches, the notes not yet sent, the sends, the pages with their notes, the book, the levels and the acts of the example sends [19.14ms]
+           judge:test | (pass) the WebAssembly judge > makes the rows of intents, intent_versions and claim_intents of the example intents [15.24ms]
+           judge:test | (pass) the WebAssembly judge > names the example, the table and the row where a row is not the judge's [21.38ms]
+           judge:test | (pass) the WebAssembly judge > names the example, waiting and the batch where a batch is not the judge's [26.15ms]
+           judge:test | (pass) the WebAssembly judge > names the example, closed and the batch where a closed batch is not the judge's [22.66ms]
+           judge:test | (pass) the WebAssembly judge > names the example, sends and the send where a send is not the judge's [11.80ms]
+           judge:test | (pass) the WebAssembly judge > names the example, unsent and the note where a note not yet sent is not the judge's [12.32ms]
+           judge:test | (pass) the WebAssembly judge > names the example, acts and the act where an act's authors are not the judge's [16.41ms]
+           judge:test | (pass) the WebAssembly judge > names the example, acts and the act where an act is not the judge's [14.56ms]
+           judge:test | (pass) the WebAssembly judge > refuses a position that is not a whole number, saying why [0.88ms]
+           judge:test | (pass) the WebAssembly judge > names the example, pages and the page where a page is not the judge's [15.92ms]
+           judge:test | (pass) the WebAssembly judge > names the version of a narrative whose page an example lacks [14.06ms]
+           judge:test | (pass) the WebAssembly judge > names the version that a note is on whose page an example lacks [13.88ms]
+           judge:test | (pass) the WebAssembly judge > names the example and book where a book is not the judge's [12.10ms]
+           judge:test | (pass) the WebAssembly judge > names the example, levels and the level where a level is not the judge's [13.35ms]
+           judge:test | (pass) the WebAssembly judge > gives null for the book of an outline that the example does not hold [6.66ms]
+           judge:test | (pass) the WebAssembly judge > gives the page of an invariant's version [10.75ms]
+           judge:test | (pass) the WebAssembly judge > gives null for a version that no claim of the example has [10.73ms]
+           judge:test | (pass) the WebAssembly judge > gives the bytes that a signature signs over the signed part of an act [12.47ms]
+           judge:test | (pass) the WebAssembly judge > refuses an act that it does not read, or that the judge refuses, saying why [14.29ms]
+           judge:test | (pass) the WebAssembly judge > gives the authors of an act: its person, each version with its author, and whether the person proposed one [13.03ms]
+           judge:test | (pass) the WebAssembly judge > refuses the authors of a signed part that it does not give them for, saying why [10.79ms]
+           judge:test | (pass) the WebAssembly judge > refuses text that is no event, saying why [0.93ms]
+           judge:test | 
+           judge:test |  41 pass
+           judge:test |  0 fail
+           judge:test |  3 snapshots, 369 expect() calls
+           judge:test | Ran 41 tests across 1 file. [849.00ms]
+▮▮▮▮ judge:test (1m 38s 212ms, 04888ed6)
+▮▮▮▮ boom:test (running for 240s)
+            boom:test | test tests::scale::a_command_does_not_grow_with_the_log has been running for over 60 seconds
+▮▮▮▮ boom:test (running for 270s)
+▮▮▮▮ boom:test (running for 300s)
+▮▮▮▮ boom:test (running for 330s)
+▮▮▮▮ boom:test (running for 360s)
+            boom:test | test tests::scale::a_command_does_not_grow_with_the_log ... ok
+            boom:test | 
+            boom:test | test result: ok. 1364 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 257.81s
+            boom:test | 
+            boom:test |      Running unittests src/main.rs (target/debug/deps/boom-75b623a3af8936a0)
+            boom:test | 
+            boom:test | running 0 tests
+            boom:test | 
+            boom:test | test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+            boom:test | 
+            boom:test |      Running tests/end_to_end/main.rs (target/debug/deps/end_to_end-081afa89349bf433)
+            boom:test | 
+            boom:test | running 26 tests
+            boom:test | test hooks::the_plugin_stops_the_first_edit_in_a_context ... ok
+            boom:test | test hooks::the_plugin_starts_a_session_in_a_registered_repository ... ok
+            boom:test | test command_line::no_terminal ... ok
+            boom:test | test mcp::one_answer_before_the_next_request ... ok
+            boom:test | test mcp::boom_mcp_serves_the_drive_it_names ... ok
+            boom:test | test hooks::two_edits_in_parallel ... ok
+            boom:test | test mcp::a_boom_reads_its_version_beside_its_executable ... ok
+            boom:test | test page::the_page_served ... ok
+            boom:test | test signatures::a_passkeys_signature_verifies_by_ssh_keygen ... ok
+            boom:test | test signatures::the_passphrase_program_of_the_settings_reaches_ssh_keygen ... ok
+            boom:test | test store::a_boom_host_after_a_run_that_left_no_line ... ok
+            boom:test | test store::a_newer_packages_command_ends_an_older_packages_boom_host ... ok
+            boom:test | test store::an_older_packages_boom_host_after_a_newer_one ... ok
+            boom:test | test store::boom_host_started_as_its_own_process ... ok
+            boom:test | test store::boom_host_writes_why_it_ends_at_a_signal ... ok
+            boom:test | test store::two_proposals_at_once_both_land ... ok
+            boom:test | test terms::a_change_that_adds_an_old_word ... ok
+            boom:test | test terms::a_change_that_deletes_a_file_that_holds_an_old_word ... ok
+            boom:test | test terms::an_agent_writes_the_old_word_and_the_hook_names_owner ... ok
+            boom:test | test terms::an_archived_change_and_a_marker ... ok
+            boom:test | test terms::an_old_word_that_the_change_does_not_touch ... ok
+            boom:test | test terms::the_gate_with_no_store ... ok
+            boom:test | test terms::the_task_names_the_entry_it_read ... ok
+            boom:test | test page::the_figures_in_a_browser ... ok
+            boom:test | test page::the_note_form_in_a_browser ... ok
+▮▮▮▮ boom:test (running for 390s)
+            boom:test | test page::the_forms_in_a_browser ... ok
+            boom:test | 
+            boom:test | test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.54s
+            boom:test | 
+            boom:test |    Doc-tests boom
+            boom:test | 
+            boom:test | running 0 tests
+            boom:test | 
+            boom:test | test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+            boom:test | 
+▮▮▮▮ boom:test (6m 36s 960ms, 267a9831)
+
+Tasks: 28 completed, 1 failed
+ Time: 7m 981ms
+

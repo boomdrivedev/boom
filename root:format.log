@@ -1,0 +1,6 @@
+--- stderr ---
+ERRO file has changed path=nix/tests/site.nix prev_size=10455 prev_mod_time="2026-12-22 01:43:13 -0500 EST" current_size=10477 current_mod_time="2026-12-22 01:46:39 -0500 EST"
+traversed 969 files
+emitted 326 files for processing
+formatted 326 files (1 changed) in 1.743s
+Error: unexpected changes detected, --fail-on-change is enabled
