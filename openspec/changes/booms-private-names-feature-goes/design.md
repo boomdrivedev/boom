@@ -79,8 +79,8 @@ The change removes every requirement of the spec, and its `.openspec.yaml` says 
 
 ## Proof over the tree
 
-Each task searches the files that it touches, and together they are every file outside `openspec/` that names the feature. The archive of this change takes the five specs. This search over the tree prints nothing once each task is done:
+Each task searches the files that it touches, and together they are every file outside `openspec/` that names the feature. The archive of this change takes the five specs. This search over the tree prints nothing once each task is done. It leaves out Mermaid's script, which boom keeps byte for byte and whose own code holds `_private.list`:
 
 ```sh
-git ls-files -z -- ':!openspec' | xargs -0 perl -0777 -ne 'if (/private[^a-z]*(name|list)/i) { print "$ARGV\n"; $f = 1 } END { exit($f // 0) }'
+git ls-files -z -- ':!openspec' ':!crates/boom/assets/mermaid/mermaid.min.js' | xargs -0 perl -0777 -ne 'if (/private[^a-z]*(name|list)/i) { print "$ARGV\n"; $f = 1 } END { exit($f // 0) }'
 ```
