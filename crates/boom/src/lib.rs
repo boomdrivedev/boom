@@ -36,7 +36,6 @@ pub mod ledger_file;
 pub mod lineage;
 pub mod mcp;
 pub mod page;
-pub mod private_names;
 pub mod repository;
 pub mod search;
 pub mod send;
