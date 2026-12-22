@@ -56,6 +56,7 @@ mod repositories;
 mod resident;
 mod rounds;
 mod rules;
+mod rules_text;
 mod scale;
 mod search;
 mod send;
