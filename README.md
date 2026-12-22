@@ -427,6 +427,15 @@ claims that hold.
   matches. A query with no `--path` gives no claim that binds only
   contexts. `boom search --repository` also searches the claims of the
   contexts of that repository.
+- **An agent starts with the rules.** `boom rules` prints each accepted
+  rule that binds a repository, each invariant and each term, one line
+  each with its name and what it says. Three fixed lines come first.
+  The rules of the whole system follow, then those of the repository,
+  then the invariants of each of its contexts, then the decisions and
+  the assumptions by name. It cuts nothing, and gives no body: `boom
+  show <name>` gives a rule whole. Its bytes stay the same until a claim
+  that it gives changes, comes or leaves, and it names the entry that
+  last did so. With `--json` it answers `boom-rules/1`.
 - **An agent finds claims by their words.** `boom search` gives the
   claims that stand whose words hold every word searched. A word may
   fall in a claim's name, statement, scenarios, body, legacy id or
@@ -462,8 +471,8 @@ claims that hold.
   (records 0007 and 0008).
 - **An agent's program calls boom's commands as tools.** `boom mcp` is
   an MCP server on standard input and output, one JSON-RPC message a
-  line. Its tools are `propose`, `show`, `log`, `query`, `search`,
-  `import_adr` and `import_rules`: each takes its command's arguments under their
+  line. Its tools are `propose`, `show`, `log`, `query`, `rules`,
+  `search`, `import_adr` and `import_rules`: each takes its command's arguments under their
   names and answers its command's `--json` object, a refusal or a
   command that cannot run marked an error. The server refuses a call
   naming an argument its command does not take. No tool accepts,
@@ -690,6 +699,7 @@ boom import adr docs/adr --repository shop --drafts drafts.json --provenance run
 boom show money-has-currency --json
 boom propose context shop-billing "The billing of the shop." \
   --path 'shop:src/billing/**' --provenance run-3
+boom rules --repository shop
 boom query --repository shop
 boom query --path shop:src/billing/refund.rs
 boom search amounts cents --repository shop
@@ -735,15 +745,20 @@ boom's Claude Code plugin gives an agent's session its claims in
 layers, with `boom hook`. Each hook reads one event of Claude Code on
 standard input and answers with the JSON of Claude Code, or nothing.
 
-- At session start, `boom hook session-start` gives the rules of the
-  repository of the session in full: each invariant and each term, one
-  line each, with its statement. The decisions, the assumptions and the
-  contexts come as a count and their names. A menu names `boom show`,
-  `boom query --path` and `boom search`. A claim that binds only a
-  context does not come, and no narrative or outline comes. Where it
-  cannot read the store, it exits 0 with one line,
-  `Boom: no claims given: <cause>`, and tells the agent the cause and
-  that `boom query` gives the claims.
+- At session start, `boom hook session-start` says how to read the rules
+  of the repository, and gives no rule. The text says by which words the
+  agent knows that it holds the rules, how many bind the repository, and
+  at which entry. Before the agent plans, designs or judges work, it
+  reads the text of `boom rules` whole. Before it builds, it reads each
+  rule that its plan or its brief names, with `boom show`. The text also
+  names `boom search`, `boom propose` and the contexts of the
+  repository. It has under 5,000 characters in every repository, because
+  Claude Code shows an agent 10,000 at most: where the names of the
+  contexts do not fit, it gives their number. After a compaction, one
+  line more tells the agent to read again each rule that its plan, its
+  brief or its draft names. Where the hook cannot read the store, it
+  exits 0 with one line, `Boom: no claims given: <cause>`, and tells the
+  agent the cause and that `boom rules` gives the rules.
 - Before an edit, `boom hook pre-tool-use` reads the `Write`, `Edit` or
   `MultiEdit`. It stops a write that holds an old word of an accepted
   term, and the agent reads the term to write in its place. At the
@@ -767,8 +782,9 @@ boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, or in
 `~/.local/state/boom/sessions/<session_id>/`, outside each repository
 and outside the store. A session that Claude Code clears or compacts
-gets the rules again. A session start deletes each record that no hook
-changed in 30 days. The hooks read the store and commit nothing to it.
+gets the rules of a context again at its next edit there. A session
+start deletes each record that no hook changed in 30 days. The hooks
+read the store and commit nothing to it.
 
 A session anywhere else, or in a repository whose delivery at session
 start is off, hears nothing, and the terms are still checked. A
@@ -888,7 +904,7 @@ tag.
 
 | path | what |
 |---|---|
-| `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them; `v2/` holds a key's add and removal and a member's accept and reject, which the cloud writes under `boomdrive.record.accept` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels and the acts that end the round on each batch that waits, which boom's tests replay |

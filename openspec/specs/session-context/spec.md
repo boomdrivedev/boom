@@ -2,12 +2,14 @@
 
 ## Purpose
 What boom gives the session of an agent, and when. At session start,
-the agent gets the rules in full and the other claims by name, with a
-menu. Before its first edit of a file in a context, it gets the rules of
+and again after a compaction, the agent gets how to read the rules of
+its repository, in a text within the limit of its harness. Before its
+first edit of a file in a context, it gets the rules of
 that context with their details. Each hook shows the person one line.
 Boom keeps the record of a session outside each repository and outside
 the store
-(`session-start-gives-rules-in-full-decisions-as-titles-and-a-menu`,
+(`session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit`,
+`a-session-that-compacts-gets-the-repositorys-rules-again`,
 `the-first-edit-in-a-context-gives-its-rules`,
 `a-rules-details-come-on-demand-and-at-the-edit`,
 `each-hook-shows-the-person-one-line`).

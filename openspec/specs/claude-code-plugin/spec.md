@@ -2,9 +2,9 @@
 
 ## Purpose
 boom's Claude Code plugin: what it holds, where Claude Code finds it,
-and the hook that starts every agent session in a declared repository
-with the claims that stand for it, calling boom only by its command
-line (record 0009, point 2; record 0010).
+and the hook that starts every agent session in a registered repository
+with how to read its rules, within the harness's limit, calling boom
+only by its command line (record 0009, point 2; record 0010).
 
 ## Requirements
 
