@@ -126,6 +126,12 @@ input=$(cat "$record/input" 2>/dev/null)
 [ "$input" = "$(event "$declared")" ] || fail "$scenario" "boom read '${input:-nothing}', not the event"
 [ "$out" = "$answer" ] || fail "$scenario" "the hook's output is not boom's answer: $out"
 
+# Claude Code runs a hook that names no matcher at each source of a start.
+scenario="Each source of a start"
+groups=$(jq -c '.hooks.SessionStart' "$plugin/hooks/hooks.json")
+printf '%s' "$groups" | jq -e 'length == 1 and (.[0] | has("matcher") | not)' >/dev/null ||
+  fail "$scenario" "SessionStart is not one hook with no matcher: $groups"
+
 scenario="A repository that declares nothing"
 undeclared=$(repository undeclared git@github.com:example/unknown.git)
 mkdir -p "$undeclared/.config"
