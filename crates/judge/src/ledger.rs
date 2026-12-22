@@ -48,14 +48,6 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("person"))
             .column(int("added_in"))
             .column(int("removed_in").nullable()),
-        // Each name that a counted entry added to the drive's private
-        // list, in the form in which boom compares names, with the entry
-        // that added it and the entry that removed it, where one did
-        // (boom-refuses-a-version-that-names-a-private-name).
-        Table::new("private_names")
-            .column(text("name").primary_key())
-            .column(int("added_in"))
-            .column(int("removed_in").nullable()),
         Table::new("claims")
             .column(text("name").primary_key())
             .column(text("term").primary_key())
