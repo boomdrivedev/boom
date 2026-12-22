@@ -64,6 +64,12 @@ in
     # OpenSpec's marker of the harness its skills were written for, one
     # word written by `openspec init`, which only OpenSpec reads.
     ".agents/skills/.openspec-target"
+    # The pool's two workflows, kept as `sluice init actions` writes them:
+    # yamlfmt moves the comments that open and close the room for the
+    # repository's own steps, and sluice then reads the workflow as one it
+    # does not write.
+    ".github/workflows/sluice.yml"
+    ".github/workflows/sluice-pr.yml"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"

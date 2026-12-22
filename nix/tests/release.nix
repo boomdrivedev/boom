@@ -14,7 +14,8 @@
 # sluice's action names the commit that the pool's `action` names in
 # .config/sluice.toml, or v1 where it names none
 # (a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build).
-# They are held by their text, read line by line as yamlfmt lays them out.
+# They are held by their text, read line by line, timber.yml as yamlfmt
+# lays it out and the pool's two as sluice writes them.
 # Three functions, `workflows`, `timber` and `pool`, give a line for each
 # break; the cases run each on the tree and on copies that each case
 # breaks. GitHub runs the workflows; this case holds what they say.
