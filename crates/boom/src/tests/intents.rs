@@ -83,7 +83,7 @@ fn an_intents_proposal_of_rule_set_9() {
     let place = Place::new();
     place.made();
     let intent = first_version(CHECKOUT, CHECKOUT_SUBJECT);
-    let signed = agents_proposal(&intent, boom::judge::PRIVATE_NAMES).signed_part();
+    let signed = agents_proposal(&intent, boom::judge::INTENTS - 1).signed_part();
     place.commit_by_hand(&[Event::of(&signed, None, &[])]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "intent_proposed");
@@ -123,7 +123,7 @@ fn a_version_that_names_its_intents_of_rule_set_9() {
     claim.version = claim.fingerprint(None);
     let entry = Entry {
         at: 1_763_424_700,
-        rules: boom::judge::PRIVATE_NAMES,
+        rules: boom::judge::INTENTS - 1,
         read: None,
         actor: Actor::Agent {
             provenance: "run-1".to_owned(),
@@ -1335,7 +1335,7 @@ fn an_act_that_counts_for_nothing() {
     place.made();
     let intent = first_version(CHECKOUT, CHECKOUT_SUBJECT);
     place.commit_by_hand(&[Event::of(
-        &agents_proposal(&intent, boom::judge::PRIVATE_NAMES).signed_part(),
+        &agents_proposal(&intent, boom::judge::INTENTS - 1).signed_part(),
         None,
         &[],
     )]);

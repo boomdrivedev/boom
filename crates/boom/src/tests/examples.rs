@@ -2122,8 +2122,8 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
-    // ada's signed accept of rule set 8, the rule set before an owner adds
-    // or removes a private name, of an agent's proposal of rule set 8.
+    // ada's signed accept of rule set 8, from which an owner adds or
+    // removes a key, of an agent's proposal of rule set 8.
     let symbols = old_proposal(
         "currency-symbols-follow-the-amount",
         "A currency's symbol follows its amount.",
@@ -2147,7 +2147,7 @@ fn older_forms(place: &Place) -> &'static str {
     place.append_by_hand(
         &boom::entry::Entry {
             at: 1_763_424_300,
-            rules: boom::judge::PRIVATE_NAMES,
+            rules: boom::judge::INTENTS - 1,
             read: None,
             actor: boom::entry::Actor::Agent {
                 provenance: "run-1".to_owned(),
@@ -3474,7 +3474,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the twenty-three events, an entry of
+/// Together, the examples hold each of the twenty-one events, an entry of
 /// each rule set from 0 to 10, an intent in each of its six states, with
 /// a reopen that counts, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -3501,7 +3501,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 21);
     assert_eq!(boom::judge::RULES, 10);
     let mut examples = examples();
     let missing = not_held(&examples);

@@ -85,8 +85,6 @@ macro_rules! raw_event {
 raw_event!(Registered, v1::Registered);
 raw_event!(KeyAdded, v2::KeyAdded);
 raw_event!(KeyRemoved, v2::KeyRemoved);
-raw_event!(PrivateNameAdded, v2::PrivateNameAdded);
-raw_event!(PrivateNameRemoved, v2::PrivateNameRemoved);
 raw_event!(Proposed, v1::Proposed);
 raw_event!(Accepted, v1::Accepted);
 raw_event!(V2Accepted, v2::Accepted);
@@ -118,8 +116,6 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         <Registered as livestore_schema::Event>::NAME => Registered(args).into(),
         <KeyAdded as livestore_schema::Event>::NAME => KeyAdded(args).into(),
         <KeyRemoved as livestore_schema::Event>::NAME => KeyRemoved(args).into(),
-        <PrivateNameAdded as livestore_schema::Event>::NAME => PrivateNameAdded(args).into(),
-        <PrivateNameRemoved as livestore_schema::Event>::NAME => PrivateNameRemoved(args).into(),
         <Proposed as livestore_schema::Event>::NAME => Proposed(args).into(),
         <Accepted as livestore_schema::Event>::NAME => Accepted(args).into(),
         <V2Accepted as livestore_schema::Event>::NAME => V2Accepted(args).into(),
@@ -149,19 +145,15 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// the cloud would check its push. Its versions are those of boom's store
 /// that `boomdrivedev/schemas` publishes marked stable, which production
 /// speaks, and whose folder boom holds as published: 1, 5, 6 and 7, and
-/// not the generated `VERSIONS`
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
-/// Version 2, the events of a key's add and its removal, of a private
-/// name's add and its removal, and of a member's accept and reject, which
-/// the cloud writes under the member's own permission, is in the schema
-/// and its Rust, and weir refuses each of its events, since boom's folder
-/// holds a private name's events, which the published version 2 does not:
-/// no commit of boom's records a key's or a private name's add or
-/// removal, or a member's act as version 2. boom materializes each event
-/// of version 2 that syncs to it all the same, since weir checks a commit
-/// and never a pull
-/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission). Its check is the one that weir
-/// writes from `schema/`. No event of boom's names its maker, as the
+/// not the generated `VERSIONS`. Version 2, the events of a key's add and
+/// its removal, and of a member's accept and reject, which the cloud
+/// writes under the member's own permission, is in the schema and its
+/// Rust, and unoffered, so weir refuses each of its events: no commit of
+/// boom's records a key's add or removal, or a member's act as version 2.
+/// boom materializes each event of version 2 that syncs to it all the
+/// same, since weir checks a commit and never a pull
+/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
+/// Its check is the one that weir writes from `schema/`. No event of boom's names its maker, as the
 /// cloud's definition of boom's store names none: a person's authority is
 /// the signature in `signed`.
 pub const SPOKEN: Spoken = Spoken {
@@ -187,8 +179,6 @@ pub fn schema() -> SchemaBuilder {
         .materialize::<Registered, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<KeyAdded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<KeyRemoved, _>(|raw, context| materialize_in(raw.0, context))
-        .materialize::<PrivateNameAdded, _>(|raw, context| materialize_in(raw.0, context))
-        .materialize::<PrivateNameRemoved, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Accepted, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V2Accepted, _>(|raw, context| materialize_in(raw.0, context))
