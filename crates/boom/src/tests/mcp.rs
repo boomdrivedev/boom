@@ -138,6 +138,7 @@ fn the_tools_listed() {
             "propose",
             "query",
             "record_change",
+            "rules",
             "search",
             "show"
         ]
@@ -280,6 +281,10 @@ fn a_tools_arguments_are_its_commands() {
         query["inputSchema"]["properties"]["if_declared"]["type"],
         "boolean"
     );
+    assert_eq!(
+        arguments(tool(&tools, "rules")),
+        (names(&["repository"]), vec![])
+    );
     let search = tool(&tools, "search");
     assert_eq!(
         arguments(search),
@@ -327,6 +332,7 @@ fn a_tools_arguments_are_its_commands() {
                 "log",
                 "lineage",
                 "query",
+                "rules",
                 "search",
                 "intents",
                 "intent_show"
@@ -421,6 +427,22 @@ fn the_commands_own_answer() {
     assert_eq!(command.code, 0, "{command:?}");
     assert_eq!(result["content"][0]["text"], command.stdout.trim());
     assert_eq!(text(&result)["claims"][0]["name"], "money-has-currency");
+}
+
+#[test]
+fn the_rules_through_their_tool() {
+    let place = Place::new();
+    let ada = place.made();
+    let mut proposal = a_proposal();
+    proposal["repositories"] = json!(["shop"]);
+    let proposed = text(&place.call("propose", proposal));
+    let name = proposed["claim"].as_str().unwrap();
+    place.accepted(name, proposed["version"].as_str().unwrap(), &ada);
+    let result = place.call("rules", json!({"repository": "shop"}));
+    assert_eq!(result["isError"], false, "{result}");
+    let command = place.run(&["rules", "--repository", "shop", "--json"]);
+    assert_eq!(result["content"][0]["text"], command.stdout.trim());
+    assert_eq!(text(&result)["rules"][0]["name"], name);
 }
 
 #[test]

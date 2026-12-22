@@ -15,6 +15,15 @@ use crate::Failure;
 /// The variable a launcher sets to name the repository of a session.
 pub const LAUNCHER: &str = "BOOM_REPOSITORY";
 
+/// Refuses a name from [`LAUNCHER`] that is not kebab case, before any
+/// store is opened, so the person sees what to fix.
+pub fn check_launcher(launched: Option<&str>) -> Result<(), Failure> {
+    launched.map_or(Ok(()), |launched| {
+        check_name(launched)
+            .map_err(|why| Failure::refused(format!("{LAUNCHER} names {launched:?}: {why}")))
+    })
+}
+
 /// The nearest folder holding `.git`, a file or a folder, from `cwd` up.
 pub fn root(cwd: &Path) -> Option<PathBuf> {
     cwd.ancestors()
