@@ -44,6 +44,7 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last entry. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
+| [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
 | [`boom sync`](#boom-sync) | Writes each repository's slice, rules and ADRs, on one pull request. |
@@ -928,6 +929,46 @@ $ boom query --status proposed --json
   ]
 }
 ```
+
+## `boom rules`
+
+```text
+boom rules [--repository <name>]
+```
+
+Prints each accepted rule that binds a repository, one line each, with
+its name and what it says, as a text to start an agent with. Three fixed
+lines come first. The rules of the whole system follow, then those of
+the repository, then the invariants of each of its contexts, then the
+decisions and the assumptions by name. It cuts nothing. The text stays
+the same until a claim that it gives changes, and it names the entry of
+the log that last changed it. With no `--repository`, it answers for the
+repository of the working folder.
+
+```console
+$ boom rules --repository shop
+These are the accepted rules that bind work in this repository. You hold them all from here on.
+A line is a rule's name and what it says. Before you rely on a rule or cite it, read it whole with `boom show <name>`: it gives the version, what breaks the rule and what does not.
+A rule that you break or leave out is named, with why.
+
+The rules of the whole system:
+money-has-currency: Every amount names its currency.
+
+The rules of shop, 1, as of entry 31 of the log:
+refund-within-payment: A refund never exceeds its payment.
+
+The rules of the context shop-billing:
+invoices-final: An issued invoice is never edited; a correction is a credit note.
+
+The decisions, by name:
+amounts-in-cents
+```
+
+With `--json`, the answer is `boom-rules/1`. It gives `repository`,
+`entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in
+the order of the text. A rule has its `name`, its `kind` and its
+`statement`, a context its `name` and its `rules`, and the last two hold
+names.
 
 ## `boom check`
 

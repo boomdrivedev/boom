@@ -25,7 +25,7 @@ stdenvNoCC.mkDerivation {
   '';
   passthru = { inherit (boom) revision; };
   meta = {
-    description = "boom's Claude Code plugin: every session in a declared repository starts with its claims";
+    description = "boom's Claude Code plugin: every session in a registered repository starts with how to read its rules";
     homepage = "https://github.com/boomdrivedev/boom";
     license = [
       lib.licenses.mit

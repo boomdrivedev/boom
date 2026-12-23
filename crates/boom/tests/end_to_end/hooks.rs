@@ -141,7 +141,7 @@ fn the_plugin_starts_a_session_in_a_registered_repository() {
     assert!(answer["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap()
-        .starts_with(&format!("{line}\n")));
+        .starts_with("Where your instructions open the rules with"));
     // Delivery off.
     let off = place.run(&["repo", "set", "sluice", "--session", "off", "--key", &ada]);
     assert_eq!(off.code, 0, "{off:?}");
