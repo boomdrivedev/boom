@@ -432,10 +432,12 @@ claims that hold.
   each with its name and what it says. Three fixed lines come first.
   The rules of the whole system follow, then those of the repository,
   then the invariants of each of its contexts, then the decisions and
-  the assumptions by name. It cuts nothing, and gives no body: `boom
-  show <name>` gives a rule whole. Its bytes stay the same until a claim
-  that it gives changes, comes or leaves, and it names the entry that
-  last did so. With `--json` it answers `boom-rules/1`.
+  the assumptions by name. The line of the repository gives how many
+  rules the whole system, the repository and its contexts have, each
+  rule one time. It cuts nothing, and gives no body: `boom show <name>`
+  gives a rule whole. Its bytes stay the same until a claim that it
+  gives changes, comes or leaves, and it names the entry that last did
+  so. With `--json` it answers `boom-rules/1`.
 - **An agent finds claims by their words.** `boom search` gives the
   claims that stand whose words hold every word searched. A word may
   fall in a claim's name, statement, scenarios, body, legacy id or
@@ -747,10 +749,12 @@ standard input and answers with the JSON of Claude Code, or nothing.
 
 - At session start, `boom hook session-start` says how to read the rules
   of the repository, and gives no rule. The text says by which words the
-  agent knows that it holds the rules, how many bind the repository, and
-  at which entry. Before the agent plans, designs or judges work, it
-  reads the text of `boom rules` whole. Before it builds, it reads each
-  rule that its plan or its brief names, with `boom show`. The text also
+  agent knows that it holds the rules, how many bind the repository, at
+  which entry, and how many of them are of the whole system, of the
+  repository and of its contexts, the numbers that `boom rules` gives.
+  Before the agent plans, designs or judges work, it reads the text of
+  `boom rules` whole. Before it builds, it reads each rule that its plan
+  or its brief names, with `boom show`. The text also
   names `boom search`, `boom propose` and the contexts of the
   repository. It has under 5,000 characters in every repository, because
   Claude Code shows an agent 10,000 at most: where the names of the

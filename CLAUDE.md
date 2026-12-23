@@ -183,9 +183,10 @@ repository or every repository.
 `boom rules` prints each accepted rule that binds a repository, one line
 each with its name and its statement, for an agent to start with: the
 whole system's first, then the repository's, then those of each of its
-contexts, then the decisions and the assumptions by name. It cuts
-nothing, and its bytes change only where a claim that it gives changes,
-comes or leaves
+contexts, then the decisions and the assumptions by name. The line of
+the repository gives the number of each of the three, each rule one
+time. It cuts nothing, and its bytes change only where a claim that it
+gives changes, comes or leaves
 (`boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with`).
 A version that amends a draft supersedes that draft, so a person
 accepts the newest draft of a claim, on the nearest version in its line
@@ -226,9 +227,9 @@ one context.
 The Claude Code plugin gives an agent's session its claims in layers.
 `boom hook session-start` gives no rule: it says how an agent knows
 whether it holds the rules, how many bind the repository of the session,
-and how to read them, with `boom rules` before it plans and `boom show`
-before it builds, and names the contexts, in under 5,000 characters in
-every repository
+in the three numbers that `boom rules` gives, and how to read them, with
+`boom rules` before it plans and `boom show` before it builds, and names
+the contexts, in under 5,000 characters in every repository
 (`session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit`);
 after a compaction, it also tells the agent to read again each rule that
 its plan, its brief or its draft names

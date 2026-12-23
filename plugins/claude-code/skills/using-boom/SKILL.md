@@ -17,17 +17,19 @@ the truth of a claim, and you never edit a view to change a claim.
 ## What your session already has
 
 A session in a repository that Boom serves starts with a short text from
-Boom. It says how many rules bind the repository and how to read them,
-and names the contexts. It gives no rule. The person sees one line, such
-as `Boom: 77 claims for boom, at entry 720`.
+Boom. It says how many rules bind the repository, of the whole system, of
+the repository and of its contexts, and how to read them, and names the
+contexts. It gives no rule. The person sees one line, such as
+`Boom: 77 claims for boom, at entry 720`.
 
 You hold the rules only where your instructions open them with "These are
 the accepted rules that bind work in this repository". Where they do not:
 
 - Before you plan, design or judge work, run `boom rules`, save the text
   to a file, and read the file whole, in parts where your reader has a
-  limit. The line of the repository gives the number of its rules, so
-  you can check that you read them all.
+  limit. The line of the repository gives the same three numbers, so you
+  can check that you read them all. A rule of two contexts comes under
+  both, and counts one time.
 - Before you build, read each rule that your plan or your brief names,
   with `boom show <name>`.
 

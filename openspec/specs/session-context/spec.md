@@ -32,12 +32,12 @@ the store
 
 ### Requirement: Session start answers for the repository of the session
 
-`boom hook session-start` SHALL find the repository of the session as `boom query --if-declared` finds it, with the `cwd` of the event as the working folder. It SHALL count the claims that `boom query` gives for that repository, less each narrative and each outline. It SHALL give its text in `hookSpecificOutput.additionalContext`.
+`boom hook session-start` SHALL find the repository of the session as `boom query --if-declared` finds it, with the `cwd` of the event as the working folder. It SHALL count the claims that `boom query` gives for that repository, less each narrative and each outline. It SHALL count the rules that `boom rules` lists for that repository, each one time, with those of its contexts. It SHALL give its text in `hookSpecificOutput.additionalContext`.
 
 #### Scenario: A claim bound to a context only
 
 - **WHEN** an invariant is accepted bound only to the context `sluice-host`, which is accepted with a glob in `sluice`
-- **THEN** the count of rules leaves out the invariant, and the text names `sluice-host` among the contexts
+- **THEN** the text counts the invariant among the rules of the contexts of `sluice`, and names `sluice-host` among the contexts
 
 ### Requirement: Each hook shows the person one line
 
@@ -213,8 +213,8 @@ It SHALL give no claim's statement, and name no rule, decision or assumption.
 
 #### Scenario: The text at a start
 
-- **WHEN** a session starts in a worktree of `sluice`, where 32 invariants, 2 terms and 7 decisions are accepted for `sluice` or the whole system, with the context `sluice-host`, at entry 221
-- **THEN** the text opens with `Where your instructions open the rules with 'These are the accepted rules that bind work in this repository', you hold them. Otherwise you do not hold them yet.` It says that 34 rules bind the repository at entry 221, names `boom rules`, `boom show <name>`, `boom search <words>`, `boom propose` and `sluice-host` in that order, and gives no statement of a claim
+- **WHEN** a session starts in a worktree of `sluice`, where 1 term is accepted for the whole system, 32 invariants, 1 term and 7 decisions for `sluice`, and 1 invariant for the context `sluice-host` alone, at entry 221
+- **THEN** the text opens with `Where your instructions open the rules with 'These are the accepted rules that bind work in this repository', you hold them. Otherwise you do not hold them yet.` It goes on with `35 rules bind sluice at entry 221: 1 of the whole system, 33 of sluice, 1 of its contexts.` It names `boom rules`, `boom show <name>`, `boom search <words>`, `boom propose` and `sluice-host` in that order, and gives no statement of a claim
 
 #### Scenario: The words by which an agent knows that it holds the rules
 
@@ -225,6 +225,20 @@ It SHALL give no claim's statement, and name no rule, decision or assumption.
 
 - **WHEN** no context is accepted for `sluice`, and a session starts there
 - **THEN** the text gives no line for contexts
+
+### Requirement: Session start gives the numbers of boom rules
+
+The text SHALL give how many rules bind the repository, then how many of them are of the whole system, of the repository and of its contexts: the numbers that `boom rules` gives in its line of the repository. A rule is an invariant or a term, and each SHALL count one time. Where no rule binds only contexts of the repository, the text SHALL leave the third number out.
+
+#### Scenario: The same numbers as boom rules
+
+- **WHEN** `sluice` has two contexts, one invariant binds both and no repository, and a session starts in a worktree of `sluice`
+- **THEN** the three numbers of the text are the numbers of distinct names that `boom rules` lists for the whole system, for `sluice` and for its contexts, and the numbers in its line of `sluice`. The invariant counts one time
+
+#### Scenario: No rule of a context
+
+- **WHEN** one invariant is accepted for `sluice`, no context is accepted for it, and a session starts there at entry 5
+- **THEN** the text gives `1 rule binds sluice at entry 5: 0 of the whole system, 1 of sluice.`
 
 ### Requirement: The text of session start fits the harness
 
