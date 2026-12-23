@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/an-agent-can-read-every-rule-of-its-repository",
+  "log": "sluice/log@1",
+  "base": "358c3085f5da80d0f9da7b8491a5f01d6ffd5a5a",
+  "verified": true,
+  "covered_by": {
+    "at": "358c3085f5da80d0f9da7b8491a5f01d6ffd5a5a",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 23
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "358c3085f5da80d0f9da7b8491a5f01d6ffd5a5a",
+  "made_from": "main",
+  "kept": "2026-12-23T00:35:39Z",
+  "pool_starts": {
+    "forge": [
+      4
+    ]
+  }
+}

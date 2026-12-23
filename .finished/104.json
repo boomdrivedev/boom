@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 104,
+  "branch": "bolt/an-agent-can-read-every-rule-of-its-repository",
+  "head": "4199e3e426a584706df3d0702470658c09c57163",
+  "from": {
+    "agent": "change/boom-rules-prints-each-rule-and-each-start-fits-the-limit",
+    "worktree": "change/boom-rules-prints-each-rule-and-each-start-fits-the-limit",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-rules-prints-each-rule-and-each-start-fits-the-limit",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T00:24:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9c603a915d17a9bc0579d9c8c01b8c4d3dd5ddcf",
+    "on": "b9cb698bf7a1246f1ae3b7c3e26aae537157714f",
+    "submissions": [
+      104
+    ]
+  },
+  "result": "passed",
+  "landed_as": "358c3085f5da80d0f9da7b8491a5f01d6ffd5a5a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 669000,
+  "span": "00-4b8635194f12b338c9bb496081da2fae-53a212750ac03411-01"
+}
