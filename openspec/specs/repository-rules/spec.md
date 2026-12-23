@@ -245,7 +245,7 @@ The text of `boom rules` SHALL open with three lines that are alike in every rep
 After its first lines, `boom rules` SHALL print, in this order:
 
 1. the rules of the whole system
-2. a line with the repository, its number of rules and the newest entry that changed what the text holds, then those rules
+2. a line with the repository, the numbers of rules and the newest entry that changed what the text holds, then its rules
 3. each context of the repository, with the invariants that bind it
 4. each decision, then each assumption, by its name alone
 
@@ -253,8 +253,8 @@ Rules SHALL come as invariants, then terms, each kind by name. A rule of the rep
 
 #### Scenario: The whole order
 
-- **WHEN** `boom rules` runs for `sluice`, which has rules of the whole system and its own, the context `sluice-host` with one invariant, a decision of the repository, a decision that binds only `sluice-host`, and an assumption
-- **THEN** the text gives `The rules of the whole system:` and its rules, `The rules of sluice, 2, as of entry <number> of the log:` and its 2 rules, `The rules of the context sluice-host:` and its invariant, `The decisions, by name:` and both names with no statement, and `The assumptions, by name:` and its name
+- **WHEN** `boom rules` runs for `sluice`, which has one rule of the whole system and two of its own, the context `sluice-host` with one invariant, a decision of the repository, a decision that binds only `sluice-host`, and an assumption
+- **THEN** the text gives `The rules of the whole system:` and its rules, `The rules of sluice, 2, beside the 1 of the whole system above and the 1 of its contexts below, at entry <number> of the log:` and its 2 rules, `The rules of the context sluice-host:` and its invariant, `The decisions, by name:` and both names with no statement, and `The assumptions, by name:` and its name
 
 #### Scenario: Nothing of the repository before the rules of the whole system
 
@@ -280,6 +280,20 @@ Rules SHALL come as invariants, then terms, each kind by name. A rule of the rep
 
 - **WHEN** no decision and no assumption is accepted for the whole system, `sluice` or a context of it
 - **THEN** the text gives no line for either kind
+
+### Requirement: The numbers in the text of boom rules
+
+The line of the repository SHALL give the number of the repository's rules, of the whole system's and of its contexts'. No other heading SHALL give a number. A rule of two contexts SHALL come under both, and count one time. Where no rule binds only contexts of the repository, the line SHALL leave their number out.
+
+#### Scenario: A rule of two contexts
+
+- **WHEN** `sluice` has two contexts, one invariant binds both and no repository, and `boom rules` runs for `sluice`
+- **THEN** the text gives the invariant under both contexts, and the line of `sluice` counts it one time among the rules of its contexts
+
+#### Scenario: No rule of a context
+
+- **WHEN** no invariant binds a context of `flume`, and `boom rules` runs for `flume`, with one rule of its own and one of the whole system
+- **THEN** the line of the repository is `The rules of flume, 1, beside the 1 of the whole system above, at entry <number> of the log:`
 
 ### Requirement: The text of boom rules changes only with its claims
 

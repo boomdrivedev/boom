@@ -164,12 +164,11 @@ fn the_text_at_a_start() {
         answer["hookSpecificOutput"]["hookEventName"],
         "SessionStart"
     );
-    // No statement, no rule, no decision, and no claim bound only to a
-    // context.
+    // Three numbers, and no statement, no rule and no decision.
     assert_eq!(
         agents_text(&answer),
         format!(
-            "Where your instructions open the rules with 'These are the accepted rules that bind work in this repository', you hold them. Otherwise you do not hold them yet. 34 rules bind this repository, at entry {entry} of Boom's log.
+            "Where your instructions open the rules with 'These are the accepted rules that bind work in this repository', you hold them. Otherwise you do not hold them yet. 35 rules bind sluice at entry {entry}: 1 of the whole system, 33 of sluice, 1 of its contexts.
 Before you plan, design or judge work: run `boom rules`, save the text to a file, and read the file whole, in parts where your reader has a limit.
 Before you build: read each rule that your plan or your brief names, with `boom show <name>`.
 More:
@@ -213,7 +212,13 @@ fn a_repository_with_no_context() {
         ],
     );
     let text = text_at(&place, &folder, "startup");
-    assert!(text.contains("1 rule binds this repository"), "{text}");
+    let entry = head(&place);
+    assert!(
+        text.contains(&format!(
+            "1 rule binds sluice at entry {entry}: 0 of the whole system, 1 of sluice.\n"
+        )),
+        "{text}"
+    );
     assert!(!text.to_lowercase().contains("context"), "{text}");
 }
 
@@ -227,8 +232,88 @@ fn a_claim_bound_to_a_context_only() {
         "bound to {HOST} alone"
     );
     let text = text_at(&place, &folder, "startup");
-    assert!(text.contains("2 rules bind this repository"), "{text}");
+    let entry = head(&place);
+    assert!(
+        text.contains(&format!(
+            "3 rules bind sluice at entry {entry}: 0 of the whole system, 2 of sluice, 1 of its contexts.\n"
+        )),
+        "{text}"
+    );
     assert!(text.contains(&format!("in each: {HOST}.\n")), "{text}");
+}
+
+/// The start and `boom rules` give the same three numbers, each the
+/// number of distinct names that `boom rules` lists there: a rule in two
+/// contexts, which it lists under both, counts one time.
+#[test]
+fn the_same_numbers_as_boom_rules() {
+    let place = Place::new();
+    let (ada, folder) = sluice(&place);
+    many_rules(&place, &ada, 3);
+    for (kind, name, words, bound) in [
+        ("term", "link", "A name of an entry.", &["--system"][..]),
+        (
+            "context",
+            SITE,
+            "The site of sluice.",
+            &["--path", "sluice:site/**"],
+        ),
+        (
+            "invariant",
+            "it-binds-two-contexts",
+            "It binds two contexts.",
+            &["--context", HOST, "--context", SITE],
+        ),
+        (
+            "invariant",
+            "it-binds-both",
+            "It binds sluice and a context.",
+            &["--repository", "sluice", "--context", HOST],
+        ),
+    ] {
+        let mut args = vec!["propose", kind, name, words];
+        args.extend(bound);
+        accepted(&place, &ada, &args);
+    }
+
+    let rules = place.run_in(&folder, &["rules"]);
+    assert_eq!(rules.code, 0, "{rules:?}");
+    let rules = rules.stdout;
+    assert_eq!(
+        rules.matches("it-binds-two-contexts:").count(),
+        2,
+        "{rules}"
+    );
+    // The names under each heading that opens so, each one time.
+    let names = |heading: &str| -> usize {
+        rules
+            .split("\n\n")
+            .filter(|part| part.starts_with(heading))
+            .flat_map(|part| part.lines().skip(1))
+            .map(|line| line.split_once(": ").unwrap().0)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
+    let system = names("The rules of the whole system:");
+    let own = names("The rules of sluice, ");
+    let contexts = names("The rules of the context ");
+    assert_eq!((system, own, contexts), (1, 6, 2), "{rules}");
+
+    assert!(
+        rules.contains(&format!(
+            "\nThe rules of sluice, {own}, beside the {system} of the whole system above and the {contexts} of its contexts below, at entry "
+        )),
+        "{rules}"
+    );
+    let text = text_at(&place, &folder, "startup");
+    assert!(
+        text.contains(&format!(
+            " {} rules bind sluice at entry {}: {system} of the whole system, {own} of sluice, {contexts} of its contexts.\n",
+            system + own + contexts,
+            head(&place)
+        )),
+        "{text}"
+    );
 }
 
 #[test]
@@ -240,7 +325,7 @@ fn many_rules_at_a_start() {
     many_rules(&place, &ada, 300);
     let text = text_at(&place, &folder, "startup");
     assert!(text.chars().count() < 5_000, "{text}");
-    assert!(text.contains("300 rules bind this repository"), "{text}");
+    assert!(text.contains("300 rules bind sluice at entry "), "{text}");
 }
 
 /// Asserts the text of a start of `source` where `sluice` has 200
@@ -846,7 +931,7 @@ fn a_session_starts_while_a_command_holds_the_store() {
     );
     let text = agents_text(&answer);
     assert!(
-        text.contains(&format!("2 rules bind this repository, at entry {entry}")),
+        text.contains(&format!("3 rules bind sluice at entry {entry}: ")),
         "{text}"
     );
 }
@@ -920,7 +1005,7 @@ fn session_start_gives_no_narrative() {
     let text = answer["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap();
-    assert!(text.contains("1 rule binds this repository"), "{text}");
+    assert!(text.contains("1 rule binds shop at entry "), "{text}");
     assert_eq!(
         answer["systemMessage"],
         format!("Boom: 1 claim for shop, at entry {}", head(&place))
@@ -977,7 +1062,7 @@ fn session_start_gives_no_outline() {
     let text = answer["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap();
-    assert!(text.contains("1 rule binds this repository"), "{text}");
+    assert!(text.contains("1 rule binds shop at entry "), "{text}");
     for absent in ["shop-design-book", "outline", "The design book"] {
         assert!(!text.contains(absent), "{absent}: {text}");
     }

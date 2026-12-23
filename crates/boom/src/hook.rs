@@ -23,8 +23,9 @@ use serde_json::{json, Value};
 use crate::claim::Kind;
 use crate::cli::Env;
 use crate::judge::{Claim, State, Version};
+use crate::rules::{Counts, OPENING};
 use crate::store::{self, Wanted};
-use crate::{context, repository, rules::OPENING, terms, Failure};
+use crate::{context, repository, terms, Failure};
 
 /// A claim that stands, with its accepted version.
 pub type Given<'a> = (&'a Claim, &'a Version);
@@ -107,19 +108,33 @@ fn by_name(claims: &[Given<'_>]) -> String {
 /// The session layer: how the agent knows whether it holds the rules, and
 /// how it reads them before it plans and before it builds
 /// (session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit).
-/// `claims` are those of the repository of the session, whose rules it
-/// counts at `entry`. It gives no claim's statement, and names the
-/// contexts alone, or gives their number where the names would take the
-/// text to [`SESSION_LIMIT`]. Nothing else of it grows with the store.
-pub fn session_layer(entry: u64, claims: &[Given<'_>], compacted: bool) -> String {
-    let bind = match rules(claims).len() {
+/// `claims` are those of `repository`, the repository of the session, and
+/// `counts` its rules at `entry`, the numbers that `boom rules` gives. It
+/// gives no claim's statement, and names the contexts alone, or gives
+/// their number where the names would take the text to [`SESSION_LIMIT`]. Nothing else of it grows with the store.
+pub fn session_layer(
+    entry: u64,
+    repository: &str,
+    counts: &Counts,
+    claims: &[Given<'_>],
+    compacted: bool,
+) -> String {
+    let bind = match counts.all() {
         1 => "1 rule binds".to_owned(),
         n => format!("{n} rules bind"),
     };
+    let of_contexts = match counts.contexts {
+        0 => String::new(),
+        n => format!(", {n} of its contexts"),
+    };
+    let numbers = format!(
+        "{bind} {repository} at entry {entry}: {} of the whole system, {} of {repository}{of_contexts}.",
+        counts.system, counts.repository,
+    );
     let text = |contexts: &str| {
         format!(
             "Where your instructions open the rules with '{OPENING}', you hold them. \
-             Otherwise you do not hold them yet. {bind} this repository, at entry {entry} of Boom's log.\n\
+             Otherwise you do not hold them yet. {numbers}\n\
              Before you plan, design or judge work: run `boom rules`, save the text to a file, and read the file whole, in parts where your reader has a limit.\n\
              Before you build: read each rule that your plan or your brief names, with `boom show <name>`.\n\
              More:\n\
@@ -394,7 +409,7 @@ pub fn session_start(
     let cwd = field(event, "cwd")
         .map(PathBuf::from)
         .or_else(|| env.cwd.clone());
-    let given = store::read_only(&path, Wanted::Accepted, |_, read| {
+    let given = store::read_only(&path, Wanted::Accepted, |db, read| {
         let Some(repository) = repository::find(
             None,
             env.boom_repository.as_deref(),
@@ -418,7 +433,12 @@ pub fn session_start(
         if claims.is_empty() {
             return Ok(None);
         }
-        let text = session_layer(read.head.0, &claims, compacted);
+        let contexts = store::contexts_in(db, &repository)?;
+        let counts = Counts::of(
+            read.state.standing_for(Some(&repository), &contexts),
+            &repository,
+        );
+        let text = session_layer(read.head.0, &repository, &counts, &claims, compacted);
         Ok(Some(json!({
             "systemMessage": format!(
                 "Boom: {} for {repository}, at entry {}",

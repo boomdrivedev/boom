@@ -357,7 +357,10 @@ fn more_rules_than_a_harness_shows() {
     for rule in &rules {
         assert!(lines.contains(rule.as_str()), "{rule}");
     }
-    assert!(text.contains("The rules of sluice, 202, as of"), "{text}");
+    assert!(
+        text.contains("The rules of sluice, 202, beside the 0 of"),
+        "{text}"
+    );
 }
 
 // Its first lines
@@ -406,7 +409,7 @@ fn the_whole_order() {
             "The rules of the whole system:
 money-has-currency: {MONEY}
 
-The rules of sluice, 2, as of entry {entry} of the log:
+The rules of sluice, 2, beside the 1 of the whole system above and the 1 of its contexts below, at entry {entry} of the log:
 {QUEUE}: {QUEUE_WORDS}
 run-log: The log of a run.
 
@@ -518,6 +521,17 @@ fn no_decision_and_no_assumption() {
 }
 
 #[test]
+fn no_rule_of_a_context() {
+    let place = Place::new();
+    let (_, folder) = two_repositories(&place);
+    let text = text(&place, &folder, &["--repository", "flume"]);
+    assert!(
+        text.contains("\nThe rules of flume, 1, beside the 1 of the whole system above, at entry "),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_level_with_no_rule() {
     let place = Place::new();
     let ada = place.made();
@@ -527,7 +541,7 @@ fn a_level_with_no_rule() {
     let (_, parts) = text.split_once("\n\n").unwrap();
     assert_eq!(
         parts,
-        "The rules of the whole system: none.\n\nThe rules of flume, 0, as of entry 0 of the log.\n"
+        "The rules of the whole system: none.\n\nThe rules of flume, 0, beside the 0 of the whole system above, at entry 0 of the log.\n"
     );
 }
 
@@ -575,7 +589,7 @@ fn a_rule_amended() {
     let text = text(&place, &folder, &[]);
     assert!(text.contains(&format!("{QUEUE}: {words}\n")), "{text}");
     assert!(
-        text.contains(&format!("sluice, 2, as of entry {entry} of the log:")),
+        text.contains(&format!("sluice, 2, beside the 0 of the whole system above and the 1 of its contexts below, at entry {entry} of the log:")),
         "{text}"
     );
 }
@@ -589,7 +603,7 @@ fn a_rule_taken_out_of_force() {
     let text = text(&place, &folder, &[]);
     assert!(!text.contains("lands-one-at-a-time"), "{text}");
     assert!(
-        text.contains(&format!("sluice, 1, as of entry {entry} of the log:")),
+        text.contains(&format!("sluice, 1, beside the 0 of the whole system above and the 1 of its contexts below, at entry {entry} of the log:")),
         "{text}"
     );
 }
@@ -615,7 +629,7 @@ fn a_rule_that_moves_to_another_repository() {
     let text = text(&place, &folder, &[]);
     assert!(!text.contains(QUEUE), "{text}");
     assert!(
-        text.contains(&format!("sluice, 1, as of entry {entry} of the log:")),
+        text.contains(&format!("sluice, 1, beside the 0 of the whole system above and the 1 of its contexts below, at entry {entry} of the log:")),
         "{text}"
     );
 }
@@ -712,7 +726,7 @@ fn answered_as_json() {
     assert_eq!(
         parts,
         format!(
-            "The rules of the whole system:\n{}\nThe rules of sluice, 2, as of entry {} of the log:\n{}\nThe rules of the context {HOST}:\n{}\nThe decisions, by name:\n{}\n",
+            "The rules of the whole system:\n{}\nThe rules of sluice, 2, beside the 1 of the whole system above and the 1 of its contexts below, at entry {} of the log:\n{}\nThe rules of the context {HOST}:\n{}\nThe decisions, by name:\n{}\n",
             rules(&answer["system"]),
             answer["entry"],
             rules(&answer["rules"]),

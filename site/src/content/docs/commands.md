@@ -940,8 +940,11 @@ Prints each accepted rule that binds a repository, one line each, with
 its name and what it says, as a text to start an agent with. Three fixed
 lines come first. The rules of the whole system follow, then those of
 the repository, then the invariants of each of its contexts, then the
-decisions and the assumptions by name. It cuts nothing. The text stays
-the same until a claim that it gives changes, and it names the entry of
+decisions and the assumptions by name. It cuts nothing. The line of the
+repository gives how many rules it has, how many the whole system has
+and how many its contexts have, where they have one. A rule of two
+contexts comes under both, and counts one time. The text stays the same
+until a claim that it gives changes, and that line names the entry of
 the log that last changed it. With no `--repository`, it answers for the
 repository of the working folder.
 
@@ -954,7 +957,7 @@ A rule that you break or leave out is named, with why.
 The rules of the whole system:
 money-has-currency: Every amount names its currency.
 
-The rules of shop, 1, as of entry 31 of the log:
+The rules of shop, 1, beside the 1 of the whole system above and the 1 of its contexts below, at entry 31 of the log:
 refund-within-payment: A refund never exceeds its payment.
 
 The rules of the context shop-billing:

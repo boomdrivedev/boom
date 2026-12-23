@@ -51,6 +51,59 @@ pub struct Context {
     pub rules: Vec<Rule>,
 }
 
+/// How many rules bind a repository, each rule one time. The text of
+/// `boom rules` and the text of session start both give these numbers, so
+/// an agent that compares them finds them the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Counts {
+    /// The invariants and the terms of the whole system.
+    pub system: usize,
+    /// The invariants and the terms of the repository.
+    pub repository: usize,
+    /// The invariants that bind a context of the repository and not the
+    /// repository. One that binds two of its contexts counts one time.
+    pub contexts: usize,
+}
+
+impl Counts {
+    /// The counts of `claims`, those that stand for `repository` and for
+    /// each of its contexts.
+    pub fn of<'a>(
+        claims: impl IntoIterator<Item = (&'a Claim, &'a Version)>,
+        repository: &str,
+    ) -> Self {
+        let mut counts = Self {
+            system: 0,
+            repository: 0,
+            contexts: 0,
+        };
+        for (claim, version) in claims {
+            if !matches!(claim.kind, Kind::Invariant | Kind::Term) {
+                continue;
+            }
+            if version.binds_the_whole_system() {
+                counts.system += 1;
+            } else if binds_repository(version, repository) {
+                counts.repository += 1;
+            } else if claim.kind == Kind::Invariant {
+                counts.contexts += 1;
+            }
+        }
+        counts
+    }
+
+    /// Every rule that binds the repository.
+    pub fn all(&self) -> usize {
+        self.system + self.repository + self.contexts
+    }
+}
+
+/// Whether `version` binds `repository` itself, and not only a context of
+/// it.
+fn binds_repository(version: &Version, repository: &str) -> bool {
+    version.repositories.iter().any(|to| to == repository)
+}
+
 /// What `boom rules` gives for one repository, in the order of its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
@@ -59,6 +112,8 @@ pub struct Rules {
     /// The newest entry that changed what this holds:
     /// [`store::rules_changed_in`].
     pub entry: u64,
+    /// How many rules it holds.
+    pub counts: Counts,
     /// The rules of the whole system: the invariants, then the terms.
     pub system: Vec<Rule>,
     /// The rules of the repository: the invariants, then the terms.
@@ -94,9 +149,13 @@ pub fn read(db: &dyn Db, repository: &str) -> Result<Rules, Failure> {
             .map(|(claim, _)| claim.name.clone())
             .collect()
     };
-    let of_repository = |version: &Version| version.repositories.iter().any(|to| to == repository);
+    let of_repository = |version: &Version| binds_repository(version, repository);
     let both = [Kind::Invariant, Kind::Term];
     Ok(Rules {
+        counts: Counts::of(
+            claims.iter().map(|(claim, version)| (claim, version)),
+            repository,
+        ),
         system: rules(&both, &Version::binds_the_whole_system),
         rules: rules(&both, &of_repository),
         contexts: contexts
@@ -147,12 +206,14 @@ impl Rules {
             lines(&self.system),
         );
         let end = if self.rules.is_empty() { '.' } else { ':' };
+        let of_contexts = match self.counts.contexts {
+            0 => String::new(),
+            n => format!(" and the {n} of its contexts below"),
+        };
         part(
             format!(
-                "The rules of {}, {}, as of entry {} of the log{end}",
-                self.repository,
-                self.rules.len(),
-                self.entry,
+                "The rules of {}, {}, beside the {} of the whole system above{of_contexts}, at entry {} of the log{end}",
+                self.repository, self.counts.repository, self.counts.system, self.entry,
             ),
             lines(&self.rules),
         );
