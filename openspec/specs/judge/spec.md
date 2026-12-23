@@ -20,8 +20,8 @@ Boom's judge, its reading of entries, its signature check, the store's tables, t
 
 #### Scenario: Both builds type-check
 
-- **WHEN** `judge:typecheck` runs
-- **THEN** it checks `boom-judge` for the machine and for `wasm32-unknown-unknown`, and both checks pass
+- **WHEN** `judge:lint` runs
+- **THEN** Clippy, which is the crate's type check, checks `boom-judge` for the machine and for `wasm32-unknown-unknown`, and both checks pass
 
 #### Scenario: The module's exports
 

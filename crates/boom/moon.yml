@@ -11,14 +11,10 @@ tasks:
     inputs: ['/crates/boom/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # Clippy is the crate's type check too (one-task-per-check).
   lint:
     script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser && cargo deny --offline --locked --manifest-path crates/boom/Cargo.toml --config deny.toml check licenses'
     inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p boom --all-targets --all-features'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:

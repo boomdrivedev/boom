@@ -1,5 +1,6 @@
 # The tags, one or more on each check:
-#   check-static    each project's format, lint and typecheck
+#   check-static    each project's format, lint and typecheck; a Rust
+#                   project's lint, Clippy, is its type check
 #   check-fast      check-static's tasks, each project's tests and the tree's
 #                   other checks
 #   check-openspec  the specs and the open changes

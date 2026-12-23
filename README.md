@@ -929,7 +929,7 @@ tag.
 ```sh
 devenv shell -- cargo run -p boom -- --version
 sluice exec main                        # what every branch's gate requires, check-static, check-fast and check-openspec, under sluice's bound
-devenv shell -- moon run :#check-static # the gate's first layer: format, lint, typecheck
+devenv shell -- moon run :#check-static # the gate's first layer: format, lint, typecheck, which Clippy is for the Rust crates
 devenv shell -- moon run :#check-fast   # the gate's second layer: every check in the fast layer, the tests among them
 devenv shell -- check-openspec          # the gate's check of the specs and the open changes
 devenv shell -- site-build              # the site, through moon
