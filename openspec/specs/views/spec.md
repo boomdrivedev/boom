@@ -109,7 +109,7 @@ A person SHALL accept or reject a version of an outline with `boom accept` or `b
 #### Scenario: Session start gives no outline
 
 - **WHEN** an outline and an invariant of the whole system are accepted, and a session starts in a worktree of `shop`
-- **THEN** the text gives the statement of the invariant as a rule, and no line names the outline
+- **THEN** the text says that 1 rule binds the repository, and no line names the outline
 
 ### Requirement: The parts of the design book
 

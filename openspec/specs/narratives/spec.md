@@ -108,7 +108,7 @@ A person SHALL accept or reject a version of a narrative with `boom accept` or `
 #### Scenario: Session start gives no narrative
 
 - **WHEN** a narrative with two open notes and an invariant are accepted for `shop`, and a session starts in a worktree of `shop`
-- **THEN** the text gives the statement of the invariant as a rule, and no line names the narrative or its notes
+- **THEN** the text says that 1 rule binds the repository, and no line names the narrative or its notes
 
 ### Requirement: boom show gives a narrative
 

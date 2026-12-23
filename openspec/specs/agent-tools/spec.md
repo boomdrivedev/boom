@@ -46,12 +46,12 @@ record 0011).
 #### Scenario: The tools listed
 
 - **WHEN** a client sends `tools/list`
-- **THEN** boom answers with the tools `propose`, `record_change`, `show`, `log`, `lineage`, `query`, `search`, `import_adr`, `import_rules`, `intent_propose`, `intents` and `intent_show`, and no other tool. Each has a description and an object input schema. Only `show`, `log`, `lineage`, `query`, `search`, `intents` and `intent_show` are marked read-only
+- **THEN** boom answers with the tools `propose`, `record_change`, `show`, `log`, `lineage`, `query`, `rules`, `search`, `import_adr`, `import_rules`, `intent_propose`, `intents` and `intent_show`, and no other tool. Each has a description and an object input schema. Only `show`, `log`, `lineage`, `query`, `rules`, `search`, `intents` and `intent_show` are marked read-only
 
 #### Scenario: A tool's arguments are its command's
 
 - **WHEN** a client sends `tools/list`
-- **THEN** `propose` takes `kind` (one of `invariant`, `decision`, `assumption`, `term`, `context`, `narrative` and `outline`), `name`, `statement`, `amends`, `body`, `source`, `changes`, `origin`, `includes`, `answers`, `view`, `narratives`, `intents`, `provenance`, `repositories`, `contexts`, `system`, `replaces` and `paths`, and requires `kind`, `name` and `statement`. `source`, `changes`, `origin`, `includes`, `answers`, `narratives`, `intents`, `contexts`, `replaces` and `paths` are arrays of strings. `propose` takes no `scenarios`. `show` takes `target`, `repository` and `artifact`, and requires none of them. `log` takes nothing. `query` takes `repository`, `if_declared`, `paths`, an array of strings, and `elaboration`. `search` takes `words`, an array of strings, `repository`, `all`, `limit` and `proposed`, and requires none of them. `import_adr` takes `dir`, `repository`, `drafts`, `provenance` and `dry_run`, and requires `dir`. `import_rules` takes the same, with `page` for `dir`. `record_change` takes `change`, `approval`, `unit`, `bolt`, `covers`, an array of strings, `amends`, `origin`, `folder` and `provenance`, and requires `change`, `approval`, `unit` and `bolt`. `lineage` takes `target`, required. `intent_propose` takes `name`, `subject`, `amends`, `body` and `provenance`, and requires `name` and `subject`. `intents` takes `state`, an array of strings, and requires nothing. `intent_show` takes `name`, required
+- **THEN** `propose` takes `kind` (one of `invariant`, `decision`, `assumption`, `term`, `context`, `narrative` and `outline`), `name`, `statement`, `amends`, `body`, `source`, `changes`, `origin`, `includes`, `answers`, `view`, `narratives`, `intents`, `provenance`, `repositories`, `contexts`, `system`, `replaces` and `paths`, and requires `kind`, `name` and `statement`. `source`, `changes`, `origin`, `includes`, `answers`, `narratives`, `intents`, `contexts`, `replaces` and `paths` are arrays of strings. `propose` takes no `scenarios`. `show` takes `target`, `repository` and `artifact`, and requires none of them. `log` takes nothing. `query` takes `repository`, `if_declared`, `paths`, an array of strings, and `elaboration`. `rules` takes `repository`, and does not require it. `search` takes `words`, an array of strings, `repository`, `all`, `limit` and `proposed`, and requires none of them. `import_adr` takes `dir`, `repository`, `drafts`, `provenance` and `dry_run`, and requires `dir`. `import_rules` takes the same, with `page` for `dir`. `record_change` takes `change`, `approval`, `unit`, `bolt`, `covers`, an array of strings, `amends`, `origin`, `folder` and `provenance`, and requires `change`, `approval`, `unit` and `bolt`. `lineage` takes `target`, required. `intent_propose` takes `name`, `subject`, `amends`, `body` and `provenance`, and requires `name` and `subject`. `intents` takes `state`, an array of strings, and requires nothing. `intent_show` takes `name`, required
 
 #### Scenario: Each command served or absent
 
@@ -117,6 +117,11 @@ record 0011).
 
 - **WHEN** the store holds the intent `orders-ship-in-a-day`, and an agent calls `propose` with `kind` `invariant`, a name, a statement, `intents` `["orders-ship-in-a-day"]` and `provenance` `run-1`
 - **THEN** the result is not an error, and the entry of the proposal holds `intents` with the intent's words
+
+#### Scenario: The rules through their tool
+
+- **WHEN** an agent calls `rules` with `repository` `shop`
+- **THEN** the text of the result is the JSON object that `boom rules --repository shop --json` gives on that store
 
 ### Requirement: A tool runs its command
 

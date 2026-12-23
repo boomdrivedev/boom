@@ -180,6 +180,13 @@ repositories an owner registers with `boom repo add`, from the store's
 tables, which `boom verify` checks against the tree and a full replay, and
 `boom search` finds the claims that stand by their words, in a
 repository or every repository.
+`boom rules` prints each accepted rule that binds a repository, one line
+each with its name and its statement, for an agent to start with: the
+whole system's first, then the repository's, then those of each of its
+contexts, then the decisions and the assumptions by name. It cuts
+nothing, and its bytes change only where a claim that it gives changes,
+comes or leaves
+(`boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with`).
 A version that amends a draft supersedes that draft, so a person
 accepts the newest draft of a claim, on the nearest version in its line
 of bases that a person accepted.
@@ -217,9 +224,16 @@ of each context whose accepted globs match it, and `boom show` marks a
 binding out of date. Until someone draws a context, each repository is
 one context.
 The Claude Code plugin gives an agent's session its claims in layers.
-`boom hook session-start` gives the rules of the repository of the
-session in full, the decisions, the assumptions and the contexts by
-name, and a menu; where it cannot read the store, it exits 0 with one
+`boom hook session-start` gives no rule: it says how an agent knows
+whether it holds the rules, how many bind the repository of the session,
+and how to read them, with `boom rules` before it plans and `boom show`
+before it builds, and names the contexts, in under 5,000 characters in
+every repository
+(`session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit`);
+after a compaction, it also tells the agent to read again each rule that
+its plan, its brief or its draft names
+(`a-session-that-compacts-gets-the-repositorys-rules-again`); where it
+cannot read the store, it names `boom rules` and exits 0 with one
 line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
 file in a context in a session, gives the rules of that context with
 their bodies, and the agent makes the edit again. Each hook shows the
@@ -238,7 +252,7 @@ accepted term in a file, reading the store and writing nothing;
 and the task `root:terms` on the files that a change adds or modifies. A line
 that names an old word on purpose holds `boom: allow <old word>`.
 `boom mcp` serves an agent's program the commands it may run,
-`propose`, `show`, `log`, `query`, `search` and the imports, as MCP
+`propose`, `show`, `log`, `query`, `rules`, `search` and the imports, as MCP
 tools, and none a person must sign: no tool accepts, rejects or
 registers, and the server holds no key
 (`boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign`).

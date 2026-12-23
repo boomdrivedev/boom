@@ -7,6 +7,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
+use boom::claim::{Kind, Proposal};
+use boom::entry::{Act, Actor, Attach, Entry};
+use boom::store::{Append, Store};
+
 use super::support::{path_arg, Place};
 
 pub const SLUICE: &str = "https://github.com/boomdrivedev/sluice";
@@ -186,4 +190,118 @@ pub fn reason(answer: &Value) -> String {
 /// The number of the log's last entry.
 pub fn head(place: &Place) -> u64 {
     place.log().len() as u64
+}
+
+/// The store's tables are not a database, so the store does not open.
+pub fn unreadable(place: &Place) {
+    let tables = place.tables_file();
+    place.tables_deleted();
+    std::fs::write(
+        place.store_folder().join(tables),
+        b"not a database, of any SQLite",
+    )
+    .unwrap();
+}
+
+/// Proposes each claim of `claims`, with what it binds, through the
+/// library, and accepts them all in one act with `key`.
+pub fn accepted_together(place: &Place, key: &str, claims: Vec<(Proposal, Attach)>) {
+    let targets: Vec<String> = claims
+        .iter()
+        .map(|(claim, _)| format!("{}@{}", claim.name, claim.version))
+        .collect();
+    let signed: Vec<String> = claims
+        .into_iter()
+        .map(|(claim, attach)| {
+            Entry {
+                at: 1_763_424_600,
+                rules: boom::judge::RULES,
+                read: None,
+                actor: Actor::Agent {
+                    provenance: "many-claims".to_owned(),
+                },
+                act: Act::Proposed {
+                    claim: Box::new(claim),
+                    imported: None,
+                    attach: Some(attach),
+                },
+            }
+            .signed_part()
+        })
+        .collect();
+    let appends: Vec<Append<'_>> = signed
+        .iter()
+        .map(|signed| Append {
+            signed,
+            signature: None,
+            blobs: &[],
+        })
+        .collect();
+    let mut store = Store::open(&place.location()).unwrap();
+    store.append_all(&appends).unwrap();
+    drop(store);
+    let mut args = vec!["accept"];
+    args.extend(targets.iter().map(String::as_str));
+    args.extend(["--key", key]);
+    place.json(&args);
+}
+
+/// `count` invariants of `sluice` of 150 characters each, accepted by
+/// `key`, giving the line of each in the text of `boom rules`.
+pub fn many_rules(place: &Place, key: &str, count: usize) -> Vec<String> {
+    let mut lines = Vec::with_capacity(count);
+    let claims = (0..count)
+        .map(|at| {
+            let name = format!("rule-number-{at:03}");
+            let statement = format!("{:a<149}.", format!("Rule number {at} holds, "));
+            assert_eq!(statement.len(), 150);
+            lines.push(format!("{name}: {statement}"));
+            let claim = Proposal::new(
+                Kind::Invariant,
+                &name,
+                &statement,
+                Vec::new(),
+                None,
+                None,
+                None,
+            );
+            (claim, of_sluice())
+        })
+        .collect();
+    accepted_together(place, key, claims);
+    lines
+}
+
+/// `count` contexts of `sluice` with names of 30 characters, accepted by
+/// `key`, giving their names.
+pub fn many_contexts(place: &Place, key: &str, count: usize) -> Vec<String> {
+    let mut names = Vec::with_capacity(count);
+    let claims = (0..count)
+        .map(|at| {
+            let name = format!("{:a<26}-{at:03}", "sluice-context-");
+            assert_eq!(name.len(), 30);
+            let mut claim = Proposal::new(
+                Kind::Context,
+                &name,
+                "A part of sluice.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            );
+            claim.paths = vec![format!("sluice:src/part-{at}/**")];
+            claim.version = claim.fingerprint(None);
+            names.push(name);
+            (claim, of_sluice())
+        })
+        .collect();
+    accepted_together(place, key, claims);
+    names
+}
+
+fn of_sluice() -> Attach {
+    Attach {
+        repositories: vec!["sluice".to_owned()],
+        contexts: Vec::new(),
+    }
 }

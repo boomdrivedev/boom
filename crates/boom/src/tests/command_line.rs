@@ -305,7 +305,7 @@ fn the_commands() {
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
         "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
-        "import", "repo", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
+        "import", "repo", "rules", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -332,6 +332,21 @@ fn the_commands() {
     place.refused(&["page", "--json"], "boom page takes no --json");
     place.refused(&["host", "--json"], "boom host takes no --json");
     place.refused(&["host", "--drive", "d-1"], "boom host takes no --drive");
+}
+
+#[test]
+fn the_rules_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let mut args = PROPOSAL.to_vec();
+    args.extend(["--repository", "shop"]);
+    let version = place.json(&args)["version"].as_str().unwrap().to_owned();
+    place.accepted("money-has-currency", &version, &ada);
+    let outcome = place.run(&["rules", "--repository", "shop", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-rules/1");
 }
 
 /// Each command names the store's folder and its drive: each command

@@ -1,6 +1,6 @@
 ---
 name: using-boom
-description: Read and cite the claims that Boom keeps for a repository, and know which acts are a person's. Use in a repository that Boom serves, when the session starts with a "Boom:" line, before a design or a change that a rule, a decision or a term can bind, when asked what Boom holds about a subject, or before any `boom` command. Load proposing-claims to propose, and writing-narratives to explain a design.
+description: Read and cite the claims that Boom keeps for a repository, and know which acts are a person's. Use in a repository that Boom serves, when the text of a session's start names `boom rules`, before a design or a change that a rule, a decision or a term can bind, when asked what Boom holds about a subject, or before any `boom` command. Load proposing-claims to propose, and writing-narratives to explain a design.
 ---
 
 # Using Boom
@@ -16,14 +16,24 @@ the truth of a claim, and you never edit a view to change a claim.
 
 ## What your session already has
 
-A session in a repository that Boom serves starts with one line, such as
-`Boom: 77 claims for boom, at entry 720`. Under that line, the session
-holds:
+A session in a repository that Boom serves starts with a short text from
+Boom. It says how many rules bind the repository and how to read them,
+and names the contexts. It gives no rule. The person sees one line, such
+as `Boom: 77 claims for boom, at entry 720`.
 
-- each rule of the repository in full: its name, its version and its
-  statement;
-- the decisions, the assumptions and the contexts by name;
-- a menu of the commands below.
+You hold the rules only where your instructions open them with "These are
+the accepted rules that bind work in this repository". Where they do not:
+
+- Before you plan, design or judge work, run `boom rules`, save the text
+  to a file, and read the file whole, in parts where your reader has a
+  limit. The line of the repository gives the number of its rules, so
+  you can check that you read them all.
+- Before you build, read each rule that your plan or your brief names,
+  with `boom show <name>`.
+
+After a compaction, you no longer hold what you read. Read again, with
+`boom show <name>`, each rule that your plan, your brief or your draft
+names.
 
 Before your first edit of a file in a context, Boom stops the edit and
 gives the rules of that context with their bodies. Read them, then make
@@ -37,6 +47,7 @@ Run each command from the repository. Add `--json` for one JSON object.
 
 | To find | Run |
 |---|---|
+| Each rule that binds this repository and its contexts, one line each, with the decisions and the assumptions by name | `boom rules` |
 | Every claim that stands for this repository | `boom query` |
 | The claims for one file, with those of its contexts | `boom query --path <repository>:<path>` |
 | The claims whose words hold some words | `boom search <words>` |
@@ -149,7 +160,7 @@ with `--answers <note>=<words>`. Boom refuses a new version that leaves
 a note open.
 
 `boom mcp` serves the same commands that you may run, as tools: propose,
-show, log, query, search, the imports, intent_propose, intents and
+show, log, query, rules, search, the imports, intent_propose, intents and
 intent_show. It serves no person's act.
 
 ## What you may write

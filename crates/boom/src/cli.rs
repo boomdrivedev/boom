@@ -650,6 +650,18 @@ enum Command {
         #[arg(long, value_name = "ELABORATION")]
         elaboration: Option<String>,
     },
+    /// Print each accepted rule that binds a repository, one line each
+    /// with its name and what it says, for an agent to start with: the
+    /// whole system's, the repository's, then those of each of its
+    /// contexts, and the decisions and the assumptions by name. It cuts
+    /// nothing.
+    Rules {
+        /// The repository; by default the repository of the session:
+        /// the one `BOOM_REPOSITORY` names, else the registered one whose
+        /// remote matches the working folder's git remote.
+        #[arg(long, value_name = "NAME")]
+        repository: Option<String>,
+    },
     /// Find the claims that stand whose words hold every word searched,
     /// in a repository or every repository, the best matches first,
     /// with no index kept.
@@ -718,8 +730,9 @@ enum Command {
 
 #[derive(Subcommand, Debug)]
 enum HookCommand {
-    /// Answer `SessionStart`: the rules of the repository of the session
-    /// in full, its other claims by name, and a menu.
+    /// Answer `SessionStart`: how to read the rules of the repository of
+    /// the session, with `boom rules`, and again after a compaction. It
+    /// gives no rule.
     SessionStart,
     /// Answer `PreToolUse` of `Write`, `Edit` or `MultiEdit`: stop a write
     /// that holds an old word, and stop the first edit of a file in a
@@ -2023,6 +2036,7 @@ fn execute(
             paths,
             elaboration: None,
         } => query(path, repository.as_deref(), if_declared, &paths, env),
+        Command::Rules { repository } => rules(path, repository.as_deref(), env),
         Command::Search {
             words,
             proposed,
@@ -7237,16 +7251,7 @@ fn query(
         words: String::new(),
     };
     let path = path?;
-    if let Some(launched) = env.boom_repository.as_deref() {
-        // A launcher's name boom cannot read is refused before any store
-        // is opened, so the person sees what to fix.
-        repository::check_name(launched).map_err(|why| {
-            Failure::refused(format!(
-                "{} names {launched:?}: {why}",
-                repository::LAUNCHER
-            ))
-        })?;
-    }
+    repository::check_launcher(env.boom_repository.as_deref())?;
     if if_declared && !path.exists() {
         // No store where it would open one: no store made, nothing said.
         return Ok(nothing());
@@ -7333,6 +7338,37 @@ fn query(
         Ok(Answer {
             json,
             words: format!("Boom: {count} for {repository}, at entry {number}\n{lines}"),
+        })
+    })
+}
+
+/// The rules of the repository `named`, or else of the session's, whole,
+/// from one read of the store's tables, appending nothing
+/// (boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with).
+fn rules(
+    path: Result<Location, Failure>,
+    named: Option<&str>,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let path = path?;
+    repository::check_launcher(env.boom_repository.as_deref())?;
+    let mut store = Store::open(&path)?;
+    store.read(|conn| {
+        let repository = repository::find(
+            named,
+            env.boom_repository.as_deref(),
+            env.cwd.as_deref(),
+            &store::repositories(conn)?,
+        )?
+        .ok_or_else(|| {
+            Failure::refused(
+                "boom rules answers for a repository: name it with --repository, or register its remote with boom repo add",
+            )
+        })?;
+        let rules = crate::rules::read(conn, &repository)?;
+        Ok(Answer {
+            json: rules.json(),
+            words: rules.words(),
         })
     })
 }

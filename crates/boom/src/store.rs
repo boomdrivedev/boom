@@ -44,7 +44,7 @@ pub use boom_judge::tables::{
 };
 
 use crate::binds;
-use crate::claim::{Origin, Proposal};
+use crate::claim::{Kind, Origin, Proposal};
 use crate::db::{Db, Row as DbRow};
 use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
@@ -2080,6 +2080,110 @@ pub fn accepted_for(
             (claim, version.clone())
         })
         .collect())
+}
+
+/// A version that a person accepted to stand, as [`rules_changed_in`]
+/// reads it.
+struct Stood {
+    name: String,
+    term: String,
+    kind: String,
+    /// What it binds: as [`Version::binds`] reads its two lists.
+    repositories: Vec<String>,
+    contexts: Vec<String>,
+    /// Whether it is the accepted version of its claim now.
+    stands: bool,
+    /// The entry that put it in force.
+    came: u64,
+    /// The entry of the accept of another claim's version that took it out
+    /// of force, where one did.
+    superseded: Option<u64>,
+}
+
+impl Stood {
+    fn binds(&self, repository: &str, contexts: &[String]) -> bool {
+        (self.repositories.is_empty() && self.contexts.is_empty())
+            || self.repositories.iter().any(|name| name == repository)
+            || crate::context::names(&self.contexts)
+                .iter()
+                .any(|name| contexts.iter().any(|context| context == name))
+    }
+}
+
+/// The newest entry that put in force, or took out of force, a version
+/// whose claim the text of `boom rules` for `repository` gives: an
+/// invariant, a term, a decision, an assumption or a context that binds
+/// the whole system, `repository` or a context of `contexts`, the
+/// contexts of `repository` now. 0 where none was ever in force.
+///
+/// A version comes in force by its accept. It leaves by the accept of the
+/// version that stood next in its claim, or of the version of another
+/// claim that supersedes it. A term of the whole system that a term of
+/// `repository` stands over is not in the text, so it counts for nothing.
+pub fn rules_changed_in(
+    db: &dyn Db,
+    repository: &str,
+    contexts: &[String],
+) -> Result<u64, Failure> {
+    // A draft that a newer draft superseded has no entry that decided it,
+    // and a version from history never stood: see `Version::stood`.
+    let stood = db
+        .rows(
+            "SELECT v.name, v.term, v.repositories, v.contexts, v.status, v.decided_in, \
+               (SELECT MIN(s.decided_in) FROM edges e \
+                JOIN versions s ON s.name = e.name AND s.version = e.version \
+                WHERE e.edge = 'supersedes' AND e.target_name = v.name \
+                AND e.target_version = v.version AND s.decided_in IS NOT NULL \
+                AND s.status IN ('accepted', 'superseded')), \
+               json_extract(v.proposal, '$.kind') \
+             FROM versions v \
+             WHERE v.status IN ('accepted', 'superseded') AND v.decided_in IS NOT NULL \
+             AND json_extract(v.proposal, '$.history') IS NULL \
+             AND json_extract(v.proposal, '$.kind') \
+               IN ('invariant', 'term', 'decision', 'assumption', 'context') \
+             ORDER BY v.name, v.term, v.decided_in, v.proposed_in",
+            &[],
+        )?
+        .into_iter()
+        .map(|row| {
+            let repositories: String = row.get(2)?;
+            let contexts: String = row.get(3)?;
+            let status: String = row.get(4)?;
+            Ok(Stood {
+                name: row.get(0)?,
+                term: row.get(1)?,
+                repositories: from_json(&repositories)?,
+                contexts: from_json(&contexts)?,
+                stands: status == judge::Status::Accepted.as_str(),
+                came: row.get(5)?,
+                superseded: row.get(6)?,
+                kind: row.get(7)?,
+            })
+        })
+        .collect::<Result<Vec<Stood>, Failure>>()?;
+    // The words that have a term of the repository's own: only a term has
+    // a repository in `term`.
+    let own: BTreeSet<&str> = stood
+        .iter()
+        .filter(|version| version.stands && version.term == repository)
+        .map(|version| version.name.as_str())
+        .collect();
+    let mut newest = 0;
+    for (at, version) in stood.iter().enumerate() {
+        let stood_over = version.kind == Kind::Term.as_str()
+            && version.term.is_empty()
+            && own.contains(version.name.as_str());
+        if stood_over || !version.binds(repository, contexts) {
+            continue;
+        }
+        let next = stood
+            .get(at + 1)
+            .filter(|next| next.name == version.name && next.term == version.term)
+            .map(|next| next.came);
+        let left = version.superseded.or(next).unwrap_or(0);
+        newest = newest.max(version.came).max(left);
+    }
+    Ok(newest)
 }
 
 /// Each version that waits on a person, with its claim: for
