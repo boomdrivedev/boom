@@ -1067,6 +1067,13 @@ struct Answer {
     words: String,
 }
 
+/// `answer`, read from the tables of `conn`, with the event that stopped
+/// them as `stopped` in its JSON, or null.
+fn with_stopped(conn: &dyn Db, mut answer: Answer) -> Result<Answer, Failure> {
+    answer.json["stopped"] = json!(conn.stopped()?);
+    Ok(answer)
+}
+
 /// Runs boom with `args`, the arguments after the program's name,
 /// signing with `keys` and reading `env`.
 pub fn run<I, A>(args: I, keys: &dyn Keys, env: &Env) -> Outcome
@@ -1667,9 +1674,9 @@ fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> O
                 ))
             })
         })?;
-        Ok((name, store.file(fingerprint)?))
+        Ok((name, store.file(fingerprint)?, store.stopped()?))
     });
-    let (name, bytes) = match read {
+    let (name, bytes, stopped) = match read {
         Ok(read) => read,
         Err(failure) => return failed(json, failure),
     };
@@ -1686,6 +1693,7 @@ fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> O
             "artifact": fingerprint,
             "name": name,
             "size": size,
+            "stopped": stopped,
             "text": text,
             "base64": base64,
         });
@@ -2034,7 +2042,7 @@ fn execute(
             let mut store = Store::open(&path?)?;
             store.read(|conn| {
                 let (json, words) = crate::lineage::walk(conn, &target)?;
-                Ok(Answer { json, words })
+                with_stopped(conn, Answer { json, words })
             })
         }
         Command::Append {
@@ -2663,6 +2671,7 @@ fn intents_list(path: &Location, states: &[String]) -> Result<Answer, Failure> {
             json: json!({
                 "format": "boom-intents/1",
                 "store": path.display().to_string(),
+                "stopped": conn.stopped()?,
                 "intents": intents,
             }),
             words,
@@ -2749,10 +2758,13 @@ fn intent_show(path: &Location, name: &str) -> Result<Answer, Failure> {
         if let Value::Object(shown) = intent {
             json.extend(shown);
         }
-        Ok(Answer {
-            json: Value::Object(json),
-            words,
-        })
+        with_stopped(
+            conn,
+            Answer {
+                json: Value::Object(json),
+                words,
+            },
+        )
     })
 }
 
@@ -2768,9 +2780,7 @@ fn intent_acts(path: &Location, after: u64) -> Result<Answer, Failure> {
         let read = crate::intent::acts_after(conn, after)?;
         let head = read.head;
         if after > head {
-            return Err(Failure::refused(format!(
-                "--after {after} names an entry after the log: the log ends at entry {head}"
-            )));
+            return Err(past_the_end(after, head, conn.stopped()?.as_ref()));
         }
         let acts: Vec<Value> = read
             .acts
@@ -5320,6 +5330,19 @@ fn sending_answer(sending: &Sending) -> Answer {
     }
 }
 
+/// The refusal of a reader's position `after` past `head`, the last entry
+/// that the tables hold: the log's last, unless `stopped` stopped them.
+fn past_the_end(after: u64, head: u64, stopped: Option<&Stopped>) -> Failure {
+    Failure::refused(match stopped {
+        None => {
+            format!("--after {after} names an entry after the log: the log ends at entry {head}")
+        }
+        Some(_) => format!(
+            "--after {after} names an entry after the tables: the tables end at entry {head}"
+        ),
+    })
+}
+
 /// The number of an entry as `--after` gives it: a whole number of 0 or
 /// more.
 fn entry_number(given: &str) -> Result<u64, String> {
@@ -5339,9 +5362,7 @@ fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
         let read = crate::sends::sends(conn, after)?;
         let head = read.head;
         if after > head {
-            return Err(Failure::refused(format!(
-                "--after {after} names an entry after the log: the log ends at entry {head}"
-            )));
+            return Err(past_the_end(after, head, conn.stopped()?.as_ref()));
         }
         let mut words = String::new();
         if read.sends.is_empty() {
@@ -5524,232 +5545,235 @@ fn show(
     paragraphs_only: bool,
 ) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
-    store.read(|conn| {
-        if target.contains(':') {
-            return show_change(conn, target);
+    store.read(|conn| with_stopped(conn, show_in(conn, target, repository, paragraphs_only)?))
+}
+
+/// What `boom show` gives of `target`, from the tables of `conn`.
+fn show_in(
+    conn: &dyn Db,
+    target: &str,
+    repository: Option<&str>,
+    paragraphs_only: bool,
+) -> Result<Answer, Failure> {
+    if target.contains(':') {
+        return show_change(conn, target);
+    }
+    let named;
+    let (name, version) = if !target.is_empty() && target.bytes().all(|b| b.is_ascii_digit()) {
+        named = entry_target(conn, target)?;
+        (named.0.as_str(), Some(named.1.as_str()))
+    } else {
+        match target.split_once('@') {
+            Some((name, version)) => (name, Some(version)),
+            None => (target, None),
         }
-        let named;
-        let (name, version) = if !target.is_empty() && target.bytes().all(|b| b.is_ascii_digit()) {
-            named = entry_target(conn, target)?;
-            (named.0.as_str(), Some(named.1.as_str()))
-        } else {
-            match target.split_once('@') {
-                Some((name, version)) => (name, Some(version)),
-                None => (target, None),
-            }
-        };
-        let mut claims = store::claim_views(conn, name)?;
+    };
+    let mut claims = store::claim_views(conn, name)?;
+    if claims.is_empty() {
+        return Err(Failure::refused(format!("no claim has the name {name}")));
+    }
+    if let Some(repository) = repository {
+        claims.retain(|claim| claim.repository.as_deref() == Some(repository));
         if claims.is_empty() {
-            return Err(Failure::refused(format!("no claim has the name {name}")));
+            return Err(Failure::refused(format!(
+                "{name} has no term for the repository {repository}"
+            )));
         }
-        if let Some(repository) = repository {
-            claims.retain(|claim| claim.repository.as_deref() == Some(repository));
-            if claims.is_empty() {
-                return Err(Failure::refused(format!(
-                    "{name} has no term for the repository {repository}"
-                )));
-            }
-        }
-        let Some(version) = version else {
-            if paragraphs_only {
-                return Err(Failure::refused(format!(
+    }
+    let Some(version) = version else {
+        if paragraphs_only {
+            return Err(Failure::refused(format!(
                     "--paragraphs gives the paragraphs of one version, <name>@<version>: name a version of {name}"
                 )));
-            }
-            // A word with a term in several repositories: each term, in
-            // the order of their repositories.
-            if let [claim] = claims.as_slice() {
-                let (object, words) = claim_shown(conn, claim)?;
-                let mut json = serde_json::Map::new();
-                json.insert("format".into(), json!("boom-show/3"));
-                json.extend(object);
-                return Ok(Answer {
-                    json: Value::Object(json),
-                    words,
-                });
-            }
-            let mut terms = Vec::with_capacity(claims.len());
-            let mut words = String::new();
-            for claim in &claims {
-                let (object, shown) = claim_shown(conn, claim)?;
-                terms.push(Value::Object(object));
-                if !words.is_empty() {
-                    words.push('\n');
-                }
-                words.push_str(&shown);
-            }
-            return Ok(Answer {
-                json: json!({
-                    "format": "boom-show/3",
-                    "claim": name,
-                    "kind": claims[0].kind,
-                    "terms": terms,
-                }),
-                words,
-            });
-        };
-        let (claim, view) = claims
-            .iter()
-            .find_map(|claim| {
-                claim
-                    .versions
-                    .iter()
-                    .find(|view| view.version == version)
-                    .map(|view| (claim, view))
-            })
-            .ok_or_else(|| {
-                Failure::refused(format!("the claim {name} has no version {version}"))
-            })?;
-        let body = body_text(conn, view.body.as_deref())?;
-        let (imported, history) = proposed_with(conn, view.proposed_in)?;
-        let mut object = serde_json::Map::new();
-        object.insert("format".into(), json!("boom-show/3"));
-        object.insert("claim".into(), json!(claim.name));
-        object.insert("kind".into(), json!(claim.kind));
-        if let Some(repository) = &claim.repository {
-            object.insert("repository".into(), json!(repository));
         }
-        object.extend(version_json(view));
-        object.insert("statement".into(), json!(view.statement));
-        object.insert("scenarios".into(), json!(view.scenarios));
-        object.insert("replaces".into(), json!(view.replaces));
-        object.insert("body_fingerprint".into(), json!(view.body));
-        object.insert("body".into(), json!(body));
-        object.insert("imported".into(), json!(imported));
-        object.insert("history".into(), json!(history));
-        let narrative = claim.kind == Kind::Narrative.as_str();
-        let (edges, edge_words) = edges_shown(conn, view, &claim.kind)?;
-        object.extend(edges);
-        let view_words = match &view.view {
-            Some(shown) => {
-                object.insert("view".into(), json!(shown));
-                format!("view: {shown}\n")
-            }
-            None => String::new(),
-        };
-        // The paragraphs of a version of any claim, its statement as
-        // paragraph 0, its answers and the notes on it
-        // (a-note-is-on-a-paragraph-of-any-claims-version).
-        let mut scope = Scope::names([name]);
-        scope.intents.extend(
-            view.intents
-                .iter()
-                .map(|stored| stored.split_once('@').map_or(stored.as_str(), |(name, _)| name).to_owned()),
-        );
-        let state = store::load_state_for(conn, &scope)?;
-        let (intents, intent_words) = intents_shown(&state, &view.intents);
-        object.insert("intents".into(), intents);
-        let numbered =
-            crate::narrative::numbered(&view.statement, body.as_deref().unwrap_or_default());
-        object.insert(
-            "paragraphs".into(),
-            Value::Array(
-                numbered
-                    .iter()
-                    .map(|paragraph| {
-                        json!({
-                            "number": paragraph.number,
-                            "fingerprint": paragraph.fingerprint,
-                            "kind": paragraph.kind,
-                            "words": paragraph.words,
-                        })
-                    })
-                    .collect(),
-            ),
-        );
-        if paragraphs_only {
-            let words = numbered
-                .iter()
-                .map(|paragraph| {
-                    format!(
-                        "\u{b6}{} {}: {}\n",
-                        paragraph.number, paragraph.kind, paragraph.words
-                    )
-                })
-                .collect();
+        // A word with a term in several repositories: each term, in
+        // the order of their repositories.
+        if let [claim] = claims.as_slice() {
+            let (object, words) = claim_shown(conn, claim)?;
+            let mut json = serde_json::Map::new();
+            json.insert("format".into(), json!("boom-show/3"));
+            json.extend(object);
             return Ok(Answer {
-                json: Value::Object(object),
+                json: Value::Object(json),
                 words,
             });
         }
-        let (answers, answer_words) = answers_shown(view);
-        object.insert("answers".into(), answers);
-        let (notes, note_words) = notes_shown(&state, name, &[version]);
-        object.insert("notes".into(), notes);
-        let mut narrative_words = String::new();
-        if narrative {
-            object.insert("images".into(), json!(view.images));
-            let image_words: String = view
-                .images
-                .iter()
-                .map(|image| format!("image: sha256-{image}\n"))
-                .collect();
-            narrative_words = format!(
-                "paragraphs: {}\n{image_words}",
-                numbered.len() - 1
-            );
-        }
-        narrative_words.push_str(&answer_words);
-        narrative_words.push_str(&note_words);
-        let (bindings, binding_words) = bindings_shown(conn, view)?;
-        object.insert("bindings".into(), bindings);
-        let mut words = format!(
-            "{} {}@{}\n{}\n",
-            claim.kind,
-            claim.name,
-            version_words(view),
-            view.statement
-        );
-        for scenario in &view.scenarios {
-            words.push_str(&format!("scenario: {scenario}\n"));
-        }
-        if !view.replaces.is_empty() {
-            // The old words are given to the person who accepts the term.
-            words.push_str(&format!("replaces: {}\n", view.replaces.join(", ")));
-        }
-        words.push_str(&format!(
-            "binds: {}\n",
-            context::binds_words(&view.repositories, &view.contexts)
-        ));
-        words.push_str(&binding_words);
-        for glob in &view.paths {
-            words.push_str(&format!("path: {glob}\n"));
-        }
-        if let Some(history) = &history {
-            words.push_str(&format!("history: {}", history.status.as_str()));
-            if let Some(by) = &history.by {
-                words.push_str(&format!(" by {by}"));
-            }
-            words.push('\n');
-        }
-        if let Some(imported) = &imported {
-            words.push_str(&format!(
-                "imported from {} of {}",
-                imported.from, imported.repository
-            ));
-            if let Some(legacy) = &imported.legacy {
-                words.push_str(&format!(", {legacy}"));
-            }
-            if imported.drafted {
-                words.push_str(", its scenarios drafted");
-            }
-            words.push('\n');
-        }
-        words.push_str(&view_words);
-        words.push_str(&edge_words);
-        words.push_str(&intent_words);
-        words.push_str(&narrative_words);
-        if let Some(body) = &body {
-            words.push('\n');
-            words.push_str(body);
-            if !body.ends_with('\n') {
+        let mut terms = Vec::with_capacity(claims.len());
+        let mut words = String::new();
+        for claim in &claims {
+            let (object, shown) = claim_shown(conn, claim)?;
+            terms.push(Value::Object(object));
+            if !words.is_empty() {
                 words.push('\n');
             }
+            words.push_str(&shown);
         }
-        Ok(Answer {
+        return Ok(Answer {
+            json: json!({
+                "format": "boom-show/3",
+                "claim": name,
+                "kind": claims[0].kind,
+                "terms": terms,
+            }),
+            words,
+        });
+    };
+    let (claim, view) = claims
+        .iter()
+        .find_map(|claim| {
+            claim
+                .versions
+                .iter()
+                .find(|view| view.version == version)
+                .map(|view| (claim, view))
+        })
+        .ok_or_else(|| Failure::refused(format!("the claim {name} has no version {version}")))?;
+    let body = body_text(conn, view.body.as_deref())?;
+    let (imported, history) = proposed_with(conn, view.proposed_in)?;
+    let mut object = serde_json::Map::new();
+    object.insert("format".into(), json!("boom-show/3"));
+    object.insert("claim".into(), json!(claim.name));
+    object.insert("kind".into(), json!(claim.kind));
+    if let Some(repository) = &claim.repository {
+        object.insert("repository".into(), json!(repository));
+    }
+    object.extend(version_json(view));
+    object.insert("statement".into(), json!(view.statement));
+    object.insert("scenarios".into(), json!(view.scenarios));
+    object.insert("replaces".into(), json!(view.replaces));
+    object.insert("body_fingerprint".into(), json!(view.body));
+    object.insert("body".into(), json!(body));
+    object.insert("imported".into(), json!(imported));
+    object.insert("history".into(), json!(history));
+    let narrative = claim.kind == Kind::Narrative.as_str();
+    let (edges, edge_words) = edges_shown(conn, view, &claim.kind)?;
+    object.extend(edges);
+    let view_words = match &view.view {
+        Some(shown) => {
+            object.insert("view".into(), json!(shown));
+            format!("view: {shown}\n")
+        }
+        None => String::new(),
+    };
+    // The paragraphs of a version of any claim, its statement as
+    // paragraph 0, its answers and the notes on it
+    // (a-note-is-on-a-paragraph-of-any-claims-version).
+    let mut scope = Scope::names([name]);
+    scope.intents.extend(view.intents.iter().map(|stored| {
+        stored
+            .split_once('@')
+            .map_or(stored.as_str(), |(name, _)| name)
+            .to_owned()
+    }));
+    let state = store::load_state_for(conn, &scope)?;
+    let (intents, intent_words) = intents_shown(&state, &view.intents);
+    object.insert("intents".into(), intents);
+    let numbered = crate::narrative::numbered(&view.statement, body.as_deref().unwrap_or_default());
+    object.insert(
+        "paragraphs".into(),
+        Value::Array(
+            numbered
+                .iter()
+                .map(|paragraph| {
+                    json!({
+                        "number": paragraph.number,
+                        "fingerprint": paragraph.fingerprint,
+                        "kind": paragraph.kind,
+                        "words": paragraph.words,
+                    })
+                })
+                .collect(),
+        ),
+    );
+    if paragraphs_only {
+        let words = numbered
+            .iter()
+            .map(|paragraph| {
+                format!(
+                    "\u{b6}{} {}: {}\n",
+                    paragraph.number, paragraph.kind, paragraph.words
+                )
+            })
+            .collect();
+        return Ok(Answer {
             json: Value::Object(object),
             words,
-        })
+        });
+    }
+    let (answers, answer_words) = answers_shown(view);
+    object.insert("answers".into(), answers);
+    let (notes, note_words) = notes_shown(&state, name, &[version]);
+    object.insert("notes".into(), notes);
+    let mut narrative_words = String::new();
+    if narrative {
+        object.insert("images".into(), json!(view.images));
+        let image_words: String = view
+            .images
+            .iter()
+            .map(|image| format!("image: sha256-{image}\n"))
+            .collect();
+        narrative_words = format!("paragraphs: {}\n{image_words}", numbered.len() - 1);
+    }
+    narrative_words.push_str(&answer_words);
+    narrative_words.push_str(&note_words);
+    let (bindings, binding_words) = bindings_shown(conn, view)?;
+    object.insert("bindings".into(), bindings);
+    let mut words = format!(
+        "{} {}@{}\n{}\n",
+        claim.kind,
+        claim.name,
+        version_words(view),
+        view.statement
+    );
+    for scenario in &view.scenarios {
+        words.push_str(&format!("scenario: {scenario}\n"));
+    }
+    if !view.replaces.is_empty() {
+        // The old words are given to the person who accepts the term.
+        words.push_str(&format!("replaces: {}\n", view.replaces.join(", ")));
+    }
+    words.push_str(&format!(
+        "binds: {}\n",
+        context::binds_words(&view.repositories, &view.contexts)
+    ));
+    words.push_str(&binding_words);
+    for glob in &view.paths {
+        words.push_str(&format!("path: {glob}\n"));
+    }
+    if let Some(history) = &history {
+        words.push_str(&format!("history: {}", history.status.as_str()));
+        if let Some(by) = &history.by {
+            words.push_str(&format!(" by {by}"));
+        }
+        words.push('\n');
+    }
+    if let Some(imported) = &imported {
+        words.push_str(&format!(
+            "imported from {} of {}",
+            imported.from, imported.repository
+        ));
+        if let Some(legacy) = &imported.legacy {
+            words.push_str(&format!(", {legacy}"));
+        }
+        if imported.drafted {
+            words.push_str(", its scenarios drafted");
+        }
+        words.push('\n');
+    }
+    words.push_str(&view_words);
+    words.push_str(&edge_words);
+    words.push_str(&intent_words);
+    words.push_str(&narrative_words);
+    if let Some(body) = &body {
+        words.push('\n');
+        words.push_str(body);
+        if !body.ends_with('\n') {
+            words.push('\n');
+        }
+    }
+    Ok(Answer {
+        json: Value::Object(object),
+        words,
     })
 }
 
@@ -7418,10 +7442,13 @@ fn rules(
             )
         })?;
         let rules = crate::rules::read(conn, &repository)?;
-        Ok(Answer {
-            json: rules.json(),
-            words: rules.words(),
-        })
+        with_stopped(
+            conn,
+            Answer {
+                json: rules.json(),
+                words: rules.words(),
+            },
+        )
     })
 }
 

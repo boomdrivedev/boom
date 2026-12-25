@@ -57,8 +57,8 @@ claims that hold.
   or a `v7.RepositorySet`, its tables are stale from there: they stop
   before that event and stay as the entries before it made them, while
   the log and the sync go on. Each read answers from them and says so on
-  standard error, naming the entry and its event, with `stopped` beside
-  `head` in its JSON. Each result of `boom mcp` gives those words after
+  standard error, naming the entry and its event, with `stopped` in its
+  JSON. Each result of `boom mcp` gives those words after
   its command's JSON, and `boom page` gives them on each page, one that
   it lacks among them. Each write is refused, exit 3, before a key is
   asked. `boom wait` exits 3 where the round has not ended before that

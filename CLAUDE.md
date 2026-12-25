@@ -48,7 +48,8 @@ reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on.
 Each read answers from them, says so on standard error with the entry and
-its event, and gives `stopped` beside `head` in its JSON; each hook and
+its event, and gives `stopped` in its JSON, beside `head` where it gives
+that; each hook and
 each page says it too, a page's 404 for a claim that the tables lack
 among them, and each result of `boom mcp` that a stopped store answers
 gives the words as a second text item. Each write is refused, exit 3, before a key is

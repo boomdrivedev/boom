@@ -8,6 +8,7 @@ use super::host::Serving;
 use super::page::{served, Response, Served};
 use super::support::{self, Holding, Place, NARRATIVE};
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -349,6 +350,28 @@ fn a_position_never_passes_the_stop() {
     }
 }
 
+/// A position after the tables' last entry is refused, naming that entry
+/// as the tables' end: the log goes on past it.
+#[test]
+fn a_position_after_the_stop_is_refused() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    for args in [
+        &["sends", "--after", "3"][..],
+        &["intent", "acts", "--after", "3"],
+    ] {
+        let outcome = place.run(args);
+        assert_eq!(outcome.code, 2, "{args:?}: {outcome:?}");
+        assert!(
+            outcome.stderr.ends_with(
+                "boom: refused: --after 3 names an entry after the tables: the tables end at entry 2\n"
+            ),
+            "{args:?}: {outcome:?}"
+        );
+        assert!(!outcome.stderr.contains("the log ends"), "{outcome:?}");
+    }
+}
+
 /// `boom wait` on a round that has not ended before the stop exits 3 with
 /// the stop's words.
 #[test]
@@ -550,8 +573,10 @@ fn a_page_that_a_stopped_store_lacks() {
 }
 
 /// Each tool of `boom mcp` that reads a stopped store gives its command's
-/// JSON and then the stop's words, as does one that refuses for what the
-/// tables lack: an agent gets no standard error.
+/// JSON, with the stop as `stopped`, and then the stop's words, as does
+/// one that refuses for what the tables lack: an agent gets no standard
+/// error. The server's own list names the tools that read, so one with no
+/// call here fails.
 #[test]
 fn a_tool_that_reads_a_stopped_store() {
     let place = Place::new();
@@ -594,10 +619,27 @@ fn a_tool_that_reads_a_stopped_store() {
             &["search", "currency", "--all"],
         ),
     ];
+    let listed = place.mcp(&[
+        support::initialize(1),
+        support::request(2, "tools/list", json!({})),
+    ]);
+    let reads: BTreeSet<&str> = listed[1]["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|tool| tool["annotations"]["readOnlyHint"] == true)
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        reads,
+        calls.iter().map(|(tool, _, _)| *tool).collect(),
+        "each tool that reads has a call here"
+    );
     for (tool, arguments, _) in &calls {
         let result = place.call(tool, arguments.clone());
         assert_eq!(result["isError"], false, "{tool}: {result}");
-        support::text(&result);
+        let given = support::text(&result);
+        assert_eq!(given.get("stopped"), Some(&Value::Null), "{tool}: {given}");
     }
     place.stopped_by(ANSWERED);
     let words = json!({"type": "text", "text": format!("boom: {}", stale(next, ANSWERED))});
@@ -608,6 +650,11 @@ fn a_tool_that_reads_a_stopped_store() {
         assert_eq!(content.len(), 2, "{tool}: {result}");
         let given: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(given, place.json(args), "{tool}");
+        assert_eq!(
+            given["stopped"],
+            json!({"number": next, "event": ANSWERED}),
+            "{tool}: {given}"
+        );
         assert_eq!(content[1], words, "{tool}");
     }
     let lacks = place.call("show", json!({"target": "after-the-stop"}));
