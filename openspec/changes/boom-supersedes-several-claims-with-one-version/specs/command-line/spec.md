@@ -4,7 +4,7 @@
 
 ### Requirement: One JSON object with its format
 
-With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. Its `format` SHALL be `boom-<command>/<major>`. The major SHALL be 4 for `reject`; 3 for `show` and `query`; 2 for `propose`, `accept`, `note`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
+With `--json`, a command SHALL print one JSON object on standard output, and each word for a person on standard error. Its `format` SHALL be `boom-<command>/<major>`. The major SHALL be 4 for `show` and `reject`; 3 for `accept` and `query`; 2 for `propose`, `note`, `search`, `log`, `verify`, `import adr` and `import rules`; and 1 for the other commands. A refusal SHALL be `boom-refused/1` with `refused.reason`. A command that cannot run SHALL give `boom-not-run/1` with `not_run.reason`.
 
 #### Scenario: A proposal answered as JSON
 
