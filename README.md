@@ -48,8 +48,8 @@ claims that hold.
   writes in place of version 6's answer, `v7.Proposed`, the version of a
   claim that carries a correlation id, and `v7.RepositorySet`, which boom
   does not read yet. Version 8 holds `v8.Proposed`, as which
-  boom writes a relationship, with its correlation id where it has one,
-  and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
+  boom writes a relationship and a version of a context that gives a
+  tier, each with its correlation id where it has one, and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
   yet. Five events of the set stop boom's tables: `v3.Recorded`,
   `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and
   `v8.RepositorySet`. An accept
@@ -235,6 +235,20 @@ claims that hold.
   its language, and in JSON as `body_text` and `language`. The page of a
   context gives the three under "What it is responsible for", "What it
   offers and leaves" and "Its language".
+- **A context can give its tiers.** A version of a context can give the
+  testing tier of its paths, `--testing-tier` with `low`, `standard` or
+  `critical`, and their planning tier, `--planning-tier` with `none`,
+  `auto` or `manual`, each from the lightest to the strictest. It gives
+  either, both or neither, and neither gives the other. A tier that it
+  does not give is the policy file's. The tiers are part of the
+  version's fingerprint, and only a person's accept changes them, so an
+  amendment names each tier that it keeps. Before a person accepts a
+  version of a context, its page and "Waiting on you" name each glob
+  whose paths can get a lighter tier by the accept, with the tier from
+  and to, or say that no path gets one. A path keeps a stricter tier
+  that another context or a pattern of the policy file gives it. `boom
+  show` and `boom query` give both tiers of a context. From rule set 16
+  a version can give a tier, and it is a `v8.Proposed`.
 - **A relationship says how two contexts relate.** `boom propose
   relationship <name> <statement> --pattern <pattern>` proposes one, and
   its statement says why they relate so. A partnership and a shared
@@ -949,7 +963,8 @@ boom propose decision amounts-in-cents "Amounts are kept in cents." --body cents
 boom import adr docs/adr --repository shop --drafts drafts.json --provenance run-1
 boom show money-has-currency --json
 boom propose context shop-billing "The billing of the shop." \
-  --path 'shop:src/billing/**' --provenance run-3
+  --path 'shop:src/billing/**' --testing-tier critical \
+  --planning-tier manual --provenance run-3
 boom propose relationship shop-orders-serve-billing "Billing takes each order as it is." \
   --pattern conformist --upstream shop-orders --downstream shop-billing \
   --term order=shop-orders --provenance run-3

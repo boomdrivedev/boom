@@ -42,12 +42,11 @@ intent's version, which boom writes in place of version 6's answer,
 id and is no relationship, and `v7.RepositorySet`, which boom does not read
 yet.
 Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
-writes a relationship between two contexts and nothing else, with its
-correlation id where it has one, and
+writes a relationship between two contexts and a version of a context that
+gives a tier, and nothing else, with its correlation id where it has one, and
 `v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
 judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
-a context's testing tier or planning tier, and a list of superseded
-claims. Boom opens each
+a list of superseded claims. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
@@ -430,6 +429,18 @@ the claims for a file, those of the whole system, of its repository and
 of each context whose accepted globs match it, and `boom show` marks a
 binding out of date. Until someone draws a context, each repository is
 one context.
+From rule set 16 a version of a context can give the testing tier of its
+paths, `--testing-tier` with `low`, `standard` or `critical`, and their
+planning tier, `--planning-tier` with `none`, `auto` or `manual`, each
+from the lightest to the strictest: either, both or neither, and neither
+gives the other. A tier that it does not give is the policy file's, which
+boom does not read. Both are in the version's fingerprint, and only a
+person's accept changes them. `boom show` and `boom query` give both tiers
+of a context, and the judge's page of a version that waits gives, as
+`lighter`, each glob whose paths can get a lighter tier by its accept,
+which `boom page` names before the acts
+(`a-context-can-hold-its-own-planning-level`,
+`a-paths-risk-tier-is-the-higher-of-its-files-and-its-contexts`).
 The Claude Code plugin gives an agent's session its claims in layers.
 `boom hook session-start` gives no rule: it says how an agent knows
 whether it holds the rules, how many bind the repository of the session,

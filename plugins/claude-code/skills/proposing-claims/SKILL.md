@@ -121,6 +121,14 @@ read [the guide to contexts and context maps](context-maps.md). It says
 when to draw a context, which side is upstream, how to choose a pattern,
 and how to draw and change the map in a design.
 
+A context can give the tiers of its paths, each from the lightest to the
+strictest: `--testing-tier low`, `standard` or `critical`, and
+`--planning-tier none`, `auto` or `manual`. Neither gives the other, and
+a tier that it does not give is the policy file's. An amendment of a
+context names each tier that it keeps, because a version that leaves a
+tier out gives none. A version that gives a tier takes no elaboration as
+its `--origin`.
+
 ## Say what the system is, never the plan
 
 A claim stays true for as long as it stands. A plan is true for one

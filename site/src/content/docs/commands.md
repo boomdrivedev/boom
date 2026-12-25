@@ -73,6 +73,8 @@ the event fills the tables from the whole log and goes on.
 boom propose <kind> <name> <statement> --scenario <text>...
              [--attach <part>]... [--body <file>] [--check <rule>]
              [--amends] [--provenance <text>]
+             [--testing-tier low|standard|critical]
+             [--planning-tier none|auto|manual]
 ```
 
 `<kind>` is `invariant`, `decision` or `assumption` for a claim, or
@@ -192,6 +194,27 @@ catalog -> checkout: open host service; catalog offers a published language; che
 `boom show <context>` gives each accepted relationship of the context,
 one line each, and so does the stop of a session's first edit in that
 context.
+
+A context can give the tiers of its paths. `--testing-tier` takes
+`low`, `standard` or `critical`, and `--planning-tier` takes `none`,
+`auto` or `manual`, each from the lightest to the strictest. A context
+gives either, both or neither, and neither gives the other. A tier that
+it does not give is the policy file's. An amendment names each tier that
+it keeps, because a version that leaves a tier out gives none. Boom
+refuses a tier on any other kind, and refuses one with an elaboration as
+the `--origin`.
+
+```console
+$ boom propose context payments \
+    "Payments charges a customer's card and refunds it." \
+    --path 'shop:src/payments/**' \
+    --testing-tier critical --planning-tier manual --provenance run-8
+```
+
+Only a person's accept changes a context's tiers. Before it, the page of
+the version and "Waiting on you" name each glob whose paths can get a
+lighter tier by the accept, with the tier from and to, or say that no
+path gets one.
 
 An outline holds the narratives of the design book in order, and its body
 is one TOML text that lays them out under headings:
@@ -1214,6 +1237,11 @@ With `--json`, the answer is `boom-show/3`. A version gives
 `words`, and `notes`, each with its `claim` and its `selected` words, or
 null. Each answer gives `stopped`.
 
+Each version of a context gives its two tiers in lines, `testing tier:
+critical` and `planning tier: the policy file's`. With `--json`, it
+gives `testing_tier` and `planning_tier`, null where the version does
+not give the tier.
+
 ## `boom query`
 
 ```text
@@ -1226,13 +1254,16 @@ contexts homed there; to a context; or by name. With nothing named, it
 lists every standing claim. `--status proposed` lists what waits on a
 person.
 
-Each context comes with its body, which says what it offers its
-neighbours and what it leaves to them, and with its language, the
-accepted terms that bind it. In JSON, they are the context's `body_text`
-and `language`, each term with its `name`, `version` and `statement`:
+Each context comes with its two tiers, with its body, which says what it
+offers its neighbours and what it leaves to them, and with its language,
+the accepted terms that bind it. In JSON, they are the context's
+`testing_tier` and `planning_tier`, null where the context does not give
+the tier, `body_text` and `language`, each term with its `name`,
+`version` and `statement`:
 
 ```text
 context checkout@8c1f0e27a4d9: Checkout takes a cart to a placed order.
+  testing tier critical, planning tier the policy file's
   It offers its neighbours each placed order.
   language:
     cart: What a person will buy.
