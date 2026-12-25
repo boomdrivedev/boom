@@ -12,17 +12,17 @@ tasks:
   # Clippy is the crate's type check too, for the machine and for
   # WebAssembly (one-task-per-check).
   lint:
-    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
+    script: 'cargo clippy --locked -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy --locked -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
     inputs: ['/crates/judge/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:
-    script: 'cargo test -p boom-judge && sh crates/judge/test-wasm.sh'
+    script: 'cargo test --locked -p boom-judge && sh crates/judge/test-wasm.sh'
     inputs: ['/crates/judge/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
   # `moon run judge:test-files -- judge::`.
   test-files:
-    command: 'cargo test -p boom-judge'
+    command: 'cargo test --locked -p boom-judge'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
