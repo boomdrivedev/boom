@@ -51,6 +51,7 @@ mod page_sends;
 mod page_touch;
 mod persons;
 mod plan_words;
+mod published;
 mod query;
 mod repositories;
 mod resident;
