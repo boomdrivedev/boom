@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 110,
+  "branch": "bolt/booms-guide-teaches-an-agent-to-compress-rules",
+  "head": "fed58c08402568d33f91ad30da855710a8f502aa",
+  "from": {
+    "agent": "chore/booms-guide-says-how-to-compress-rules",
+    "worktree": "chore/booms-guide-says-how-to-compress-rules",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--booms-guide-says-how-to-compress-rules",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-25T01:10:22Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "8d1a2eb3eeb256402ca1b96faed9f7d56a50d2de",
+    "on": "3bb46257449058be571a6d7382c2f776c6efe6ff",
+    "submissions": [
+      110
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3e95721ea62ccf67791fbe1a204a7a8d65509639",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 163000,
+  "span": "00-002b1041fc366434999971189f0a305a-7b60229ebd05ed42-01"
+}

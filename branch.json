@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-guide-teaches-an-agent-to-compress-rules",
+  "log": "sluice/log@1",
+  "base": "3e95721ea62ccf67791fbe1a204a7a8d65509639",
+  "verified": true,
+  "covered_by": {
+    "at": "3e95721ea62ccf67791fbe1a204a7a8d65509639",
+    "result": "passed",
+    "ran": 9,
+    "replayed": 15
+  },
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "3e95721ea62ccf67791fbe1a204a7a8d65509639",
+  "made_from": "main",
+  "kept": "2026-12-25T01:13:20Z",
+  "pool_starts": {
+    "forge": [
+      3
+    ]
+  }
+}
