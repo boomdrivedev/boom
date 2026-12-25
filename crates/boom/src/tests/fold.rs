@@ -1220,3 +1220,140 @@ fn narrating_again(place: &Place, story: &str, includes: &[&str]) -> String {
     );
     format!("{name}@{}", version(&answer))
 }
+
+/// The entry of another tool's type, by an agent, which names no claim.
+fn of_another_tool() -> Entry {
+    Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: Actor::Agent {
+            provenance: "run-3".to_owned(),
+        },
+        act: Act::Other {
+            act: "sluice.submitted".to_owned(),
+            links: Vec::new(),
+            content: "{}".to_owned(),
+        },
+    }
+}
+
+#[test]
+fn a_record_writes_the_batches_of_its_claims_alone() {
+    let place = Place::new();
+    let ada = place.made();
+    // A narrative of two claims, and nineteen rulings.
+    let refunds = invariant(
+        &place,
+        "refunds-name-an-order",
+        "A refund names its order.",
+        &[],
+    );
+    let amounts = invariant(&place, "amounts-in-cents", "An amount is in cents.", &[]);
+    let story = narrating(&place, "the-shop", &[&refunds, &amounts]);
+    let rulings: Vec<Entry> = (0..19).map(|at| citing(at, &[])).collect();
+    committed(&place, &rulings);
+    // Then a reject of one of the narrative's claims, and of the narrative.
+    place.json(&["reject", &refunds, "--reason", "Too narrow.", "--key", &ada]);
+    place.json(&["reject", &story, "--drop", "--key", &ada]);
+    // Then a repository registered and another tool's entry.
+    place.repo_added(&ada, "shop", "git@github.com:acorn/shop.git");
+    committed(&place, &[of_another_tool()]);
+    let events = log(&place);
+    let (before, after) = events.split_at(events.len() - 4);
+    let fold = Fold::new();
+    fold.fold(before);
+    assert_eq!(fold.waiting().len(), 20);
+    let on_the_batches = |folded: &Folded| -> Vec<SqlStatement> {
+        folded
+            .writes
+            .iter()
+            .filter(|statement| statement.sql.contains("waiting_batch"))
+            .cloned()
+            .collect()
+    };
+    let folded = fold.fold(after);
+    for event in &folded {
+        assert_eq!(fold.judgment(event.number), (true, None));
+    }
+    let names = |statement: &SqlStatement, batch: &str| {
+        statement.binds.contains(&SqlValue::Text(batch.to_owned()))
+    };
+    // The reject of a claim writes the narrative's batch alone.
+    let rejected = on_the_batches(&folded[0]);
+    assert!(!rejected.is_empty());
+    for statement in &rejected {
+        assert!(names(statement, &story), "{statement:?}");
+    }
+    // The drop of the narrative writes its batch and the ruling of the
+    // claim that it set free.
+    let dropped = on_the_batches(&folded[1]);
+    assert!(dropped.iter().any(|statement| names(statement, &amounts)));
+    for statement in &dropped {
+        assert!(
+            names(statement, &story) || names(statement, &amounts),
+            "{statement:?}"
+        );
+    }
+    assert_eq!(fold.waiting().len(), 20);
+    // An event that names no claim writes no batch.
+    for event in &folded[2..] {
+        for statement in &event.writes {
+            assert!(!statement.sql.contains("batch"), "{statement:?}");
+        }
+    }
+}
+
+#[test]
+fn a_version_costs_the_same_in_a_large_batch() {
+    // The reads, the rows handed and the statements of one more version
+    // that names a cause, those of the log's tree aside, where `accepted`
+    // accepted versions and one that waits name it.
+    let counted = |accepted: usize| {
+        let place = Place::new();
+        let ada = place.made();
+        let cause = invariant(&place, "names-are-short", "A name is short.", &[]);
+        let naming = |at: usize| {
+            let mut proposal = Proposal::new(
+                Kind::Invariant,
+                &format!("of-the-cause-{at}"),
+                &format!("The name of the part {at} is short."),
+                Vec::new(),
+                None,
+                None,
+                None,
+            );
+            proposal.cause = Some(cause.clone());
+            proposed("run-2", proposal)
+        };
+        let versions: Vec<Entry> = (0..accepted).map(naming).collect();
+        committed(&place, &versions);
+        place.json(&["accept", "--cause", &cause, "--key", &ada]);
+        committed(&place, &[naming(accepted)]);
+        let events = log(&place);
+        let fold = Fold::new();
+        fold.fold(&events);
+        let folded = fold.fold(&[next(&events, &naming(accepted + 1))]).remove(0);
+        assert_eq!(fold.judgment(folded.number), (true, None));
+        assert_eq!(
+            fold.waiting(),
+            [(
+                "revision".to_owned(),
+                cause.clone(),
+                format!("2 new versions name their cause · {accepted} already accepted"),
+                None
+            )]
+        );
+        let reads: Vec<&Read> = folded
+            .reads
+            .iter()
+            .filter(|read| !read.sql.contains(" tree"))
+            .collect();
+        (
+            reads.len(),
+            reads.iter().map(|read| read.rows.len()).sum::<usize>(),
+            folded.beside_the_tree().len(),
+        )
+    };
+    assert_eq!(counted(20), counted(200));
+}
