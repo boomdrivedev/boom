@@ -154,7 +154,7 @@ fn playwright(place: &Place, spec: &str, vars: &[(&str, String)]) {
         .stdin(Stdio::null())
         .output()
         .unwrap_or_else(|error| {
-            panic!("Playwright did not run: {error}; the devenv shell gives it, `devenv shell -- cargo test -p boom`")
+            panic!("Playwright did not run: {error}; the devenv shell gives it, `devenv shell -- cargo test -p boom-program`")
         });
     assert!(
         ran.status.success(),
