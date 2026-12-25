@@ -773,9 +773,10 @@ standard input and answers with the JSON of Claude Code, or nothing.
 - Three skills teach an agent to use Boom, in any repository that boom
   serves and with no other tool. `using-boom` reads and cites claims,
   and names the acts that are a person's. `proposing-claims` proposes
-  each kind: its fields, Plain, no plan word, the narrowest level, the
-  links, drafts and batches. `writing-narratives` explains a design in
-  a narrative with its claims, answers a note and orders the book. A
+  each kind: one sentence in the place of many rules, its fields,
+  Plain, no plan word, the level where the sentence holds, the links,
+  drafts and batches. `writing-narratives` explains a design in a
+  narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.
 - Each hook that gives claims shows the person one line, such as
