@@ -229,23 +229,14 @@ fn shown(conn: &dyn Db, seq: u64) -> Result<Shown, Failure> {
     let mut covered = Vec::with_capacity(covers.len());
     for claim_version in &covers {
         let (claim, version) = claim_version.split_once('@').unwrap_or((claim_version, ""));
-        let accepted = accepted_version(conn, claim)?;
-        let out_of_date = accepted
-            .as_deref()
-            .is_some_and(|accepted| accepted != version);
-        if out_of_date {
-            words.push_str(&format!(
-                "  covers {claim_version}, out of date: {claim}@{} is accepted\n",
-                accepted.as_deref().unwrap_or_default()
-            ));
-        } else {
-            words.push_str(&format!("  covers {claim_version}\n"));
-        }
+        let link = store::link(conn, claim, version)?;
+        words.push_str(&format!("  covers {claim_version}{}\n", link.words()));
         covered.push(json!({
             "claim": claim,
             "version": version,
-            "out_of_date": out_of_date,
-            "accepted": accepted,
+            "out_of_date": link.out_of_date(),
+            "accepted": link.accepted,
+            "superseded_by": link.superseded_by,
         }));
     }
     Ok(Shown {
@@ -259,14 +250,4 @@ fn shown(conn: &dyn Db, seq: u64) -> Result<Shown, Failure> {
         }),
         words,
     })
-}
-
-/// The accepted version of the claim `name`, as the views hold it.
-fn accepted_version(conn: &dyn Db, name: &str) -> Result<Option<String>, Failure> {
-    conn.row(
-        "SELECT standing FROM claims WHERE name = ?1 AND standing IS NOT NULL ORDER BY term LIMIT 1",
-        &crate::binds![name],
-    )?
-    .map(|row| row.get::<String>(0))
-    .transpose()
 }

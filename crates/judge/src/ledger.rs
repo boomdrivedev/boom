@@ -342,7 +342,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         // its head, which its row of `waiting_batches` names, can be any
         // of them. While
         // the version waits, why no person's accept of it alone would
-        // count, and the claim that it supersedes. A narrative that the
+        // count, and the names of the claims that it supersedes, with one
+        // space between two. A narrative that the
         // batch's accept leaves waiting gives there the closed versions that
         // it includes, while the batch's own `refused` is null.
         Table::new("waiting_batch_versions")

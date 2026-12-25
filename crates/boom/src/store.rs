@@ -2976,6 +2976,95 @@ pub fn meant(
     .transpose()
 }
 
+/// How a link to a version of a claim stands now: whether it is out of
+/// date, and why
+/// (a-claims-links-form-a-graph-and-a-link-behind-its-targets-newest-version-is-out-of-date).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    /// The claim that the link names.
+    pub name: String,
+    /// The version that the link meant.
+    pub meant: String,
+    /// The accepted version of the claim, where it has one.
+    pub accepted: Option<String>,
+    /// Whether the claim left force: it has no accepted version, and a
+    /// version of it stood.
+    pub left_force: bool,
+    /// The version, `<name>@<version>`, whose accept took the claim out of
+    /// force, where it left force by one.
+    pub superseded_by: Option<String>,
+}
+
+impl Link {
+    /// Whether the link is out of date: another version of the claim is
+    /// accepted, or the claim left force.
+    pub fn out_of_date(&self) -> bool {
+        self.why().is_some()
+    }
+
+    /// Why the link is out of date, in words; none where it is not.
+    pub fn why(&self) -> Option<String> {
+        match (&self.accepted, &self.superseded_by) {
+            (Some(accepted), _) if *accepted == self.meant => None,
+            (Some(accepted), _) => Some(format!("{}@{accepted} is accepted", self.name)),
+            (None, _) if !self.left_force => None,
+            (None, Some(by)) => Some(format!("{by} superseded {}", self.name)),
+            (None, None) => Some(format!("{} left force", self.name)),
+        }
+    }
+
+    /// Its mark as a line of a command ends: `, out of date: <why>`, or
+    /// nothing.
+    pub fn words(&self) -> String {
+        self.why()
+            .map(|why| format!(", out of date: {why}"))
+            .unwrap_or_default()
+    }
+}
+
+/// How a link to the version `meant` of the claim `name` stands now, as
+/// the tables hold the claim: every mark of a link to a claim is made
+/// here. A draft that a newer draft superseded never stood, and neither
+/// did a version from history, so a claim of these alone left no force.
+pub fn link(db: &dyn Db, name: &str, meant: &str) -> Result<Link, Failure> {
+    let claim: Option<(Option<String>, Option<String>)> = db
+        .row(
+            "SELECT c.standing, \
+               (SELECT s.version FROM versions s WHERE s.name = c.name AND s.term = c.term \
+                AND s.status = 'superseded' AND s.decided_in IS NOT NULL \
+                AND json_extract(s.proposal, '$.history') IS NULL \
+                ORDER BY s.decided_in DESC LIMIT 1) \
+             FROM versions v JOIN claims c ON c.name = v.name AND c.term = v.term \
+             WHERE v.name = ? AND v.version = ?",
+            &binds![name, meant],
+        )?
+        .map(|row| Ok::<_, Failure>((row.get(0)?, row.get(1)?)))
+        .transpose()?;
+    let (accepted, stood) = claim.unwrap_or_default();
+    let last = stood.filter(|_| accepted.is_none());
+    let superseded_by = match &last {
+        Some(last) => db
+            .row(
+                "SELECT e.name || '@' || e.version FROM edges e \
+                 JOIN versions s ON s.name = e.name AND s.version = e.version \
+                 WHERE e.edge = 'supersedes' AND e.target_name = ? AND e.target_version = ? \
+                 AND s.decided_in IS NOT NULL AND s.status IN ('accepted', 'superseded') \
+                 ORDER BY s.decided_in LIMIT 1",
+                &binds![name, last],
+            )?
+            .map(|row| row.get(0))
+            .transpose()?,
+        None => None,
+    };
+    Ok(Link {
+        name: name.to_owned(),
+        meant: meant.to_owned(),
+        accepted,
+        left_force: last.is_some(),
+        superseded_by,
+    })
+}
+
 /// The name of the file an origin edge keeps under `fingerprint`, where
 /// one does.
 pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, Failure> {
@@ -3424,9 +3513,9 @@ pub struct VersionView {
     pub narratives: Vec<String>,
     /// The version of another claim that forced it, `<name>@<version>`.
     pub cause: Option<String>,
-    /// The accepted version of another claim that it supersedes, with its
-    /// reason.
-    pub supersedes: Option<crate::claim::Supersession>,
+    /// The accepted version of each other claim that it supersedes, with
+    /// its reason, in the order that it names them.
+    pub supersedes: Vec<crate::claim::Supersession>,
     /// The intent versions it came from, each `<name>@<version>`, in
     /// order.
     pub intents: Vec<String>,
@@ -3494,6 +3583,7 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
         let contexts: String = row.get(12)?;
         let proposal: String = row.get(13)?;
         let proposal = from_json::<Proposal>(&proposal)?;
+        let supersedes = proposal.supersessions().to_vec();
         versions.push(VersionView {
             version: row.get(0)?,
             base: row.get(1)?,
@@ -3513,7 +3603,7 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             view: proposal.view,
             narratives: proposal.narratives,
             cause: proposal.cause,
-            supersedes: proposal.supersedes,
+            supersedes,
             intents: proposal.intents,
             relationship: proposal.relationship,
             correlation: row.get(14)?,

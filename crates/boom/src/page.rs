@@ -586,6 +586,8 @@ details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;bor
 .asking textarea{width:100%;min-height:3rem;margin:.3rem 0}
 .asking code{overflow-wrap:anywhere}
 .late{color:#b4452c}
+.leaving p{margin:.6rem 0 0}
+.leaving .why{opacity:.8}
 ul.list{list-style:none;padding:0}
 ul.list li{padding:.6rem 0;border-bottom:1px solid var(--line)}
 ul.list .title{font:600 1.05rem system-ui,sans-serif}
@@ -863,11 +865,15 @@ pub fn narrative_page(
                 }
             );
             for named in &takes.versions {
+                // The claims that it takes out of force, beside it.
+                let leaving =
+                    crate::batch::leaving(&state, [(named.name.as_str(), named.version.as_str())]);
                 let _ = writeln!(
                     main,
-                    "<li>{} <code>{}</code></li>",
+                    "<li>{} <code>{}</code>{}</li>",
                     named.kind.as_str(),
-                    escape(&named.target())
+                    escape(&named.target()),
+                    leaving_html(&leaving, &takes_words(leaving.len()), true, base)
                 );
             }
             main.push_str("</ul>\n");
@@ -1073,10 +1079,79 @@ fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<String, Failure
         .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))
 }
 
+/// How the page says that an accept takes `count` claims out of force.
+fn takes_words(count: usize) -> String {
+    format!(
+        "This accept takes {} out of force:",
+        if count == 1 {
+            "1 claim".to_owned()
+        } else {
+            format!("{count} claims")
+        }
+    )
+}
+
+/// The mark of a link that is out of date, after a dot: the version of
+/// the claim accepted now, or the version that superseded a claim that
+/// left force; nothing for any other link.
+fn late_html(link: &store::Link) -> String {
+    let Some(why) = link.why() else {
+        return String::new();
+    };
+    let words = match (&link.accepted, &link.superseded_by) {
+        (Some(now), _) => format!("accepted now {now}"),
+        (None, Some(by)) => format!("superseded by {by}"),
+        (None, None) => why,
+    };
+    format!(
+        " · <span class=\"late\">out of date: {}</span>",
+        escape(&words)
+    )
+}
+
+/// Each claim that an accept takes out of force, as a link to the version
+/// that leaves it, with its statement, its reason and, where `beside` is
+/// not set, the version that supersedes it, under the words `said`;
+/// nothing where none leaves it.
+fn leaving_html(leaving: &[crate::batch::Leaving], said: &str, beside: bool, base: &str) -> String {
+    if leaving.is_empty() {
+        return String::new();
+    }
+    let mut html = format!(
+        "<div class=\"leaving\"><p>{}</p>\n<ul class=\"edges\">\n",
+        escape(said)
+    );
+    for left in leaving {
+        let _ = write!(
+            html,
+            "<li>{} <a href=\"{base}/claims/{at}\"><code>{at}</code></a>",
+            left.kind.as_str(),
+            at = escape(&left.target()),
+        );
+        if !beside {
+            let _ = write!(
+                html,
+                ", superseded by <code>{by}</code>",
+                by = escape(&left.by)
+            );
+        }
+        let _ = write!(html, "<br>{}", escape(&left.statement));
+        if let Some(reason) = &left.reason {
+            let _ = write!(
+                html,
+                "<br><span class=\"why\">Why: {}</span>",
+                escape(reason)
+            );
+        }
+        html.push_str("</li>\n");
+    }
+    html.push_str("</ul></div>\n");
+    html
+}
+
 /// The box of an included claim: its kind, `<name>@<version>` as a link
 /// to its page in the claims view at the version meant, its status, its
-/// statement and its body, marked out of date where another version of
-/// it is accepted.
+/// statement and its body, marked out of date as [`store::link`] says.
 fn claim_box(
     conn: &dyn Db,
     base: &str,
@@ -1100,13 +1175,7 @@ fn claim_box(
         version.status.as_str(),
         at = format!("{}@{}", escape(name), escape(meant)),
     );
-    if let Some(accepted) = claim.standing.as_deref().filter(|now| *now != meant) {
-        let _ = write!(
-            html,
-            " · <span class=\"late\">out of date: accepted now {}</span>",
-            escape(accepted)
-        );
-    }
+    html.push_str(&late_html(&store::link(conn, name, meant)?));
     let _ = write!(html, "</div><p>{}</p>", escape(&version.proposal.statement));
     if version.proposal.body.is_some() {
         let body = body_text(conn, version.proposal.body.as_deref())?;

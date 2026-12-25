@@ -359,6 +359,14 @@ enum Command {
         no_intent: bool,
         #[command(flatten)]
         relating: Relating,
+        /// The accepted version of another claim that this version
+        /// supersedes, and why, `<name>@<version>=<reason>`, the reason in
+        /// one line; any number of times, each claim one time. An
+        /// invariant, a decision or an assumption supersedes claims of
+        /// these three kinds. One accept takes each of them out of force,
+        /// or none.
+        #[arg(long = "supersedes", value_name = "CLAIM=REASON")]
+        supersedes: Vec<String>,
     },
     /// Write a person's note on one paragraph of a version of any claim,
     /// its statement as paragraph 0: an entry with the person's name and no
@@ -700,7 +708,8 @@ enum Command {
         /// it replaces the body that the version copies.
         #[arg(long, value_name = "FILE")]
         body: Option<PathBuf>,
-        /// Why it supersedes the claim, in one line.
+        /// Why it supersedes the claim, in one line. Each supersession
+        /// gives its reason.
         #[arg(long, value_name = "TEXT")]
         reason: Option<String>,
         /// The answer of the version to an open note of `<new-name>`,
@@ -1925,7 +1934,7 @@ fn artifact(json: bool, path: Result<Location, Failure>, fingerprint: &str) -> O
             Err(raw) => (None, Some(base64(raw.as_bytes()))),
         };
         let object = json!({
-            "format": "boom-show/3",
+            "format": "boom-show/4",
             "artifact": fingerprint,
             "name": name,
             "size": size,
@@ -2083,6 +2092,7 @@ fn execute(
             intents,
             no_intent,
             relating,
+            supersedes,
         } => propose(
             &path?,
             Proposed {
@@ -2110,7 +2120,12 @@ fn execute(
                 intents,
                 no_intent,
                 relating,
-                supersedes: None,
+                supersedes: supersedes
+                    .iter()
+                    .map(|given| {
+                        crate::claim::Supersession::parse(given).map_err(Failure::Refused)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
                 kept_body: None,
                 kept_statement: false,
             },
@@ -3825,8 +3840,9 @@ struct Proposed {
     no_intent: bool,
     /// How the two contexts of a relationship relate, as given.
     relating: Relating,
-    /// The accepted version it supersedes, which `boom supersede` names.
-    supersedes: Option<crate::claim::Supersession>,
+    /// The accepted version of each claim it supersedes, with its reason,
+    /// in the order given.
+    supersedes: Vec<crate::claim::Supersession>,
     /// The fingerprint of a body that the store keeps, which the version
     /// takes where `body` names no file: the body that `boom supersede`
     /// copies.
@@ -4644,6 +4660,17 @@ fn propose(
         }
     }
     let (origin, files) = origins(&proposed.origin)?;
+    // A version that supersedes is an event of version 8, whose origin
+    // names a file or a commit.
+    if !proposed.supersedes.is_empty()
+        && origin
+            .iter()
+            .any(|origin| matches!(origin, Origin::Elaboration { .. }))
+    {
+        return Err(Failure::refused(
+            "a version that supersedes names no elaboration as its origin: leave --origin elaboration:... out",
+        ));
+    }
     let crossings = proposed.relating.crossings()?;
     let terms_given: Vec<String> = crossings.iter().map(|(term, _)| term.clone()).collect();
     let signer = key.map(|key| keys.signer(key)).transpose()?;
@@ -4664,7 +4691,7 @@ fn propose(
                     .chain(&proposed.cause)
                     .chain(proposed.relating.contexts())
                     .chain(&terms_given)
-                    .chain(proposed.supersedes.as_ref().map(|s| &s.claim))
+                    .chain(proposed.supersedes.iter().map(|one| &one.claim))
                     .map(|edge| edge.split_once('@').map_or(edge.as_str(), |(name, _)| name)),
             )
             .map(str::to_owned),
@@ -4788,14 +4815,15 @@ fn propose(
             && intents.is_empty()
             && cause.is_none()
             && relationship.is_none()
-            && proposed.supersedes.is_none()
+            && proposed.supersedes.is_empty()
         {
             return proposal;
         }
         proposal.intents = intents;
         proposal.cause = cause;
         proposal.relationship = relationship;
-        proposal.supersedes.clone_from(&proposed.supersedes);
+        proposal.supersedes = (!proposed.supersedes.is_empty())
+            .then(|| crate::claim::Supersedes::List(proposed.supersedes.clone()));
         proposal.source = source;
         proposal.changes = changes;
         proposal.origin = origin.clone();
@@ -4920,10 +4948,10 @@ fn propose(
     for line in &served.lines {
         words.push_str(&format!("{line}\n"));
     }
-    if let Some(supersession) = &proposal.supersedes {
+    for supersession in proposal.supersessions() {
         words.push_str(&format!("supersedes: {}\n", supersession.claim));
         if let Some(reason) = &supersession.reason {
-            words.push_str(&format!("reason: {reason}\n"));
+            words.push_str(&format!("  reason: {reason}\n"));
         }
     }
     if let Some(accept) = &accept {
@@ -4957,6 +4985,7 @@ fn propose(
                 .map(|(intent, state)| json!({"intent": intent, "state": state.as_str()}))
                 .collect::<Vec<_>>(),
             "serves": served.lines,
+            "supersedes": proposal.supersessions().iter().map(supersession_json).collect::<Vec<_>>(),
             "accept": accept,
             "plan_words": plan_words,
             "advice": advice,
@@ -5239,9 +5268,12 @@ fn supersede(
             crate::claim::NOT_ITSELF
         )));
     }
-    if let Some(reason) = &given.reason {
-        crate::claim::check_reason(reason).map_err(Failure::Refused)?;
-    }
+    let Some(reason) = &given.reason else {
+        return Err(Failure::refused(format!(
+            "a supersession gives its reason, with --reason: why {new_name} supersedes {name}"
+        )));
+    };
+    crate::claim::check_reason(reason).map_err(Failure::Refused)?;
     let state = Store::open_to_write(path)?.state_for(&Scope::names([name, new_name]))?;
     let Some(old) = state.named(name).first().copied() else {
         return Err(Failure::refused(format!("no claim has the name {name}")));
@@ -5264,7 +5296,7 @@ fn supersede(
     };
     let supersedes = crate::claim::Supersession {
         claim: format!("{name}@{}", standing.proposal.version),
-        reason: given.reason.clone(),
+        reason: Some(reason.clone()),
     };
     let mut proposed = Proposed {
         kind: old.kind,
@@ -5291,7 +5323,7 @@ fn supersede(
         intents: given.intents.clone(),
         no_intent: given.no_intent,
         relating: Relating::default(),
-        supersedes: Some(supersedes),
+        supersedes: vec![supersedes],
         kept_body: None,
         kept_statement: false,
     };
@@ -5359,7 +5391,7 @@ fn supersede(
         "supersedes_version".to_owned(),
         json!(standing.proposal.version),
     );
-    object.insert("reason".to_owned(), json!(given.reason));
+    object.insert("reason".to_owned(), json!(reason));
     Ok(answer)
 }
 
@@ -5514,6 +5546,20 @@ fn origin_json(origin: &Origin) -> Value {
             "reference": origin.words(),
         }),
     }
+}
+
+/// A superseded claim as an answer lists it under `supersedes`: its name,
+/// the version superseded and the reason.
+fn supersession_json(supersession: &crate::claim::Supersession) -> Value {
+    let (name, version) = supersession
+        .claim
+        .split_once('@')
+        .unwrap_or((&supersession.claim, ""));
+    json!({
+        "claim": name,
+        "version": version,
+        "reason": supersession.reason,
+    })
 }
 
 /// Splits `<name>@<version>`.
@@ -5899,18 +5945,14 @@ pub(crate) fn accept_versions(
             .expect("an accept written is in the state");
         let by = found.decided_by.clone().unwrap_or_default();
         let seq = found.decided_in.unwrap_or_default();
-        let supersedes = found
-            .proposal
-            .supersedes
-            .as_ref()
-            .map(|supersession| supersession.claim.as_str());
+        let supersedes = found.proposal.supersessions();
         accepted.push(json!({
             "claim": name,
             "version": version,
             "kind": claim.kind.as_str(),
             "status": found.status.as_str(),
             "superseded": found.proposal.base,
-            "supersedes": supersedes,
+            "supersedes": supersedes.iter().map(supersession_json).collect::<Vec<_>>(),
             "by": by,
             "entry": seq,
         }));
@@ -5918,8 +5960,9 @@ pub(crate) fn accept_versions(
             "{name}@{version} is {}, accepted by {by}, by entry {seq}",
             found.status.as_str(),
         ));
-        if let Some(supersedes) = supersedes {
-            words.push_str(&format!(", and it superseded {supersedes}"));
+        if !supersedes.is_empty() {
+            let claims: Vec<&str> = supersedes.iter().map(|one| one.claim.as_str()).collect();
+            words.push_str(&format!(", and it superseded {}", claims.join(", ")));
         }
         words.push('\n');
     }
@@ -5927,7 +5970,8 @@ pub(crate) fn accept_versions(
 }
 
 /// What an accept of `versions` takes, which the person reads before the
-/// key signs: each version with its kind, and what it takes out of force,
+/// key signs: each version with its kind, and under it each claim that it
+/// takes out of force, with the reason, or the term that it moves,
 /// then each version of `remains`, which goes on waiting, and each closed
 /// version that one of `versions` rests on.
 fn accept_told(
@@ -5944,14 +5988,18 @@ fn accept_told(
         let held = state.holding(&named.name, &named.version);
         let kind = held.map_or("claim", |claim| claim.kind.as_str());
         told.push_str(&format!("  {kind} {}@{}", named.name, named.version));
-        // What the accept takes out of force, which the person reads
-        // before the key signs.
-        if let Some(supersession) = held
-            .and_then(|claim| claim.version(&named.version))
-            .and_then(|version| version.proposal.supersedes.as_ref())
-        {
-            told.push_str(&format!(", which supersedes {}", supersession.claim));
-        } else if let Some((wider, moved)) = held.and_then(|claim| {
+        let leaving = batch::leaving(state, [(named.name.as_str(), named.version.as_str())]);
+        if !leaving.is_empty() {
+            told.push_str(&format!(
+                ", which supersedes {}:\n",
+                plural(leaving.len(), "claim", "claims")
+            ));
+            for left in &leaving {
+                told.push_str(&format!("    {}\n", leaving_words(left)));
+            }
+            continue;
+        }
+        if let Some((wider, moved)) = held.and_then(|claim| {
             let version = claim.version(&named.version)?;
             state.moved_from(claim, version)
         }) {
@@ -5979,6 +6027,16 @@ fn remains_told(remains: &[batch::Beside]) -> String {
         .iter()
         .map(|left| format!("{}\n", left.waits_words()))
         .collect()
+}
+
+/// A claim that an accept takes out of force, in one line: its kind,
+/// `<name>@<version>` and the reason, where its version gives one.
+fn leaving_words(left: &batch::Leaving) -> String {
+    let mut words = format!("{} {}", left.kind.as_str(), left.target());
+    if let Some(reason) = &left.reason {
+        words.push_str(&format!(": {reason}"));
+    }
+    words
 }
 
 /// What a send back of `versions` versions takes, which the person reads
@@ -6016,7 +6074,7 @@ fn accepted_answer(
     more: serde_json::Map<String, Value>,
 ) -> Answer {
     let mut object = serde_json::Map::new();
-    object.insert("format".into(), json!("boom-accept/2"));
+    object.insert("format".into(), json!("boom-accept/3"));
     if let [one] = accepted.as_slice() {
         if let Some(fields) = one.as_object() {
             object.extend(fields.clone());
@@ -6054,7 +6112,8 @@ fn left_out_json(together: &batch::Together<'_>, signing: &settings::Signing) ->
     )
 }
 
-/// A batch in words: its shape and head, its title, its counts, and its
+/// A batch in words: its shape and head, its title, its counts, each
+/// claim that its accept takes out of force, with the reason, and its
 /// command or why Boom refuses it, in the judge's own words.
 fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
     let mut words = format!(
@@ -6064,6 +6123,19 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
         batch.title,
         batch.counts()
     );
+    if !batch.leaves_force.is_empty() {
+        words.push_str(&format!(
+            "  its accept takes {} out of force:\n",
+            plural(batch.leaves_force.len(), "claim", "claims")
+        ));
+        for left in &batch.leaves_force {
+            words.push_str(&format!(
+                "    {}\n      superseded by {}\n",
+                leaving_words(left),
+                left.by
+            ));
+        }
+    }
     match (batch::command(batch, signing), &batch.refusal) {
         (Some(command), _) => words.push_str(&format!("  {command}\n")),
         (None, Some(why)) => words.push_str(&format!("  refused: {why}\n")),
@@ -6976,7 +7048,7 @@ fn show_in(
         if let [claim] = claims.as_slice() {
             let (object, words) = claim_shown(conn, claim)?;
             let mut json = serde_json::Map::new();
-            json.insert("format".into(), json!("boom-show/3"));
+            json.insert("format".into(), json!("boom-show/4"));
             json.extend(object);
             return Ok(Answer {
                 json: Value::Object(json),
@@ -6995,7 +7067,7 @@ fn show_in(
         }
         return Ok(Answer {
             json: json!({
-                "format": "boom-show/3",
+                "format": "boom-show/4",
                 "claim": name,
                 "kind": claims[0].kind,
                 "terms": terms,
@@ -7016,7 +7088,7 @@ fn show_in(
     let body = store::body_text(conn, view.body.as_deref())?;
     let (imported, history) = proposed_with(conn, view.proposed_in)?;
     let mut object = serde_json::Map::new();
-    object.insert("format".into(), json!("boom-show/3"));
+    object.insert("format".into(), json!("boom-show/4"));
     object.insert("claim".into(), json!(claim.name));
     object.insert("kind".into(), json!(claim.kind));
     object.extend(binding_json(claim));
@@ -7196,9 +7268,9 @@ fn intents_shown(state: &State, intents: &[String]) -> (Value, String) {
 
 /// The edges of a version as `boom show <name>@<version>` gives them, in
 /// their order: for an edge to a claim, the version it meant and its
-/// statement, marked out of date where another version of that claim is
-/// accepted now; for a change, `Before:` and `Now:`; for an origin, its
-/// file and fingerprint, or its repository, commit and path.
+/// statement, marked out of date as [`store::link`] says; for a change,
+/// `Before:` and `Now:`; for an origin, its file and fingerprint, or its
+/// repository, commit and path.
 fn edges_shown(
     conn: &dyn Db,
     view: &store::VersionView,
@@ -7225,26 +7297,21 @@ fn edges_shown(
         let mut shown = Vec::with_capacity(edges.len());
         for stored in edges.iter() {
             let (name, version) = stored.split_once('@').unwrap_or((stored, ""));
-            let (statement, accepted) = store::meant(conn, name, version)?.ok_or_else(|| {
+            let (statement, _) = store::meant(conn, name, version)?.ok_or_else(|| {
                 Failure::not_run(format!(
                     "the views hold no version {stored}, which an edge names"
                 ))
             })?;
-            let out_of_date = accepted
-                .as_deref()
-                .is_some_and(|accepted| accepted != version);
+            let link = store::link(conn, name, version)?;
             let mut edge = json!({
                 "claim": name,
                 "version": version,
                 "statement": statement,
-                "accepted": accepted,
-                "out_of_date": out_of_date,
+                "accepted": link.accepted,
+                "out_of_date": link.out_of_date(),
+                "superseded_by": link.superseded_by,
             });
-            words.push_str(&format!("{flag}: {stored}"));
-            if let (true, Some(accepted)) = (out_of_date, &accepted) {
-                words.push_str(&format!(", out of date: {name}@{accepted} is accepted"));
-            }
-            words.push('\n');
+            words.push_str(&format!("{flag}: {stored}{}\n", link.words()));
             if flag == "changes" {
                 edge["before"] = json!(statement);
                 edge["now"] = json!(view.statement);
@@ -7266,32 +7333,30 @@ fn edges_shown(
         "origin".into(),
         Value::Array(view.origin.iter().map(origin_json).collect()),
     );
-    // The accepted version of another claim that it supersedes, with its
-    // reason.
-    let supersedes = match &view.supersedes {
-        Some(supersession) => {
-            let stored = &supersession.claim;
-            let (name, version) = stored.split_once('@').unwrap_or((stored, ""));
-            let (statement, accepted) = store::meant(conn, name, version)?.ok_or_else(|| {
-                Failure::not_run(format!(
-                    "the views hold no version {stored}, which an edge names"
-                ))
-            })?;
-            words.push_str(&format!("supersedes: {stored}\n  {statement}\n"));
-            if let Some(reason) = &supersession.reason {
-                words.push_str(&format!("  reason: {reason}\n"));
-            }
-            json!({
-                "claim": name,
-                "version": version,
-                "statement": statement,
-                "accepted": accepted,
-                "reason": supersession.reason,
-            })
+    // Each accepted version of another claim that it supersedes, in the
+    // order that it names them, with its reason.
+    let mut supersedes = Vec::with_capacity(view.supersedes.len());
+    for supersession in &view.supersedes {
+        let stored = &supersession.claim;
+        let (name, version) = stored.split_once('@').unwrap_or((stored, ""));
+        let (statement, accepted) = store::meant(conn, name, version)?.ok_or_else(|| {
+            Failure::not_run(format!(
+                "the views hold no version {stored}, which an edge names"
+            ))
+        })?;
+        words.push_str(&format!("supersedes: {stored}\n  {statement}\n"));
+        if let Some(reason) = &supersession.reason {
+            words.push_str(&format!("  reason: {reason}\n"));
         }
-        None => Value::Null,
-    };
-    object.insert("supersedes".into(), supersedes);
+        supersedes.push(json!({
+            "claim": name,
+            "version": version,
+            "statement": statement,
+            "accepted": accepted,
+            "reason": supersession.reason,
+        }));
+    }
+    object.insert("supersedes".into(), Value::Array(supersedes));
     Ok((object, words))
 }
 
@@ -8095,25 +8160,14 @@ fn show_change(conn: &dyn Db, target: &str) -> Result<Answer, Failure> {
         let mut covers = Vec::new();
         for covered in &change.covers {
             let (claim, meant) = covered.split_once('@').unwrap_or((covered, ""));
-            let accepted = store::claim_views(conn, claim)?
-                .into_iter()
-                .find_map(|view| view.standing);
-            let out_of_date = accepted
-                .as_deref()
-                .is_some_and(|accepted| accepted != meant);
-            words.push_str(&format!(
-                "covers: {covered}{}\n",
-                match (&accepted, out_of_date) {
-                    (Some(accepted), true) =>
-                        format!(", out of date: {claim}@{accepted} is accepted"),
-                    _ => String::new(),
-                }
-            ));
+            let link = store::link(conn, claim, meant)?;
+            words.push_str(&format!("covers: {covered}{}\n", link.words()));
             covers.push(json!({
                 "claim": claim,
                 "version": meant,
-                "out_of_date": out_of_date,
-                "accepted": accepted,
+                "out_of_date": link.out_of_date(),
+                "accepted": link.accepted,
+                "superseded_by": link.superseded_by,
             }));
         }
         for file in &change.files {

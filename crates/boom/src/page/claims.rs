@@ -10,8 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{
-    actor_words, binds, body_text, escape, made_in, markdown, no_form_hint, note_box, note_form,
-    note_writer, shell, time_words, Context, Shell, View, CLAIMS, DECISIONS, IMAGES, RULES, TERMS,
+    actor_words, binds, body_text, escape, late_html, leaving_html, made_in, markdown,
+    no_form_hint, note_box, note_form, note_writer, shell, time_words, Context, Shell, View,
+    CLAIMS, DECISIONS, IMAGES, RULES, TERMS,
 };
 use crate::claim::{Kind, Origin};
 use crate::judge::{Claim, State, Status, Version};
@@ -952,6 +953,13 @@ pub fn claim_page(
             );
         }
     }
+    // The claims that its accept takes out of force, or took.
+    let leaving = crate::batch::leaving(&state, [(claim.name.as_str(), version.as_str())]);
+    let said = match shown.status {
+        Status::Proposed => super::takes_words(leaving.len()),
+        _ => "It supersedes:".to_owned(),
+    };
+    main.push_str(&leaving_html(&leaving, &said, true, base));
     if page.paragraphs.len() > 1 {
         main.push_str("<div class=\"body\">\n");
         for paragraph in page
@@ -1007,17 +1015,30 @@ pub fn claim_page(
             .iter()
             .map(|crossing| crossing.term.clone())
             .collect();
-        main.push_str(&edges_html(&state, "Its contexts", &contexts, base));
-        main.push_str(&edges_html(&state, "The terms that cross it", &terms, base));
+        main.push_str(&edges_html(conn, &state, "Its contexts", &contexts, base)?);
+        main.push_str(&edges_html(
+            conn,
+            &state,
+            "The terms that cross it",
+            &terms,
+            base,
+        )?);
     }
-    main.push_str(&edges_html(&state, "Sources", &shown.proposal.source, base));
     main.push_str(&edges_html(
+        conn,
+        &state,
+        "Sources",
+        &shown.proposal.source,
+        base,
+    )?);
+    main.push_str(&edges_html(
+        conn,
         &state,
         "The claims it changes",
         &shown.proposal.changes,
         base,
-    ));
-    main.push_str(&naming_html(&state, claim, base));
+    )?);
+    main.push_str(&naming_html(conn, &state, claim, base)?);
     main.push_str(&origin_html(&shown.proposal.origin));
     main.push_str(&included_html(conn, &state, name, base)?);
     main.push_str(&history_html(claim));
@@ -1049,31 +1070,26 @@ pub fn claim_page(
     Ok(shell(&page, &main))
 }
 
-/// A link to `name@meant`, marked out of date where another version of
-/// it is accepted now.
-fn edge_link(state: &State, name: &str, meant: &str, base: &str) -> String {
+/// A link to `name@meant`, marked out of date as [`store::link`] says.
+fn edge_link(conn: &dyn Db, name: &str, meant: &str, base: &str) -> Result<String, Failure> {
     let mut html = format!(
         "<a href=\"{base}/claims/{at}\"><code>{at}</code></a>",
         at = format!("{}@{}", escape(name), escape(meant))
     );
-    // A word can have several terms: the one that holds `meant` counts.
-    let standing = state
-        .holding(name, meant)
-        .and_then(|claim| claim.standing.clone());
-    if let Some(now) = standing.filter(|now| now != meant) {
-        let _ = write!(
-            html,
-            " · <span class=\"late\">out of date: accepted now {}</span>",
-            escape(&now)
-        );
-    }
-    html
+    html.push_str(&late_html(&store::link(conn, name, meant)?));
+    Ok(html)
 }
 
 /// The edges of a version to other claims, under `title`.
-fn edges_html(state: &State, title: &str, edges: &[String], base: &str) -> String {
+fn edges_html(
+    conn: &dyn Db,
+    state: &State,
+    title: &str,
+    edges: &[String],
+    base: &str,
+) -> Result<String, Failure> {
     if edges.is_empty() {
-        return String::new();
+        return Ok(String::new());
     }
     let mut html = format!("<h2>{title}</h2>\n<ul class=\"edges\">\n");
     for edge in edges {
@@ -1086,22 +1102,21 @@ fn edges_html(state: &State, title: &str, edges: &[String], base: &str) -> Strin
             let _ = writeln!(
                 html,
                 "<li>{} {statement}</li>",
-                edge_link(state, name, meant, base)
+                edge_link(conn, name, meant, base)?
             );
         }
     }
     html.push_str("</ul>\n");
-    html
+    Ok(html)
 }
 
 /// The claims whose accepted or proposed version names `claim`, each
-/// with the version meant, marked out of date where it is not the
-/// accepted one.
-fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
+/// with the version meant, marked out of date as [`store::link`] says.
+fn naming_html(conn: &dyn Db, state: &State, claim: &Claim, base: &str) -> Result<String, Failure> {
     let mut naming = crate::view::naming(state, &claim.name);
     naming.retain(|found| claim.version(&found.meant).is_some());
     if naming.is_empty() {
-        return String::new();
+        return Ok(String::new());
     }
     let mut html =
         String::from("<h2>The claims that name it</h2>\n<ul class=\"edges\" id=\"named-by\">\n");
@@ -1112,18 +1127,7 @@ fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
             "changes it"
         };
         let name = escape(&found.claim.name);
-        let mut late = String::new();
-        if claim
-            .standing
-            .as_deref()
-            .is_some_and(|now| now != found.meant)
-        {
-            let _ = write!(
-                late,
-                " · <span class=\"late\">out of date: accepted now {}</span>",
-                claim.standing.as_deref().map(escape).unwrap_or_default()
-            );
-        }
+        let late = late_html(&store::link(conn, &claim.name, &found.meant)?);
         let _ = writeln!(
             html,
             "<li data-claim=\"{name}\">{kind} <a href=\"{base}/claims/{name}@{v}\"><code>{name}@{v}</code></a> {status} · {how}, on <code>@{meant}</code>{late}</li>",
@@ -1134,7 +1138,7 @@ fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
         );
     }
     html.push_str("</ul>\n");
-    html
+    Ok(html)
 }
 
 /// The origin of a version: a kept file by its name, its fingerprint
