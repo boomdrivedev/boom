@@ -1,9 +1,10 @@
-# boom's crates: the binary, and its judge, which builds for the machine
-# and as WebAssembly. Each is a moon project of its own
+# boom's crates: the engine, the program over it, and its judge, which
+# builds for the machine and as WebAssembly. Each is a moon project of its
+# own
 # (each-part-is-a-moon-project).
 [workspace]
 resolver = "2"
-members = ["crates/boom", "crates/judge"]
+members = ["crates/boom", "crates/boom-program", "crates/judge"]
 
 # No manifest names boom's version, and cargo records 0.0.0 in Cargo.lock
 # for a crate that names none: no one sets it, and nothing reads it as
@@ -46,6 +47,12 @@ weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e0
 # the revision that boom takes weir at. It takes ssh-key alone, at the
 # release and the features above.
 weir-sign = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780" }
+# The name of a build by its files, which the program's build script gives
+# it (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+# It is at the revision that timber and headwater take it at, since the
+# revision above holds no such crate. It needs no other package, so a build
+# holds one copy of each crate all the same.
+weir-git-tree = { git = "https://github.com/boomdrivedev/weir", rev = "b3a12ed09e39a29def2a326c390894f74bc5ea65" }
 # LiveStore's schema, at the source and revision that weir's workspace
 # names at the revision that boom takes weir at, so a build holds one copy
 # of each crate
@@ -56,6 +63,32 @@ livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", 
 serde_json_canonicalizer = "=0.4.1"
 # A blob's bytes in its event.
 base64 = "=0.22.1"
+# What the tests of the engine and the program's end-to-end set share.
+ed25519-dalek = "3.0.0"
+tempfile = "3.27.0"
+# The search's table in memory, and the read of an old ledger file by
+# `boom import ledger`: exactly the release that LiveStore's crates take,
+# so the build links one SQLite.
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
+# The drive's boom store, opened through weir's one way for a tool to open
+# its store, and synced while a host.toml names its drive
+# (a-tool-opens-its-store-for-a-drive-through-weir-resident), and the
+# resident's version rule and the line of why it ends
+# (one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
+weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780" }
+# The runtime that LiveStore's store runs on, for a command that opens the
+# store alone and for boom host.
+tokio = { version = "=1.53.2", features = [
+  "rt",
+  "rt-multi-thread",
+  "net",
+  "io-util",
+  "sync",
+  "time",
+  "macros",
+  "signal",
+] }
+tokio-util = { version = "=0.7.20", features = ["rt"] }
 
 # The WebAssembly judge's build, which crates/judge/build-wasm.sh builds
 # with (booms-webassembly-judge-is-built-for-size): the release profile,

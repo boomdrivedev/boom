@@ -4,6 +4,9 @@ A ledger of what a project has claimed about itself, invariants,
 decisions, assumptions and terms, with every view of it (rules for a scope,
 decision records, a design book, a context map) computed from the
 ledger, and `boom check` reading the work against the claims that hold.
+The program `boom` (`crates/boom-program`) names the tree id of the files
+that it was built from and no commit, so the same files give the same
+build (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`).
 The crate keeps a drive's ledger as the drive's boom store, the
 LiveStore store `boom_<drive>` in `stores/boom_<drive>/` of the folder
 that `--store` names, by default `boom/` under `$XDG_DATA_HOME`, opened
@@ -477,8 +480,8 @@ using `sluice exec`"). No slow tier is in any gate (the user,
 
 | tag | what | who requires it |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the crate's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
+| `check-static` | each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the engine's and the program's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
+| `check-fast` | the engine's and the program's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
 
 Run checks through sluice, so the agents on this host take turns under
@@ -486,8 +489,9 @@ its bound. Run the gate's layers before a submit with `sluice exec main`,
 and one check with `sluice exec main -- moon run <project>:<task>`. Then
 submit. The queue runs the gate one time for each submission. The
 projects are those `.moon/workspace.yml` lists:
-`boom` (`crates/boom`), `judge` (`crates/judge`, which `boom`
-depends on), `claude-code` (`plugins/claude-code`), `nix`
+`boom` (`crates/boom`, the engine), `program` (`crates/boom-program`, the
+program `boom` and the end-to-end tests that run it), `judge`
+(`crates/judge`, which `boom` depends on), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
 `README.md`) and `root`. A quick, narrow call, `cargo check` or one
 unit test, goes through sluice too, as `sluice exec main -- cargo check`
@@ -495,7 +499,7 @@ unit test, goes through sluice too, as `sluice exec main -- cargo check`
 project's `test` always runs its whole suite and takes no argument after
 `--`; some of the crate's tests, or some of the plugin's test files, run
 by its `test-files`, which is never cached, as
-`sluice exec main -- moon run boom:test-files -- --test end_to_end hooks::`
+`sluice exec main -- moon run program:test-files -- hooks::`
 or `sluice exec main -- moon run claude-code:test-files -- tests/write.sh`
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
 `sluice exec main -- moon run :#check-static` runs the gate's first

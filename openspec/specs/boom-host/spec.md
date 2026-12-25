@@ -39,7 +39,7 @@ when it starts and ends.
 
 ### Requirement: A command asks boom host where it answers
 
-Each command SHALL first ask `boom host` on the socket `host.sock` in the folder that `--store` names. The asks and answers SHALL be JSON lines, a `hello` first, each naming boom's version, empty where there is none, its revision and its build. Where `boom host` answers, the command SHALL read the store's tables and commit its events through it, unless the command is newer and has it take over.
+Each command SHALL first ask `boom host` on the socket `host.sock` in the folder that `--store` names. The asks and answers SHALL be JSON lines, a `hello` first, each naming boom's version, empty where there is none, its revision, the tree id of the files that it was built from, and its build. Where `boom host` answers, the command SHALL read the store's tables and commit its events through it, unless the command is newer and has it take over.
 
 #### Scenario: A read through boom host
 

@@ -909,7 +909,8 @@ tag.
 
 | path | what |
 |---|---|
-| `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/boom` | the engine, a library, with the commands of `boom`: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them; `v2/` holds a key's add and removal and a member's accept and reject, which the cloud writes under `boomdrive.record.accept` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels and the acts that end the round on each batch that waits, which boom's tests replay |
@@ -928,7 +929,7 @@ tag.
 | `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
 
 ```sh
-devenv shell -- cargo run -p boom -- --version
+devenv shell -- cargo run -p boom-program -- --version
 sluice exec main                        # what every branch's gate requires, check-static, check-fast and check-openspec, under sluice's bound
 devenv shell -- moon run :#check-static # the gate's first layer: format, lint, typecheck, which Clippy is for the Rust crates
 devenv shell -- moon run :#check-fast   # the gate's second layer: every check in the fast layer, the tests among them

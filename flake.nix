@@ -12,8 +12,9 @@
 # (boom-release-binaries-need-no-nix). Each package carries the flake's
 # revision, the commit it is evaluated at, and no version: no file of the
 # tree carries one (no-file-of-a-tree-carries-a-version), so the flake reads
-# none. boom's build takes nothing from outside its tree, and is handed that
-# revision as BOOM_REVISION
+# none. boom's build takes nothing from outside its tree, and the program
+# names the tree of the flake's files, never a commit, so two commits of the
+# same files are one package
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
 # boom's withVersion, as flume's and sluice's, gives the same binary with
 # the version a tag names beside it, which a running boom reads

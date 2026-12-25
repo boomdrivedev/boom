@@ -1,7 +1,7 @@
 //! `boom hook` through the built binary: two hooks that race for one
 //! session's record as two processes, and the plugin's hooks as Claude
 //! Code runs them, by `sh -c`, with the boom the tree builds first on
-//! PATH. The other tests of the hooks run in the crate, in
+//! PATH. The other tests of the hooks run in the crate boom, in
 //! src/tests/hooks.rs.
 
 use super::support;

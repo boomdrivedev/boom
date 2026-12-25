@@ -1,7 +1,7 @@
 //! Two runs of the binary that write one store at one time both land, one
 //! after the other, each with the store alone; `boom host` runs as its own
 //! process; and of two packages of boom, a command of the newer ends the
-//! older's `boom host`. The other tests of the store run in the crate, in
+//! older's `boom host`. The other tests of the store run in the crate boom, in
 //! src/tests/store.rs.
 
 use super::support;
@@ -92,8 +92,8 @@ fn boom_host_started_as_its_own_process() {
     assert_eq!(lines.len(), 2, "{log}");
     assert!(
         lines[0].ends_with(&format!(
-            " boom host: boom host 0.45.0, revision {}, leads the stores of {}",
-            boom::version::REVISION,
+            " boom host: boom host 0.45.0, tree {}, leads the stores of {}",
+            env!("BOOM_TREE"),
             place.store.display()
         )),
         "{log}"
@@ -224,7 +224,7 @@ fn a_newer_packages_command_ends_an_older_packages_boom_host() {
     assert!(host.ended(), "the older boom host runs on");
     let said = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
     let lines: Vec<&str> = said.lines().collect();
-    assert!(lines[0].contains(" boom host 0.44.0, revision "), "{said}");
+    assert!(lines[0].contains(" boom host 0.44.0, tree "), "{said}");
     assert!(
         lines
             .last()

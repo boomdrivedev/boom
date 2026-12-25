@@ -38,7 +38,7 @@ boom's flake SHALL fetch each git crate at the revision that `Cargo.lock` names,
 
 ### Requirement: The flake gives boom and its plugin at one revision
 
-boom's flake SHALL give, for each of aarch64-darwin, aarch64-linux and x86_64-linux, the package `boom`, also its default, and `boom-claude-plugin`, the plugin's folder of the same tree, both from the flake's one revision, so a machine installs boom and its plugin from one commit. Neither SHALL give a `version`. Each SHALL carry the flake's revision as `revision`, and `boom` SHALL hand its build that revision as `BOOM_REVISION`. It SHALL give no other system.
+boom's flake SHALL give, for each of aarch64-darwin, aarch64-linux and x86_64-linux, the package `boom`, also its default, and `boom-claude-plugin`, the plugin's folder of the same tree, both from the flake's one revision, so a machine installs boom and its plugin from one commit. Neither SHALL give a `version`. Each SHALL carry the flake's revision as `revision`, which no build SHALL take. `boom` SHALL hand its build the tree id of the flake's files as `BOOM_TREE`, so two commits of the same files are one package. It SHALL give no other system.
 
 #### Scenario: Every system evaluates
 
@@ -48,12 +48,12 @@ boom's flake SHALL give, for each of aarch64-darwin, aarch64-linux and x86_64-li
 #### Scenario: No version
 
 - **WHEN** the flake's `boom` and `boom-claude-plugin` are evaluated for each system
-- **THEN** neither gives a `version`, and `boom` hands its build `BOOM_REVISION` and no `BOOM_VERSION`
+- **THEN** neither gives a `version`, and `boom` hands its build the tree id of the flake's source, no `BOOM_REVISION` and no `BOOM_VERSION`
 
 #### Scenario: The flake's revision
 
 - **WHEN** the flake is evaluated as the commit `C`, and again as a tree with changes whose dirty revision is `D`
-- **THEN** the `revision` of each system's `boom` and `boom-claude-plugin`, and the `BOOM_REVISION` that `boom` hands its build, are `C`, and then `D`
+- **THEN** the `revision` of each system's `boom` and `boom-claude-plugin` is `C`, and then `D`, and each system's `boom` is one derivation at both
 
 #### Scenario: The plugin at boom's revision
 

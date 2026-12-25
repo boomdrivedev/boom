@@ -438,7 +438,7 @@ fn one_narrative(place: &Place, extra: &[&str]) -> String {
 fn mermaid_file(name: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("assets/mermaid")
+            .join("../boom/assets/mermaid")
             .join(name),
     )
     .unwrap()

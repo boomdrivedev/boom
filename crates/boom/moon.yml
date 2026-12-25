@@ -1,7 +1,7 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 language: 'rust'
-layer: 'application'
+layer: 'library'
 
 dependsOn: ['judge']
 
@@ -19,11 +19,11 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   test:
     script: 'cargo test -p boom'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
-  # `moon run boom:test-files -- --test end_to_end hooks::`.
+  # `moon run boom:test-files -- tests::page::`.
   test-files:
     command: 'cargo test -p boom'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}

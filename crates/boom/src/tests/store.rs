@@ -925,7 +925,7 @@ fn a_read_waits_for_a_holder_of(place: &Place, version: &str, revision: &str) {
 /// A holder of another version: the read waits for the store.
 #[test]
 fn a_read_waits_for_a_holder_of_another_version() {
-    a_read_waits_for_a_holder_of(&Place::new(), "0.0.0-another", boom::version::REVISION);
+    a_read_waits_for_a_holder_of(&Place::new(), "0.0.0-another", boom::version::tree());
 }
 
 /// A holder of the command's version and another revision: the read

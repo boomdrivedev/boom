@@ -21,8 +21,8 @@ plugin=$(cd "$here/.." && pwd)
 root=$(cd "$plugin/../.." && pwd)
 
 # The boom the tree builds, by the Rust the tree pins.
-if ! (cd "$root" && cargo build --locked -p boom); then
-  echo "claude-code: build: cargo build --locked -p boom failed" >&2
+if ! (cd "$root" && cargo build --locked -p boom-program); then
+  echo "claude-code: build: cargo build --locked -p boom-program failed" >&2
   exit 1
 fi
 target=$(cd "$root" && cargo metadata --format-version 1 --no-deps --locked | jq -r .target_directory)

@@ -171,15 +171,16 @@ impl Default for Waits {
 }
 
 /// Who a boom is, as a `hello` names it: the version of the package that
-/// installed it, none where the package names none, the revision it was
-/// built from, and the build that made it
+/// installed it, none where the package names none, the tree id of the
+/// files it was built from, and the build that made it
 /// (a-tool-reads-its-version-from-the-package-that-installed-it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Identity {
     /// The package's version, weir-resident's, which orders by SemVer
     /// precedence.
     pub version: Option<crate::version::Version>,
-    /// The revision the binary was built from.
+    /// The tree id of the files that the program was built from, which a
+    /// `hello` names as `revision`, the word that each boom reads.
     pub revision: String,
     /// The build that made the binary.
     pub build: String,
@@ -191,8 +192,8 @@ impl Identity {
     pub fn own() -> Identity {
         Identity {
             version: crate::version::own(),
-            revision: crate::version::REVISION.to_owned(),
-            build: crate::version::BUILD.to_owned(),
+            revision: crate::version::tree().to_owned(),
+            build: crate::version::build().to_owned(),
         }
     }
 
@@ -1477,14 +1478,14 @@ async fn stopped() -> i32 {
 }
 
 /// The first line of `boom host`'s log: its version, `of no version`
-/// where its package names none, its revision and its folder.
+/// where its package names none, its tree and its folder.
 pub fn first_line(identity: &Identity, folder: &Path) -> String {
     let version = identity
         .version
         .as_ref()
         .map_or_else(|| "of no version".to_owned(), ToString::to_string);
     format!(
-        "boom host {version}, revision {}, leads the stores of {}",
+        "boom host {version}, tree {}, leads the stores of {}",
         identity.revision,
         folder.display()
     )

@@ -4,11 +4,6 @@ edition.workspace = true
 license.workspace = true
 description = "A ledger of what a project has claimed about itself, with every view of it computed and a check that reads the work against the claims that stand."
 publish = false
-build = "build.rs"
-
-[[bin]]
-name = "boom"
-path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
@@ -18,10 +13,7 @@ clap.workspace = true
 boom-judge = { path = "../judge", features = ["clap"] }
 globset.workspace = true
 pulldown-cmark.workspace = true
-# The search's table in memory, and the read of an old ledger file by
-# `boom import ledger`: exactly the release that LiveStore's crates take,
-# so the build links one SQLite.
-rusqlite = { version = "=0.37.0", features = ["bundled"] }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -38,12 +30,7 @@ toml = { version = "1.2.3", default-features = false, features = [
 ] }
 yaml-rust2 = { version = "0.13.0", default-features = false }
 jsonschema.workspace = true
-# The drive's boom store, opened through weir's one way for a tool to open
-# its store, and synced while a host.toml names its drive
-# (a-tool-opens-its-store-for-a-drive-through-weir-resident), and the
-# resident's version rule and the line of why it ends
-# (one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
-weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780" }
+weir-resident.workspace = true
 # The one form of a drive's id, which boom checks a drive's id by, as a
 # store's opening and host.toml do (a-rule-two-tools-apply-has-one-owner).
 weir-drive-id = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780" }
@@ -74,19 +61,8 @@ webpki-roots = "=1.0.12"
 livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-schema.workspace = true
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-# The runtime that LiveStore's store runs on, for a command that opens the
-# store alone and for boom host.
-tokio = { version = "=1.53.2", features = [
-  "rt",
-  "rt-multi-thread",
-  "net",
-  "io-util",
-  "sync",
-  "time",
-  "macros",
-  "signal",
-] }
-tokio-util = { version = "=0.7.20", features = ["rt"] }
+tokio.workspace = true
+tokio-util.workspace = true
 # The times of the lines of boom host's log, in UTC, as weir's
 # workspace takes the crate.
 time = { version = "=0.3.55", features = ["formatting"] }
@@ -94,15 +70,13 @@ serde_json_canonicalizer.workspace = true
 base64.workspace = true
 
 [dev-dependencies]
-ed25519-dalek = "3.0.0"
+ed25519-dalek.workspace = true
 # The tests' passkey, which signs as a browser's passkey does.
 p256.workspace = true
-tempfile = "3.27.0"
+tempfile.workspace = true
 # The resident's test kit: the store's tests open it on tokio's paused
 # clock (weir-residents-kit-makes-a-unit-test-the-easy-test).
-weir-resident = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780", features = [
-  "kit",
-] }
+weir-resident = { workspace = true, features = ["kit"] }
 # LiveStore's sync object in memory, which orders a synced store's events
 # in a test.
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2", features = [

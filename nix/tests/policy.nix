@@ -48,7 +48,8 @@ let
     "Cargo.toml"
     "Cargo.lock"
     ".prototools"
-    "crates/boom/src/main.rs"
+    "crates/boom/src/lib.rs"
+    "crates/boom-program/src/main.rs"
     "crates/judge/src/lib.rs"
     "crates/judge/build-wasm.sh"
     "schema/v1/Proposed.schema.json"
@@ -278,7 +279,8 @@ in
   "Paths with no crates" =
     namedFiles
       [
-        "crates/boom/src/main.rs"
+        "crates/boom/src/lib.rs"
+        "crates/boom-program/src/main.rs"
         "crates/judge/src/lib.rs"
         "crates/judge/build-wasm.sh"
       ]

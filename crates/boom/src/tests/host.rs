@@ -429,7 +429,7 @@ fn the_hello() {
     let mut place = Place::new();
     place.made();
     place.env.identity = command_of(Some("0.44.0"));
-    let stand_in = StandIn::of(&place, "0.44.0", boom::version::REVISION);
+    let stand_in = StandIn::of(&place, "0.44.0", boom::version::tree());
     let log = place.run(&["log"]);
     assert_eq!(log.code, 0, "{log:?}");
     assert_eq!(
@@ -437,8 +437,8 @@ fn the_hello() {
         serde_json::json!({
             "ask": "hello",
             "version": "0.44.0",
-            "revision": boom::version::REVISION,
-            "build": boom::version::BUILD,
+            "revision": boom::version::tree(),
+            "build": boom::version::build(),
         })
     );
     assert!(stand_in.asked().contains(&"read".to_owned()));
@@ -461,8 +461,8 @@ fn the_hello() {
         serde_json::json!({
             "answer": "hello",
             "version": boom::version::word(),
-            "revision": boom::version::REVISION,
-            "build": boom::version::BUILD,
+            "revision": boom::version::tree(),
+            "build": boom::version::build(),
         })
     );
     drop((reader, writer));

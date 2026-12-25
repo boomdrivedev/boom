@@ -1,0 +1,32 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# The program alone: the library, its page and its tests are the project
+# `boom`'s.
+language: 'rust'
+layer: 'application'
+
+dependsOn: ['boom']
+
+tasks:
+  format:
+    command: 'cargo fmt --check -p boom-program'
+    inputs: ['/crates/boom-program/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # Clippy is the crate's type check too (one-task-per-check).
+  lint:
+    script: 'cargo clippy -p boom-program --all-targets --all-features -- -D warnings && cargo deny --offline --locked --manifest-path crates/boom-program/Cargo.toml --config deny.toml check licenses'
+    inputs: ['/crates/boom-program/**/*', '/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The end-to-end set, which runs the built program.
+  test:
+    script: 'cargo test -p boom-program'
+    inputs: ['/crates/boom-program/**/*', '/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # No check: it runs the tests named after `--`, as
+  # `moon run program:test-files -- hooks::`.
+  test-files:
+    command: 'cargo test -p boom-program'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}

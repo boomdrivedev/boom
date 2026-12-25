@@ -2,7 +2,7 @@
 
 ## Purpose
 What boom's tree, its binary and a running boom say of boom's version:
-the tree carries none and makes none, the binary names its revision and
+the tree carries none and makes none, the binary names its tree and
 its build, a running boom reads its version from the package that
 installed it, and only git-cliff, in timber's publish, names a version
 (no-file-of-a-tree-carries-a-version;
@@ -19,19 +19,19 @@ a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it).
 - **WHEN** cargo checks the crates on the tree
 - **THEN** both crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom` and `boom-judge` `0.0.0`, as cargo writes it
 
-### Requirement: The binary names its revision and its build
+### Requirement: The binary names its tree and its build
 
-`boom --version` and `boom -V` SHALL print `boom revision <revision>, built by <compiler> for <target>` and exit 0, and name no version. The revision SHALL be `BOOM_REVISION` where the build is given one that is not empty, else the commit at HEAD of the build's checkout, else `unknown`. The compiler SHALL be the words of `rustc -V`.
+`boom --version` and `boom -V` SHALL print `boom tree <tree>, built by <compiler> for <target>` and exit 0, and name no version. The tree SHALL be `BOOM_TREE` where the build is given one that is not empty, else the id that git gives the tracked files of the build's checkout as they are on disk, else `unknown`, so no program names a commit. The program SHALL give both to the library as it starts, and no other crate SHALL hold either, so a commit compiles the program's crate and no library. The compiler SHALL be the words of `rustc -V`.
 
 #### Scenario: The line
 
 - **WHEN** `boom --version` runs
-- **THEN** it prints `boom revision <revision>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
+- **THEN** it prints `boom tree <tree>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
 
-#### Scenario: The revision given to the build
+#### Scenario: Two commits of the same files
 
-- **WHEN** the build's revision is read with `BOOM_REVISION` set to a commit, with it unset in a git checkout, and with neither
-- **THEN** it is that commit, then the checkout's HEAD, then `unknown`
+- **WHEN** the program is built in a checkout, a commit that changes no file is made, and it is built again
+- **THEN** both programs are the same bytes
 
 ### Requirement: A running boom reads its version beside its executable
 
@@ -180,7 +180,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 #### Scenario: The files that a version is made from
 
-- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `crates/boom/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
+- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `crates/boom/src/lib.rs`, `crates/boom-program/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
 - **THEN** each lies under a path, and the case reports nothing
 
 #### Scenario: The files that no host takes
