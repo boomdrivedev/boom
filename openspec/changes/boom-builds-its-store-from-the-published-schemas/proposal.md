@@ -35,13 +35,16 @@ boom keeps a copy of its store's schema, `schema/`, and lists by hand the versio
 - `record-log`: the tree holds a leaf for each event before the stop.
 - `intents`, `note-sends`: a reader's position is the last entry that the tables hold.
 - `repository-rules`: the `head` and the `stopped` of `boom query`.
+- `agent-tools`: a result of `boom mcp` from a stopped store.
+- `claim-search`: the `head` and the `stopped` of `boom search`.
+- `lineage`, `claim-versions`: the views of the links, and a version's status, come from the entries before the stop.
 - `versioning`: the files that a version of boom is made from hold no schema folder.
 
 ## Impact
 
 - `schema/`, and each reference to it in `treefmt.nix`, `biome.json`, `.config/timber.toml`, the moon projects, `nix/tests/policy.nix`, `README.md` and `CLAUDE.md`.
 - `crates/judge`: the generated events, the classes of an event, the materializer and the module's exports.
-- `crates/boom`: the store's opening, reads, writes, `boom host`, `boom verify`, `boom wait`, the hooks and `boom page`.
+- `crates/boom`: the store's opening, reads, writes, `boom host`, `boom verify`, `boom wait`, the hooks, `boom mcp` and `boom page`.
 - `devenv.yaml` gains the inputs `schemas` and `headwater`. `.config/headwater.toml` is new.
 - `.config/sluice.toml`: `main` requires `root:pins`, and the sandbox of boom's gate reaches the network, which that check needs.
 - Dependencies: weir at `v0.13.0` and LiveStore at weir's revision, with the crates that weir brings.

@@ -79,7 +79,8 @@ Not taken: a materializer that fails, which stops the store's leader and so its 
 - **A reader's position** is the last entry of the tables, never the log's. So `boom sends --after` and `boom intent acts --after` give a position from which the reader misses nothing once a newer boom runs (`a-reader-keeps-its-own-position`).
 - **`boom wait`** exits 3 with those words where the round has not ended in the tables, since the end of the round may lie past the stop.
 - **`boom verify`** checks the leaves and the tables up to the stop, says that the entries from it on are not checked, and exits 3.
-- **The hooks** give the same words in their one line and their text, and exit as they do now. **`boom page`** gives them at the top of each page, and an act from it is refused with them.
+- **The hooks** give the same words in their one line and their text, and exit as they do now. **`boom page`** gives them at the top of each page, and an act from it is refused with them. A 404 for a claim, a narrative or an outline that the tables lack gives them first, since the log may hold it past the stop.
+- **`boom mcp`** gives the words as a second text item of each result whose command answered from the stopped tables, after the command's JSON, which stays as it is. An agent gets no standard error, and one item for every tool covers a refusal, such as `show` of a claim proposed after the stop, that a field `stopped` in each answer would miss.
 - **`boom host`** goes on with the sync, and writes the words once for each stop.
 - **A skipped event** gives one warning on the standard error of the process that materializes it: `boom host`'s log, or the command's.
 
