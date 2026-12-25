@@ -1356,6 +1356,111 @@ impl Numbers {
     }
 }
 
+/// The batches that the rows of `db` give, by SQL alone and with no
+/// judge, as a page reads them: those that wait, each in the form of an
+/// example's `waiting`, and those that each act closed, in the form of its
+/// `closed`.
+pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+    use boom::db::{Bind as _, SqlValue};
+    use serde_json::{json, Value};
+    let read = |sql: &str, binds: &[SqlValue]| -> Vec<Vec<Value>> {
+        let rows = db.rows(sql, binds).unwrap();
+        rows.into_iter().map(|row| row.0).collect()
+    };
+    let parsed = |text: &Value| -> Value { serde_json::from_str(text.as_str().unwrap()).unwrap() };
+    let waiting = read(
+        "SELECT batch, shape, claim, version, kind, title, counts, proposer, repositories, \
+         refused FROM waiting_batches ORDER BY since, batch, shape",
+        &[],
+    )
+    .into_iter()
+    .map(|row| {
+        let key = [
+            row[0].as_str().unwrap().bind(),
+            row[1].as_str().unwrap().bind(),
+        ];
+        let named = |statuses: &str| -> Vec<Value> {
+            read(
+                &format!(
+                    "SELECT claim, version, kind, status FROM waiting_batch_versions \
+                     WHERE batch = ? AND shape = ? AND status {statuses} ORDER BY position"
+                ),
+                &key,
+            )
+            .into_iter()
+            .map(|row| {
+                json!({ "claim": row[0], "version": row[1], "kind": row[2], "status": row[3] })
+            })
+            .collect()
+        };
+        let notes: Vec<Value> = read(
+            "SELECT shown FROM waiting_batch_notes WHERE batch = ? AND shape = ? ORDER BY entry",
+            &key,
+        )
+        .iter()
+        .map(|row| parsed(&row[0]))
+        .collect();
+        json!({
+            "shape": row[1],
+            "claim": row[2],
+            "version": row[3],
+            "kind": row[4],
+            "title": row[5],
+            "counts": row[6],
+            "proposer": parsed(&row[7]),
+            "repositories": parsed(&row[8]),
+            "refused": row[9],
+            "versions": named("= 'proposed'"),
+            "accepted": named("= 'accepted'"),
+            "closed": named("NOT IN ('proposed', 'accepted')"),
+            "notes": notes,
+        })
+    })
+    .collect();
+    let closed = read(
+        "SELECT shape, claim, version, kind, title, act, number, person, at, reason \
+         FROM closed_batches ORDER BY number, position",
+        &[],
+    )
+    .into_iter()
+    .map(|row| {
+        json!({
+            "shape": row[0],
+            "claim": row[1],
+            "version": row[2],
+            "kind": row[3],
+            "title": row[4],
+            "act": row[5],
+            "number": row[6],
+            "person": row[7],
+            "at": row[8],
+            "reason": row[9],
+        })
+    })
+    .collect();
+    (waiting, closed)
+}
+
+/// Holds the batches that the rows of `db` give to those that the judge
+/// computes from its other tables, for no person, naming `at` where they
+/// differ.
+pub fn held_to_the_judges_batches(db: &dyn boom::db::Db, at: &str) {
+    let (waiting, closed) = batches_by_sql(db);
+    let judged: Vec<serde_json::Value> = boom::batch::waiting(db, None)
+        .unwrap()
+        .batches
+        .iter()
+        .map(boom::batch::Batch::json)
+        .collect();
+    assert_eq!(waiting, judged, "the batches that wait after {at}");
+    let judged: Vec<serde_json::Value> = boom::batch::closed(db)
+        .unwrap()
+        .iter()
+        .map(boom::batch::Closed::json)
+        .collect();
+    assert_eq!(closed, judged, "the closed batches after {at}");
+}
+
 /// The rows of the table `book` for the design book that `state` gives.
 pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
     boom::view::book(state, None)

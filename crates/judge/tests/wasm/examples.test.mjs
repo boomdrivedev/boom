@@ -178,6 +178,48 @@ function replay(events, accepter, pages, acts) {
 }
 
 /**
+ * The batches that the rows of `db` give, by SQL alone, as a page reads
+ * them: those that wait, each in the form of an example's `waiting`, and
+ * those that each act closed, in the form of its `closed`.
+ */
+function batchesBySql(db) {
+  const waiting = db
+    .query("SELECT * FROM waiting_batches ORDER BY since, batch, shape")
+    .all()
+    .map((row) => {
+      const versions = db
+        .query(
+          "SELECT claim, version, kind, status FROM waiting_batch_versions WHERE batch = ? AND shape = ? ORDER BY position",
+        )
+        .all(row.batch, row.shape);
+      const notes = db
+        .query("SELECT shown FROM waiting_batch_notes WHERE batch = ? AND shape = ? ORDER BY entry")
+        .all(row.batch, row.shape);
+      return {
+        shape: row.shape,
+        claim: row.claim,
+        version: row.version,
+        kind: row.kind,
+        title: row.title,
+        counts: row.counts,
+        proposer: JSON.parse(row.proposer),
+        repositories: JSON.parse(row.repositories),
+        refused: row.refused,
+        versions: versions.filter(({ status }) => status === "proposed"),
+        accepted: versions.filter(({ status }) => status === "accepted"),
+        closed: versions.filter(({ status }) => !["proposed", "accepted"].includes(status)),
+        notes: notes.map(({ shown }) => JSON.parse(shown)),
+      };
+    });
+  const closed = db
+    .query(
+      "SELECT shape, claim, version, kind, title, act, number, person, at, reason FROM closed_batches ORDER BY number, position",
+    )
+    .all();
+  return { waiting, closed };
+}
+
+/**
  * Where what the module made differs from the example, the example and
  * the first difference: of each table's rows, naming the table and the
  * row, then of the batches that wait, naming `waiting` and the batch,
@@ -308,6 +350,24 @@ describe("the WebAssembly judge", () => {
       ).toBeNull();
     });
   }
+
+  test("gives the batches from the rows alone", () => {
+    const held = { waiting: 0, closed: 0 };
+    for (const example of examples) {
+      const db = loaded(example.events);
+      const read = reader(db);
+      const batches = batchesBySql(db);
+      expect(batches, example.name).toEqual({
+        waiting: JSON.parse(judge.waiting("", read)),
+        closed: JSON.parse(judge.closed(read)),
+      });
+      held.waiting += batches.waiting.length;
+      held.closed += batches.closed.length;
+      db.close();
+    }
+    expect(held.waiting).toBeGreaterThan(0);
+    expect(held.closed).toBeGreaterThan(0);
+  });
 
   test("makes the rows of intents, intent_versions and claim_intents of the example intents", () => {
     const example = examples.find((one) => one.name === "intents");

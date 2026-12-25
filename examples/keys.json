@@ -432,6 +432,64 @@
         "proposed_in": 5
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "currency-codes-are-upper-case@8c45a086ba2f",
+        "shape": "ruling",
+        "since": 5,
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "kind": "invariant",
+        "title": "A currency's code is written in upper case.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "currency-codes-are-upper-case@8c45a086ba2f",
+        "shape": "ruling",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 5,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 6,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "kind": "invariant",
+        "title": "Every amount names its currency.",
+        "act": "accepted",
+        "person": "bo",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 8,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186",
+        "kind": "invariant",
+        "title": "Every amount is kept in cents.",
+        "act": "accepted",
+        "person": "bo",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
