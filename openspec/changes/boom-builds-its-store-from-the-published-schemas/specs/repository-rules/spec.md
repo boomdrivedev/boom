@@ -30,3 +30,12 @@ With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head
 
 - **WHEN** `boom query --repository shop` runs where the term `refund` and the context `shop-billing` are accepted for `shop`
 - **THEN** the line of the context comes after the line of the term, and gives `context`, `shop-billing@<version>` and its statement
+
+### Requirement: The rules answered as JSON
+
+With `--json`, `boom rules` SHALL answer `boom-rules/1` with what the text holds: `repository`, `entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in the order of the text, and `stopped`, `null` or the `number` and `event` of the entry that stopped the tables. A rule SHALL have its `name`, its `kind` and its `statement`. A context SHALL have its `name` and its `rules`. `decisions` and `assumptions` SHALL hold names.
+
+#### Scenario: Answered as JSON
+
+- **WHEN** `boom rules --repository sluice --json` runs where the invariant `the-queue-lands-one-at-a-time` is accepted for `sluice`, and an invariant is accepted for its context `sluice-host`
+- **THEN** boom prints one object with `format` `boom-rules/1` and `repository` `sluice`. `rules` holds the first with its statement, `contexts` holds `sluice-host` with the second, and `entry` is the number that the text names

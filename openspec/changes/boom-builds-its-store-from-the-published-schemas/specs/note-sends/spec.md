@@ -34,3 +34,8 @@ Boom SHALL refuse `boom sends`, and append nothing, where `--after` is not a who
 
 - **WHEN** `boom sends --after 40 --json` runs, and the log ends at entry 16
 - **THEN** boom exits 2 and says that the log ends at entry 16
+
+#### Scenario: A position after the tables of a stopped store
+
+- **WHEN** a log of four events stopped at entry 3, and `boom sends --after 3` runs
+- **THEN** boom exits 2, and says that the tables end at entry 2, and not that the log ends there

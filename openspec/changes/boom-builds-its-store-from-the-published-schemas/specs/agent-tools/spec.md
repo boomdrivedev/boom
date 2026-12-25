@@ -8,8 +8,8 @@ Where a tool's command answers from a store whose tables stopped, the result SHA
 
 #### Scenario: A read of a stopped store through its tool
 
-- **WHEN** a store stopped at entry 5, a `v6.IntentAnswered`, and an agent calls `rules`, `show`, `intents`, `intent_show` or `lineage`
-- **THEN** the result is not an error. Its first text item is the JSON object that the command gives with `--json`, and its second names entry 5 and `v6.IntentAnswered`
+- **WHEN** a store stopped at entry 5, a `v6.IntentAnswered`, and an agent calls any tool that `tools/list` marks read-only
+- **THEN** the result is not an error. Its first text item is the JSON object that the command gives with `--json`, whose `stopped` gives that entry, and its second names entry 5 and `v6.IntentAnswered`
 
 #### Scenario: A claim proposed after the stop
 

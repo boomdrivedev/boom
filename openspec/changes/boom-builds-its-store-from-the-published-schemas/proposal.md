@@ -33,11 +33,11 @@ boom keeps a copy of its store's schema, `schema/`, and lists by hand the versio
 - `session-context`: the hooks on a stopped store.
 - `narrative-page`: `boom page` on a stopped store.
 - `record-log`: the tree holds a leaf for each event before the stop.
-- `intents`, `note-sends`: a reader's position is the last entry that the tables hold.
-- `repository-rules`: the `head` and the `stopped` of `boom query`.
+- `intents`, `note-sends`: a reader's position is the last entry that the tables hold, and `boom intents` and `boom intent show` give `stopped`.
+- `repository-rules`: the `head` and the `stopped` of `boom query`, and the `stopped` of `boom rules`.
 - `agent-tools`: a result of `boom mcp` from a stopped store.
 - `claim-search`: the `head` and the `stopped` of `boom search`.
-- `lineage`, `claim-versions`: the views of the links, and a version's status, come from the entries before the stop.
+- `lineage`, `claim-versions`: the views of the links, and a version's status, come from the entries before the stop, and `boom lineage` and `boom show` give `stopped`.
 - `versioning`: the files that a version of boom is made from hold no schema folder.
 
 ## Impact

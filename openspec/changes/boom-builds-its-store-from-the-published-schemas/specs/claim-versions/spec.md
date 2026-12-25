@@ -1,5 +1,21 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: boom show gives the event that stopped the tables
+
+With `--json`, each answer of `boom show`, of a claim, a version, a change record or an artifact, SHALL give `stopped`, `null` or the `number` and `event` of the entry that stopped the tables.
+
+#### Scenario: A claim of a stopped store
+
+- **WHEN** a store stopped at entry 3, a `v6.IntentAnswered`, and `boom show money-has-currency --json` runs
+- **THEN** boom exits 0, and `stopped` gives `{"number": 3, "event": "v6.IntentAnswered"}`
+
+#### Scenario: A claim of a store that is not stopped
+
+- **WHEN** `boom show money-has-currency --json` runs on a store whose every event boom reads
+- **THEN** `stopped` is `null`
+
 ## MODIFIED Requirements
 
 ### Requirement: Each version's status is read from the log
