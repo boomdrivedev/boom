@@ -24,8 +24,8 @@ use crate::notes::Shown;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
-/// The shape of a batch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The shape of a batch, in the order that the batches of one head take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shape {
     /// A proposed narrative, with each proposed version it includes.
     Narrative,
@@ -36,6 +36,13 @@ pub enum Shape {
 }
 
 impl Shape {
+    /// The shape that a row names `name`, where there is one.
+    pub(crate) fn from_name(name: &str) -> Option<Shape> {
+        [Shape::Narrative, Shape::Revision, Shape::Ruling]
+            .into_iter()
+            .find(|shape| shape.as_str() == name)
+    }
+
     /// The shape in one word.
     pub fn as_str(self) -> &'static str {
         match self {

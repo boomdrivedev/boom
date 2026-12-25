@@ -241,6 +241,20 @@ fn held_to_the_judges_replay(held: Held) {
     }
 }
 
+/// Folds `logged` onto tables in memory, and after each event holds the
+/// batches that the rows give to those that the judge computes.
+fn held_to_the_judges_batches(logged: &[Logged]) {
+    let tables = ledger::in_memory().unwrap();
+    for event in logged {
+        let writes = ledger::materialize(event, &tables).unwrap();
+        boom::db::run(&tables, &writes).unwrap();
+        support::held_to_the_judges_batches(
+            &tables,
+            &format!("entry {}, {}", event.number, event.name),
+        );
+    }
+}
+
 /// A version that the generator made: its claim, its version, and the
 /// person who proposed it, or none for an agent.
 struct Made {
@@ -657,6 +671,7 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
         )
     });
     for held in logs {
+        held_to_the_judges_batches(&held.logged);
         held_to_the_judges_replay(held);
     }
 }

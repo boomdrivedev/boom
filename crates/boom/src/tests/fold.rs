@@ -755,3 +755,468 @@ fn an_act_writes_the_batches_that_it_closed() {
     place.amended("orders-are-final", "A paid order is final.", &draft);
     assert_eq!(folded(&place).rows("closed_batches"), rows);
 }
+
+impl Fold {
+    /// The rows of `waiting_batches`, each its shape, its head, its counts
+    /// and why it is refused, in the order that a page reads them.
+    fn waiting(&self) -> Vec<(String, String, String, Option<String>)> {
+        let (waiting, _) = support::batches_by_sql(&self.tables);
+        waiting
+            .iter()
+            .map(|batch| {
+                let text = |field: &str| batch[field].as_str().unwrap().to_owned();
+                (
+                    text("shape"),
+                    format!("{}@{}", text("claim"), text("version")),
+                    text("counts"),
+                    batch["refused"].as_str().map(str::to_owned),
+                )
+            })
+            .collect()
+    }
+
+    /// The tables of the batches that wait that name the batch `batch`.
+    fn naming(&self, batch: &str) -> Vec<&'static str> {
+        WAITING
+            .into_iter()
+            .filter(|table| self.rows(table).iter().any(|row| row[0] == batch))
+            .collect()
+    }
+}
+
+/// The tables of the batches that wait.
+const WAITING: [&str; 3] = [
+    "waiting_batches",
+    "waiting_batch_versions",
+    "waiting_batch_notes",
+];
+
+#[test]
+fn the_rows_of_the_batches_that_wait() {
+    // A narrative with its claims.
+    let place = Place::new();
+    place.made();
+    let refunds = invariant(
+        &place,
+        "refunds-name-an-order",
+        "A refund names its order.",
+        &[],
+    );
+    let amounts = invariant(&place, "amounts-in-cents", "An amount is in cents.", &[]);
+    let story = narrating(&place, "the-shop", &[&amounts, &refunds]);
+    let fold = folded(&place);
+    assert_eq!(
+        fold.waiting(),
+        [(
+            "narrative".to_owned(),
+            story.clone(),
+            "1 narrative · 2 claims it includes are proposed".to_owned(),
+            None
+        )]
+    );
+    let mut versions: Vec<(u64, String)> = fold
+        .rows("waiting_batch_versions")
+        .iter()
+        .map(|row| {
+            (
+                row[4].as_u64().unwrap(),
+                format!("{}@{}", row[2].as_str().unwrap(), row[3].as_str().unwrap()),
+            )
+        })
+        .collect();
+    versions.sort();
+    assert_eq!(
+        versions,
+        [
+            (0, story.clone()),
+            (1, amounts.clone()),
+            (2, refunds.clone())
+        ]
+    );
+
+    // The narrative withdrawn: each claim is a ruling.
+    place.json(&[
+        "withdraw",
+        &story,
+        "--reason",
+        "Said elsewhere.",
+        "--provenance",
+        "run-1",
+    ]);
+    let fold = folded(&place);
+    let ruling = |target: &str| {
+        (
+            "ruling".to_owned(),
+            target.to_owned(),
+            "1 invariant".to_owned(),
+            None,
+        )
+    };
+    assert_eq!(fold.waiting(), [ruling(&refunds), ruling(&amounts)]);
+    assert!(fold.naming(&story).is_empty());
+
+    // A cause, and the last version of its revision decided.
+    let place = Place::new();
+    let ada = place.made();
+    let cause = invariant(&place, "names-are-short", "A name is short.", &[]);
+    place.json(&["accept", &cause, "--key", &ada]);
+    let first = invariant(
+        &place,
+        "carts-expire",
+        "A cart expires.",
+        &["--cause", &cause],
+    );
+    let second = invariant(
+        &place,
+        "carts-hold-ten",
+        "A cart holds ten.",
+        &["--cause", &cause],
+    );
+    place.json(&["accept", &first, "--key", &ada]);
+    let fold = folded(&place);
+    assert_eq!(
+        fold.waiting(),
+        [(
+            "revision".to_owned(),
+            cause.clone(),
+            "1 new version names its cause · 1 already accepted".to_owned(),
+            None
+        )]
+    );
+    place.json(&["accept", &second, "--key", &ada]);
+    let fold = folded(&place);
+    assert!(fold.naming(&cause).is_empty());
+    // Nothing waits.
+    for table in WAITING {
+        assert!(fold.rows(table).is_empty(), "{table}");
+    }
+
+    // A proposal and a person's accept of it.
+    let place = Place::new();
+    let ada = place.made();
+    let one = invariant(&place, "carts-expire", "A cart expires.", &[]);
+    place.json(&["accept", &one, "--key", &ada]);
+    let fold = folded(&place);
+    assert!(fold.rows("waiting_batches").is_empty());
+    assert_eq!(fold.rows("closed_batches").len(), 1);
+
+    // A claim of several repositories.
+    let both = invariant(
+        &place,
+        "amounts-in-cents",
+        "An amount is in cents.",
+        &["--repository", "shop", "--repository", "billing"],
+    );
+    let (waiting, _) = support::batches_by_sql(&folded(&place).tables);
+    assert_eq!(waiting.len(), 1);
+    let name = both.split_once('@').unwrap().0;
+    assert_eq!(waiting[0]["claim"], name);
+    let judged = boom::batch::waiting(&place.sqlite(), None).unwrap().batches;
+    assert_eq!(
+        waiting[0]["repositories"],
+        serde_json::json!(judged[0].repositories)
+    );
+    assert_eq!(judged[0].repositories.len(), 2);
+}
+
+#[test]
+fn the_rows_judge_a_batch_for_no_person() {
+    // The person's own proposal.
+    let place = Place::new();
+    let ada = place.made();
+    let own = invariant(&place, "carts-expire", "A cart expires.", &["--key", &ada]);
+    let fold = folded(&place);
+    assert_eq!(
+        fold.waiting(),
+        [(
+            "ruling".to_owned(),
+            own.clone(),
+            "1 invariant".to_owned(),
+            None
+        )]
+    );
+    let judged = boom::batch::waiting(&fold.tables, Some("ada")).unwrap();
+    let why = judged.batches[0].refusal.clone().unwrap();
+    assert!(why.contains("no one accepts their own proposal"), "{why}");
+
+    // A batch that no one may accept.
+    let amounts = invariant(&place, "amounts-in-cents", "An amount is in cents.", &[]);
+    let story = narrating(&place, "the-shop", &[&amounts]);
+    place.json(&["reject", &amounts, "--reason", "Too narrow.", "--key", &ada]);
+    let fold = folded(&place);
+    let (_, _, _, refused) = fold
+        .waiting()
+        .into_iter()
+        .find(|(_, head, _, _)| *head == story)
+        .unwrap();
+    let refused = refused.unwrap();
+    assert!(
+        refused.contains(&format!("{amounts} is rejected")),
+        "{refused}"
+    );
+
+    // A version whose superseded claim moved on.
+    let old = place.proposed("refunds-name-an-order", "A refund names its order.");
+    place.accepted("refunds-name-an-order", &old, &ada);
+    let superseding = version(&place.json(&[
+        "supersede",
+        "refunds-name-an-order",
+        "refunds-name-a-sale",
+        "A refund names its sale.",
+        "--reason",
+        "An order can hold two sales.",
+        "--provenance",
+        "run-1",
+    ]));
+    let superseding = format!("refunds-name-a-sale@{superseding}");
+    let refused = |fold: &Fold| {
+        fold.waiting()
+            .into_iter()
+            .find(|(_, head, _, _)| *head == superseding)
+            .unwrap()
+            .3
+    };
+    assert_eq!(refused(&folded(&place)), None);
+    let newer = place.amended(
+        "refunds-name-an-order",
+        "Each refund names its order.",
+        &old,
+    );
+    place.accepted("refunds-name-an-order", &newer, &ada);
+    let fold = folded(&place);
+    let why = refused(&fold).unwrap();
+    assert!(
+        why.contains(&format!(
+            "{superseding} supersedes refunds-name-an-order@{old}, which is no longer accepted"
+        )),
+        "{why}"
+    );
+    let row = fold
+        .rows("waiting_batch_versions")
+        .into_iter()
+        .find(|row| row[2] == "refunds-name-a-sale")
+        .unwrap();
+    assert_eq!(row[8], why.as_str(), "the version's own row");
+}
+
+#[test]
+fn the_rows_give_a_batchs_open_notes() {
+    let place = Place::new();
+    place.made();
+    let first = place.proposed("carts-expire", "A cart expires.");
+    // The notes of the rows are those of the judge's batch, `count` of
+    // them.
+    let held = |count: usize| {
+        let fold = folded(&place);
+        let (waiting, _) = support::batches_by_sql(&fold.tables);
+        let judged = boom::batch::waiting(&fold.tables, None).unwrap().batches;
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(waiting[0]["notes"], judged[0].json()["notes"]);
+        assert_eq!(fold.rows("waiting_batch_notes").len(), count);
+        waiting[0]["notes"].clone()
+    };
+    held(0);
+    let note = place.noted(&format!("carts-expire@{first}"), 0, "Say from when.");
+    let note = note["note"].as_str().unwrap().to_owned();
+    assert_eq!(held(1)[0]["status"], "open");
+    // The version that answers it holds it too: its reject would leave the
+    // note open.
+    let second = version(&place.json(&[
+        "propose",
+        "invariant",
+        "carts-expire",
+        "A cart expires a day after its last change.",
+        "--amends",
+        &first,
+        "--answers",
+        &format!("{note}=From its last change."),
+        "--provenance",
+        "run-1",
+    ]));
+    let answered = held(1);
+    assert_eq!(answered[0]["status"], "answered");
+    assert_eq!(answered[0]["answer"]["version"], second.as_str());
+    // Withdrawn, the answer counts no longer, and nothing waits.
+    place.json(&[
+        "withdraw",
+        &format!("carts-expire@{second}"),
+        "--reason",
+        "Said twice.",
+        "--provenance",
+        "run-1",
+    ]);
+    let fold = folded(&place);
+    assert!(boom::batch::waiting(&fold.tables, None)
+        .unwrap()
+        .batches
+        .is_empty());
+    for table in WAITING {
+        assert!(fold.rows(table).is_empty(), "{table}");
+    }
+    // A next version waits with the note that the withdrawal left open,
+    // which it answers.
+    place.json(&[
+        "propose",
+        "invariant",
+        "carts-expire",
+        "A cart expires in a day.",
+        "--answers",
+        &format!("{note}=In a day."),
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(held(1)[0]["answer"]["words"], "In a day.");
+}
+
+#[test]
+fn the_rows_are_the_judges_batches_after_each_event() {
+    let place = Place::new();
+    let ada = place.made();
+    let withdraw = |target: &str| {
+        place.json(&[
+            "withdraw",
+            target,
+            "--reason",
+            "Said elsewhere.",
+            "--provenance",
+            "run-1",
+        ]);
+    };
+    // A narrative whose claims also wait in a revision of a cause that
+    // waits, and in a second narrative.
+    let cause = invariant(&place, "names-are-short", "A name is short.", &[]);
+    let refunds = invariant(
+        &place,
+        "refunds-name-an-order",
+        "A refund names its order.",
+        &["--cause", &cause],
+    );
+    let amounts = invariant(
+        &place,
+        "amounts-in-cents",
+        "An amount is in cents.",
+        &["--repository", "shop", "--repository", "billing"],
+    );
+    let story = narrating(&place, "the-shop", &[&refunds, &amounts, &cause]);
+    let other = narrating(&place, "the-till", &[&amounts]);
+    let note = place.noted(&amounts, 0, "Say of which currency.");
+    // A newer draft of a waiting claim, which answers the note.
+    let (name, base) = amounts.split_once('@').unwrap();
+    let newer = invariant(
+        &place,
+        name,
+        "An amount is in cents of its currency.",
+        &[
+            "--amends",
+            base,
+            "--repository",
+            "shop",
+            "--repository",
+            "billing",
+            "--answers",
+            &format!("{}=Its own.", note["note"].as_str().unwrap()),
+        ],
+    );
+    // The narratives end, one withdrawn and one accepted by its newer
+    // draft.
+    withdraw(&other);
+    let story = narrating_again(&place, &story, &[&refunds, &newer]);
+    place.json(&["accept", &story, "--key", &ada]);
+    // Two versions of a revision, one accepted, one rejected.
+    let carts = invariant(
+        &place,
+        "carts-expire",
+        "A cart expires.",
+        &["--cause", &cause],
+    );
+    let tens = invariant(
+        &place,
+        "carts-hold-ten",
+        "A cart holds ten.",
+        &["--cause", &cause],
+    );
+    place.json(&["accept", &cause, "--key", &ada]);
+    place.json(&["accept", &carts, "--key", &ada]);
+    place.json(&["reject", &tens, "--reason", "Too few.", "--key", &ada]);
+    // The revision waits again, and is decided.
+    let again = invariant(
+        &place,
+        "carts-hold-many",
+        "A cart holds many.",
+        &["--cause", &cause],
+    );
+    // Two versions that supersede one claim, in one narrative, which no
+    // accept takes together, and the claim taken out of force.
+    let mut superseding = Vec::new();
+    for new in ["refunds-name-a-sale", "refunds-name-a-till"] {
+        let answer = place.json(&[
+            "supersede",
+            "refunds-name-an-order",
+            new,
+            &format!("A refund of the kind {new}."),
+            "--reason",
+            "An order can hold two sales.",
+            "--provenance",
+            "run-1",
+        ]);
+        superseding.push(format!("{new}@{}", version(&answer)));
+    }
+    let both = narrating(&place, "the-refunds", &[&superseding[0], &superseding[1]]);
+    let fold = folded(&place);
+    let refused = fold
+        .waiting()
+        .into_iter()
+        .find(|(_, head, _, _)| *head == both)
+        .unwrap()
+        .3
+        .unwrap();
+    assert!(refused.contains("each supersede"), "{refused}");
+    // A draft of the superseded claim waits too.
+    let (name, base) = refunds.split_once('@').unwrap();
+    let draft = invariant(
+        &place,
+        name,
+        "Each refund names its order.",
+        &["--amends", base],
+    );
+    let third = narrating(&place, "the-returns", &[&superseding[0], &draft]);
+    place.json(&["accept", &superseding[0], "--key", &ada]);
+    // A send back with a note, a drop, and a withdrawal.
+    place.noted(&superseding[1], 0, "Say which till.");
+    place.json(&["reject", &superseding[1], "--send-back", "--key", &ada]);
+    place.json(&["reject", &third, "--drop", "--key", &ada]);
+    withdraw(&again);
+    withdraw(&draft);
+
+    let events = log(&place);
+    let fold = Fold::new();
+    for event in &events {
+        fold.fold(std::slice::from_ref(event));
+        assert_eq!(fold.judgment(event.number), (true, None));
+        support::held_to_the_judges_batches(
+            &fold.tables,
+            &format!("entry {}, {}", event.number, event.name),
+        );
+    }
+    let (_, closed) = support::batches_by_sql(&fold.tables);
+    // The accept of the narrative also closes the revision of its claims'
+    // cause, and each other act one batch.
+    assert_eq!(closed.len(), 8, "{closed:#?}");
+}
+
+/// A new version of the narrative `story`, `<name>@<version>`, that
+/// includes each of `includes`, giving its `<name>@<version>`.
+fn narrating_again(place: &Place, story: &str, includes: &[&str]) -> String {
+    let (name, base) = story.split_once('@').unwrap();
+    let mut extra = vec!["--amends", base];
+    for include in includes {
+        extra.extend(["--includes", include]);
+    }
+    let answer = place.narrative(
+        name,
+        "The shop, from end to end",
+        support::NARRATIVE,
+        &extra,
+    );
+    format!("{name}@{}", version(&answer))
+}

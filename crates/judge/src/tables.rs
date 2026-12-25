@@ -388,6 +388,7 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
             signer: signer.as_deref(),
         };
         batch_rows::write_closed(db, writes, &mut state, counted)?;
+        batch_rows::write_waiting(db, writes, &before, &mut state, &entry)?;
     }
     write_judgment(writes, seq, &judgment);
     write_act(
@@ -435,11 +436,6 @@ impl Was {
     /// Whether `claim` has another accepted version than it had.
     pub(crate) fn stands_otherwise(&self, claim: &Claim) -> bool {
         self.standing != claim.standing
-    }
-
-    /// Whether `version` was not there.
-    pub(crate) fn lacks(&self, version: &Version) -> bool {
-        !self.versions.contains_key(&version.proposal.version)
     }
 
     /// The status that `version` had, where it was there.
@@ -1168,9 +1164,7 @@ pub fn load_intents(
                 },
                 proposer: from_json(&proposer)?,
                 proposed_in: row.get(6)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
+                status: status_of(&status)?,
                 answer: answer
                     .map(|answer| from_json(&serde_json::Value::String(answer).to_string()))
                     .transpose()?,
@@ -1509,13 +1503,7 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     // for each claim named, which each later write runs through, and a
     // log of many claims then takes a time that grows as its square.
     for name in &scope.names {
-        load_notes(
-            db,
-            &mut state,
-            "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
-             notes.claim AND versions.version = notes.version)",
-            &binds![name],
-        )?;
+        load_notes_on(db, &mut state, name)?;
     }
     for note in &scope.notes {
         load_notes(db, &mut state, "WHERE name = ?", &binds![note])?;
@@ -1530,13 +1518,7 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
                 &binds![&claim],
                 Reading::Whole,
             )?;
-            load_notes(
-                db,
-                &mut state,
-                "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
-                 notes.claim AND versions.version = notes.version)",
-                &binds![&claim],
-            )?;
+            load_notes_on(db, &mut state, &claim)?;
         }
     }
     if scope.outlines {
@@ -1596,6 +1578,30 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     }
     state.next = head_entry(db)?.0 + 1;
     Ok(state)
+}
+
+/// Reads into `state` the notes on the claims named `name`, with the
+/// versions that they are on (see [`load_state_for`]).
+pub(crate) fn load_notes_on(db: &dyn Db, state: &mut State, name: &str) -> Result<(), Failure> {
+    load_notes(
+        db,
+        state,
+        "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
+         notes.claim AND versions.version = notes.version)",
+        &binds![name],
+    )
+}
+
+/// Reads whole into `state` each claim named `name`, in place of one that
+/// it holds short. The tables hold the claim as it was before the entry
+/// being folded, so it is for a claim that the entry does not change.
+pub(crate) fn load_whole(db: &dyn Db, state: &mut State, name: &str) -> Result<(), Failure> {
+    let held = state.named(name);
+    if !held.is_empty() && held.iter().all(|claim| claim.whole) {
+        return Ok(());
+    }
+    state.claims.retain(|(named, _), _| named != name);
+    load_claims(db, state, "WHERE name = ?", &binds![name], Reading::Whole)
 }
 
 /// Gives `state` what `read`, the read of `person`'s act, is held to:
@@ -1848,8 +1854,7 @@ pub fn load_claims(
         if state.claims.contains_key(&key) {
             continue;
         }
-        let kind: Kind = serde_json::from_value(serde_json::Value::String(kind))
-            .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?;
+        let kind = kind_of(kind)?;
         let versions = if accepted_only {
             read_versions(
                 db,
@@ -1916,9 +1921,7 @@ fn read_versions(
                 contexts: from_json(&contexts)?,
                 proposer: from_json(&proposer)?,
                 proposed_in: row.get(1)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
+                status: status_of(&status)?,
                 decided_by: row.get(3)?,
                 decided_in: row.get(4)?,
                 reason: row.get(5)?,
@@ -1983,9 +1986,7 @@ fn read_short_versions(
                     provenance: String::new(),
                 },
                 proposed_in: row.get(5)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
+                status: status_of(&status)?,
                 decided_by: row.get(7)?,
                 decided_in: row.get(8)?,
                 reason: row.get(9)?,
@@ -1993,6 +1994,18 @@ fn read_short_versions(
             })
         })
         .collect()
+}
+
+/// The kind that a column names `name`.
+pub(crate) fn kind_of(name: String) -> Result<Kind, Failure> {
+    serde_json::from_value(serde_json::Value::String(name))
+        .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))
+}
+
+/// The status that a column names `name`.
+pub(crate) fn status_of(name: &str) -> Result<Status, Failure> {
+    Status::from_name(name)
+        .ok_or_else(|| Failure::not_run(format!("a view could not be read: no status {name}")))
 }
 
 /// The value that `text`, the JSON that a column holds, gives as `T`.
