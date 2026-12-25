@@ -90,6 +90,16 @@ tokio = { version = "=1.53.2", features = [
 ] }
 tokio-util = { version = "=0.7.20", features = ["rt"] }
 
+# Line tables for boom's own crates, so a backtrace names each frame's file
+# and line, and no debug data for the others, which makes a clean test
+# build faster and its target folder smaller, as flume's does. For a
+# debugger's variables, build with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # The WebAssembly judge's build, which crates/judge/build-wasm.sh builds
 # with (booms-webassembly-judge-is-built-for-size): the release profile,
 # optimised for size, with link-time optimisation in one codegen unit and
