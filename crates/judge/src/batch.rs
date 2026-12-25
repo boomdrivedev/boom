@@ -1,6 +1,6 @@
-//! The batches that wait on a person, computed from the tables and kept
-//! nowhere: a narrative with each proposed version that it includes, a
-//! revision with its cause, and each other proposed version alone, a
+//! The batches that wait on a person, computed from the tables: a
+//! narrative with each proposed version that it includes, a revision with
+//! its cause, and each other proposed version alone, a
 //! ruling. Each batch is one command that a person's key signs one time
 //! (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`;
 //! `views-computed-from-the-ledger`). The judge's own check of an accept
@@ -9,10 +9,14 @@
 //! command that accepts a batch names the machine's key, so boom writes
 //! it (`booms-judge-crate-computes-the-batches-that-wait-on-a-person`).
 //! The batches that each accept or reject closed are grouped the same
-//! way from the versions that the act decided, and kept nowhere either
+//! way from the versions that the act decided
 //! (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
 //! Each batch that waits gives the notes that a send back of it names
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! boom's commands and `boom page` compute the batches here at each read.
+//! For a reader that runs no judge, the materializer writes the same
+//! batches as rows, judged for no person (`batch_rows`), which no command
+//! of boom reads.
 
 use std::collections::{BTreeMap, BTreeSet};
 

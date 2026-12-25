@@ -139,3 +139,31 @@ fn the_tables_lost_from_a_log_unchanged() {
     assert_eq!(verified["format"], "boom-verify/2");
     assert_eq!(place.status("money-has-currency", &version), "accepted");
 }
+
+/// The batches' rows are for a reader that runs no judge: a row that
+/// another program changed changes no answer of boom, and boom verify
+/// builds it again.
+#[test]
+fn no_command_reads_the_batches_rows() {
+    let place = Place::new();
+    place.made();
+    let statement = "Every amount names its currency.";
+    place.proposed("money-has-currency", statement);
+    let title = || -> String {
+        place
+            .sqlite()
+            .query_row("SELECT title FROM waiting_batches", [], |row| row.get(0))
+            .unwrap()
+    };
+    let before = place.json(&["accept", "--waiting"]);
+    assert_eq!(before["batches"][0]["title"], statement);
+    place
+        .sqlite()
+        .execute("UPDATE waiting_batches SET title = 'Forged.'", [])
+        .unwrap();
+    assert_eq!(title(), "Forged.");
+    assert_eq!(place.json(&["accept", "--waiting"]), before);
+    let answer = place.json(&["verify"]);
+    assert_eq!(answer["rebuilt"], json!(["waiting_batches"]));
+    assert_eq!(title(), statement);
+}

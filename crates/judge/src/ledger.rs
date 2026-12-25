@@ -8,7 +8,10 @@
 //! entry by the rules of its rule set, and gives the statements that
 //! change the tables, so an entry that fails boom's checks counts for
 //! nothing, its judgment kept with why. It adds each event's leaf to the
-//! tree, whatever its entry holds, so the tree proves the whole log.
+//! tree, whatever its entry holds, so the tree proves the whole log. It
+//! writes the batches that wait on a person and the batches that an act
+//! closed as rows too, for a reader that runs no judge: boom's commands
+//! compute them, and read none of those rows.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its
