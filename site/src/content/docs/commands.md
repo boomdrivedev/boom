@@ -22,7 +22,8 @@ A store's tables are stale from the first event in its log that this
 `boom` does not read. They stop before that event, and the log and its
 sync go on. A read then answers from the entries before it, with its usual
 exit code. It names the event on standard error, and its JSON gives
-`stopped` beside `head`. A write exits 3 before it asks for a key. `boom
+`stopped` beside `head`. A tool of `boom mcp` gives the same words after
+its JSON. A write exits 3 before it asks for a key. `boom
 wait` exits 3 where the round did not end before that event. `boom verify`
 checks the entries before the event and exits 3. A newer `boom` that reads
 the event fills the tables from the whole log and goes on.

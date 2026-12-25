@@ -58,7 +58,9 @@ claims that hold.
   before that event and stay as the entries before it made them, while
   the log and the sync go on. Each read answers from them and says so on
   standard error, naming the entry and its event, with `stopped` beside
-  `head` in its JSON. Each write is refused, exit 3, before a key is
+  `head` in its JSON. Each result of `boom mcp` gives those words after
+  its command's JSON, and `boom page` gives them on each page, one that
+  it lacks among them. Each write is refused, exit 3, before a key is
   asked. `boom wait` exits 3 where the round has not ended before that
   event, and `boom verify` checks the entries before it and exits 3. A
   newer boom, which reads the event, fills the tables whole and goes on.

@@ -781,12 +781,22 @@ thread_local! {
     /// [`saying`] keeps it for the command's answer: none where the thread
     /// keeps nothing, and its words are written at once.
     static SAID: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    /// The event that stopped the tables that a command of this thread
+    /// answers from, since [`saying`].
+    static STALE: std::cell::RefCell<Option<Stopped>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Keeps what the commands of this thread say on their standard error,
 /// for [`said`] to give, as `boom`'s command line does for each command.
 pub fn saying() {
     SAID.with(|said| *said.borrow_mut() = Some(String::new()));
+    STALE.with(|stale| stale.borrow_mut().take());
+}
+
+/// The event that stopped the tables that the commands of this thread
+/// answered from since [`saying`], where one did, and keeps it no more.
+pub(crate) fn stale() -> Option<Stopped> {
+    STALE.with(|stale| stale.borrow_mut().take())
 }
 
 /// What the commands of this thread said on their standard error since
@@ -1129,7 +1139,10 @@ impl Store {
             touch: Touch::default(),
         };
         match store.stopped()? {
-            Some(stopped) => say_once(&format!("boom: {}", stopped.words())),
+            Some(stopped) => {
+                say_once(&format!("boom: {}", stopped.words()));
+                STALE.with(|stale| *stale.borrow_mut() = Some(stopped));
+            }
             None if store.last()? == 0 => return Err(location.none()),
             None => {}
         }

@@ -513,6 +513,113 @@ fn a_page_of_a_stopped_store() {
     }
 }
 
+/// A page that a stopped store does not have is a 404 that says first that
+/// the tables are stale, since the log may hold what they lack.
+#[test]
+fn a_page_that_a_stopped_store_lacks() {
+    let place = Place::new();
+    place.made_by("ada");
+    let paths = [
+        "claims/after-the-stop",
+        "claims/after-the-stop@0123456789ab",
+        "n/after-the-stop",
+        "v/after-the-stop",
+    ];
+    {
+        let page = served(&place, &["--person", "ada"]);
+        for path in paths {
+            let lacks = page.at(path);
+            assert_eq!(lacks.status, 404, "{path}: {}", lacks.body);
+            assert!(!lacks.body.contains("stale"), "{path}: {}", lacks.body);
+        }
+    }
+    place.stopped_by(ANSWERED);
+    let page = served(&place, &["--person", "ada"]);
+    for path in paths {
+        let lacks = page.at(path);
+        assert_eq!(lacks.status, 404, "{path}: {}", lacks.body);
+        assert!(
+            lacks.body.contains(&format!(
+                "<body><p class=\"stale\" role=\"status\">This page is stale: {}.</p>",
+                stale(2, ANSWERED)
+            )),
+            "{path}: {}",
+            lacks.body
+        );
+    }
+}
+
+/// Each tool of `boom mcp` that reads a stopped store gives its command's
+/// JSON and then the stop's words, as does one that refuses for what the
+/// tables lack: an agent gets no standard error.
+#[test]
+fn a_tool_that_reads_a_stopped_store() {
+    let place = Place::new();
+    let ada = place.made();
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &money, &ada);
+    place.json(&[
+        "intent",
+        "propose",
+        "checkout",
+        "A buyer pays in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    let entry = place.log()[1]["act_hash"].as_str().unwrap().to_owned();
+    let next = place.log().len() as u64 + 1;
+    let calls = [
+        (
+            "rules",
+            json!({"repository": "shop"}),
+            &["rules", "--repository", "shop"][..],
+        ),
+        ("show", json!({"target": MONEY}), &["show", MONEY]),
+        ("intents", json!({}), &["intents"]),
+        (
+            "intent_show",
+            json!({"name": "checkout"}),
+            &["intent", "show", "checkout"],
+        ),
+        ("lineage", json!({"target": entry}), &["lineage", &entry]),
+        (
+            "query",
+            json!({"repository": "shop"}),
+            &["query", "--repository", "shop"],
+        ),
+        ("log", json!({}), &["log"]),
+        (
+            "search",
+            json!({"words": ["currency"], "all": true}),
+            &["search", "currency", "--all"],
+        ),
+    ];
+    for (tool, arguments, _) in &calls {
+        let result = place.call(tool, arguments.clone());
+        assert_eq!(result["isError"], false, "{tool}: {result}");
+        support::text(&result);
+    }
+    place.stopped_by(ANSWERED);
+    let words = json!({"type": "text", "text": format!("boom: {}", stale(next, ANSWERED))});
+    for (tool, arguments, args) in &calls {
+        let result = place.call(tool, arguments.clone());
+        assert_eq!(result["isError"], false, "{tool}: {result}");
+        let content = result["content"].as_array().unwrap();
+        assert_eq!(content.len(), 2, "{tool}: {result}");
+        let given: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(given, place.json(args), "{tool}");
+        assert_eq!(content[1], words, "{tool}");
+    }
+    let lacks = place.call("show", json!({"target": "after-the-stop"}));
+    assert_eq!(lacks["isError"], true, "{lacks}");
+    let why = lacks["content"][0]["text"].as_str().unwrap();
+    assert!(
+        why.contains("no claim has the name after-the-stop"),
+        "{why}"
+    );
+    assert_eq!(lacks["content"][1], words, "{lacks}");
+}
+
 /// `body` sent from the page's own form at `path` under its token.
 fn sent(page: &Served, path: &str, body: &str) -> Response {
     let host = page.host();

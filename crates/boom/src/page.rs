@@ -586,12 +586,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
     } else {
         String::new()
     };
-    let stale = page.stopped.map_or_else(String::new, |stopped| {
-        format!(
-            "<p class=\"stale\" role=\"status\">This page is stale: {}.</p>\n",
-            escape(&stopped.words())
-        )
-    });
+    let stale = page.stopped.map_or_else(String::new, stale_line);
     let (control, side) = match &page.side {
         Some(side) => (
             "<input type=\"checkbox\" id=\"contents\" class=\"fold\">\
@@ -1661,6 +1656,14 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The line at the top of a page of a store whose tables `stopped` stopped.
+fn stale_line(stopped: &Stopped) -> String {
+    format!(
+        "<p class=\"stale\" role=\"status\">This page is stale: {}.</p>\n",
+        escape(&stopped.words())
+    )
+}
+
 /// A response: its status, its type, its bytes, and a place to go to.
 pub struct Reply {
     /// The status, such as 200, 303 or 404.
@@ -1704,13 +1707,30 @@ impl Reply {
     }
 
     fn words(status: u16, words: &str) -> Reply {
+        Reply::said(status, &format!("<p>{}</p>", escape(words)))
+    }
+
+    /// A short page of `status`, whose body is the HTML `body`.
+    fn said(status: u16, body: &str) -> Reply {
         Reply {
             status,
             ..Reply::page(format!(
-                "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Boom</title></head><body><p>{}</p></body></html>\n",
-                escape(words)
+                "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Boom</title></head><body>{body}</body></html>\n"
             ))
         }
+    }
+
+    /// 404 with `why`, for what the tables lack. Where the event `stopped`
+    /// stopped the tables, it says first that they are stale: the store's
+    /// log may hold what they lack.
+    fn lacking(why: &str, stopped: Option<&Stopped>) -> Reply {
+        let Some(stopped) = stopped else {
+            return Reply::words(404, why);
+        };
+        Reply::said(
+            404,
+            &format!("{}<p>{}</p>", stale_line(stopped), escape(why)),
+        )
     }
 
     /// A file that boom holds in its binary.
@@ -1952,16 +1972,18 @@ impl Server {
             ("GET" | "HEAD", None) if claims::Of::from_path(rest).is_some() => {
                 let of = claims::Of::from_path(rest).expect("a view of the claims");
                 let fields = form(query_of(url));
+                let mut stopped = None;
                 let answered = Store::open(&self.path).and_then(|mut store| {
                     store.read(|conn| {
                         let context = self.viewing(conn, back)?;
+                        stopped.clone_from(&context.stopped);
                         claims::view_page(conn, of, &fields, &context)
                     })
                 });
                 match answered {
                     Ok(Ok(html)) => Reply::page(html),
                     Ok(Err(words)) => Reply::words(400, &words),
-                    Err(Failure::Refused(why)) => Reply::words(404, &why),
+                    Err(Failure::Refused(why)) => Reply::lacking(&why, stopped.as_ref()),
                     Err(Failure::NotRun(why)) => Reply::words(500, &why),
                 }
             }
@@ -2101,15 +2123,17 @@ impl Server {
         back: &str,
         page: impl FnOnce(&dyn Db, &Context) -> Result<String, Failure>,
     ) -> Reply {
+        let mut stopped = None;
         let answered = Store::open(&self.path).and_then(|mut store| {
             store.read(|conn| {
                 let context = self.viewing(conn, back)?;
+                stopped.clone_from(&context.stopped);
                 page(conn, &context)
             })
         });
         match answered {
             Ok(html) => Reply::page(html),
-            Err(Failure::Refused(why)) => Reply::words(404, &why),
+            Err(Failure::Refused(why)) => Reply::lacking(&why, stopped.as_ref()),
             Err(Failure::NotRun(why)) => Reply::words(500, &why),
         }
     }

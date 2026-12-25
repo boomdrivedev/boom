@@ -15,7 +15,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::claim::{History, Kind, Origin, Proposal};
-use crate::db::Db;
+use crate::db::{Db, Stopped};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
@@ -1089,12 +1089,27 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
 {
+    run_told(args, keys, env, input).0
+}
+
+/// Runs boom as [`run_with_input`] does, and gives beside its outcome the
+/// event that stopped the tables that it answered from, where one did.
+pub(crate) fn run_told<I, A>(
+    args: I,
+    keys: &dyn Keys,
+    env: &Env,
+    input: &mut dyn std::io::Read,
+) -> (Outcome, Option<Stopped>)
+where
+    I: IntoIterator<Item = A>,
+    A: Into<OsString>,
+{
     // What the store says on the command's standard error, as where it
     // starts no boom host, comes before the answer's own words.
     store::saying();
     let mut outcome = run_given(args, keys, env, input);
     outcome.stderr.insert_str(0, &store::said());
-    outcome
+    (outcome, store::stale())
 }
 
 /// Runs boom as [`run_with_input`] does, with no words of the store's
