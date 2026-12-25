@@ -17,7 +17,7 @@ a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it).
 #### Scenario: The manifests
 
 - **WHEN** cargo checks the crates on the tree
-- **THEN** both crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom` and `boom-judge` `0.0.0`, as cargo writes it
+- **THEN** the three crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom`, `boom-program` and `boom-judge` `0.0.0`, as cargo writes it
 
 ### Requirement: The binary names its tree and its build
 
@@ -298,18 +298,28 @@ The gate of `main` and of each bolt in `.config/sluice.toml` SHALL require `prog
 
 ### Requirement: timber takes the program's archives on the pool's verdicts
 
-timber's policy SHALL accept a version on the verdict of `forge` for each archive, so a publish builds none (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`). The inputs of the three tasks SHALL be the paths of the component `boom` that cargo reads.
+timber's policy SHALL accept a version on the verdict of `forge` for each archive, so a publish builds none (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`). The inputs of the three tasks SHALL be the paths of the component `boom`, those that cargo does not read among them. So each landing that makes a version builds its own archives, and a version carries no archive of an earlier merge (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
 
 #### Scenario: The policy as it lands
 
 - **WHEN** `nix:test` reads `.config/timber.toml` and `crates/boom-program/moon.yml`
-- **THEN** `[acceptance]` requires each verdict of `forge`, the tasks' inputs are `crates/**`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` and `.prototools`, each a path of the component, and the case reports nothing
+- **THEN** `[acceptance]` requires each verdict of `forge`, the tasks' inputs are the paths of the component, and the case reports nothing
+
+#### Scenario: A path of the component that the archives' inputs lack
+
+- **WHEN** the case reads the inputs of the tasks without `flake.lock`, and with `README.md`
+- **THEN** it reports a line for each, naming that file and the component's paths
 
 ### Requirement: An archive holds the program alone, linked for any machine of its system
 
-`crates/boom-program/dist.sh <system>` SHALL build the program with cargo-zigbuild, at the releases that `.prototools` lists, and pack `boom` alone as `boom-<system>.tar.gz` (`the-linux-archives-build-with-zig-from-the-trees-pins`). For Linux it SHALL be static, and for macOS it SHALL link no library outside `/usr/lib` and `/System`. Where it is linked otherwise or names no tree, on a host of another system, or with a tool of another release, `dist.sh` SHALL pack nothing and fail.
+`crates/boom-program/dist.sh <system>` SHALL build the program with cargo-zigbuild, at the releases that `.prototools` lists, and pack `boom` alone as `boom-<system>.tar.gz` (`the-linux-archives-build-with-zig-from-the-trees-pins`). For Linux it SHALL be static, and for macOS it SHALL link no library outside `/usr/lib` and `/System`. `rust-toolchain.toml` SHALL list the target of each Linux archive, since no tool of the build adds one. Where it is linked otherwise or names no tree, on a host of another system, or with a tool of another release, `dist.sh` SHALL pack nothing and fail.
 
 #### Scenario: Each kind of answer
 
 - **WHEN** `program:dist-cases` runs a copy of `dist.sh` over each case of `crates/boom-program/dist-cases/`, with stand-ins for the tools that it calls
 - **THEN** each answer is the case's `said.txt`, byte for byte: the three archives, and each refusal with nothing packed
+
+#### Scenario: The targets of the Linux archives
+
+- **WHEN** `nix:test` reads `rust-toolchain.toml`
+- **THEN** its `targets` hold `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, and the case reports nothing

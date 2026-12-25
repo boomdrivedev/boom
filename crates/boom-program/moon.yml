@@ -39,11 +39,13 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   # No layer: every branch's gate requires each by name and sends it to the pool
   # on its own system, and dist.sh refuses any other host. The inputs are the
-  # paths of boom's component in .config/timber.toml that cargo reads, which
-  # nix:test holds.
+  # paths of boom's component in .config/timber.toml, which nix:test holds. Cargo
+  # doesn't read the flake's and the plugins', but a landing of one makes a
+  # version, which carries the archives that its own merge built
+  # (a-bolts-merge-builds-the-same-files-as-a-merge-into-main).
   dist-x86_64-linux:
     command: 'sh crates/boom-program/dist.sh x86_64-linux'
-    inputs: &dist ['/crates/**/*', '!/crates/boom-program/dist/**/*', '/Cargo.toml', '/Cargo.lock', '/rust-toolchain.toml', '/.prototools']
+    inputs: &dist ['/.claude-plugin/**/*', '/.prototools', '/Cargo.lock', '/Cargo.toml', '/crates/**/*', '!/crates/boom-program/dist/**/*', '/flake.lock', '/flake.nix', '/nix/**/*', '/plugins/**/*', '/rust-toolchain.toml', '/schema/**/*']
     outputs: ['dist/boom-x86_64-linux.tar.gz']
     env: {CARGO_TARGET_DIR: 'target/dist'}
     options: {runFromWorkspaceRoot: true}

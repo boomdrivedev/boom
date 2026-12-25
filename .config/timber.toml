@@ -1,6 +1,7 @@
 # The program, one archive for each system. The paths are what the flake
-# builds from, the plugins and the marketplace. The archives are built from
-# those that cargo reads, the inputs of the tasks that build them.
+# builds from, the plugins and the marketplace. They are the inputs of the
+# tasks that build the archives too, so a version carries no archive of an
+# earlier merge.
 [[component]]
 name = "boom"
 outputs = [

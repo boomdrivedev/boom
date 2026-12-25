@@ -830,10 +830,22 @@ takes at the tag, as `.config/timber.toml` declares. No file of the
 tree carries a version: `boom --version` names the tree of the files that
 boom was built from and the build that made it.
 
-Each release on GitHub holds the program for each system,
-`boom-x86_64-linux.tar.gz`, `boom-aarch64-linux.tar.gz` and
-`boom-aarch64-darwin.tar.gz`, which needs no Nix and no other library.
-Unpack the one for your computer, and put `boom` on your `PATH`.
+Each release on GitHub after `v0.49.0` holds the program for each system,
+which needs no Nix and no other library: `boom-x86_64-linux.tar.gz`,
+`boom-aarch64-linux.tar.gz` and, for a Mac with Apple silicon,
+`boom-aarch64-darwin.tar.gz`. Unpack the one for your computer into a
+folder on your `PATH`, and write its version beside it:
+
+```sh
+tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/boomdrivedev/boom/releases/latest | sed 's|.*/tag/||')
+curl -fsSL "https://github.com/boomdrivedev/boom/releases/download/$tag/boom-aarch64-darwin.tar.gz" \
+  | tar -xz -C ~/.local/bin boom
+echo "${tag#v}" > ~/.local/bin/boom.version
+```
+
+A boom reads its version from `boom.version` beside it. Without that file
+it has no version: after an update it goes on using the older `boom host`
+that runs, and flume refuses it.
 
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's

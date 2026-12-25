@@ -5,9 +5,16 @@
 # in rustup's default toolchain, at whatever version that host has
 # (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
 # to .prototools. The target wasm32-unknown-unknown builds boom's judge as
-# a WebAssembly module (booms-judge-is-one-crate-that-the-page-runs-as-webassembly).
+# a WebAssembly module (booms-judge-is-one-crate-that-the-page-runs-as-webassembly),
+# and the musl targets build the Linux archives (crates/boom-program/dist.sh):
+# neither proto nor cargo-zigbuild adds a target. The macOS archive's target is
+# the building Mac's own, which rustup installs with the toolchain.
 [toolchain]
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]
-targets = ["wasm32-unknown-unknown"]
+targets = [
+  "wasm32-unknown-unknown",
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+]
 profile = "minimal"

@@ -14,6 +14,7 @@ let
 
   timber = builtins.fromTOML (builtins.readFile ../../.config/timber.toml);
   sluice = builtins.fromTOML (builtins.readFile ../../.config/sluice.toml);
+  rust = builtins.fromTOML (builtins.readFile ../../rust-toolchain.toml);
   moon = lib.splitString "\n" (builtins.readFile ../../crates/boom-program/moon.yml);
 
   # Each system of an archive, to the system of sluice's that builds it and
@@ -33,15 +34,8 @@ let
     };
   };
 
-  # What the tasks' one list of inputs holds: the paths of the component boom
-  # that cargo reads, and no file that a build wrote.
-  read = [
-    "crates/**"
-    "Cargo.toml"
-    "Cargo.lock"
-    "rust-toolchain.toml"
-    ".prototools"
-  ];
+  # What the tasks' one list of inputs holds: the paths of the component boom,
+  # so each landing that makes a version builds its own archives.
   inputs =
     let
       line = lib.findFirst (l: lib.hasPrefix "    inputs: &dist [" l) "" moon;
@@ -97,13 +91,16 @@ let
         ++ t.expect (lib.elem "    outputs: ['dist/${file}']" tasks) "crates/boom-program/moon.yml outputs no dist/${file}";
     in
     lib.concatLists (lib.mapAttrsToList archive systems)
-    ++ t.expect (given == read) "the archives' inputs are ${json given}, not ${json read}"
     ++ lib.concatMap (
       path:
       t.expect (lib.elem path (
         boom.paths or [ ]
       )) "[[component]] boom: paths hold no ${path}, which the archives are built from"
-    ) given;
+    ) given
+    ++ lib.concatMap (
+      path:
+      t.expect (lib.elem path given) "the archives' inputs lack ${path}, which [[component]] boom's paths hold"
+    ) (boom.paths or [ ]);
 
   # A copy of sluice's policy with `changed` laid over the gate of bolts.
   bolts = changed: lib.recursiveUpdate sluice { branches."bolt/*" = changed; };
@@ -136,4 +133,24 @@ in
     moon
     (inputs ++ [ "README.md" ])
   ) "where the archives are built from README.md";
+
+  "A version with the archives of an earlier merge" = t.named [ "inputs lack" "flake.lock" ] (findings
+    sluice
+    timber
+    moon
+    (lib.remove "flake.lock" inputs)
+  ) "where the archives' inputs lack flake.lock";
+
+  "The pinned Rust builds each Linux archive" =
+    lib.concatMap
+      (
+        target:
+        t.expect (lib.elem target rust.toolchain.targets) "rust-toolchain.toml: targets lack ${target}, which dist.sh builds an archive for"
+      )
+      (
+        map (arch: "${arch}-unknown-linux-musl") [
+          "x86_64"
+          "aarch64"
+        ]
+      );
 }
