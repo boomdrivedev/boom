@@ -18,9 +18,10 @@ tasks:
     command: 'bash ../validate.sh .'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'skills/**/*', '/plugins/validate.sh', '/plugins/claude.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
+  # Builds no boom: program:test runs the plugin's commands with the built one.
   test:
     script: 'bash tests/session.sh && bash tests/write.sh && bash tests/cap.sh && bash tests/skills.sh'
-    inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'skills/**/*', 'tests/**/*', '/crates/**/*', '!/crates/boom-program/dist/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/rust-toolchain.toml', '/devenv.nix', '/devenv.lock']
+    inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'skills/**/*', 'tests/**/*', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
   # No check: it runs each test file named after `--`, as
   # `moon run claude-code:test-files -- tests/write.sh`.
