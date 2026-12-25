@@ -4,6 +4,7 @@
 
 use std::sync::PoisonError;
 
+use boom::entry::{Act, Entry, Event, Round};
 use boom::ledger::{self, Logged};
 use boom::store;
 use serde_json::Value;
@@ -335,9 +336,10 @@ fn outline_args(made: &[Made]) -> Vec<String> {
 
 /// The log that the generator seeded with `seed` makes, in a store that
 /// ada and bea hold: proposals of invariants by agents and by persons,
-/// each citing up to two versions made before; amendments; accepts and
-/// rejects, by the versions' authors and by others; withdrawals by their
-/// authors; supersessions; narratives that include versions made before,
+/// some of two repositories, each citing up to two versions made before,
+/// one of them as its cause in some; amendments; accepts and rejects, by
+/// the versions' authors and by others, some of the rejects a send back
+/// or a drop; withdrawals by their authors; supersessions; narratives that include versions made before,
 /// with notes, and new versions of them that answer the notes; and
 /// versions of the outline of the book, one of them the log's last
 /// entry. Each act runs as a command; an accept that a command refuses is
@@ -394,11 +396,20 @@ fn generated(seed: u64) -> Place {
                 let mut args = vec!["propose", "invariant", &name, &statement];
                 match &base {
                     Some(base) => args.extend(["--amends", base]),
-                    None if numbers.below(2) == 0 => args.extend(["--repository", "shop"]),
-                    None => args.push("--system"),
+                    None => match numbers.below(3) {
+                        0 => args.extend(["--repository", "shop"]),
+                        1 => args.extend(["--repository", "shop", "--repository", "billing"]),
+                        _ => args.push("--system"),
+                    },
                 }
                 let own = format!("{name}@");
-                for source in cited.iter().filter(|source| !source.starts_with(&own)) {
+                let mut others = cited.iter().filter(|cited| !cited.starts_with(&own));
+                if numbers.below(2) == 0 {
+                    if let Some(cause) = others.next() {
+                        args.extend(["--cause", cause]);
+                    }
+                }
+                for source in others {
                     args.extend(["--source", source]);
                 }
                 args.extend(&by);
@@ -428,7 +439,8 @@ fn generated(seed: u64) -> Place {
                     );
                 }
             }
-            // A reject by one of the two.
+            // A reject by one of the two: with a reason alone, a send
+            // back or a drop.
             4 => {
                 if made.is_empty() {
                     continue;
@@ -436,7 +448,13 @@ fn generated(seed: u64) -> Place {
                 let target = &made[numbers.below(made.len())];
                 let named = format!("{}@{}", target.name, target.version);
                 let key = persons[numbers.below(2)].1;
-                tried(&["reject", &named, "--reason", "the generator", "--key", key]);
+                let mut args = vec!["reject", &named, "--reason", "the generator", "--key", key];
+                match numbers.below(3) {
+                    0 => {}
+                    1 => args.push("--send-back"),
+                    _ => args.push("--drop"),
+                }
+                tried(&args);
             }
             // A withdrawal by its author.
             5 => {
@@ -604,6 +622,40 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
     ] {
         assert!(acts.contains(act), "no {act} in {acts:?}");
     }
+    let entries: Vec<Entry> = logs
+        .iter()
+        .flat_map(|held| &held.logged)
+        .map(|event| Entry::parse(&Event::signed_of(&event.args)).unwrap())
+        .collect();
+    let holds = |what: &str, is: &dyn Fn(&Act) -> bool| {
+        assert!(entries.iter().any(|entry| is(&entry.act)), "no {what}");
+    };
+    holds("claim of two repositories", &|act| {
+        matches!(act, Act::Proposed { attach, .. }
+            if boom::judge::repositories(attach.as_ref()).len() == 2)
+    });
+    holds(
+        "version that names a cause",
+        &|act| matches!(act, Act::Proposed { claim, .. } if claim.cause.is_some()),
+    );
+    holds("send back", &|act| {
+        matches!(
+            act,
+            Act::Rejected {
+                round: Some(Round::SendBack { .. }),
+                ..
+            }
+        )
+    });
+    holds("drop", &|act| {
+        matches!(
+            act,
+            Act::Rejected {
+                round: Some(Round::Drop),
+                ..
+            }
+        )
+    });
     for held in logs {
         held_to_the_judges_replay(held);
     }
