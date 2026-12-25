@@ -4,7 +4,7 @@
 
 ### Requirement: The examples hold a relationship of each form
 
-Together, Boom's examples SHALL hold an accepted relationship of two equals, an accepted one with an upstream and a downstream side, two upstream roles and a term that crosses, one that waits with a note on it, one whose context is out of date, a second relationship of one pair, which counts for nothing, and a `v8.RepositorySet`, which counts for nothing. Both builds of the judge SHALL make each example's tables and pages from its events.
+Together, Boom's examples SHALL hold an accepted relationship of two equals, an accepted one with an upstream and a downstream side, two upstream roles and a term that crosses, one that waits with a note on it, one whose context is out of date, two of the same two contexts with a term each, one that counts for nothing since its term crosses already, and a `v8.RepositorySet`, which counts for nothing. Both builds of the judge SHALL make each example's tables and pages from its events.
 
 #### Scenario: Relationships among the examples
 

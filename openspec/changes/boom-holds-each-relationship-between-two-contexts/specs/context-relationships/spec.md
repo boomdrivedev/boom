@@ -134,34 +134,73 @@ Boom SHALL refuse a person's accept of a relationship unless each of its two con
 - **WHEN** a relationship names `catalog@<a1>`, a person accepts `catalog@<a2>`, and then accepts the relationship
 - **THEN** the relationship is `accepted`
 
-### Requirement: Two contexts have one relationship
+### Requirement: A term crosses in one relationship of two contexts
 
-Boom SHALL refuse a version of a relationship while another relationship has an accepted or a proposed version that joins the same two contexts by name, in either direction and of any pattern. The refusal SHALL name that relationship and its version, and say to amend it. A version of the same relationship MAY turn its sides, change its pattern or name another context, and SHALL be held to the same rule.
+Between two contexts, a term SHALL cross in one relationship alone. Boom SHALL refuse a version of a relationship that names a term which an accepted or a proposed version of another relationship of the same two contexts names, at any version of the term. The refusal SHALL name that relationship and the term. The direction and the pattern of either SHALL NOT count. Boom SHALL hold an amendment to this too, and never against another version of its own relationship.
 
-#### Scenario: The opposite direction
+#### Scenario: Each upstream of the other
 
-- **WHEN** `checkout-conforms-to-catalog` is accepted with `catalog` upstream of `checkout`, and an agent proposes the relationship `catalog-conforms-to-checkout` with `checkout` upstream of `catalog`
-- **THEN** boom exits 2, names `checkout-conforms-to-catalog@<version>` and says to amend it, and boom appends nothing
+- **WHEN** `catalog` is upstream of `checkout` in an accepted relationship that `price` crosses, and an agent proposes one with `checkout` upstream of `catalog` and `--term order-placed=checkout`
+- **THEN** boom exits 0, and once a person accepts it both relationships are `accepted`
 
-#### Scenario: Another pattern between the same contexts
+#### Scenario: A shared kernel beside an upstream and a downstream side
 
-- **WHEN** a shared kernel of `checkout` and `core-utils` waits, and an agent proposes another relationship with `core-utils` upstream of `checkout`
-- **THEN** boom exits 2, names the shared kernel's version, and appends nothing
+- **WHEN** `catalog` is upstream of `checkout` in an accepted relationship that `price` crosses, and an agent proposes a shared kernel of the two with `--term money=catalog`
+- **THEN** boom exits 0
+
+#### Scenario: A term that crosses already
+
+- **WHEN** a relationship of `catalog` and `checkout` that `price` crosses waits, and an agent proposes another of the two, in the other direction, with `--term price=catalog`
+- **THEN** boom exits 2, names the first relationship's version and `price`, and appends nothing
+
+#### Scenario: Another version of the term
+
+- **WHEN** an accepted relationship of `catalog` and `checkout` names `price@<p1>`, a person accepts `price@<p2>`, and an agent proposes another relationship of the two with `--term price@<p2>=catalog`
+- **THEN** boom exits 2, names the first relationship and `price`, and appends nothing
+
+#### Scenario: The term between other contexts
+
+- **WHEN** `price` crosses the accepted relationship of `catalog` and `checkout`, and an agent proposes a relationship of `catalog` and `shipping` with `--term price=catalog`
+- **THEN** boom exits 0
 
 #### Scenario: An amendment that turns the sides
 
-- **WHEN** `checkout-conforms-to-catalog` is accepted, and an agent proposes a version of it with `--amends` and `checkout` upstream of `catalog`
+- **WHEN** a relationship of `catalog` and `checkout` that `price` crosses is accepted, and an agent proposes a version of it with `--amends`, the same term and its sides turned
 - **THEN** boom exits 0, and the accepted version stays accepted until a person accepts the new one
+
+#### Scenario: An amendment that takes the other's term
+
+- **WHEN** `catalog` and `checkout` have two accepted relationships, one that `price` crosses and one that `money` crosses, and an agent amends the second to name `price`
+- **THEN** boom exits 2, names the first relationship and `price`, and appends nothing
 
 #### Scenario: After a rejection
 
-- **WHEN** a person rejects the only version of a relationship between `catalog` and `checkout`, and an agent proposes another relationship between them
+- **WHEN** a person rejects the only version of a relationship of `catalog` and `checkout` that `price` crosses, and an agent proposes another of the two with `--term price=catalog`
 - **THEN** boom exits 0
 
-#### Scenario: An amendment to a pair that is taken
+### Requirement: Each of several relationships of two contexts names its terms
 
-- **WHEN** `catalog` and `shipping` have an accepted relationship, and an agent amends `checkout-conforms-to-catalog` to join `catalog` and `shipping`
-- **THEN** boom exits 2, names the relationship of `catalog` and `shipping`, and appends nothing
+Boom SHALL refuse a version of a relationship while another relationship of the same two contexts has an accepted or a proposed version, where either version names no term. The refusal SHALL name each version that has to name its terms. Boom SHALL hold an amendment to this too, and never against another version of its own relationship.
+
+#### Scenario: A second relationship with no term
+
+- **WHEN** a relationship of `catalog` and `checkout` that `price` crosses is accepted, and an agent proposes another of the two with no `--term`
+- **THEN** boom exits 2, says that the new relationship has to name its terms, and appends nothing
+
+#### Scenario: A first relationship with no term
+
+- **WHEN** an accepted relationship of `catalog` and `checkout` names no term, and an agent proposes another of the two with `--term price=catalog`
+- **THEN** boom exits 2, says that the accepted relationship's version has to name its terms, and appends nothing
+
+#### Scenario: An amendment that drops its terms
+
+- **WHEN** `catalog` and `checkout` have two accepted relationships, each with a term, and an agent amends one to name none
+- **THEN** boom exits 2, says that the new version has to name its terms, and appends nothing
+
+#### Scenario: The only relationship with no term
+
+- **WHEN** `catalog` and `checkout` have no relationship, and an agent proposes one with no `--term`
+- **THEN** boom exits 0
 
 ### Requirement: A relationship binds the repositories of its contexts
 
@@ -226,8 +265,8 @@ Each rule of this capability that Boom holds a proposal to, it SHALL hold a `pro
 
 #### Scenario: Two relationships from two machines
 
-- **WHEN** two machines that do not reach the cloud each propose a relationship between `catalog` and `checkout`, and then both sync
-- **THEN** the one that the log orders first is `proposed`, the other counts for nothing, and `boom log --json` names the first
+- **WHEN** two machines that do not reach the cloud each propose a relationship of `catalog` and `checkout` that `price` crosses, and then both sync
+- **THEN** the one that the log orders first is `proposed`, the other counts for nothing, and `boom log --json` names the first and `price`
 
 #### Scenario: Each refusal of an entry by hand
 
@@ -264,12 +303,17 @@ Boom SHALL write a relationship as one line: `<upstream> -> <downstream>: ` or `
 
 ### Requirement: boom show gives the relationships of a context
 
-`boom show <context>` SHALL give each relationship whose accepted version names the context, under `relationships:`, by name, each with its version and its line. With `--json`, it SHALL give them in `relationships`. It SHALL NOT give a relationship that waits.
+`boom show <context>` SHALL give each relationship whose accepted version names the context, under `relationships:`, by name, each with its version and its line, two of the same two contexts among them. With `--json`, it SHALL give them in `relationships`. It SHALL NOT give a relationship that waits.
 
 #### Scenario: The relationships of a context
 
 - **WHEN** a relationship of `catalog` and `checkout` is accepted, one of `checkout` and `shipping` waits, and `boom show checkout --json` runs
 - **THEN** `relationships` gives the first, with its version and its line, and not the second
+
+#### Scenario: Two relationships of the same two contexts
+
+- **WHEN** two relationships of `catalog` and `checkout` are accepted, each with a term, and `boom show checkout` runs
+- **THEN** `relationships:` gives one line for each, by name
 
 ### Requirement: boom query and boom search give a relationship
 
@@ -329,7 +373,7 @@ The judge's page of a version of a relationship SHALL give `relationship`, as th
 
 ### Requirement: boom page gives a relationship
 
-On `boom page`, the page of a relationship SHALL give its line under its statement, with each of its contexts and terms as a link to its page. The page of a context SHALL give the accepted relationships that name it. The view of the claims SHALL give accepted relationships after contexts, and its filter SHALL take the kind `relationship`.
+On `boom page`, the page of a relationship SHALL give its line under its statement, with each of its contexts and terms as a link to its page. The page of a context SHALL give each accepted relationship that names it, one line each. The view of the claims SHALL give accepted relationships after contexts, and its filter SHALL take the kind `relationship`.
 
 #### Scenario: A relationship read before its accept
 
@@ -340,6 +384,11 @@ On `boom page`, the page of a relationship SHALL give its line under its stateme
 
 - **WHEN** a relationship of `catalog` and `checkout` is accepted, and the page of `catalog` is asked for
 - **THEN** it gives the relationship's line, with a link to its page
+
+#### Scenario: Two relationships on a context's page
+
+- **WHEN** two relationships of `catalog` and `checkout` are accepted, each with a term, and the page of `catalog` is asked for
+- **THEN** it gives one line for each, each with a link to its page
 
 #### Scenario: The claims filtered to relationships
 

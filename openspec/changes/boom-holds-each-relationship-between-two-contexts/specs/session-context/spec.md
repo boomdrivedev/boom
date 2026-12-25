@@ -46,6 +46,11 @@ A context of the file is new when the record of the session does not hold it, an
 - **WHEN** a session edits a file of `checkout` for the first time, no accepted claim binds `checkout`, and an accepted relationship names it
 - **THEN** the hook stops the edit, the reason gives the relationship's line, and the record of the session holds `checkout`
 
+#### Scenario: Two relationships of the same two contexts
+
+- **WHEN** a session edits a file of `checkout` for the first time, and two accepted relationships join `catalog` and `checkout`, each with a term
+- **THEN** the reason gives one line for each, by name
+
 #### Scenario: A relationship that waits
 
 - **WHEN** a session edits a file of `checkout`, no accepted claim binds it, and the only relationship that names it waits

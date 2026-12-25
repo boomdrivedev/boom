@@ -47,8 +47,10 @@ its planned work.
 ### 1. Boom builds from a copy of the cloud's version 8
 
 `schema/v8/` is `workers/control-plane/stores/boom/schema/v8/` of
-boomdrive-cloud at `44e540ad94aab3eebf71f4b53fe52060c638f998`, tree
-`83f590738968b613967d34d7f11e61021ab655f8`, three files, byte for byte.
+boomdrive-cloud's `main` as it is when this change is built, byte for
+byte. The version still moves: the cloud adds two optional fields to a
+context's claim, a risk tier and a planning level. The commit of the copy
+names the cloud's commit and the folder's tree.
 `weir schema gen` writes `events/v8.rs`, and the test that holds versions
 5, 6 and 7 to the SHA-256 of their published bytes holds version 8 to
 those of the cloud's.
@@ -120,8 +122,12 @@ last and left out where absent, so no other fingerprint moves.
 `Event::of` writes a relationship as `v8.Proposed`, and any other version
 as today. `events_of("proposed")` gains `v8.Proposed`, so the judge reads
 one of any kind that it holds, since the cloud may write one. The kind
-`example` and a `correlation` are refused by name: taken in silence, a
-later Boom would read more in the entry than this one said it did.
+`example`, a `correlation`, and a context's risk tier and planning level
+are refused by name: taken in silence, a later Boom would read more in the
+entry than this one said it did. Each stays refused until the piece that
+builds it. Where the copied folder does not yet hold the tier and the
+level, the schema's check refuses them first, and the same words are given
+from the claim's JSON.
 `v8.RepositorySet` joins `UNREAD`, beside version 7's.
 
 ### 6. The flags, in the method's words and the schema's spelling
@@ -160,24 +166,31 @@ The claim says that a relationship names its two contexts, and the
 schema that they "stand". Neither says when. This reading holds each: a
 proposal binds nothing until its accept.
 
-**One relationship between two contexts.** The claims are silent on a
-second relationship of one pair. The claim gives a side several roles, so
-one relationship holds all that is true of a pair. A second one in the
-other direction contradicts it, and a second one in the same direction
-splits its reason in two and gives the map two lines. So Boom refuses
-both while another relationship of the pair is accepted or waits, and the
-way to change a direction is an amendment. The check runs at the
-proposal, in the judge, so it holds for an entry of another machine too:
-the log's order decides which counts. No later entry can bring a
-rejected, withdrawn or superseded version back, so the accept needs no
-second check.
+**A term crosses in one relationship of two contexts.** A relationship is
+about one model that crosses, and two contexts can share several: each may
+be upstream of the other with a term of its own, and a shared kernel may
+stand beside an upstream and a downstream side. What tells two
+relationships of a pair apart is their terms. So a term crosses in one of
+them alone, and where a pair has more than one, each names its terms.
+Direction and pattern play no part: two relationships contradict each
+other where they say how one term crosses, in whatever direction. Two that
+name no term, or one that names none beside one that does, cannot be told
+apart, so Boom says which has to name its terms.
 
-The cost: where each of two contexts is upstream of the other in
-something, they are one relationship, a partnership, whose statement says
-both. Not taken: a refusal of the opposite direction alone, which lets
-two lines of one direction disagree on the pattern. The planner is asked
-to confirm. The other answer changes one condition of this check and two
-scenarios.
+A pair is two contexts by name, in either order. A term is its claim, not
+its version, so a new version of `price` is the same term, and `price` of
+two repositories is two. The check reads each accepted and each proposed
+version of each other relationship of the pair, and no version of the
+relationship itself. So an amendment may turn its sides or change its
+pattern with the same terms, and is refused where it takes another's.
+
+The check runs at the proposal, in the judge, so it holds for an entry of
+another machine too: the log's order decides which counts. No later entry
+can bring a rejected, withdrawn or superseded version back, so the accept
+needs no second check.
+
+Where a pair has two, `boom show <context>`, the first edit in a context
+and the page of a context give one line for each, by name.
 
 ### 8. What it binds
 
@@ -207,7 +220,8 @@ columns.
 ### 10. What an agent is given
 
 - **The first edit in a context** gives the context's relationships after
-  its globs, each as `<name>@<version>: <line>`, then the rules. A
+  its globs, each as `<name>@<version>: <line>`, one line for each where
+  two contexts have several, then the rules. A
   context that has a relationship and no claim of its own stops the edit
   once too: that its model is another context's is what an agent there
   most needs to know.
@@ -233,9 +247,10 @@ that delta.
 
 ### 12. No new claim
 
-One relationship for each pair is a rule about the kind, for each agent
-that draws the map. It goes to Boom as a claim once the planner answers.
-The rest is what this change builds.
+The rule of decision 7 belongs to
+`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind`, whose
+next version the design work proposes. This change proposes none: the
+rest is what it builds.
 
 ## Risks / Trade-offs
 
@@ -248,10 +263,15 @@ The rest is what this change builds.
 - [A ruling on a relationship waits while its contexts wait apart, and
   "Waiting on you" shows it refused] → the refusal names the contexts to
   accept first, and a narrative that includes the three is one accept.
-- [First versions of one relationship that wait together each hold a
-  pair] → the refusal names the version, which its author withdraws.
-- [An accepted relationship cannot be taken out of force] → named in the
-  proposal, and asked of the planner.
+- [Each version of a relationship that waits holds its terms, first
+  versions that wait together among them] → the refusal names the
+  version, which its author withdraws.
+- [An accepted relationship with no term blocks a second one of its pair
+  until a person accepts an amendment that names its terms] → the refusal
+  says which version has to name them. A design that draws two
+  relationships of one pair gives each its terms from the start.
+- [An accepted relationship cannot be taken out of force] → `boom deprecate`
+  holds it, as the proposal says.
 
 ## Migration Plan
 

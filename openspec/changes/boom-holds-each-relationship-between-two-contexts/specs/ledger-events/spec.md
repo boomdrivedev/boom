@@ -9,11 +9,11 @@
 #### Scenario: The folder of version 8 held
 
 - **WHEN** boom's tests run
-- **THEN** each file of `schema/v8/`, `Proposed.schema.json`, `RepositorySet.schema.json` and `shared.schema.json`, has the SHA-256 of its bytes in the cloud, and the folder holds no other file
+- **THEN** each file of `schema/v8/` has the SHA-256 of its bytes in the cloud, and the folder holds no other file
 
 ### Requirement: Boom judges a v8.Proposed by the rules of its kind
 
-Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` of the kind `example`, and one that names a `correlation`, SHALL count for nothing, and boom SHALL say which of the two it does not read.
+Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` of the kind `example`, one that names a `correlation`, and one of a context that names a risk tier or a planning level SHALL count for nothing, and boom SHALL name what it does not read.
 
 #### Scenario: A decision of version 8
 
@@ -29,6 +29,11 @@ Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.P
 
 - **WHEN** another program commits a `v8.Proposed` event of an invariant that names a `correlation`
 - **THEN** the entry counts for nothing, and `boom log --json` says that this boom reads no correlation id
+
+#### Scenario: A context's risk tier and planning level
+
+- **WHEN** another program commits a `v8.Proposed` event of a context that names a risk tier, and one of a context that names a planning level
+- **THEN** each entry counts for nothing, and `boom log --json` says that this boom reads no risk tier, and no planning level
 
 ## MODIFIED Requirements
 

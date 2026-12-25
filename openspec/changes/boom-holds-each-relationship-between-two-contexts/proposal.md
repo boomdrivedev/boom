@@ -26,9 +26,11 @@ form.
 - Boom refuses a relationship whose contexts are not two contexts of the
   store, and a person's accept of one whose contexts are not both
   accepted, before it or with it.
-- Two contexts have one relationship. Boom refuses a second one, in
-  either direction and of any pattern, and names the first, to be
-  amended.
+- A relationship is about one model that crosses, and two contexts may
+  share several. Between two contexts, a term crosses in one relationship
+  alone, and where they have more than one, each names its terms. Boom
+  refuses a version that breaks this, and names the relationship and the
+  term, or the relationship that has to name its terms.
 - `boom show` gives a relationship in one line, with its two sides, its
   pattern, its roles and the terms that cross it, and marks a context or
   a term of it out of date. `boom show <context>` gives the context's
@@ -95,12 +97,16 @@ Left out, each with the work that holds it:
   stable set that holds the version, and Boom then speaks it.
 - **The end of Boom's own `schema/`:** the unit
   `boom-builds-its-store-from-the-pinned-stable-set`.
-- **The rest of version 8,** which Boom does not take here: the
-  correlation id of a proposal
-  (`a-version-carries-the-correlation-id-of-the-place-that-proposed-it`),
-  the kind `example` (`an-example-is-a-claim-of-its-own-kind`) and
-  `v8.RepositorySet`. The planner is asked which planned work holds each.
-- **Taking an accepted relationship out of force.** `boom supersede`
-  takes an invariant, a decision or an assumption, so two contexts that
-  stop relating keep their relationship. No claim asks for more. The
-  planner is asked for the work that holds it.
+- **The rest of version 8,** which this Boom refuses or does not read:
+  - the correlation id of a proposal:
+    `boom-records-the-proposing-places-correlation-id`;
+  - the kind `example`: `boom-proposes-and-checks-an-example`;
+  - a context's risk tier and planning level:
+    `a-context-holds-its-risk-tier-and-its-planning-level`;
+  - `v8.RepositorySet`: its team that accepts,
+    `a-repository-names-the-team-that-accepts-its-design`, and its library
+    of mockups,
+    `boom-draws-a-mockup-with-the-library-that-its-repository-sets`.
+- **Taking an accepted relationship out of force:** `boom deprecate`, one
+  signed act of a person for every kind, planned as a piece of its own.
+  `boom supersede` takes an invariant, a decision or an assumption alone.
