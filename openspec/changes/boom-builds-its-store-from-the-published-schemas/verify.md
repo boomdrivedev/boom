@@ -1,167 +1,150 @@
 # Verify: boom-builds-its-store-from-the-published-schemas
 
-Verified on 2026-12-25 at `7ab78cc2`, on
+Verified on 2026-12-25 at `3e7a06d0`, on
 `change/boom-builds-its-store-from-the-published-schemas`, against
-`bolt/booms-records-have-one-definition` at `51b7e5fc`.
+`bolt/booms-records-have-one-definition` at `51b7e5fc`. `origin/main` is
+the same commit, and this branch holds it, so there was nothing to merge.
 
-**Verdict: the work falls short on four points, and the change is not
-archived.** The gate passes, all 30 tasks are done, and `openspec validate
---strict` passes. The four points: a main spec that needs a delta, roads
-that read a stopped store and do not say so, checks that would answer
-differently with the network, and a test that changes the log where it
-should change the judge.
+**Verdict: the work falls short, and the change is not archived.** The gate
+passes, all 33 tasks are done, and `openspec validate --strict` passes. Four
+things are to be mended: answers that an agent or a person acts on and that
+do not say that the tables are stale, three main requirements with no
+delta, cargo checks that can pass on a lock that is not the committed one,
+and a scenario whose test does not run it.
 
-## 1. A main spec that needs a delta
+## To mend
 
-`openspec/specs/ledger-examples/spec.md`, "The examples hold each state of
-an intent", still says that Boom's examples SHALL hold "a
-`v6.IntentAnswered`, which counts for nothing". Its scenario "Intents among
-the examples" still finds "a `v6.IntentAnswered` that counts for nothing".
+### 1. Answers that are acted on, and do not say that they are stale
 
-The work does the opposite, as the change means it to:
+`mcp::call` (`crates/boom/src/mcp.rs`) gives the agent the command's
+standard output alone. The words of the stop go to standard error, and the
+JSON of these calls has no `stopped`:
 
-- `examples/intents.json` lost that event (task 5.5), and the test
-  `examples::intents_among_the_examples` no longer looks for one.
-- The one `v6.IntentAnswered` left is in `examples/stopped.json`, where it
-  stops the tables and has no judgment, so it does not count for nothing.
+| Call of `boom mcp` | What an agent acts on |
+|---|---|
+| `rules` | the list of rules that bind the repository: one accepted after the stop is missing, one taken out of force is given |
+| `show` | a claim's status and its versions; for a claim proposed after the stop, "no claim has the name" |
+| `intents`, `intent_show` | an intent's state |
+| `lineage` | which entries reach a target: those after the stop are missing |
 
-The archive would leave that text in the main spec beside the change's own
-"An example's tables stop before an event that boom does not read" (the
-same spec) and "The tables stop before an event that boom does not read"
-(record-store), which it contradicts.
+`show` with `artifact` gives bytes by their fingerprint, which no stop
+changes. `log`, `query` and `search` give `stopped`, and `propose`,
+`record_change`, `intent_propose` and the imports are refused with the
+stop's words.
 
-What it needs: in the change's `specs/ledger-examples/spec.md`, the
-requirement "The examples hold each state of an intent" under MODIFIED,
-whole with its three scenarios, without the `v6.IntentAnswered` in its text
-and in the scenario "Intents among the examples". No code changes.
+`boom page` answers 404 in plain words for a claim, a narrative or an
+outline that the tables lack (`Server::read` and the pages that it serves).
+For one proposed after the stop, it tells a person that no such claim
+exists, with no word of the stop. The other plain 404 ("Not found.", for a
+path or an image) and the 400 for a wrong field of a view tell nothing of a
+claim, and need nothing.
 
-## 2. The second read
+These break `each-event-is-critical-unless-its-schema-marks-it-skippable`:
+a reader serves its tables marked stale. The delta's "A read of a stopped
+store says that its tables are stale" asks for standard error, which the
+commands do write, so the letter of that requirement holds and the agent
+still never sees it.
 
-Read in the code at `7db24096`, whose code is that of `7ab78cc2`.
-`origin/main` and the bolt were both at `51b7e5fc`, which this branch
-holds, so there was nothing to merge. What is marked "probed" was run by
-temporary tests, through `sluice exec`, on stores that the tests made.
-None is committed.
+What it needs: `stopped` in the JSON of the five calls, or the stop's words
+in each result of `boom mcp`; the words in the page's 404 for a claim, a
+narrative or an outline; the delta of the spec agent-tools or record-store
+that says so; and a test of each.
 
-### Stopped tables: some roads are silent
+### 2. Three more requirements that a stopped store makes false
 
-These say so:
+Each says "the log" where the code reads the tables, and has no delta:
 
-- Each command that opens the store to read says it on standard error, on
-  a refusal too, for `Store::open` says it. Each JSON answer with `head`
-  has `stopped`.
-- Both hooks, in each answer that they give.
-- Each page that is drawn: the book, `waiting`, `claims`, the search, a
-  claim and a narrative (probed).
-- `log`, `query` and `search` of `boom mcp`, by `stopped`; `propose` and
-  `intent_propose`, by their refusal (probed).
+- **claim-search, "Answered in one JSON object, or in words an agent
+  reads"**: the same words as the requirement of `boom query` that the
+  delta amends. It lists the JSON's keys without `stopped`, which `boom
+  search` now gives, and says that `boom search` writes to standard output
+  only, where on a stopped store it writes the stop to standard error.
+- **lineage, "The views of the links"**: `acts` and `links` are kept "in
+  step with the log", and `boom verify` builds them again "from the log".
+  Both end at the stop.
+- **claim-versions, "Each version's status is read from the log"**: a
+  status is that of the tables, so an accept after the stop does not count
+  in it.
 
-These are silent:
+Requirements of a write that a stopped store refuses were not listed: "Each
+write to a stopped store is refused" governs them.
 
-- **`boom mcp`**: `show`, `rules`, `intents` and `intent_show`, and
-  `lineage`. `mcp::call` gives the agent the command's standard output
-  alone and drops its standard error, and the JSON of these five has no
-  `head` and no `stopped`. Probed: `show` and `rules` answer from the stale
-  tables with no word of it, and `show` of a claim proposed after the stop
-  says "no claim has the name after-the-stop". `lineage` and `intent_show`
-  were probed on a refusal alone; the code of their answers has no
-  `stopped`.
-- **`boom page`**, where it answers in plain words: 404 for a claim or a
-  narrative that it does not find, one proposed after the stop among them,
-  and 400 for a view's wrong field (probed).
-- `boom hook pre-tool-use` where it has nothing to give, as at the second
-  edit of a context: it says it on standard error alone, with exit 0. The
-  spec asks for the words in an answer only, so this holds.
+### 3. Four checks run cargo without `--locked`
 
-Each write is refused before a key is asked. Each command that writes
-opens the store by `open_to_write`, which refuses first; `Store::sign`
-refuses before it asks the key; `Store::append_all` and the commits refuse
-again, and so does `boom host`. The page checks before it starts a
-signature. The bar's Send, which has no key, goes through `append_all`
-where there are notes to send; with none it writes nothing. The test of
-writes runs `propose`, `accept`, `reject`, `note`, `send`, `repo add` and
-`intent propose`, and holds the count of signatures; the others are read
-in the code alone.
+| Check | Its commands without `--locked` |
+|---|---|
+| `boom:lint` | `cargo clippy` |
+| `boom:test` | `cargo test` |
+| `judge:lint` | `cargo clippy` twice, and `cargo tree` in `check-dependencies.sh` |
+| `judge:test` | `cargo test` |
 
-### The stop is computed: it holds, and its test is indirect
+**Yes, such a check can pass on a `Cargo.lock` that is not the committed
+one.** Shown in a scratch clone with a crate added to
+`crates/judge/Cargo.toml` and not to the lock, by `cargo tree`:
 
-`store::stopped_in` computes the stop at each read from the tree's last row
-and the log's next event. No table, file or flag keeps it. `boom host`
-holds in memory only which stop it has said.
+- with `--locked`: exit 101, the lock unchanged;
+- without it, with the network: exit 0, the lock rewritten and the crate
+  downloaded;
+- then `cargo deny --locked`, the later step of `judge:lint`, reads the
+  rewritten lock and says `licenses ok`.
 
-`stopped::the_tables_fill_whole_once_the_event_is_read` renames the event
-in the log to one that this boom reads, and deletes the tables. So it
-changes the log and not the judge, and it does not show that a newer build
-fills the tables by itself. No committed test gives one log to two judges.
-Probed in the judge crate: the log `v1.Proposed`, `v6.IntentAnswered`,
-`v1.Proposed` gives a tree of 1 entry where the event stops, and the same
-log gives 3 entries and 3 judgments where the judge reads it. The behavior
-holds; `ledger::materialize_as` takes the class, so such a test is short.
+The clippy and test commands were not run so; cargo resolves the lock in the
+same way for each. `root:terms`, `claude-code:test` and `build-wasm.sh`
+build with `--locked`, but one that runs after the rewrite finds a lock that
+agrees. The change opens the network to the whole gate, and its comment in
+`.config/sluice.toml` says that no other check may ask anything outside.
 
-### A store with none of the three events: the tables hold
+What it needs: `--locked` on each command of the table.
 
-13 of the 15 files of `examples/` are byte for byte as on main, and both
-builds of the judge give what each holds. Two differ:
+### 4. No test runs "A boom that reads the event"
 
-- `intents.json`: its `v6.IntentAnswered` and `v7.RepositorySet`, entries
-  15 and 16, are gone, since each now stops the tables. So entry 17 is
-  entry 15, and the tree, the acts' `read_up_to` and the bytes to sign
-  follow, with the description.
-- `stopped.json` is new: the example whose tables stop.
+The scenario gives one log to two builds.
+`stopped::the_tables_fill_whole_once_the_event_is_read` changes the event's
+name in the log and deletes the tables, under one build. The behavior was
+shown once by a probe that is not committed (the report at `c4767d6a`).
+`ledger::materialize_as` takes the class, so the judge crate can hold it: a
+log with an event of the class stop, then the same log with that event of
+the class read.
 
-The examples hold the judge's tables and parts, not the command line. There
-the JSON is not byte for byte as main's: each answer with `head` gains
-`stopped`, `null` on such a store, as the spec asks.
+## The twelve amended requirements against the code
 
-### The network: four checks would answer differently
+"Whole" is a store whose every event boom reads. Read in the code.
 
-The gate's runs of this report had no network: sluice reads the policy of
-the branch, which opens it only once this lands. So the answers with the
-network are read from the checks' commands, and were not run.
+| Requirement | On a whole store | On a stopped store |
+|---|---|---|
+| ledger-examples, "The examples hold each state of an intent" | holds, no `v6.IntentAnswered` in `intents.json` | does not apply |
+| ledger-examples, "An example's acts end the round…" | the tables' last entry is the log's | `acts_of` reads `head_entry`, the tree's last row |
+| ledger-events, "Each act is one event" | a name that is not its act's counts for nothing | it says so of an event that boom reads alone |
+| record-store, "The views are the store's tables" | every event | `materialize_as` gives nothing from the stop on |
+| record-store, "boom verify checks the log and rebuilds the views" | the whole log | `Store::verify` checks the entries before the stop |
+| record-log, "The log is proved by a hash tree" | a leaf for each event | no leaf from the stop on |
+| intents, the two of `boom intent acts` | head is the log's last entry | head, and the refusal, by the last row of `acts` |
+| note-sends, the two of `boom sends` | the same | the same |
+| repository-rules, "Answered in one JSON object…" | `stopped` is `null` | `head` from the tree, `stopped` the event |
+| narrative-page, "The page is computed from the log…" | the log's last entry | the tables' last entry |
+| session-context, "Each hook shows the person one line" | the line as before | each line ends with the stop's words |
 
-- **`boom:lint`, `boom:test`, `judge:lint` and `judge:test`** run `cargo
-  clippy`, `cargo test` and `cargo tree` with no `--locked`. Where
-  `Cargo.lock` lags a manifest and names no such crate, cargo fails with no
-  network. With it, cargo takes the newest crate from crates.io, writes
-  `Cargo.lock` again in the checkout, and goes on. Shown in a scratch copy
-  with `cargo metadata`: exit 101 and the lock unchanged with `--offline`,
-  exit 0 and the lock rewritten without. Cargo's home is writable in the
-  gate's sandbox. `cargo deny --locked`, later in the same lint, then reads
-  the new lock.
-- What would close it: `--locked` on each of those commands.
-- `root:terms` and `claude-code:test` build with `--locked`. With the
-  network, they and the four can fetch a locked crate that the host lacks,
-  whose checksum the lock holds: that turns a failure into a pass, and
-  never gives another crate.
-- moon says "No internet connection, skipping dependency install" for the
-  Rust toolchain in each run. With the network it does not skip that step.
-  What the step then does was not established.
-- `root:pins` differs, as it means to.
-- The others name nothing outside. `nix:typecheck` and `nix:test` run nix
-  `--offline`, `site:install` runs bun `--offline`, `cargo deny` runs
-  `--offline`, `check-openspec` turns off telemetry and the look for an
-  update, Claude Code runs with its other traffic off and against
-  127.0.0.1, and boom's tests use a cloud on 127.0.0.1. The formatters, the
-  linters, `astro check`, `astro build`, `allium check`, `root:schemas` and
-  `root:toolchain` were read by their commands alone, and none asks for a
-  file from outside.
+All twelve say what the code does. No modified requirement of the delta
+drops a scenario of the main spec.
 
-### The cloud's calls
+One wording beside them: `boom sends` and `boom intent acts` refuse a
+position after the tables' last entry with "the log ends at entry <n>",
+which on a stopped store names the tables' end and not the log's. The words
+of the stop stand beside it on standard error.
 
-The pinned weir posts each call of `boom host` to `/host/v7/<call>`; main's
-posts to `/host/v3`. **A computer takes this boom only once its cloud
-serves version 7.** Before that, `boom host` gets no sync token, and no
-file goes up or down. The cloud's main serves it: at `14df96a7`,
-`workers/control-plane/src/seam/host-api.ts` answers `sync-token`,
-`file-uploads` and `file-downloads` at versions 1 to 7. Whether a deployed
-cloud runs that commit was not asked.
+## What changed since the first report
+
+`git diff 7db24096..HEAD` holds the mend, the tests of task 6.10 in
+`crates/boom/src/tests/stopped.rs`, the proposal's list of capabilities, the
+tasks 5.7, 6.9 and 6.10, and `verify.md`. It holds nothing else, and no code
+but that test file.
 
 ## The checks
 
 `sluice exec bolt/booms-records-have-one-definition`, with no command, once
-for each read, at `7ab78cc2` and at `7db24096`. Exit 0 both times: `Tasks: 26 completed (21
-cached)`, `passed: 25 tasks (21 replayed)`, so 21 results are those of an
-earlier run on the same inputs. The logs that it gave:
+at `3e7a06d0`: exit 0, `Tasks: 26 completed (23 cached)`, `passed: 25 tasks
+(23 replayed)`. `site:archive` runs in the pool alone, and was left out.
+The logs that it gave:
 
 - `boom:test`: 1390 passed, 0 failed, 1 ignored; the end-to-end suite, 38
   passed.
@@ -170,16 +153,15 @@ earlier run on the same inputs. The logs that it gave:
 
 ## OpenSpec
 
-- `openspec instructions apply --change
-  boom-builds-its-store-from-the-published-schemas --json`: `state`
-  `all_done`, 30 tasks, 30 complete, 0 remaining.
-- `openspec validate boom-builds-its-store-from-the-published-schemas
-  --strict`: `Change 'boom-builds-its-store-from-the-published-schemas' is
-  valid`.
+- `openspec instructions apply --json`: `state` `all_done`, 33 tasks, 33
+  complete, 0 remaining.
+- `openspec validate --strict`: `Change
+  'boom-builds-its-store-from-the-published-schemas' is valid`.
 
 ## The delta specs against the work
 
-Each test named is in the logs above, and passed.
+Each test named is in the logs above, and passed. The one scenario that no
+test runs as it is written is that of point 4.
 
 | Spec | Held by |
 |---|---|
@@ -193,23 +175,20 @@ Each test named is in the logs above, and passed.
 | rounds | `stopped::a_wait_*` |
 | session-context | `stopped::a_hook_*` |
 | narrative-page | `stopped::a_page_of_a_stopped_store`, `stopped::a_note_from_a_page_of_a_stopped_store` |
+| intents, note-sends | `stopped::a_position_never_passes_the_stop` |
+| record-log, repository-rules | `stopped::the_tables_stay_as_before_the_stop`, `stopped::a_query_*` |
 | versioning | the cases of `nix/tests/policy.nix` |
-
-The text searches of tasks 3.1, 3.3, 6.8 and 7.3 were run again, and pass.
 
 `headwater check`, run on the tree outside sluice, names the commit
 `f3135766a4453a7ad47ccefc1886a829d7e2704b` and the branch `stable`, as the
-scenario "The pin asked about" asks. It exits 1: `gh: Branch not found
-(HTTP 404)`, for `boomdrivedev/schemas` has no branch `stable` yet. No
-bolt's gate asks for it. The bolt cannot land on `main` until that branch
-holds the pinned set, as the proposal says.
+scenario "The pin asked about" asks. It does not pass: `gh: Branch not found
+(HTTP 404)`, for `boomdrivedev/schemas` has no branch `stable` yet. The
+landing on `main` waits for that branch to hold the pinned set, as the
+proposal says.
 
-## Other notes, none of which holds the change back
+## The cloud's calls
 
-- `stopped::boom_host_says_a_stop_once` looks three times at a store that
-  is stopped already; no test brings three more events by the sync, as the
-  scenario "One line for one stop" words it. `Heard::stop` compares the
-  stop alone, so later events change nothing of it.
-- `stopped::verify_of_an_entry_changed_before_the_stop` asserts that the
-  exit code is not 0, where the scenario says 3. The code gives 3, as each
-  store whose tree does not hold does.
+The pinned weir posts each call of `boom host` to `/host/v7/<call>`. **A
+computer takes this boom only once its cloud serves version 7.** The cloud's
+main serves it, read at `14df96a7` for the report before this one. Whether a
+deployed cloud runs that commit was not asked.
