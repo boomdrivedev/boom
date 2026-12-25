@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 113,
+  "branch": "bolt/booms-records-have-one-definition",
+  "head": "39d0ad523af91c21ad3781ac6d089f008ebab8dd",
+  "from": {
+    "agent": "change/boom-builds-its-store-from-the-published-schemas",
+    "worktree": "change/boom-builds-its-store-from-the-published-schemas",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/change--boom-builds-its-store-from-the-published-schemas",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-25T13:38:36Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "7203da914e64352503bbe952b0e1287e1cc7f934",
+    "on": "51b7e5fcc541644f9b3cafcbc0b0c875f7be97a2",
+    "submissions": [
+      113
+    ]
+  },
+  "withdrawn": {
+    "by": "planner",
+    "at": "2026-12-25T13:39:19Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 37000,
+  "span": "00-d5e65932bc15545bfbb4dd1b6e42f2a2-0724e92cedb0a541-01"
+}

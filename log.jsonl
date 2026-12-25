@@ -1,0 +1,11 @@
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:36Z","event":"submitted","id":113,"head":"39d0ad523af91c21ad3781ac6d089f008ebab8dd"}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:37Z","event":"took","by":"deneb"}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:40Z","event":"opened","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","system":"macos-arm64","run":0}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:40Z","event":"opened","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","system":"linux-x64","run":1}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:40Z","event":"testing","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","submissions":[113],"place":""}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:46Z","event":"claimed","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","system":"linux-x64","host":"pool/forge/1-7203da914e64"}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:50Z","event":"claimed","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","system":"macos-arm64","host":"deneb"}
+{"schema":"sluice/log@1","at":"2026-12-25T13:38:50Z","event":"testing","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","submissions":[113],"place":"sluice/try/bolt/booms-records-have-one-definition/2"}
+{"schema":"sluice/log@1","at":"2026-12-25T13:39:16Z","event":"running","combination":"7203da914e64352503bbe952b0e1287e1cc7f934","system":"macos-arm64","run":0}
+{"schema":"sluice/log@1","at":"2026-12-25T13:39:19Z","event":"withdrawn","id":113,"by":"planner"}
+{"schema":"sluice/log@1","at":"2026-12-25T13:39:31Z","event":"released","place":"sluice/try/bolt/booms-records-have-one-definition/2"}

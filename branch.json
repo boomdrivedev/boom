@@ -1,0 +1,18 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/booms-records-have-one-definition",
+  "log": "sluice/log@1",
+  "base": "51b7e5fcc541644f9b3cafcbc0b0c875f7be97a2",
+  "verified": false,
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "51b7e5fcc541644f9b3cafcbc0b0c875f7be97a2",
+  "made_from": "main",
+  "kept": "2026-12-25T13:39:31Z"
+}
