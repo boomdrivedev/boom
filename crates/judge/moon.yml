@@ -5,14 +5,14 @@ layer: 'library'
 
 tasks:
   format:
-    script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm'
+    script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm crates/judge/measure'
     inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Clippy is the crate's type check too, for the machine and for
   # WebAssembly (one-task-per-check).
   lint:
-    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
+    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm crates/judge/measure && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
     inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
@@ -25,4 +25,10 @@ tasks:
   # `moon run judge:test-files -- judge::`.
   test-files:
     command: 'cargo test -p boom-judge'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
+  # No check: it times the fold of a store's log by the module before a
+  # change and the module after it, as
+  # `moon run judge:measure-fold -- <before> <after> <eventlog.db>`.
+  measure-fold:
+    command: 'bun crates/judge/measure/fold.mjs'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}

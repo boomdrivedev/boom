@@ -454,6 +454,81 @@ mod tests {
         assert_eq!(tables.as_array().unwrap().len(), TABLES.len());
     }
 
+    /// The tables name those of the batches, each with its columns and
+    /// its key, by which a page knows that the materializer writes them.
+    #[test]
+    fn the_tables_name_the_batches() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        let named: Vec<(&str, Vec<&str>, &Value)> = tables
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|table| table["name"].as_str().unwrap().contains("batch"))
+            .map(|table| {
+                let columns = table["columns"].as_array().unwrap();
+                (
+                    table["name"].as_str().unwrap(),
+                    columns
+                        .iter()
+                        .map(|column| column["name"].as_str().unwrap())
+                        .collect(),
+                    &table["primaryKey"],
+                )
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [
+                (
+                    "waiting_batches",
+                    vec![
+                        "batch",
+                        "shape",
+                        "since",
+                        "claim",
+                        "version",
+                        "kind",
+                        "title",
+                        "counts",
+                        "proposer",
+                        "repositories",
+                        "refused"
+                    ],
+                    &json!(["batch", "shape"]),
+                ),
+                (
+                    "waiting_batch_versions",
+                    vec![
+                        "batch",
+                        "shape",
+                        "claim",
+                        "version",
+                        "position",
+                        "kind",
+                        "status",
+                        "proposed_in",
+                        "refused",
+                        "supersedes"
+                    ],
+                    &json!(["batch", "shape", "claim", "version"]),
+                ),
+                (
+                    "waiting_batch_notes",
+                    vec!["batch", "shape", "note", "claim", "entry", "shown"],
+                    &json!(["batch", "shape", "note"]),
+                ),
+                (
+                    "closed_batches",
+                    vec![
+                        "number", "position", "shape", "claim", "version", "kind", "title", "act",
+                        "person", "at", "reason"
+                    ],
+                    &json!(["number", "position"]),
+                ),
+            ]
+        );
+    }
+
     /// The table `versions` gives, among the statements that create it,
     /// the one that creates its index on `name`, `term` and
     /// `proposed_in`, which the read of a claim's versions in the order

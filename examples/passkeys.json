@@ -196,6 +196,24 @@
       }
     ],
     "waiting": [],
+    "waiting_batches": [],
+    "waiting_batch_versions": [],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 4,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "kind": "invariant",
+        "title": "Every amount names its currency.",
+        "act": "accepted",
+        "person": "bo",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

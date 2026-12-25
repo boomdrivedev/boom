@@ -543,6 +543,37 @@
         "proposed_in": 8
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "each-paid-order-ships-in-a-day@11695a46abce",
+        "shape": "ruling",
+        "since": 8,
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce",
+        "kind": "invariant",
+        "title": "Each paid order ships within a day of its payment.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "each-paid-order-ships-in-a-day@11695a46abce",
+        "shape": "ruling",
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 8,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [],
     "intents": [
       {
         "name": "card-checkout-in-under-a-minute",
