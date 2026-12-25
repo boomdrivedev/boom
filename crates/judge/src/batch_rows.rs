@@ -755,40 +755,49 @@ impl Rows<'_> {
     }
 
     /// The sums of the versions of the batch `key` that are of no changed
-    /// claim, which SQLite adds up.
+    /// claim, which SQLite adds up in one walk of the batch and gives as
+    /// one row.
     fn sums_beside(&self, key: &Key) -> Result<Sums, Failure> {
         let mut sums = Sums::default();
         let mut binds = binds![&key.batch, key.shape.as_str()].to_vec();
         binds.extend(self.changed.iter().map(Bind::bind));
-        for row in self.db.rows(
+        let Some(row) = self.db.row(
             &format!(
-                "SELECT status, COUNT(*), COUNT(DISTINCT claim), COUNT(refused), \
-                 COUNT(supersedes), MIN(proposed_in), \
-                 MAX(CASE WHEN position = 0 THEN kind END), \
-                 MAX(CASE WHEN position = 0 THEN proposed_in END) \
+                "SELECT COUNT(*) AS versions, COUNT(CASE WHEN status = 'proposed' THEN 1 END) \
+                 AS proposed, COUNT(CASE WHEN status = 'accepted' THEN 1 END) AS accepted, \
+                 COUNT(DISTINCT CASE WHEN status = 'proposed' THEN claim END) AS claims, \
+                 COUNT(refused) AS refused, COUNT(supersedes) AS superseding, \
+                 MIN(CASE WHEN status = 'proposed' THEN proposed_in END) AS since, \
+                 MAX(CASE WHEN position = 0 THEN kind END) AS head_kind, \
+                 MAX(CASE WHEN position = 0 THEN status END) AS head_status, \
+                 MAX(CASE WHEN position = 0 THEN proposed_in END) AS head_proposed_in \
                  FROM waiting_batch_versions WHERE batch = ? AND shape = ? \
-                 AND claim NOT IN ({}) GROUP BY status",
+                 AND claim NOT IN ({})",
                 marks(self.changed.len())
             ),
             &binds,
-        )? {
-            let status: String = row.get(0)?;
-            let status = tables::status_of(&status)?;
-            let count = row.get::<u64>(1)? as usize;
-            match status {
-                Status::Proposed => {
-                    sums.proposed = count;
-                    sums.claims = row.get::<u64>(2)? as usize;
-                    sums.refused = row.get::<u64>(3)? as usize;
-                    sums.superseding = row.get::<u64>(4)? as usize;
-                    sums.since = Some(row.get(5)?);
-                }
-                Status::Accepted => sums.accepted = count,
-                _ => sums.closed += count,
-            }
-            if let (Some(kind), Some(proposed_in)) = (row.get(6)?, row.get(7)?) {
-                sums.head = Some((tables::kind_of(kind)?, status, proposed_in));
-            }
+        )?
+        else {
+            return Ok(sums);
+        };
+        let count = |at: usize| row.get::<u64>(at).map(|count| count as usize);
+        sums.proposed = count(1)?;
+        sums.accepted = count(2)?;
+        sums.closed = count(0)? - sums.proposed - sums.accepted;
+        sums.claims = count(3)?;
+        sums.refused = count(4)?;
+        sums.superseding = count(5)?;
+        sums.since = row.get(6)?;
+        if let (Some(kind), Some(status), Some(proposed_in)) = (
+            row.get::<Option<String>>(7)?,
+            row.get::<Option<String>>(8)?,
+            row.get(9)?,
+        ) {
+            sums.head = Some((
+                tables::kind_of(kind)?,
+                tables::status_of(&status)?,
+                proposed_in,
+            ));
         }
         Ok(sums)
     }
@@ -1177,8 +1186,10 @@ impl Rows<'_> {
     /// versions that it takes, or the judge's own words on the versions
     /// that can refuse it. An accept is refused for a version that is
     /// refused alone, for two versions of one claim, or for a version that
-    /// supersedes a claim with another version of the batch, so where
-    /// there is none of these the judge has nothing to refuse.
+    /// supersedes a claim with another version of the batch. Where no two
+    /// versions are against each other, the judge's words are those on the
+    /// first version that is refused alone, which its row holds. Else the
+    /// judge reads those that can refuse it.
     fn refusal(
         &mut self,
         key: &Key,
@@ -1206,24 +1217,34 @@ impl Rows<'_> {
                 },
             ))));
         }
-        if sums.refused == 0 && sums.superseding == 0 && sums.claims == sums.proposed {
-            return Ok(None);
+        let waiting = batch.now.iter().filter(|member| member.waits()).cloned();
+        if sums.superseding == 0 && sums.claims == sums.proposed {
+            let mut refused: Vec<Member> = waiting.filter(|m| m.refused.is_some()).collect();
+            if goes_on && refused.len() < sums.refused {
+                refused.extend(self.beside(
+                    key,
+                    "refused IS NOT NULL ORDER BY position LIMIT 1",
+                    Vec::new(),
+                )?);
+            }
+            return Ok(first_refused(refused));
         }
-        let mut all: Vec<Member> = batch
-            .now
-            .iter()
-            .filter(|member| member.waits())
-            .cloned()
-            .collect();
+        let mut all: Vec<Member> = waiting.collect();
         if goes_on {
             let superseded: Vec<String> = all.iter().filter_map(|m| m.supersedes.clone()).collect();
-            let filter = format!(
-                "status = 'proposed' AND (refused IS NOT NULL OR supersedes IS NOT NULL \
-                 OR EXISTS (SELECT 1 FROM waiting_batch_versions AS other \
+            // Another version of the same claim, looked for only where the
+            // sums say that there is one.
+            let twice = if sums.claims == sums.proposed {
+                ""
+            } else {
+                "OR EXISTS (SELECT 1 FROM waiting_batch_versions AS other \
                  WHERE other.batch = waiting_batch_versions.batch \
                  AND other.shape = waiting_batch_versions.shape \
                  AND other.claim = waiting_batch_versions.claim AND other.status = 'proposed' \
-                 AND other.version <> waiting_batch_versions.version) \
+                 AND other.version <> waiting_batch_versions.version) "
+            };
+            let filter = format!(
+                "status = 'proposed' AND (refused IS NOT NULL OR supersedes IS NOT NULL {twice}\
                  OR claim IN (SELECT supersedes FROM waiting_batch_versions WHERE batch = ? \
                  AND shape = ? AND status = 'proposed' AND supersedes IS NOT NULL) \
                  OR claim IN ({}))",
@@ -1233,22 +1254,32 @@ impl Rows<'_> {
             more.extend(superseded.into_iter().map(Bind::bind));
             all.extend(self.beside(key, &filter, more)?);
         }
-        let superseded: BTreeSet<String> =
-            all.iter().filter_map(|m| m.supersedes.clone()).collect();
         let mut claims: BTreeMap<String, usize> = BTreeMap::new();
+        let mut targets: BTreeMap<String, usize> = BTreeMap::new();
         for member in &all {
             *claims.entry(member.claim.clone()).or_default() += 1;
+            if let Some(target) = &member.supersedes {
+                *targets.entry(target.clone()).or_default() += 1;
+            }
         }
-        all.retain(|member| {
-            member.refused.is_some()
-                || member.supersedes.is_some()
-                || claims[&member.claim] > 1
-                || superseded.contains(&member.claim)
-        });
-        if all.is_empty() {
-            return Ok(None);
+        // Whether another version of the batch is against `member`: one of
+        // its claim, one that supersedes what it does, or one that it
+        // supersedes or that supersedes it.
+        let against = |member: &Member| {
+            claims[&member.claim] > 1
+                || targets.contains_key(&member.claim)
+                || member
+                    .supersedes
+                    .as_ref()
+                    .is_some_and(|target| targets[target] > 1 || claims.contains_key(target))
+        };
+        if !all.iter().any(against) {
+            return Ok(first_refused(all));
         }
+        all.retain(|member| member.refused.is_some() || against(member));
         all.sort_by_key(|member| member.position);
+        let superseded: BTreeSet<String> =
+            all.iter().filter_map(|m| m.supersedes.clone()).collect();
         for name in all.iter().map(|member| &member.claim).chain(&superseded) {
             tables::load_whole(self.db, self.state, name)?;
         }
@@ -1281,6 +1312,16 @@ impl Rows<'_> {
             .map(Member::read)
             .collect()
     }
+}
+
+/// The judge's words on the first of `members`, in the order that a batch
+/// takes them, that no person's accept takes alone.
+fn first_refused(members: Vec<Member>) -> Option<String> {
+    members
+        .into_iter()
+        .filter(|member| member.refused.is_some())
+        .min_by_key(|member| member.position)
+        .and_then(|member| member.refused)
 }
 
 /// Whether a revision takes a version of `status` that names its cause.
