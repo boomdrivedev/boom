@@ -18,8 +18,8 @@ test tasks:
 
 - `boom:test`: 1393 passed, 0 failed, 1 ignored; the end-to-end suite, 38
   passed.
-- `judge:test`: 123 passed on the machine, and its WebAssembly test passed
-  as part of the task.
+- `judge:test`: 123 passed on the machine; the WebAssembly module in bun, 43
+  tests, 0 failed.
 
 ## OpenSpec
 
@@ -84,5 +84,5 @@ that did not change since `fa7fba73` stand as that report found them.
   until that branch holds the pinned set, as the proposal says.
 - **The cloud's calls.** The pinned weir posts each call of `boom host` to
   `/host/v7/<call>`, so a computer takes this boom only once its cloud
-  serves version 7. The report at `7db24096` read that in the cloud's main.
+  serves version 7. The report at `c4767d6a` read that in the cloud's main.
   Whether a deployed cloud serves it was not asked.

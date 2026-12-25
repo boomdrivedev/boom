@@ -67,7 +67,7 @@ Boom SHALL judge an entry of another tool's type by its form, its actor and its 
 
 ### Requirement: boom lineage walks the links
 
-`boom lineage <target>` SHALL give the target's entry, `back`, each entry that the target reaches through its links, and `forward`, each entry whose links reach the target. Each SHALL be each entry once, the nearest first, then by number. Each entry SHALL give its number, act, act hash, actor and links. With `--json`, the object's `format` SHALL be `boom-lineage/1`.
+`boom lineage <target>` SHALL give the target's entry, `back`, each entry that the target reaches through its links, and `forward`, each entry whose links reach the target. Each SHALL be each entry once, the nearest first, then by number. Each entry SHALL give its number, act, act hash, actor and links. With `--json`, the object's `format` SHALL be `boom-lineage/1`, and it SHALL give `stopped`, `null` or the `number` and `event` of the entry that stopped the tables.
 
 #### Scenario: Two entries that one step took in
 
@@ -95,7 +95,7 @@ The target of `boom lineage` SHALL be an act hash of 12 characters or more that 
 
 ### Requirement: The views of the links
 
-Boom SHALL keep the view `acts`, each entry's act hash, and the view `links`, each link of each counted entry, in step with the log in the same transaction as each append. `boom verify` SHALL build them again from the log, and give what the views hold.
+Boom SHALL keep the view `acts`, each entry's act hash, and the view `links`, each link of each counted entry, of the log's entries before an event that stops the tables. An append SHALL change them in its own transaction. `boom verify` SHALL build them again from the same entries, and give what the views hold.
 
 #### Scenario: The views built again
 
