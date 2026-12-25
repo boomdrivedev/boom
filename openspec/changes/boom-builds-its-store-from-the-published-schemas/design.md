@@ -85,6 +85,8 @@ Not taken: a materializer that fails, which stops the store's leader and so its 
 
 The claim asks a reader to name the least version that reads the event. boom cannot know it, for neither the log nor the cloud's answer gives it, so boom names the event and says that a newer boom reads it. This is the one departure from `each-event-is-critical-unless-its-schema-marks-it-skippable`.
 
+The least version, and the mark of an event that the pinned set lacks (decision 4), both come later, with weir's own answer to an event that a tool does not know, which the cloud's answer to a sync token feeds; boom takes them from weir then.
+
 ### 7. The WebAssembly module names an event's reading
 
 `materialize` gives `[]` for the event that stops the tables and for each later one. A host cannot tell that from an event that changes nothing, so the module exports `reading`, which takes an event's name and gives `read`, `skip` or `stop`. A host that meets `stop` marks its tables stale.

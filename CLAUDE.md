@@ -41,8 +41,10 @@ generates, so `boom key add` and `boom key remove` commit. boom host and a comma
 that holds the store alone commit only an event that the judge reads and
 whose permission is `boomdrive.host.report`. The judge gives each event's
 name a reading: `read`, `skip`, where the set marks an event that it does
-not read skippable, or `stop`, for any other, `v6.IntentAnswered` and
-`v7.RepositorySet` among them. From an event that stops on, the
+not read skippable, or `stop`, for any other. Three events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
+may write one of the three before each host of its drive runs a boom that
+reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on.
 Each read answers from them, says so on standard error with the entry and

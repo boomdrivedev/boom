@@ -4,9 +4,10 @@ toolchain = ["devenv", "print-dev-env"]
 
 [executor]
 kind = "sandbox"
-# root:pins asks GitHub whether a branch held each pinned commit. sluice sets
-# the network for the whole gate and never for one check; no other check
-# reaches past the host.
+# For root:pins alone, which asks GitHub whether a branch held each pinned
+# commit. sluice sets the network for the whole gate and never for one check,
+# so this opens it to every check: no other check may ask anything outside,
+# and a package or a file from outside comes from the shell's pins.
 network = true
 
 [systems]

@@ -484,10 +484,10 @@ fn a_hook_at_the_first_edit_in_a_context() {
 #[test]
 fn a_page_of_a_stopped_store() {
     let place = Place::new();
-    place.made_by("chuck");
+    place.made_by("ada");
     place.narrative("boom-end-to-end", "Boom, end to end", NARRATIVE, &[]);
     place.stopped_by(ANSWERED);
-    let page = served(&place, &["--person", "chuck"]);
+    let page = served(&place, &["--person", "ada"]);
     for html in [
         page.page("boom-end-to-end").body,
         page.at("waiting").body,
@@ -522,14 +522,14 @@ fn sent(page: &Served, path: &str, body: &str) -> Response {
 #[test]
 fn a_note_from_a_page_of_a_stopped_store() {
     let place = Place::new();
-    let chuck = place.made_by("chuck");
-    place.settings_key(&chuck);
+    let ada = place.made_by("ada");
+    place.settings_key(&ada);
     let story = place.narrative("boom-end-to-end", "Boom, end to end", NARRATIVE, &[]);
     let version = story["version"].as_str().unwrap();
     place.stopped_by(ANSWERED);
     let signatures = place.keys.signatures();
     let rows = place.rows();
-    let page = served(&place, &["--person", "chuck"]);
+    let page = served(&place, &["--person", "ada"]);
     let target = format!("boom-end-to-end@{version}");
     for (path, body, words) in [
         (
