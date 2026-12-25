@@ -18,6 +18,15 @@ for a person; the examples below lay it out over several lines to read.
 A command exits 0 when it did what it was asked, 1 when `boom check`
 finds a claim violated or unclear, and 2 when it refuses.
 
+A store's tables are stale from the first event in its log that this
+`boom` does not read. They stop before that event, and the log and its
+sync go on. A read then answers from the entries before it, with its usual
+exit code. It names the event on standard error, and its JSON gives
+`stopped` beside `head`. A write exits 3 before it asks for a key. `boom
+wait` exits 3 where the round did not end before that event. `boom verify`
+checks the entries before the event and exits 3. A newer `boom` that reads
+the event fills the tables from the whole log and goes on.
+
 | Command | What it does |
 |---|---|
 | [`boom propose`](#boom-propose) | Proposes a claim, or a narrative, context, relationship or term. |
@@ -197,7 +206,7 @@ tool that runs the work waits with it, not the agent.
 | Exit | What ended |
 |---|---|
 | 0 | the round, in an accept |
-| 3 | the round, in a send back; or, at its first read, a run that cannot run, whose answer is `boom-not-run/1` |
+| 3 | the round, in a send back; or a run that cannot run, at its first read or where the store's tables stop before the round ends, whose answer is `boom-not-run/1` |
 | 4 | the round, in a drop, a reject that says neither, or a withdrawal |
 | 5 | the time of `--timeout`, while the round goes on |
 

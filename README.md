@@ -30,11 +30,14 @@ claims that hold.
   first, of 256 KiB or less, and the list of the files that it names
   first, each by its fingerprint and size. boom never changes or removes
   an event.
-- **A schema that each reader reads.** The store's schema, one folder
-  for each version, `schema/v1/`, `schema/v2/`, `schema/v5/`,
-  `schema/v6/` and `schema/v7/`, gives each event, and describes the signed part of each
-  event's entry in a definition named for its event: `proposed_entry`
-  for `v1.Proposed`. Version 2
+- **A schema that each reader reads.** The store's schema is
+  `stores/boom/` of the set that `boomdrivedev/schemas` publishes, one
+  folder for each version. This repository keeps no copy of it:
+  `devenv.yaml` pins one commit of the set, the devenv shell gives its
+  folder as `BOOM_PUBLISHED_SCHEMAS`, and weir writes the Rust of boom's
+  events from it. The schema gives each event, and describes the signed
+  part of each event's entry in a definition named for its event:
+  `proposed_entry` for `v1.Proposed`. Version 2
   holds a key's add and its removal, and a member's accept and reject,
   `v2.Accepted` and `v2.Rejected` under the permission
   `boomdrive.record.accept`, which the cloud writes; version 1 keeps
@@ -43,22 +46,28 @@ claims that hold.
   the five events of an intent, and version 7 `v7.IntentAnswered`, a
   person's accept, reject or split of an intent's version, which boom
   writes in place of version 6's answer, and `v7.RepositorySet`, which
-  boom does not read yet. `schema/v5/`, `schema/v6/` and `schema/v7/`
-  are the folders that `boomdrivedev/schemas` publishes, byte for byte, and a
-  test holds each file to the SHA-256 of its published bytes. An accept
+  boom does not read yet. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
   a person's act on a machine as version 1, which their host reports,
-  and reads both. boom opens each store speaking versions 1, 5, 6 and
-  7, published versions of its store, and a `v6.IntentAnswered` or a
-  `v7.RepositorySet` counts for nothing. Version 2 stays unspoken, so
-  boom refuses a key's add or removal. The cloud and the page read an
-  entry with the schema alone. The signed part stays one string, since a signature
-  covers its bytes. Each whole number gives the maximum
-  9007199254740991, the largest integer that JavaScript holds exactly,
-  so the cloud and the page read each number as boom does.
-- **Example ledgers beside the schema.** `examples/` holds the example
+  and reads both. boom opens each store offering each event of the
+  pinned set, so a key's add and its removal commit. Where a log holds
+  an event that this boom does not read, such as a `v6.IntentAnswered`
+  or a `v7.RepositorySet`, its tables are stale from there: they stop
+  before that event and stay as the entries before it made them, while
+  the log and the sync go on. Each read answers from them and says so on
+  standard error, naming the entry and its event, with `stopped` beside
+  `head` in its JSON. Each write is refused, exit 3, before a key is
+  asked. `boom wait` exits 3 where the round has not ended before that
+  event, and `boom verify` checks the entries before it and exits 3. A
+  newer boom, which reads the event, fills the tables whole and goes on.
+  The cloud and the page read an entry with the schema alone. The signed
+  part stays one string, since a signature covers its bytes. Each whole
+  number gives the maximum 9007199254740991, the largest integer that
+  JavaScript holds exactly, so the cloud and the page read each number
+  as boom does.
+- **Example ledgers for each reader.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
   after them, the batches that wait on a person, `closed`, the
@@ -911,10 +920,11 @@ tag.
 |---|---|
 | `crates/boom` | the engine, a library, and `boom`, a thin command line over it: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
-| `schema/` | the store's schema, from which weir writes the events' Rust and TypeScript: a folder for each version, `v1/` and `v2/`, each with a file for each of its events and the definitions they share, the signed part of each event's entry among them; `v2/` holds a key's add and removal and a member's accept and reject, which the cloud writes under `boomdrive.record.accept` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels and the acts that end the round on each batch that waits, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
+| `check-schemas.sh` | the schemas task, `root:schemas`: no JSON file of the tree is a schema file of a store |
+| `devenv.yaml` | the inputs of the devenv shell, the pinned set of `boomdrivedev/schemas` among them: to move its pin, change the commit there, run `devenv update schemas`, then `weir schema gen "$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`, at the revision of weir that `Cargo.toml` names |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
 | `.config/timber.toml` | timber's policy for boom: boom, a component of no output, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
