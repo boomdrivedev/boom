@@ -9,6 +9,7 @@ use super::page::{served, Response, Served};
 use super::support::{self, Holding, Place, NARRATIVE};
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -635,6 +636,20 @@ fn a_tool_that_reads_a_stopped_store() {
         calls.iter().map(|(tool, _, _)| *tool).collect(),
         "each tool that reads has a call here"
     );
+    let writes = [
+        "import_adr",
+        "import_rules",
+        "intent_propose",
+        "propose",
+        "record_change",
+    ];
+    for tool in listed[1]["result"]["tools"].as_array().unwrap() {
+        let name = tool["name"].as_str().unwrap();
+        assert!(
+            reads.contains(name) || writes.contains(&name),
+            "{name} is marked as no read, and is no write that this test names"
+        );
+    }
     for (tool, arguments, _) in &calls {
         let result = place.call(tool, arguments.clone());
         assert_eq!(result["isError"], false, "{tool}: {result}");
@@ -665,6 +680,96 @@ fn a_tool_that_reads_a_stopped_store() {
         "{why}"
     );
     assert_eq!(lacks["content"][1], words, "{lacks}");
+}
+
+/// The input of a server whose store is a link: before each line, the link
+/// is put on the store that the line is asked of.
+struct Turns {
+    link: PathBuf,
+    turns: std::vec::IntoIter<(PathBuf, String)>,
+}
+
+impl std::io::Read for Turns {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        let Some((store, line)) = self.turns.next() else {
+            return Ok(0);
+        };
+        let _ = std::fs::remove_file(&self.link);
+        std::os::unix::fs::symlink(store, &self.link)?;
+        let line = format!("{line}\n");
+        assert!(line.len() <= into.len(), "one read takes one line");
+        into[..line.len()].copy_from_slice(line.as_bytes());
+        Ok(line.len())
+    }
+}
+
+/// One server answers many calls, and each result gives the stop of the
+/// store that its own call read: none after a stopped store's, the stop
+/// after a whole store's, and none for a call that opens no store.
+#[test]
+fn a_server_gives_no_stop_of_an_earlier_call() {
+    let whole = Place::new();
+    whole.made();
+    whole.proposed(MONEY, "Every amount names its currency.");
+    let stopped = Place::new();
+    stopped_store(&stopped, ANSWERED);
+    let show = json!({"target": MONEY});
+    // An argument that no tool takes is refused before the command runs,
+    // and a target beside an artifact by the command, before it opens a
+    // store.
+    let untaken = json!({"target": MONEY, "drive": "other"});
+    let both = json!({"target": MONEY, "artifact": "0".repeat(64)});
+    let asked = [
+        (&whole, &show, false, false),
+        (&stopped, &show, false, true),
+        (&whole, &show, false, false),
+        (&stopped, &show, false, true),
+        (&stopped, &untaken, true, false),
+        (&stopped, &show, false, true),
+        (&stopped, &both, true, false),
+        (&whole, &show, false, false),
+    ];
+    let turns: Vec<(PathBuf, String)> = asked
+        .iter()
+        .zip(1..)
+        .map(|((place, arguments, _, _), id)| {
+            let call = json!({"name": "show", "arguments": arguments});
+            let line = support::request(id, "tools/call", call).to_string();
+            (place.store.clone(), line)
+        })
+        .collect();
+    let link = whole.dir.path().join("link");
+    let input = std::io::BufReader::new(Turns {
+        link: link.clone(),
+        turns: turns.into_iter(),
+    });
+    let mut output = Vec::new();
+    boom::mcp::serve(input, &mut output, Some(&link), &whole.env);
+    let output = String::from_utf8(output).unwrap();
+    let answers: Vec<Value> = output
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(answers.len(), asked.len(), "{output}");
+    for (answer, (_, _, refused, stop)) in answers.iter().zip(&asked) {
+        let result = &answer["result"];
+        assert_eq!(result["isError"], *refused, "{answer}");
+        let content = result["content"].as_array().unwrap();
+        let words: Vec<&str> = content[1..]
+            .iter()
+            .map(|item| item["text"].as_str().unwrap())
+            .collect();
+        let expected = if *stop {
+            vec![format!("boom: {}", stale(3, ANSWERED))]
+        } else {
+            vec![]
+        };
+        assert_eq!(words, expected, "{answer}");
+        if !refused {
+            let given: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+            assert_eq!(given["stopped"].is_object(), *stop, "{answer}");
+        }
+    }
 }
 
 /// `body` sent from the page's own form at `path` under its token.
