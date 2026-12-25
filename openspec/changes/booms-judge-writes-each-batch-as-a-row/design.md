@@ -75,7 +75,7 @@ Alternative: run `batch::waiting` over the changed batches alone. It is less cod
 
 `counts`, `since` and `refused` depend on every version that the batch takes. One `SELECT` over `waiting_batch_versions` for the batch gives, by status, the number of versions, the least `proposed_in`, and how many have a `refused`, a `supersedes` or a claim named twice. SQLite walks the batch's own key and hands the judge a few numbers, however many versions there are. `Batch::counts` takes those numbers in place of the lists, for both callers.
 
-Where none has a `refused`, a `supersedes` or a claim named twice, no accept is refused for the versions' sake. Else the judge loads those versions alone, in their order, with the claims that they supersede, and asks `judge::check_accepted` for no person. That check is a check of each version and of pairs, so the first refusal among those versions is the first among all, in the same words. Where a version is closed, the words are `closed_refusal`, from the rows whose status is neither proposed nor accepted. No word of a refusal is written twice in the code.
+Where no version supersedes a claim and no claim is named twice, no version is against another, and the words are those on the first version that is refused alone, which its own row holds. Else the judge reads the versions that can refuse the accept, in their order. Where none of them is against another, the words come from the rows in the same way. Where one is, the judge loads those versions alone, with the claims that they supersede, and asks `judge::check_accepted` for no person. That check is a check of each version and of pairs, so the first refusal among those versions is the first among all, in the same words. Where a version is closed, the words are `closed_refusal`, from the rows whose status is neither proposed nor accepted. No word of a refusal is written twice in the code.
 
 ### 4. An act's closed batches come from the act
 
@@ -119,6 +119,26 @@ Neither Boom nor the cloud states a bound on the module: `the-ui-stays-within-it
 `of_cause` takes each version that names the cause, proposed or accepted. `waiting` hands it only the claims with a version that waits and the claims that those name. So an accepted version that names the cause is in the batch only where its claim is read for another reason, and a batch's words change with batches that have nothing to do with it. No row can follow that, since a record writes only the batches of its own claims. `waiting` therefore also reads each claim with an accepted version that names the cause of a version that waits, by the index of `edges` on `target_name`. `accepted` and `counts` of a revision then say the whole revision, in `boom accept --waiting`, on `boom page` and in the rows alike. The versions that an accept takes, its command and its refusal stay as they are.
 
 Alternative: leave accepted versions out of a revision's batch. The person then no longer sees how much of a revision is accepted already.
+
+## Measured
+
+One run of `judge:measure-fold` on 2026-12-25, on a copy of the largest store of this host, whose `integrity_check` gave `ok`. The module before is built from `51b7e5fc`, the main that this branch merged, and the module after from `cd4d217b`. The two ran in turns, five times each at each length.
+
+The computer was not quiet: its load was 39.8 at the run's start and 35.5 at the start of its last fold, and between 24.8 and 39.8 at the start of each fold. So the seconds are high for this computer, and the comparison is between two modules under the same load.
+
+| Events | Module | Runs | Median | Lowest to highest | Reads | Rows read | Statements | Load, first and last fold |
+|---|---|---|---|---|---|---|---|---|
+| 1,551 | before | 5 | 1.23 s | 1.11 s to 1.53 s | 30,952 | 54,841 | 58,017 | 39.8, 38.0 |
+| 1,551 | after | 5 | 1.18 s | 1.10 s to 1.51 s | 35,862 | 60,197 | 39,845 | 39.8, 35.8 |
+| 9,307 | before | 5 | 15.12 s | 14.90 s to 18.09 s | 367,688 | 1,099,915 | 705,036 | 35.8, 33.9 |
+| 9,307 | after | 5 | 14.18 s | 13.76 s to 18.37 s | 412,138 | 1,148,679 | 397,079 | 31.9, 35.5 |
+
+The module after is not slower. Its median is 0.93 s less at the whole log and 0.05 s less at a sixth of it, and the runs of one module differ by up to 4.60 s and 0.42 s, so the run shows no gain in time either. The statements fall by 44% at the whole log, and the reads rise by 12%.
+
+| Module | Bytes | With gzip |
+|---|---|---|
+| before | 3,211,732 | 1,165,790 |
+| after | 3,321,257 | 1,205,434 |
 
 ## Claims this design relies on
 
