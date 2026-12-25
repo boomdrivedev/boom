@@ -90,3 +90,48 @@ On a store whose tables stopped, `boom verify` SHALL check the leaves and the ta
 
 - **WHEN** the signed part of entry 2 of that store is changed in the store's log, and `boom verify` runs
 - **THEN** it exits 3 naming entry 2 as altered
+
+## MODIFIED Requirements
+
+### Requirement: The views are the store's tables
+
+The store's views SHALL be its tables, each made by LiveStore's materializers from the store's events before one that stops them, each event that boom reads judged by boom's checks. A commit's events SHALL change the tables in the transaction that stores them. Where a table's shape changes, the tables SHALL be built again from the log, up to the same stop. No answer SHALL change when the tables are built again.
+
+#### Scenario: Views deleted
+
+- **WHEN** a store holds a proposed and an accepted version, its tables are deleted, and `boom show <name> --json` runs
+- **THEN** the answer is the one given before the tables were deleted, and the tables are there again
+
+#### Scenario: Views behind the log
+
+- **WHEN** another program commits an entry to the store
+- **THEN** the next command's answer counts that entry as the log's checks judge it
+
+#### Scenario: One transaction
+
+- **WHEN** writing a proposal's version to the tables fails
+- **THEN** the command exits 3, and the proposal's event is not in the log either
+
+#### Scenario: Views of an older form
+
+- **WHEN** a store's tables were made by a boom whose tables had another shape, and `boom query --repository shop --json` runs
+- **THEN** the tables are built again from the whole log, and the answer is the one a full replay gives
+
+### Requirement: boom verify checks the log and rebuilds the views
+
+`boom verify` SHALL compute each event's leaf and the tree from the log, up to an event that stops the tables, compare them with the store's tree, and replay the same events. It SHALL compare each table with the replay, build the tables again where one differs, and name each that differed. Where the tree does not hold, it SHALL report the store as altered, naming the first entry whose leaf differs, exit 3 and write nothing.
+
+#### Scenario: Nothing differs
+
+- **WHEN** `boom verify --json` runs on a store whose log, tree and tables agree
+- **THEN** it exits 0 with a `boom-verify/2` object that says the tree holds, gives the tree head, and names no table built again
+
+#### Scenario: A view edited by hand
+
+- **WHEN** a standing version's statement in the `versions` table is changed by another program, and `boom verify --json` runs
+- **THEN** it exits 0, names `versions` as built again, and `boom query` then gives the statement the person accepted
+
+#### Scenario: An older entry changed
+
+- **WHEN** the signed part of entry 2 of a three-entry store is changed in the store's log, and `boom verify` runs
+- **THEN** it exits 3 naming entry 2 as altered, and the store is as it was

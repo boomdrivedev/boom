@@ -135,6 +135,50 @@ Boom's judge SHALL hold each event to the file of its version that the Rust that
 - **WHEN** boom's judge's tests run
 - **THEN** the versions whose files the judge holds each event to are the Rust's list of versions, 1, 2, 3, 5, 6 and 7
 
+### Requirement: Each act is one event
+
+Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, and `v7.IntentAnswered` for its answer; `v5.Proposed` for a version that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event that boom reads whose name is not its act's SHALL count for nothing.
+
+#### Scenario: A proposal's event
+
+- **WHEN** an agent proposes `money-has-currency`, and boom commits the entry
+- **THEN** the store holds one new event, named `v1.Proposed`, and `boom log --json` gives it as a `proposed` entry that counts
+
+#### Scenario: An event that names another act
+
+- **WHEN** the store's log holds an event named `v1.Accepted` whose signed part names the act `proposed`
+- **THEN** the entry counts for nothing, and `boom log --json` says that its event's name is not its act's
+
+#### Scenario: A version 2 accept that names another act
+
+- **WHEN** the store speaks versions 1 and 2, and another program commits an event named `v2.Accepted` whose signed part names the act `rejected`
+- **THEN** the entry counts for nothing, and `boom log --json` says that its event's name is not its act's
+
+#### Scenario: A send's event
+
+- **WHEN** chuck sends a note with `boom send`, and boom commits the entry
+- **THEN** the store holds one new event, named `v1.Sent`, and `boom log --json` gives it as a `sent` entry that counts
+
+#### Scenario: A key's events
+
+- **WHEN** the store speaks versions 1 and 2, and ada adds bo's passkey's key to bo with `boom key add`, and then removes bo's security key with `boom key remove`
+- **THEN** the store holds two new events, named `v2.KeyAdded` and `v2.KeyRemoved`, and `boom log --json` gives them as a `key_added` and a `key_removed` entry that count
+
+#### Scenario: An intent's events
+
+- **WHEN** an agent proposes an intent, and ada accepts it, marks it done, reopens it and cancels it
+- **THEN** the store holds five new events, named `v6.IntentProposed`, `v7.IntentAnswered`, `v6.IntentMarkedDone`, `v6.IntentReopened` and `v6.IntentCanceled`, and `boom log --json` gives them as `intent_proposed`, `intent_answered`, `intent_marked_done`, `intent_reopened` and `intent_canceled` entries that count
+
+#### Scenario: A version that names its intents
+
+- **WHEN** an agent proposes an invariant with `--intent orders-ship-in-a-day@<version>`
+- **THEN** the store holds one new event, named `v5.Proposed`, and `boom log --json` gives it as a `proposed` entry that counts
+
+#### Scenario: A version that names its intents in version 1
+
+- **WHEN** another program commits a `v1.Proposed` event whose claim names `intents`
+- **THEN** the entry counts for nothing, and `boom log --json` says that a version that names its intents is a `v5.Proposed`
+
 ## REMOVED Requirements
 
 ### Requirement: Boom speaks versions 1, 5, 6 and 7

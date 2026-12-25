@@ -70,3 +70,22 @@ Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_pr
 
 - **WHEN** the check of what the examples hold reads every example with each `v6.IntentCanceled` event taken out
 - **THEN** it fails, naming the event `v6.IntentCanceled`
+
+### Requirement: An example's acts end the round on each batch that waits
+
+An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the last entry that the example's tables hold, at the time of that entry: `asked`, the act as the module's `act` takes it, `signed` and `signed_data` as the judge gives them, and `authors`, the judge's authors of `signed`.
+
+#### Scenario: The acts of an example replayed
+
+- **WHEN** boom's test replays an example and asks the judge for the acts that end the round on each of its batches that wait, and for the authors of each
+- **THEN** each act's `asked`, `signed`, `signed_data` and `authors` are the example's `acts`, in its order
+
+#### Scenario: The acts of a refused batch
+
+- **WHEN** boom's tests read the example `narratives`, whose batch of `pricing` gives a `refused` that is not null
+- **THEN** its `acts` gives the send back and the drop of that batch, and no accept of it
+
+#### Scenario: An example with no batch that waits
+
+- **WHEN** boom's tests read the example `lineage`, whose `waiting` is empty
+- **THEN** its `acts` is empty

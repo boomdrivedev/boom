@@ -32,6 +32,9 @@ boom keeps a copy of its store's schema, `schema/`, and lists by hand the versio
 - `rounds`: `boom wait` on a stopped store.
 - `session-context`: the hooks on a stopped store.
 - `narrative-page`: `boom page` on a stopped store.
+- `record-log`: the tree holds a leaf for each event before the stop.
+- `intents`, `note-sends`: a reader's position is the last entry that the tables hold.
+- `repository-rules`: the `head` and the `stopped` of `boom query`.
 - `versioning`: the files that a version of boom is made from hold no schema folder.
 
 ## Impact

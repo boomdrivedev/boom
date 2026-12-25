@@ -15,3 +15,19 @@ Where the store's tables stopped before an event that boom does not read, each p
 
 - **WHEN** a person sends a note from that page
 - **THEN** no key is asked for, the page names entry 3 and its event, the form holds the note's words, and the log holds the same events as before
+
+## MODIFIED Requirements
+
+### Requirement: The page is computed from the log for each request
+
+Boom SHALL compute each response from the views at the last entry that they hold. Boom SHALL write no file of the page.
+
+#### Scenario: A note from the terminal
+
+- **WHEN** the page is served, `boom note` then writes a note on paragraph 2, and the browser asks for the page again
+- **THEN** the page gives the note at paragraph 2
+
+#### Scenario: No file written
+
+- **WHEN** `boom page` serves 10 requests
+- **THEN** the folder of the store and the working folder hold the same files as before
