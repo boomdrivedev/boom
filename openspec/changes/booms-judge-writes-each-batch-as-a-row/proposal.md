@@ -10,6 +10,7 @@ The cloud's page shows the batches that wait on a person and the batches that we
 - The rows judge each batch for no person. A batch that a given person may not accept still shows, and that person's own refusal comes at the accept, in Boom's words.
 - A record writes again only the batches that hold a claim that it names, and in each of those only what it changed.
 - A record writes again only the versions that it changed. Today it writes again every version of each claim that it names. This pays for the batches' rows, so that a first visit takes no longer than it does today.
+- A revision's batch names each version of the revision that is accepted already, in each answer and in the rows. Today it names one only where its claim is read for another reason.
 - The module's list of tables names the new tables, so a page learns from the module that it loaded whether the rows are written.
 - Boom's log, its events and its store versions stay as they are. Boom's commands and `boom page` still compute each answer and read none of the new tables. The module still gives `waiting` and `closed`.
 

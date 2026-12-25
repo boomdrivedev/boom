@@ -1629,6 +1629,21 @@ pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
         .collect()
 }
 
+/// The name of each claim with an accepted version whose cause is
+/// `cause`, `<name>@<version>`, as the tables hold it.
+pub fn accepted_by_cause(db: &dyn Db, cause: &str) -> Result<Vec<String>, Failure> {
+    let (name, version) = cause.split_once('@').unwrap_or((cause, ""));
+    db.rows(
+        "SELECT DISTINCT edges.name FROM edges JOIN versions ON versions.name = edges.name \
+         AND versions.version = edges.version WHERE edges.target_name = ? \
+         AND edges.target_version = ? AND edges.edge = 'cause' AND versions.status = 'accepted'",
+        &binds![name, version],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
+}
+
 /// A counted act that decides versions, an accept or a reject: its
 /// number, its act, the person whose key signed it and its signed part.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -499,8 +499,9 @@ pub fn waiting(conn: &dyn Db, accepter: Option<&str>) -> Result<Waiting, Failure
 }
 
 /// The part of the views the batches read: each claim with a proposed
-/// version, and each claim that one of them includes, names as its cause
-/// or supersedes.
+/// version, each claim that one of them includes, names as its cause or
+/// supersedes, and each claim with an accepted version that names the
+/// cause of one of them, which its revision's batch names as accepted.
 fn waiting_state(conn: &dyn Db) -> Result<State, Failure> {
     let names = tables::proposed_names(conn)?;
     let first = tables::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
@@ -523,6 +524,16 @@ fn waiting_state(conn: &dyn Db) -> Result<State, Failure> {
         }
     }
     more.extend(superseded(&first));
+    let causes: BTreeSet<&str> = first
+        .claims
+        .values()
+        .flat_map(|claim| &claim.versions)
+        .filter(|version| version.status == Status::Proposed)
+        .filter_map(|version| version.proposal.cause.as_deref())
+        .collect();
+    for cause in causes {
+        more.extend(tables::accepted_by_cause(conn, cause)?);
+    }
     tables::load_state_for(conn, &Scope::names(more))
 }
 

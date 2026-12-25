@@ -114,6 +114,12 @@ It times the fold, the one part of a first visit that this change alters. It doe
 
 Neither Boom nor the cloud states a bound on the module: `the-ui-stays-within-its-budget@ba79693d1209` reports a cold load's bytes and caps none, and `booms-webassembly-judge-is-built-for-size@ee6884934f89` says how it is built. The timing tool prints each module's bytes, whole and with gzip, for "Measured".
 
+### 10. A revision's batch names every accepted version of its cause
+
+`of_cause` takes each version that names the cause, proposed or accepted. `waiting` hands it only the claims with a version that waits and the claims that those name. So an accepted version that names the cause is in the batch only where its claim is read for another reason, and a batch's words change with batches that have nothing to do with it. No row can follow that, since a record writes only the batches of its own claims. `waiting` therefore also reads each claim with an accepted version that names the cause of a version that waits, by the index of `edges` on `target_name`. `accepted` and `counts` of a revision then say the whole revision, in `boom accept --waiting`, on `boom page` and in the rows alike. The versions that an accept takes, its command and its refusal stay as they are.
+
+Alternative: leave accepted versions out of a revision's batch. The person then no longer sees how much of a revision is accepted already.
+
 ## Claims this design relies on
 
 - `a-stores-materializers-write-what-a-view-reads@1ae076e20c17`, `booms-judge-crate-computes-the-batches-that-wait-on-a-person@911e6dc15c23` and `booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed@d80cba26a8f3`: what is built here. The rows give each field of an example's `waiting` and `closed`, with a batch's versions and notes in rows of their own.
