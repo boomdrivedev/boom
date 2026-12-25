@@ -163,6 +163,11 @@ This errs to the side of naming too much. Boom cannot say that one glob
 holds every path of another, so a glob written as two gets named though its
 paths may keep their tier.
 
+The page is for a person who has never seen a tier. So it gives each tier
+with what it does, in one short phrase of `tier.rs`, as version 4 of the
+policy file's format describes it: a testing tier says what each gate
+requires, and a planning tier what comes before a build.
+
 The judge's page gives the list as `lighter`, for a version that is
 `proposed`, and an empty list otherwise. `boom page` draws the claim's page
 and the view "Waiting on you" from the same function. The view is there
@@ -188,9 +193,12 @@ change builds.
   file can sharpen them.
 - [An agent amends a context and forgets a tier] → the page names each glob
   with the tier that it had before the person accepts.
-- [An older boom on another machine counts every entry of rule set 11 for
-  nothing] → the order that each earlier rule set took: the machines take
-  the version together.
+- [An older boom on another machine, or the cloud's judge, meets a tier that
+  it does not know] → a boom that writes a tier goes to a computer only
+  after `boom-builds-its-store-from-the-published-schemas` runs on every
+  computer of the drive, and after the cloud's judge knows both tiers. A
+  boom that holds that change stops before an event that it does not read,
+  and never counts one for nothing.
 - [The cloud's page runs an older judge] → it shows no tier until the
   cloud's pin of boom's judge moves.
 

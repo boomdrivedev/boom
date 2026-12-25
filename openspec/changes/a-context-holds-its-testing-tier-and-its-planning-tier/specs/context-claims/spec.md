@@ -118,7 +118,7 @@ The tiers of a context SHALL be the ones that its accepted version gives. A prop
 
 ### Requirement: The page of a context gives its tiers
 
-The page that `boom page` gives of a version of a context SHALL give its testing tier and its planning tier, each with its tier, or `the policy file's` where the version gives none.
+The page that `boom page` gives of a version of a context SHALL give its testing tier and its planning tier, each with its tier, or `the policy file's` where the version gives none. The page SHALL say what each tier that it names does, in one short phrase, for a person who has seen no tier before.
 
 #### Scenario: A context's page with one tier
 
