@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 
 use boom::claim::{Kind, Origin, Proposal};
-use boom::db::{Db, Row, SqlValue};
+use boom::db::{Db, Row, SqlStatement, SqlValue};
 use boom::entry::{Act, Actor, Entry, Event};
 use boom::ledger::{self, Logged};
 use boom::Failure;
@@ -51,12 +51,24 @@ impl Read {
     }
 }
 
-/// An event folded: its number, and each read that its materializer made,
-/// in order.
+/// An event folded: its number, each read that its materializer made and
+/// each statement that it gave, in order.
 #[derive(Debug)]
 struct Folded {
     number: u64,
     reads: Vec<Read>,
+    writes: Vec<SqlStatement>,
+}
+
+impl Folded {
+    /// Its statements but those of the log's tree, which grow with the
+    /// log.
+    fn beside_the_tree(&self) -> Vec<&SqlStatement> {
+        self.writes
+            .iter()
+            .filter(|statement| !statement.sql.contains(" tree"))
+            .collect()
+    }
 }
 
 /// The store's tables in memory, read through a `Db` that keeps each read
@@ -88,7 +100,8 @@ impl Fold {
     }
 
     /// Folds `events` onto the tables: each event's materializer, then
-    /// its statements, before the next. Gives each event's reads.
+    /// its statements, before the next. Gives each event's reads and
+    /// statements.
     fn fold(&self, events: &[Logged]) -> Vec<Folded> {
         events
             .iter()
@@ -99,6 +112,7 @@ impl Fold {
                 Folded {
                     number: event.number,
                     reads: self.reads.take(),
+                    writes,
                 }
             })
             .collect()
@@ -555,4 +569,61 @@ fn the_read_of_a_claims_versions_sorts_nothing() {
             read.sql
         );
     }
+}
+
+#[test]
+fn one_more_version_of_a_claim_writes_that_version_alone() {
+    // The statements of a new version that amends the accepted version of
+    // a claim of `versions` versions and cites another claim.
+    let folded = |versions: usize| {
+        let place = Place::new();
+        let ada = place.made();
+        let source = place.proposed("money-has-currency", "Every amount names its currency.");
+        let accepted = cited(&place, versions);
+        place.accepted(CITED, &accepted, &ada);
+        let events = log(&place);
+        let mut proposal = Proposal::new(
+            Kind::Invariant,
+            CITED,
+            "Every amount names one currency.",
+            Vec::new(),
+            None,
+            Some(accepted),
+            None,
+        );
+        proposal.source = vec![format!("money-has-currency@{source}")];
+        let entry = proposed("run-2", proposal);
+        let version = version_of(&entry);
+        let fold = Fold::new();
+        fold.fold(&events);
+        let folded = fold.fold(&[next(&events, &entry)]).remove(0);
+        assert_eq!(fold.judgment(folded.number), (true, None));
+        let of_claim = |row: &&serde_json::Value| row[0] == CITED;
+        assert_eq!(
+            fold.rows("versions").iter().filter(of_claim).count(),
+            versions + 1
+        );
+        // Each statement on a table of versions writes the new one.
+        for statement in folded.beside_the_tree() {
+            for table in ["versions", "edges", "paths", "bindings", "claim_intents"] {
+                if statement.sql.starts_with(&format!("INSERT INTO {table} "))
+                    || statement.sql.starts_with(&format!("UPDATE {table} "))
+                    || statement.sql.starts_with(&format!("DELETE FROM {table} "))
+                {
+                    assert!(
+                        statement.binds.contains(&SqlValue::Text(version.clone())),
+                        "{statement:?}"
+                    );
+                }
+            }
+        }
+        folded
+            .beside_the_tree()
+            .iter()
+            .map(|statement| statement.sql.clone())
+            .collect::<Vec<_>>()
+    };
+    let two = folded(2);
+    assert!(two.iter().any(|sql| sql.starts_with("INSERT INTO edges")));
+    assert_eq!(folded(20), two);
 }
