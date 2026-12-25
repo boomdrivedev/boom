@@ -33,8 +33,9 @@ fn int(name: &str) -> Column {
 }
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
-/// words of the claims that stand, what waits on a person, the intents,
-/// and the tree.
+/// words of the claims that stand, what waits on a person, the batches
+/// that wait and the batches that an act closed, the intents, and the
+/// tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -204,6 +205,70 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("author"))
             .column(int("proposed_in"))
             .index("waiting_proposed_in", &["proposed_in"]),
+        // Each batch that waits on a person, judged as the accept of no
+        // person, for a reader that runs no judge: its head as
+        // `<claim>@<version>`, its shape, the entry of the oldest
+        // proposed version it takes, its head's claim, version, kind,
+        // statement, author and repositories, its counts in words, and
+        // why no person's accept of it would count, where none would. One
+        // claim can head two batches, a narrative's and a revision's, so
+        // its shape is in the key.
+        Table::new("waiting_batches")
+            .column(text("batch").primary_key())
+            .column(text("shape").primary_key())
+            .column(int("since"))
+            .column(text("claim"))
+            .column(text("version"))
+            .column(text("kind"))
+            .column(text("title"))
+            .column(text("counts"))
+            .column(text("proposer"))
+            .column(text("repositories"))
+            .column(text("refused").nullable()),
+        // Each version that a batch takes, with its status: its head at
+        // the position 0, then a narrative's includes by their place and
+        // a revision's versions by the entry that proposed them. While
+        // the version waits, why no person's accept of it alone would
+        // count, and the claim that it supersedes.
+        Table::new("waiting_batch_versions")
+            .column(text("batch").primary_key())
+            .column(text("shape").primary_key())
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("position"))
+            .column(text("kind"))
+            .column(text("status"))
+            .column(int("proposed_in"))
+            .column(text("refused").nullable())
+            .column(text("supersedes").nullable())
+            .index("waiting_batch_versions_claim", &["claim"])
+            .index("waiting_batch_versions_supersedes", &["supersedes"]),
+        // Each note that a send back of a batch names: its claim, the
+        // entry that holds it and the note in its one form, as JSON.
+        Table::new("waiting_batch_notes")
+            .column(text("batch").primary_key())
+            .column(text("shape").primary_key())
+            .column(text("note").primary_key())
+            .column(text("claim"))
+            .column(int("entry"))
+            .column(text("shown")),
+        // Each batch that a person's accept or reject closed, by the
+        // act's number and the batch's place among those of the act: the
+        // shape in which it waited, its head, the act, the person, the
+        // act's time and the reason of a reject. No later event changes
+        // it.
+        Table::new("closed_batches")
+            .column(int("number").primary_key())
+            .column(int("position").primary_key())
+            .column(text("shape"))
+            .column(text("claim"))
+            .column(text("version"))
+            .column(text("kind"))
+            .column(text("title"))
+            .column(text("act"))
+            .column(text("person").nullable())
+            .column(int("at"))
+            .column(text("reason").nullable()),
         // Each intent of the drive, apart from the claims, with its state,
         // its words, the entry of its first version and the entry of its
         // last change of state (an-intent-is-a-record-of-booms-own).
