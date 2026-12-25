@@ -1,12 +1,61 @@
 # Verify: boom-builds-its-store-from-the-published-schemas
 
-Verified on 2026-12-25 at `00e1b095`, on
+Verified on 2026-12-25 at `00e1b095`, and what changed since `fa7fba73`
+read a second time at `aabfe569`, on
 `change/boom-builds-its-store-from-the-published-schemas`, against
 `bolt/booms-records-have-one-definition` at `51b7e5fc`.
 
-**Verdict: the work holds, and the change is ready to archive.** The gate
+**Verdict: the work holds, and the change is archived.** The gate
 passes, all 40 tasks are done, `openspec validate --strict` passes, and
 each requirement of the delta is met by the code and its tests.
+
+## The second read of what changed since `fa7fba73`
+
+`origin/main` and the bolt are both still at `51b7e5fc`, which this branch
+holds, so there was nothing to merge.
+
+1. **A call never gives the stop of another call.** `store::saying` clears
+   the kept stop before each command, `store::stale` takes it, and a server
+   answers each line before it reads the next, on one thread. No test held
+   one server over several calls, so `aabfe569` adds
+   `stopped::a_server_gives_no_stop_of_an_earlier_call`: whole, stopped,
+   whole, stopped, and after a stopped one a call refused before its command
+   runs and one refused before it opens a store. It fails where the stop is
+   neither cleared nor taken.
+2. **`boom show` prints what it printed, and `stopped`.** `git diff -w` of
+   `cli.rs` shows `show_in` with the lines of `show`, wrapped anew. The 49
+   string literals of the two are the same, in the same order, spaces
+   included, which `-w` would hide. A claim, a version, a word with several
+   terms, a change record and `--paragraphs` gain the key in `with_stopped`,
+   an artifact in its own object. The words of each, and the bytes of an
+   artifact, are as they were. This was read, and not run on two builds.
+3. **A new tool that reads cannot pass without the stop's words.** The test
+   took the tools marked read-only from `tools/list`. A new one left out of
+   the server's `READ_ONLY` was not among them, so `aabfe569` also holds each
+   other tool to a list of the writes. The test was seen to fail for a new
+   tool that is not marked, for one that is marked, and for a result without
+   the words.
+4. **The three requirements keep each scenario.** claim-search, lineage and
+   claim-versions hold every requirement and every scenario of
+   `origin/main`; claim-versions gains one requirement.
+5. **No reader outside this repository refuses `stopped`.** Searched on the
+   `main` of each clone:
+
+| Repository | At | What it reads of the five forms |
+|---|---|---|
+| crew | `2268edff` | `boom show <name>@<version> --json`, in `boom_held` of `plugin/lib/plan.py`. It takes `status` from the object, and `refused.reason` of a refusal, and neither checks the format nor refuses a key |
+| eddy | `f2f0aa5` | none |
+| millpond | `4ee73b80` | none; it reads `boom-sends/1` alone |
+| plugin-openspec | `f09d61f` | none in code; its `CLAUDE.md` names `boom show` for an agent |
+| boomdrive | `03fcc0839` | none |
+
+crew takes a version's `status` where `boom show` exits 0, and reads neither
+`stopped` nor the standard error. So on a stopped store it takes the status
+as the tables hold it. That is not a refusal of a key, and nothing was
+changed there.
+
+A write through a tool on a stopped store gives the stop's words in its
+refusal, its one text item, and no second item.
 
 ## The checks
 
