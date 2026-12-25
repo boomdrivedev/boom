@@ -312,11 +312,11 @@ fn a_new_entry_names_its_rule_set() {
     let place = support::Place::new();
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
-    assert_eq!(boom::judge::RULES, 15);
+    assert_eq!(boom::judge::RULES, 16);
     for entry in place.log() {
-        assert_eq!(entry["rules"], 15, "{entry}");
+        assert_eq!(entry["rules"], 16, "{entry}");
         let signed = entry["signed"].as_str().unwrap();
-        let rules = signed.find("\"rules\":15,").unwrap();
+        let rules = signed.find("\"rules\":16,").unwrap();
         assert!(rules < signed.find("\"actor\"").unwrap(), "{signed}");
     }
 }
@@ -325,12 +325,12 @@ fn a_new_entry_names_its_rule_set() {
 fn a_rule_set_that_this_boom_does_not_hold() {
     let place = support::Place::new();
     place.made();
-    place.stopped_by_rule_set(16);
+    place.stopped_by_rule_set(17);
     let answer = place.json(&["log"]);
     assert_eq!(answer["entries"].as_array().unwrap().len(), 1, "{answer}");
     assert_eq!(
         answer["stopped"],
-        serde_json::json!({"number": 2, "event": "v1.Proposed", "rules": 16})
+        serde_json::json!({"number": 2, "event": "v1.Proposed", "rules": 17})
     );
 }
 
@@ -381,4 +381,56 @@ fn an_unsigned_note_of_rule_set_1_counts() {
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "noted");
     assert_eq!(logged["counted"], true, "{logged}");
+}
+
+/// A `v8.Proposed` event by another program of the context `payments` of
+/// rule set 15, which gives `testing`, as `boom log --json` gives it.
+fn context_of_rule_set_15(testing: Option<boom::tier::TestingTier>) -> serde_json::Value {
+    let place = support::Place::new();
+    place.made();
+    let claim = boom::claim::Proposal::context(
+        "payments",
+        "Payments charges a card.",
+        None,
+        None,
+        &["shop:src/payments/**".to_owned()],
+    )
+    .giving_tiers(testing, None);
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: 15,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: Some(boom::entry::Attach {
+                repositories: vec!["shop".to_owned()],
+                contexts: Vec::new(),
+            }),
+            correlation: None,
+        },
+    };
+    place.append_by_hand(&entry, None);
+    place.log().pop().unwrap()
+}
+
+#[test]
+fn a_tier_of_a_rule_set_before_16_counts_for_nothing() {
+    let logged = context_of_rule_set_15(Some(boom::tier::TestingTier::Critical));
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("a context gives its tiers from rule set 16"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn a_tier_of_a_rule_set_before_16_left_out_counts() {
+    let logged = context_of_rule_set_15(None);
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(logged["rules"], 15);
 }

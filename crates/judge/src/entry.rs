@@ -16,6 +16,7 @@ use weir_instance::{Checkers, Refused};
 
 use crate::claim::{Kind, Proposal};
 use crate::events::{v1, v2, v5, v6, v7, v8};
+use crate::tier::{PlanningTier, TestingTier, Tier as _};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -1640,9 +1641,9 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 
 /// Each part of the proposal `value` that a published version of the
 /// store's schema holds and this boom does not, in words: the form that
-/// version 5 gives a relationship, an example, a context's
-/// tiers and a list of superseded claims. Passed over in silence, each
-/// would say less here than its author wrote.
+/// version 5 gives a relationship, an example and a list of superseded
+/// claims. Passed over in silence, each would say less here than its
+/// author wrote.
 fn not_held_of(value: &serde_json::Value) -> Vec<String> {
     let Some(claim) = value.get("claim") else {
         return Vec::new();
@@ -1657,16 +1658,6 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
             parts.push("it proposes an example, and this boom holds no example".to_owned());
         }
         _ => {}
-    }
-    for (field, words) in [
-        ("testing_tier", "testing tier"),
-        ("planning_tier", "planning tier"),
-    ] {
-        if claim.get(field).is_some() {
-            parts.push(format!(
-                "its claim holds a {words}, and this boom reads no {words}"
-            ));
-        }
     }
     if claim
         .get("supersedes")
@@ -1688,7 +1679,8 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
 /// intent's version is version 7's
 /// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
-/// [`Event::of`] writes a relationship as a `v8.Proposed`, any other that
+/// [`Event::of`] writes a relationship and a version that gives a tier as a
+/// `v8.Proposed`, any other that
 /// names a correlation id as a `v7.Proposed` and any other whose claim names
 /// its intents as a `v5.Proposed`. boom writes a person's accept and reject
 /// as version 1, which their host reports; the cloud writes a member's as version 2,
@@ -2273,20 +2265,24 @@ impl Event {
             .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
-        // A relationship is a `v8.Proposed`, any other version with a
-        // correlation id a `v7.Proposed`, any other that names its intents a
-        // `v5.Proposed`, and any other a `v1.Proposed`.
+        // A relationship and a version of a context that gives a tier are a
+        // `v8.Proposed`, any other version with a correlation id a
+        // `v7.Proposed`, any other that names its intents a `v5.Proposed`,
+        // and any other a `v1.Proposed`.
         let claim = value.as_ref().and_then(|value| value.get("claim"));
         let relates = claim
             .and_then(|claim| claim.get("kind")?.as_str())
             .is_some_and(|kind| kind == Kind::Relationship.as_str());
+        let gives_a_tier = [TestingTier::FIELD, PlanningTier::FIELD]
+            .iter()
+            .any(|field| claim.is_some_and(|claim| claim[*field].is_string()));
         let names_intents = claim
             .and_then(|claim| claim.get("intents")?.as_array())
             .is_some_and(|intents| !intents.is_empty());
         let correlated = value
             .as_ref()
             .is_some_and(|value| value.get("correlation").is_some());
-        let name = if act == "proposed" && relates {
+        let name = if act == "proposed" && (relates || gives_a_tier) {
             v8::Proposed::NAME
         } else if act == "proposed" && correlated {
             v7::Proposed::NAME
@@ -2423,7 +2419,8 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, a relationship a `v8.Proposed`, a
+    /// name is one of the entry's act's, a relationship or a version that
+    /// gives a tier a `v8.Proposed`, a
     /// version with a correlation id a `v7.Proposed` or a `v8.Proposed`, a
     /// version that names its intents no `v1.Proposed`, each blob it carries
     /// hashes to its fingerprint, and, where it lists its files, each blob is a
@@ -2447,6 +2444,13 @@ impl Event {
             if self.name != v8::Proposed::NAME && claim.kind == Kind::Relationship {
                 return Err(format!(
                     "it is a {} of a relationship: a relationship is a {}",
+                    self.name,
+                    v8::Proposed::NAME
+                ));
+            }
+            if self.name != v8::Proposed::NAME && claim.gives_a_tier() {
+                return Err(format!(
+                    "it is a {} whose claim gives a tier: a version that gives a tier is a {}",
                     self.name,
                     v8::Proposed::NAME
                 ));
@@ -4062,16 +4066,6 @@ mod tests {
             ),
             (
                 r#""claim":{"#,
-                r#""claim":{"testing_tier":"critical","#,
-                "this boom reads no testing tier",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"planning_tier":"manual","#,
-                "this boom reads no planning tier",
-            ),
-            (
-                r#""claim":{"#,
                 r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
                 "this boom reads no list of superseded claims",
             ),
@@ -4141,16 +4135,6 @@ mod tests {
                 r#""kind":"invariant""#,
                 r#""kind":"relationship""#,
                 "a relationship is a v8.Proposed",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"testing_tier":"critical","#,
-                "this boom reads no testing tier",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"planning_tier":"manual","#,
-                "this boom reads no planning tier",
             ),
             (
                 r#""claim":{"#,

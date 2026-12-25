@@ -891,8 +891,11 @@ pub fn narrative_page(
         }) {
             let _ = writeln!(
                 main,
-                "<div id=\"{}\">{}</div>",
+                "<div id=\"{}\">{}{}</div>",
                 escape(&waiting::anchor(batch)),
+                // Before the acts, as on the view "Waiting on you": the
+                // accept takes each context that the narrative includes.
+                waiting::lighter_tiers_html(conn, batch, base)?,
                 waiting::acts_html(batch, &waiting, context)
             );
             // The box that the page script shows at the acts' form, which

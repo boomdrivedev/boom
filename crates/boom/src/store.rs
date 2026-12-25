@@ -3414,6 +3414,10 @@ pub struct VersionView {
     pub images: Vec<String>,
     /// The globs of a context version.
     pub paths: Vec<String>,
+    /// The testing tier that a context's version gives.
+    pub testing_tier: Option<crate::tier::TestingTier>,
+    /// The planning tier that a context's version gives.
+    pub planning_tier: Option<crate::tier::PlanningTier>,
     /// The view of an outline.
     pub view: Option<String>,
     /// The narratives an outline holds, each `<name>@<version>`, in order.
@@ -3504,6 +3508,8 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             answers: proposal.answers,
             images: proposal.images,
             paths: proposal.paths,
+            testing_tier: proposal.testing_tier,
+            planning_tier: proposal.planning_tier,
             view: proposal.view,
             narratives: proposal.narratives,
             cause: proposal.cause,

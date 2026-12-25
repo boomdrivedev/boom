@@ -201,6 +201,8 @@ fn a_tools_arguments_are_its_commands() {
                 "changes",
                 "origin",
                 "paths",
+                "testing_tier",
+                "planning_tier",
                 "includes",
                 "answers",
                 "view",
@@ -254,6 +256,14 @@ fn a_tools_arguments_are_its_commands() {
             "outline",
             "relationship"
         ])
+    );
+    assert_eq!(
+        properties["testing_tier"]["enum"],
+        json!(["low", "standard", "critical"])
+    );
+    assert_eq!(
+        properties["planning_tier"]["enum"],
+        json!(["none", "auto", "manual"])
     );
     assert_eq!(properties["replaces"]["type"], "array");
     assert_eq!(properties["replaces"]["items"]["type"], "string");
@@ -1291,4 +1301,26 @@ fn the_intent_acts_asked_of_the_server() {
         message.contains("the tool that runs the work reads the acts after its own position"),
         "{message}"
     );
+}
+
+#[test]
+fn a_context_with_its_tiers_through_its_tool() {
+    let place = Place::new();
+    place.made();
+    let result = place.call(
+        "propose",
+        json!({
+            "kind": "context",
+            "name": "payments",
+            "statement": "Payments charges a card.",
+            "paths": ["shop:src/payments/**"],
+            "testing_tier": "critical",
+            "planning_tier": "manual",
+            "provenance": "run-1",
+        }),
+    );
+    assert_eq!(result["isError"], false, "{result}");
+    let claim = place.last_signed()["claim"].clone();
+    assert_eq!(claim["testing_tier"], "critical");
+    assert_eq!(claim["planning_tier"], "manual");
 }

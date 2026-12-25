@@ -9,6 +9,8 @@
 //! another version of its claim with the words of its paragraph there,
 //! each in the judge's one form of a note
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! The page of a context gives its two tiers and, for a version that
+//! waits, each glob whose paths can get a lighter one by its accept.
 //! `boom page` draws a narrative and a claim from it, and the cloud's page
 //! from the WebAssembly module's, which finds a note's selected words in a
 //! paragraph's words. The materializer writes the same page of each version
@@ -23,11 +25,12 @@ use serde_json::{json, Value};
 use crate::claim::Kind;
 use crate::db::Db;
 use crate::html;
-use crate::judge::Status;
+use crate::judge::{Claim, Status, Version};
 use crate::narrative;
 use crate::notes::Shown;
 use crate::relationship::Relationship;
 use crate::tables::{self, Scope};
+use crate::tier::{self, Lighter, PlanningTier, TestingTier, Tier as _};
 use crate::Failure;
 
 /// A claim's version as its page.
@@ -53,6 +56,42 @@ pub struct Page {
     /// The correlation id of the version, where it has one: the run of work
     /// that made it.
     pub correlation: Option<String>,
+    /// What a version of a context gives of its tiers; none for a claim of
+    /// another kind.
+    pub tiers: Option<Tiers>,
+}
+
+/// The tiers of a version of a context, and what a person's accept of it
+/// can make lighter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tiers {
+    /// Its testing tier, or none for the policy file's.
+    pub testing: Option<TestingTier>,
+    /// Its planning tier, or none for the policy file's.
+    pub planning: Option<PlanningTier>,
+    /// Each glob whose paths can get a lighter tier by the accept of a
+    /// version that waits; empty for a version that does not wait.
+    pub lighter: Vec<Lighter>,
+}
+
+impl Tiers {
+    /// The tiers of `version` of `claim`; none where it is no context.
+    pub fn of(claim: &Claim, version: &Version) -> Option<Tiers> {
+        (claim.kind == Kind::Context).then(|| Tiers {
+            testing: version.proposal.testing_tier,
+            planning: version.proposal.planning_tier,
+            lighter: if version.status == Status::Proposed {
+                let accepted = claim
+                    .standing
+                    .as_deref()
+                    .and_then(|standing| claim.version(standing))
+                    .map(|standing| &standing.proposal);
+                tier::lighter(accepted, &version.proposal)
+            } else {
+                Vec::new()
+            },
+        })
+    }
 }
 
 /// A note on another version of the page's claim, with the words of its
@@ -130,7 +169,8 @@ impl Included {
 impl Page {
     /// The page in its one JSON form, which the WebAssembly module gives
     /// and each example's `pages` holds: a relationship's gives
-    /// `relationship`, as its entry holds it, and its `line` too.
+    /// `relationship`, as its entry holds it, and its `line` too, and only
+    /// a context's gives `testing_tier`, `planning_tier` and `lighter`.
     pub fn json(&self) -> Value {
         let mut json = json!({
             "claim": self.claim,
@@ -156,6 +196,11 @@ impl Page {
         if let Some(relationship) = &self.relationship {
             json["relationship"] = json!(relationship);
             json["line"] = json!(relationship.line());
+        }
+        if let Some(tiers) = &self.tiers {
+            json[TestingTier::FIELD] = tier::json_of(tiers.testing);
+            json[PlanningTier::FIELD] = tier::json_of(tiers.planning);
+            json["lighter"] = tiers.lighter.iter().map(Lighter::json).collect();
         }
         json
     }
@@ -288,6 +333,7 @@ pub fn page(
         others,
         relationship: shown.proposal.relationship.clone(),
         correlation: shown.correlation.clone(),
+        tiers: Tiers::of(held, shown),
     }))
 }
 
