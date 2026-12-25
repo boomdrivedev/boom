@@ -8,18 +8,19 @@ dependsOn: ['judge']
 tasks:
   format:
     script: 'cargo fmt --check -p boom && biome format crates/boom/assets/page crates/boom/tests/browser'
-    inputs: ['/crates/boom/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Clippy is the crate's type check too (one-task-per-check).
   lint:
     script: 'cargo clippy -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser && cargo deny --offline --locked --manifest-path crates/boom/Cargo.toml --config deny.toml check licenses'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # No browser test: program:test runs tests/browser.
   test:
     script: 'cargo test -p boom'
-    inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/schema/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as

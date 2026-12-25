@@ -13,16 +13,17 @@ tasks:
     inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # Clippy is the crate's type check too (one-task-per-check).
+  # Clippy is the crate's type check too (one-task-per-check). Of the tests of
+  # the crate boom, it and test compile the two files that they share alone.
   lint:
     script: 'cargo clippy -p boom-program --all-targets --all-features -- -D warnings && cargo deny --offline --locked --manifest-path crates/boom-program/Cargo.toml --config deny.toml check licenses'
-    inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '!/crates/boom/src/tests/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The end-to-end set, which runs the built program.
   test:
     script: 'cargo test -p boom-program'
-    inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/**/*', '/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
+    inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/**/*', '!/crates/boom/src/tests/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/plugins/claude-code/hooks/hooks.json']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
