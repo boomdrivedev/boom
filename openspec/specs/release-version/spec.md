@@ -38,7 +38,7 @@ boom's flake SHALL fetch each git crate at the revision that `Cargo.lock` names,
 
 ### Requirement: The flake gives boom and its plugin at one revision
 
-boom's flake SHALL give, for each of aarch64-darwin, aarch64-linux and x86_64-linux, the package `boom`, also its default, and `boom-claude-plugin`, the plugin's folder of the same tree, both from the flake's one revision, so a machine installs boom and its plugin from one commit. Neither SHALL give a `version`. Each SHALL carry the flake's revision as `revision`, which no build SHALL take. `boom` SHALL hand its build the tree id of the flake's files as `BOOM_TREE`, so two commits of the same files are one package. It SHALL give no other system.
+boom's flake SHALL give, for aarch64-darwin, aarch64-linux and x86_64-linux and no other system, the package `boom`, also its default, and `boom-claude-plugin`, the plugin's folder of the same tree, both at the flake's one revision. Neither SHALL give a `version`. Each SHALL carry the revision as `revision`, which no build SHALL take. `boom` SHALL hand its build the tree id of the flake's files as `BOOM_TREE`, so two commits of the same files are one package.
 
 #### Scenario: Every system evaluates
 

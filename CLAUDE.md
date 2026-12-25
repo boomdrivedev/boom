@@ -268,16 +268,24 @@ registers, and the server holds no key
 Each landing that changes boom is a version that git-cliff names in
 timber's publish, which tags the commit that main landed; no file of the
 tree carries a version, `cliff.toml` is the template of the notes,
-`.config/timber.toml` declares boom to timber as a component of no
-output, with the paths that version it, the prefix `v` and its bump,
+`.config/timber.toml` declares boom to timber as a component of three
+archives of the program, `boom-<system>.tar.gz` for x86_64-linux,
+aarch64-linux and aarch64-darwin, with the paths that version it, the prefix `v` and its bump,
 beside the site, the workflow `timber`, `.github/workflows/timber.yml`,
 which `timber init actions` writes, publishes each landing on main by
 the one step of timber's action, signed as the policy's signer `main`,
 and applies each installation that follows beta: boom's GitHub release
 and the site's Worker at `boom.boomdrive.dev`. `.github/workflows/`
 holds sluice's pool, `sluice.yml` and `sluice-pr.yml`, beside it and
-no other workflow; the pool builds the site's archive for each gate
-(`every-merge-and-each-deploy-runs-one-timber-workflow`,
+no other workflow; for each gate the pool builds the site's archive and
+the three archives of the program, each by `crates/boom-program/dist.sh`
+on a machine of GitHub's of its system, and none on a computer of ours.
+boom's GitHub release carries the three, each static on Linux and linked
+with the system's libraries alone on macOS
+(`every-family-tool-has-a-command-line-for-each-system-and-a-site`,
+`the-linux-archives-build-with-zig-from-the-trees-pins`,
+`a-bolts-merge-builds-the-same-files-as-a-merge-into-main`,
+`every-merge-and-each-deploy-runs-one-timber-workflow`,
 `sluice-runs-in-a-workflow-by-its-own-action`,
 `a-site-is-a-component-that-timber-publishes-and-applies`). boom's
 flake gives boom and its plugin at one revision

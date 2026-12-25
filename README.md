@@ -827,8 +827,13 @@ publish at each push to main, by the one step of timber's action,
 takes on GitHub. A landing makes a version where it changes
 what boom's flake builds, or the plugin or the marketplace that a host
 takes at the tag, as `.config/timber.toml` declares. No file of the
-tree carries a version: `boom --version` names the revision that boom
-was built from and the build that made it.
+tree carries a version: `boom --version` names the tree of the files that
+boom was built from and the build that made it.
+
+Each release on GitHub holds the program for each system,
+`boom-x86_64-linux.tar.gz`, `boom-aarch64-linux.tar.gz` and
+`boom-aarch64-darwin.tar.gz`, which needs no Nix and no other library.
+Unpack the one for your computer, and put `boom` on your `PATH`.
 
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's
@@ -851,7 +856,7 @@ imports = [ inputs.boom.darwinModules.boom ];
 services.boom.enable = true;
 ```
 
-The package names no version: its binary names the flake's revision. To
+The package names no version: its program names the tree of the flake's files. To
 install it at the version of the tag you took, give the module the
 package's `withVersion` with that version, which gives the same binary
 with `boom.version` beside it and builds nothing again. `withVersion`
@@ -918,10 +923,10 @@ tag.
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
-| `.config/timber.toml` | timber's policy for boom: boom, a component of no output, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
-| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast`, `#check-openspec` and the site's archive, and the pool `forge` on GitHub's runner that builds the archive |
+| `.config/timber.toml` | timber's policy for boom: boom, a component of one archive for each system, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
+| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast`, `#check-openspec` the site's archive and the program's three, and the pool `forge` on GitHub's runners that builds the archives |
 | `.github/workflows/timber.yml` | the workflow `timber`, which `timber init actions` writes: at each push to main, timber's publish of the landing and its follow, and each apply the cloud dispatches, by the one step of timber's action, which `nix:test` holds |
-| `.github/workflows/sluice.yml`, `sluice-pr.yml` | sluice's pool: a gate's run of the site's archive on GitHub's runner, by sluice's action, then its signature, and a pull request's head run |
+| `.github/workflows/sluice.yml`, `sluice-pr.yml` | sluice's pool: a gate's run of the site's archive and of each archive of the program on GitHub's runners, by sluice's action, then its signature, and a pull request's head run |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
 | `docs/diagrams/` | the README's diagram, generated from the site's |
 | `LICENSE-MIT`, `LICENSE-APACHE` | boom's two licenses, of which each user takes one |

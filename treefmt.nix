@@ -70,8 +70,12 @@ in
     # does not write.
     ".github/workflows/sluice.yml"
     ".github/workflows/sluice-pr.yml"
+    # The answers of program:dist-cases, which it compares byte for byte with
+    # what crates/boom-program/dist.sh answers over each case.
+    "crates/boom-program/dist-cases/*/said.txt"
     # Build outputs and caches.
     "target/**"
+    "crates/boom-program/dist/**"
     ".devenv/**"
     ".moon/cache/**"
     "site/node_modules/**"

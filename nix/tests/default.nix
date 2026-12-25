@@ -37,6 +37,7 @@ in
     ./packages.nix
     ./modules.nix
     ./policy.nix
+    ./archives.nix
     ./release.nix
     ./site.nix
   ];

@@ -3,7 +3,7 @@
 # (a-versions-notes-are-rendered-by-the-version-rules-tool). timber's
 # policy, .config/timber.toml, gives the bump and the prefix of the tag,
 # so this file names neither, nor the initial version, which timber's
-# version rule gives. It names no output, so timber's publish makes no
+# version rule gives. It names no output of git-cliff's, so timber's publish makes no
 # release commit for boom, and the tree keeps no changelog
 # (a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs).
 #
