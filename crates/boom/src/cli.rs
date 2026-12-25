@@ -1160,7 +1160,10 @@ where
         let served = store::resolve(cli.store.as_deref(), None, env).and_then(|location| {
             crate::host::run(
                 &location.folder,
-                location.accounts.as_deref().map(crate::host::Accounts::at),
+                location
+                    .accounts
+                    .as_deref()
+                    .map(|accounts| crate::host::Accounts::at(accounts, &location.folder)),
             )
         });
         return match served {
@@ -1266,6 +1269,9 @@ where
     } = &cli.command
     {
         return artifact(cli.json, path, fingerprint);
+    }
+    if let Command::Verify = &cli.command {
+        return verify(cli.json, path);
     }
     if let Command::Wait {
         target,
@@ -1527,15 +1533,19 @@ fn wait(
         let read = Store::open(&path).and_then(|mut store| {
             store.read(|conn| {
                 let (number, _) = store::head_entry(conn)?;
+                let stopped = conn.stopped()?;
                 if head == Some(number) {
-                    return Ok((number, None));
+                    return Ok((number, stopped, None));
                 }
-                Ok((number, Some(crate::round::round(conn, &target)?)))
+                let round = crate::round::round(conn, &target)?;
+                Ok((number, stopped, Some(round)))
             })
         });
+        let mut stops = None;
         match read {
-            Ok((number, computed)) => {
+            Ok((number, stopped, computed)) => {
                 head = Some(number);
+                stops = stopped;
                 if computed.is_some() {
                     round = computed;
                 }
@@ -1546,6 +1556,10 @@ fn wait(
         first = false;
         if let Some(ended @ crate::round::Round::Ended { .. }) = &round {
             return wait_answer(json, &target, ended);
+        }
+        // The end of the round may lie past the stop.
+        if let Some(stopped) = stops {
+            return failed(json, Failure::not_run(stopped.words()));
         }
         let left = timeout.map(|timeout| timeout.saturating_sub(started.elapsed()));
         if left == Some(std::time::Duration::ZERO) {
@@ -2023,7 +2037,7 @@ fn execute(
             person,
             env,
         ),
-        Command::Verify => verify(&path?),
+        Command::Verify => unreachable!("boom verify answers before a command answers"),
         Command::Query {
             repository,
             if_declared,
@@ -2234,6 +2248,7 @@ fn import_ledger(path: &Location, file: &Path) -> Result<Answer, Failure> {
             "moved": moved.moved,
             "unnamed_blobs": moved.unnamed,
             "head": {"number": number, "hash": hash},
+            "stopped": null,
         }),
         words,
     })
@@ -2757,6 +2772,7 @@ fn intent_acts(path: &Location, after: u64) -> Result<Answer, Failure> {
                 "format": "boom-intent-acts/1",
                 "after": after,
                 "head": head,
+                "stopped": conn.stopped()?,
                 "acts": acts,
             }),
             words,
@@ -5334,6 +5350,7 @@ fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
                 "format": "boom-sends/1",
                 "after": after,
                 "head": head,
+                "stopped": conn.stopped()?,
                 "sends": read.sends.iter().map(crate::sends::Send::json).collect::<Vec<_>>(),
             }),
             words,
@@ -6987,6 +7004,7 @@ fn log(path: &Location) -> Result<Answer, Failure> {
             json: json!({
                 "format": "boom-log/2",
                 "head": {"number": number, "hash": hash},
+                "stopped": conn.stopped()?,
                 "entries": entries,
             }),
             words,
@@ -6994,8 +7012,14 @@ fn log(path: &Location) -> Result<Answer, Failure> {
     })
 }
 
-fn verify(path: &Location) -> Result<Answer, Failure> {
-    let verified = Store::open(path)?.verify()?;
+/// `boom verify`: what [`Store::verify`] found, exit 0. Where an event
+/// stopped the tables, the entries from it on are not checked: it says so,
+/// naming the event, and exits 3.
+fn verify(json: bool, path: Result<Location, Failure>) -> Outcome {
+    let verified = match path.and_then(|path| Store::open(&path)?.verify()) {
+        Ok(verified) => verified,
+        Err(failure) => return failed(json, failure),
+    };
     let rebuilt = if verified.rebuilt.is_empty() {
         "No table differed from the replay.".to_owned()
     } else {
@@ -7004,18 +7028,29 @@ fn verify(path: &Location) -> Result<Answer, Failure> {
             verified.rebuilt.join(", ")
         )
     };
-    Ok(Answer {
-        json: json!({
-            "format": "boom-verify/2",
-            "head": {"number": verified.seq, "hash": verified.head},
-            "tree": "holds",
-            "rebuilt": verified.rebuilt,
-        }),
-        words: format!(
-            "The tree holds, to entry {} of the store's log, its head {}.\n{rebuilt}\n",
-            verified.seq, verified.head
-        ),
-    })
+    let mut words = format!(
+        "The tree holds, to entry {} of the store's log, its head {}.\n{rebuilt}\n",
+        verified.seq, verified.head
+    );
+    if let Some(stopped) = &verified.stopped {
+        words.push_str(&format!(
+            "The entries from {}, {}, on are not checked: this boom does not read it.\n",
+            stopped.number, stopped.event
+        ));
+    }
+    let object = json!({
+        "format": "boom-verify/2",
+        "head": {"number": verified.seq, "hash": verified.head},
+        "stopped": verified.stopped,
+        "tree": "holds",
+        "rebuilt": verified.rebuilt,
+    });
+    Outcome {
+        bytes: None,
+        code: if verified.stopped.is_some() { 3 } else { 0 },
+        stdout: if json { format!("{object}\n") } else { words },
+        stderr: String::new(),
+    }
 }
 
 /// A standing claim's fields as `boom query` gives them, in its order;
@@ -7246,6 +7281,7 @@ fn query(
             "format": "boom-query/3",
             "repository": null,
             "head": null,
+            "stopped": null,
             "claims": [],
         }),
         words: String::new(),
@@ -7330,6 +7366,7 @@ fn query(
             "format": "boom-query/3",
             "repository": repository,
             "head": {"number": number, "hash": hash},
+            "stopped": conn.stopped()?,
             "claims": claims,
         });
         if !files.is_empty() {
@@ -7424,6 +7461,7 @@ fn elaboration_notes(
                 "repository": null,
                 "elaboration": elaboration_json(&elaboration),
                 "head": {"number": number, "hash": hash},
+                "stopped": conn.stopped()?,
                 "claims": [],
                 "notes": shown,
             }),
@@ -7567,6 +7605,7 @@ fn search(
             "words": words,
             "repository": repository,
             "head": {"number": number, "hash": hash},
+            "stopped": conn.stopped()?,
             "total": total,
             "claims": claims,
         });
@@ -7835,6 +7874,7 @@ fn terms_check(
             let answer = json!({
                 "format": "boom-terms-check/1",
                 "head": null,
+                "stopped": null,
                 "files": [],
                 "found": [],
             });
@@ -7863,6 +7903,7 @@ fn terms_check(
             let answer = json!({
                 "format": "boom-terms-check/1",
                 "head": {"number": report.head.0, "hash": report.head.1},
+                "stopped": report.stopped,
                 "files": report.files,
                 "found": [],
             });
@@ -7893,6 +7934,7 @@ fn terms_check(
                 "refused": {
                     "reason": reason,
                     "head": {"number": report.head.0, "hash": report.head.1},
+                    "stopped": report.stopped,
                     "found": report.found,
                 },
             });
@@ -7949,6 +7991,7 @@ fn terms_input(
 /// What a check found, with the entry of the log it read at.
 struct TermsReport {
     head: (u64, String),
+    stopped: Option<crate::db::Stopped>,
     files: Vec<Value>,
     found: Vec<Value>,
     words: String,
@@ -7980,6 +8023,7 @@ fn terms_found(
     let read = store::read_terms(&path)?;
     let mut report = TermsReport {
         head: read.head.clone(),
+        stopped: read.stopped.clone(),
         files: Vec::new(),
         found: Vec::new(),
         words: String::new(),

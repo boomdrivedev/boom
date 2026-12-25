@@ -141,11 +141,11 @@ impl Machine {
 
 /// The store's last event through `host`.
 async fn last(host: &mut Host, drive: &str) -> u64 {
-    let (rows, _) = host
+    let answered = host
         .read(drive, "SELECT coalesce(max(seq), 0) FROM acts", &[])
         .await
         .unwrap();
-    rows[0].get::<i64>(0).unwrap() as u64
+    answered.rows[0].get::<i64>(0).unwrap() as u64
 }
 
 /// Sends at a commit.
@@ -479,7 +479,7 @@ mod a_failed_send {
         let mut client =
             host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
                 .expect("boom host runs");
-        let (rows, fixed) = client
+        let host::Answered { rows, fixed, .. } = client
             .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
             .unwrap();
         let acts: Vec<String> = rows.into_iter().map(|row| row.get(0).unwrap()).collect();

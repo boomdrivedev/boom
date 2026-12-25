@@ -13,7 +13,7 @@
 //! holds both in its binary and serves them under the token, and each
 //! response refuses each other script with its policy.
 
-use crate::db::Db;
+use crate::db::{Db, Stopped};
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
@@ -352,6 +352,9 @@ pub struct Context {
     /// The number of the person's notes not yet sent, which the bar
     /// gives with Send; 0 where the page knows no person.
     pub unsent: usize,
+    /// The event that stopped the store's tables, where one did, which
+    /// each page says at its top.
+    pub stopped: Option<Stopped>,
     /// The path of the page under the base, which the bar's Send sends
     /// the browser back to.
     pub back: String,
@@ -514,12 +517,15 @@ struct Shell<'a> {
     unsent: usize,
     /// The path of the page under the base.
     back: &'a str,
+    /// The event that stopped the store's tables, where one did.
+    stopped: Option<&'a Stopped>,
 }
 
-/// The whole document around `main`: the bar with each view, the search
-/// form, the count of the person's notes not yet sent with Send, where
-/// there are some, and the log's entry; the control that folds the sidebar and the
-/// sidebar, where the view gives one; `<main>`; Mermaid's license where
+/// The whole document around `main`, which starts with the words of the
+/// event that stopped the store's tables, where one did: the bar with each
+/// view, the search form, the count of the person's notes not yet sent with
+/// Send, where there are some, and the log's entry; the control that folds
+/// the sidebar and the sidebar, where the view gives one; `<main>`; Mermaid's license where
 /// `main` draws a diagram; boom's page script where the page loads it;
 /// and Mermaid's script where `main` draws a diagram. Each view has this
 /// one shell.
@@ -580,6 +586,12 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
     } else {
         String::new()
     };
+    let stale = page.stopped.map_or_else(String::new, |stopped| {
+        format!(
+            "<p class=\"stale\" role=\"status\">This page is stale: {}.</p>\n",
+            escape(&stopped.words())
+        )
+    });
     let (control, side) = match &page.side {
         Some(side) => (
             "<input type=\"checkbox\" id=\"contents\" class=\"fold\">\
@@ -598,7 +610,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
          <input type=\"search\" name=\"q\" value=\"{query}\" placeholder=\"Search the book and the claims\" aria-label=\"Search the book and the claims\">\
          <button type=\"submit\">Search</button></form>{send}\
          <span class=\"entry\">entry {entry}</span></header>\n\
-         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
+         {control}<div class=\"page\">\n{side}<main>\n{stale}{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
         title = escape(page.title),
         query = escape(page.query),
         entry = page.entry,
@@ -688,6 +700,7 @@ details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;bor
 .claim details>summary{cursor:pointer;color:var(--soft);font-size:12px}
 .note{background:var(--note);border-color:var(--note-edge)}
 .note.answered{background:var(--done);border-color:var(--done-edge)}
+.stale{margin:0 0 1rem;padding:.55rem .8rem;border-left:3px solid #b4452c;border-radius:0 6px 6px 0;background:var(--note);font:14px/1.5 system-ui,sans-serif}
 .asking{background:var(--note);border-color:var(--note-edge)}
 .asking.ended{border-color:#b4452c}
 .asking textarea{width:100%;min-height:3rem;margin:.3rem 0}
@@ -1011,6 +1024,7 @@ pub fn narrative_page(
         waiting: waiting_count(conn)?,
         script: true,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))
@@ -1402,6 +1416,7 @@ pub fn book_page(
         waiting: waiting_count(conn)?,
         script: false,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))
@@ -1444,6 +1459,7 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         waiting: waiting_count(conn)?,
         script: false,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))
@@ -1827,6 +1843,7 @@ impl Page {
                 signing: Signing::Given,
                 settings: settings::path(&self.env),
                 unsent: 0,
+                stopped: None,
                 back: String::new(),
                 asking: None,
                 key: None,
@@ -2068,6 +2085,7 @@ impl Server {
             Some(person) => crate::sends::unsent(conn, person)?.len(),
             None => 0,
         };
+        context.stopped = conn.stopped()?;
         back.clone_into(&mut context.back);
         context.asking = self.signing.shown(back, Instant::now());
         context.key = match settings::key(&self.env) {
@@ -2193,7 +2211,27 @@ impl Server {
             };
             crate::cli::write_act(&mut store, signer.as_ref(), &asked).map(|_| ())
         };
+        if let Some(told) = self.stopped(&place) {
+            return told;
+        }
         self.signed(place, "The act was not written", work)
+    }
+
+    /// The answer to an act made at `place` where the store's tables
+    /// stopped: 303 to the place, which says so once with the act's form
+    /// again, and no key asked. None where the act goes on, as where the
+    /// store cannot be read, which the act itself then says.
+    fn stopped(&self, place: &touch::Place) -> Option<Reply> {
+        let stopped = Store::open(&self.path)
+            .and_then(|store| store.stopped())
+            .ok()??;
+        self.signing
+            .refused(&self.context.base, place, &stopped.words());
+        Some(Reply {
+            status: 303,
+            location: Some(place.url(&self.context.base)),
+            ..Reply::page(String::new())
+        })
     }
 
     /// Signs `work`, an act made at `place`, on a thread of its own, its
@@ -2371,6 +2409,9 @@ impl Server {
             )
             .map(|_| ())
         };
+        if let Some(told) = self.stopped(&place) {
+            return told;
+        }
         self.signed(place, "The note was not written", work)
     }
 }

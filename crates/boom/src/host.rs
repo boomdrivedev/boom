@@ -73,14 +73,17 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
+use std::future::Future;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
+use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::{
@@ -88,13 +91,14 @@ use weir_attach::{
     HostKey, KeyError, KeyName, KeyStore, StoreFile, SyncToken, FILES_PER_ASK,
 };
 use weir_bounded::Halt;
+use weir_resident::children::Children;
 use weir_resident::run::{Ask, Run, Why};
 use weir_resident::store::OpenStore;
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
-use weir_resident::tasks::Clock;
+use weir_resident::tasks::{Clock, Tasks};
 use weir_resident::version::Reach;
 
-use crate::db::{Db, Row, SqlValue};
+use crate::db::{Db, Row, SqlValue, Stopped};
 use crate::files::Files;
 use crate::host_log::{Heard, Say};
 use crate::store::STORE;
@@ -241,15 +245,62 @@ pub fn host_calls() -> CallLabels {
 
 /// The host's credential store, reached at each ask for a token and at no
 /// other time, so no opening, and no store with no backend, reads it.
-pub struct HostCredentials;
+/// weir's store runs its program for a read as a child of boom host, to
+/// the read's limit or the halt of the ask, whichever comes first
+/// (each-process-a-tool-starts-goes-through-weir-residents-child-call).
+/// The children are owned at the first read, with their records in the
+/// folder of boom's stores.
+pub struct HostCredentials {
+    state: PathBuf,
+    tasks: Tasks,
+    children: OnceCell<Children>,
+}
 
-impl KeyStore for HostCredentials {
-    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
-        weir_attach::credential_store()?.keep(name, key)
+impl HostCredentials {
+    /// The credential store of a boom host whose state folder, the folder
+    /// of boom's stores, is `state`.
+    pub fn new(state: &Path) -> HostCredentials {
+        HostCredentials {
+            state: state.to_path_buf(),
+            tasks: Tasks::new(),
+            children: OnceCell::new(),
+        }
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        weir_attach::credential_store()?.read(name)
+    /// weir's store of host keys for this operating system.
+    async fn store(&self, halt: &Halt) -> Result<Box<dyn KeyStore>, KeyError> {
+        let children = self
+            .children
+            .get_or_try_init(|| Children::own(&self.state, &self.tasks, 1))
+            .await
+            .map_err(|error| KeyError::Store {
+                run: "the credential store's program".to_owned(),
+                why: format!(
+                    "boom host could not own its children in {}: {error}",
+                    self.state.display()
+                ),
+            })?;
+        weir_attach::credential_store(Arc::new(children.clone()), halt).await
+    }
+}
+
+impl KeyStore for HostCredentials {
+    /// Keeps `key` under `name`, blocking its thread of the runtime while
+    /// weir finds the store.
+    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
+        let halt = Halt::default();
+        let store = tokio::task::block_in_place(|| {
+            tokio::runtime::Handle::current().block_on(self.store(&halt))
+        })?;
+        store.keep(name, key)
+    }
+
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        Box::pin(async move { self.store(halt).await?.read(name, halt).await })
     }
 }
 
@@ -272,11 +323,12 @@ pub struct Accounts {
 
 impl Accounts {
     /// The accounts of the folder `folder`, with the host's credential
-    /// store.
-    pub fn at(folder: &Path) -> Accounts {
+    /// store, whose children's records lie in `state`, the folder of
+    /// boom's stores.
+    pub fn at(folder: &Path, state: &Path) -> Accounts {
         Accounts {
             folder: folder.to_path_buf(),
-            keys: Arc::new(HostCredentials),
+            keys: Arc::new(HostCredentials::new(state)),
             labels: host_calls(),
         }
     }
@@ -390,12 +442,17 @@ impl Host {
     }
 
     /// Says what changed in the sync of each store since the last look,
-    /// and each failure of a drive's sends and fetches since then.
+    /// each store whose tables stopped since then, and each failure of a
+    /// drive's sends and fetches since then.
     pub fn say_what_changed(&mut self) {
         let now = tokio::time::Instant::now();
         let mut lines = Vec::new();
         for (drive, open) in &self.stores {
             lines.extend(self.heard.sync(drive, &open.health(), now));
+            // A look that cannot read the tables says nothing of a stop.
+            if let Some(Ok(stopped)) = open.leader().map(|leader| stopped_of(&leader)) {
+                lines.extend(self.heard.stop(drive, stopped));
+            }
         }
         for (drive, cloud) in &self.clouds {
             let unsaid = std::mem::take(&mut cloud.kept().unsaid);
@@ -487,25 +544,28 @@ impl Host {
         drive: &str,
         sql: &str,
         binds: &[SqlValue],
-    ) -> Result<(Vec<Row>, u64), Failure> {
+    ) -> Result<Answered, Failure> {
         let backend = self.store(drive).await?.backend().clone();
         let leader = self.leader(drive).await?;
-        let (rows, last) = read_tables(&leader, sql, binds)?;
-        let fixed = match backend {
+        let mut answered = read_tables(&leader, sql, binds)?;
+        let last = answered.fixed;
+        answered.fixed = match backend {
             Backend::None => last,
             Backend::Cloud { .. } | Backend::Given { .. } => {
                 let upstream = leader.sync_state().borrow().upstream_head.global;
                 u64::try_from(upstream).unwrap_or(0).min(last)
             }
         };
-        Ok((rows, fixed))
+        Ok(answered)
     }
 
     /// Commits `events`, each its name and its arguments, to `drive`'s
     /// store where its last event is still `base`: the store moved
-    /// otherwise, and nothing is committed. Refused, and nothing
-    /// committed, where an event does not hold to its schema or lists a
-    /// file that this machine does not keep beside the store. For a store
+    /// otherwise, and nothing is committed. Not run where the store's
+    /// tables stopped, naming the event that stopped them. Refused, and
+    /// nothing committed, where an event is none that boom commits
+    /// ([`crate::entry::may_commit`]), does not hold to its schema or lists
+    /// a file that this machine does not keep beside the store. For a store
     /// that syncs with the cloud, it first sends each file that the events
     /// list and the host has not sent, so the store pushes each event
     /// after its files.
@@ -518,7 +578,11 @@ impl Host {
         let leader = self.leader(drive).await?;
         let last = {
             let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-            crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0
+            let (state, log) = (db.state_conn(), db.eventlog_conn());
+            if let Some(stopped) = crate::store::stopped_in(state, log)? {
+                return Err(Failure::not_run(stopped.words()));
+            }
+            crate::store::head_entry(&crate::db::Sqlite(state))?.0
         };
         if last != base {
             return Ok(Committed::Moved(last));
@@ -533,6 +597,7 @@ impl Host {
         let inputs = events
             .into_iter()
             .map(|(name, args)| {
+                crate::entry::may_commit(&name).map_err(Failure::refused)?;
                 crate::entry::held_to_schema(&name, &args).map_err(Failure::refused)?;
                 crate::ledger::raw(&name, args)
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))
@@ -940,14 +1005,14 @@ fn matches(file: &StoreFile, bytes: &[u8]) -> bool {
 }
 
 /// The rows that `sql`, a statement that reads, gives on the tables of
-/// `leader`, with the number of the log's last event: refused where the
-/// statement writes. It holds the leader's database while it reads, so it
-/// reads each transaction whole.
+/// `leader`, with the number of the last event that they hold and the event
+/// that stopped them: refused where the statement writes. It holds the
+/// leader's database while it reads, so it reads each transaction whole.
 pub(crate) fn read_tables(
     leader: &livestore_sync::Leader,
     sql: &str,
     binds: &[SqlValue],
-) -> Result<(Vec<Row>, u64), Failure> {
+) -> Result<Answered, Failure> {
     let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
     let conn = db.state_conn();
     let readonly = conn
@@ -960,14 +1025,36 @@ pub(crate) fn read_tables(
         ));
     }
     let rows = crate::db::Sqlite(conn).rows(sql, binds)?;
-    let last = crate::store::head_entry(&crate::db::Sqlite(conn))?.0;
-    Ok((rows, last))
+    Ok(Answered {
+        rows,
+        fixed: crate::store::head_entry(&crate::db::Sqlite(conn))?.0,
+        stopped: crate::store::stopped_in(conn, db.eventlog_conn())?,
+    })
+}
+
+/// The event that stopped the tables of `leader`'s store, where one did.
+fn stopped_of(leader: &livestore_sync::Leader) -> Result<Option<Stopped>, Failure> {
+    let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
+    crate::store::stopped_in(db.state_conn(), db.eventlog_conn())
+}
+
+/// What a read of a drive's tables gives, read under one lock.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answered {
+    /// The rows.
+    pub rows: Vec<Row>,
+    /// The newest event that the store's orderer had fixed, among those
+    /// that the tables hold.
+    pub fixed: u64,
+    /// The event that stopped the tables, where one did.
+    pub stopped: Option<Stopped>,
 }
 
 /// The answer to `ask` where it is a `hello` or a `read`, as `boom host`
 /// and a command that holds a store alone both give it: a `hello` with
-/// the version, the revision and the build of `identity`, and for a `read` the rows
-/// and the newest fixed event that `read` gives for the ask's drive,
+/// the version, the revision and the build of `identity`, and for a `read`
+/// the rows, the newest fixed event and the event that stopped the tables,
+/// that `read` gives for the ask's drive,
 /// statement and binds. None for any other ask.
 pub(crate) async fn hello_or_read<Read, Fut>(
     ask: &Value,
@@ -976,7 +1063,7 @@ pub(crate) async fn hello_or_read<Read, Fut>(
 ) -> Option<Value>
 where
     Read: FnOnce(String, String, Vec<SqlValue>) -> Fut,
-    Fut: std::future::Future<Output = Result<(Vec<Row>, u64), Failure>>,
+    Fut: std::future::Future<Output = Result<Answered, Failure>>,
 {
     match ask["ask"].as_str() {
         Some("hello") => Some(identity.hello(json!({"answer": "hello"}))),
@@ -989,10 +1076,11 @@ where
             let binds: Vec<SqlValue> =
                 serde_json::from_value(ask["binds"].clone()).unwrap_or_default();
             Some(match read(drive, sql, binds).await {
-                Ok((rows, fixed)) => json!({
+                Ok(answered) => json!({
                     "answer": "rows",
-                    "rows": rows.into_iter().map(|row| Value::Array(row.0)).collect::<Vec<_>>(),
-                    "fixed": fixed,
+                    "rows": answered.rows.into_iter().map(|row| Value::Array(row.0)).collect::<Vec<_>>(),
+                    "fixed": answered.fixed,
+                    "stopped": answered.stopped,
                 }),
                 Err(failure) => failed(failure),
             })
@@ -1636,14 +1724,13 @@ impl Client {
         }
     }
 
-    /// The rows of `sql` on `drive`'s tables, through `boom host`, with
-    /// the number of the newest event its orderer had fixed.
+    /// What `sql` reads of `drive`'s tables, through `boom host`.
     pub fn read(
         &mut self,
         drive: &str,
         sql: &str,
         binds: &[SqlValue],
-    ) -> Result<(Vec<Row>, u64), Failure> {
+    ) -> Result<Answered, Failure> {
         let answer = self.ask(&json!({
             "ask": "read",
             "drive": drive,
@@ -1658,7 +1745,11 @@ impl Client {
                     .collect()
             })
             .unwrap_or_default();
-        Ok((rows, answer["fixed"].as_u64().unwrap_or(0)))
+        Ok(Answered {
+            rows,
+            fixed: answer["fixed"].as_u64().unwrap_or(0),
+            stopped: serde_json::from_value(answer["stopped"].clone()).unwrap_or_default(),
+        })
     }
 
     /// Commits `events` to `drive`'s store through `boom host`, at `base`.
@@ -1825,7 +1916,7 @@ impl Hosted {
             .client
             .borrow_mut()
             .read(&self.drive, "SELECT 1", &[])?
-            .1)
+            .fixed)
     }
 
     /// Commits `events` at `base`.
@@ -1862,6 +1953,14 @@ impl Hosted {
 
 impl Db for Hosted {
     fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
-        Ok(self.client.borrow_mut().read(&self.drive, sql, binds)?.0)
+        Ok(self.client.borrow_mut().read(&self.drive, sql, binds)?.rows)
+    }
+
+    fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        Ok(self
+            .client
+            .borrow_mut()
+            .read(&self.drive, "SELECT 1", &[])?
+            .stopped)
     }
 }

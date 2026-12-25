@@ -26,7 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::PoisonError;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
@@ -45,7 +45,7 @@ pub use boom_judge::tables::{
 
 use crate::binds;
 use crate::claim::{Kind, Origin, Proposal};
-use crate::db::{Db, Row as DbRow};
+use crate::db::{Db, Row as DbRow, Stopped};
 use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
 use crate::judge::{self, Claim, Proof, State, Verdict, Version};
@@ -148,11 +148,9 @@ pub fn start_host(folder: &Path, _accounts: Option<&Path>) -> Result<(), Failure
     crate::host::start_process(folder)
 }
 
-/// The versions of boom's store that each store opens speaking, against
+/// The events of boom's store that each store opens offering, against
 /// which weir checks each event before it commits it: [`ledger::SPOKEN`],
-/// the versions that the cloud's pin of boom's store marks spoken, unless
-/// a test gives others, as one that commits an event of a version that
-/// the pin does not mark yet.
+/// each event of the pinned set, unless a test gives fewer.
 #[derive(Debug, Clone, Copy)]
 pub struct Speaks(pub weir_resident::check::Spoken);
 
@@ -191,7 +189,7 @@ pub struct Location {
     /// How long a command waits for the store while another process
     /// holds it.
     pub wait: Wait,
-    /// The versions that the store opens speaking.
+    /// The events that the store opens offering.
     pub speaks: Speaks,
     /// Who the command is, as its `hello` to `boom host` or to the holder
     /// of the store names it.
@@ -220,7 +218,7 @@ impl Location {
     /// (a-host-with-no-account-keeps-each-of-its-drives-on-the-host).
     pub fn attached(&self) -> bool {
         self.accounts.as_ref().is_some_and(|folder| {
-            crate::host::Accounts::at(folder)
+            crate::host::Accounts::at(folder, &self.folder)
                 .naming(&self.drive)
                 .is_some()
         })
@@ -570,10 +568,15 @@ impl Alone {
             .ok_or_else(|| Failure::not_run("the store is shut"))
     }
 
+    /// Commits `events`: refused, and nothing committed, where one is none
+    /// that boom commits ([`entry::may_commit`]).
     fn commit(&self, events: &[Event]) -> Result<(), Failure> {
         let inputs = events
             .iter()
-            .map(Event::input)
+            .map(|event| {
+                entry::may_commit(&event.name)?;
+                event.input()
+            })
             .collect::<Result<Vec<_>, String>>()
             .map_err(Failure::refused)?;
         self.commit_inputs(inputs)
@@ -811,6 +814,24 @@ fn say(words: &str) {
     }
 }
 
+/// Says `words` as [`say`] does, unless the command said them already, as
+/// where it opens its store again: its kept words hold them, or, where the
+/// thread keeps none, the process said them, as `boom page` does at its
+/// first request.
+fn say_once(words: &str) {
+    static UNKEPT: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+    let said = SAID.with(|said| match said.borrow().as_ref() {
+        Some(said) => said.lines().any(|line| line == words),
+        None => !UNKEPT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(words.to_owned()),
+    });
+    if !said {
+        say(words);
+    }
+}
+
 /// How a command reaches its store: alone, through `boom host`, or
 /// through the command that holds it alone.
 enum Way {
@@ -989,6 +1010,20 @@ impl Holder {
         let rows = again.reads()?.uncounted(sql, binds);
         rows
     }
+
+    fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        if self.again()?.is_none() {
+            let stopped = self.hosted.stopped();
+            if !self.hosted.lost() {
+                return stopped;
+            }
+        }
+        let again = self
+            .again()?
+            .expect("the store is opened again once the holder is lost");
+        let stopped = again.reads()?.stopped();
+        stopped
+    }
 }
 
 /// The store's reads, alone, through `boom host`, or through the command
@@ -1010,11 +1045,43 @@ impl Reads<'_> {
     }
 }
 
+/// The event that stopped the tables that `state` holds, by the log that
+/// `log` holds: the event after the last that the tree holds, where the
+/// judge neither reads nor skips it. The caller holds the store's one lock
+/// over both.
+pub(crate) fn stopped_in(
+    state: &rusqlite::Connection,
+    log: &rusqlite::Connection,
+) -> Result<Option<Stopped>, Failure> {
+    let last = head_entry(&crate::db::Sqlite(state))?.0;
+    let next = crate::db::Sqlite(log).row(
+        "SELECT seqNumGlobal, name FROM eventlog \
+         WHERE seqNumGlobal > ? AND seqNumClient = 0 ORDER BY seqNumGlobal LIMIT 1",
+        &binds![last],
+    )?;
+    let Some(next) = next else {
+        return Ok(None);
+    };
+    let stopped = Stopped {
+        number: next.get(0)?,
+        event: next.get(1)?,
+    };
+    Ok((entry::class_of(&stopped.event) == entry::Class::Stop).then_some(stopped))
+}
+
 impl Db for Reads<'_> {
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
         let rows = self.uncounted(sql, binds)?;
         count_rows(rows.len());
         Ok(rows)
+    }
+
+    fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        match self {
+            Reads::Leading(leading) => leading.stopped(),
+            Reads::Hosted(hosted) => hosted.stopped(),
+            Reads::Holder(holder) => holder.stopped(),
+        }
     }
 }
 
@@ -1025,6 +1092,11 @@ impl Db for Leading {
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
         let db = self.0.db().lock().unwrap_or_else(PoisonError::into_inner);
         crate::db::Sqlite(db.state_conn()).rows(sql, binds)
+    }
+
+    fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        let db = self.0.db().lock().unwrap_or_else(PoisonError::into_inner);
+        stopped_in(db.state_conn(), db.eventlog_conn())
     }
 }
 
@@ -1044,7 +1116,9 @@ const TRIES: usize = 32;
 impl Store {
     /// Opens the drive's store at `location`, making nothing: not run
     /// where it holds no event, naming `boom init`, or `boom import
-    /// ledger` for a ledger file beside it.
+    /// ledger` for a ledger file beside it. Where its tables stopped, it
+    /// answers from them as they stand, and says once on the command's
+    /// standard error that they are stale.
     pub fn open(location: &Location) -> Result<Store, Failure> {
         if !location.made() {
             return Err(location.none());
@@ -1054,15 +1128,19 @@ impl Store {
             access: held(location, false)?,
             touch: Touch::default(),
         };
-        if store.last()? == 0 {
-            return Err(location.none());
+        match store.stopped()? {
+            Some(stopped) => say_once(&format!("boom: {}", stopped.words())),
+            None if store.last()? == 0 => return Err(location.none()),
+            None => {}
         }
         Ok(store)
     }
 
     /// Opens the drive's store at `location` to write it, making nothing:
     /// [`Store::open`], which starts `boom host` where no `boom host`
-    /// answers and an account's `host.toml` names the drive.
+    /// answers and an account's `host.toml` names the drive. Not run where
+    /// the store's tables stopped, so a write is refused before it asks for
+    /// a person's key.
     pub fn open_to_write(location: &Location) -> Result<Store, Failure> {
         if !location.made() {
             return Err(location.none());
@@ -1072,6 +1150,7 @@ impl Store {
             access: held(location, true)?,
             touch: Touch::default(),
         };
+        store.goes_on()?;
         if store.last()? == 0 {
             return Err(location.none());
         }
@@ -1087,6 +1166,7 @@ impl Store {
             access: held(location, true)?,
             touch: Touch::default(),
         };
+        store.goes_on()?;
         if store.last()? > 0 {
             return Err(Failure::refused(format!("the store at {location} exists")));
         }
@@ -1152,8 +1232,12 @@ impl Store {
     /// (a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs).
     /// A store held alone that another opening of this thread shares is
     /// held on. A signature that comes after the wait's bound is refused,
-    /// and nothing is opened again.
+    /// and nothing is opened again. Where the store's tables stopped, the
+    /// key is asked nothing.
     pub fn sign(&mut self, signer: &dyn Signer, message: &[u8]) -> Result<String, Failure> {
+        if !matches!(self.access, Access::LetGo) {
+            self.goes_on()?;
+        }
         match &self.access {
             Access::Alone(alone) if std::rc::Rc::strong_count(alone) > 1 => {
                 self.touch.begin()?;
@@ -1180,12 +1264,27 @@ impl Store {
 
     /// The store opened as a write opens it, where the command read it
     /// through the command that holds it alone: a write waits for the
-    /// store, and judges its entries at the base that it then reads.
+    /// store, and judges its entries at the base that it then reads. Not
+    /// run where the store's tables stopped.
     fn writable(&mut self) -> Result<(), Failure> {
         if let Access::Holder(_) | Access::LetGo = &self.access {
             self.access = held(&self.location, true)?;
         }
-        Ok(())
+        self.goes_on()
+    }
+
+    /// Not run where the store's tables stopped, naming the event that
+    /// stopped them: each write is judged against the tables.
+    fn goes_on(&self) -> Result<(), Failure> {
+        match self.stopped()? {
+            Some(stopped) => Err(Failure::not_run(stopped.words())),
+            None => Ok(()),
+        }
+    }
+
+    /// The event that stopped the store's tables, where one did.
+    pub fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        self.db()?.stopped()
     }
 
     /// The backend of the store where this process holds it alone: none,
@@ -1214,7 +1313,8 @@ impl Store {
         self.access.fixed()
     }
 
-    /// The number of the log's last event, 0 for an empty log.
+    /// The number of the last event that the tables hold, 0 for an empty
+    /// log: the log's last, where no event stopped them.
     pub fn last(&self) -> Result<u64, Failure> {
         Ok(head_entry(&self.db()?)?.0)
     }
@@ -1519,7 +1619,8 @@ impl Store {
     }
 
     /// Commits `inputs` as they are, held to nothing of boom's and only to
-    /// weir's check of the store as the cloud speaks it: for a test.
+    /// weir's check of the store as the cloud speaks it: for a test, where
+    /// the sync would bring an event that no command commits.
     pub fn commit_inputs(
         &mut self,
         inputs: Vec<livestore_schema::EventInput>,
@@ -1576,7 +1677,8 @@ impl Store {
     /// memory and compares each table with the replay, building the
     /// tables again where one differs, and naming each that did. Where
     /// the tree does not hold, not run, naming the first
-    /// entry whose leaf differs, and nothing written.
+    /// entry whose leaf differs, and nothing written. Where an event
+    /// stopped the tables, it checks the entries before it alone.
     pub fn verify(&mut self) -> Result<Verified, Failure> {
         let alone = self.alone()?;
         let events = self.events()?;
@@ -1590,7 +1692,9 @@ impl Store {
         };
         // A tree table that does not read is built again with the others.
         let kept = leaves(&db).or_else(|_| leaves(&replayed))?;
-        check_tree(&self.location, &events, &kept)?;
+        let made = head_entry(&replayed)?.0.max(kept.len() as u64);
+        let before = &events[..events.len().min(made as usize)];
+        check_tree(&self.location, before, &kept)?;
         check_signed_heads(&self.location, &replayed)?;
         let mut rebuilt = Vec::new();
         for table in ledger::table_names() {
@@ -1608,7 +1712,12 @@ impl Store {
             })?;
         }
         let (seq, head) = head_entry(&db)?;
-        Ok(Verified { seq, head, rebuilt })
+        Ok(Verified {
+            seq,
+            head,
+            rebuilt,
+            stopped: db.stopped()?,
+        })
     }
 }
 
@@ -1709,6 +1818,8 @@ pub struct ReadOnly {
     /// The log's last entry, `(number, tree head)`; `(0, the head of no
     /// leaves)` for an empty log.
     pub head: (u64, String),
+    /// The event that stopped the store's tables, where one did.
+    pub stopped: Option<Stopped>,
     /// The repositories the store registers.
     pub repositories: Vec<judge::Repository>,
     /// A state that holds each claim that the reader asks for, and maybe
@@ -1748,6 +1859,7 @@ pub fn read_only<T>(
         load_claims(db, &mut state, filter, &[], Reading::Whole)?;
         let read = ReadOnly {
             head: head_entry(db)?,
+            stopped: db.stopped()?,
             repositories: repositories(db)?,
             state,
         };
@@ -1755,17 +1867,20 @@ pub fn read_only<T>(
     })
 }
 
-/// What `boom verify` found: the log's last entry, the tree's head
-/// there, and the tables it built again because their rows differed from
-/// the replay.
+/// What `boom verify` found: the last entry that it checked, the tree's
+/// head there, the event that stopped the tables, and the tables it built
+/// again because their rows differed from the replay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
-    /// The log's last entry's number, 0 for an empty log.
+    /// The number of the last entry checked, 0 for an empty log.
     pub seq: u64,
     /// The tree's head at it.
     pub head: String,
     /// The tables whose rows differed, in the tables' order.
     pub rebuilt: Vec<String>,
+    /// The event that stopped the tables, which was not checked, nor any
+    /// after it: none where the whole log was.
+    pub stopped: Option<Stopped>,
 }
 
 /// An entry to append: its signed part, its signature where it has

@@ -24,6 +24,7 @@ use time::{OffsetDateTime, UtcOffset};
 use tokio::time::Instant;
 use weir_resident::health::{CloudSync, SyncHealth};
 
+use crate::db::Stopped;
 use crate::Failure;
 
 /// The log of `boom host` in the folder of boom's stores.
@@ -107,9 +108,26 @@ pub fn take(folder: &Path) -> Result<std::fs::File, Failure> {
 pub struct Heard {
     syncs: HashMap<String, CloudSync>,
     failures: HashMap<(String, &'static str), (String, Instant)>,
+    stops: HashMap<String, Stopped>,
 }
 
 impl Heard {
+    /// The line that says that the tables of `drive`'s store stopped,
+    /// where `stopped` is not the stop that it said last: one for each
+    /// stop, whatever the sync brings after it.
+    pub fn stop(&mut self, drive: &str, stopped: Option<Stopped>) -> Option<String> {
+        let Some(stopped) = stopped else {
+            self.stops.remove(drive);
+            return None;
+        };
+        if self.stops.get(drive) == Some(&stopped) {
+            return None;
+        }
+        let line = format!("the store of the drive {drive}: {}", stopped.words());
+        self.stops.insert(drive.to_owned(), stopped);
+        Some(line)
+    }
+
     /// The lines that say what changed in the sync of `drive` since the
     /// last look, its health now `health`, at `now`. A store with no
     /// backend has nothing to say.

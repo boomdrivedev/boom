@@ -2,7 +2,6 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
 ///Who made an entry: a person, by their name, whose act is signed, or an agent, by its provenance. It names one of `person` and `agent`, and never both.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Actor {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub agent: ::std::option::Option<ActorAgent>,
@@ -12,14 +11,12 @@ pub struct Actor {
 }
 ///An agent, by the session or run that it names.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct ActorAgent {
     ///The session or run.
     pub provenance: ::std::string::String,
 }
 ///A blob that an event carries: a body, or a file that an older boom's event carried, named by its fingerprint.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Blob {
     ///The blob's bytes in base64.
     pub bytes: ::std::string::String,
@@ -48,7 +45,6 @@ impl ::std::convert::From<::std::vec::Vec<Blob>> for Blobs {
 }
 ///A file that an entry names, by its fingerprint, and its size.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct File {
     ///The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.
     pub fingerprint: ::std::string::String,
@@ -77,7 +73,6 @@ impl ::std::convert::From<::std::vec::Vec<File>> for Files {
 }
 ///A version of an intent: its name, its version, the version it amends, its subject and the fingerprint of the rest of its words, and, for a first version that a split made, the intent version it was split from.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Intent {
     ///The version it amends, or null or absent for a first version.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -104,7 +99,6 @@ pub struct Intent {
     Debug
 )]
 #[event(name = "v6.IntentAnswered")]
-#[serde(deny_unknown_fields)]
 pub struct IntentAnswered {
     pub blobs: Blobs,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -114,7 +108,6 @@ pub struct IntentAnswered {
 }
 ///The signed part of a `v6.IntentAnswered` event: a person's answer to a proposed version of an intent, signed by their key: a yes, a drop, or a split, which holds the two intents that replace the one it splits. `into` comes only with `answer` `split`.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct IntentAnsweredEntry {
     ///The act.
     pub act: IntentAnsweredEntryAct,
@@ -172,7 +165,6 @@ pub enum IntentAnsweredEntryFormat {
     Debug
 )]
 #[event(name = "v6.IntentCanceled")]
-#[serde(deny_unknown_fields)]
 pub struct IntentCanceled {
     pub blobs: Blobs,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -182,7 +174,6 @@ pub struct IntentCanceled {
 }
 ///The signed part of a `v6.IntentCanceled` event: a person's cancel of an intent, signed by their key, naming the intent version it acts on.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct IntentCanceledEntry {
     ///The act.
     pub act: IntentCanceledEntryAct,
@@ -225,7 +216,6 @@ pub enum IntentCanceledEntryFormat {
     Debug
 )]
 #[event(name = "v6.IntentMarkedDone")]
-#[serde(deny_unknown_fields)]
 pub struct IntentMarkedDone {
     pub blobs: Blobs,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -235,7 +225,6 @@ pub struct IntentMarkedDone {
 }
 ///The signed part of a `v6.IntentMarkedDone` event: a person's mark done of an intent, signed by their key, naming the intent version it acts on.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct IntentMarkedDoneEntry {
     ///The act.
     pub act: IntentMarkedDoneEntryAct,
@@ -278,7 +267,6 @@ pub enum IntentMarkedDoneEntryFormat {
     Debug
 )]
 #[event(name = "v6.IntentProposed")]
-#[serde(deny_unknown_fields)]
 pub struct IntentProposed {
     pub blobs: Blobs,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -288,7 +276,6 @@ pub struct IntentProposed {
 }
 ///The signed part of a `v6.IntentProposed` event: a version of an intent, proposed by an agent with no signature or by a person signed by their key.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct IntentProposedEntry {
     ///The act.
     pub act: IntentProposedEntryAct,
@@ -330,7 +317,6 @@ pub enum IntentProposedEntryFormat {
     Debug
 )]
 #[event(name = "v6.IntentReopened")]
-#[serde(deny_unknown_fields)]
 pub struct IntentReopened {
     pub blobs: Blobs,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -340,7 +326,6 @@ pub struct IntentReopened {
 }
 ///The signed part of a `v6.IntentReopened` event: a person's reopen of an intent, signed by their key, naming the intent version it acts on.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct IntentReopenedEntry {
     ///The act.
     pub act: IntentReopenedEntryAct,
@@ -376,7 +361,6 @@ pub enum IntentReopenedEntryFormat {
 }
 ///A version of an intent, by its name and its version.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Named {
     ///The intent's name, kebab case.
     pub name: ::std::string::String,
@@ -385,7 +369,6 @@ pub struct Named {
 }
 ///How far a signer had read the log: the number of the newest event that the store had fixed, and the tree's head there.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct ReadUpTo {
     ///The tree's head at that event.
     pub head: ::std::string::String,

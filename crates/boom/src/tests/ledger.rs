@@ -608,3 +608,24 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
         held_to_the_judges_replay(held);
     }
 }
+
+/// The process that materializes a skipped event says so once, with its
+/// number and its name, and nothing of an event that the judge reads or
+/// that stops the tables.
+#[test]
+fn a_skipped_event_is_said_once() {
+    use boom::entry::Class;
+    let event = Logged {
+        number: 3,
+        parent: 2,
+        name: "v9.Seen".to_owned(),
+        client: "a-client-of-this-test".to_owned(),
+        session: "session".to_owned(),
+        args: serde_json::json!({}),
+    };
+    assert_eq!(ledger::passed_over(Class::Read, &event), None);
+    assert_eq!(ledger::passed_over(Class::Stop, &event), None);
+    let words = ledger::passed_over(Class::Skip, &event).unwrap();
+    assert!(words.contains("entry 3, v9.Seen"), "{words}");
+    assert_eq!(ledger::passed_over(Class::Skip, &event), None);
+}

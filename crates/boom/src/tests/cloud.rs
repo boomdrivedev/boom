@@ -11,15 +11,18 @@
 //! that the crate's own tests touch.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine as _;
 use boom::host::{self, Accounts};
 use serde_json::{json, Value};
 use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+use weir_bounded::Halt;
 
 /// How the stand-in answers an ask for a sync token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -305,8 +308,12 @@ impl KeyStore for OneKey {
         Ok(())
     }
 
-    fn read(&self, _name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(Some(host_key().clone()))
+    fn read<'a>(
+        &'a self,
+        _name: &'a KeyName,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        Box::pin(std::future::ready(Ok(Some(host_key().clone()))))
     }
 }
 

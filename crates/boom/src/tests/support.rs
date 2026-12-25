@@ -466,7 +466,7 @@ impl Place {
             boom_drive: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
-            store_speaks: SPEAKS_1_2_5_6_AND_7,
+            store_speaks: boom::store::Speaks::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
             identity: boom::host::Identity::own(),
@@ -659,6 +659,19 @@ impl Place {
         rusqlite::Connection::open(self.store_folder().join("eventlog.db")).unwrap()
     }
 
+    /// The name of each event of the store's log, in order.
+    pub fn event_names(&self) -> Vec<String> {
+        let conn = self.eventlog();
+        let mut statement = conn
+            .prepare("SELECT name FROM eventlog ORDER BY seqNumGlobal")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
     /// Replaces `from` with `to` in the arguments of the event numbered
     /// `seq` in the store's event log, as another program does while no
     /// one holds the store.
@@ -693,10 +706,41 @@ impl Place {
             .unwrap();
     }
 
+    /// Brings `events`, each its name and its arguments, into the store as
+    /// the sync brings another copy's, though boom does not read each: the
+    /// store opened by the test, offering each name.
+    pub fn brought(&self, events: &[(&str, serde_json::Value)]) {
+        self.committed_as(
+            BROUGHT,
+            events
+                .iter()
+                .map(|(name, args)| livestore_schema::EventInput::raw(*name, args.clone()))
+                .collect(),
+        );
+    }
+
+    /// Brings the event `event`, `v6.IntentAnswered` or `v99.Example`,
+    /// which boom does not read and which stops the tables, and then an
+    /// agent's proposal of `after-the-stop`.
+    pub fn stopped_by(&self, event: &str) {
+        self.brought(&[(event, unread_args()), proposal_after_the_stop()]);
+    }
+
     /// Commits `inputs` as they are, whatever they hold, as an older boom
     /// committed them, whose weir checked no event of a commit: the store
     /// opened by the test with a check that takes every event.
     pub fn committed_unchecked(&self, inputs: Vec<livestore_schema::EventInput>) {
+        self.committed_as(UNCHECKED, inputs);
+    }
+
+    /// Commits `inputs` to the store opened by the test as `spoken`, whose
+    /// schema has each name of it that boom does not read as an event with
+    /// no materializer, as LiveStore takes such an event from the sync.
+    fn committed_as(
+        &self,
+        spoken: weir_resident::check::Spoken,
+        inputs: Vec<livestore_schema::EventInput>,
+    ) {
         let location = self.location();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -705,10 +749,20 @@ impl Place {
         let tasks = tokio_util::task::TaskTracker::new();
         let stop = tokio_util::sync::CancellationToken::new();
         runtime.block_on(async {
-            let opening = boom::store::opening(&location.folder, &location.drive, UNCHECKED);
-            let open = weir_resident::store::open(opening, &tasks, stop.child_token())
-                .await
-                .unwrap();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let open = loop {
+                let opening = taking(&location, spoken);
+                match weir_resident::store::open(opening, &tasks, stop.child_token()).await {
+                    Ok(open) => break open,
+                    // A command of the test's holds the store as it reads.
+                    Err(weir_resident::store::OpenError::Held(_))
+                        if std::time::Instant::now() < until =>
+                    {
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            };
             open.commit(inputs).await.unwrap();
             open.shut().await.unwrap();
         });
@@ -825,42 +879,118 @@ impl Drop for RawHold {
     }
 }
 
-/// boom's store speaking version 1 alone, as a store that the cloud
-/// speaks only at version 1 opens.
+/// The generated names of version 1, which start [`boom::events::NAMES`].
+const NAMES_OF_VERSION_1: &[&str] = {
+    let names = boom::events::NAMES;
+    let mut count = 0;
+    while count < names.len() && matches!(names[count].as_bytes(), [b'v', b'1', b'.', ..]) {
+        count += 1;
+    }
+    names.split_at(count).0
+};
+
+/// boom's store offering the events of version 1 alone, as a store that
+/// the cloud speaks only at version 1 opens.
 pub const SPEAKS_1: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
-    versions: &[1],
+    names: NAMES_OF_VERSION_1,
     check: boom::events::check,
     makers: &[],
 });
-
-/// boom's store speaking versions 1 and 2, the events of a key's
-/// add and removal, and not the versions of an intent.
-pub const SPEAKS_1_AND_2: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
-    versions: &[1, 2],
-    check: boom::events::check,
-    makers: &[],
-});
-
-/// boom's store speaking versions 1, 2, 5, 6 and 7, as each place's
-/// commands open it, so that a test commits each event of the schema: a
-/// key's add and its removal, the events of version 2, which
-/// [`boom::ledger::SPOKEN`] does not name,
-/// and the version of a claim and the acts of an intent, of versions 5,
-/// 6 and 7.
-pub const SPEAKS_1_2_5_6_AND_7: boom::store::Speaks =
-    boom::store::Speaks(weir_resident::check::Spoken {
-        versions: &[1, 2, 5, 6, 7],
-        check: boom::events::check,
-        makers: &[],
-    });
 
 /// boom's store as an older boom's weir spoke it, which checked no event
 /// of a commit.
 const UNCHECKED: weir_resident::check::Spoken = weir_resident::check::Spoken {
-    versions: &[1],
+    names: NAMES_OF_VERSION_1,
     check: |_, _| Ok(()),
     makers: &[],
 };
+
+/// The opening of the store at `location` as `spoken`, by this build of
+/// boom, that also takes each event of `spoken` that boom does not read.
+fn taking(
+    location: &boom::store::Location,
+    spoken: weir_resident::check::Spoken,
+) -> weir_resident::store::Opening {
+    let mut schema = boom::ledger::schema();
+    for name in spoken.names {
+        if boom::entry::class_of(name) != boom::entry::Class::Read {
+            schema = schema.event_without_materializer(&livestore_schema::EventDef::<
+                serde_json::Value,
+            >::synced(name));
+        }
+    }
+    weir_resident::store::Opening::new(
+        &weir_resident::store::Folders {
+            data: location.folder.clone(),
+            state: location.folder.clone(),
+        },
+        boom::store::STORE,
+        &location.drive,
+        schema,
+        spoken,
+        weir_resident::store::Build::new(boom::version::REVISION, boom::version::BUILD),
+    )
+}
+
+/// boom's store as a newer boom offers it, whose sync brings events that
+/// this boom does not read.
+const BROUGHT: weir_resident::check::Spoken = weir_resident::check::Spoken {
+    names: &["v1.Proposed", "v6.IntentAnswered", "v99.Example"],
+    check: |_, _| Ok(()),
+    makers: &[],
+};
+
+/// The arguments of an event that boom does not read: ada's answer `yes`
+/// to a version of an intent, in the words of version 6 of the store.
+pub fn unread_args() -> serde_json::Value {
+    let signed = serde_json::json!({
+        "format": "boom-entry/1",
+        "act": "intent_answered",
+        "at": 1_763_424_060,
+        "rules": boom::judge::RULES,
+        "actor": {"person": "ada"},
+        "read_up_to": {"number": 1, "head": "ab".repeat(32)},
+        "signers_last_act": null,
+        "name": "checkout-in-under-a-minute",
+        "version": "0123456789ab",
+        "answer": "yes",
+    });
+    serde_json::json!({
+        "signed": signed.to_string(),
+        "signature": null,
+        "blobs": [],
+        "files": [],
+    })
+}
+
+/// An agent's proposal of `after-the-stop`, as the sync brings it.
+pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
+    let entry = boom::entry::Entry {
+        at: 1_763_424_120,
+        rules: boom::judge::RULES,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-9".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                "after-the-stop",
+                "A refund never exceeds the payment.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    };
+    (
+        "v1.Proposed",
+        boom::entry::Event::of(&entry.signed_part(), None, &[]).args(),
+    )
+}
 
 /// Copies the folder `from`, each file and folder in it, to `to`.
 pub fn copy_folder(from: &Path, to: &Path) {

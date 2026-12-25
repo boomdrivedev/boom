@@ -15,7 +15,7 @@ use std::borrow::Borrow;
 use rusqlite::types::ValueRef;
 use serde_json::Value;
 
-pub use boom_judge::db::{Bind, Db, FromValue, Row, SqlStatement, SqlValue, Writes};
+pub use boom_judge::db::{Bind, Db, FromValue, Row, SqlStatement, SqlValue, Stopped, Writes};
 
 use crate::Failure;
 

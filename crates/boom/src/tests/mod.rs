@@ -63,6 +63,7 @@ mod search;
 mod send;
 mod sends;
 mod signatures;
+mod stopped;
 mod store;
 mod supersede;
 mod sync;

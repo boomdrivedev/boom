@@ -1,0 +1,557 @@
+//! A store whose log holds an event that boom does not read: its tables
+//! stop before it and stay as they were, a read answers from them and
+//! says that they are stale, and each write is refused before a key is
+//! asked (no-event-stops-a-stores-tables).
+
+use super::hooks_store::{edit, reason, sluice, started, FORGE};
+use super::host::Serving;
+use super::page::{served, Response, Served};
+use super::support::{self, Holding, Place, NARRATIVE};
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use boom::cli::Outcome;
+use boom::host::{self, Host};
+use livestore_schema::Event as _;
+use serde_json::{json, Value};
+use weir_resident::kit::{self, Setup};
+
+const MONEY: &str = "money-has-currency";
+const ANSWERED: &str = "v6.IntentAnswered";
+
+/// What boom says of the tables that stop before entry `number`, `event`.
+fn stale(number: u64, event: &str) -> String {
+    format!("the tables are stale: they stop before entry {number}, {event}, which this boom does not read; a newer boom reads it")
+}
+
+/// ada's store of the repository `shop`, with `money-has-currency` of an
+/// agent's as entry 2, and then, from the sync, `event` as entry 3 and
+/// another agent's `after-the-stop` as entry 4, giving ada's key and the
+/// version of `money-has-currency`.
+fn stopped_store(place: &Place, event: &str) -> (String, String) {
+    let ada = place.made();
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.stopped_by(event);
+    (ada, money)
+}
+
+/// Each table's rows of the place's store, as its file holds them.
+fn tables(place: &Place) -> Vec<(String, Vec<Value>)> {
+    let db = place.sqlite();
+    boom::ledger::TABLES
+        .iter()
+        .map(|table| {
+            let rows = boom::ledger::rows_of(&db, &table.name).unwrap();
+            (table.name.clone(), rows)
+        })
+        .collect()
+}
+
+/// The answer that `outcome` gives with `--json`, exit 0.
+fn answered(outcome: &Outcome) -> Value {
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    serde_json::from_str(&outcome.stdout).unwrap()
+}
+
+/// Asserts that `outcome` says once, on standard error, that the tables
+/// stop before entry 3, `event`.
+fn says_stale(outcome: &Outcome, event: &str) {
+    let words = stale(3, event);
+    assert_eq!(outcome.stderr.matches(&words).count(), 1, "{outcome:?}");
+}
+
+/// Each table keeps the rows that the entries before the stop made, for
+/// an event of the set that boom does not read and for one of no set, and
+/// the log holds every event.
+#[test]
+fn the_tables_stay_as_before_the_stop() {
+    for event in [ANSWERED, "v99.Example"] {
+        let place = Place::new();
+        place.made();
+        place.proposed(MONEY, "Every amount names its currency.");
+        let before = tables(&place);
+        place.stopped_by(event);
+        assert_eq!(tables(&place), before, "{event}");
+        // A command that opens the store changes none of them.
+        assert_eq!(place.run(&["log"]).code, 0);
+        assert_eq!(tables(&place), before, "{event}");
+        assert_eq!(
+            place.event_names(),
+            ["v1.Registered", "v1.Proposed", event, "v1.Proposed"]
+        );
+    }
+}
+
+/// Where a boom reads the event that stopped another, its tables, made
+/// again from the log, hold every entry. The event takes here the name
+/// under which this boom reads an answer.
+#[test]
+fn the_tables_fill_whole_once_the_event_is_read() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    let changed = place
+        .eventlog()
+        .execute(
+            "UPDATE eventlog SET name = ?1 WHERE seqNumGlobal = 3",
+            [boom::events::v7::IntentAnswered::NAME],
+        )
+        .unwrap();
+    assert_eq!(changed, 1);
+    place.tables_deleted();
+    let outcome = place.run(&["log", "--json"]);
+    let log = answered(&outcome);
+    assert_eq!(log["stopped"], Value::Null);
+    assert_eq!(log["head"]["number"], 4);
+    assert_eq!(log["entries"].as_array().unwrap().len(), 4);
+    assert!(!outcome.stderr.contains("stale"), "{outcome:?}");
+    let found = place.json(&["show", "after-the-stop"]);
+    assert_eq!(found["claim"], "after-the-stop", "{found}");
+}
+
+/// `boom query` exits 0 with the claims as they stood before the stop,
+/// gives the stop beside its head and says it on standard error.
+#[test]
+fn a_query_of_a_stopped_store() {
+    let place = Place::new();
+    let ada = place.made();
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &money, &ada);
+    let before = place.json(&["query", "--repository", "shop"]);
+    assert_eq!(before["stopped"], Value::Null, "{before}");
+    place.stopped_by(ANSWERED);
+    let outcome = place.run(&["query", "--repository", "shop", "--json"]);
+    let after = answered(&outcome);
+    assert_eq!(after["claims"], before["claims"]);
+    assert_eq!(after["head"], before["head"]);
+    assert_eq!(after["stopped"], json!({"number": 4, "event": ANSWERED}));
+    assert!(outcome.stderr.contains(&stale(4, ANSWERED)), "{outcome:?}");
+}
+
+/// A query of a store that is not stopped gives `stopped` as null and
+/// says nothing of stale tables.
+#[test]
+fn a_query_of_a_store_that_is_not_stopped() {
+    let place = Place::new();
+    place.made();
+    let outcome = place.run(&["query", "--repository", "shop", "--json"]);
+    let answer = answered(&outcome);
+    assert_eq!(answer.get("stopped"), Some(&Value::Null), "{answer}");
+    assert!(!outcome.stderr.contains("stale"), "{outcome:?}");
+}
+
+/// Each command that reads says the stop once, whether or not it answers
+/// in JSON, and each answer that gives `head` gives `stopped`.
+#[test]
+fn a_read_of_a_stopped_store_says_that_it_is_stale() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    for args in [
+        &["log"][..],
+        &["query", "--repository", "shop"],
+        &["rules", "--repository", "shop"],
+        &["search", "--all", "currency"],
+        &["search", "--proposed", "--all"],
+        &["show", MONEY],
+        &["sends", "--after", "0"],
+        &["intents"],
+        &["intent", "acts", "--after", "0"],
+    ] {
+        let words = place.run(args);
+        assert_eq!(words.code, 0, "{args:?}: {words:?}");
+        says_stale(&words, ANSWERED);
+        let mut json = args.to_vec();
+        json.push("--json");
+        let outcome = place.run(&json);
+        let answer = answered(&outcome);
+        says_stale(&outcome, ANSWERED);
+        if answer.get("head").is_some() {
+            assert_eq!(
+                answer["stopped"],
+                json!({"number": 3, "event": ANSWERED}),
+                "{args:?}: {answer}"
+            );
+        }
+    }
+}
+
+/// A read through `boom host`, and one through a command that holds the
+/// store, give the stop as a command that opens the store itself does.
+#[test]
+fn a_read_through_another_process_gives_the_stop() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    let asked = ["query", "--repository", "shop", "--json"];
+    let alone = answered(&place.run(&asked));
+    assert_eq!(alone["stopped"], json!({"number": 3, "event": ANSWERED}));
+
+    let holding = Holding::with(&place, |location| {
+        boom::store::Store::open(location).unwrap()
+    });
+    let outcome = place.run(&asked);
+    assert_eq!(answered(&outcome), alone);
+    says_stale(&outcome, ANSWERED);
+    holding.release();
+
+    let serving = Serving::of(&place.store, None);
+    let outcome = place.run(&asked);
+    assert_eq!(answered(&outcome), alone);
+    says_stale(&outcome, ANSWERED);
+    drop(serving);
+}
+
+/// Each write to a stopped store exits 3 with the stop's words, asks no
+/// key and changes nothing.
+#[test]
+fn a_write_to_a_stopped_store_is_refused_before_a_key_is_asked() {
+    let place = Place::new();
+    let (ada, money) = stopped_store(&place, ANSWERED);
+    let rows = place.rows();
+    let signatures = place.keys.signatures();
+    let target = format!("{MONEY}@{money}");
+    for args in [
+        &[
+            "propose",
+            "invariant",
+            "refund-within-payment",
+            "A refund never exceeds the payment.",
+            "--repository",
+            "shop",
+            "--provenance",
+            "run-2",
+        ][..],
+        &["accept", &target, "--key", &ada],
+        &["reject", &target, "--reason", "Not now.", "--key", &ada],
+        &[
+            "note",
+            &target,
+            "--paragraph",
+            "0",
+            "Say which.",
+            "--key",
+            &ada,
+        ],
+        &["send"],
+        &[
+            "repo",
+            "add",
+            "till",
+            "--remote",
+            "https://github.com/example/till",
+            "--key",
+            &ada,
+        ],
+        &[
+            "intent",
+            "propose",
+            "checkout",
+            "A buyer pays in under a minute.",
+            "--key",
+            &ada,
+        ],
+    ] {
+        let outcome = place.run(args);
+        assert_eq!(outcome.code, 3, "{args:?}: {outcome:?}");
+        assert!(
+            outcome.stderr.contains(&stale(3, ANSWERED)),
+            "{args:?}: {outcome:?}"
+        );
+    }
+    assert_eq!(place.keys.signatures(), signatures, "a key was asked");
+    assert_eq!(place.rows(), rows);
+}
+
+/// `boom host` refuses a commit to a stopped store, naming the event, and
+/// the log holds the same events.
+#[test]
+fn boom_host_refuses_a_commit_to_a_stopped_store() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    let rows = place.rows();
+    let serving = Serving::of(&place.store, None);
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &host::Identity::own()).unwrap();
+    let (name, args) = support::proposal_after_the_stop();
+    let refused = client
+        .commit_raw("local", 4, vec![json!({"name": name, "args": args})])
+        .unwrap_err();
+    assert!(
+        format!("{refused:?}").contains(&stale(3, ANSWERED)),
+        "{refused:?}"
+    );
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}
+
+/// `boom host` says one line for a stop, however often it looks, with the
+/// drive, the entry and the event, and goes on leading the store.
+#[test]
+fn boom_host_says_a_stop_once() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    let folder = place.store.clone();
+    kit::run(Setup::default(), |kit| async move {
+        let tasks = kit.tasks();
+        let mut host = Host::new(&folder, None, tasks.tracker(), tasks.token());
+        let said = Arc::new(Mutex::new(Vec::<String>::new()));
+        let heard = said.clone();
+        host.set_say(Arc::new(move |line: &str| {
+            heard.lock().unwrap().push(line.to_owned());
+        }));
+        for _ in 0..3 {
+            let answered = host
+                .read("local", "SELECT count(*) FROM tree", &[])
+                .await
+                .unwrap();
+            assert_eq!(answered.rows[0].get::<u64>(0).unwrap(), 2);
+            host.say_what_changed();
+        }
+        let stops: Vec<String> = said
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|line| line.contains("stale"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            stops,
+            [format!(
+                "the store of the drive local: {}",
+                stale(3, ANSWERED)
+            )]
+        );
+        host.shut().await;
+    });
+    assert_eq!(place.event_names().len(), 4);
+}
+
+/// The position that a reader saves is the last entry of the tables, not
+/// of the log, so the reader misses no act once a newer boom goes on.
+#[test]
+fn a_position_never_passes_the_stop() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    for args in [
+        &["sends", "--after", "0"][..],
+        &["intent", "acts", "--after", "0"],
+    ] {
+        let answer = place.json(args);
+        assert_eq!(answer["head"], 2, "{args:?}: {answer}");
+        assert_eq!(answer["stopped"]["number"], 3, "{args:?}: {answer}");
+    }
+}
+
+/// `boom wait` on a round that has not ended before the stop exits 3 with
+/// the stop's words.
+#[test]
+fn a_wait_past_a_stop_exits_3() {
+    let place = Place::new();
+    let (_, money) = stopped_store(&place, ANSWERED);
+    let outcome = place.run(&["wait", &format!("{MONEY}@{money}")]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(outcome.stderr.contains(&stale(3, ANSWERED)), "{outcome:?}");
+}
+
+/// A `boom wait` that waits as the sync brings the event ends with exit 3
+/// and the stop's words.
+#[test]
+fn a_wait_that_waits_as_the_store_stops() {
+    let mut place = Place::new();
+    place.env.wait_poll = Duration::from_millis(50);
+    place.made();
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let args = [
+        "wait".to_owned(),
+        format!("{MONEY}@{money}"),
+        "--store".to_owned(),
+        place.store_arg(),
+    ];
+    let env = place.env.clone();
+    let keys = place.dir.path().join("keys");
+    let waiting = std::thread::spawn(move || {
+        let keys = support::SoftKeys::new(&keys);
+        boom::cli::run(args.iter().map(String::as_str), &keys, &env)
+    });
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!waiting.is_finished(), "boom wait ended before the stop");
+    place.stopped_by(ANSWERED);
+    let outcome = waiting.join().unwrap();
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(outcome.stderr.contains(&stale(3, ANSWERED)), "{outcome:?}");
+}
+
+/// `boom wait` on a round that ended before the stop gives its act.
+#[test]
+fn a_wait_on_a_round_that_ended_before_the_stop() {
+    let place = Place::new();
+    let ada = place.made();
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &money, &ada);
+    place.stopped_by(ANSWERED);
+    let outcome = place.run(&["wait", &format!("{MONEY}@{money}"), "--json"]);
+    let answer = answered(&outcome);
+    assert!(answer.to_string().contains("accept"), "{answer}");
+}
+
+/// `boom verify` holds the entries before the stop to the log, says that
+/// the rest are not checked, and exits 3.
+#[test]
+fn verify_of_a_stopped_store() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    let outcome = place.run(&["verify", "--json"]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["head"]["number"], 2);
+    assert_eq!(answer["tree"], "holds");
+    assert_eq!(answer["rebuilt"], json!([]));
+    assert_eq!(answer["stopped"], json!({"number": 3, "event": ANSWERED}));
+    let words = place.run(&["verify"]);
+    assert_eq!(words.code, 3, "{words:?}");
+    assert!(
+        words
+            .stdout
+            .contains("The entries from 3, v6.IntentAnswered, on are not checked"),
+        "{words:?}"
+    );
+}
+
+/// `boom verify` names an entry before the stop that was changed.
+#[test]
+fn verify_of_an_entry_changed_before_the_stop() {
+    let place = Place::new();
+    stopped_store(&place, ANSWERED);
+    place.alter_event(2, "Every amount", "Each amount");
+    let outcome = place.run(&["verify"]);
+    assert_ne!(outcome.code, 0, "{outcome:?}");
+    assert!(outcome.stderr.contains("entry 2"), "{outcome:?}");
+}
+
+/// `boom hook <event>` on the place's store, given `event`.
+fn hook(place: &Place, name: &str, given: &Value) -> Value {
+    let outcome = boom::cli::run_with_input(
+        ["hook", name, "--store", &place.store_arg()],
+        &place.keys,
+        &place.env,
+        &mut given.to_string().as_bytes(),
+    );
+    answered(&outcome)
+}
+
+/// The start of a session on a stopped store gives the stop's words in
+/// its line and in its text, which stays under the limit.
+#[test]
+fn a_hook_at_the_start_of_a_session() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    let next = place.log().len() as u64 + 1;
+    place.stopped_by(ANSWERED);
+    let answer = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+    let words = stale(next, ANSWERED);
+    let line = answer["systemMessage"].as_str().unwrap();
+    assert!(line.contains(&words), "{line}");
+    let text = answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(text.contains(&words), "{text}");
+    assert!(text.chars().count() < 5_000, "{text}");
+}
+
+/// The first edit in a context on a stopped store is stopped with the
+/// context's rules, and the reason gives the stop's words.
+#[test]
+fn a_hook_at_the_first_edit_in_a_context() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    let next = place.log().len() as u64 + 1;
+    place.stopped_by(ANSWERED);
+    let answer = hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, FORGE, "let a = 1;"),
+    );
+    let words = stale(next, ANSWERED);
+    let given = reason(&answer);
+    assert!(given.contains(super::hooks_store::ONE_READ), "{given}");
+    assert!(given.contains(&words), "{given}");
+    let line = answer["systemMessage"].as_str().unwrap();
+    assert!(line.contains(&words), "{line}");
+}
+
+/// Each page of `boom page` on a stopped store says so at its top, and
+/// shows the store as it stood before the stop.
+#[test]
+fn a_page_of_a_stopped_store() {
+    let place = Place::new();
+    place.made_by("chuck");
+    place.narrative("boom-end-to-end", "Boom, end to end", NARRATIVE, &[]);
+    place.stopped_by(ANSWERED);
+    let page = served(&place, &["--person", "chuck"]);
+    for html in [
+        page.page("boom-end-to-end").body,
+        page.at("waiting").body,
+        page.at("claims").body,
+        page.at("search?q=boom").body,
+    ] {
+        let main = &html[html.find("<main>").expect("a page")..];
+        assert!(
+            main.starts_with(&format!(
+                "<main>\n<p class=\"stale\" role=\"status\">This page is stale: {}.</p>",
+                stale(3, ANSWERED)
+            )),
+            "{main}"
+        );
+        assert!(!html.contains("after-the-stop"), "{html}");
+    }
+}
+
+/// `body` sent from the page's own form at `path` under its token.
+fn sent(page: &Served, path: &str, body: &str) -> Response {
+    let host = page.host();
+    page.send(
+        "POST",
+        &format!("/{}/{path}", page.token),
+        &[("Host", &host), ("Origin", &format!("http://{host}"))],
+        body,
+    )
+}
+
+/// A note and an act sent from a page of a stopped store are refused with
+/// the stop's words, no key is asked, and the form keeps its words.
+#[test]
+fn a_note_from_a_page_of_a_stopped_store() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    let story = place.narrative("boom-end-to-end", "Boom, end to end", NARRATIVE, &[]);
+    let version = story["version"].as_str().unwrap();
+    place.stopped_by(ANSWERED);
+    let signatures = place.keys.signatures();
+    let rows = place.rows();
+    let page = served(&place, &["--person", "chuck"]);
+    let target = format!("boom-end-to-end@{version}");
+    for (path, body, words) in [
+        (
+            format!("n/{target}/note"),
+            "paragraph=1&words=Say+what+a+drive+is.",
+            "Say what a drive is.",
+        ),
+        (
+            "waiting/act".to_owned(),
+            "batch=narrative-boom-end-to-end&act=drop&reason=Not+this+month.",
+            "Not this month.",
+        ),
+    ] {
+        let told = sent(&page, &path, body);
+        assert_eq!(told.status, 303, "{path}: {}", told.body);
+        let at = told.header("Location").unwrap();
+        let at = at.split('#').next().unwrap();
+        let html = page.send("GET", at, &[("Host", &page.host())], "").body;
+        assert!(html.contains("was not written"), "{path}: {html}");
+        assert!(html.matches(&stale(3, ANSWERED)).count() >= 2, "{html}");
+        assert!(html.contains(words), "{path}: {html}");
+    }
+    assert_eq!(place.keys.signatures(), signatures, "a key was asked");
+    assert_eq!(place.rows(), rows);
+}
