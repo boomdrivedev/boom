@@ -284,8 +284,8 @@ fn boom_host_refuses_a_commit_to_a_stopped_store() {
     assert_eq!(place.rows(), rows);
 }
 
-/// `boom host` says one line for a stop, however often it looks, with the
-/// drive, the entry and the event, and goes on leading the store.
+/// `boom host` says one line for a stop, whatever events come after it,
+/// with the drive, the entry and the event, and goes on leading the store.
 #[test]
 fn boom_host_says_a_stop_once() {
     let place = Place::new();
@@ -306,6 +306,13 @@ fn boom_host_says_a_stop_once() {
                 .unwrap();
             assert_eq!(answered.rows[0].get::<u64>(0).unwrap(), 2);
             host.say_what_changed();
+            // A later event, as the sync brings it past the refusal of
+            // each write.
+            let (name, args) = support::proposal_after_the_stop();
+            let open = host.store("local").await.unwrap();
+            let later = livestore_schema::EventInput::raw(name, args);
+            open.commit(vec![later]).await.unwrap();
+            host.say_what_changed();
         }
         let stops: Vec<String> = said
             .lock()
@@ -323,7 +330,7 @@ fn boom_host_says_a_stop_once() {
         );
         host.shut().await;
     });
-    assert_eq!(place.event_names().len(), 4);
+    assert_eq!(place.event_names().len(), 7);
 }
 
 /// The position that a reader saves is the last entry of the tables, not
@@ -424,7 +431,7 @@ fn verify_of_an_entry_changed_before_the_stop() {
     stopped_store(&place, ANSWERED);
     place.alter_event(2, "Every amount", "Each amount");
     let outcome = place.run(&["verify"]);
-    assert_ne!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.code, 3, "{outcome:?}");
     assert!(outcome.stderr.contains("entry 2"), "{outcome:?}");
 }
 
