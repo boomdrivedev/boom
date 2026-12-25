@@ -450,6 +450,39 @@ mod tests {
         assert_eq!(numbers(&db, "judgments", "seq"), [1, 3]);
     }
 
+    /// One log under two builds: the tables of one that does not read
+    /// entry 2 stop before it, and one that reads it fills them from the
+    /// whole log, from the stop on as from the first event.
+    #[test]
+    fn a_build_that_reads_the_event_fills_the_tables_of_one_that_stopped() {
+        let log = [
+            event(1, "v1.Proposed"),
+            event(2, "v6.IntentAnswered"),
+            event(3, "v1.Proposed"),
+        ];
+        let filled = |db: &Memory, answered: Class| {
+            for event in &log {
+                let class = match event.number {
+                    2 => answered,
+                    _ => class_of(&event.name),
+                };
+                run(db, class, event);
+            }
+        };
+        let stopped = Memory::new();
+        filled(&stopped, Class::Stop);
+        assert_eq!(numbers(&stopped, "tree", "number"), [1]);
+        assert_eq!(numbers(&stopped, "judgments", "seq"), [1]);
+
+        let whole = Memory::new();
+        filled(&whole, Class::Read);
+        assert_eq!(numbers(&whole, "tree", "number"), [1, 2, 3]);
+        assert_eq!(numbers(&whole, "judgments", "seq"), [1, 2, 3]);
+
+        filled(&stopped, Class::Read);
+        assert_eq!(all(&stopped), all(&whole));
+    }
+
     #[test]
     fn an_event_that_is_not_the_next_gives_nothing() {
         let db = Memory::new();
