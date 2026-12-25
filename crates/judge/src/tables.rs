@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::batch_rows::{self, Counted};
 use crate::binds;
 use crate::claim::{Kind, Origin, Proposal};
 use crate::db::{Db, Writes};
@@ -381,6 +382,12 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
         if changes_the_book(&state, &entry) {
             write_book(writes, &book_state(db, &state)?);
         }
+        let counted = Counted {
+            entry: &entry,
+            number: seq,
+            signer: signer.as_deref(),
+        };
+        batch_rows::write_closed(db, writes, &mut state, counted)?;
     }
     write_judgment(writes, seq, &judgment);
     write_act(

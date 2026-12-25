@@ -14,7 +14,7 @@ use boom::entry::{Act, Actor, Entry, Event};
 use boom::ledger::{self, Logged};
 use boom::Failure;
 
-use super::support::Place;
+use super::support::{self, Place};
 
 /// The words that only the proposers and the proposals of the cited
 /// claim's versions hold, and no other column of `versions`.
@@ -626,4 +626,132 @@ fn one_more_version_of_a_claim_writes_that_version_alone() {
     let two = folded(2);
     assert!(two.iter().any(|sql| sql.starts_with("INSERT INTO edges")));
     assert_eq!(folded(20), two);
+}
+
+/// The version that `answer`, a proposal's, gives.
+fn version(answer: &serde_json::Value) -> String {
+    answer["version"].as_str().unwrap().to_owned()
+}
+
+/// The proposal of the narrative `name` that includes each of `includes`,
+/// giving its `<name>@<version>`.
+fn narrating(place: &Place, name: &str, includes: &[&str]) -> String {
+    let mut extra = Vec::new();
+    for include in includes {
+        extra.extend(["--includes", include]);
+    }
+    let answer = place.narrative(name, "The shop, end to end", support::NARRATIVE, &extra);
+    format!("{name}@{}", version(&answer))
+}
+
+/// The proposal of the invariant `name`, with `extra` arguments, giving
+/// its `<name>@<version>`.
+fn invariant(place: &Place, name: &str, statement: &str, extra: &[&str]) -> String {
+    let mut args = vec!["propose", "invariant", name, statement];
+    args.extend(extra);
+    if !extra.contains(&"--provenance") && !extra.contains(&"--key") {
+        args.extend(["--provenance", "run-1"]);
+    }
+    if !extra.contains(&"--repository") && !extra.contains(&"--amends") {
+        args.push("--system");
+    }
+    format!("{name}@{}", version(&place.json(&args)))
+}
+
+/// Empty tables with the whole log of `place` folded onto them.
+fn folded(place: &Place) -> Fold {
+    let fold = Fold::new();
+    fold.fold(&log(place));
+    fold
+}
+
+#[test]
+fn an_act_writes_the_batches_that_it_closed() {
+    let place = Place::new();
+    let ada = place.made();
+    let refunds = invariant(
+        &place,
+        "refunds-name-an-order",
+        "A refund names its order.",
+        &[],
+    );
+    let amounts = invariant(&place, "amounts-in-cents", "An amount is in cents.", &[]);
+    let story = narrating(&place, "the-shop", &[&refunds, &amounts]);
+    let accept = place.json(&["accept", &story, "--key", &ada]);
+    assert_eq!(accept["accepted"].as_array().unwrap().len(), 3);
+    let accepted = log(&place);
+    let (at, story_version) = (
+        Entry::parse(&Event::signed_of(&accepted.last().unwrap().args))
+            .unwrap()
+            .at,
+        story.split_once('@').unwrap().1,
+    );
+    // A narrative accepted with its claims.
+    let fold = folded(&place);
+    let number = accepted.len() as u64;
+    let first = serde_json::json!([
+        number,
+        0,
+        "narrative",
+        "the-shop",
+        story_version,
+        "narrative",
+        "The shop, end to end",
+        "accepted",
+        "ada",
+        at,
+        null
+    ]);
+    assert_eq!(fold.rows("closed_batches"), std::slice::from_ref(&first));
+
+    // A round sent back and a round dropped.
+    let sent = invariant(&place, "carts-expire", "A cart expires in a day.", &[]);
+    let dropped = invariant(&place, "carts-hold-ten", "A cart holds ten things.", &[]);
+    place.noted(&sent, 0, "Say from when.");
+    place.json(&["reject", &sent, "--send-back", "--key", &ada]);
+    place.json(&["reject", &dropped, "--drop", "--key", &ada]);
+    let number = log(&place).len() as u64;
+    let rows = folded(&place).rows("closed_batches");
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0], first);
+    for (row, (at, claim)) in rows[1..]
+        .iter()
+        .zip([(number - 1, "carts-expire"), (number, "carts-hold-ten")])
+    {
+        assert_eq!(row[0], at, "{row}");
+        assert_eq!((&row[1], &row[2]), (&0.into(), &"ruling".into()), "{row}");
+        assert_eq!((&row[3], &row[7]), (&claim.into(), &"rejected".into()));
+    }
+
+    // A later act changes no closed row: the version that it accepts
+    // supersedes one that the first accept closed.
+    let before = rows;
+    let superseding = place.json(&[
+        "supersede",
+        "refunds-name-an-order",
+        "refunds-name-a-sale",
+        "A refund names its sale.",
+        "--reason",
+        "An order can hold two sales.",
+        "--provenance",
+        "run-1",
+    ]);
+    place.accepted("refunds-name-a-sale", &version(&superseding), &ada);
+    let rows = folded(&place).rows("closed_batches");
+    assert_eq!(rows.len(), 4);
+    assert_eq!(rows[..3], before[..]);
+
+    // A withdrawal and a newer draft close no batch.
+    let withdrawn = invariant(&place, "carts-are-private", "A cart is private.", &[]);
+    place.json(&[
+        "withdraw",
+        &withdrawn,
+        "--reason",
+        "Said twice.",
+        "--provenance",
+        "run-1",
+    ]);
+    let draft = place.proposed("orders-are-final", "An order is final.");
+    place.amended("orders-are-final", "A paid order is final.", &draft);
+    assert_eq!(folded(&place).rows("closed_batches"), rows);
 }
