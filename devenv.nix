@@ -255,6 +255,9 @@ in
   );
   env.BOOM_GIT_CRATES_CHECK = "${inputs.sluice}/nix/tests/git-crates.nix";
 
+  # What boom's tests hold the store's generated Rust to.
+  env.BOOM_PUBLISHED_SCHEMAS = "${inputs.schemas}";
+
   # By its path and not in `packages`, so the shell's ssh stays the host's.
   env.BOOM_SSH_KEYGEN = "${pkgs.openssh}/bin/ssh-keygen";
 

@@ -4,7 +4,7 @@ Each command runs in the devenv shell, `devenv shell -- <command>`. A search pas
 
 ## 1. The pinned set in the shell
 
-- [ ] 1.1 `devenv.yaml` names the input `schemas`, `github:boomdrivedev/schemas/f3135766a4453a7ad47ccefc1886a829d7e2704b` with `flake: false`, `devenv.lock` locks it, and `devenv.nix` gives its path as `BOOM_PUBLISHED_SCHEMAS` (design, decision 1): `sh -c 'test -f "$BOOM_PUBLISHED_SCHEMAS/stores/boom/v3/Recorded.schema.json"'` passes
+- [x] 1.1 `devenv.yaml` names the input `schemas`, `github:boomdrivedev/schemas/f3135766a4453a7ad47ccefc1886a829d7e2704b` with `flake: false`, `devenv.lock` locks it, and `devenv.nix` gives its path as `BOOM_PUBLISHED_SCHEMAS` (design, decision 1): `sh -c 'test -f "$BOOM_PUBLISHED_SCHEMAS/stores/boom/v3/Recorded.schema.json"'` passes
 - [ ] 1.2 `crates/boom/src/tests/published.rs` gives the folder `stores/boom/` of a given value of `BOOM_PUBLISHED_SCHEMAS`, and for an unset or an empty value an error that names the variable and the devenv shell. Its tests give it each of the three: `sluice exec main -- moon run boom:test-files -- tests::published::` passes
 
 ## 2. weir at v0.13.0, and the Rust from the set

@@ -97,8 +97,26 @@
         "flume": "flume",
         "nixpkgs": "nixpkgs",
         "plugin-openspec": "plugin-openspec",
+        "schemas": "schemas",
         "sluice": "sluice",
         "treefmt-nix": "treefmt-nix"
+      }
+    },
+    "schemas": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798047997,
+        "narHash": "sha256-82AP6o4o0BpWbjMf3Bj9tfflaCO5lFEb08HmBDzdlwI=",
+        "owner": "boomdrivedev",
+        "repo": "schemas",
+        "rev": "f3135766a4453a7ad47ccefc1886a829d7e2704b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boomdrivedev",
+        "repo": "schemas",
+        "rev": "f3135766a4453a7ad47ccefc1886a829d7e2704b",
+        "type": "github"
       }
     },
     "sluice": {

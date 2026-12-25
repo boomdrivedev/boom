@@ -20,3 +20,9 @@ inputs:
   sluice:
     url: github:boomdrivedev/sluice/v0.122.0
     flake: false
+  # The published schemas, whose stores/boom boom's events are written from.
+  # To move the pin: the commit in the URL, then `devenv update schemas`, then
+  # the Rust of crates/judge/src/events, as README.md says.
+  schemas:
+    url: github:boomdrivedev/schemas/f3135766a4453a7ad47ccefc1886a829d7e2704b
+    flake: false
