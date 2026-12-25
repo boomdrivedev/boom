@@ -89,7 +89,7 @@ fn each_table_is_what_the_judge_replays() {
 
 /// What a store holds: the state that its tables hold, as words, the rows
 /// of each of its tables, and its log.
-struct Held {
+pub(super) struct Held {
     state: String,
     rows: Vec<Vec<Value>>,
     logged: Vec<Logged>,
@@ -98,7 +98,7 @@ struct Held {
 impl Held {
     /// What the tables that `db` reads hold, of the store whose log is
     /// `logged`.
-    fn of(db: &dyn boom::db::Db, logged: Vec<Logged>) -> Held {
+    pub(super) fn of(db: &dyn boom::db::Db, logged: Vec<Logged>) -> Held {
         Held {
             state: words(&store::load_state(db).unwrap()),
             rows: ledger::table_names()
@@ -151,7 +151,7 @@ fn in_a_store(events: Vec<(String, Value)>) -> Held {
 /// same entries builds in memory, which reads no table, to its
 /// judgments and its design book, and to the tables that the same
 /// materializers make in memory.
-fn held_to_the_judges_replay(held: Held) {
+pub(super) fn held_to_the_judges_replay(held: Held) {
     let Held {
         state: held,
         rows,

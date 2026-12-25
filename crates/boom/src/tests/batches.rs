@@ -726,6 +726,16 @@ fn a_revision_names_each_accepted_version_of_its_cause() {
         targets("accepted"),
         [format!("{CAUSE}@{cause}"), format!("{MONEY}@{money}")]
     );
+    // Neither the command nor what the key signs names an accepted
+    // version but the cause.
+    assert_eq!(batch["refused"], Value::Null);
+    let command = batch["command"].as_str().unwrap();
+    assert_eq!(
+        command,
+        format!("boom accept --cause {CAUSE}@{cause} --key <key>")
+    );
+    run_given(&place, command, &ada);
+    assert_eq!(last_accepted(&place), [format!("{STATUS}@{status}")]);
 }
 
 #[test]
