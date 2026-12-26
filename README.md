@@ -936,7 +936,7 @@ tag.
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
 | `.config/timber.toml` | timber's policy for boom: boom, a component of one archive for each system, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
-| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast`, `#check-openspec` the site's archive and the program's three, and the pool `forge` on GitHub's runners that builds the archives |
+| `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast`, `#check-openspec`, the site's archive and the program's three, and the pool `forge` on GitHub's runners that builds the archives |
 | `.github/workflows/timber.yml` | the workflow `timber`, which `timber init actions` writes: at each push to main, timber's publish of the landing and its follow, and each apply the cloud dispatches, by the one step of timber's action, which `nix:test` holds |
 | `.github/workflows/sluice.yml`, `sluice-pr.yml` | sluice's pool: a gate's run of the site's archive and of each archive of the program on GitHub's runners, by sluice's action, then its signature, and a pull request's head run |
 | `site/` | the site, Astro with Starlight; its diagrams are drawn at build time (`site/README.md`) |
