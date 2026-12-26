@@ -312,12 +312,16 @@ timber's policy SHALL accept a version on the verdict of `forge` for each archiv
 
 ### Requirement: An archive holds the program alone, linked for any machine of its system
 
-`crates/boom-program/dist.sh <system>` SHALL build the program with cargo-zigbuild, at the releases that `.prototools` lists, and pack `boom` alone as `boom-<system>.tar.gz` (`the-linux-archives-build-with-zig-from-the-trees-pins`). For Linux it SHALL be static, and for macOS it SHALL link no library outside `/usr/lib` and `/System`. `rust-toolchain.toml` SHALL list the target of each Linux archive, since no tool of the build adds one. Where it is linked otherwise or names no tree, on a host of another system, or with a tool of another release, `dist.sh` SHALL pack nothing and fail.
+`crates/boom-program/dist.sh <system>` SHALL build the program with cargo-zigbuild, at the releases that `.prototools` lists, and pack `boom` alone as `boom-<system>.tar.gz` (`the-linux-archives-build-with-zig-from-the-trees-pins`). For Linux it SHALL be static, and for macOS it SHALL link no library outside `/usr/lib` and `/System`. Where it is linked otherwise or names no tree, on a host of another system, or with a tool of another release, `dist.sh` SHALL pack nothing and fail.
 
 #### Scenario: Each kind of answer
 
 - **WHEN** `program:dist-cases` runs a copy of `dist.sh` over each case of `crates/boom-program/dist-cases/`, with stand-ins for the tools that it calls
 - **THEN** each answer is the case's `said.txt`, byte for byte: the three archives, and each refusal with nothing packed
+
+### Requirement: The pinned Rust holds the target of each Linux archive
+
+`rust-toolchain.toml` SHALL list the target of each Linux archive, since no tool of the build adds one (`the-linux-archives-build-with-zig-from-the-trees-pins`).
 
 #### Scenario: The targets of the Linux archives
 
