@@ -6,8 +6,8 @@
 # the-flakes-set-is-each-tool-at-a-release-tag). The development shell is
 # devenv's (devenv.nix); everything else of the flake's is under nix/, the
 # moon project `nix`. Rust is the version .prototools names, so the package is
-# built by the compiler the checks ran with. The archives that each gate
-# builds are cargo's, built by crates/boom-program/dist.sh to run on a host
+# built by the compiler the checks ran with. The archives of a version's
+# release are cargo's, built by crates/boom-program/dist.sh to run on a host
 # with no Nix, and not this package, which links against the store. Each
 # package carries the flake's revision, the commit it is evaluated at, and no
 # version: no file of the tree carries one

@@ -1,9 +1,10 @@
 #!/bin/sh
-# The archive of boom for <system>, for a machine with no Nix: `boom`,
-# built for the system's target, static musl on Linux and
-# aarch64-apple-darwin on macOS, --release --locked, in the target folder
-# the task names, and packed alone into
-# crates/boom-program/dist/boom-<system>.tar.gz, the task's one output.
+# The archive of boom for <system>, which a person takes from the
+# version's release: `boom`, built for the system's target, static musl
+# on Linux and aarch64-apple-darwin on macOS, --release --locked, in the
+# target folder the task names, and packed alone into
+# crates/boom-program/dist/boom-<system>.tar.gz, the task's one output,
+# which timber's publish takes from the cache entry the pool pushed.
 #
 # `cargo zigbuild` builds it: zig compiles the C code of its crates, SQLite's
 # among them, and links the binary, with the zig and the cargo-zigbuild that
