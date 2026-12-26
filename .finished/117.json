@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 117,
+  "branch": "bolt/each-version-of-boom-carries-its-program",
+  "head": "d50d8c7b9642b04a2d33f99d3900bc72869ae24b",
+  "from": {
+    "agent": "chore/booms-checks-build-its-program-for-each-system",
+    "worktree": "chore/booms-checks-build-its-program-for-each-system",
+    "path": "/Users/chuck/.local/share/flume/places/16cfdf387d4e/chore--booms-checks-build-its-program-for-each-system",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-26T05:03:41Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "f7c8c768193984955783beda4ff672f7ca20be50",
+    "on": "3bb46257449058be571a6d7382c2f776c6efe6ff",
+    "submissions": [
+      117
+    ]
+  },
+  "result": "passed",
+  "landed_as": "48352c3f332483d302a369cc94d20e7b5c92b4c0",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 239000,
+  "span": "00-a27e7075bf435f5d2b21e54dd4ec192b-551c440796e41119-01"
+}

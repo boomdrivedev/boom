@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/each-version-of-boom-carries-its-program",
+  "log": "sluice/log@1",
+  "base": "48352c3f332483d302a369cc94d20e7b5c92b4c0",
+  "verified": false,
+  "window": 2,
+  "next_place": 3,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "48352c3f332483d302a369cc94d20e7b5c92b4c0",
+  "made_from": "main",
+  "kept": "2026-12-26T05:08:00Z",
+  "pool_starts": {
+    "forge": [
+      3
+    ]
+  }
+}
