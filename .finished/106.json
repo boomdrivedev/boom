@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 106,
+  "branch": "main",
+  "head": "b9175a071e72b3728fb932b42235cb2a8480e5b2",
+  "from": {
+    "agent": "fix/main--the-start-and-boom-rules-give-the-same-counts",
+    "worktree": "pull/135",
+    "head": "fix/main--the-start-and-boom-rules-give-the-same-counts"
+  },
+  "submitted": "2026-12-23T05:27:45Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "d54e97970acd1274007258c75412d99beb9559ea",
+    "on": "338af9190eb7397ba3298739624a47a206f6297f",
+    "submissions": [
+      106
+    ]
+  },
+  "result": "passed",
+  "landed_as": "18eb1d2002b5ecf0652983e7ddbcb5a89624966d",
+  "subject": "fix/main--the-start-and-boom-rules-give-the-same-counts",
+  "under_test_ms": 658000,
+  "span": "00-2d88d1ad306f16aaf0a1182372ea7de6-f8ee48a11613aa63-01"
+}

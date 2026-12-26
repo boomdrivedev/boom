@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 111,
+  "branch": "main",
+  "head": "3e95721ea62ccf67791fbe1a204a7a8d65509639",
+  "from": {
+    "agent": "bolt/booms-guide-teaches-an-agent-to-compress-rules",
+    "worktree": "pull/138",
+    "head": "bolt/booms-guide-teaches-an-agent-to-compress-rules"
+  },
+  "submitted": "2026-12-25T01:14:57Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "88c48d34c737ae9d83a50488b902492aeb92450a",
+    "on": "3bb46257449058be571a6d7382c2f776c6efe6ff",
+    "submissions": [
+      111
+    ]
+  },
+  "result": "passed",
+  "landed_as": "51b7e5fcc541644f9b3cafcbc0b0c875f7be97a2",
+  "subject": "bolt/booms-guide-teaches-an-agent-to-compress-rules",
+  "under_test_ms": 169000,
+  "runs_with_no_outcome": 1,
+  "span": "00-05cb21f413180756e736122e70d67c87-67e2d4dc9954761c-01"
+}

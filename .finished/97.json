@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 97,
+  "branch": "main",
+  "head": "0ec6396fba04cd4e6fedb42280a1754ae7941c51",
+  "from": {
+    "agent": "bolt/booms-tree-holds-no-dead-tooling",
+    "worktree": "pull/130",
+    "head": "bolt/booms-tree-holds-no-dead-tooling"
+  },
+  "submitted": "2026-12-22T08:01:40Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "02bcde683ff21ac802f0dc6b0b26520dc98c076f",
+    "on": "3172e948d7b9cc8d0b72fb9db36b1bf245005494",
+    "submissions": [
+      97
+    ]
+  },
+  "result": "passed",
+  "landed_as": "007e45fff94e27b521df31056ca9e907ea799f91",
+  "subject": "bolt/booms-tree-holds-no-dead-tooling",
+  "under_test_ms": 375000,
+  "span": "00-47530f686c1400b2bab458d7885b2cea-db4a32779667efba-01"
+}

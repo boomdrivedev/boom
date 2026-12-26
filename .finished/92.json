@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 92,
+  "branch": "main",
+  "head": "659de3fae27762767f27548e25c3f61c352354ad",
+  "from": {
+    "agent": "bolt/boom-keeps-the-residents-version-rule",
+    "worktree": "pull/127",
+    "head": "bolt/boom-keeps-the-residents-version-rule"
+  },
+  "submitted": "2026-12-21T21:23:22Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "fb353d3f5d1237ab98eceb43c3e5fec0e99815a7",
+    "on": "28a9b0a13c29da5d84dda31283551fd89c822d8d",
+    "submissions": [
+      92
+    ]
+  },
+  "result": "passed",
+  "landed_as": "80586fa23ea92a4b30f2aa1d542e74f2804a93ec",
+  "subject": "bolt/boom-keeps-the-residents-version-rule",
+  "under_test_ms": 350000,
+  "runs_with_no_outcome": 1,
+  "span": "00-1c3d9ec9f9c8e67bd5111b3e1fb41aad-cf32ee23ae2e725a-01"
+}

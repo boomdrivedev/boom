@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 23,
+  "branch": "main",
+  "head": "c2f616b06c14a89b1b94e32ed43a32b19af7ee97",
+  "from": {
+    "agent": "bolt/booms-judge-gives-a-narratives-page-to-the-cloud",
+    "worktree": "pull/90",
+    "head": "bolt/booms-judge-gives-a-narratives-page-to-the-cloud"
+  },
+  "submitted": "2026-12-07T20:07:58Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "e85919b6a5f24a4a857c5d5662cd3be006d30893",
+    "on": "25e5fc25e58c701c354f3b7c2ab12498d93b53d3",
+    "submissions": [
+      23
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3adcac80badc8342b1c6eb9758652d7f4e2fe910",
+  "subject": "bolt/booms-judge-gives-a-narratives-page-to-the-cloud",
+  "under_test_ms": 69000
+}

@@ -1,0 +1,43 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 85,
+  "branch": "main",
+  "head": "a2316203944fa0d3ed7307af24fec6398270b5ae",
+  "from": {
+    "agent": "fix/main--a-drive-with-no-store-is-offered-no-other-drives-ledger",
+    "worktree": "pull/122",
+    "head": "fix/main--a-drive-with-no-store-is-offered-no-other-drives-ledger"
+  },
+  "submitted": "2026-12-19T03:21:42Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "28f74f58fa01da737044d92ab381ccc7afcba6a1",
+    "on": "5655826cacc8028f52887f3ce515116f5a5e2bde",
+    "submissions": [
+      85
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "site:archive",
+      "system": "linux-x64",
+      "not_run": "pool/forge/50's job ended with no record of its run; its log is at https://github.com/boomdrivedev/boom/actions/runs/50437459651"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-19T03:47:31Z"
+  },
+  "subject": "fix/main--a-drive-with-no-store-is-offered-no-other-drives-ledger",
+  "under_test_ms": 284000,
+  "runs_with_no_outcome": 2,
+  "span": "00-d3e776243a3b26574e712984b982b7c4-bff113c78cf5b43b-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-19T03:26:29Z"
+  }
+}

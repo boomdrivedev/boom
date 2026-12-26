@@ -1,0 +1,33 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 60,
+  "branch": "main",
+  "head": "5d3278bdd473da6cadf5f0c6558c68575d8ea26d",
+  "from": {
+    "agent": "fix/main--the-page-asks-for-the-key-touch-and-recovers",
+    "worktree": "pull/109",
+    "head": "fix/main--the-page-asks-for-the-key-touch-and-recovers"
+  },
+  "submitted": "2026-12-14T20:29:21Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/boom/src/tests/page.rs",
+      "openspec/specs/boom-host/spec.md"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-14T22:15:04Z"
+  },
+  "subject": "fix/main--the-page-asks-for-the-key-touch-and-recovers",
+  "span": "00-5a269729aba389733499bd20f14653a8-2b25f810e545e985-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-14T20:29:24Z"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 109,
+  "branch": "main",
+  "head": "4aeb841de52912b2b638d58c2c6e0d3dc792d98c",
+  "from": {
+    "agent": "bolt/boom-checks-its-types-once",
+    "worktree": "pull/137",
+    "head": "bolt/boom-checks-its-types-once"
+  },
+  "submitted": "2026-12-23T18:11:11Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "51dde6f427282f7c2017f44c15e8c798f1eaf393",
+    "on": "1a04e17d21645bd687f6e5465da76dce35f1f969",
+    "submissions": [
+      109
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3bb46257449058be571a6d7382c2f776c6efe6ff",
+  "subject": "bolt/boom-checks-its-types-once",
+  "under_test_ms": 1427000,
+  "span": "00-dada1b2caa57d722019198533baaf69a-494cdab8c928be3a-01"
+}

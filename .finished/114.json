@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 114,
+  "branch": "main",
+  "head": "16c23b674ed629b6b24c3dfe9f3ef5bf9817e06f",
+  "from": {
+    "agent": "bolt/booms-copy-holds-each-batch-as-a-row",
+    "worktree": "pull/139",
+    "head": "bolt/booms-copy-holds-each-batch-as-a-row"
+  },
+  "submitted": "2026-12-25T19:36:45Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "926d635dfcbe9c020fc006e81731cd816cb3e12a",
+    "on": "51b7e5fcc541644f9b3cafcbc0b0c875f7be97a2",
+    "submissions": [
+      114
+    ]
+  },
+  "result": "passed",
+  "landed_as": "14ad1020bdac12cba144d6c455a56910e1834841",
+  "subject": "bolt/booms-copy-holds-each-batch-as-a-row",
+  "under_test_ms": 966000,
+  "runs_with_no_outcome": 1,
+  "span": "00-163e25f5a1fb2f518506e1c49287ab01-96cc54b9bbdff1c0-01"
+}

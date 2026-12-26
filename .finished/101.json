@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 101,
+  "branch": "main",
+  "head": "6b3979108b6ea263ae966f202c34e84ee03fa065",
+  "from": {
+    "agent": "bolt/booms-runs-on-github-use-sluices-own-action",
+    "worktree": "pull/132",
+    "head": "bolt/booms-runs-on-github-use-sluices-own-action"
+  },
+  "submitted": "2026-12-22T21:36:21Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ad4993d2721f70da8795946a15975fd6821675d8",
+    "on": "b9cb698bf7a1246f1ae3b7c3e26aae537157714f",
+    "submissions": [
+      101
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4703a73d9929de784e2c375598c00bfecae33e3f",
+  "subject": "bolt/booms-runs-on-github-use-sluices-own-action",
+  "under_test_ms": 679000,
+  "span": "00-9fd720d4e55d47b8d8b723dbab63183d-d3c81f4b707b39c9-01"
+}

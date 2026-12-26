@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 56,
+  "branch": "main",
+  "head": "cff405e543afc0c79e46a11db18a235d4e402bef",
+  "from": {
+    "agent": "bolt/boom-verify-names-the-hash-tree",
+    "worktree": "pull/106",
+    "head": "bolt/boom-verify-names-the-hash-tree"
+  },
+  "submitted": "2026-12-14T16:09:41Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "58b2a7bcf12d90cfef51af71561c02eb2d9a7d07",
+    "on": "435b7e0a457b5d2042ad070878d355b1d0040566",
+    "submissions": [
+      56
+    ]
+  },
+  "result": "passed",
+  "landed_as": "75232ac3a91f8b89346decd32ce6afc1d8f24cb6",
+  "subject": "bolt/boom-verify-names-the-hash-tree",
+  "under_test_ms": 28000,
+  "span": "00-6b05065d1ab826692f6e310cb02e91e9-8d572247b01791c4-01"
+}

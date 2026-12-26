@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 103,
+  "branch": "main",
+  "head": "6a7063e32e8e664f00f8abba01dd94901f478671",
+  "from": {
+    "agent": "bolt/booms-checks-of-specs-and-format",
+    "worktree": "pull/133",
+    "head": "bolt/booms-checks-of-specs-and-format"
+  },
+  "submitted": "2026-12-22T22:35:51Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "192cb172c8de8f1cb512cf0737d33acfbf617437",
+    "on": "4703a73d9929de784e2c375598c00bfecae33e3f",
+    "submissions": [
+      103
+    ]
+  },
+  "result": "passed",
+  "landed_as": "8dace3fa1cf7e66e1cea0aec4848bbd8d4c6c757",
+  "subject": "bolt/booms-checks-of-specs-and-format",
+  "under_test_ms": 200000,
+  "span": "00-45d2cfdfb4456100470dcaaa3f293bff-a5105391682e8409-01"
+}

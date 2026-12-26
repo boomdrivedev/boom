@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 68,
+  "branch": "main",
+  "head": "c32e6c386ec4d14d195f1af1d04fe691a2b9b20a",
+  "from": {
+    "agent": "bolt/booms-judge-reads-only-what-it-needs",
+    "worktree": "pull/113",
+    "head": "bolt/booms-judge-reads-only-what-it-needs"
+  },
+  "submitted": "2026-12-16T13:38:25Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "da4811b0d41a29964fc74658ba726e6d5d880eb8",
+    "on": "82fa703d1a548283ce7f3ad3c3f5b2938d52a86e",
+    "submissions": [
+      68
+    ]
+  },
+  "result": "passed",
+  "landed_as": "58f77a2535e4c214a401059c50b1994d9c795b88",
+  "subject": "bolt/booms-judge-reads-only-what-it-needs",
+  "under_test_ms": 24000,
+  "span": "00-eeb69087d16f256213f140dee5b38d68-ae2a1ba4ff8a936e-01"
+}

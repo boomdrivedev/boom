@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 118,
+  "branch": "main",
+  "head": "48352c3f332483d302a369cc94d20e7b5c92b4c0",
+  "from": {
+    "agent": "bolt/each-version-of-boom-carries-its-program",
+    "worktree": "pull/142",
+    "head": "bolt/each-version-of-boom-carries-its-program"
+  },
+  "submitted": "2026-12-26T05:09:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9b535e4ed8cf7474e78ff68c633dc8b37c917415",
+    "on": "d7b9cd1b69bc3a6f40206d5c7dbc9ed72c12e050",
+    "submissions": [
+      118
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2c427528d049a8fba73b4f67d8954e8642687290",
+  "subject": "bolt/each-version-of-boom-carries-its-program",
+  "under_test_ms": 148000,
+  "span": "00-6ee21d546a931116e3effddb5b6fb26d-dfd2290e4ecb4601-01"
+}

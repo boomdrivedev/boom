@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 58,
+  "branch": "main",
+  "head": "1e7ca7c50beb024e9abf9ea65179a0baf91f9de2",
+  "from": {
+    "agent": "bolt/boom-keeps-each-drives-files-in-sqlite",
+    "worktree": "pull/107",
+    "head": "bolt/boom-keeps-each-drives-files-in-sqlite"
+  },
+  "submitted": "2026-12-14T18:05:03Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "5c2f53c5659f9c89bb4eb3f9c2562776b481f8b6",
+    "on": "75232ac3a91f8b89346decd32ce6afc1d8f24cb6",
+    "submissions": [
+      58
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f119a803011c922a860b7707df85e70279aa6025",
+  "subject": "bolt/boom-keeps-each-drives-files-in-sqlite",
+  "under_test_ms": 61000,
+  "span": "00-d4ffb3870537ad05e9645e925d212570-1f4a0b8c82c54c00-01"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 72,
+  "branch": "main",
+  "head": "4a4732f40e7ca192f32f336ccf398006ae8c976a",
+  "from": {
+    "agent": "bolt/booms-words-propose-only-guiding-claims",
+    "worktree": "pull/115",
+    "head": "bolt/booms-words-propose-only-guiding-claims"
+  },
+  "submitted": "2026-12-16T21:54:31Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "08c88b634ba1b978f21f101785a70643029b320d",
+    "on": "d11d67d2373955eff23890df13cd7323719063fd",
+    "submissions": [
+      72
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3df6ea5e187dc2e21afe14c96b1554543511edac",
+  "subject": "bolt/booms-words-propose-only-guiding-claims",
+  "under_test_ms": 23000,
+  "span": "00-24e0cca286948d84c44dc3dc0acce46e-ad6294496abf200a-01"
+}

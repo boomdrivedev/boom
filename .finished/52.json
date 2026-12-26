@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 52,
+  "branch": "main",
+  "head": "34cde1e858b8254683d9231de3f1c254b7381ca8",
+  "from": {
+    "agent": "bolt/booms-page-module-gives-each-level-with-its-claims",
+    "worktree": "pull/104",
+    "head": "bolt/booms-page-module-gives-each-level-with-its-claims"
+  },
+  "submitted": "2026-12-13T20:35:00Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "b66ccaaac25f2a110819412447a5564660351eab",
+    "on": "282a817b1faecfba3ea89c0606763766efa61404",
+    "submissions": [
+      52
+    ]
+  },
+  "result": "passed",
+  "landed_as": "435b7e0a457b5d2042ad070878d355b1d0040566",
+  "subject": "bolt/booms-page-module-gives-each-level-with-its-claims",
+  "under_test_ms": 23000,
+  "span": "00-6b5d8515cebd7b298f0c409faa15000d-3d58ecbd36bfc732-01"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 105,
+  "branch": "main",
+  "head": "358c3085f5da80d0f9da7b8491a5f01d6ffd5a5a",
+  "from": {
+    "agent": "bolt/an-agent-can-read-every-rule-of-its-repository",
+    "worktree": "pull/134",
+    "head": "bolt/an-agent-can-read-every-rule-of-its-repository"
+  },
+  "submitted": "2026-12-23T00:57:38Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "6b84a1a7284b9c116adb79f3f5bcb429152fa6cc",
+    "on": "8dace3fa1cf7e66e1cea0aec4848bbd8d4c6c757",
+    "submissions": [
+      105
+    ]
+  },
+  "result": "passed",
+  "landed_as": "338af9190eb7397ba3298739624a47a206f6297f",
+  "subject": "bolt/an-agent-can-read-every-rule-of-its-repository",
+  "under_test_ms": 637000,
+  "span": "00-0abaea7aa064503e6932d7f03241df5f-3c49392c579de437-01"
+}

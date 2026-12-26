@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 61,
+  "branch": "main",
+  "head": "af46bfe8d139789e60c1dcb105a403e50bb63f08",
+  "from": {
+    "agent": "fix/main--the-page-asks-for-the-key-touch-and-recovers",
+    "worktree": "pull/109",
+    "head": "fix/main--the-page-asks-for-the-key-touch-and-recovers"
+  },
+  "submitted": "2026-12-14T22:15:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "318dffaddfc774307e1ea16d4774bd9f5a3a770c",
+    "on": "1e7ec92d79cfb7e109dd432f4899bf77c029676c",
+    "submissions": [
+      61
+    ]
+  },
+  "result": "passed",
+  "landed_as": "de6286a198b512006aedc7698099a2c836b3a56d",
+  "subject": "fix/main--the-page-asks-for-the-key-touch-and-recovers",
+  "under_test_ms": 70000,
+  "span": "00-739d40a5558b76dd524832b7d764ca1f-837537c0b577b106-01"
+}
