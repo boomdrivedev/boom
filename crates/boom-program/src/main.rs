@@ -1,9 +1,11 @@
-//! `boom`, the claims ledger: a thin command line over [`boom::cli::run`].
+//! `boom`, the claims ledger: a thin command line over [`boom::cli::run`], which it
+//! tells the files and the build that it was built from.
 
 use std::io::Write;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    boom::version::of_program(env!("BOOM_TREE"), env!("BOOM_BUILD"));
     let outcome = boom::cli::run(
         std::env::args_os().skip(1),
         &boom::sign::SshKeygen::default(),

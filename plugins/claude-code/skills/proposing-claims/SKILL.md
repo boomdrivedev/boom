@@ -54,6 +54,26 @@ These never become a claim, because OpenSpec holds each of them:
 
 ## Before you propose
 
+An invariant is the smallest true thing that explains many cases.
+
+Before you propose one, read the rules around it. Ask what they have in
+common, and why each one is there. Write the one sentence from which
+they follow.
+
+Then test it. Give the sentence alone to an agent. Does it make the
+right call in each old case, and in one that no rule names? If it does
+not, the sentence is a slogan. Make it say more.
+
+If the sentence holds, propose it, and retire the rules that follow from
+it. Keep an old rule only for what does not follow.
+
+Tell a truth from a choice. A truth holds whatever tool we use. A choice
+could have gone another way. Write a choice as a decision, with why.
+
+A good round ends with fewer rules than it began with.
+
+Take these steps for each finding:
+
 1. Decide which of three the finding is: an invariant that guides other
    work in its scope, a decision of the whole system or a context, or a
    decision that the person wants outside OpenSpec (above). A finding
@@ -64,7 +84,7 @@ These never become a claim, because OpenSpec holds each of them:
    claim on the subject exists, amend it. Do not propose a second claim.
 3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
    its fields, and examples from a store.
-4. Choose the narrowest level that the claim binds (below).
+4. Bind the claim wherever its sentence holds (below).
 5. Write the statement and the body in Plain (below).
 6. Find the claims that it rests on, and where it came from (below).
 7. Put it in a batch with the others of its cause (below).
@@ -133,7 +153,7 @@ it:
 - No word that a reader must guess: "it", "this" and "that" name a thing
   in the same sentence or the sentence before.
 
-## Bind the narrowest level
+## Bind the claim wherever its sentence holds
 
 A version binds one of these:
 
@@ -143,10 +163,10 @@ A version binds one of these:
 | A repository | `--repository <name>`, any number of times | The claim holds for each named repository |
 | The whole system | `--system` | The claim holds for every repository |
 
-Choose the narrowest level where the claim is true. A claim about one
-tool binds that tool's repository, not the whole system. With no flag, a
-first version binds the repository of the session, and an amendment
-binds what its base binds.
+Bind the claim wherever its sentence holds. A claim that holds only for
+one tool binds that tool's repository, not the whole system. With no
+flag, a first version binds the repository of the session, and an
+amendment binds what its base binds.
 
 ## Link the claim
 

@@ -363,6 +363,24 @@
       }
     ],
     "waiting": [],
+    "waiting_batches": [],
+    "waiting_batch_versions": [],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 3,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "kind": "invariant",
+        "title": "A record never holds its status.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

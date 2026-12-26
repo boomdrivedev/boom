@@ -1,0 +1,34 @@
+[package]
+name = "boom-program"
+edition.workspace = true
+license.workspace = true
+description = "The program boom: a thin command line over the crate boom, and the one crate that names the files it was built from, so a commit compiles no library again."
+publish = false
+
+# The program holds no test of its own, and Cargo would make an empty one.
+[[bin]]
+name = "boom"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+boom = { path = "../boom" }
+
+[build-dependencies]
+weir-git-tree.workspace = true
+
+# What the end-to-end set takes, the support of the crate boom's tests
+# among it.
+[dev-dependencies]
+base64.workspace = true
+ed25519-dalek.workspace = true
+livestore-schema.workspace = true
+p256.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ssh-key.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+weir-resident = { workspace = true, features = ["kit"] }

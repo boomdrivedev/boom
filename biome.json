@@ -18,6 +18,7 @@
       "crates/boom/assets/page/**",
       "crates/boom/tests/browser/**",
       "crates/judge/tests/wasm/**",
+      "crates/judge/measure/**",
       "site/**",
       "!site/node_modules",
       "!site/dist",

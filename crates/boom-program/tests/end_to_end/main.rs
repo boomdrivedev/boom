@@ -2,13 +2,13 @@
 //! git, one for each command's main path and one for each seam with a
 //! real tool, in one test binary (logic-is-tested-as-units-and-few-tests-run-the-binary).
 //! Each test ends each process that it starts, and the set runs at most
-//! `SLOTS` tests at one time. The tests of boom's logic run in the crate,
-//! in src/tests/.
+//! `SLOTS` tests at one time. The tests of boom's logic run in the
+//! crate boom, in its src/tests/.
 
-#[path = "../../src/tests/support.rs"]
+#[path = "../../../boom/src/tests/support.rs"]
 mod support;
 
-#[path = "../../src/tests/hooks_store.rs"]
+#[path = "../../../boom/src/tests/hooks_store.rs"]
 mod hooks_store;
 
 mod command_line;
@@ -31,8 +31,10 @@ static FREED: Condvar = Condvar::new();
 pub struct Slot;
 
 /// Waits for a free slot and takes it: each test of the set takes one
-/// before it starts a process.
+/// before it starts a process. The tests are commands of the program that
+/// they run, so they name its files and its build.
 pub fn slot() -> Slot {
+    boom::version::of_program(env!("BOOM_TREE"), env!("BOOM_BUILD"));
     let mut taken = TAKEN
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());

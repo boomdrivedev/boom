@@ -6,14 +6,15 @@
 # the-flakes-set-is-each-tool-at-a-release-tag). The development shell is
 # devenv's (devenv.nix); everything else of the flake's is under nix/, the
 # moon project `nix`. Rust is the version .prototools names, so the package is
-# built by the compiler the checks ran with. The release's binaries are
-# cargo's, built by the release workflow to run on a host with no Nix, and not
-# this package, which links against the store
-# (boom-release-binaries-need-no-nix). Each package carries the flake's
-# revision, the commit it is evaluated at, and no version: no file of the
-# tree carries one (no-file-of-a-tree-carries-a-version), so the flake reads
-# none. boom's build takes nothing from outside its tree, and is handed that
-# revision as BOOM_REVISION
+# built by the compiler the checks ran with. The archives that each gate
+# builds are cargo's, built by crates/boom-program/dist.sh to run on a host
+# with no Nix, and not this package, which links against the store. Each
+# package carries the flake's revision, the commit it is evaluated at, and no
+# version: no file of the tree carries one
+# (no-file-of-a-tree-carries-a-version), so the flake reads none. boom's build
+# takes nothing from outside its tree, and the program names the tree of the
+# flake's files, never a commit, so two commits of the same files are one
+# package
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
 # boom's withVersion, as flume's and sluice's, gives the same binary with
 # the version a tag names beside it, which a running boom reads

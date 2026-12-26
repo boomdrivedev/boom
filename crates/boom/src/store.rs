@@ -73,7 +73,7 @@ pub const LOCAL: &str = "local";
 /// This departs from a-history-that-only-its-host-holds-lives-in-the-data-folder,
 /// which makes a store with the cloud as its backend in the state folder,
 /// for boom's paths under `--store` would lose a copy made elsewhere. Its
-/// build is boom's revision and build, so each new build of boom fills
+/// build is boom's tree id and build, so each build of other files of boom fills
 /// its tables from the log at its first opening
 /// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
 pub fn opening(folder: &Path, drive: &str, spoken: weir_resident::check::Spoken) -> Opening {
@@ -87,7 +87,7 @@ pub fn opening(folder: &Path, drive: &str, spoken: weir_resident::check::Spoken)
         drive,
         ledger::schema(),
         spoken,
-        Build::new(crate::version::REVISION, crate::version::BUILD),
+        Build::new(crate::version::tree(), crate::version::build()),
     )
 }
 

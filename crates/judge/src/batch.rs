@@ -1,6 +1,6 @@
-//! The batches that wait on a person, computed from the tables and kept
-//! nowhere: a narrative with each proposed version that it includes, a
-//! revision with its cause, and each other proposed version alone, a
+//! The batches that wait on a person, computed from the tables: a
+//! narrative with each proposed version that it includes, a revision with
+//! its cause, and each other proposed version alone, a
 //! ruling. Each batch is one command that a person's key signs one time
 //! (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`;
 //! `views-computed-from-the-ledger`). The judge's own check of an accept
@@ -9,10 +9,14 @@
 //! command that accepts a batch names the machine's key, so boom writes
 //! it (`booms-judge-crate-computes-the-batches-that-wait-on-a-person`).
 //! The batches that each accept or reject closed are grouped the same
-//! way from the versions that the act decided, and kept nowhere either
+//! way from the versions that the act decided
 //! (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
 //! Each batch that waits gives the notes that a send back of it names
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! boom's commands and `boom page` compute the batches here at each read.
+//! For a reader that runs no judge, the materializer writes the same
+//! batches as rows, judged for no person (`batch_rows`), which no command
+//! of boom reads.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,8 +28,8 @@ use crate::notes::Shown;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
-/// The shape of a batch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The shape of a batch, in the order that the batches of one head take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shape {
     /// A proposed narrative, with each proposed version it includes.
     Narrative,
@@ -36,6 +40,13 @@ pub enum Shape {
 }
 
 impl Shape {
+    /// The shape that a row names `name`, where there is one.
+    pub(crate) fn from_name(name: &str) -> Option<Shape> {
+        [Shape::Narrative, Shape::Revision, Shape::Ruling]
+            .into_iter()
+            .find(|shape| shape.as_str() == name)
+    }
+
     /// The shape in one word.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -125,9 +136,15 @@ impl Takes {
 
 /// A closed version as a refusal names it: `<name>@<version> is <status>`.
 pub fn closed_words(closed: &[Named]) -> String {
+    words_of(closed.iter().map(|named| (named.target(), named.status)))
+}
+
+/// [`closed_words`] of closed versions, each `<name>@<version>` with its
+/// status.
+fn words_of(closed: impl IntoIterator<Item = (String, Status)>) -> String {
     closed
-        .iter()
-        .map(|named| format!("{} is {}", named.target(), named.status.as_str()))
+        .into_iter()
+        .map(|(target, status)| format!("{target} is {}", status.as_str()))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -135,9 +152,15 @@ pub fn closed_words(closed: &[Named]) -> String {
 /// Why Boom refuses an accept that takes the closed versions `closed`,
 /// as `boom accept` says it.
 pub fn closed_refusal(closed: &[Named]) -> String {
+    refusal_of_closed(closed.iter().map(|named| (named.target(), named.status)))
+}
+
+/// [`closed_refusal`] of closed versions, each `<name>@<version>` with its
+/// status.
+pub(crate) fn refusal_of_closed(closed: impl IntoIterator<Item = (String, Status)>) -> String {
     format!(
         "{}; its author proposes a new version that names the current one",
-        closed_words(closed)
+        words_of(closed)
     )
 }
 
@@ -334,10 +357,43 @@ impl Batch {
     /// Its counts in words: what it takes, and what of it is accepted
     /// already.
     pub fn counts(&self) -> String {
-        let proposed = self.takes.versions.len();
+        Counts {
+            shape: self.shape,
+            kind: self.head.kind,
+            head_waits: self.head.status == Status::Proposed,
+            proposed: self.takes.versions.len(),
+            accepted: self
+                .takes
+                .accepted
+                .iter()
+                .filter(|named| *named != &self.head)
+                .count(),
+        }
+        .words()
+    }
+}
+
+/// The numbers that a batch's counts say.
+pub(crate) struct Counts {
+    /// The batch's shape.
+    pub shape: Shape,
+    /// Its head's kind.
+    pub kind: Kind,
+    /// Whether its head is proposed.
+    pub head_waits: bool,
+    /// The proposed versions that it takes, its head among them.
+    pub proposed: usize,
+    /// The versions that it takes that are accepted already, its head
+    /// aside.
+    pub accepted: usize,
+}
+
+impl Counts {
+    /// The counts in words.
+    pub(crate) fn words(&self) -> String {
         let mut words = match self.shape {
             Shape::Narrative => {
-                let included = proposed.saturating_sub(1);
+                let included = self.proposed.saturating_sub(1);
                 format!(
                     "1 narrative · {}",
                     count(
@@ -348,27 +404,20 @@ impl Batch {
                 )
             }
             Shape::Revision => {
-                let cause = usize::from(self.head.status == Status::Proposed);
                 let mut words = count(
-                    proposed - cause,
+                    self.proposed - usize::from(self.head_waits),
                     "new version names its cause",
                     "new versions name their cause",
                 );
-                if cause == 1 {
+                if self.head_waits {
                     words.push_str(" · and the cause, proposed");
                 }
                 words
             }
-            Shape::Ruling => format!("1 {}", self.head.kind.as_str()),
+            Shape::Ruling => format!("1 {}", self.kind.as_str()),
         };
-        let accepted = self
-            .takes
-            .accepted
-            .iter()
-            .filter(|named| *named != &self.head)
-            .count();
-        if accepted > 0 {
-            words.push_str(&format!(" · {accepted} already accepted"));
+        if self.accepted > 0 {
+            words.push_str(&format!(" · {} already accepted", self.accepted));
         }
         words
     }
@@ -461,8 +510,9 @@ pub fn waiting(conn: &dyn Db, accepter: Option<&str>) -> Result<Waiting, Failure
 }
 
 /// The part of the views the batches read: each claim with a proposed
-/// version, and each claim that one of them includes, names as its cause
-/// or supersedes.
+/// version, each claim that one of them includes, names as its cause or
+/// supersedes, and each claim with an accepted version that names the
+/// cause of one of them, which its revision's batch names as accepted.
 fn waiting_state(conn: &dyn Db) -> Result<State, Failure> {
     let names = tables::proposed_names(conn)?;
     let first = tables::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
@@ -485,6 +535,16 @@ fn waiting_state(conn: &dyn Db) -> Result<State, Failure> {
         }
     }
     more.extend(superseded(&first));
+    let causes: BTreeSet<&str> = first
+        .claims
+        .values()
+        .flat_map(|claim| &claim.versions)
+        .filter(|version| version.status == Status::Proposed)
+        .filter_map(|version| version.proposal.cause.as_deref())
+        .collect();
+    for cause in causes {
+        more.extend(tables::accepted_by_cause(conn, cause)?);
+    }
     tables::load_state_for(conn, &Scope::names(more))
 }
 
@@ -642,24 +702,45 @@ pub fn closed(conn: &dyn Db) -> Result<Vec<Closed>, Failure> {
                 act.seq
             ))
         })?;
-        let reason = match entry.act {
-            Act::Rejected { reason, .. } => Some(reason).filter(|reason| !reason.is_empty()),
-            _ => None,
-        };
-        for group in grouped(&state, set) {
-            all.push(Closed {
-                shape: group.shape,
-                head: Named::of(group.name, group.head),
-                title: group.head.proposal.statement.clone(),
-                act: act.act.clone(),
-                number: act.seq,
-                person: act.signer.clone(),
-                at: entry.at,
-                reason: reason.clone(),
-            });
-        }
+        all.extend(closed_of_act(
+            &state,
+            set,
+            &entry,
+            act.seq,
+            act.signer.as_deref(),
+        ));
     }
     Ok(all)
+}
+
+/// The batches that `entry`, a person's counted accept or reject numbered
+/// `number`, which the key of `signer` signed, closed: the versions of
+/// `state` that it decided, `set`, grouped as the versions that wait are.
+/// `state` holds each cause that one of them names, whole or short.
+pub(crate) fn closed_of_act(
+    state: &State,
+    set: &[(&str, &Version)],
+    entry: &Entry,
+    number: u64,
+    signer: Option<&str>,
+) -> Vec<Closed> {
+    let reason = match &entry.act {
+        Act::Rejected { reason, .. } => Some(reason).filter(|reason| !reason.is_empty()),
+        _ => None,
+    };
+    grouped(state, set)
+        .into_iter()
+        .map(|group| Closed {
+            shape: group.shape,
+            head: Named::of(group.name, group.head),
+            title: group.head.proposal.statement.clone(),
+            act: entry.act.name().to_owned(),
+            number,
+            person: signer.map(str::to_owned),
+            at: entry.at,
+            reason: reason.cloned(),
+        })
+        .collect()
 }
 
 /// A batch of a set of versions, before the judge judges it or an act

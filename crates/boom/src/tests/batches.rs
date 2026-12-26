@@ -695,6 +695,50 @@ fn an_accepted_version_that_names_the_cause_is_left_as_it_is() {
 }
 
 #[test]
+fn a_revision_names_each_accepted_version_of_its_cause() {
+    let place = Place::new();
+    let (ada, cause, money, status) = a_revision(&place);
+    place.accepted(CAUSE, &cause, &ada);
+    place.accepted(MONEY, &money, &ada);
+    // The accepted version is of a claim with no version that waits.
+    let waiting = place.json(&["accept", "--waiting"]);
+    let batch = &waiting["batches"][0];
+    assert_eq!(
+        batch["counts"],
+        "1 new version names its cause · 1 already accepted"
+    );
+    let targets = |list: &str| -> Vec<String> {
+        batch[list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|named| {
+                format!(
+                    "{}@{}",
+                    named["claim"].as_str().unwrap(),
+                    named["version"].as_str().unwrap()
+                )
+            })
+            .collect()
+    };
+    assert_eq!(targets("versions"), [format!("{STATUS}@{status}")]);
+    assert_eq!(
+        targets("accepted"),
+        [format!("{CAUSE}@{cause}"), format!("{MONEY}@{money}")]
+    );
+    // Neither the command nor what the key signs names an accepted
+    // version but the cause.
+    assert_eq!(batch["refused"], Value::Null);
+    let command = batch["command"].as_str().unwrap();
+    assert_eq!(
+        command,
+        format!("boom accept --cause {CAUSE}@{cause} --key <key>")
+    );
+    run_given(&place, command, &ada);
+    assert_eq!(last_accepted(&place), [format!("{STATUS}@{status}")]);
+}
+
+#[test]
 fn a_version_that_two_batches_take_is_accepted_once() {
     let place = Place::new();
     let ada = place.made();

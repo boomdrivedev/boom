@@ -583,18 +583,39 @@ fn views_of_an_older_form_are_built_again() {
     let ada = place.made();
     let version = place.proposed("money-has-currency", "Every amount names its currency.");
     place.accepted("money-has-currency", &version, &ada);
+    // A batch that waits, with a note, and one that the accept closed.
+    let waits = place.proposed("refunds-name-an-order", "A refund names its order.");
+    place.noted(&format!("refunds-name-an-order@{waits}"), 0, "Say which.");
     let args = ["show", "money-has-currency", "--json"];
     let before = place.run(&args);
     // Tables of another shape, with a version that a full replay does not
-    // give: they are built again from the whole log.
+    // give and no table of the batches, as a boom that wrote none made
+    // them: they are built again from the whole log.
+    let batches = [
+        "waiting_batches",
+        "waiting_batch_versions",
+        "waiting_batch_notes",
+        "closed_batches",
+    ];
+    let drops = batches.map(|table| format!("DROP TABLE {table};")).concat();
     place
         .sqlite()
-        .execute_batch("UPDATE versions SET statement = 'Forged.'")
+        .execute_batch(&format!(
+            "UPDATE versions SET statement = 'Forged.'; {drops}"
+        ))
         .unwrap();
     place.older_form();
     let after = place.run(&args);
     assert_eq!(after.code, 0, "{after:?}");
     assert_eq!(after.stdout, before.stdout);
+    let mut store = place.opened();
+    let replayed = boom::ledger::replay(&store.events().unwrap()).unwrap();
+    for table in batches {
+        let rows = store.read(|db| boom::ledger::rows_of(db, table)).unwrap();
+        assert_eq!(rows.len(), 1, "{table}");
+        assert_eq!(rows, boom::ledger::rows_of(&replayed, table).unwrap());
+    }
+    drop(store);
     let verified = place.json(&["verify"]);
     assert_eq!(verified["rebuilt"], serde_json::json!([]));
 }
@@ -904,7 +925,7 @@ fn a_read_waits_for_a_holder_of(place: &Place, version: &str, revision: &str) {
 /// A holder of another version: the read waits for the store.
 #[test]
 fn a_read_waits_for_a_holder_of_another_version() {
-    a_read_waits_for_a_holder_of(&Place::new(), "0.0.0-another", boom::version::REVISION);
+    a_read_waits_for_a_holder_of(&Place::new(), "0.0.0-another", boom::version::tree());
 }
 
 /// A holder of the command's version and another revision: the read

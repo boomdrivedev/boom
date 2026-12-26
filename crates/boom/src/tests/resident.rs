@@ -325,7 +325,7 @@ mod take_over {
         let mut place = Place::new();
         place.made();
         place.env.identity = of(Some("0.45.3-pre.2"));
-        let stand_in = StandIn::of(&place, "0.45.3-pre.2", boom::version::REVISION);
+        let stand_in = StandIn::of(&place, "0.45.3-pre.2", boom::version::tree());
         let log = place.run(&["log"]);
         assert_eq!(log.code, 0, "{log:?}");
         assert_eq!(stand_in.asks()[0]["ask"], "hello");

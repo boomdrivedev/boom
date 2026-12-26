@@ -8,9 +8,9 @@ use support::Place;
 #[test]
 fn the_version() {
     let line = format!(
-        "boom revision {}, built by {}\n",
-        boom::version::REVISION,
-        boom::version::BUILD
+        "boom tree {}, built by {}\n",
+        boom::version::tree(),
+        boom::version::build()
     );
     for flag in ["--version", "-V"] {
         let outcome = Place::new().run_bare(&[flag]);

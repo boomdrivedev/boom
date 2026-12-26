@@ -1,8 +1,7 @@
-//! What the binary says of itself: the revision it was built from and the
-//! build that made it, and no version
-//! (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`,
-//! `timbers-binary-names-its-revision-and-its-build`). `build.rs` gives
-//! both to the crate.
+//! What the program says of itself: the tree id of the files that it was
+//! built from and the build that made it, and no version and no commit
+//! (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`).
+//! The program, the crate `boom-program`, gives both as it starts.
 //!
 //! A running boom reads its version from the package that installed it,
 //! the file `boom.version` beside its executable, and has none where the
@@ -18,21 +17,60 @@ use std::sync::OnceLock;
 
 pub use weir_resident::version::Version;
 
-/// The revision this binary was built from: the one the build was given,
-/// else the commit at HEAD of its checkout, else `unknown`.
-pub const REVISION: &str = env!("BOOM_REVISION");
+/// The name of a build whose program gave none, such as a test's.
+const UNKNOWN: &str = "unknown";
 
-/// The build that made these bytes: the compiler and the target.
-pub const BUILD: &str = env!("BOOM_BUILD");
+/// What the program was built from and by, and `boom --version`'s line of
+/// both.
+struct Program {
+    tree: String,
+    build: String,
+    line: String,
+}
 
-/// What `boom --version` prints after the name: the revision and the
-/// build, as timber's binary prints them for itself.
-pub const LINE: &str = concat!(
-    "revision ",
-    env!("BOOM_REVISION"),
-    ", built by ",
-    env!("BOOM_BUILD")
-);
+impl Program {
+    fn of(tree: &str, build: &str) -> Program {
+        Program {
+            tree: tree.to_owned(),
+            build: build.to_owned(),
+            line: format!("tree {tree}, built by {build}"),
+        }
+    }
+}
+
+static PROGRAM: OnceLock<Program> = OnceLock::new();
+
+/// Names the program that this process runs, by the tree id of its files
+/// and by its build. The program calls it one time, as it starts, so its
+/// own crate alone holds the id, and a commit compiles this one no more. A
+/// later call changes nothing.
+pub fn of_program(tree: &str, build: &str) {
+    let _ = PROGRAM.set(Program::of(tree, build));
+}
+
+fn program() -> &'static Program {
+    static UNNAMED: OnceLock<Program> = OnceLock::new();
+    PROGRAM
+        .get()
+        .unwrap_or_else(|| UNNAMED.get_or_init(|| Program::of(UNKNOWN, UNKNOWN)))
+}
+
+/// The tree id of the files that the program was built from, `unknown`
+/// where its build had none to name.
+pub fn tree() -> &'static str {
+    &program().tree
+}
+
+/// The build that made the program: the compiler and the target.
+pub fn build() -> &'static str {
+    &program().build
+}
+
+/// What `boom --version` prints after the name: the tree and the build, as
+/// timber's program prints them for itself.
+pub fn line() -> &'static str {
+    &program().line
+}
 
 /// The file beside boom's executable that names the version of the
 /// package that installed it.
@@ -61,60 +99,11 @@ pub fn word() -> String {
     own().map(|v| v.to_string()).unwrap_or_default()
 }
 
-// The build script's own reading of the revision, so the tests hold the
-// code that the build runs.
-#[cfg(test)]
-#[allow(dead_code)]
-#[path = "../build/revision.rs"]
-mod revision;
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
-    use std::process::Command;
 
-    use super::{beside, revision, Version, FILE};
-
-    #[test]
-    fn the_build_names_the_compiler_and_the_target() {
-        assert!(super::BUILD.starts_with("rustc "), "{}", super::BUILD);
-        assert!(super::BUILD.contains(" for "), "{}", super::BUILD);
-        assert_eq!(
-            super::LINE,
-            format!("revision {}, built by {}", super::REVISION, super::BUILD)
-        );
-    }
-
-    fn git(dir: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=boom", "-c", "user.email=boom@example.com"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git {args:?}: {out:?}");
-        String::from_utf8(out.stdout).unwrap().trim().to_string()
-    }
-
-    #[test]
-    fn the_revision_given_to_the_build() {
-        let checkout = tempfile::tempdir().unwrap();
-        git(checkout.path(), &["init", "-q"]);
-        git(
-            checkout.path(),
-            &["commit", "-q", "--allow-empty", "-m", "the first"],
-        );
-        let head = git(checkout.path(), &["rev-parse", "HEAD"]);
-        let given = "0123456789abcdef0123456789abcdef01234567";
-
-        assert_eq!(revision::chosen(Some(given), checkout.path()), given);
-        assert_eq!(revision::chosen(Some(""), checkout.path()), head);
-        assert_eq!(revision::chosen(None, checkout.path()), head);
-
-        let no_git = tempfile::tempdir().unwrap();
-        assert_eq!(revision::chosen(None, no_git.path()), "unknown");
-    }
+    use super::{beside, Version, FILE};
 
     /// A folder with an executable in it, and `boom.version` beside it
     /// holding `text` where it is given.
