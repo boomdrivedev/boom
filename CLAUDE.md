@@ -482,9 +482,7 @@ repository, as much as a passing gate.
   worktree of a clone shares those results. So a task names as inputs
   only the files that it reads, and a slow test or lint that names
   nearly every crate is a fault to mend, not a fact to live with. Here
-  `boom:lint` and `boom:test` name the crates `boom` and `boom-judge`,
-  and `program:lint` and `program:test` all three, so an edit of the judge
-  runs each of them.
+  `boom:lint` and `boom:test` name both crates.
 - Before you add a crate, a dependency between crates, or an input: ask
   which slow checks each later edit will then run. Put logic where few
   others depend on it.
@@ -493,6 +491,18 @@ repository, as much as a passing gate.
   can't change its answer goes into your report, with its input that is
   too wide.
 - Run a build in the background and go on working.
+
+When to run tests:
+
+- Not after each edit. Finish a piece that can work, then test it once.
+- Commit the piece, then run `sluice exec <branch>`, the branch your
+  work lands on, and change nothing until it ends. It asks Moon for what
+  your change affects, saves each pass, and the merge reuses it. A
+  `moon run` by hand saves nothing, and the merge runs it again.
+- After a failure, run the failed test alone until it passes.
+- Then submit.
+- Start tests through Moon, not `cargo test`: a run past Moon reuses
+  nothing and saves nothing. One test while you debug is the exception.
 
 ## Checks
 
