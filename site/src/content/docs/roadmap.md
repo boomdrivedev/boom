@@ -4,12 +4,12 @@ description: Where boom stands, what its design has settled, what it leans towar
 ---
 
 boom is designed and not built. Its rules and decisions are claims in
-Boom, and its repository holds a binary that names the revision it was
+Boom, and its repository holds a program that names the files it was
 built from and the build that made it:
 
 ```console
 $ boom --version
-boom revision <revision>, built by <compiler> for <target>
+boom tree <tree>, built by <compiler> for <target>
 ```
 
 The design is still being worked on, and has no build plan yet. This

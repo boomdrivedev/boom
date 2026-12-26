@@ -236,6 +236,8 @@ in
     pkgs.playwright-test
     claude
     jq
+    # program:dist-cases reads its cases with it.
+    pkgs.taplo
     statix
     cargoDeny
     # The release that crates/judge/Cargo.toml pins: the CLI reads only a module

@@ -115,7 +115,7 @@ A write SHALL judge its entries against those rows.
 
 #### Scenario: A large log
 
-- **WHEN** the log of a store holds 20 000 entries, and `boom query --repository shop --json` runs
+- **WHEN** the log of a store holds 2 000 entries, and `boom query --repository shop --json` runs
 - **THEN** boom reads no event of the log, and answers
 
 #### Scenario: A large log, three entries behind

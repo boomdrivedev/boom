@@ -2,7 +2,7 @@
 
 ## Purpose
 What boom's tree, its binary and a running boom say of boom's version:
-the tree carries none and makes none, the binary names its revision and
+the tree carries none and makes none, the binary names its tree and
 its build, a running boom reads its version from the package that
 installed it, and only git-cliff, in timber's publish, names a version
 (no-file-of-a-tree-carries-a-version;
@@ -17,21 +17,21 @@ a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it).
 #### Scenario: The manifests
 
 - **WHEN** cargo checks the crates on the tree
-- **THEN** both crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom` and `boom-judge` `0.0.0`, as cargo writes it
+- **THEN** the three crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom`, `boom-program` and `boom-judge` `0.0.0`, as cargo writes it
 
-### Requirement: The binary names its revision and its build
+### Requirement: The binary names its tree and its build
 
-`boom --version` and `boom -V` SHALL print `boom revision <revision>, built by <compiler> for <target>` and exit 0, and name no version. The revision SHALL be `BOOM_REVISION` where the build is given one that is not empty, else the commit at HEAD of the build's checkout, else `unknown`. The compiler SHALL be the words of `rustc -V`.
+`boom --version` and `boom -V` SHALL print `boom tree <tree>, built by <compiler> for <target>` and exit 0, and name no version and no commit. The tree SHALL be `BOOM_TREE` where the build is given one that is not empty, else the id that git gives the tracked files of the build's checkout as they are on disk, else `unknown`. The compiler SHALL be the words of `rustc -V`. The program's crate alone SHALL hold both, so a commit compiles no library again.
 
 #### Scenario: The line
 
 - **WHEN** `boom --version` runs
-- **THEN** it prints `boom revision <revision>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
+- **THEN** it prints `boom tree <tree>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
 
-#### Scenario: The revision given to the build
+#### Scenario: Two commits of the same files
 
-- **WHEN** the build's revision is read with `BOOM_REVISION` set to a commit, with it unset in a git checkout, and with neither
-- **THEN** it is that commit, then the checkout's HEAD, then `unknown`
+- **WHEN** the program is built in a checkout, a commit that changes no file is made, and it is built again
+- **THEN** both programs are the same bytes
 
 ### Requirement: A running boom reads its version beside its executable
 
@@ -180,7 +180,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 #### Scenario: The files that a version is made from
 
-- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `crates/boom/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
+- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `crates/boom/src/lib.rs`, `crates/boom-program/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
 - **THEN** each lies under a path, and the case reports nothing
 
 #### Scenario: The files that no host takes
@@ -281,3 +281,12 @@ Each step of `boomdrivedev/sluice-action` in `sluice.yml` and `sluice-pr.yml` SH
 
 - **WHEN** the case reads, each in place of the tree's policy, a policy with no `[installations.boom.github]`, and one whose `channel` is `stable`
 - **THEN** it reports a line for each, naming `[installations.boom.github]`, and `channel` for the second
+
+### Requirement: An archive holds the program alone, linked for any machine of its system
+
+`crates/boom-program/dist.sh <system>` SHALL build the program with cargo-zigbuild, at the releases that `.prototools` lists, and pack `boom` alone as `boom-<system>.tar.gz` (`the-linux-archives-build-with-zig-from-the-trees-pins`). For Linux it SHALL be static, and for macOS it SHALL link no library outside `/usr/lib` and `/System`. Where it is linked otherwise or names no tree, on a host of another system, or with a tool of another release, `dist.sh` SHALL pack nothing and fail.
+
+#### Scenario: Each kind of answer
+
+- **WHEN** `program:dist-cases` runs a copy of `dist.sh` over each case of `crates/boom-program/dist-cases/`, with stand-ins for the tools that it calls
+- **THEN** each answer is the case's `said.txt`, byte for byte: the three archives, and each refusal with nothing packed

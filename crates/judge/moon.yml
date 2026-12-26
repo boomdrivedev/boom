@@ -6,7 +6,7 @@ layer: 'library'
 tasks:
   format:
     script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm crates/judge/measure'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/judge/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Clippy is the crate's type check too, for the machine and for

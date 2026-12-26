@@ -154,7 +154,7 @@ fn playwright(place: &Place, spec: &str, vars: &[(&str, String)]) {
         .stdin(Stdio::null())
         .output()
         .unwrap_or_else(|error| {
-            panic!("Playwright did not run: {error}; the devenv shell gives it, `devenv shell -- cargo test -p boom`")
+            panic!("Playwright did not run: {error}; the devenv shell gives it, `devenv shell -- cargo test -p boom-program`")
         });
     assert!(
         ran.status.success(),
@@ -294,7 +294,7 @@ const FORMS_BODY: &str = "Paragraph one says what a page is.\n\nParagraph two sa
 
 /// What a person does with the forms of a claim's page and of the view
 /// "Waiting on you" in a browser, while the key waits, at its bound and
-/// when it fails, at a phone's width and a desktop's: `boom page
+/// when it fails, at the width `width`, `phone` or `desktop`: `boom page
 /// --touch-for 4` through the binary, which signs each act through `boom
 /// sign` in a process group of its own with
 /// `crates/boom/tests/browser/key.mjs`, run by bun, in the place of
@@ -306,8 +306,7 @@ const FORMS_BODY: &str = "Paragraph one says what a page is.\n\nParagraph two sa
 /// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you,
 /// what-a-person-does-on-a-page-is-proved-in-a-browser,
 /// an-act-a-page-lets-go-leaves-nothing-running).
-#[test]
-fn the_forms_in_a_browser() {
+fn the_forms_in_a_browser(width: &str) {
     use std::os::unix::fs::PermissionsExt as _;
     let _slot = super::slot();
     let place = Place::new();
@@ -317,13 +316,11 @@ fn the_forms_in_a_browser() {
     let body = place.file("forms.md", FORMS_BODY);
     let claim = place.proposed_with_body(FORMS, "A page keeps what a person typed.", &body);
     let target = format!("{FORMS}@{}", version(&claim));
-    for width in ["phone", "desktop"] {
-        for ruling in ["while-the-key-waits", "after-a-timeout", "with-no-script"] {
-            place.proposed(
-                &format!("the-{width}-accepts-{ruling}"),
-                "A person accepts it on the page.",
-            );
-        }
+    for ruling in ["while-the-key-waits", "after-a-timeout", "with-no-script"] {
+        place.proposed(
+            &format!("the-{width}-accepts-{ruling}"),
+            "A person accepts it on the page.",
+        );
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bin = place.dir.path().join("bin");
@@ -359,8 +356,21 @@ fn the_forms_in_a_browser() {
             ("BOOM_PAGE_BASE", format!("http://127.0.0.1:{port}/{token}")),
             ("BOOM_PAGE_CLAIM", target),
             ("BOOM_PAGE_KEY", chuck),
+            ("BOOM_PAGE_WIDTH", width.to_owned()),
         ],
     );
+}
+
+// A test for each width, since each waits for keys that time out, and the
+// two wait side by side.
+#[test]
+fn the_forms_in_a_browser_at_a_phones_width() {
+    the_forms_in_a_browser("phone");
+}
+
+#[test]
+fn the_forms_in_a_browser_at_a_desktops_width() {
+    the_forms_in_a_browser("desktop");
 }
 
 /// The paragraph `n` of [`figures_book`]'s narrative, long enough that a
@@ -438,7 +448,7 @@ fn one_narrative(place: &Place, extra: &[&str]) -> String {
 fn mermaid_file(name: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("assets/mermaid")
+            .join("../boom/assets/mermaid")
             .join(name),
     )
     .unwrap()
