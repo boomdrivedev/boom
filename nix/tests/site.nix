@@ -121,9 +121,9 @@ let
     ++ t.expect (
       (signer.workflow or null) == forge
     ) "[signers.forge] workflow is ${json (signer.workflow or null)}, not ${forge}"
-    ++ t.expect (lib.elem archive (
-      signer.checks or [ ]
-    )) "[signers.forge] checks is ${json (signer.checks or null)}, without ${archive}"
+    ++ t.expect (
+      (signer.checks or null) == [ archive ]
+    ) "[signers.forge] checks is ${json (signer.checks or null)}, not [\"${archive}\"]"
     ++
       t.expect (lib.any (r: r.signers or [ ] == [ "forge" ]) verdict)
         "[acceptance] requires no verdict of ${archive} by forge: ${

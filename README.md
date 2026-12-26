@@ -830,23 +830,6 @@ takes at the tag, as `.config/timber.toml` declares. No file of the
 tree carries a version: `boom --version` names the tree of the files that
 boom was built from and the build that made it.
 
-Each release on GitHub after `v0.49.0` holds the program for each system,
-which needs no Nix and no other library: `boom-x86_64-linux.tar.gz`,
-`boom-aarch64-linux.tar.gz` and, for a Mac with Apple silicon,
-`boom-aarch64-darwin.tar.gz`. Unpack the one for your computer into a
-folder on your `PATH`, and write its version beside it:
-
-```sh
-tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/boomdrivedev/boom/releases/latest | sed 's|.*/tag/||')
-curl -fsSL "https://github.com/boomdrivedev/boom/releases/download/$tag/boom-aarch64-darwin.tar.gz" \
-  | tar -xz -C ~/.local/bin boom
-echo "${tag#v}" > ~/.local/bin/boom.version
-```
-
-A boom reads its version from `boom.version` beside it. Without that file
-it has no version: after an update it goes on using the older `boom host`
-that runs, and flume refuses it.
-
 With Nix, install a release from its tag. boom's flake gives the plugin
 from the same tag as `boom-claude-plugin`, the plugin's folder at boom's
 revision, for a host's configuration to hand to Claude Code:
@@ -935,7 +918,7 @@ tag.
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `flake.nix`, `nix/` | boom's flake, giving `boom`, `boom-claude-plugin` and `boom-judge-wasm` at one revision and the host module `services.boom` as `darwinModules.boom` and `nixosModules.boom`, and its offline checks |
 | `cliff.toml` | the template of boom's notes, which timber's publish renders for each version |
-| `.config/timber.toml` | timber's policy for boom: boom, a component of one archive for each system, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
+| `.config/timber.toml` | timber's policy for boom: boom, a component of no output, with its paths, its prefix `v` and its bump, the site and its archive, the signers `main` and `forge`, boom's GitHub release and the site's Worker, which `nix:test` holds |
 | `.config/sluice.toml` | sluice's policy for boom: each branch's gate, `#check-static`, `#check-fast`, `#check-openspec`, the site's archive and the program's three, and the pool `forge` on GitHub's runners that builds the archives |
 | `.github/workflows/timber.yml` | the workflow `timber`, which `timber init actions` writes: at each push to main, timber's publish of the landing and its follow, and each apply the cloud dispatches, by the one step of timber's action, which `nix:test` holds |
 | `.github/workflows/sluice.yml`, `sluice-pr.yml` | sluice's pool: a gate's run of the site's archive and of each archive of the program on GitHub's runners, by sluice's action, then its signature, and a pull request's head run |

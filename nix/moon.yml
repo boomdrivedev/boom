@@ -17,6 +17,6 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   test:
     script: 'sh nix/check.sh test'
-    inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*', '/.config/timber.toml', '/.config/sluice.toml', '/.github/workflows/**/*', '/site/moon.yml', '/crates/boom-program/moon.yml', '/rust-toolchain.toml', '/site/wrangler.jsonc', '/site/astro.config.mjs']
+    inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*', '/.config/timber.toml', '/.config/sluice.toml', '/.github/workflows/**/*', '/site/moon.yml', '/site/wrangler.jsonc', '/site/astro.config.mjs']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

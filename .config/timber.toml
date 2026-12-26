@@ -1,14 +1,9 @@
-# The program, one archive for each system. The paths are what the flake
-# builds from, the plugins and the marketplace. They are the inputs of the
-# tasks that build the archives too, so a version carries no archive of an
-# earlier merge.
+# boom packs no output: a host takes it through Boomdrive's flake at the
+# version's tag. Its paths are what the flake builds from, the plugins and the
+# marketplace.
 [[component]]
 name = "boom"
-outputs = [
-  "boom-x86_64-linux.tar.gz",
-  "boom-aarch64-linux.tar.gz",
-  "boom-aarch64-darwin.tar.gz",
-]
+outputs = []
 paths = [
   ".claude-plugin/**",
   ".prototools",
@@ -19,11 +14,9 @@ paths = [
   "flake.nix",
   "nix/**",
   "plugins/**",
-  "rust-toolchain.toml",
   "schema/**",
 ]
 prefix = "v"
-projections = { "boom-x86_64-linux.tar.gz" = "file", "boom-aarch64-linux.tar.gz" = "file", "boom-aarch64-darwin.tar.gz" = "file" }
 
 # The site's paths are site:archive's inputs.
 [[component]]
@@ -38,15 +31,6 @@ projections = { "boom-site.tar.gz" = "file" }
 features_always_bump_minor = true
 breaking_always_bump_major = false
 
-[build.outputs."boom-x86_64-linux.tar.gz"]
-task = "program:dist-x86_64-linux"
-
-[build.outputs."boom-aarch64-linux.tar.gz"]
-task = "program:dist-aarch64-linux"
-
-[build.outputs."boom-aarch64-darwin.tar.gz"]
-task = "program:dist-aarch64-darwin"
-
 [build.outputs."boom-site.tar.gz"]
 task = "site:archive"
 
@@ -54,12 +38,7 @@ task = "site:archive"
 [signers.forge]
 workflow = "https://github.com/boomdrivedev/boom/.github/workflows/sluice.yml@refs/heads/main"
 kinds = ["verdict"]
-checks = [
-  "program:dist-x86_64-linux",
-  "program:dist-aarch64-linux",
-  "program:dist-aarch64-darwin",
-  "site:archive",
-]
+checks = ["site:archive"]
 
 [signers.main]
 workflow = "https://github.com/boomdrivedev/boom/.github/workflows/timber.yml@refs/heads/main"
@@ -70,15 +49,6 @@ require = [
   { kind = "provenance", signers = [
     "main",
   ] },
-  { kind = "verdict", check = "program:dist-x86_64-linux", signers = [
-    "forge",
-  ] },
-  { kind = "verdict", check = "program:dist-aarch64-linux", signers = [
-    "forge",
-  ] },
-  { kind = "verdict", check = "program:dist-aarch64-darwin", signers = [
-    "forge",
-  ] },
   { kind = "verdict", check = "site:archive", signers = [
     "forge",
   ] },
@@ -87,11 +57,7 @@ require = [
 [installations.boom.github]
 channel = "beta"
 runs = { ci = "github-actions" }
-target.github_release = { credential = "boom-releases", assets = [
-  "boom-x86_64-linux.tar.gz",
-  "boom-aarch64-linux.tar.gz",
-  "boom-aarch64-darwin.tar.gz",
-] }
+target.github_release = { credential = "boom-releases", assets = [] }
 
 [installations.site.live]
 channel = "beta"

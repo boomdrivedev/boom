@@ -49,12 +49,12 @@ The gate of `main` and of each bolt in `.config/sluice.toml` SHALL require `site
 
 ### Requirement: timber accepts the site on the pool's verdict
 
-timber's policy SHALL list the signer `forge` as the workflow `sluice.yml` on `main`, claiming the verdict of `site:archive` beside those of the program's archives, and its `[acceptance]` SHALL require that verdict of `forge`. So timber's publish takes the archive from the cache entry that the pool's checks job pushed, and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+timber's policy SHALL list the signer `forge` as the workflow `sluice.yml` on `main`, claiming the verdict of `site:archive` alone, and its `[acceptance]` SHALL require that verdict of `forge`. So timber's publish takes the archive from the cache entry that the pool's checks job pushed, and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
 
 #### Scenario: The signer as it lands
 
 - **WHEN** `nix:test` reads `.config/timber.toml`
-- **THEN** `[signers.forge]` lists the workflow `sluice.yml` on `refs/heads/main` with the check `site:archive`, `[acceptance]` requires its verdict of `forge`, and the case reports nothing
+- **THEN** `[signers.forge]` lists the workflow `sluice.yml` on `refs/heads/main` with the check `site:archive` alone, `[acceptance]` requires its verdict of `forge`, and the case reports nothing
 
 #### Scenario: No verdict of the archive
 
