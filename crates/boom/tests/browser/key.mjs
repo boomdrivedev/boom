@@ -1,6 +1,5 @@
 // A program in the place of `ssh-keygen -Y sign -n <namespace> -f <key>`,
-// for the browser's test of the page's forms (`page::the_forms_in_a_browser`,
-// forms.spec.cjs), run by bun. It signs the act on its standard input with
+// for the browser's tests of the page's forms (forms.spec.cjs), run by bun. It signs the act on its standard input with
 // the test's soft security key, `sk-ssh-ed25519@openssh.com`, as an
 // authenticator does with its person present, once the test touches the
 // key; until then it waits, as a key waits for its touch. Beside the key:

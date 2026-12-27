@@ -303,6 +303,61 @@
         "proposed_in": 2
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "booms-pages@9e8d3d9da001",
+        "shape": "narrative",
+        "since": 2,
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "kind": "narrative",
+        "title": "Boom's pages",
+        "counts": "1 narrative · 2 claims it includes are proposed",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "booms-pages@9e8d3d9da001",
+        "shape": "narrative",
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "position": 0,
+        "kind": "narrative",
+        "status": "proposed",
+        "proposed_in": 4,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "booms-pages@9e8d3d9da001",
+        "shape": "narrative",
+        "claim": "persons-sign-their-acts",
+        "version": "5ed0381d457c",
+        "position": 2,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 3,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "booms-pages@9e8d3d9da001",
+        "shape": "narrative",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "position": 1,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 2,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

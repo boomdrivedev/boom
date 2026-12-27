@@ -507,6 +507,63 @@
       }
     ],
     "waiting": [],
+    "waiting_batches": [],
+    "waiting_batch_versions": [],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "narrative",
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "kind": "narrative",
+        "title": "Boom, end to end",
+        "act": "rejected",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 7,
+        "position": 0,
+        "shape": "narrative",
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "kind": "narrative",
+        "title": "Boom, end to end",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "kind": "invariant",
+        "title": "Every amount names its currency.",
+        "act": "rejected",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 11,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "amounts-are-floats",
+        "version": "179cd6126557",
+        "kind": "invariant",
+        "title": "Amounts are kept as floats.",
+        "act": "rejected",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": "Say why a float rounds."
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

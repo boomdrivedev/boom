@@ -4,3 +4,7 @@ rust = "1.99.1"
 # The release devenv.nix asserts of nixpkgs' bun: the pool and timber.yml's job
 # take this one, and the shell takes that one.
 bun = "1.4.2"
+# They build boom's archives (crates/boom-program/dist.sh), at the releases
+# that timber's, weir's and headwater's are built with.
+zig = "0.17.1"
+"cargo:cargo-zigbuild" = "0.24.1"

@@ -1127,6 +1127,155 @@
         "proposed_in": 23
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "a-till-prints-each-receipt@817a3800eecd",
+        "shape": "ruling",
+        "since": 23,
+        "claim": "a-till-prints-each-receipt",
+        "version": "817a3800eecd",
+        "kind": "invariant",
+        "title": "A till prints a receipt for each sale.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[\"till\"]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "a-till-prints-each-receipt@817a3800eecd",
+        "shape": "ruling",
+        "claim": "a-till-prints-each-receipt",
+        "version": "817a3800eecd",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 23,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "a-store-keeps-one-log",
+        "version": "907bde00f366",
+        "kind": "invariant",
+        "title": "A store keeps one log.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 7,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "each-sale-has-one-price",
+        "version": "790218f1aeb1",
+        "kind": "assumption",
+        "title": "Each sale has one price.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "kind": "decision",
+        "title": "Prices are shown with their tax.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 11,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "basket",
+        "version": "3700409dd812",
+        "kind": "term",
+        "title": "The goods that a customer picks before paying.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 13,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "billing",
+        "version": "6814419a3b8b",
+        "kind": "context",
+        "title": "Billing issues the invoices.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 15,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "invoices-never-change",
+        "version": "e69744c50ec1",
+        "kind": "invariant",
+        "title": "An invoice never changes once issued.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 17,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "ledger",
+        "version": "37d1fd0d971a",
+        "kind": "context",
+        "title": "The ledger keeps the entries of each sale.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 19,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "entries-balance",
+        "version": "a754ea5798cf",
+        "kind": "invariant",
+        "title": "The entries of a sale balance.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 21,
+        "position": 0,
+        "shape": "narrative",
+        "claim": "the-shop-end-to-end",
+        "version": "927b61996e00",
+        "kind": "narrative",
+        "title": "The shop, end to end",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

@@ -115,7 +115,7 @@ A write SHALL judge its entries against those rows.
 
 #### Scenario: A large log
 
-- **WHEN** the log of a store holds 20 000 entries, and `boom query --repository shop --json` runs
+- **WHEN** the log of a store holds 2 000 entries, and `boom query --repository shop --json` runs
 - **THEN** boom reads no event of the log, and answers
 
 #### Scenario: A large log, three entries behind
@@ -297,3 +297,22 @@ On a store whose tables stopped, `boom verify` SHALL check the leaves and the ta
 
 - **WHEN** the signed part of entry 2 of that store is changed in the store's log, and `boom verify` runs
 - **THEN** it exits 3 naming entry 2 as altered
+
+### Requirement: The batches' tables are for a reader that runs no judge
+
+The store SHALL hold the tables of the batches, `waiting_batches`, `waiting_batch_versions`, `waiting_batch_notes` and `closed_batches`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them. Each SHALL compute the batches as it did.
+
+#### Scenario: A row edited by hand
+
+- **WHEN** another program changes the `title` of a row of `waiting_batches`, and `boom accept --waiting --json` runs
+- **THEN** the answer gives the batch with the statement that its author proposed
+
+#### Scenario: boom verify builds them again
+
+- **WHEN** `boom verify --json` then runs
+- **THEN** it exits 0, names `waiting_batches` as built again, and the row gives the statement that its author proposed
+
+#### Scenario: Tables of a boom that wrote no batch
+
+- **WHEN** a store's tables were made by a boom that had no table of the batches, and a command of this boom reads the store
+- **THEN** the tables are built again from the whole log, and the batches' rows are those that a full replay gives

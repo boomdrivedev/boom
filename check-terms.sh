@@ -47,8 +47,8 @@ done
 # The boom the tree builds, by the Rust the tree pins.
 boom=${BOOM:-}
 if [ -z "$boom" ]; then
-  if ! cargo build --locked -p boom >&2; then
-    echo "terms: cargo build --locked -p boom failed" >&2
+  if ! cargo build --locked -p boom-program >&2; then
+    echo "terms: cargo build --locked -p boom-program failed" >&2
     exit 1
   fi
   target=$(cargo metadata --format-version 1 --no-deps --locked | jq -r .target_directory)

@@ -138,14 +138,16 @@ fn three_by_hand(place: &Place, from: usize, ada: &str) -> String {
 #[test]
 fn a_command_does_not_grow_with_the_log() {
     let (small, small_ada) = store_of(10);
-    let (large, large_ada) = store_of(20_000);
+    // Above the 1,000 entries of one append. The test holds counts and no
+    // time, so a command that reads one row more for each entry fails it.
+    let (large, large_ada) = store_of(2_000);
     let log_size = |place: &Place| -> i64 {
         place
             .eventlog()
             .query_row("SELECT count(*) FROM eventlog", [], |row| row.get(0))
             .unwrap()
     };
-    assert!(log_size(&large) > 20_000);
+    assert!(log_size(&large) > 2_000);
 
     let query = ["query", "--repository", "shop", "--json"];
     let (small_reads, small_answer) = reads(&small, &query);

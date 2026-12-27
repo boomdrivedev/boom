@@ -355,6 +355,37 @@
         "proposed_in": 3
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "money-has-currency@c9eb54c4520d",
+        "shape": "ruling",
+        "since": 3,
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "kind": "invariant",
+        "title": "Every amount names its currency.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "money-has-currency@c9eb54c4520d",
+        "shape": "ruling",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 3,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

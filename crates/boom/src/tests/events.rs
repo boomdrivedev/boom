@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use boom::entry::{Act, Entry};
 use boom::events::{v1, v2, v3, v5, v6, v7};
 use livestore_schema::Event;
 use serde_json::{json, Value};
@@ -2159,4 +2160,27 @@ fn a_version_that_names_its_intents() {
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "proposed");
     assert_eq!(logged["counted"], true, "{logged}");
+}
+
+/// The fingerprint of the content of the set's example of a
+/// `v6.IntentProposed`: the JSON of its name, its base, its subject and
+/// its body. The example's own version is the set's illustration, not
+/// the fingerprint of its content.
+#[test]
+fn the_fingerprint_of_the_published_examples_content() {
+    let file = published::file("v6", "IntentProposed");
+    let signed = file["examples"][0]["signed"].as_str().unwrap();
+    let Act::IntentProposed { intent } = Entry::parse(signed).unwrap().act else {
+        panic!("the example is an intent's proposal");
+    };
+    assert_eq!(intent.name, "checkout-in-under-a-minute");
+    assert_eq!(boom_judge::intent::fingerprint(&intent), "0cd62aa89429");
+    let version = boom_judge::intent::version(
+        &intent.name,
+        intent.base.clone(),
+        &intent.subject,
+        intent.body.clone(),
+        None,
+    );
+    assert_eq!(version.version, "0cd62aa89429");
 }

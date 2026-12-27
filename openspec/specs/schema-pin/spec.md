@@ -47,11 +47,11 @@ The gate of `main` and of each bolt SHALL fail each JSON file in boom's tree tha
 
 ### Requirement: Main pins a set of the stable branch alone
 
-`.config/headwater.toml` SHALL name `stable` as the branch of `boomdrivedev/schemas`. The gate of `main` SHALL require `root:pins`, which runs `headwater check` and refuses a pinned set that the branch never held or that it cannot ask about. It SHALL run for each change of the pin or of the branch named.
+`.config/headwater.toml` SHALL name `stable` as the branch of `boomdrivedev/schemas`. Once `boomdrivedev/schemas` has a branch `stable`, the gate of `main` SHALL require `root:pins`, and until then it SHALL NOT. `root:pins` SHALL run `headwater check` and refuse a pinned set that the branch never held or that it cannot ask about. It SHALL run for each change of the pin or of the branch named.
 
 #### Scenario: What main's gate requires
 
-- **WHEN** boom's tests read `.config/sluice.toml` and `.config/headwater.toml`
+- **WHEN** `boomdrivedev/schemas` has a branch `stable`, and boom's tests read `.config/sluice.toml` and `.config/headwater.toml`
 - **THEN** `main` requires `root:pins` on a host, the gate's runs reach the network, and `boomdrivedev/schemas` is bound to the branch `stable`
 
 #### Scenario: The pin asked about

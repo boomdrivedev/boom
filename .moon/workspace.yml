@@ -10,6 +10,7 @@ $schema: 'https://moonrepo.dev/schemas/workspace.json'
 
 projects:
   boom: 'crates/boom'
+  program: 'crates/boom-program'
   judge: 'crates/judge'
   claude-code: 'plugins/claude-code'
   nix: 'nix'

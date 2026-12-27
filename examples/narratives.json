@@ -893,6 +893,159 @@
         "proposed_in": 7
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "boom-end-to-end@a198e95ddc0c",
+        "shape": "narrative",
+        "since": 2,
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "kind": "narrative",
+        "title": "Boom, end to end",
+        "counts": "1 narrative · 2 claims it includes are proposed",
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "repositories": "[]",
+        "refused": null
+      },
+      {
+        "batch": "pricing@a72542e9a0f2",
+        "shape": "narrative",
+        "since": 10,
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "kind": "narrative",
+        "title": "How prices are shown",
+        "counts": "1 narrative · 0 claims it includes are proposed",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": "prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one"
+      },
+      {
+        "batch": "the-design-book@e2f5fa362e8f",
+        "shape": "ruling",
+        "since": 7,
+        "claim": "the-design-book",
+        "version": "e2f5fa362e8f",
+        "kind": "outline",
+        "title": "The design book",
+        "counts": "1 outline",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "boom-end-to-end@a198e95ddc0c",
+        "shape": "narrative",
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "position": 0,
+        "kind": "narrative",
+        "status": "proposed",
+        "proposed_in": 6,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "boom-end-to-end@a198e95ddc0c",
+        "shape": "narrative",
+        "claim": "persons-sign-their-acts",
+        "version": "5ed0381d457c",
+        "position": 2,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 3,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "boom-end-to-end@a198e95ddc0c",
+        "shape": "narrative",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "position": 1,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 2,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "pricing@a72542e9a0f2",
+        "shape": "narrative",
+        "claim": "prices-are-final",
+        "version": "f6f9d030f4ae",
+        "position": 1,
+        "kind": "invariant",
+        "status": "rejected",
+        "proposed_in": 8,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "pricing@a72542e9a0f2",
+        "shape": "narrative",
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "position": 0,
+        "kind": "narrative",
+        "status": "proposed",
+        "proposed_in": 10,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "the-design-book@e2f5fa362e8f",
+        "shape": "ruling",
+        "claim": "the-design-book",
+        "version": "e2f5fa362e8f",
+        "position": 0,
+        "kind": "outline",
+        "status": "proposed",
+        "proposed_in": 7,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [
+      {
+        "batch": "boom-end-to-end@a198e95ddc0c",
+        "shape": "narrative",
+        "note": "a380eb77d275",
+        "claim": "boom-end-to-end",
+        "entry": 5,
+        "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
+      }
+    ],
+    "closed_batches": [
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "prices-are-final",
+        "version": "f6f9d030f4ae",
+        "kind": "invariant",
+        "title": "A price never changes once it is shown.",
+        "act": "rejected",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": "Prices change with the currency."
+      },
+      {
+        "number": 15,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "a-store-keeps-one-log",
+        "version": "087eca230890",
+        "kind": "invariant",
+        "title": "A drive's store keeps one log of its events.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

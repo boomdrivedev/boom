@@ -3,7 +3,10 @@
 //! tables, the materializer, which gives the statements that change the
 //! tables for each event, reading the tables before it through its host
 //! (booms-judge-is-one-crate-that-the-page-runs-as-webassembly), the
-//! batches that wait on a person, computed from the tables, a person's
+//! batches that wait on a person and those that each act closed, computed
+//! from the tables, which the materializer also writes as rows for a
+//! reader that runs no judge
+//! (a-stores-materializers-write-what-a-view-reads), a person's
 //! notes not yet sent and the sends after a reader's position
 //! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the
 //! page of a version of any claim, each paragraph's HTML with the claims
@@ -25,6 +28,7 @@
 
 pub mod act;
 pub mod batch;
+mod batch_rows;
 pub mod claim;
 pub mod context;
 pub mod db;
