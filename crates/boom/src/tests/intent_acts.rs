@@ -1,0 +1,416 @@
+//! The signed part of a person's act on an intent, which boom's judge
+//! writes from the store's tables alone, held byte for byte to what
+//! `boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel`
+//! give a person's key to sign on the same store, and its refusals to the
+//! command's words
+//! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
+//! a-person-accepts-rejects-or-splits-an-intents-version;
+//! an-intent-is-proposed-in-progress-done-or-canceled).
+//!
+//! No key signs here: the store is the example `intents`, brought in as
+//! its events stand, and the key that a command asks for its signature
+//! keeps the bytes and makes none.
+
+use std::sync::Mutex;
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine as _;
+use boom::sign::{Key, Keys, SignError, Signer};
+use boom::Failure;
+use serde_json::{json, Value};
+use ssh_key::PublicKey;
+
+use super::examples::examples;
+use super::support::Place;
+
+/// The acts on an intent, each the word of its command.
+const ACTS: [&str; 6] = ["accept", "reject", "split", "done", "reopen", "cancel"];
+
+const CARD: &str = "card-checkout-in-under-a-minute";
+const GIFT: &str = "gift-wrap-at-checkout";
+const ORDERS: &str = "orders-ship-in-a-day";
+const RETURNS: &str = "returns-within-a-month";
+
+/// A person's key that no one touches: it keeps each namespace and message
+/// that a command asks it to sign, and signs none.
+struct Untouched {
+    public_key: PublicKey,
+    asked: Mutex<Vec<(String, Vec<u8>)>>,
+}
+
+impl Untouched {
+    /// The one message that a command asked the key to sign, taken.
+    fn message(&self) -> Vec<u8> {
+        let mut asked = self.asked.lock().unwrap();
+        assert_eq!(asked.len(), 1, "a command asks its key to sign one time");
+        let (namespace, message) = asked.remove(0);
+        assert_eq!(namespace, boom::sign::NAMESPACE);
+        message
+    }
+}
+
+struct UntouchedSigner<'a>(&'a Untouched);
+
+impl Signer for UntouchedSigner<'_> {
+    fn public_key(&self) -> &PublicKey {
+        &self.0.public_key
+    }
+
+    fn sign(&self, namespace: &str, message: &[u8]) -> Result<String, SignError> {
+        self.0
+            .asked
+            .lock()
+            .unwrap()
+            .push((namespace.to_owned(), message.to_owned()));
+        Err(SignError::NotSigned {
+            program: "no program".into(),
+            why: "no one touched the key".to_owned(),
+        })
+    }
+
+    fn tell(&self, _words: &str) {}
+}
+
+impl Keys for Untouched {
+    fn signer(&self, _key: &Key) -> Result<Box<dyn Signer + '_>, Failure> {
+        Ok(Box::new(UntouchedSigner(self)))
+    }
+}
+
+/// The example `intents`, a place whose store holds its events, and the
+/// key of its person ada, which no one touches.
+fn intents() -> (Value, Place, Untouched) {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "intents")
+        .expect("examples/ holds intents");
+    let place = Place::new();
+    let events = example["events"].as_array().unwrap();
+    place
+        .opened()
+        .commit_inputs(
+            events
+                .iter()
+                .map(|event| {
+                    boom::ledger::raw(event["name"].as_str().unwrap(), event["args"].clone())
+                        .unwrap()
+                })
+                .collect(),
+        )
+        .unwrap();
+    // Each event takes the client and the session of the example's log,
+    // which the tree's heads hold and each signed act names, and the store
+    // builds its tables again from that log.
+    for event in events {
+        place
+            .eventlog()
+            .execute(
+                "UPDATE eventlog SET clientId = ?1, sessionId = ?2 WHERE seqNumGlobal = ?3",
+                rusqlite::params![
+                    event["client"].as_str().unwrap(),
+                    event["session"].as_str().unwrap(),
+                    event["number"].as_i64().unwrap(),
+                ],
+            )
+            .unwrap();
+    }
+    place.tables_deleted();
+    let registered: Value =
+        serde_json::from_str(events[0]["args"]["signed"].as_str().unwrap()).unwrap();
+    let key = Untouched {
+        public_key: PublicKey::from_openssh(registered["key"].as_str().unwrap()).unwrap(),
+        asked: Mutex::new(Vec::new()),
+    };
+    (example, place, key)
+}
+
+/// The arguments of the command that makes the act `asked` of an intent.
+fn command(asked: &Value) -> Vec<String> {
+    let mut args = vec![
+        "intent".to_owned(),
+        asked["act"].as_str().unwrap().to_owned(),
+        format!(
+            "{}@{}",
+            asked["intent"].as_str().unwrap(),
+            asked["version"].as_str().unwrap()
+        ),
+    ];
+    for made in asked["into"].as_array().into_iter().flatten() {
+        args.push("--into".to_owned());
+        args.push(format!(
+            "{}={}",
+            made["name"].as_str().unwrap(),
+            made["subject"].as_str().unwrap()
+        ));
+    }
+    args.extend(["--key".to_owned(), "ada".to_owned()]);
+    args
+}
+
+/// Runs the command that makes the act `asked` with `key`, at the time
+/// that it asks.
+fn run(place: &mut Place, key: &Untouched, asked: &Value) -> boom::cli::Outcome {
+    place.at(asked["at"].as_u64().unwrap());
+    let args = command(asked);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    place.run_with(key, &args)
+}
+
+/// What the judge gives for `asked` from the place's tables, through the
+/// interface that the WebAssembly module exports.
+fn judged(place: &Place, asked: &Value) -> Result<Value, Failure> {
+    place
+        .opened()
+        .read(|db| boom_judge::host::act(&asked.to_string(), db))
+        .map(|given| serde_json::from_str(&given).unwrap())
+}
+
+/// For each act on an intent of the example `intents`, one of each word,
+/// the judge's `signed`, which the example holds, is byte for byte what the
+/// command gives the person's key to sign on the same store, and its `signed_data` the bytes
+/// that a signature signs over them.
+#[test]
+fn the_judges_bytes_are_the_commands() {
+    let (example, mut place, key) = intents();
+    let before = place.log();
+    let mut words = Vec::new();
+    for act in example["acts"].as_array().unwrap() {
+        let asked = &act["asked"];
+        if asked["intent"].is_null() {
+            continue;
+        }
+        let outcome = run(&mut place, &key, asked);
+        assert!(
+            outcome.stderr.contains("no one touched the key"),
+            "{asked}: {outcome:?}"
+        );
+        let message = key.message();
+        assert_eq!(
+            act["signed"].as_str().unwrap().as_bytes(),
+            message,
+            "{asked}"
+        );
+        let given = judged(&place, asked).unwrap();
+        assert_eq!(
+            given["signed"].as_str().unwrap().as_bytes(),
+            message,
+            "{asked}"
+        );
+        assert_eq!(
+            URL_SAFE_NO_PAD
+                .decode(given["signed_data"].as_str().unwrap())
+                .unwrap(),
+            boom::sign::signed_data(&message),
+            "{asked}"
+        );
+        words.push(asked["act"].as_str().unwrap().to_owned());
+    }
+    words.sort_unstable();
+    let mut each = ACTS;
+    each.sort_unstable();
+    assert_eq!(words, each);
+    assert_eq!(place.log(), before, "an act that no key signed is appended");
+}
+
+/// The act `act` of ada's on `intent@version`, read up to the last event
+/// of the example `intents`.
+fn asked(act: &str, intent: &str, version: &str) -> Value {
+    json!({
+        "act": act,
+        "intent": intent,
+        "version": version,
+        "person": "ada",
+        "at": 1_763_424_000,
+        "fixed": 15,
+    })
+}
+
+/// The split of `intent@version` into the intents named, each with a
+/// subject.
+fn split(intent: &str, version: &str, into: &[&str]) -> Value {
+    let mut split = asked("split", intent, version);
+    split["into"] = into
+        .iter()
+        .map(|name| json!({"name": name, "subject": "A buyer returns an order."}))
+        .collect();
+    split
+}
+
+/// The judge refuses each act that the state of an intent does not allow
+/// with the words that the command refuses it with, and no key is asked to
+/// sign.
+#[test]
+fn the_judges_refusals_are_the_commands() {
+    let (example, mut place, key) = intents();
+    let version = |table: &str, column: &str, name: &str| {
+        example["tables"][table]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap()[column]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let words = |name| version("intents", "words", name);
+    let waits = version("intent_versions", "version", RETURNS);
+    let none = "000000000000";
+    let cases = [
+        (
+            asked("accept", "no-such-intent", none),
+            "no intent holds the name no-such-intent".to_owned(),
+        ),
+        (
+            asked("accept", RETURNS, none),
+            format!("the intent {RETURNS} holds no version {none}"),
+        ),
+        (
+            asked("reject", CARD, &words(CARD)),
+            format!(
+                "the version {CARD}@{} is accepted and waits on no answer",
+                words(CARD)
+            ),
+        ),
+        (
+            split(CARD, &words(CARD), &["one-part", "another-part"]),
+            format!(
+                "the version {CARD}@{} is accepted and waits on no answer",
+                words(CARD)
+            ),
+        ),
+        (
+            split(RETURNS, &waits, &["one-part", ORDERS]),
+            format!("an intent holds {ORDERS}: a split makes two new intents"),
+        ),
+        (
+            split(RETURNS, &waits, &["one-part", "one-part"]),
+            "a split makes two intents of two names: it names one-part twice".to_owned(),
+        ),
+        (
+            asked("done", RETURNS, &waits),
+            format!("the intent {RETURNS} is proposed: only an intent in progress is marked done"),
+        ),
+        (
+            asked("reopen", GIFT, &words(GIFT)),
+            format!("the intent {GIFT} is canceled: only a done intent is reopened"),
+        ),
+        (
+            asked("cancel", ORDERS, &words(ORDERS)),
+            format!("the intent {ORDERS} is done: only an intent in progress is canceled"),
+        ),
+        (
+            asked("done", CARD, none),
+            format!(
+                "the words of {CARD} are {}: an act on it names its words, and this one names {none}",
+                words(CARD)
+            ),
+        ),
+    ];
+    for (asked, words) in cases {
+        let outcome = run(&mut place, &key, &asked);
+        assert_eq!(outcome.code, 2, "{asked}: {outcome:?}");
+        assert!(outcome.stderr.contains(&words), "{asked}: {outcome:?}");
+        match judged(&place, &asked) {
+            Err(Failure::Refused(why)) => assert_eq!(why, words, "{asked}"),
+            other => panic!("the judge refuses {asked}: {other:?}"),
+        }
+    }
+    assert!(key.asked.lock().unwrap().is_empty());
+}
+
+/// ada's mark done and cancel that the log holds already: the command adds
+/// nothing and asks for no signature, and the judge gives no signed part,
+/// naming the entry.
+#[test]
+fn an_act_that_the_log_holds() {
+    let (example, mut place, key) = intents();
+    for (act, name) in [("done", ORDERS), ("cancel", GIFT)] {
+        let row = example["tables"]["intents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap();
+        let asked = asked(act, name, row["words"].as_str().unwrap());
+        let outcome = run(&mut place, &key, &asked);
+        assert_eq!(outcome.code, 0, "{outcome:?}");
+        match judged(&place, &asked) {
+            Err(Failure::Refused(why)) => assert_eq!(
+                why,
+                format!(
+                    "the act repeats entry {}, and adds nothing",
+                    row["changed_in"]
+                )
+            ),
+            other => panic!("the judge gives no act for {asked}: {other:?}"),
+        }
+    }
+    assert!(key.asked.lock().unwrap().is_empty());
+}
+
+/// The judge refuses an act on an intent that it does not read, and one of
+/// no one that the store registers, or read up to an entry with no head
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_an_act_on_an_intent() {
+    let (example, place, _) = intents();
+    let accept = example["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|act| &act["asked"])
+        .find(|asked| asked["intent"] == RETURNS && asked["act"] == "accept")
+        .unwrap();
+    let changed = |field: &str, value: Value| {
+        let mut asked = accept.clone();
+        asked[field] = value;
+        asked
+    };
+    let without = |field: &str| {
+        let mut asked = accept.clone();
+        asked.as_object_mut().unwrap().remove(field);
+        asked
+    };
+    let cases = [
+        (without("act"), "the act has no act"),
+        (without("version"), "the act has no version"),
+        (without("person"), "the act has no person"),
+        (without("at"), "the act has no at"),
+        (without("fixed"), "the act has no fixed"),
+        (
+            changed("act", json!("drop")),
+            "an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        ),
+        (
+            changed("into", json!([{"name": "one-part", "subject": "One."}])),
+            "only a split names the intents it makes: this act is accept",
+        ),
+        (
+            changed("act", json!("split")),
+            "a split makes two intents: this one makes 0",
+        ),
+        (
+            changed("claim", json!(RETURNS)),
+            "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `intent`, `version`, `person`, `at`, `fixed`, `into`",
+        ),
+        (
+            changed("at", json!(1.5)),
+            "at is a time in seconds, a whole number of 0 or more: 1.5 is not",
+        ),
+        (
+            changed("person", json!("zed")),
+            "no person zed is registered",
+        ),
+        (
+            changed("fixed", json!(16)),
+            "the store's tree holds no head at entry 16",
+        ),
+    ];
+    for (asked, words) in cases {
+        match judged(&place, &asked) {
+            Err(Failure::Refused(why)) => assert_eq!(why, words, "{asked}"),
+            other => panic!("the judge refuses {asked}: {other:?}"),
+        }
+    }
+}

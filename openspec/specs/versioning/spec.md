@@ -180,7 +180,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 #### Scenario: The files that a version is made from
 
-- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `rust-toolchain.toml`, `crates/boom/src/lib.rs`, `crates/boom-program/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
+- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `rust-toolchain.toml`, `crates/boom/src/lib.rs`, `crates/boom-program/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
 - **THEN** each lies under a path, and the case reports nothing
 
 #### Scenario: The files that no host takes
@@ -190,7 +190,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 #### Scenario: Paths that leave out what a version is made from
 
-- **WHEN** the case reads, each in place of the tree's policy, the component's paths with `crates/**` left out, with `schema/**` left out, with `plugins/**` left out, and with `"**"` added
+- **WHEN** the case reads, each in place of the tree's policy, the component's paths with `crates/**` left out, with `plugins/**` left out, and with `"**"` added
 - **THEN** it reports a line for each, naming the file that lies under no path, or the file that lies under one
 
 ### Requirement: timber's policy gives boom's bump

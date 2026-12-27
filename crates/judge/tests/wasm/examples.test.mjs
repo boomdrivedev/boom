@@ -148,7 +148,8 @@ function pagedVersions(made) {
  * that gets a page by its tables `claims`, `versions` and `notes`, the
  * notes of `accepter` not yet sent, the sends after entry 0, the design
  * book, the levels, and the act of each `asked` of `acts`, with its
- * `signed`, its `signed_data` and the module's `authors` of its `signed`.
+ * `signed`, its `signed_data` and, for an act on a batch, the module's
+ * `authors` of its `signed`.
  */
 function replay(events, accepter, pages, acts) {
   const db = loaded(events);
@@ -170,6 +171,8 @@ function replay(events, accepter, pages, acts) {
     levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
       const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      // The judge gives the authors of an act on claims alone.
+      if ("intent" in asked) return { asked, ...given };
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
     }),
   };
@@ -287,7 +290,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors, and an event's reading", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -311,6 +314,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.levels).toBe("function");
     expect(typeof judge.act).toBe("function");
     expect(typeof judge.authors).toBe("function");
+    expect(typeof judge.reading).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -350,6 +354,30 @@ describe("the WebAssembly judge", () => {
       ).toBeNull();
     });
   }
+
+  test("gives no statement for the event that stops the tables of the example stopped, nor for one after it", () => {
+    const { events } = examples.find((one) => one.name === "stopped");
+    const stop = events.findIndex((event) => judge.reading(event.name) === "stop");
+    expect(stop).toBeGreaterThan(0);
+    expect(stop).toBeLessThan(events.length - 1);
+    const db = store();
+    const read = reader(db);
+    for (const [at, event] of events.entries()) {
+      const statements = judge.materialize(JSON.stringify(event), read);
+      if (at < stop) {
+        expect(JSON.parse(statements).length).toBeGreaterThan(0);
+      } else {
+        expect(JSON.parse(statements)).toEqual([]);
+      }
+      run(db, statements);
+    }
+    db.close();
+  });
+
+  test("gives the reading of an event by its name", () => {
+    const names = ["v1.Proposed", "v6.IntentAnswered", "v99.Example"];
+    expect(names.map((name) => judge.reading(name))).toEqual(["read", "stop", "stop"]);
+  });
 
   test("gives the batches from the rows alone", () => {
     const held = { waiting: 0, closed: 0 };
@@ -687,6 +715,45 @@ describe("the WebAssembly judge", () => {
         "not JSON": "Error: the act is not JSON: expected value at line 1 column 1",
         "not an object": "Error: the act is not a JSON object: []",
         "the accept of a refused batch": "Error: Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
+      }
+    `);
+  });
+
+  test("refuses an act on an intent that it does not read, or that the judge refuses, saying why", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const { asked } = example.acts.find((act) => act.asked.intent && act.asked.act === "accept");
+    const { intent: _, ...unnamed } = asked;
+    const cases = {
+      "no intent": unnamed,
+      "another act": { ...asked, act: "drop" },
+      "intents to make with an accept": {
+        ...asked,
+        into: [{ name: "one-part", subject: "One part." }],
+      },
+      "a split that makes no intent": { ...asked, act: "split" },
+      "a reason, which no act on an intent takes": { ...asked, reason: "Not now." },
+      "a state that does not allow the act": { ...asked, act: "done" },
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, given]) => {
+        try {
+          judge.act(JSON.stringify(given), reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    expect(answers).toMatchInlineSnapshot(`
+      {
+        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`",
+        "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
+        "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
+        "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
+        "no intent": "Error: the act has no claim",
       }
     `);
   });

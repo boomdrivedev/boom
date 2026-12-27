@@ -59,7 +59,6 @@ let
     "crates/boom-program/src/main.rs"
     "crates/judge/src/lib.rs"
     "crates/judge/build-wasm.sh"
-    "schema/v1/Proposed.schema.json"
     "plugins/claude-code/.claude-plugin/plugin.json"
     ".claude-plugin/marketplace.json"
   ];
@@ -301,10 +300,6 @@ in
       ]
       (findings (withPaths (lib.remove "crates/**" treeBoom.paths)))
       "where the paths leave out crates/**";
-
-  "Paths with no schema" = namedFiles [ "schema/v1/Proposed.schema.json" ] (findings (
-    withPaths (lib.remove "schema/**" treeBoom.paths)
-  )) "where the paths leave out schema/**";
 
   "Paths with no plugins" =
     namedFiles [ "plugins/claude-code/.claude-plugin/plugin.json" ]

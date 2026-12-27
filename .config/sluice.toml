@@ -4,6 +4,12 @@ toolchain = ["devenv", "print-dev-env"]
 
 [executor]
 kind = "sandbox"
+# For root:pins alone, which asks GitHub whether a branch held each pinned
+# commit. sluice sets the network for the whole gate and never for one check,
+# so this opens it to every check: no other check may ask anything outside,
+# and a package or a file from outside comes from the shell's pins.
+# Off, with root:pins: boomdrivedev/schemas has no stable branch yet.
+# network = true
 network = "localhost"
 
 [systems]
@@ -37,6 +43,8 @@ setup = "proto"
 "#check-fast" = ["hosts"]
 "#check-openspec" = ["hosts"]
 "nix:*" = ["hosts"]
+# gh has a login on a host and none in the pool.
+"root:pins" = ["hosts"]
 "site:archive" = ["forge"]
 "program:dist-x86_64-linux" = ["forge"]
 "program:dist-aarch64-linux" = ["forge"]
@@ -69,6 +77,8 @@ remote = "origin"
 "program:dist-aarch64-linux" = ["linux-arm64"]
 "program:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
+# root:pins on main alone, so a bolt may pin a set that schemas' stable branch
+# does not hold yet.
 [branches.main]
 require = [
   "#check-static",
@@ -78,6 +88,8 @@ require = [
   "program:dist-x86_64-linux",
   "program:dist-aarch64-linux",
   "program:dist-aarch64-darwin",
+  # boomdrivedev/schemas has no stable branch yet.
+  # "root:pins",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]

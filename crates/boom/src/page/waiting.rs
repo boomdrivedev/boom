@@ -352,6 +352,7 @@ pub fn waiting_page(
         // (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
         script: true,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))

@@ -8,6 +8,7 @@
 //! A materializer never writes: it gives the statements that change the
 //! tables, which [`Writes`] gathers.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use livestore_schema::{SqlStatement, SqlValue};
@@ -27,6 +28,33 @@ pub trait Db {
     /// The one row that `sql` gives, or none.
     fn row(&self, sql: &str, binds: &[SqlValue]) -> Result<Option<Row>, Failure> {
         Ok(self.rows(sql, binds)?.into_iter().next())
+    }
+
+    /// The event that stopped the tables, which hold each event before it
+    /// and none from it on: none where they hold the whole log, as tables
+    /// that are read with no log beside them do.
+    fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        Ok(None)
+    }
+}
+
+/// The event that stopped a store's tables: one that the judge neither
+/// reads nor passes over (no-event-stops-a-stores-tables).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// Its number in the log.
+    pub number: u64,
+    /// Its name.
+    pub event: String,
+}
+
+impl Stopped {
+    /// What a reader of the tables says of them.
+    pub fn words(&self) -> String {
+        format!(
+            "the tables are stale: they stop before entry {}, {}, which this boom does not read; a newer boom reads it",
+            self.number, self.event
+        )
     }
 }
 

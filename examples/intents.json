@@ -1,5 +1,5 @@
 {
-  "description": "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept, and an answer in the words of version 6 of the store, leave waiting; and a repository's settings in the words of version 7 of the store, which count for nothing.",
+  "description": "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept leaves waiting.",
   "accepter": "ada",
   "events": [
     {
@@ -192,32 +192,6 @@
     {
       "number": 15,
       "parent": 14,
-      "name": "v6.IntentAnswered",
-      "client": "d3ca25b9972e26014a08788e1d0e9afa",
-      "session": "resident",
-      "args": {
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424060,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
-        "signature": null,
-        "blobs": [],
-        "files": []
-      }
-    },
-    {
-      "number": 16,
-      "parent": 15,
-      "name": "v7.RepositorySet",
-      "client": "d3ca25b9972e26014a08788e1d0e9afa",
-      "session": "resident",
-      "args": {
-        "blobs": [],
-        "files": [],
-        "signature": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"repository\",\"at\":1763424120,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"shop\",\"remote\":\"github.com/example/shop\",\"session\":true,\"approvers\":[]}"
-      }
-    },
-    {
-      "number": 17,
-      "parent": 16,
       "name": "v7.IntentAnswered",
       "client": "d3ca25b9972e26014a08788e1d0e9afa",
       "session": "resident",
@@ -348,16 +322,6 @@
       },
       {
         "seq": 15,
-        "counted": 0,
-        "reason": "its event v6.IntentAnswered is none that boom reads: an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it"
-      },
-      {
-        "seq": 16,
-        "counted": 0,
-        "reason": "its event v7.RepositorySet is none that boom reads: boom writes and reads a repository's settings as a v1.RepositorySet"
-      },
-      {
-        "seq": 17,
         "counted": 0,
         "reason": "only a person answers an intent: a person's act needs their signature"
       }
@@ -495,24 +459,6 @@
       },
       {
         "seq": 15,
-        "act_hash": "9f9711b6be0a400d5a0c517b97996a6c3ff77f91e11ce5197477a1eba9c12184",
-        "act": "intent_answered",
-        "counted": 0,
-        "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424060,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"yes\"}",
-        "signature": null
-      },
-      {
-        "seq": 16,
-        "act_hash": "f3affcf91d66cd553dcbfd31253a3b0dcfd590d0336d34168cdc796d46fe2f25",
-        "act": "repository",
-        "counted": 0,
-        "signer": null,
-        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"repository\",\"at\":1763424120,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":1,\"head\":\"abababababababababababababababababababababababababababababababab\"},\"signers_last_act\":null,\"name\":\"shop\",\"remote\":\"github.com/example/shop\",\"session\":true,\"approvers\":[]}",
-        "signature": null
-      },
-      {
-        "seq": 17,
         "act_hash": "c1356bfb745d364b21d741a895f573823c606ef0e3e76d838bc453272320da0b",
         "act": "intent_answered",
         "counted": 0,
@@ -809,28 +755,26 @@
       },
       {
         "number": 15,
-        "leaf": "ecbc25341b7c10e05e73aec6746d40c93a3ad6f9e6b0aab2213f204ec56a467e",
-        "head": "1afa691f9c82a7cb85f494e3ac0aeef52af9c958431ee1020981aa2ed56c9fd8"
-      },
-      {
-        "number": 16,
-        "leaf": "8cf8957feb36b1d1c7fce069836d2eaecf274cdd9a9332edd914d880abf6d39d",
-        "head": "96ac1a80d703d45c49aa73cc75565f1e8b28488e63f25e768ed837d358ee32dc"
-      },
-      {
-        "number": 17,
-        "leaf": "de18de69c2d7ba731be79e7c9ba82a2b4d4cd0d46c58b11f5469c57f731f4632",
-        "head": "569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45"
+        "leaf": "8c7534600e594a107b86cd90318e850f2b9701422655b30d73ad0a3c725a1128",
+        "head": "74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8"
       }
     ],
     "tree_edge": [
       {
         "level": 0,
-        "hash": "de18de69c2d7ba731be79e7c9ba82a2b4d4cd0d46c58b11f5469c57f731f4632"
+        "hash": "8c7534600e594a107b86cd90318e850f2b9701422655b30d73ad0a3c725a1128"
       },
       {
-        "level": 4,
-        "hash": "96ac1a80d703d45c49aa73cc75565f1e8b28488e63f25e768ed837d358ee32dc"
+        "level": 1,
+        "hash": "07bdad9c0c3b5217035cc5a5e68164d05ea52ce4284aa85e1c2c0857a5561a69"
+      },
+      {
+        "level": 2,
+        "hash": "84f6c12c894dfbabf0343f8b79eaa7081e89d7a67ecd6d33fc74fe0a0995f0ae"
+      },
+      {
+        "level": 3,
+        "hash": "8ca08a79d51691ec2ac207685bf79f0d1ee69867be296ba5b0a917b59b32d735"
       }
     ]
   },
@@ -900,11 +844,11 @@
         "version": "11695a46abce",
         "person": "ada",
         "at": 1763424000,
-        "fixed": 17,
+        "fixed": 15,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAag-gaSXB6zTNjr9isQdYvYUFGomO_3ndBeP7A_0vEeSFJZm_0v5qxrPufbH4vSkCseZSzmCJXTnx-L3gRHziF",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA3MK2r7nDVHUYm4mRDB4k9y4Wm95E9wk2Yu-L42FrSTssSqG1Q9TcPaOGqgRj8KvLZ7MB9esE5XtgNVN1VQWxz",
       "authors": {
         "person": "ada",
         "versions": [
@@ -928,11 +872,11 @@
         "version": "11695a46abce",
         "person": "ada",
         "at": 1763424000,
-        "fixed": 17,
+        "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDovIGgkjfrcx47tiyFDFWHbwVv5zCsICoi3n_ceI-u7sr2Y5hQcB9GeCDhPA07HS2nZ1Zj4KMdrdhbs8N3dewR",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEA7PdcoavgZ196-alpEL3QgUDhmrKpkvAte-stK-O6I2o8ECh-j80zeQ_BhyLw2Ji0V7hJPXrtn7EVXKAL4T1_I",
       "authors": {
         "person": "ada",
         "versions": [
@@ -956,11 +900,11 @@
         "version": "11695a46abce",
         "person": "ada",
         "at": 1763424000,
-        "fixed": 17,
+        "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"569d98ebc17bf7be86d43134ae3d875892206ee32142d3883ec2598aff3d6d45\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDn2NkZX14iPIqhgxYJdZzHhxgYg-IPK-NMEcst4LxeAZxfT3tI55_RopGazHufkQlHgaEiaXecCNbElogo15FS",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAmsPe6eV3zc6DxRyKQF4_OYAs53s34iAR6Ugs4dZvb0hgv0v51LOW6F2ANyleTIkZFIBMyrDGDQNdAhBDQZ32r",
       "authors": {
         "person": "ada",
         "versions": [
@@ -976,6 +920,88 @@
         ],
         "by_author": false
       }
+    },
+    {
+      "asked": {
+        "act": "done",
+        "intent": "card-checkout-in-under-a-minute",
+        "version": "da16729acd3b",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDEbWfXt91SdykSIm2VtR49yljT8-VaXRkBeCk2f4zoXgMN2B72qthUFlq0v_96Ih8PyX6Vv4diN9Jljw20qPS7"
+    },
+    {
+      "asked": {
+        "act": "cancel",
+        "intent": "card-checkout-in-under-a-minute",
+        "version": "da16729acd3b",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECvn-VRoXLVOSmeA5rtTR9H9-LoMdziHjjjjvekofeM4i7IAUilydcb3S_rDwk6d0gHN_hD1AwvtbRDtXmJMjZQ"
+    },
+    {
+      "asked": {
+        "act": "reopen",
+        "intent": "orders-ship-in-a-day",
+        "version": "11aa504e968a",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBbEy14FODCrJvSdTYqVe4jYgQyPHH3rWrPRrfKUJyUpQOvfjpN91kkPepNJfld7xTuCb3tQRoOs9ZI8uCHHdmX"
+    },
+    {
+      "asked": {
+        "act": "accept",
+        "intent": "returns-within-a-month",
+        "version": "1106102d1dbb",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDTrG4r3QmaPTm1-fRcXPIhIkef3H2x41xJ34pw2RuDvDvA-wdSSyfeUtIJr3zwoPMfVrARny0hVcK_4ddHGHkx"
+    },
+    {
+      "asked": {
+        "act": "reject",
+        "intent": "returns-within-a-month",
+        "version": "1106102d1dbb",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"reject\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB_6HCR9_3fYSBXhntPWr0vPRYl-kl8txZbevyw3W3rFXdPYubFJtB2w2dGzj5MgUU3hFguLkd2weoj4capaJfT"
+    },
+    {
+      "asked": {
+        "act": "split",
+        "intent": "returns-within-a-month",
+        "version": "1106102d1dbb",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15,
+        "into": [
+          {
+            "name": "returns-within-a-month-first-part",
+            "subject": "The first part of returns-within-a-month."
+          },
+          {
+            "name": "returns-within-a-month-second-part",
+            "subject": "The second part of returns-within-a-month."
+          }
+        ]
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"split\",\"into\":[{\"name\":\"returns-within-a-month-first-part\",\"version\":\"e7f40af34476\",\"base\":null,\"subject\":\"The first part of returns-within-a-month.\",\"body\":null,\"split_from\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\"}},{\"name\":\"returns-within-a-month-second-part\",\"version\":\"0a3a52bfd49e\",\"base\":null,\"subject\":\"The second part of returns-within-a-month.\",\"body\":null,\"split_from\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\"}}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDwx9Lu9Diq6Vx9TlP30V6e_QWun2C8L-RGpCxupLT8zNsbleJ-8el5S_6zM3mq20ryiPj_ttimahmv4nkXOYVM"
     }
   ]
 }

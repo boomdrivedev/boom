@@ -781,7 +781,7 @@ fn a_holder_refuses_a_commit() {
     }
     assert_eq!(
         answers[4],
-        json!({"answer": "rows", "rows": [[1]], "fixed": 1})
+        json!({"answer": "rows", "rows": [[1]], "fixed": 1, "stopped": null})
     );
     drop(held);
     assert_eq!(place.rows(), before);
