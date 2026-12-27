@@ -478,7 +478,16 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 
 ### Requirement: The judge writes the signed part of a person's act on an intent
 
-`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered. `boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel` SHALL write their acts through the same function, so one act has one signed part at a terminal and on a page. Where the log holds the act from the person already, the judge SHALL name its entry and give no signed part.
+`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered.
+
+#### Scenario: An act that the log holds already
+
+- **WHEN** ada marked `orders-ship-in-a-day` done, and boom's test asks the judge for the same mark done of ada's
+- **THEN** the judge gives no signed part, and names the entry that the act repeats
+
+### Requirement: The commands of an intent write their acts through the judge
+
+`boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel` SHALL write their acts through the judge's function, so one act has one signed part, and one refusal, at a terminal and on a page.
 
 #### Scenario: The judge's bytes are the command's
 
@@ -489,11 +498,6 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 
 - **WHEN** boom's test asks the judge, and the command, for each case of its table: an accept of an intent or a version that the store does not hold, a reject and a split of an accepted version, a split into a name that an intent holds and into one name twice, a mark done of a proposed intent, a reopen of a canceled one, a cancel of a done one, and a mark done of words that are not the intent's
 - **THEN** each refuses it with the same words, and no key is asked to sign
-
-#### Scenario: An act that the log holds already
-
-- **WHEN** ada marked `orders-ship-in-a-day` done, and boom's test asks the judge for the same mark done of ada's
-- **THEN** the judge gives no signed part, and names the entry that the act repeats
 
 ### Requirement: The signed part names what its signer had read
 
@@ -563,12 +567,21 @@ Beside each signed part that it writes, the judge SHALL give the bytes that Open
 
 ### Requirement: The module gives a person's act as JSON text
 
-The WebAssembly module SHALL export `act`, which takes the act asked as JSON text and the host's read function. An act on a batch SHALL give `act` (`accept`, `send_back` or `drop`), `claim` and `version` of the batch's head, `person`, `at`, `fixed` and an optional `reason`. An act on an intent SHALL give `act` (`accept`, `reject`, `split`, `done`, `reopen` or `cancel`), `intent`, the intent's name, `version`, `person`, `at`, `fixed` and, for a split, `into`, the two intents that it makes, each its `name` and its `subject`. The module SHALL give JSON text of `signed`, the signed part, and `signed_data`, the base64url of the judge's bytes with no padding.
+The WebAssembly module SHALL export `act`, which takes the act asked as JSON text, `act` (`accept`, `send_back` or `drop`), `claim` and `version` of the batch's head, `person`, `at`, `fixed` and an optional `reason`, and the host's read function. It SHALL give JSON text of `signed`, the signed part, and `signed_data`, the base64url of the judge's bytes with no padding.
 
 #### Scenario: The bytes of an act from the module
 
 - **WHEN** the WebAssembly test replays the example `claims` into SQLite in memory and asks the module for the accept of its first batch that waits
 - **THEN** `signed_data` decodes from base64url to bytes that begin with `SSHSIG` and end with the SHA-512 of `signed`
+
+### Requirement: The module takes a person's act on an intent
+
+The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept`, `reject`, `split`, `done`, `reopen` or `cancel`), `intent`, the intent's name in place of `claim`, `version`, `person`, `at`, `fixed` and, for a split, `into`, the two intents that it makes, each its `name` and its `subject`. It SHALL give `signed` and `signed_data` as for an act on a batch.
+
+#### Scenario: The acts on an intent from the module
+
+- **WHEN** the WebAssembly test replays the example `intents` and asks the module for each of its acts on an intent
+- **THEN** the module gives each act's `signed` and `signed_data` as the example holds them
 
 ### Requirement: The module refuses an act that it does not read
 
@@ -847,6 +860,24 @@ The store's table `versions` SHALL have an index on `name`, `term` and `proposed
 
 - **WHEN** the judge's test reads the store's tables as the WebAssembly module gives them
 - **THEN** the table `versions` gives the statement that creates its index on `name`, `term` and `proposed_in`
+
+### Requirement: The materializer gives nothing from a stop on
+
+For an event whose reading is stop, and for each event after it, the judge's materializer SHALL give no statement, in the native build and in the WebAssembly module alike. It SHALL tell this from the tables alone.
+
+#### Scenario: The statements from a stop on
+
+- **WHEN** the WebAssembly test gives the module's materializer the events of the example `stopped` in order, running each event's statements before the next
+- **THEN** the event that stops the tables and each later event give an empty JSON array, and each earlier event gives statements
+
+### Requirement: The module names an event's reading
+
+The WebAssembly module SHALL export `reading`, which takes the name of an event and gives `read`, `skip` or `stop`, as the native judge gives it, so that a host can mark its tables stale.
+
+#### Scenario: The readings that the module gives
+
+- **WHEN** the WebAssembly test asks the module for the reading of `v1.Proposed`, of `v6.IntentAnswered` and of `v99.Example`
+- **THEN** the module gives `read`, `stop` and `stop`
 
 ### Requirement: The materializer writes each batch that waits as rows
 

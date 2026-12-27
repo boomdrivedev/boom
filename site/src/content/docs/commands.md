@@ -18,6 +18,17 @@ for a person; the examples below lay it out over several lines to read.
 A command exits 0 when it did what it was asked, 1 when `boom check`
 finds a claim violated or unclear, and 2 when it refuses.
 
+A store's tables are stale from the first event in its log that this
+`boom` does not read. They stop before that event, and the log and its
+sync go on. A read then answers from the entries before it, with its usual
+exit code. It names the event on standard error, and its JSON gives
+`stopped`, that entry's `number` and `event`, which is null on any other
+store. A tool of `boom mcp` gives the same words after
+its JSON. A write exits 3 before it asks for a key. `boom
+wait` exits 3 where the round did not end before that event. `boom verify`
+checks the entries before the event and exits 3. A newer `boom` that reads
+the event fills the tables from the whole log and goes on.
+
 | Command | What it does |
 |---|---|
 | [`boom propose`](#boom-propose) | Proposes a claim, or a narrative, context, relationship or term. |
@@ -197,7 +208,7 @@ tool that runs the work waits with it, not the agent.
 | Exit | What ended |
 |---|---|
 | 0 | the round, in an accept |
-| 3 | the round, in a send back; or, at its first read, a run that cannot run, whose answer is `boom-not-run/1` |
+| 3 | the round, in a send back; or a run that cannot run, at its first read or where the store's tables stop before the round ends, whose answer is `boom-not-run/1` |
 | 4 | the round, in a drop, a reject that says neither, or a withdrawal |
 | 5 | the time of `--timeout`, while the round goes on |
 
@@ -804,6 +815,7 @@ With `--json`, the answer is `boom-intents/1`:
 {
   "format": "boom-intents/1",
   "store": "/home/ada/.local/share/boom",
+  "stopped": null,
   "intents": [
     {"name": "orders-ship-in-a-day", "state": "done",
      "words": {"version": "51f7d3e8a2c6", "subject": "Each order ships within a day."},
@@ -825,7 +837,8 @@ Gives one intent as `boom intents` lists it, with each of its versions,
 its base, subject, body, the version it was split from, proposer, entry,
 status and answer, and each act on it, as `boom intent acts` gives it.
 Boom refuses a name that no intent holds. With `--json`, the answer is
-`boom-intent/1`, with `state`, `versions`, `acts` and `claims`.
+`boom-intent/1`, with `state`, `versions`, `acts`, `claims` and
+`stopped`.
 
 ```console
 $ boom intent show checkout-in-under-a-minute
@@ -897,7 +910,7 @@ $ boom show one-way@4d5e6f7a8b9c --paragraphs
 With `--json`, the answer is `boom-show/3`. A version gives
 `paragraphs`, each with its `number`, `fingerprint`, `kind` and
 `words`, and `notes`, each with its `claim` and its `selected` words, or
-null.
+null. Each answer gives `stopped`.
 
 ## `boom query`
 
@@ -969,7 +982,7 @@ amounts-in-cents
 
 With `--json`, the answer is `boom-rules/1`. It gives `repository`,
 `entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in
-the order of the text. A rule has its `name`, its `kind` and its
+the order of the text, and `stopped`. A rule has its `name`, its `kind` and its
 `statement`, a context its `name` and its `rules`, and the last two hold
 names.
 

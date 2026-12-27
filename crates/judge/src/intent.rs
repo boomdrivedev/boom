@@ -1846,33 +1846,4 @@ mod tests {
             Ok(Verdict::Counts)
         );
     }
-
-    /// The fingerprint of the content of the published example of a
-    /// `v6.IntentProposed`: the JSON of its name, its base, its subject and
-    /// its body. The example's own version is the set's illustration, not
-    /// the fingerprint of its content.
-    #[test]
-    fn the_fingerprint_of_the_published_examples_content() {
-        let file: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../schema/v6/IntentProposed.schema.json"
-        ))
-        .unwrap();
-        let signed = file["examples"][0]["signed"].as_str().unwrap();
-        let Act::IntentProposed { intent } = Entry::parse(signed).unwrap().act else {
-            panic!("the example is an intent's proposal");
-        };
-        assert_eq!(intent.name, CHECKOUT);
-        assert_eq!(fingerprint(&intent), "0cd62aa89429");
-        assert_eq!(
-            version(
-                &intent.name,
-                intent.base.clone(),
-                &intent.subject,
-                intent.body.clone(),
-                None
-            )
-            .version,
-            "0cd62aa89429"
-        );
-    }
 }

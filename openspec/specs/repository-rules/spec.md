@@ -128,7 +128,7 @@ Boom SHALL NOT read `.config/boom.toml`. Boom SHALL refuse a name from `BOOM_REP
 
 ### Requirement: Answered in one JSON object, or in words an agent reads
 
-With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head` and `claims`. `head` SHALL hold the `number` and `hash` of the last entry of the log. `claims` SHALL hold the invariants, decisions, assumptions, terms and contexts, in that order, each kind by name. In words, it SHALL write to standard output only: a first line with the repository, the number of claims and the entry, then each claim. It SHALL append nothing. The same log SHALL give the same answer.
+With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head`, `stopped` and `claims`. `head` SHALL hold the `number` and `hash` of the last entry that the tables hold. `claims` SHALL hold the invariants, decisions, assumptions, terms and contexts, in that order, each kind by name. In words, it SHALL write a first line with the repository, the number of claims and the entry, then each claim, to standard output. It SHALL append nothing. The same log SHALL give the same answer.
 
 #### Scenario: Answered as JSON
 
@@ -340,7 +340,7 @@ The line of the repository SHALL give the number of the repository's rules, of t
 
 ### Requirement: The rules answered as JSON
 
-With `--json`, `boom rules` SHALL answer `boom-rules/1` with what the text holds: `repository`, `entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in the order of the text. A rule SHALL have its `name`, its `kind` and its `statement`. A context SHALL have its `name` and its `rules`. `decisions` and `assumptions` SHALL hold names.
+With `--json`, `boom rules` SHALL answer `boom-rules/1` with what the text holds: `repository`, `entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in the order of the text, and `stopped`, `null` or the `number` and `event` of the entry that stopped the tables. A rule SHALL have its `name`, its `kind` and its `statement`. A context SHALL have its `name` and its `rules`. `decisions` and `assumptions` SHALL hold names.
 
 #### Scenario: Answered as JSON
 

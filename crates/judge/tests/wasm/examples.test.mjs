@@ -290,7 +290,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors, and an event's reading", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -314,6 +314,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.levels).toBe("function");
     expect(typeof judge.act).toBe("function");
     expect(typeof judge.authors).toBe("function");
+    expect(typeof judge.reading).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -353,6 +354,30 @@ describe("the WebAssembly judge", () => {
       ).toBeNull();
     });
   }
+
+  test("gives no statement for the event that stops the tables of the example stopped, nor for one after it", () => {
+    const { events } = examples.find((one) => one.name === "stopped");
+    const stop = events.findIndex((event) => judge.reading(event.name) === "stop");
+    expect(stop).toBeGreaterThan(0);
+    expect(stop).toBeLessThan(events.length - 1);
+    const db = store();
+    const read = reader(db);
+    for (const [at, event] of events.entries()) {
+      const statements = judge.materialize(JSON.stringify(event), read);
+      if (at < stop) {
+        expect(JSON.parse(statements).length).toBeGreaterThan(0);
+      } else {
+        expect(JSON.parse(statements)).toEqual([]);
+      }
+      run(db, statements);
+    }
+    db.close();
+  });
+
+  test("gives the reading of an event by its name", () => {
+    const names = ["v1.Proposed", "v6.IntentAnswered", "v99.Example"];
+    expect(names.map((name) => judge.reading(name))).toEqual(["read", "stop", "stop"]);
+  });
 
   test("gives the batches from the rows alone", () => {
     const held = { waiting: 0, closed: 0 };

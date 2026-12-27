@@ -11,10 +11,14 @@ mod support;
 #[path = "../../../boom/src/tests/hooks_store.rs"]
 mod hooks_store;
 
+#[path = "../../../boom/src/tests/published.rs"]
+mod published;
+
 mod command_line;
 mod hooks;
 mod mcp;
 mod page;
+mod schemas;
 mod signatures;
 mod store;
 mod terms;

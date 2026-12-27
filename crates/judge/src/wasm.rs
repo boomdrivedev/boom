@@ -39,6 +39,14 @@ pub fn materialize(event: &str, read: &Function) -> Result<String, JsError> {
     host::materialize(event, &reads(read)).map_err(thrown)
 }
 
+/// What the judge does with an event `name`, by its name: `read` where it
+/// reads it, `skip` where it passes over it, and `stop` where the tables
+/// stop before it, so that a host marks its tables stale.
+#[wasm_bindgen]
+pub fn reading(name: &str) -> String {
+    host::reading(name).to_owned()
+}
+
 /// Each row of `table`, in the order of its primary key, as JSON text of
 /// objects of its columns, read through `read`.
 #[wasm_bindgen]

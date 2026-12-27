@@ -483,6 +483,9 @@ fn type_words(value: &Value) -> &'static str {
 
 /// Runs `tool`'s command with the arguments `raw`, once they hold to its schema,
 /// through the command line's own parser and code, giving it [`NoKeys`].
+/// Where the command answered from tables that an event stopped, the
+/// result gives the stop's words as a second text item, whether the
+/// command answered or refused: an agent reads no standard error.
 fn call(tool: &Tool, raw: &Value, store: Option<&Path>, env: &Env) -> Value {
     let given = match checked(tool, raw) {
         Ok(given) => given,
@@ -491,13 +494,17 @@ fn call(tool: &Tool, raw: &Value, store: Option<&Path>, env: &Env) -> Value {
             return result(refused.stdout.trim(), true);
         }
     };
-    let outcome = crate::cli::run_with_input(
+    let (outcome, stopped) = crate::cli::run_told(
         words(tool, &given, store),
         &NoKeys,
         env,
         &mut std::io::empty(),
     );
-    result(outcome.stdout.trim(), outcome.code != 0)
+    let mut answered = result(outcome.stdout.trim(), outcome.code != 0);
+    if let (Some(stopped), Some(content)) = (stopped, answered["content"].as_array_mut()) {
+        content.push(json!({"type": "text", "text": format!("boom: {}", stopped.words())}));
+    }
+    answered
 }
 
 /// Why no tool is named `name`, with why where boom leaves its command

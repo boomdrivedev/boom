@@ -37,6 +37,32 @@ tasks:
       - '/devenv.lock'
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # boom keeps no schema file of a store: each is in the set that
+  # devenv.yaml pins (a-tool-builds-each-schema-only-from-its-pinned-set).
+  schemas:
+    command: 'sh check-schemas.sh'
+    inputs:
+      - '/**/*.json'
+      - '!/**/.devenv/**'
+      - '!/**/.moon/cache/**'
+      - '!/result/**'
+      - '!/target/**'
+      - '!/site/node_modules/**'
+      - '!/site/dist/**'
+      - '!/site/.astro/**'
+      - '!/site/archive/**'
+      - '!/site/shots/**'
+      - '/check-schemas.sh'
+      - '/devenv.nix'
+      - '/devenv.lock'
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # No layer's tag, which a bolt requires too: main alone requires this task,
+  # by its name (each-pin-on-main-is-on-its-dependency-channel).
+  pins:
+    command: 'headwater check'
+    inputs: ['/devenv.yaml', '/devenv.lock', '/.config/headwater.toml']
+    options: {runFromWorkspaceRoot: true}
   # Reads boom's store, outside the tree, so it never replays.
   terms:
     command: 'sh check-terms.sh --repository boom'

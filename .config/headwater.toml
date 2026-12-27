@@ -1,0 +1,7 @@
+# The branch whose commits main may pin of each producer
+# (dependency-channels-are-named-in-headwater-and-checked-in-the-merge-gate).
+# root:pins runs `headwater check`, which refuses a commit that the branch
+# never held.
+[[git]]
+identities = ["pkg:github/boomdrivedev/schemas"]
+branch = "stable"

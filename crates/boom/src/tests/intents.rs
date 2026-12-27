@@ -537,11 +537,11 @@ fn an_accept_answered_as_json() {
     assert_eq!(answer["accept"], Value::Null);
 }
 
-/// A store that speaks version 1 alone refuses an intent's version,
-/// naming version 6, and appends nothing
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
+/// A store that offers the events of version 1 alone refuses an intent's
+/// version, naming `v6.IntentProposed`, and appends nothing
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks).
 #[test]
-fn an_intents_act_where_the_store_speaks_version_1_alone() {
+fn an_intents_act_where_the_store_offers_version_1_alone() {
     let mut place = Place::new();
     place.made();
     place.env.store_speaks = super::support::SPEAKS_1;
@@ -555,7 +555,7 @@ fn an_intents_act_where_the_store_speaks_version_1_alone() {
         "run-1",
     ]);
     assert_ne!(outcome.code, 0, "{outcome:?}");
-    assert!(outcome.stderr.contains("version 6"), "{outcome:?}");
+    assert!(outcome.stderr.contains("v6.IntentProposed"), "{outcome:?}");
     assert_eq!(place.log(), before);
 }
 
@@ -990,52 +990,6 @@ fn an_answer_with_no_signature() {
         "{reason}"
     );
     assert_eq!(state_of(&place, CHECKOUT), "proposed");
-}
-
-/// A `v6.IntentAnswered` event that says yes, in the words that version
-/// 7 replaces, committed by another program, counts for nothing: boom
-/// reads a person's answer to an intent's version only as a
-/// `v7.IntentAnswered`, and the intent stays proposed
-/// (a-person-accepts-rejects-or-splits-an-intents-version).
-#[test]
-fn an_answer_of_version_6() {
-    let place = Place::new();
-    place.made();
-    let v = version(&agent_proposes(&place, CHECKOUT, CHECKOUT_SUBJECT, None));
-    let signed = serde_json::json!({
-        "format": "boom-entry/1",
-        "act": "intent_answered",
-        "at": 1_763_424_700,
-        "rules": boom::judge::RULES,
-        "actor": {"person": "ada"},
-        "read_up_to": {"number": 2, "head": "ab".repeat(32)},
-        "signers_last_act": null,
-        "name": CHECKOUT,
-        "version": v,
-        "answer": "yes",
-    });
-    let args = serde_json::json!({
-        "signed": signed.to_string(),
-        "signature": null,
-        "blobs": [],
-        "files": [],
-    });
-    let before = place.log().len();
-    place
-        .opened()
-        .commit_inputs(vec![boom::ledger::raw("v6.IntentAnswered", args).unwrap()])
-        .unwrap();
-    let log = place.log();
-    assert_eq!(log.len(), before + 1);
-    let logged = log.last().unwrap();
-    assert_eq!(logged["counted"], false, "{logged}");
-    let reason = logged["reason"].as_str().unwrap();
-    assert!(
-        reason.contains("its event v6.IntentAnswered is none that boom reads"),
-        "{reason}"
-    );
-    assert_eq!(state_of(&place, CHECKOUT), "proposed");
-    assert_eq!(status_of(&place, CHECKOUT, &v), "proposed");
 }
 
 // An intent's act is an event of version 6, and an answer of version 7

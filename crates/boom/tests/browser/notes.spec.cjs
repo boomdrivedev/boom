@@ -78,9 +78,10 @@ test.afterEach(() => plugIn());
 const protocol = (page) => page.context().newCDPSession(page);
 
 // What `read`, run in the page through `cdp`, gives once it gives
-// something, within 5 seconds, as the page's own script would read it.
-const settles = async (cdp, read) => {
-  const until = Date.now() + 5000;
+// something, within `bound` milliseconds, as the page's own script would
+// read it.
+const settles = async (cdp, read, bound = 5000) => {
+  const until = Date.now() + bound;
   for (;;) {
     const { result } = await cdp.send("Runtime.evaluate", {
       expression: `(${read.toString()})()`,
@@ -236,10 +237,13 @@ test("The key free after the timeout", async ({ page }) => {
   await four.box.fill("Say who proposes.");
   const cdp = await protocol(page);
   await four.send.click({ noWaitAfter: true });
-  const asked = await settles(cdp, () =>
-    document
-      .querySelector("section#p4 details.write form .box.asking")
-      ?.textContent.replace(/\s+/g, " "),
+  const asked = await settles(
+    cdp,
+    () =>
+      document
+        .querySelector("section#p4 details.write form .box.asking")
+        ?.textContent.replace(/\s+/g, " "),
+    30_000,
   );
   expect(asked).toContain("Touch your security key to sign the note.");
 

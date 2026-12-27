@@ -8,7 +8,7 @@
 # and Vale, which the pages' writers run and no task does
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
 # the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, the
-# flake's, nix and statix, the crates' cargo-deny, and the site's bun, which
+# flake's, nix and statix, the crates' cargo-deny, headwater's gh, and the site's bun, which
 # .prototools pins too for the pool and timber's job, the versions
 # devenv.nix pins and asserts. A tool
 # found outside its pin, a runner's rustup default say, fails here rather
@@ -102,6 +102,10 @@ release jq "$(asserted jq)" jq --version
 # crate that the build resolves (a-tools-dependencies-leave-its-license-free),
 # the version devenv.nix asserts of nixpkgs' build.
 release cargo-deny "$(asserted cargo-deny)" cargo deny --version
+
+# gh, through which headwater asks GitHub in root:pins, the version
+# devenv.nix asserts of nixpkgs' build.
+release gh "$(asserted gh)" gh --version
 
 # bun, which runs the site's checks and wrote site/bun.lock, the version
 # devenv.nix asserts of nixpkgs' build, which .prototools pins too: proto

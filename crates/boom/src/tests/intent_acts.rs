@@ -221,7 +221,7 @@ fn asked(act: &str, intent: &str, version: &str) -> Value {
         "version": version,
         "person": "ada",
         "at": 1_763_424_000,
-        "fixed": 17,
+        "fixed": 15,
     })
 }
 
@@ -403,8 +403,8 @@ fn each_refusal_of_an_act_on_an_intent() {
             "no person zed is registered",
         ),
         (
-            changed("fixed", json!(18)),
-            "the store's tree holds no head at entry 18",
+            changed("fixed", json!(16)),
+            "the store's tree holds no head at entry 16",
         ),
     ];
     for (asked, words) in cases {

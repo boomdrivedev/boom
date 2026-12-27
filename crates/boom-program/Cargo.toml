@@ -22,7 +22,7 @@ weir-git-tree.workspace = true
 [dev-dependencies]
 base64.workspace = true
 ed25519-dalek.workspace = true
-livestore-schema.workspace = true
+livestore-schema = { workspace = true, features = ["testing"] }
 p256.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
