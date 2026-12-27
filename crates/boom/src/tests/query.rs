@@ -564,7 +564,7 @@ fn if_declared_with_nothing_declared_answers_null_json() {
     let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(
         answer,
-        json!({"format": "boom-query/3", "repository": null, "head": null, "claims": []})
+        json!({"format": "boom-query/3", "repository": null, "head": null, "stopped": null, "claims": []})
     );
     assert!(!store.exists());
 }

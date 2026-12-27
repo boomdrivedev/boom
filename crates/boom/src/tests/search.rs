@@ -674,6 +674,7 @@ fn answered_as_json() {
             "words": ["amount"],
             "repository": "shop",
             "head": place.head(),
+            "stopped": null,
             "total": 1,
             "claims": [{
                 "name": "money-has-currency",

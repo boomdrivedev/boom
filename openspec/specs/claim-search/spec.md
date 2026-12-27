@@ -167,12 +167,12 @@ record 0008; record 0009; core.1, core.2).
 
 ### Requirement: Answered in one JSON object, or in words an agent reads
 
-With `--json`, `boom search` SHALL answer `boom-search/2` with `words`, `repository` (`null` for all), `head`, `total` and `claims`. Each claim SHALL hold its kind, name, version, statement, scenarios, body fingerprint, `excerpt`, `legacy`, `repositories` and the person who accepted it. In words, `boom search` SHALL write to standard output only: a first line with the number of matches, the words, the scope and the entry, then each claim. The same log SHALL give the same answer.
+With `--json`, `boom search` SHALL answer `boom-search/2` with `words`, `repository` (`null` for all), `head`, `stopped`, `total` and `claims`. Each claim SHALL hold its kind, name, version, statement, scenarios, body fingerprint, `excerpt`, `legacy`, `repositories` and the person who accepted it. In words, it SHALL write to standard output a line with the number of matches, the words, the scope and the entry, then each claim. The same log SHALL give the same answer.
 
 #### Scenario: Answered as JSON
 
 - **WHEN** `boom search amount --repository shop --json` runs where the invariant `money-has-currency` is accepted for `shop`
-- **THEN** boom prints one object with `format` `boom-search/2`, `words` `["amount"]`, `repository` `shop`, the last entry of the log as `head`, `total` 1, and `claims` with the invariant. The invariant has its version and statement, `scenarios` `[]`, `body` `null`, `excerpt` `null`, `legacy` `null`, `repositories` `["shop"]`, and the person who accepted it and the number of that entry
+- **THEN** boom prints one object with `format` `boom-search/2`, `words` `["amount"]`, `repository` `shop`, the last entry that the tables hold as `head`, `stopped` `null`, `total` 1, and `claims` with the invariant. The invariant has its version and statement, `scenarios` `[]`, `body` `null`, `excerpt` `null`, `legacy` `null`, `repositories` `["shop"]`, and the person who accepted it and the number of that entry
 
 #### Scenario: Answered in words
 

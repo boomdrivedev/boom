@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 
 use crate::claim::Kind;
 use crate::cli::Env;
+use crate::db::Stopped;
 use crate::judge::{Claim, State, Version};
 use crate::rules::{Counts, OPENING};
 use crate::store::{self, Wanted};
@@ -110,6 +111,7 @@ fn by_name(claims: &[Given<'_>]) -> String {
 /// (session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit).
 /// `claims` are those of `repository`, the repository of the session, and
 /// `counts` its rules at `entry`, the numbers that `boom rules` gives. It
+/// says that the tables are stale where the event `stopped` stopped them,
 /// gives no claim's statement, and names the contexts alone, or gives
 /// their number where the names would take the text to [`SESSION_LIMIT`]. Nothing else of it grows with the store.
 pub fn session_layer(
@@ -118,7 +120,11 @@ pub fn session_layer(
     counts: &Counts,
     claims: &[Given<'_>],
     compacted: bool,
+    stopped: Option<&Stopped>,
 ) -> String {
+    let stale = stopped.map_or_else(String::new, |stopped| {
+        format!("Tell the person: {}.\n", stopped.words())
+    });
     let bind = match counts.all() {
         1 => "1 rule binds".to_owned(),
         n => format!("{n} rules bind"),
@@ -141,7 +147,7 @@ pub fn session_layer(
              - boom search <words>: the claims whose words hold <words>.\n\
              - boom show <name>: a claim in full, with its version. A rule gives what breaks it and what does not.\n\
              - boom propose <kind> <name> \"<statement>\": propose a claim for a person to accept. Load the skill boom:proposing-claims first.\n\
-             {contexts}{}",
+             {contexts}{stale}{}",
             if compacted { COMPACTED } else { "" }
         )
     };
@@ -438,12 +444,22 @@ pub fn session_start(
             read.state.standing_for(Some(&repository), &contexts),
             &repository,
         );
-        let text = session_layer(read.head.0, &repository, &counts, &claims, compacted);
+        let text = session_layer(
+            read.head.0,
+            &repository,
+            &counts,
+            &claims,
+            compacted,
+            read.stopped.as_ref(),
+        );
         Ok(Some(json!({
             "systemMessage": format!(
-                "Boom: {} for {repository}, at entry {}",
+                "Boom: {} for {repository}, at entry {}{}",
                 count(claims.len(), "claim", "claims"),
-                read.head.0
+                read.head.0,
+                read.stopped
+                    .as_ref()
+                    .map_or_else(String::new, |stopped| format!("; {}", stopped.words()))
             ),
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
@@ -647,6 +663,10 @@ pub fn pre_tool_use(
                 reason.push_str(&one.layer);
             }
             reason.push_str("More: boom show <name> gives a claim in full.\n");
+        }
+        if let Some(stopped) = &read.stopped {
+            message.push(stopped.words());
+            reason.push_str(&format!("\nTell the person: {}.\n", stopped.words()));
         }
         Ok(Some(json!({
             "systemMessage": format!("Boom: {}", message.join(", and ")),

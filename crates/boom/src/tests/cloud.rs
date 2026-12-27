@@ -1,7 +1,7 @@
 //! A stand-in for the cloud on 127.0.0.1, served on threads of the test:
 //! the Worker's calls that a send and a fetch of boom host make,
-//! `POST /host/v3/sync-token`, `POST /host/v3/file-uploads` and
-//! `POST /host/v3/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
+//! `POST /host/v7/sync-token`, `POST /host/v7/file-uploads` and
+//! `POST /host/v7/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
 //! of each upload that it gives, and R2's `GET /r2/<fingerprint>`, the URL
 //! of each download that it gives; and the store's `/sync`, which it
 //! answers 404, so each event waits to push. It answers each body in the
@@ -11,15 +11,18 @@
 //! that the crate's own tests touch.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine as _;
 use boom::host::{self, Accounts};
 use serde_json::{json, Value};
 use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+use weir_bounded::Halt;
 
 /// How the stand-in answers an ask for a sync token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -305,8 +308,12 @@ impl KeyStore for OneKey {
         Ok(())
     }
 
-    fn read(&self, _name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(Some(host_key().clone()))
+    fn read<'a>(
+        &'a self,
+        _name: &'a KeyName,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        Box::pin(std::future::ready(Ok(Some(host_key().clone()))))
     }
 }
 
@@ -403,7 +410,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     match (request.method.as_str(), path.as_str()) {
-        ("POST", "/host/v3/sync-token") => {
+        ("POST", "/host/v7/sync-token") => {
             shared.token_asks += 1;
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             match shared.tokens {
@@ -423,7 +430,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 ),
             }
         }
-        ("POST", "/host/v3/file-uploads") => {
+        ("POST", "/host/v7/file-uploads") => {
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             let files = asked["files"].as_array().cloned().unwrap_or_default();
             shared.upload_asks.push(
@@ -453,7 +460,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 Uploads::Silent => shared.unanswered.push(stream),
             }
         }
-        ("POST", "/host/v3/file-downloads") => {
+        ("POST", "/host/v7/file-downloads") => {
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             let files = asked["files"].as_array().cloned().unwrap_or_default();
             shared.download_asks.push(

@@ -20,7 +20,6 @@ paths = [
   "nix/**",
   "plugins/**",
   "rust-toolchain.toml",
-  "schema/**",
 ]
 prefix = "v"
 projections = { "boom-x86_64-linux.tar.gz" = "file", "boom-aarch64-linux.tar.gz" = "file", "boom-aarch64-darwin.tar.gz" = "file" }

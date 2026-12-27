@@ -41,7 +41,7 @@ the store
 
 ### Requirement: Each hook shows the person one line
 
-Session start, and each hook that gives claims, SHALL give `systemMessage` of one line. At session start, the line SHALL be `Boom: <count> claims for <repository>, at entry <number>`. At the edit, the line SHALL be `Boom: <n> rules for <context>`, with the count of decisions and assumptions where the context has them. Where session start cannot read the store, the line SHALL be `Boom: no claims given: <cause>`. Any other hook that gives no claim SHALL give no `systemMessage`.
+Session start, and each hook that gives claims, SHALL give `systemMessage` of one line. At session start, it SHALL be `Boom: <count> claims for <repository>, at entry <number>`. At the edit, it SHALL be `Boom: <n> rules for <context>`, with the count of its decisions and assumptions, if any. Where the tables stopped, either line SHALL end by saying so. Where session start cannot read the store, it SHALL be `Boom: no claims given: <cause>`. Any other hook that gives no claim SHALL give none.
 
 #### Scenario: The line at session start
 
@@ -272,3 +272,17 @@ Where `source` is `compact`, the text of session start SHALL have one line more:
 
 - **WHEN** the tables of the drive's store are not a database, and `boom hook session-start` runs with `source` `compact`
 - **THEN** the hook exits 0, and its text gives the cause, names `boom rules` and has that line
+
+### Requirement: Each hook says that the tables are stale
+
+Where the store's tables stopped before an event that boom does not read, `boom hook session-start` and `boom hook pre-tool-use` SHALL exit and answer as they do on any store, from the tables as they stand, and each answer SHALL say in its `systemMessage` and its `additionalContext` or reason that they are stale, naming the entry and its event.
+
+#### Scenario: A session starts on a stopped store
+
+- **WHEN** the store stopped at entry 3, and a session starts in a worktree of `sluice`
+- **THEN** `boom hook session-start` exits 0, its `systemMessage` and its `additionalContext` name entry 3 and its event, and the text says how to read the rules as at any start
+
+#### Scenario: The first edit in a context on a stopped store
+
+- **WHEN** the store stopped at entry 3, and a session first edits a file of a context
+- **THEN** `boom hook pre-tool-use` stops the edit with the rules of the context, and its reason names entry 3 and its event

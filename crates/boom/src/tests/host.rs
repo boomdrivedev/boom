@@ -3,11 +3,14 @@
 //! and its end.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use boom::host::{self, Accounts, Host};
 use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+use weir_bounded::Halt;
 use weir_resident::kit::{self, Setup};
 use weir_resident::sync::Backend;
 
@@ -26,8 +29,13 @@ impl KeyStore for MemoryKeys {
         Ok(())
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        let key = self.0.lock().unwrap().get(name.account()).cloned();
+        Box::pin(std::future::ready(Ok(key)))
     }
 }
 
@@ -167,13 +175,13 @@ fn a_drive_of_the_hosts_own_host_toml() {
 
 /// A `boom host` of the place's folder, run on a thread of the test,
 /// which ends when the test lets it go.
-struct Serving {
+pub(super) struct Serving {
     folder: std::path::PathBuf,
     thread: Option<std::thread::JoinHandle<Result<(), boom::Failure>>>,
 }
 
 impl Serving {
-    fn of(folder: &Path, accounts: Option<Accounts>) -> Serving {
+    pub(super) fn of(folder: &Path, accounts: Option<Accounts>) -> Serving {
         let at = folder.to_path_buf();
         let thread = std::thread::spawn(move || host::run(&at, accounts));
         host::answers(folder).unwrap();
@@ -657,9 +665,10 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let mut client =
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
             .expect("the proposal started boom host");
-    let (rows, _) = client
+    let rows = client
         .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
-        .unwrap();
+        .unwrap()
+        .rows;
     let acts: Vec<String> = rows.into_iter().map(|row| row.get(0).unwrap()).collect();
     assert_eq!(acts, ["registered", "proposed"]);
     // boom host refuses a read that writes.
@@ -930,6 +939,40 @@ fn boom_host_refuses_an_event_that_breaks_its_schema() {
         panic!("{refused:?}");
     };
     assert!(why.contains("/signed fails `minLength`"), "{why}");
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}
+
+/// `boom host` refuses a member's accept, which only the cloud writes,
+/// naming its event and its permission, and an event that boom does not
+/// read, naming it, and commits neither.
+#[test]
+fn boom_host_refuses_an_event_that_boom_does_not_commit() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    for (name, words) in [
+        ("v2.Accepted", "boomdrive.record.accept"),
+        ("v6.IntentAnswered", "does not read"),
+        ("v1.Example", "none of boom's schema"),
+    ] {
+        let args = super::support::unread_args();
+        let refused = client
+            .commit_raw(
+                "local",
+                1,
+                vec![serde_json::json!({"name": name, "args": args})],
+            )
+            .unwrap_err();
+        let boom::Failure::Refused(why) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(why.contains(name) && why.contains(words), "{why}");
+    }
     drop(client);
     drop(serving);
     assert_eq!(place.rows(), rows);

@@ -18,9 +18,9 @@ banned='rusqlite libsqlite3-sys tokio mio socket2 hyper reqwest'
 # one a line, for the target $2 where it names one, else the machine.
 packages() {
   if [ $# -eq 2 ]; then
-    cargo tree -p "$1" -e normal --prefix none --target "$2"
+    cargo tree --locked -p "$1" -e normal --prefix none --target "$2"
   else
-    cargo tree -p "$1" -e normal --prefix none
+    cargo tree --locked -p "$1" -e normal --prefix none
   fi | awk '{ print $1 }' | sort -u
 }
 

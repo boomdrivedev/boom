@@ -2,7 +2,6 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
 ///Who made an entry: a person, by their name, whose act is signed, or an agent, by its provenance. It names one of `person` and `agent`, and never both.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Actor {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub agent: ::std::option::Option<ActorAgent>,
@@ -12,14 +11,12 @@ pub struct Actor {
 }
 ///An agent, by the session or run that it names.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct ActorAgent {
     ///The session or run.
     pub provenance: ::std::string::String,
 }
 ///A note that a version of a claim answers, and its answer.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Answer {
     ///The note's name, 12 hexadecimal characters.
     pub note: ::std::string::String,
@@ -28,7 +25,6 @@ pub struct Answer {
 }
 ///What a proposed version binds: its repositories and its contexts, each written only where it names one. A proposal with no attach binds the whole system.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Attach {
     ///The contexts, each `<name>@<version>` of the version of the context that the binding meant, sorted by name and each name once.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -39,7 +35,6 @@ pub struct Attach {
 }
 ///A blob that an event carries: a body, or a file that an older boom's event carried, named by its fingerprint.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Blob {
     ///The blob's bytes in base64.
     pub bytes: ::std::string::String,
@@ -68,7 +63,6 @@ impl ::std::convert::From<::std::vec::Vec<Blob>> for Blobs {
 }
 ///A version of a claim, as a proposal holds it. Each list is written only where it names one, and each field that may be left out only where present.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Claim {
     ///The notes that this version answers, each with its answer, in the order given: of a narrative under rule set 4 and before, and of a version of any claim from rule set 5.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -182,7 +176,6 @@ pub enum ClaimPattern {
 }
 ///A term that crosses a relationship, by its version, and the side that defines it (`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind`).
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Crossing {
     ///The side of the relationship that defines the term.
     pub side: CrossingSide,
@@ -199,7 +192,6 @@ pub enum CrossingSide {
 }
 ///A file that an entry names, by its fingerprint, and its size.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct File {
     ///The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.
     pub fingerprint: ::std::string::String,
@@ -228,7 +220,6 @@ impl ::std::convert::From<::std::vec::Vec<File>> for Files {
 }
 ///What an imported record's file said of it where it no longer holds, and the claim that succeeded it. A version with a history is accepted as history and never stands.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct History {
     ///The successor's name, or null.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -248,7 +239,6 @@ pub enum HistoryStatus {
 }
 ///Where an imported version came from: the repository, the file and what the file said of it. It is no part of the version's fingerprint.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Imported {
     ///The file's date, or null or absent.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -283,7 +273,6 @@ pub enum ImportedForm {
 }
 ///Where a version came from: a file that boom keeps by its fingerprint, a file in a commit of a repository, or the elaboration that made it. It names one of `file`, `git` and `elaboration`, and no other.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Origin {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub elaboration: ::std::option::Option<OriginElaboration>,
@@ -294,7 +283,6 @@ pub struct Origin {
 }
 ///The elaboration that the version came from, `elaboration:<repository>/<name>`.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct OriginElaboration {
     ///The elaboration's name in its repository.
     pub name: ::std::string::String,
@@ -303,7 +291,6 @@ pub struct OriginElaboration {
 }
 ///A file that boom keeps by the fingerprint of its bytes.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct OriginFile {
     ///The SHA-256 of its bytes, 64 hexadecimal characters.
     pub fingerprint: ::std::string::String,
@@ -312,7 +299,6 @@ pub struct OriginFile {
 }
 ///A file in a commit, `git:<repository>@<commit>:<path>`.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct OriginGit {
     ///The commit's full name, 40 hexadecimal characters.
     pub commit: ::std::string::String,
@@ -330,7 +316,6 @@ pub struct OriginGit {
     Debug
 )]
 #[event(name = "v5.Proposed")]
-#[serde(deny_unknown_fields)]
 pub struct Proposed {
     pub blobs: Blobs,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -340,7 +325,6 @@ pub struct Proposed {
 }
 ///The signed part of a `v5.Proposed` event: a version of a claim proposed, where it came in from and what it binds.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct ProposedEntry {
     ///The act.
     pub act: ProposedEntryAct,
@@ -382,7 +366,6 @@ pub enum ProposedEntryFormat {
 }
 ///How far a signer had read the log: the number of the newest event that the store had fixed, and the tree's head there.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct ReadUpTo {
     ///The tree's head at that event.
     pub head: ::std::string::String,
@@ -431,7 +414,6 @@ impl ::std::convert::From<::std::string::String> for Signed {
 }
 ///The accepted version of another claim that a version supersedes, and why.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct Supersession {
     ///The version it supersedes, `<name>@<version>`.
     pub claim: ::std::string::String,

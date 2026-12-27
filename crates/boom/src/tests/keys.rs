@@ -526,29 +526,59 @@ fn a_keys_events() {
     }
 }
 
-/// A key's add and its removal, where the store speaks versions 1, 5, 6
-/// and 7, as every build of boom opens it, are each refused naming version 2,
-/// and append nothing
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
+/// On a store as every build of boom opens it, a key's add and its removal
+/// each append one event, `v2.KeyAdded` and `v2.KeyRemoved`, whose entry
+/// counts (each-tool-offers-only-schema-versions-the-cloud-speaks).
 #[test]
-fn a_keys_events_where_the_store_does_not_speak_version_2() {
+fn a_keys_events_where_the_store_offers_each_event() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_registered(&place);
+    assert_eq!(place.location().speaks.0.names, boom::events::NAMES);
+    for (args, event) in [
+        (
+            ["key", "add", "bo", &public(&passkey), "--key", &ada],
+            "v2.KeyAdded",
+        ),
+        (
+            ["key", "remove", "bo", &public(&bo), "--key", &ada],
+            "v2.KeyRemoved",
+        ),
+    ] {
+        let before = place.event_names();
+        place.json(&args);
+        let after = place.event_names();
+        assert_eq!(after.len(), before.len() + 1, "{args:?}");
+        assert_eq!(after.last().map(String::as_str), Some(event));
+        let entry = place.log().pop().unwrap();
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+    assert_eq!(held(&place, "bo"), [line(&place, &passkey)]);
+}
+
+/// A key's add and its removal, where the store offers the events of
+/// version 1 alone, are each refused, naming their event, and append
+/// nothing.
+#[test]
+fn a_keys_events_where_the_store_offers_version_1_alone() {
     let mut place = Place::new();
     let (ada, bo, passkey) = bo_registered(&place);
     place.json(&["key", "add", "bo", &public(&passkey), "--key", &ada]);
     let another = place.passkey("bo-passkey-2", 5);
-    place.env.store_speaks = boom::store::Speaks::default();
-    assert_eq!(place.location().speaks.0.versions, [1, 5, 6, 7]);
-    for args in [
-        ["key", "add", "bo", &public(&another), "--key", &ada],
-        ["key", "remove", "bo", &public(&bo), "--key", &ada],
+    place.env.store_speaks = super::support::SPEAKS_1;
+    for (args, event) in [
+        (
+            ["key", "add", "bo", &public(&another), "--key", &ada],
+            "v2.KeyAdded",
+        ),
+        (
+            ["key", "remove", "bo", &public(&bo), "--key", &ada],
+            "v2.KeyRemoved",
+        ),
     ] {
         let before = place.log();
         let outcome = place.run(&args);
         assert_ne!(outcome.code, 0, "{args:?}: {outcome:?}");
-        assert!(
-            outcome.stderr.contains("version 2"),
-            "{args:?}: {outcome:?}"
-        );
+        assert!(outcome.stderr.contains(event), "{args:?}: {outcome:?}");
         assert_eq!(place.log(), before, "{args:?}");
     }
     assert_eq!(

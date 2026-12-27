@@ -61,26 +61,26 @@ Boom SHALL check each event against its file of boom's store schema, as JSON Sch
 
 ### Requirement: The schema names each event and its permission
 
-Boom's store schema SHALL be closed JSON Schema, draft 2020-12, one folder for each version: `schema/v1/`, `schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions: eleven events in version 1, four in version 2, `Proposed` in version 5, five in version 6 and two in version 7.
+The schema of boom's store SHALL be `stores/boom/` of the pinned set: closed JSON Schema, draft 2020-12, one folder for each version. Each folder SHALL hold a file `<Name>.schema.json` for each of its events, whose root names its permission in `x-permission`, and one `shared.schema.json` of their shared definitions.
 
 #### Scenario: The schema read by weir
 
-- **WHEN** weir's reader of a store's schema reads `schema/`
+- **WHEN** weir's reader of a store's schema reads the pinned set's `stores/boom/`
 - **THEN** it takes the schema with no finding, and gives `v2.Accepted` and `v2.Rejected` the permission `boomdrive.record.accept`, and each other event the permission `boomdrive.host.report`
 
 #### Scenario: The events of each version
 
-- **WHEN** boom's tests read each version's folder
-- **THEN** `schema/v1/` holds eleven events, `schema/v2/` holds `KeyAdded`, `KeyRemoved`, `Accepted` and `Rejected`, `schema/v5/` holds `Proposed`, `schema/v6/` holds `IntentProposed`, `IntentAnswered`, `IntentMarkedDone`, `IntentReopened` and `IntentCanceled`, `schema/v7/` holds `IntentAnswered` and `RepositorySet`, and each example of each event reads through its Rust and writes back as it was
+- **WHEN** boom's tests read each version's folder of the pinned set
+- **THEN** each event's file is a name of the generated Rust, each name of the Rust has its file, and each example of each event reads through its Rust and writes back as it was
 
 ### Requirement: The Rust is what weir writes from the schema
 
-The Rust of boom's events SHALL be what `weir schema gen` writes from `schema/`, each version of it, at the revision of weir that boom's workspace names. A test SHALL fail where the Rust in the tree differs from what weir writes.
+The Rust of boom's events SHALL be what `weir schema gen` writes from `stores/boom/` of the pinned set, each version of it, at the revision of weir that boom's workspace names. A test SHALL fail where the Rust in the tree differs from what weir writes.
 
 #### Scenario: The Rust held to the schema
 
 - **WHEN** boom's tests run
-- **THEN** the test of the generated Rust passes, and it fails where a file of `schema/` changes and the Rust does not
+- **THEN** the test of the generated Rust passes, and it fails where the pinned set changes and the Rust does not
 
 ### Requirement: An event fits one push of the sync
 
@@ -108,17 +108,17 @@ Boom SHALL refuse to commit an event, alone or through `boom host`, whose argume
 
 ### Requirement: The schema describes each entry's signed part
 
-Boom's store schema SHALL define the signed part of each event's entry in the `shared.schema.json` of the event's version, named for its event in snake case with `_entry`: `proposed_entry` for `v1.Proposed`, `key_added_entry` for `v2.KeyAdded`. Each event's file SHALL name its entry's definition in its description, and its `signed` SHALL stay one string.
+The pinned set's schema of boom's store SHALL define the signed part of each event's entry in the `shared.schema.json` of the event's version, named for its event in snake case with `_entry`: `proposed_entry` for `v1.Proposed`, `key_added_entry` for `v2.KeyAdded`. Each event's file SHALL name its entry's definition in its description, and its `signed` SHALL stay one string.
 
 #### Scenario: The definition of a proposal's entry
 
-- **WHEN** weir's reader of a store's schema reads `schema/`
+- **WHEN** weir's reader of a store's schema reads the pinned set's `stores/boom/`
 - **THEN** it takes the schema with no finding, `v1/shared.schema.json` defines `proposed_entry`, and the description of `v1/Proposed.schema.json` names `proposed_entry`
 
 #### Scenario: A definition for each event
 
-- **WHEN** boom's tests read `schema/v1/`, `schema/v2/`, `schema/v5/` and `schema/v6/`
-- **THEN** each of the twenty-three events' files names in its description the definition named for its event, and the `shared.schema.json` of its version defines it
+- **WHEN** boom's tests read the file of each event that boom reads
+- **THEN** each names in its description the definition named for its event, and the `shared.schema.json` of its version defines it
 
 ### Requirement: An entry's definition takes each form that boom wrote
 
@@ -190,11 +190,11 @@ Where boom counts an entry for nothing because its signed part breaks its form, 
 
 ### Requirement: Each whole number of the schema gives a maximum
 
-Each `integer` of each file of each version's folder of `schema/` SHALL give the `maximum` 9007199254740991, 2^53 − 1, the largest integer that JavaScript holds exactly, in its own version, with no new version. An event that gives a whole number past its maximum SHALL count for nothing where boom reads it, and boom SHALL name the place and the keyword `maximum`.
+Each `integer` of each file of the pinned set's `stores/boom/` SHALL give the `maximum` 9007199254740991, 2^53 − 1, the largest integer that JavaScript holds exactly. An event that gives a whole number past its maximum SHALL count for nothing where boom reads it, and boom SHALL name the place and the keyword `maximum`.
 
 #### Scenario: Each whole number's maximum
 
-- **WHEN** boom's tests read each file of `schema/v1/`, `schema/v2/`, `schema/v5/` and `schema/v6/`
+- **WHEN** boom's tests read each file of each version of the pinned set's `stores/boom/`
 - **THEN** each `integer` gives the `maximum` 9007199254740991
 
 #### Scenario: A file's size past the maximum
@@ -254,44 +254,6 @@ Boom SHALL write each person's accept and reject as `v1.Accepted` and `v1.Reject
 - **WHEN** the store speaks versions 1 and 2, chuck wrote a note on a narrative that waits, and chuck runs `boom reject --send-back` on its batch with chuck's key
 - **THEN** the store holds one new event, named `v1.Rejected`, whose signed part says `send_back`
 
-### Requirement: Boom speaks versions 1, 5, 6 and 7
-
-Boom SHALL open each store speaking only versions 1, 5, 6 and 7, each a version of boom's store that `boomdrivedev/schemas` publishes marked stable, which production speaks, and whose folder boom holds as published. Version 2 SHALL stay in the schema and its Rust, and unoffered. Boom SHALL refuse to commit an event of a version that the store does not speak, naming the version, and the store SHALL NOT change.
-
-#### Scenario: Boom offers versions 1, 5, 6 and 7
-
-- **WHEN** boom's tests read the versions of the schema, and the versions that a command and `boom host` open a store speaking
-- **THEN** the schema holds versions 1, 2, 5, 6 and 7, and a store opens speaking versions 1, 5, 6 and 7
-
-#### Scenario: A key's act where the store does not speak version 2
-
-- **WHEN** the store speaks versions 1, 5, 6 and 7, as every build of boom opens it, and ada runs `boom key add` or `boom key remove` for bo
-- **THEN** boom refuses, naming version 2, and appends nothing, and bo holds the same keys as before
-
-#### Scenario: A member's act where the store does not speak version 2
-
-- **WHEN** the store speaks versions 1, 5, 6 and 7, and another program commits bo's accept of a ruling as a `v2.Accepted` event
-- **THEN** the commit is refused, naming version 2, and the store holds the same events as before
-
-#### Scenario: An intent's act where the store speaks version 1 alone
-
-- **WHEN** a store speaks version 1 alone, and an agent runs `boom intent propose` on it
-- **THEN** boom refuses, naming version 6, and appends nothing
-
-### Requirement: Versions 5, 6 and 7 are the published folders whole
-
-`schema/v5/`, `schema/v6/` and `schema/v7/` SHALL be the folders `stores/boom/v5/`, `stores/boom/v6/` and `stores/boom/v7/` of `boomdrivedev/schemas`, byte for byte, at the commit whose `marks.json` marks them stable. A test SHALL hold each of their files to the SHA-256 of its published bytes, and SHALL fail where a file differs, is missing or is added.
-
-#### Scenario: The published folders held
-
-- **WHEN** boom's tests run
-- **THEN** the test of the published folders passes, and each file of `schema/v5/`, `schema/v6/` and `schema/v7/` has the SHA-256 of its published bytes
-
-#### Scenario: A byte changed
-
-- **WHEN** one byte of `schema/v6/shared.schema.json` changes
-- **THEN** the test of the published folders fails, naming the file
-
 ### Requirement: An intent's act is an event of version 6, and its answer of version 7
 
 Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.IntentProposed`, `intent_answered` a `v7.IntentAnswered`, `intent_marked_done` a `v6.IntentMarkedDone`, `intent_reopened` a `v6.IntentReopened`, and `intent_canceled` a `v6.IntentCanceled`. Its signed part SHALL hold to the definition of its event's entry in the `shared.schema.json` of its event's version.
@@ -305,15 +267,6 @@ Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.Intent
 
 - **WHEN** another program commits a `v6.IntentMarkedDone` event whose signed part holds a field `reason`
 - **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `intent_marked_done_entry`
-
-### Requirement: Boom reads no answer of version 6
-
-Boom SHALL read no `v6.IntentAnswered`, whose answer is `yes`, `drop` or `split`, and no `v7.RepositorySet`, whose settings it writes and reads as a `v1.RepositorySet`. Each such event SHALL count for nothing, and boom SHALL say that it does not read it.
-
-#### Scenario: An answer of version 6
-
-- **WHEN** an agent's version of `checkout-in-under-a-minute` waits, and another program commits a `v6.IntentAnswered` event that answers it `yes`
-- **THEN** the entry counts for nothing, `boom log --json` says that boom does not read `v6.IntentAnswered`, and the version and the intent stay `proposed`
 
 ### Requirement: A version that names its intents is a v5.Proposed
 
@@ -350,17 +303,17 @@ Boom SHALL keep each file of a drive's store in that store's own `files.sqlite`,
 
 ### Requirement: Boom names each event by the Rust that weir writes
 
-Boom's judge and boom's store SHALL take the name of each event from the Rust that weir writes from `schema/`, and their code SHALL spell no name of an event. The judge SHALL class each event of that Rust as one that it reads or one that carries nothing for it. A test SHALL hold the two classes, together, to the Rust's list of names, each name once, so that an event that a new version adds fails the test until the judge classes it.
+Boom's judge and boom's store SHALL take the name of each event from the Rust that weir writes from the pinned set, and their code SHALL spell no name of an event. A test SHALL hold the events that the judge reads, those that it skips and those that stop its tables, together, to the Rust's list of names, each name once.
 
 #### Scenario: The judge's classes held to the Rust's names
 
 - **WHEN** boom's judge's tests run
-- **THEN** the events that the judge reads and the events that carry nothing for it are, together, the Rust's list of names, each once: the twenty-three events that the judge reads, and `v6.IntentAnswered` and `v7.RepositorySet`, which carry nothing for it
+- **THEN** the events that the judge reads, skips and stops at are, together, the Rust's list of names, each once
 
 #### Scenario: The store's events held to the Rust's names
 
-- **WHEN** boom's tests read the events that boom's store materializes, and the names of the events that boom commits through `boom host`
-- **THEN** each of the two is the Rust's list of names, and boom gives no event to commit for the name `v1.Example`, which is none of the schema's
+- **WHEN** boom's tests read the names of the events that boom gives to a commit
+- **THEN** they are the names of the Rust that the judge reads, and boom gives no event to commit for the name `v1.Example`, which is none of the schema's
 
 ### Requirement: The judge holds each event to the Rust's files of its version
 
@@ -369,11 +322,11 @@ Boom's judge SHALL hold each event to the file of its version that the Rust that
 #### Scenario: The judge's versions held to the Rust's versions
 
 - **WHEN** boom's judge's tests run
-- **THEN** the versions whose files the judge holds each event to are the Rust's list of versions, 1, 2, 5, 6 and 7
+- **THEN** the versions whose files the judge holds each event to are the Rust's list of versions, 1, 2, 3, 5, 6 and 7
 
 ### Requirement: Each act is one event
 
-Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, and `v7.IntentAnswered` for its answer; `v5.Proposed` for a version that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event whose name is not its act's SHALL count for nothing.
+Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, and `v7.IntentAnswered` for its answer; `v5.Proposed` for a version that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event that boom reads whose name is not its act's SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -414,3 +367,60 @@ Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for
 
 - **WHEN** another program commits a `v1.Proposed` event whose claim names `intents`
 - **THEN** the entry counts for nothing, and `boom log --json` says that a version that names its intents is a `v5.Proposed`
+
+### Requirement: Boom offers each event of its pinned set
+
+Boom SHALL open each store offering each event that the pinned set holds for boom's store, by the list that weir generates, and SHALL keep no list of its own of the versions or the events that it offers. Boom SHALL refuse to commit an event that the store does not offer, naming the event, and the store SHALL NOT change.
+
+#### Scenario: The events that a store offers
+
+- **WHEN** boom's tests read the events that a command and `boom host` open a store offering
+- **THEN** each is the generated Rust's list of names, those of version 2 among them
+
+#### Scenario: A key's add as every build of boom opens a store
+
+- **WHEN** ada runs `boom key add bo <bo's passkey's public key> --key <ada's key>` on a store as every build of boom opens it
+- **THEN** the store holds one new event, named `v2.KeyAdded`, and its entry counts
+
+#### Scenario: An event that no version of the set holds
+
+- **WHEN** boom is asked to commit an event named `v1.Example`
+- **THEN** it refuses, naming `v1.Example`, and the store does not change
+
+#### Scenario: An intent's act where the store offers version 1 alone
+
+- **WHEN** a store offers the events of version 1 alone, and an agent runs `boom intent propose` on it
+- **THEN** boom refuses, naming `v6.IntentProposed`, and appends nothing
+
+### Requirement: Boom commits only an event that a host reports and boom reads
+
+Boom SHALL refuse to commit, alone or through `boom host`, an event whose file names a permission other than `boomdrive.host.report`, naming the event and the permission, and an event that boom does not read, naming the event. The store SHALL NOT change. Boom SHALL take the permission from the pinned set's file.
+
+#### Scenario: A member's accept given to boom host
+
+- **WHEN** another program asks `boom host` to commit bo's accept of a ruling as a `v2.Accepted` event
+- **THEN** `boom host` refuses, naming `v2.Accepted` and `boomdrive.record.accept`, and the store holds the same events as before
+
+#### Scenario: An event that boom does not read
+
+- **WHEN** a command holds the store alone, and is to commit a `v6.IntentAnswered` event
+- **THEN** boom refuses, naming `v6.IntentAnswered`, and the store holds the same events as before
+
+### Requirement: Each event is read, skipped or stops the tables
+
+Boom's judge SHALL give each event's name one of three readings: read, where the judge reads the event; skip, where it does not and the pinned set marks the event skippable; and stop, for each other name, one that the pinned set lacks among them. A test SHALL name each event of the pinned set that stops, so that an event that a later set adds fails the test until someone decides its reading.
+
+#### Scenario: The events that stop boom's tables
+
+- **WHEN** boom's judge's tests give each name of the generated Rust its reading
+- **THEN** `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet` stop, none is skipped, and each other name is read
+
+#### Scenario: An event that a set marks skippable
+
+- **WHEN** the judge gives a reading to a name that it does not read, with that name among those that the set marks skippable
+- **THEN** the reading is skip
+
+#### Scenario: An event that the pinned set lacks
+
+- **WHEN** the judge gives `v99.Example` its reading
+- **THEN** the reading is stop
