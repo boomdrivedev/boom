@@ -520,10 +520,13 @@ repository, as much as a passing gate.
 When to run tests:
 
 - Not after each edit. Finish a piece that can work, then test it once.
-- Commit the piece, then run `sluice exec <branch>`, the branch your
-  work lands on, and change nothing until it ends. It asks Moon for what
-  your change affects, saves each pass, and the merge reuses it. A
-  `moon run` by hand saves nothing, and the merge runs it again.
+- Before you end, run the quick checks of each project you changed, and
+  of no other: its format, its lint and its type check, and the tests of
+  what you changed, each as `sluice exec <branch> -- moon run
+  <project>:<task>`. A formatter runs by itself. The merge queue runs
+  every check that the merge requires, so never run `sluice exec
+  <branch>` with no command after it, unless your task is to verify a
+  change.
 - After a failure, run the failed test alone until it passes.
 - Then submit.
 - Start tests through Moon, not `cargo test`: a run past Moon reuses
@@ -563,10 +566,8 @@ main until `stable` holds that set
 (`each-pin-on-main-is-on-its-dependency-channel`).
 
 Run checks through sluice, so the agents on this host take turns under
-its bound. Run the gate's layers before a submit with `sluice exec main`,
-and one check with `sluice exec main -- moon run <project>:<task>`. Then
-submit. The queue runs the gate one time for each submission. The
-projects are those `.moon/workspace.yml` lists:
+its bound, each check as "When to run tests" says. The queue runs the
+gate one time for each submission. The projects are those `.moon/workspace.yml` lists:
 `boom` (`crates/boom`, the engine), `program` (`crates/boom-program`, the
 program `boom` and the end-to-end tests that run it), `judge`
 (`crates/judge`, which `boom` depends on), `claude-code` (`plugins/claude-code`), `nix`
