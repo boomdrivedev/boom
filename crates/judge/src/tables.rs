@@ -5,8 +5,9 @@
 //! ([`materialize_entry`]), reading through its host's [`Db`] and giving
 //! the statements that change the tables.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use crate::batch_rows::{self, Counted};
 use crate::binds;
 use crate::claim::{Kind, Origin, Proposal};
 use crate::db::{Db, Writes};
@@ -350,6 +351,7 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
     }
     let mut state = load_state_for(db, &Scope::of([&entry]))?;
     let signer = judge::signed_by(&state, &entry, &read.signed, signature);
+    let before = before(&state);
     let mut judgment = judge::step(&mut state, seq, &read.signed, signature);
     if let (true, Some(why)) = (judgment.counted, differ) {
         judgment = Judgment {
@@ -376,10 +378,17 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
     }
     if judgment.counted {
         read_body_of(db, &mut state, &entry, &read.blobs);
-        write_touched(writes, &state, &entry)?;
+        write_touched(writes, &before, &state, &entry)?;
         if changes_the_book(&state, &entry) {
             write_book(writes, &book_state(db, &state)?);
         }
+        let counted = Counted {
+            entry: &entry,
+            number: seq,
+            signer: signer.as_deref(),
+        };
+        batch_rows::write_closed(db, writes, &mut state, counted)?;
+        batch_rows::write_waiting(db, writes, &before, &mut state, &entry)?;
     }
     write_judgment(writes, seq, &judgment);
     write_act(
@@ -394,8 +403,80 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
     Ok(())
 }
 
+/// What an act changes of a version after its proposal: its status, who
+/// decided it, the entry that did, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Decision {
+    status: Status,
+    decided_by: Option<String>,
+    decided_in: Option<u64>,
+    reason: Option<String>,
+}
+
+impl Decision {
+    fn of(version: &Version) -> Decision {
+        Decision {
+            status: version.status,
+            decided_by: version.decided_by.clone(),
+            decided_in: version.decided_in,
+            reason: version.reason.clone(),
+        }
+    }
+}
+
+/// A claim as the tables hold it before an entry: its accepted version,
+/// and the decision of each of its versions.
+#[derive(Debug, Default)]
+pub(crate) struct Was {
+    standing: Option<String>,
+    versions: BTreeMap<String, Decision>,
+}
+
+impl Was {
+    /// Whether `claim` has another accepted version than it had.
+    pub(crate) fn stands_otherwise(&self, claim: &Claim) -> bool {
+        self.standing != claim.standing
+    }
+
+    /// The status that `version` had, where it was there.
+    pub(crate) fn status(&self, version: &Version) -> Option<Status> {
+        self.versions
+            .get(&version.proposal.version)
+            .map(|decision| decision.status)
+    }
+}
+
+/// Each claim read whole, as the tables hold it before an entry.
+pub(crate) type Before = BTreeMap<judge::Key, Was>;
+
+/// Each claim that `state` holds whole, before its entry is applied, to
+/// find what the entry changes.
+fn before(state: &State) -> Before {
+    state
+        .claims
+        .iter()
+        .filter(|(_, claim)| claim.whole)
+        .map(|(key, claim)| {
+            let was = Was {
+                standing: claim.standing.clone(),
+                versions: claim
+                    .versions
+                    .iter()
+                    .map(|version| (version.proposal.version.clone(), Decision::of(version)))
+                    .collect(),
+            };
+            (key.clone(), was)
+        })
+        .collect()
+}
+
 /// Writes the rows an entry that counts touched.
-fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<(), Failure> {
+fn write_touched(
+    writes: &mut Writes,
+    before: &Before,
+    state: &State,
+    entry: &Entry,
+) -> Result<(), Failure> {
     match &entry.act {
         // Their rows are written with the entry's act (write_act).
         Act::Other { .. } | Act::Approved { .. } | Act::Recorded { .. } => {}
@@ -414,14 +495,14 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             }
         }
         Act::Proposed { claim, .. } => {
-            write_claim(writes, holding(state, &claim.name, &claim.version))?;
+            write_claim(writes, before, holding(state, &claim.name, &claim.version))?;
         }
         Act::Accepted { versions } => {
             for named in versions {
-                write_claim(writes, holding(state, &named.name, &named.version))?;
+                write_claim(writes, before, holding(state, &named.name, &named.version))?;
                 // The claim that the accept took out of force.
                 if let Some(superseded) = judge::superseded_by(state, &named.name, &named.version) {
-                    write_claim(writes, superseded)?;
+                    write_claim(writes, before, superseded)?;
                 }
             }
         }
@@ -429,7 +510,7 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
             versions, round, ..
         } => {
             for named in versions {
-                write_claim(writes, holding(state, &named.name, &named.version))?;
+                write_claim(writes, before, holding(state, &named.name, &named.version))?;
             }
             // Each note that a send back names, sent with it.
             for name in round.as_ref().map_or(&[][..], entry::Round::notes) {
@@ -438,7 +519,7 @@ fn write_touched(writes: &mut Writes, state: &State, entry: &Entry) -> Result<()
         }
         Act::Withdrawn { versions, .. } => {
             for named in versions {
-                write_claim(writes, holding(state, &named.name, &named.version))?;
+                write_claim(writes, before, holding(state, &named.name, &named.version))?;
             }
         }
         Act::Repository { name, .. } => write_repository(writes, &state.repositories[name]),
@@ -857,15 +938,19 @@ fn write_key(writes: &mut Writes, person: &str, held: &judge::HeldKey) {
     );
 }
 
-fn to_json<T: serde::Serialize>(value: &T) -> String {
+pub(crate) fn to_json<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_string(value).expect("a view's field is JSON")
 }
 
-/// Writes the rows of `claim`, in place of its rows before: only a claim
-/// read whole, since a claim read short holds no proposer and no whole
-/// proposal to write. Given one read short, it writes nothing and fails,
-/// which stops the fold.
-fn write_claim(writes: &mut Writes, claim: &Claim) -> Result<(), Failure> {
+/// Writes what an entry changed of `claim`, which `before` holds as it
+/// was: the rows of each version that was not there, the decision of each
+/// version whose decision differs, and the claim's own row and its words
+/// where another version stands. A version's proposal and binding never
+/// change after its entry, so a version that is as it was has no row to
+/// write. It writes only a claim read whole, since a claim read short
+/// holds no proposer and no whole proposal to write. Given one read
+/// short, it writes nothing and fails, which stops the fold.
+fn write_claim(writes: &mut Writes, before: &Before, claim: &Claim) -> Result<(), Failure> {
     if !claim.whole {
         return Err(Failure::not_run(format!(
             "the judge read {} without its proposals, and writes no row of it",
@@ -873,67 +958,103 @@ fn write_claim(writes: &mut Writes, claim: &Claim) -> Result<(), Failure> {
         )));
     }
     let term = claim.repository.as_deref().unwrap_or_default();
-    writes.exec(
-        "DELETE FROM versions WHERE name = ? AND term = ?",
-        binds![&claim.name, term],
-    );
-    for table in ["edges", "paths", "bindings", "claim_intents"] {
+    let was = before.get(&claim.key());
+    if was.is_none_or(|was| was.stands_otherwise(claim)) {
         writes.exec(
-            &format!("DELETE FROM {table} WHERE name = ? AND term = ?"),
-            binds![&claim.name, term],
+            "INSERT OR REPLACE INTO claims (name, term, kind, standing) VALUES (?, ?, ?, ?)",
+            binds![&claim.name, term, claim.kind.as_str(), &claim.standing],
         );
+        write_search(writes, claim, term);
     }
-    writes.exec(
-        "INSERT OR REPLACE INTO claims (name, term, kind, standing) VALUES (?, ?, ?, ?)",
-        binds![&claim.name, term, claim.kind.as_str(), &claim.standing],
-    );
-    write_search(writes, claim, term);
-    write_waiting(writes, claim, term);
     for version in &claim.versions {
+        let decision = Decision::of(version);
+        match was.and_then(|was| was.versions.get(&version.proposal.version)) {
+            None => write_version(writes, claim, term, version),
+            Some(held) if *held != decision => {
+                writes.exec(
+                    "UPDATE versions SET status = ?, decided_by = ?, decided_in = ?, reason = ? \
+                     WHERE name = ? AND version = ?",
+                    binds![
+                        decision.status.as_str(),
+                        decision.decided_by,
+                        decision.decided_in,
+                        decision.reason,
+                        &claim.name,
+                        &version.proposal.version
+                    ],
+                );
+                if held.status == Status::Proposed && version.status != Status::Proposed {
+                    writes.exec(
+                        "DELETE FROM waiting WHERE name = ? AND version = ?",
+                        binds![&claim.name, &version.proposal.version],
+                    );
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// Writes the rows of `version`, a version of `claim` that the tables
+/// lack: its row of `versions`, its edges, its globs, the contexts that
+/// it binds, the intents that it names and, where it waits on a person,
+/// its row of `waiting`, with its author and the entry that proposed it.
+fn write_version(writes: &mut Writes, claim: &Claim, term: &str, version: &Version) {
+    writes.exec(
+        "INSERT INTO versions (name, term, version, base, statement, scenarios, body, \
+         proposer, proposed_in, status, decided_by, decided_in, reason, repositories, \
+         contexts, imported, proposal) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        binds![
+            &claim.name,
+            term,
+            &version.proposal.version,
+            &version.proposal.base,
+            &version.proposal.statement,
+            to_json(&version.proposal.scenarios),
+            &version.proposal.body,
+            to_json(&version.proposer),
+            version.proposed_in,
+            version.status.as_str(),
+            &version.decided_by,
+            version.decided_in,
+            &version.reason,
+            to_json(&version.repositories),
+            to_json(&version.contexts),
+            version.imported.as_ref().map(to_json),
+            to_json(&version.proposal),
+        ],
+    );
+    write_edges(writes, &claim.name, term, &version.proposal);
+    write_scope(writes, &claim.name, term, version);
+    for (position, stored) in version.proposal.intents.iter().enumerate() {
+        let (intent, intent_version) = stored.split_once('@').unwrap_or((stored, ""));
         writes.exec(
-            "INSERT INTO versions (name, term, version, base, statement, scenarios, body, \
-             proposer, proposed_in, status, decided_by, decided_in, reason, repositories, \
-             contexts, imported, proposal) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO claim_intents (name, term, version, position, intent, intent_version) \
+             VALUES (?, ?, ?, ?, ?, ?)",
             binds![
                 &claim.name,
                 term,
                 &version.proposal.version,
-                &version.proposal.base,
-                &version.proposal.statement,
-                to_json(&version.proposal.scenarios),
-                &version.proposal.body,
-                to_json(&version.proposer),
-                version.proposed_in,
-                version.status.as_str(),
-                &version.decided_by,
-                version.decided_in,
-                &version.reason,
-                to_json(&version.repositories),
-                to_json(&version.contexts),
-                version.imported.as_ref().map(to_json),
-                to_json(&version.proposal),
+                position,
+                intent,
+                intent_version
             ],
         );
-        write_edges(writes, &claim.name, term, &version.proposal);
-        write_scope(writes, &claim.name, term, version);
-        for (position, stored) in version.proposal.intents.iter().enumerate() {
-            let (intent, intent_version) = stored.split_once('@').unwrap_or((stored, ""));
-            writes.exec(
-                "INSERT INTO claim_intents (name, term, version, position, intent, intent_version) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
-                binds![
-                    &claim.name,
-                    term,
-                    &version.proposal.version,
-                    position,
-                    intent,
-                    intent_version
-                ],
-            );
-        }
     }
-    Ok(())
+    if version.status == Status::Proposed {
+        writes.exec(
+            "INSERT INTO waiting (name, term, version, author, proposed_in) VALUES (?, ?, ?, ?, ?)",
+            binds![
+                &claim.name,
+                term,
+                &version.proposal.version,
+                to_json(&version.proposer),
+                version.proposed_in
+            ],
+        );
+    }
 }
 
 /// Writes the rows of `intent`: its row of `intents` and a row of
@@ -1043,9 +1164,7 @@ pub fn load_intents(
                 },
                 proposer: from_json(&proposer)?,
                 proposed_in: row.get(6)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
+                status: status_of(&status)?,
                 answer: answer
                     .map(|answer| from_json(&serde_json::Value::String(answer).to_string()))
                     .transpose()?,
@@ -1114,31 +1233,6 @@ fn write_search(writes: &mut Writes, claim: &Claim, term: &str) {
             &version.proposal.body,
         ],
     );
-}
-
-/// The versions of `claim` that wait on a person, in `waiting`, each with
-/// its author and the entry that proposed it.
-fn write_waiting(writes: &mut Writes, claim: &Claim, term: &str) {
-    writes.exec(
-        "DELETE FROM waiting WHERE name = ? AND term = ?",
-        binds![&claim.name, term],
-    );
-    for version in claim
-        .versions
-        .iter()
-        .filter(|version| version.status == Status::Proposed)
-    {
-        writes.exec(
-            "INSERT INTO waiting (name, term, version, author, proposed_in) VALUES (?, ?, ?, ?, ?)",
-            binds![
-                &claim.name,
-                term,
-                &version.proposal.version,
-                to_json(&version.proposer),
-                version.proposed_in
-            ],
-        );
-    }
 }
 
 /// Writes the design book of `state` into `book`, in place of its rows.
@@ -1409,13 +1503,7 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     // for each claim named, which each later write runs through, and a
     // log of many claims then takes a time that grows as its square.
     for name in &scope.names {
-        load_notes(
-            db,
-            &mut state,
-            "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
-             notes.claim AND versions.version = notes.version)",
-            &binds![name],
-        )?;
+        load_notes_on(db, &mut state, name)?;
     }
     for note in &scope.notes {
         load_notes(db, &mut state, "WHERE name = ?", &binds![note])?;
@@ -1430,13 +1518,7 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
                 &binds![&claim],
                 Reading::Whole,
             )?;
-            load_notes(
-                db,
-                &mut state,
-                "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
-                 notes.claim AND versions.version = notes.version)",
-                &binds![&claim],
-            )?;
+            load_notes_on(db, &mut state, &claim)?;
         }
     }
     if scope.outlines {
@@ -1498,6 +1580,30 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
     Ok(state)
 }
 
+/// Reads into `state` the notes on the claims named `name`, with the
+/// versions that they are on (see [`load_state_for`]).
+pub(crate) fn load_notes_on(db: &dyn Db, state: &mut State, name: &str) -> Result<(), Failure> {
+    load_notes(
+        db,
+        state,
+        "WHERE claim = ? AND EXISTS (SELECT 1 FROM versions WHERE versions.name = \
+         notes.claim AND versions.version = notes.version)",
+        &binds![name],
+    )
+}
+
+/// Reads whole into `state` each claim named `name`, in place of one that
+/// it holds short. The tables hold the claim as it was before the entry
+/// being folded, so it is for a claim that the entry does not change.
+pub(crate) fn load_whole(db: &dyn Db, state: &mut State, name: &str) -> Result<(), Failure> {
+    let held = state.named(name);
+    if !held.is_empty() && held.iter().all(|claim| claim.whole) {
+        return Ok(());
+    }
+    state.claims.retain(|(named, _), _| named != name);
+    load_claims(db, state, "WHERE name = ?", &binds![name], Reading::Whole)
+}
+
 /// Gives `state` what `read`, the read of `person`'s act, is held to:
 /// the tree's head that it names, `person`'s last signed act, and the
 /// number its entry takes.
@@ -1534,6 +1640,21 @@ pub fn proposed_names(db: &dyn Db) -> Result<BTreeSet<String>, Failure> {
         .into_iter()
         .map(|row| row.get(0))
         .collect()
+}
+
+/// The name of each claim with an accepted version whose cause is
+/// `cause`, `<name>@<version>`, as the tables hold it.
+pub fn accepted_by_cause(db: &dyn Db, cause: &str) -> Result<Vec<String>, Failure> {
+    let (name, version) = cause.split_once('@').unwrap_or((cause, ""));
+    db.rows(
+        "SELECT DISTINCT edges.name FROM edges JOIN versions ON versions.name = edges.name \
+         AND versions.version = edges.version WHERE edges.target_name = ? \
+         AND edges.target_version = ? AND edges.edge = 'cause' AND versions.status = 'accepted'",
+        &binds![name, version],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
 }
 
 /// A counted act that decides versions, an accept or a reject: its
@@ -1733,8 +1854,7 @@ pub fn load_claims(
         if state.claims.contains_key(&key) {
             continue;
         }
-        let kind: Kind = serde_json::from_value(serde_json::Value::String(kind))
-            .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?;
+        let kind = kind_of(kind)?;
         let versions = if accepted_only {
             read_versions(
                 db,
@@ -1801,9 +1921,7 @@ fn read_versions(
                 contexts: from_json(&contexts)?,
                 proposer: from_json(&proposer)?,
                 proposed_in: row.get(1)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
+                status: status_of(&status)?,
                 decided_by: row.get(3)?,
                 decided_in: row.get(4)?,
                 reason: row.get(5)?,
@@ -1868,9 +1986,7 @@ fn read_short_versions(
                     provenance: String::new(),
                 },
                 proposed_in: row.get(5)?,
-                status: Status::from_name(&status).ok_or_else(|| {
-                    Failure::not_run(format!("a view could not be read: no status {status}"))
-                })?,
+                status: status_of(&status)?,
                 decided_by: row.get(7)?,
                 decided_in: row.get(8)?,
                 reason: row.get(9)?,
@@ -1878,6 +1994,18 @@ fn read_short_versions(
             })
         })
         .collect()
+}
+
+/// The kind that a column names `name`.
+pub(crate) fn kind_of(name: String) -> Result<Kind, Failure> {
+    serde_json::from_value(serde_json::Value::String(name))
+        .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))
+}
+
+/// The status that a column names `name`.
+pub(crate) fn status_of(name: &str) -> Result<Status, Failure> {
+    Status::from_name(name)
+        .ok_or_else(|| Failure::not_run(format!("a view could not be read: no status {name}")))
 }
 
 /// The value that `text`, the JSON that a column holds, gives as `T`.

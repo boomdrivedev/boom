@@ -1,7 +1,7 @@
 //! The program that signs, in the place of ssh-keygen: it gets the
 //! passphrase program of the settings as ssh-keygen does; and OpenSSH's
 //! own ssh-keygen, which verifies a passkey's signature that boom takes.
-//! The other tests of signatures run in the crate, in
+//! The other tests of signatures run in the crate boom, in
 //! src/tests/signatures.rs.
 
 use super::support;

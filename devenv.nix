@@ -241,6 +241,8 @@ in
     pkgs.playwright-test
     claude
     jq
+    # program:dist-cases reads its cases with it.
+    pkgs.taplo
     statix
     cargoDeny
     inputs.headwater.packages.${pkgs.stdenv.hostPlatform.system}.headwater

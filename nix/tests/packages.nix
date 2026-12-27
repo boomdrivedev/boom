@@ -1,7 +1,7 @@
 # nix:test: what the flake gives
 # (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
 # each system's boom, carrying the flake's revision and no version, and
-# handing its build that revision and nothing else
+# giving its build the tree id of the flake's source and no commit
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree), and
 # its withVersion, the same files with the version beside the binary
 # (a-tool-reads-its-version-from-the-package-that-installed-it); its
@@ -102,7 +102,9 @@ in
       let
         boom = package system "boom";
       in
-      t.expect (boom ? BOOM_REVISION) "packages.${system}.boom hands its build no BOOM_REVISION"
+      t.expect (
+        !boom ? BOOM_REVISION
+      ) "packages.${system}.boom hands its build BOOM_REVISION ${boom.BOOM_REVISION or ""}"
       ++ t.expect (
         !boom ? BOOM_VERSION
       ) "packages.${system}.boom hands its build BOOM_VERSION ${boom.BOOM_VERSION or ""}"
@@ -124,15 +126,35 @@ in
         t.expect (given == revision.is)
           "packages.${system}.${name} of a flake ${revision.as} carries the revision ${given}, not ${revision.is}"
       ) t.packages
-      ++ (
-        let
-          handed = (at.packages.${system}.boom or { }).BOOM_REVISION or "none";
-        in
-        t.expect (handed == revision.is)
-          "packages.${system}.boom of a flake ${revision.as} hands its build BOOM_REVISION ${handed}, not ${revision.is}"
-      )
     ) (lib.filter (system: at.packages ? ${system}) systems)
   ) revisions;
+
+  # What boom's build runs before it compiles: weir's script, over the
+  # flake's whole source.
+  "The program is given the tree of the flake's files" = lib.concatMap (
+    system:
+    let
+      words = builtins.unsafeDiscardStringContext;
+      build = words ((package system "boom").preBuild or "");
+      source = words "${t.self}";
+    in
+    t.expect (lib.hasInfix "BOOM_TREE=$(sh \"$cargoDeps/weir-git-tree-0.0.0/source-tree.sh\" ${source})" build) "packages.${system}.boom takes no tree id of the flake's source: ${build}"
+  ) given;
+
+  # The derivation, whose inputs are all that the package's bytes can depend
+  # on, where the flake's files are the same and its commit is not.
+  "Two commits of the same files are one package" = lib.concatMap (
+    system:
+    let
+      at =
+        revision:
+        builtins.unsafeDiscardStringContext (t.outputsAt revision.self).packages.${system}.boom.drvPath;
+      paths = map at revisions;
+    in
+    t.expect (lib.all (
+      path: path == builtins.head paths
+    ) paths) "packages.${system}.boom is ${toString paths} at two commits of the same files"
+  ) given;
 
   # withVersion gives boom at a version's tag, or at a bolt's prerelease:
   # the package's files copied, bin/boom.version beside the binary, the

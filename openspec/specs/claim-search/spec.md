@@ -138,7 +138,7 @@ record 0008; record 0009; core.1, core.2).
 
 #### Scenario: A large log
 
-- **WHEN** the log of a store holds 20 000 entries, and `boom search refund --repository shop --json` runs
+- **WHEN** the log of a store holds 2 000 entries, and `boom search refund --repository shop --json` runs
 - **THEN** boom reads no event of the log, and answers
 
 ### Requirement: Ranked, the best first

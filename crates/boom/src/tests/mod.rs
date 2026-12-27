@@ -50,6 +50,7 @@ mod page_acts;
 mod page_sends;
 mod page_touch;
 mod persons;
+mod pins;
 mod plan_words;
 mod published;
 mod query;

@@ -58,7 +58,7 @@ pub struct Env {
     /// How long `boom wait` sleeps between two reads of the store.
     pub wait_poll: std::time::Duration,
     /// Who this boom is, as its `hello` names it: the version of its
-    /// package, its revision and its build.
+    /// package, its tree and its build.
     pub identity: crate::host::Identity,
 }
 
@@ -129,7 +129,7 @@ pub struct Outcome {
 #[derive(Parser, Debug)]
 #[command(
     name = "boom",
-    version = crate::version::LINE,
+    version = crate::version::line(),
     about = "boom keeps a store's claims in a log on the machine"
 )]
 struct Cli {

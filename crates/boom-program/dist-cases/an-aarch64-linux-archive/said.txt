@@ -1,0 +1,5 @@
+dist: crates/boom-program/dist/boom-aarch64-linux.tar.gz holds boom: boom tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904, built by dist-cases
+cargo ran: cargo zigbuild --release --locked -p boom-program --target aarch64-unknown-linux-musl
+cargo was given CARGO_ZIGBUILD_ZIG_PATH=<tree>/bin/zig
+archive: crates/boom-program/dist/boom-aarch64-linux.tar.gz holds boom
+exit 0
