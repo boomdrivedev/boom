@@ -1,0 +1,127 @@
+--- stdout ---
+
+running 37 tests
+test hooks::the_plugin_lets_a_write_pass_in_no_registered_repository ... ok
+test hooks::the_plugin_starts_a_session_in_no_registered_repository ... ok
+test command_line::no_terminal ... ok
+test hooks::the_plugin_starts_a_session_in_a_registered_repository ... ok
+test mcp::boom_mcp_serves_the_drive_it_names ... ok
+test mcp::one_answer_before_the_next_request ... ok
+test hooks::the_plugin_stops_the_first_edit_in_a_context ... ok
+test hooks::two_edits_in_parallel ... ok
+test mcp::a_boom_reads_its_version_beside_its_executable ... ok
+test page::the_figures_in_a_browser ... ok
+test page::the_page_served ... ok
+test published::an_empty_variable_is_named ... ok
+test published::an_unset_variable_is_named ... ok
+test published::the_folder_of_a_given_set ... ok
+test schemas::a_json_file_that_does_not_parse ... ok
+test schemas::a_schema_file_in_a_folder_of_another_name ... ok
+test schemas::a_schema_folder_of_booms_own ... ok
+test schemas::a_tree_with_no_schema_file_of_its_own ... ok
+test schemas::an_empty_json_file ... ok
+test signatures::a_passkeys_signature_verifies_by_ssh_keygen ... ok
+test signatures::the_passphrase_program_of_the_settings_reaches_ssh_keygen ... ok
+test store::a_boom_host_after_a_run_that_left_no_line ... ok
+test store::a_newer_packages_command_ends_an_older_packages_boom_host ... ok
+test store::an_older_packages_boom_host_after_a_newer_one ... ok
+test page::the_note_form_in_a_browser ... FAILED
+test store::boom_host_started_as_its_own_process ... ok
+test store::two_proposals_at_once_both_land ... ok
+test store::boom_host_writes_why_it_ends_at_a_signal ... ok
+test page::the_forms_in_a_browser_at_a_phones_width ... ok
+test page::the_forms_in_a_browser_at_a_desktops_width ... ok
+test terms::a_change_that_adds_an_old_word ... ok
+test terms::an_agent_writes_the_old_word_and_the_hook_names_owner ... ok
+test terms::a_change_that_deletes_a_file_that_holds_an_old_word ... ok
+test terms::the_gate_with_no_store ... ok
+test terms::an_archived_change_and_a_marker ... ok
+test terms::an_old_word_that_the_change_does_not_touch ... ok
+test terms::the_task_names_the_entry_it_read ... ok
+
+failures:
+
+---- page::the_note_form_in_a_browser stdout ----
+
+thread 'page::the_note_form_in_a_browser' (325653873) panicked at crates/boom-program/tests/end_to_end/page.rs:159:5:
+Playwright failed, exit status: 1:
+
+Running 6 tests using 1 worker
+
+
+
+[1/6] crates/boom/tests/browser/notes.spec.cjs:102:3 › with the script off › The note form with the script off
+[2/6] crates/boom/tests/browser/notes.spec.cjs:111:1 › Words selected before the form opens
+[3/6] crates/boom/tests/browser/notes.spec.cjs:135:3 › at a phone's width › The note form at a phone's width
+[4/6] crates/boom/tests/browser/notes.spec.cjs:178:1 › An open form survives a waiting key
+[5/6] crates/boom/tests/browser/notes.spec.cjs:231:1 › The key free after the timeout
+  1) crates/boom/tests/browser/notes.spec.cjs:231:1 › The key free after the timeout ───────────────
+
+    Error: the page never showed it
+
+      91 |     }
+      92 |     if (Date.now() > until) {
+    > 93 |       throw new Error("the page never showed it");
+         |             ^
+      94 |     }
+      95 |     await new Promise((done) => setTimeout(done, 50));
+      96 |   }
+        at settles (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F109/crates/boom/tests/browser/notes.spec.cjs:93:13)
+        at /Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F109/crates/boom/tests/browser/notes.spec.cjs:239:17
+
+    Error Context: ../../../../../../../../../../../../private/tmp/sluice-501/d7736ef256/1e3c3b9721/.tmpcuf8te/playwright/notes-The-key-free-after-the-timeout/error-context.md
+
+
+
+
+[6/6] crates/boom/tests/browser/notes.spec.cjs:260:1 › A key that is not plugged in
+  1 failed
+    crates/boom/tests/browser/notes.spec.cjs:231:1 › The key free after the timeout ────────────────
+  5 passed (15.8s)
+
+(node:31632) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36113) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    page::the_note_form_in_a_browser
+
+test result: FAILED. 36 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.83s
+
+--- stderr ---
+    Blocking waiting for file lock on build directory
+   Compiling smallvec v1.16.6
+   Compiling libsqlite3-sys v0.35.0
+   Compiling boom-program v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F109/crates/boom-program)
+   Compiling icu_normalizer v2.4.0
+   Compiling parking_lot_core v0.9.12
+   Compiling parking_lot v0.12.5
+   Compiling hyper v1.13.0
+   Compiling rusqlite v0.37.0
+   Compiling idna_adapter v1.2.2
+   Compiling hyper-util v0.1.21
+   Compiling idna v1.1.0
+   Compiling url v2.5.9
+   Compiling referencing v0.60.2
+   Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling tlog_tiles v0.2.0
+   Compiling livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling weir-tree v0.0.0 (https://github.com/boomdrivedev/weir?rev=b3a12ed09e39a29def2a326c390894f74bc5ea65#b3a12ed0)
+   Compiling jsonschema v0.60.2
+   Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling weir-instance v0.0.0 (https://github.com/boomdrivedev/weir?rev=b3a12ed09e39a29def2a326c390894f74bc5ea65#b3a12ed0)
+   Compiling weir-attach v0.0.0 (https://github.com/boomdrivedev/weir?rev=b3a12ed09e39a29def2a326c390894f74bc5ea65#b3a12ed0)
+   Compiling boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F109/crates/judge)
+   Compiling weir-resident v0.0.0 (https://github.com/boomdrivedev/weir?rev=b3a12ed09e39a29def2a326c390894f74bc5ea65#b3a12ed0)
+   Compiling boom v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F109/crates/boom)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.24s
+     Running tests/end_to_end/main.rs (target/debug/deps/end_to_end-15f52553b83b9f0b)
+error: test failed, to rerun pass `-p boom-program --test end_to_end`
