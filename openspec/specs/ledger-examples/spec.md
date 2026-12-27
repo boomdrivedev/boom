@@ -204,12 +204,17 @@ Together, Boom's examples SHALL hold a person's act that counts, signed by a key
 
 ### Requirement: An example's acts end the round on each batch that waits
 
-An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the example's last event at the time of its last entry: `asked`, the act as the module's `act` takes it, `signed` and `signed_data` as the judge gives them, and `authors`, the judge's authors of `signed`.
+An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the example's last event at the time of its last entry: `asked`, the act as the module's `act` takes it, `signed` and `signed_data` as the judge gives them, and `authors`, the judge's authors of `signed`. After them, `acts` SHALL give, for each intent of the example's tables in order, the acts of its `accepter` that the intent's state allows: the accept and the reject of a version that waits, and the split of a `proposed` intent into two; the mark done and the cancel of an intent `in_progress`; and the reopen of a `done` one. Each SHALL give `asked`, `signed` and `signed_data`, and no `authors`.
 
 #### Scenario: The acts of an example replayed
 
 - **WHEN** boom's test replays an example and asks the judge for the acts that end the round on each of its batches that wait, and for the authors of each
 - **THEN** each act's `asked`, `signed`, `signed_data` and `authors` are the example's `acts`, in its order
+
+#### Scenario: The acts of an example's intents
+
+- **WHEN** boom's test replays the example `intents` and asks the judge for the acts that each intent's state allows
+- **THEN** they are the example's `acts` on an intent, in its order, one at least of each of accept, reject, split, done, reopen and cancel
 
 #### Scenario: The acts of a refused batch
 

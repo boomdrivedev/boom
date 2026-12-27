@@ -47,7 +47,8 @@ each level of its tables with the claims that bind it, and `acts`,
 the accept, the send back and the drop of each batch that waits by its
 person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
-names, which boom's tests replay; `cloud-acts` holds a member's acts as
+names, then its person's acts on each intent that the intent's state
+allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
@@ -81,7 +82,9 @@ judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It gives the authors of a person's accept or reject: the person,
+it. It writes the signed part of a person's accept, reject, split, mark
+done, reopen or cancel of an intent the same way, and `boom intent`
+writes its acts through it. It gives the authors of a person's accept or reject: the person,
 each version that it names with the actor of the entry that proposed
 it, and `by_author`, whether the person proposed one, so the cloud's
 typed method refuses an act by the version's author with no copy of the

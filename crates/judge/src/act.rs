@@ -285,19 +285,17 @@ pub struct AskedOfIntent {
 
 /// A person's act on an intent, as the judge gives it.
 #[derive(Debug, Clone)]
-pub enum WrittenOfIntent {
-    /// The act written, for the person's key to sign.
-    ToSign {
-        /// The entry.
-        entry: Box<Entry>,
-        /// The entry's signed part, as written.
-        signed: String,
-        /// The bytes that a person's signature signs over `signed`
-        /// ([`sign::signed_data`]).
-        signed_data: Vec<u8>,
-    },
-    /// The log holds the act from the person already, as this entry.
-    Repeats(u64),
+pub struct WrittenOfIntent {
+    /// The entry.
+    pub entry: Entry,
+    /// The entry's signed part, as written.
+    pub signed: String,
+    /// The bytes that a person's signature signs over `signed`
+    /// ([`sign::signed_data`]).
+    pub signed_data: Vec<u8>,
+    /// The entry that holds the act from the person already, where the log
+    /// holds it: no key signs it again.
+    pub repeats: Option<u64>,
 }
 
 /// The act `asked` of its person on an intent, written from the tables on
@@ -363,14 +361,16 @@ pub fn written_of_intent(db: &dyn Db, asked: &AskedOfIntent) -> Result<WrittenOf
         act,
     };
     let signed = entry.signed_part();
-    if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
-        return Ok(WrittenOfIntent::Repeats(seq));
-    }
+    let repeats = match judged(&state, &entry, &signed, person)? {
+        Verdict::Repeats(seq) => Some(seq),
+        _ => None,
+    };
     let signed_data = sign::signed_data(signed.as_bytes());
-    Ok(WrittenOfIntent::ToSign {
-        entry: Box::new(entry),
+    Ok(WrittenOfIntent {
+        entry,
         signed,
         signed_data,
+        repeats,
     })
 }
 

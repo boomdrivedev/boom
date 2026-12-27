@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
+use crate::act::{self, IntentMove};
 use crate::claim::{History, Kind, Origin, Proposal};
 use crate::db::Db;
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
@@ -22,7 +23,7 @@ use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
-use crate::{act, batch, context, repository, settings, Failure};
+use crate::{batch, context, repository, settings, Failure};
 
 /// What a command reads from its process: the folders a store's path
 /// is resolved under, the working folder a repository is declared from,
@@ -2534,7 +2535,7 @@ fn intent_command(
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
-    let (act, target, into, key) = match what {
+    let (act, target, key) = match what {
         IntentCommand::Propose {
             name,
             subject,
@@ -2553,17 +2554,19 @@ fn intent_command(
             let key = key.as_deref().map(|key| given_key(key, env));
             return intent_propose(path, &given, key.as_ref(), keys, env);
         }
-        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, Vec::new(), key),
-        IntentCommand::Reject { target, key } => (IntentMove::Reject, target, Vec::new(), key),
-        IntentCommand::Split { target, into, key } => (IntentMove::Split, target, into, key),
-        IntentCommand::Done { target, key } => (IntentMove::Done, target, Vec::new(), key),
-        IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, Vec::new(), key),
-        IntentCommand::Cancel { target, key } => (IntentMove::Cancel, target, Vec::new(), key),
+        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, key),
+        IntentCommand::Reject { target, key } => (IntentMove::Reject, target, key),
+        IntentCommand::Split { target, into, key } => {
+            (IntentMove::Split(split_into(&into)?), target, key)
+        }
+        IntentCommand::Done { target, key } => (IntentMove::Done, target, key),
+        IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, key),
+        IntentCommand::Cancel { target, key } => (IntentMove::Cancel, target, key),
         IntentCommand::Show { name } => return intent_show(path, &name),
         IntentCommand::Acts { after } => return intent_acts(path, after),
     };
     let key = person_key(key.as_deref(), env)?;
-    intent_act(path, act, &target, &into, key.as_ref(), keys, env)
+    intent_act(path, act, &target, key.as_ref(), keys, env)
 }
 
 /// The words of a version of an intent that a view gives, `{version,
@@ -2861,47 +2864,12 @@ fn intent_propose(
     ))
 }
 
-/// A person's act on an intent: an answer to a version that waits, or a
-/// move of the intent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum IntentMove {
-    Accept,
-    Reject,
-    Split,
-    Done,
-    Reopen,
-    Cancel,
-}
-
-impl IntentMove {
-    /// The command, `boom intent <word>`, as a refusal names it.
-    fn word(self) -> &'static str {
-        match self {
-            IntentMove::Accept => "accept",
-            IntentMove::Reject => "reject",
-            IntentMove::Split => "split",
-            IntentMove::Done => "done",
-            IntentMove::Reopen => "reopen",
-            IntentMove::Cancel => "cancel",
-        }
-    }
-
-    /// Whether it answers a version that waits, rather than naming the
-    /// intent's words.
-    fn answers(self) -> bool {
-        matches!(
-            self,
-            IntentMove::Accept | IntentMove::Reject | IntentMove::Split
-        )
-    }
-}
-
 /// The intent's name and the version that `target` names: `<name>@<version>`,
 /// or `<name>` for the version that waits on an answer where `act`
 /// answers one, else for the intent's words.
 fn intent_target(
     state: &State,
-    act: IntentMove,
+    act: &IntentMove,
     target: &str,
 ) -> Result<(String, String), Failure> {
     if let Some((name, version)) = target.split_once('@') {
@@ -2934,24 +2902,15 @@ fn intent_target(
         })
 }
 
-/// The two intents that `--into` gives a split of `name@version`, each
-/// `<name>=<subject>` read at its first `=`, each a first version with no
-/// body, split from the version answered (a-split-intent-reads-split).
-fn split_into(
-    name: &str,
-    version: &str,
-    into: &[String],
-) -> Result<Vec<crate::entry::IntentVersion>, Failure> {
+/// The two intents that `--into` gives a split, each `<name>=<subject>`
+/// read at its first `=` (a-split-intent-reads-split).
+fn split_into(into: &[String]) -> Result<Vec<act::Made>, Failure> {
     if into.len() != 2 {
         return Err(Failure::refused(format!(
             "a split makes two intents: boom intent split takes --into two times, and it is given {}",
             plural(into.len(), "time", "times")
         )));
     }
-    let from = Named {
-        name: name.to_owned(),
-        version: version.to_owned(),
-    };
     into.iter()
         .map(|given| {
             let (made, subject) = given.split_once('=').ok_or_else(|| {
@@ -2959,28 +2918,63 @@ fn split_into(
                     "--into names the intent that a split makes and its subject, <name>=<subject>: one --into gives no =",
                 )
             })?;
-            Ok(crate::intent::version(
-                made.trim(),
-                None,
-                subject.trim(),
-                None,
-                Some(from.clone()),
-            ))
+            Ok(act::Made {
+                name: made.to_owned(),
+                subject: subject.to_owned(),
+            })
         })
         .collect()
 }
 
+/// The intents that an act makes: a split's two, and none of another act.
+fn intents_made(act: &Act) -> &[crate::entry::IntentVersion] {
+    match act {
+        Act::IntentAnswered { into, .. } => into,
+        _ => &[],
+    }
+}
+
+/// What a person's act on the intent `name@version` does, in the words
+/// that their signer tells them before their key signs, with the intents
+/// `made` that a split makes.
+fn intent_told(
+    act: &IntentMove,
+    name: &str,
+    version: &str,
+    made: &[crate::entry::IntentVersion],
+) -> String {
+    match act {
+        IntentMove::Accept => format!("This act accepts the intent {name}@{version}.\n"),
+        IntentMove::Reject => format!("This act rejects the intent {name}@{version}.\n"),
+        IntentMove::Split(_) => format!(
+            "This act splits the intent {name}@{version} into {}.\n",
+            made.iter()
+                .map(|made| format!("{}@{}", made.name, made.version))
+                .collect::<Vec<_>>()
+                .join(" and ")
+        ),
+        IntentMove::Done => format!("This act marks the intent {name}@{version} done.\n"),
+        IntentMove::Reopen => format!("This act reopens the intent {name}@{version}.\n"),
+        IntentMove::Cancel => format!("This act cancels the intent {name}@{version}.\n"),
+    }
+}
+
 /// A person's answer to a version of an intent that waits, `boom intent
 /// accept`, `reject` or `split`, or their mark done, reopen or cancel,
-/// `boom intent done`, `reopen` or `cancel`: one entry that their key
-/// signs, with `--key` or the key of Boom's settings
-/// (a-person-accepts-rejects-or-splits-an-intents-version;
-/// an-intent-is-proposed-in-progress-done-or-canceled).
+/// `boom intent done`, `reopen` or `cancel`: one entry that boom's judge
+/// writes, as it writes a page's, and that their key signs, with `--key`
+/// or the key of Boom's settings
+/// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
+/// a-person-accepts-rejects-or-splits-an-intents-version;
+/// an-intent-is-proposed-in-progress-done-or-canceled). Where the append
+/// is refused because the person signed another act meanwhile, it asks the
+/// judge again, read up to the event that the store had fixed now, and
+/// the key signs again
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
 fn intent_act(
     path: &Location,
     act: IntentMove,
     target: &str,
-    into: &[String],
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -2988,103 +2982,60 @@ fn intent_act(
     let Some(key) = key else {
         return Err(Failure::refused(format!(
             "only a person acts on an intent: boom intent {} takes the person's --key, or the key in Boom's settings",
-            act.word()
+            act.as_str()
         )));
     };
     let name = target.split_once('@').map_or(target, |(name, _)| name);
-    let mut scope = Scope {
+    let scope = Scope {
         intents: std::iter::once(name.to_owned()).collect(),
         ..Scope::default()
     };
-    // The intents that a split makes are read, for the judge to find
-    // whether an intent holds their names.
-    scope.intents.extend(
-        into.iter()
-            .filter_map(|given| given.split_once('='))
-            .map(|(made, _)| made.trim().to_owned()),
-    );
     let mut store = Store::open_to_write(path)?;
     let signer = keys.signer(key)?;
-    let mut acted = None;
-    let (written, state) = write_told(&mut store, &scope, Some(signer.as_ref()), &[], |state| {
-        let (name, version) = intent_target(state, act, target)?;
-        let mut made = Vec::new();
-        if act == IntentMove::Split {
-            made = split_into(&name, &version, into)?;
+    let state = store.state_for(&scope)?;
+    let (name, version) = intent_target(&state, &act, target)?;
+    let mut asked = act::AskedOfIntent {
+        act,
+        intent: name.clone(),
+        version: version.clone(),
+        person: person_of(&state, signer.as_ref(), key)?,
+        at: env.clock.now(),
+        fixed: store.fixed()?,
+    };
+    let mut again = false;
+    let (entry, written, state) = loop {
+        let act = store.read(|db| act::written_of_intent(db, &asked))?;
+        if let Some(seq) = act.repeats {
+            break (act.entry, Written::Repeats(seq), store.state_for(&scope)?);
         }
-        let person = person_of(state, signer.as_ref(), key)?;
-        let (entry_act, told) = match act {
-            IntentMove::Accept | IntentMove::Reject | IntentMove::Split => {
-                let (answer, does) = match act {
-                    IntentMove::Accept => (crate::entry::IntentAnswer::Accept, "accepts"),
-                    IntentMove::Reject => (crate::entry::IntentAnswer::Reject, "rejects"),
-                    _ => (crate::entry::IntentAnswer::Split, "splits"),
-                };
-                let mut told = format!("This act {does} the intent {name}@{version}");
-                if !made.is_empty() {
-                    told.push_str(&format!(
-                        " into {}",
-                        made.iter()
-                            .map(|made| format!("{}@{}", made.name, made.version))
-                            .collect::<Vec<_>>()
-                            .join(" and ")
-                    ));
-                }
-                told.push_str(".\n");
-                (
-                    Act::IntentAnswered {
-                        name: name.clone(),
-                        version: version.clone(),
-                        answer,
-                        into: made.clone(),
-                    },
-                    told,
-                )
+        if !again {
+            signer.tell(&intent_told(
+                &asked.act,
+                &name,
+                &version,
+                intents_made(&act.entry.act),
+            ));
+        }
+        let signature = store.sign(signer.as_ref(), act.signed.as_bytes())?;
+        match store.append(&act.signed, Some(&signature), &[]) {
+            Err(Failure::Refused(why)) if !again && why.contains("signers_last_act") => {
+                again = true;
+                asked.fixed = store.fixed()?;
             }
-            IntentMove::Done => (
-                Act::IntentMarkedDone {
-                    name: name.clone(),
-                    version: version.clone(),
-                },
-                format!("This act marks the intent {name}@{version} done.\n"),
-            ),
-            IntentMove::Reopen => (
-                Act::IntentReopened {
-                    name: name.clone(),
-                    version: version.clone(),
-                },
-                format!("This act reopens the intent {name}@{version}.\n"),
-            ),
-            IntentMove::Cancel => (
-                Act::IntentCanceled {
-                    name: name.clone(),
-                    version: version.clone(),
-                },
-                format!("This act cancels the intent {name}@{version}.\n"),
-            ),
-        };
-        let act_name = entry_act.name().to_owned();
-        acted = Some((act_name, name, version, made));
-        Ok((
-            Entry {
-                at: env.clock.now(),
-                rules: crate::judge::RULES,
-                read: None,
-                actor: Actor::Person(person),
-                act: entry_act,
-            },
-            told,
-        ))
-    })?;
-    let (act_name, name, version, made) = acted.expect("an act written was made");
+            appended => {
+                let (written, state) = appended?;
+                break (act.entry, written, state);
+            }
+        }
+    };
     Ok(intent_act_answer(
         path,
-        &act_name,
+        entry.act.name(),
         written.seq(),
         &state,
         &name,
         &version,
-        &made,
+        intents_made(&entry.act),
     ))
 }
 

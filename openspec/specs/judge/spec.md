@@ -476,6 +476,25 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 - **WHEN** boom's test asks the judge for chuck's drop of a revision that waits, with the reason `Not now.`
 - **THEN** the signed part names the act `rejected`, `round` `drop`, the reason `Not now.`, each proposed version of the revision and no note
 
+### Requirement: The judge writes the signed part of a person's act on an intent
+
+`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered. `boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel` SHALL write their acts through the same function, so one act has one signed part at a terminal and on a page. Where the log holds the act from the person already, the judge SHALL name its entry and give no signed part.
+
+#### Scenario: The judge's bytes are the command's
+
+- **WHEN** boom's test brings the example `intents` into a store, runs the command of each of its acts on an intent with a key that keeps the bytes it is asked to sign and signs none, and asks the judge for the same act from the same store
+- **THEN** for each of the six acts, the judge's `signed` is the key's bytes, byte for byte, and its `signed_data` is the bytes that a signature signs over them
+
+#### Scenario: An act that the state of an intent does not allow
+
+- **WHEN** boom's test asks the judge, and the command, for each case of its table: an accept of an intent or a version that the store does not hold, a reject and a split of an accepted version, a split into a name that an intent holds and into one name twice, a mark done of a proposed intent, a reopen of a canceled one, a cancel of a done one, and a mark done of words that are not the intent's
+- **THEN** each refuses it with the same words, and no key is asked to sign
+
+#### Scenario: An act that the log holds already
+
+- **WHEN** ada marked `orders-ship-in-a-day` done, and boom's test asks the judge for the same mark done of ada's
+- **THEN** the judge gives no signed part, and names the entry that the act repeats
+
 ### Requirement: The signed part names what its signer had read
 
 The signed part that the judge writes for a person's act SHALL name `read_up_to`, the number of the newest event that the host's store had fixed, which its caller gives, with the tree's head there, and `signers_last_act`, the act hash of the person's last signed act that the tables hold, or null where they hold none.
@@ -544,7 +563,7 @@ Beside each signed part that it writes, the judge SHALL give the bytes that Open
 
 ### Requirement: The module gives a person's act as JSON text
 
-The WebAssembly module SHALL export `act`, which takes the act asked as JSON text, `act` (`accept`, `send_back` or `drop`), `claim` and `version` of the batch's head, `person`, `at`, `fixed` and an optional `reason`, and the host's read function. It SHALL give JSON text of `signed`, the signed part, and `signed_data`, the base64url of the judge's bytes with no padding.
+The WebAssembly module SHALL export `act`, which takes the act asked as JSON text and the host's read function. An act on a batch SHALL give `act` (`accept`, `send_back` or `drop`), `claim` and `version` of the batch's head, `person`, `at`, `fixed` and an optional `reason`. An act on an intent SHALL give `act` (`accept`, `reject`, `split`, `done`, `reopen` or `cancel`), `intent`, the intent's name, `version`, `person`, `at`, `fixed` and, for a split, `into`, the two intents that it makes, each its `name` and its `subject`. The module SHALL give JSON text of `signed`, the signed part, and `signed_data`, the base64url of the judge's bytes with no padding.
 
 #### Scenario: The bytes of an act from the module
 
@@ -553,16 +572,21 @@ The WebAssembly module SHALL export `act`, which takes the act asked as JSON tex
 
 ### Requirement: The module refuses an act that it does not read
 
-The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, or gives a reason with an accept, and with the judge's words where the judge refuses the act.
+The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, gives a reason with an accept, gives `into` with an act on an intent that is no split, or repeats an act that the log holds, and with the judge's words where the judge refuses the act.
 
 #### Scenario: Each refusal of an act
 
 - **WHEN** the WebAssembly test gives the module's `act`, after the example `narratives`, each case of its table, one case for each kind of refusal: text that is not JSON, not an object, the lack of each field, a field of another form, another act, a time and an entry that are not whole numbers, a reason with an accept, a batch that waits no more, the accept of a refused batch, an unregistered person and an entry with no head
 - **THEN** each call throws, and its message is the case's snapshot, which says why
 
+#### Scenario: Each refusal of an act on an intent
+
+- **WHEN** the WebAssembly test gives the module's `act`, after the example `intents`, each case of its table: an act with no `intent`, another act, `into` with an accept, a split with no `into`, a `reason`, and a mark done of a proposed intent
+- **THEN** each call throws, and its message is the case's snapshot, which says why
+
 ### Requirement: Each build gives each example's acts
 
-Each build of `boom-judge` SHALL give, for each act of an example's `acts`, asked as its `asked` gives it, the example's `signed` and `signed_data`, and, for that `signed`, the example's `authors`.
+Each build of `boom-judge` SHALL give, for each act of an example's `acts`, asked as its `asked` gives it, the example's `signed` and `signed_data`, and, for the `signed` of an act on a batch, the example's `authors`.
 
 #### Scenario: An example's acts by the native judge
 

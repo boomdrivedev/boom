@@ -23,7 +23,7 @@ use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::act::{self, Asked, AskedOfIntent, Ending, IntentMove, Made, WrittenOfIntent};
+use crate::act::{self, Asked, AskedOfIntent, Ending, IntentMove, Made};
 use crate::batch::{self, Batch, Closed};
 use crate::db::{Db, Row, SqlStatement, SqlValue};
 use crate::ledger::{self, Logged, TABLES};
@@ -337,9 +337,11 @@ fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
         "done" => IntentMove::Done,
         "reopen" => IntentMove::Reopen,
         "cancel" => IntentMove::Cancel,
-        other => return Err(format!(
+        other => {
+            return Err(format!(
             "an act on an intent is accept, reject, split, done, reopen or cancel: {other} is not"
-        )),
+        ))
+        }
     };
     if into.is_empty() {
         Ok(named)
@@ -399,14 +401,11 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
     };
     let (signed, signed_data) = if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
-        match act::written_of_intent(db, &asked)? {
-            WrittenOfIntent::ToSign {
-                signed,
-                signed_data,
-                ..
-            } => (signed, signed_data),
-            WrittenOfIntent::Repeats(seq) => return Err(act::repeated(seq)),
+        let written = act::written_of_intent(db, &asked)?;
+        if let Some(seq) = written.repeats {
+            return Err(act::repeated(seq));
         }
+        (written.signed, written.signed_data)
     } else {
         let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
         let written = act::written(db, &asked)?;
