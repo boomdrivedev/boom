@@ -7,7 +7,7 @@
 //! sends, its design book, each level of its tables with the claims that
 //! bind it, and the acts that end the round on each batch that waits, as
 //! the judge writes them, each with the authors of the versions that it
-//! names.
+//! names, then the acts that each intent's state allows.
 //! Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows, batches, pages,
 //! notes, sends, book, levels and acts that boom makes of them are
@@ -80,7 +80,7 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// each version of a narrative and of each version of another claim that
 /// a note is on; the notes of the `accepter` not yet sent; the sends after
 /// entry 0; the design book; the levels; and the acts that end the round on
-/// each batch that waits.
+/// each batch that waits, then those that each intent's state allows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -104,7 +104,8 @@ pub struct Made {
     /// context, each with the claims that bind it.
     pub levels: Vec<Value>,
     /// The acts that end the round on each batch that waits, as
-    /// [`acts_of`] gives them.
+    /// [`acts_of`] gives them, then the acts that each intent's state
+    /// allows, as [`acts_of_intents`] gives them.
     pub acts: Vec<Value>,
     /// The judge's intents, each with its state and its claims, which no
     /// file holds: the example's tables hold their rows.
@@ -185,11 +186,7 @@ fn paged_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
 /// (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it). A
 /// refusal of one fails, naming the example `name` and the act.
 fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value]) -> Vec<Value> {
-    let (fixed, _) = boom::store::head_entry(db).unwrap();
-    let at = boom::store::signed_at(db, fixed)
-        .unwrap()
-        .map(|signed| boom::entry::Entry::parse(&signed).unwrap().at)
-        .unwrap_or_default();
+    let (fixed, at) = last_of(db);
     let mut acts = Vec::new();
     for batch in waiting {
         let noted = batch["notes"]
@@ -211,10 +208,7 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
                 "fixed": fixed,
                 "reason": reason,
             });
-            let given = boom_judge::host::act(&asked.to_string(), db).unwrap_or_else(|failure| {
-                panic!("the example {name}: the judge refuses the act {asked}: {failure:?}")
-            });
-            let given: Value = serde_json::from_str(&given).expect("an act is JSON");
+            let given = given_act(db, name, &asked);
             let signed = given["signed"].as_str().unwrap_or_default();
             let authors = boom_judge::host::authors(signed, db).unwrap_or_else(|failure| {
                 panic!("the example {name}: the judge gives no authors of {signed}: {failure:?}")
@@ -231,13 +225,89 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
     acts
 }
 
+/// The number of the log's last entry, and its time.
+fn last_of(db: &dyn boom::db::Db) -> (u64, u64) {
+    let (fixed, _) = boom::store::head_entry(db).unwrap();
+    let at = boom::store::signed_at(db, fixed)
+        .unwrap()
+        .map(|signed| boom::entry::Entry::parse(&signed).unwrap().at)
+        .unwrap_or_default();
+    (fixed, at)
+}
+
+/// What the judge gives for the act `asked` through the host's interface,
+/// a refusal of it naming the example `name` and the act.
+fn given_act(db: &dyn boom::db::Db, name: &str, asked: &Value) -> Value {
+    let given = boom_judge::host::act(&asked.to_string(), db).unwrap_or_else(|failure| {
+        panic!("the example {name}: the judge refuses the act {asked}: {failure:?}")
+    });
+    serde_json::from_str(&given).expect("an act is JSON")
+}
+
+/// The acts of `accepter` that the state of each intent of `intents`
+/// allows, in its order, as the judge writes them through the host's
+/// interface: the accept and the reject of its version that waits, and
+/// the split of a proposed intent into two; the mark done and the cancel
+/// of an intent in progress; and the reopen of a done one. Each is at the
+/// time of the log's last entry and read up to its last event, and gives
+/// its `asked`, `signed` and `signed_data`, and no `authors`, which the
+/// judge gives of an act on claims alone.
+fn acts_of_intents(
+    db: &dyn boom::db::Db,
+    name: &str,
+    accepter: &str,
+    intents: &[Value],
+) -> Vec<Value> {
+    let (fixed, at) = last_of(db);
+    let mut acts = Vec::new();
+    for intent in intents {
+        let named = intent["name"].as_str().unwrap();
+        let state = intent["state"].as_str().unwrap();
+        let mut allowed = Vec::new();
+        if !intent["waiting"].is_null() {
+            allowed.extend([("accept", "waiting"), ("reject", "waiting")]);
+            if state == "proposed" {
+                allowed.push(("split", "waiting"));
+            }
+        }
+        match state {
+            "in_progress" => allowed.extend([("done", "words"), ("cancel", "words")]),
+            "done" => allowed.push(("reopen", "words")),
+            _ => {}
+        }
+        for (act, version) in allowed {
+            let mut asked = json!({
+                "act": act,
+                "intent": named,
+                "version": intent[version]["version"],
+                "person": accepter,
+                "at": at,
+                "fixed": fixed,
+            });
+            if act == "split" {
+                asked["into"] = json!([
+                    {"name": format!("{named}-first-part"), "subject": format!("The first part of {named}.")},
+                    {"name": format!("{named}-second-part"), "subject": format!("The second part of {named}.")},
+                ]);
+            }
+            let given = given_act(db, name, &asked);
+            acts.push(json!({
+                "asked": asked,
+                "signed": given["signed"],
+                "signed_data": given["signed_data"],
+            }));
+        }
+    }
+    acts
+}
+
 /// Each table's rows that `db` holds, as objects of their columns, the
 /// batches that wait, judged as `accepter`'s accept, the batches that
 /// each accept or reject closed, the page of each version of a narrative
 /// and of each version of another claim that a note is on, `accepter`'s
 /// notes not yet sent, the sends after entry 0, the design book, the
-/// levels and the acts that end the round on each batch that waits, of the
-/// example `name`.
+/// levels, the acts that end the round on each batch that waits and the
+/// acts that each intent's state allows, of the example `name`.
 fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
     let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
@@ -282,8 +352,9 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         serde_json::from_str(&boom_judge::host::book("", db).unwrap()).expect("the book is JSON");
     let levels = serde_json::from_str(&boom_judge::host::levels(db).unwrap())
         .expect("the levels are a JSON array");
-    let acts = acts_of(db, name, accepter, &waiting);
     let intents = boom::intent::intents(db, &[]).unwrap();
+    let mut acts = acts_of(db, name, accepter, &waiting);
+    acts.extend(acts_of_intents(db, name, accepter, &intents));
     let after = boom::intent::acts_after(db, 0).unwrap();
     Made {
         tables,
@@ -605,10 +676,11 @@ fn the_book_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
-/// The acts that the native judge writes for each batch that waits after
-/// each example's events, each asked as its `asked` gives it, are the
-/// example's `acts`, each with its `signed`, its `signed_data` and the
-/// judge's `authors` of its `signed`, in its order.
+/// The acts that the native judge writes for each batch that waits, then
+/// for each intent, after each example's events, each asked as its `asked`
+/// gives it, are the example's `acts`, each with its `signed` and its
+/// `signed_data`, and, for an act on a batch, the judge's `authors` of its
+/// `signed`, in its order.
 #[test]
 fn the_acts_of_an_example_replayed() {
     let examples = examples();
@@ -3364,6 +3436,18 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     let mut missing = Vec::new();
+    for act in ["accept", "reject", "split", "done", "reopen", "cancel"] {
+        let held = examples.iter().any(|(_, example)| {
+            example["acts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|given| given["asked"]["intent"].is_string() && given["asked"]["act"] == act)
+        });
+        if !held {
+            missing.push(format!("the act {act} on an intent"));
+        }
+    }
     for &event in boom::events::NAMES {
         if !events.contains(event) {
             missing.push(format!("the event {event}"));
@@ -3476,7 +3560,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 
 /// Together, the examples hold each of the twenty-one events, an entry of
 /// each rule set from 0 to 10, an intent in each of its six states, with
-/// a reopen that counts, a superseded version of an intent, a claim's
+/// a reopen that counts, each of the six acts on an intent as the judge
+/// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
 /// for nothing, a person's act signed by a passkey, a
 /// person's act that counts signed by a key that an owner added, a

@@ -148,7 +148,8 @@ function pagedVersions(made) {
  * that gets a page by its tables `claims`, `versions` and `notes`, the
  * notes of `accepter` not yet sent, the sends after entry 0, the design
  * book, the levels, and the act of each `asked` of `acts`, with its
- * `signed`, its `signed_data` and the module's `authors` of its `signed`.
+ * `signed`, its `signed_data` and, for an act on a batch, the module's
+ * `authors` of its `signed`.
  */
 function replay(events, accepter, pages, acts) {
   const db = loaded(events);
@@ -170,6 +171,8 @@ function replay(events, accepter, pages, acts) {
     levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
       const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      // The judge gives the authors of an act on claims alone.
+      if ("intent" in asked) return { asked, ...given };
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
     }),
   };
@@ -687,6 +690,45 @@ describe("the WebAssembly judge", () => {
         "not JSON": "Error: the act is not JSON: expected value at line 1 column 1",
         "not an object": "Error: the act is not a JSON object: []",
         "the accept of a refused batch": "Error: Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
+      }
+    `);
+  });
+
+  test("refuses an act on an intent that it does not read, or that the judge refuses, saying why", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const { asked } = example.acts.find((act) => act.asked.intent && act.asked.act === "accept");
+    const { intent: _, ...unnamed } = asked;
+    const cases = {
+      "no intent": unnamed,
+      "another act": { ...asked, act: "drop" },
+      "intents to make with an accept": {
+        ...asked,
+        into: [{ name: "one-part", subject: "One part." }],
+      },
+      "a split that makes no intent": { ...asked, act: "split" },
+      "a reason, which no act on an intent takes": { ...asked, reason: "Not now." },
+      "a state that does not allow the act": { ...asked, act: "done" },
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, given]) => {
+        try {
+          judge.act(JSON.stringify(given), reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    expect(answers).toMatchInlineSnapshot(`
+      {
+        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`",
+        "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
+        "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
+        "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
+        "no intent": "Error: the act has no claim",
       }
     `);
   });
