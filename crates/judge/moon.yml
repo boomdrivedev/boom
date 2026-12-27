@@ -6,23 +6,23 @@ layer: 'library'
 tasks:
   format:
     script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/judge/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Clippy is the crate's type check too, for the machine and for
   # WebAssembly (one-task-per-check).
   lint:
-    script: 'cargo clippy -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo clippy --locked -p boom-judge --all-targets --all-features -- -D warnings && cargo clippy --locked -p boom-judge --target wasm32-unknown-unknown -- -D warnings && biome lint crates/judge/tests/wasm && sh crates/judge/check-dependencies.sh && cargo deny --offline --locked --manifest-path crates/judge/Cargo.toml --config deny.toml check licenses'
+    inputs: ['/crates/judge/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:
-    script: 'cargo test -p boom-judge && sh crates/judge/test-wasm.sh'
-    inputs: ['/crates/judge/**/*', '/schema/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    script: 'cargo test --locked -p boom-judge && sh crates/judge/test-wasm.sh'
+    inputs: ['/crates/judge/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
   # `moon run judge:test-files -- judge::`.
   test-files:
-    command: 'cargo test -p boom-judge'
+    command: 'cargo test --locked -p boom-judge'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}

@@ -127,6 +127,14 @@ pub fn materialize(event: &str, db: &dyn Db) -> Result<String, Failure> {
     Ok(statements(&ledger::materialize(&event, db)?))
 }
 
+/// What the judge does with an event `name`: `read`, `skip` or `stop`.
+/// [`materialize`] gives no statement from the event that stops the tables
+/// on, as it does for no other event, so a host that meets `stop` marks its
+/// tables stale.
+pub fn reading(name: &str) -> &'static str {
+    crate::entry::class_of(name).word()
+}
+
 /// Each row of the table `table` read through `db`, in the order of
 /// [`ledger::rows_of`], as a JSON array of objects of their columns.
 pub fn rows(table: &str, db: &dyn Db) -> Result<String, Failure> {

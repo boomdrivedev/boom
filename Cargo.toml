@@ -35,22 +35,22 @@ p256 = { version = "=0.13.2", default-features = false, features = ["ecdsa"] }
 # weir-attach takes, so the build holds one copy.
 jsonschema = { version = "=0.60.2", default-features = false }
 # weir's one check of an event against the file of its version, which the
-# Rust that weir writes from `schema/` calls, at the revision that boom
+# Rust that weir writes from the pinned set calls, at the revision that boom
 # takes weir at. It takes jsonschema with no default feature and
 # serde_json, and neither SQLite, a runtime nor a network client
 # (booms-judge-crate-takes-no-sqlite-runtime-or-network).
-weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780" }
+weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "b3a12ed09e39a29def2a326c390894f74bc5ea65" }
 # weir's one signer and check of a person's act, in the namespace that its
 # caller gives, which boom gives as `boom`
 # (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace), at
 # the revision that boom takes weir at. It takes ssh-key alone, at the
 # release and the features above.
-weir-sign = { git = "https://github.com/boomdrivedev/weir", rev = "d9d6029e01f858e326396da167ea8517b31f0780" }
+weir-sign = { git = "https://github.com/boomdrivedev/weir", rev = "b3a12ed09e39a29def2a326c390894f74bc5ea65" }
 # LiveStore's schema, at the source and revision that weir's workspace
 # names at the revision that boom takes weir at, so a build holds one copy
 # of each crate
 # (each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision).
-livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
 # A leaf's data in the JSON form of RFC 8785, which Rust and TypeScript
 # both write alike (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
 serde_json_canonicalizer = "=0.4.1"

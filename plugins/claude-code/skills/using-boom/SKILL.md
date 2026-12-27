@@ -72,6 +72,12 @@ proposed version, run `boom show <name>`.
 person to read. `boom page` with no name serves the design book. These
 pages are for the person. You read a narrative with `boom show`.
 
+Where Boom says that its tables are stale, the store's log holds an entry
+that this version of Boom does not read. The claims that you get are those
+of the entries before it. Tell the person the entry and its event that
+Boom named, and that a newer Boom reads it. Stop your writes to Boom until
+then: Boom refuses each one. Do not run a refused write again.
+
 Read before you design. Before you write a design, a change or a
 claim, run `boom search` for its subject in the repository and in
 `--all`. A rule that you do not read still binds the work.

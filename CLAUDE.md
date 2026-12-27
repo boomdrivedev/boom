@@ -11,8 +11,17 @@ through `weir-resident`. The drive is `--drive <id>`, else
 `BOOM_DRIVE`, else `local`. Each entry is an event that holds its
 signed part as written, its signature and the blobs it names first, and
 a hash tree of Certificate Transparency over the events proves the log.
-The store's schema, one folder for each version, `schema/v1/`,
-`schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`, describes
+The store's schema is `stores/boom/` of the set that
+`boomdrivedev/schemas` publishes, one folder for each version, at the
+commit that `devenv.yaml` pins as the input `schemas`; this repository
+keeps no schema file of a store
+(`a-tool-builds-each-schema-only-from-its-pinned-set`). The devenv shell
+gives the set's folder as `BOOM_PUBLISHED_SCHEMAS`, which boom's tests
+read, and no build of boom does: `weir schema gen
+"$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`
+writes the Rust of the events from it, which a test holds to what weir
+writes. To move the pin, change the commit in `devenv.yaml`, run `devenv
+update schemas` and write the Rust again. The schema describes
 the signed part of each event's entry in a definition named for its
 event, `proposed_entry` for `v1.Proposed`.
 Version 2 holds a key's add and its removal, `v2.KeyAdded` and
@@ -26,14 +35,29 @@ Version 5 holds `v5.Proposed`, the version of a claim that names the
 intents it came from, version 6 the five events of an intent, and
 version 7 `v7.IntentAnswered`, a person's accept, reject or split of an
 intent's version, which boom writes in place of version 6's answer,
-and `v7.RepositorySet`, which boom does not read yet; `schema/v5/`,
-`schema/v6/` and `schema/v7/` are the folders that
-`boomdrivedev/schemas` publishes, byte for byte, which a test holds to
-their SHA-256. Boom opens each store speaking versions 1, 5, 6 and 7,
-`ledger::SPOKEN`, published versions of its store, and a
-`v6.IntentAnswered` or a `v7.RepositorySet` counts for nothing
-(`a-person-accepts-rejects-or-splits-an-intents-version`); version 2
-stays unspoken, so weir refuses a key's add or removal. `examples/` holds the example ledgers, each a
+and `v7.RepositorySet`, which boom does not read yet. Boom opens each
+store offering each event of the pinned set, by the list that weir
+generates, so `boom key add` and `boom key remove` commit. boom host and a command
+that holds the store alone commit only an event that the judge reads and
+whose permission is `boomdrive.host.report`. The judge gives each event's
+name a reading: `read`, `skip`, where the set marks an event that it does
+not read skippable, or `stop`, for any other. Three events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
+may write one of the three before each host of its drive runs a boom that
+reads it. From an event that stops on, the
+tables are stale: they stay as the entries before it made them, while the
+log and the sync go on.
+Each read answers from them, says so on standard error with the entry and
+its event, and gives `stopped` in its JSON, beside `head` where it gives
+that; each hook and
+each page says it too, a page's 404 for a claim that the tables lack
+among them, and each result of `boom mcp` that a stopped store answers
+gives the words as a second text item. Each write is refused, exit 3, before a key is
+asked. `boom wait` exits 3 where the round has not ended before the stop,
+and `boom verify` checks the entries before it and exits 3. A newer boom,
+which reads the event, fills the tables from the whole log and goes on
+(`no-event-stops-a-stores-tables`,
+`a-person-accepts-rejects-or-splits-an-intents-version`). `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
@@ -472,9 +496,18 @@ using `sluice exec`"). No slow tier is in any gate (the user,
 
 | tag | what | who requires it |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the crate's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
+| `check-static` | each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the crate's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt and `root:schemas`, which fails a schema file of a store in the tree and a JSON file that does not parse | main and `bolt/*` |
+| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), `root:schemas`, toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
+
+main alone requires `root:pins` too, which has no layer's tag. It runs
+`headwater check`, which asks GitHub whether the branch `stable` of
+`boomdrivedev/schemas`, as `.config/headwater.toml` names it, ever held
+the commit that `devenv.lock` pins. The gate of every branch reaches the
+network for it (`[executor] network` in `.config/sluice.toml`), since
+sluice sets the network for the whole gate. A bolt may pin a set that
+`stable` never held, and it waits to land on main until `stable` holds
+that set (`each-pin-on-main-is-on-its-dependency-channel`).
 
 Run checks through sluice, so the agents on this host take turns under
 its bound. Run the gate's layers before a submit with `sluice exec main`,

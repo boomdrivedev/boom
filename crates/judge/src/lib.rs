@@ -29,9 +29,9 @@ pub mod claim;
 pub mod context;
 pub mod db;
 pub mod entry;
-// The events as `weir schema gen` writes them from `schema/`, which boom's
-// tests hold to what weir writes byte for byte: rustfmt leaves them as
-// written, as treefmt does.
+// The events as `weir schema gen` writes them from the pinned set, which
+// boom's tests hold to what weir writes byte for byte: rustfmt leaves
+// them as written, as treefmt does.
 #[rustfmt::skip]
 pub mod events;
 pub mod host;
@@ -39,6 +39,8 @@ pub mod html;
 pub mod intent;
 pub mod judge;
 pub mod ledger;
+#[cfg(test)]
+mod memory;
 pub mod narrative;
 pub mod notes;
 pub mod page;

@@ -174,6 +174,11 @@ let
     assert pkgs.cargo-deny.version == "0.20.2";
     pkgs.cargo-deny;
 
+  # headwater asks GitHub through it.
+  gh =
+    assert pkgs.gh.version == "2.100.0";
+    pkgs.gh;
+
   # Reached by BOOM_FLAKE_NIX and not on PATH, where the host's own nix stays.
   flakeNix =
     assert pkgs.nix.version == "2.34.8";
@@ -238,6 +243,8 @@ in
     jq
     statix
     cargoDeny
+    inputs.headwater.packages.${pkgs.stdenv.hostPlatform.system}.headwater
+    gh
     # The release that crates/judge/Cargo.toml pins: the CLI reads only a module
     # that the same release of the crate built.
     pkgs.wasm-bindgen-cli_0_2_127
@@ -254,6 +261,9 @@ in
     }
   );
   env.BOOM_GIT_CRATES_CHECK = "${inputs.sluice}/nix/tests/git-crates.nix";
+
+  # What boom's tests hold the store's generated Rust to.
+  env.BOOM_PUBLISHED_SCHEMAS = "${inputs.schemas}";
 
   # By its path and not in `packages`, so the shell's ssh stays the host's.
   env.BOOM_SSH_KEYGEN = "${pkgs.openssh}/bin/ssh-keygen";

@@ -10,8 +10,10 @@
 //! schema counts for nothing, where LiveStore would refuse to materialize
 //! it, and the store would stop.
 
-use std::sync::LazyLock;
+use std::collections::BTreeSet;
+use std::sync::{LazyLock, Mutex, PoisonError};
 
+use boom_judge::entry::{class_of, Class};
 pub use boom_judge::ledger::{materialize, rows_of, state_hash, table_names, Logged, TABLES};
 use livestore_schema::{
     EventDef, MaterializeContext, MaterializeError, Schema, SchemaBuilder, SqlStatement,
@@ -41,10 +43,33 @@ fn materialize_in(
     args: Value,
     context: &MaterializeContext<'_>,
 ) -> Result<Vec<SqlStatement>, MaterializeError> {
-    materialize(&logged(context, args), &Query(context)).map_err(|failure| {
+    let event = logged(context, args);
+    if let Some(words) = passed_over(class_of(&event.name), &event) {
+        eprintln!("{words}");
+    }
+    materialize(&event, &Query(context)).map_err(|failure| {
         MaterializeError::Other(match failure {
             Failure::Refused(why) | Failure::NotRun(why) => why,
         })
+    })
+}
+
+/// What this process says of `event`, whose class is `class`: that it
+/// passed over it, where the class is skip and it has not said so of this
+/// event before, as where the store materializes an event again.
+pub fn passed_over(class: Class, event: &Logged) -> Option<String> {
+    static SAID: Mutex<BTreeSet<(u64, String, String)>> = Mutex::new(BTreeSet::new());
+    let first = class == Class::Skip
+        && SAID.lock().unwrap_or_else(PoisonError::into_inner).insert((
+            event.number,
+            event.name.clone(),
+            event.client.clone(),
+        ));
+    first.then(|| {
+        format!(
+            "boom: it passed over entry {}, {}, which it does not read and its schema marks skippable",
+            event.number, event.name
+        )
     })
 }
 
@@ -100,17 +125,14 @@ raw_event!(Appended, v1::Appended);
 raw_event!(V5Proposed, v5::Proposed);
 raw_event!(IntentProposed, v6::IntentProposed);
 raw_event!(IntentAnswered, v7::IntentAnswered);
-raw_event!(V6IntentAnswered, v6::IntentAnswered);
-raw_event!(V7RepositorySet, v7::RepositorySet);
 raw_event!(IntentMarkedDone, v6::IntentMarkedDone);
 raw_event!(IntentReopened, v6::IntentReopened);
 raw_event!(IntentCanceled, v6::IntentCanceled);
 
-/// The event `name` with the arguments `args` as they are, for another
-/// program's commit of an event that boom would not write, as a test
-/// commits one, found by the name that weir's Rust gives its event
+/// The event `name`, one that the judge reads, with the arguments `args`
+/// as they are, found by the name that weir's Rust gives its event
 /// (a-reader-names-each-event-by-its-stores-generated-definition); none
-/// for a name that is not one of boom's events.
+/// for another name.
 pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
     Some(match name {
         <Registered as livestore_schema::Event>::NAME => Registered(args).into(),
@@ -131,8 +153,6 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         <V5Proposed as livestore_schema::Event>::NAME => V5Proposed(args).into(),
         <IntentProposed as livestore_schema::Event>::NAME => IntentProposed(args).into(),
         <IntentAnswered as livestore_schema::Event>::NAME => IntentAnswered(args).into(),
-        <V6IntentAnswered as livestore_schema::Event>::NAME => V6IntentAnswered(args).into(),
-        <V7RepositorySet as livestore_schema::Event>::NAME => V7RepositorySet(args).into(),
         <IntentMarkedDone as livestore_schema::Event>::NAME => IntentMarkedDone(args).into(),
         <IntentReopened as livestore_schema::Event>::NAME => IntentReopened(args).into(),
         <IntentCanceled as livestore_schema::Event>::NAME => IntentCanceled(args).into(),
@@ -142,33 +162,26 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 
 /// boom's store as the cloud speaks it, which each opening of the store
 /// gives beside [`schema`], so that weir checks each event of a commit as
-/// the cloud would check its push. Its versions are those of boom's store
-/// that `boomdrivedev/schemas` publishes marked stable, which production
-/// speaks, and whose folder boom holds as published: 1, 5, 6 and 7, and
-/// not the generated `VERSIONS`. Version 2, the events of a key's add and
-/// its removal, and of a member's accept and reject, which the cloud
-/// writes under the member's own permission, is in the schema and its
-/// Rust, and unoffered, so weir refuses each of its events: no commit of
-/// boom's records a key's add or removal, or a member's act as version 2.
-/// boom materializes each event of version 2 that syncs to it all the
-/// same, since weir checks a commit and never a pull
-/// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
-/// Its check is the one that weir writes from `schema/`. No event of boom's names its maker, as the
-/// cloud's definition of boom's store names none: a person's authority is
-/// the signature in `signed`.
+/// the cloud would check its push. Its events are each event of the pinned
+/// set, by the list that weir generates, since a set of the stable branch
+/// holds only what production speaks
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks), and its check
+/// is the one that weir writes with it. No event of boom's names its maker,
+/// as the cloud's definition of boom's store names none: a person's
+/// authority is the signature in `signed`.
 pub const SPOKEN: Spoken = Spoken {
-    versions: &[1, 5, 6, 7],
+    names: crate::events::NAMES,
     check: crate::events::check,
     makers: &[],
 };
 
 /// The store's LiveStore schema: its tables, and the materializer of each
-/// event. Version 6's answer to an intent's version, in the words that
-/// version 7 replaces, and version 7's repository settings are
-/// materialized too, so the log holds each entry that syncs to the store,
-/// and the judge counts each for nothing, as none that boom reads
-/// ([`boom_judge::entry::UNREAD`]). It is given unbuilt, as weir-resident's
-/// opening takes it, which adds its table of the build and builds it
+/// event that the judge reads or skips. Any other event has none, so
+/// LiveStore keeps it in the log and changes no table, and the judge gives
+/// nothing for the events after it: the tables stop before it, and the
+/// store's sync goes on (no-event-stops-a-stores-tables). It is given
+/// unbuilt, as weir-resident's opening takes it, which adds its table of
+/// the build and builds it
 /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
 pub fn schema() -> SchemaBuilder {
     let mut builder = Schema::builder();
@@ -194,8 +207,6 @@ pub fn schema() -> SchemaBuilder {
         .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
-        .materialize::<V6IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
-        .materialize::<V7RepositorySet, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentReopened, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentCanceled, _>(|raw, context| materialize_in(raw.0, context))

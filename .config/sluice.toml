@@ -4,7 +4,11 @@ toolchain = ["devenv", "print-dev-env"]
 
 [executor]
 kind = "sandbox"
-network = "localhost"
+# For root:pins alone, which asks GitHub whether a branch held each pinned
+# commit. sluice sets the network for the whole gate and never for one check,
+# so this opens it to every check: no other check may ask anything outside,
+# and a package or a file from outside comes from the shell's pins.
+network = true
 
 [systems]
 macos-arm64 = { os = "macos", arch = "aarch64" }
@@ -33,6 +37,8 @@ setup = "proto"
 "#check-fast" = ["hosts"]
 "#check-openspec" = ["hosts"]
 "nix:*" = ["hosts"]
+# gh has a login on a host and none in the pool.
+"root:pins" = ["hosts"]
 "site:archive" = ["forge"]
 
 # site:archive too, so a bolt's version carries the files a version of main
@@ -51,8 +57,16 @@ remote = "origin"
 [branches."bolt/*".systems_for]
 "site:archive" = ["linux-x64"]
 
+# root:pins on main alone, so a bolt may pin a set that schemas' stable branch
+# does not hold yet.
 [branches.main]
-require = ["#check-static", "#check-fast", "#check-openspec", "site:archive"]
+require = [
+  "#check-static",
+  "#check-fast",
+  "#check-openspec",
+  "site:archive",
+  "root:pins",
+]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
 parallel = 2

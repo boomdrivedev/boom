@@ -1,12 +1,13 @@
-// Written by `weir schema gen` from versions 1, 2, 5, 6 and 7 of the store's schema. Do not edit it by hand.
+// Written by `weir schema gen` from versions 1, 2, 3, 5, 6 and 7 of the store's schema. Do not edit it by hand.
 #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
 pub mod v2;
+pub mod v3;
 pub mod v5;
 pub mod v6;
 pub mod v7;
 /// The number of each version of the schema, in order.
-pub const VERSIONS: &[u32] = &[1, 2, 5, 6, 7];
+pub const VERSIONS: &[u32] = &[1, 2, 3, 5, 6, 7];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
 pub const NAMES: &[&str] = &[
@@ -25,6 +26,7 @@ pub const NAMES: &[&str] = &[
     "v2.KeyAdded",
     "v2.KeyRemoved",
     "v2.Rejected",
+    "v3.Recorded",
     "v5.Proposed",
     "v6.IntentAnswered",
     "v6.IntentCanceled",
@@ -38,6 +40,7 @@ pub const NAMES: &[&str] = &[
 const SCHEMA: &[::weir_instance::Version<'static>] = &[
     v1::SCHEMA,
     v2::SCHEMA,
+    v3::SCHEMA,
     v5::SCHEMA,
     v6::SCHEMA,
     v7::SCHEMA,
@@ -51,6 +54,11 @@ pub fn check(
 ) -> ::std::result::Result<(), ::weir_instance::Refused> {
     ::weir_instance::check(SCHEMA, name, args)
 }
+/// The name `v<N>.<Name>` of each event marked skippable, by
+/// version and then by name: a reader that does not know one of
+/// these events may pass over it. Every other event is critical,
+/// and a reader that does not know it stops at it.
+pub const SKIPPABLE: &[&str] = &[];
 /// Each event of each version: `<Name>` in the lowest version that
 /// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
 #[derive(Clone, Debug)]
@@ -70,6 +78,7 @@ pub enum Event {
     KeyAdded(v2::KeyAdded),
     KeyRemoved(v2::KeyRemoved),
     V2Rejected(v2::Rejected),
+    V3Recorded(v3::Recorded),
     V5Proposed(v5::Proposed),
     IntentAnswered(v6::IntentAnswered),
     IntentCanceled(v6::IntentCanceled),
@@ -154,6 +163,11 @@ impl ::std::convert::From<v2::Rejected> for Event {
         Event::V2Rejected(event)
     }
 }
+impl ::std::convert::From<v3::Recorded> for Event {
+    fn from(event: v3::Recorded) -> Self {
+        Event::V3Recorded(event)
+    }
+}
 impl ::std::convert::From<v5::Proposed> for Event {
     fn from(event: v5::Proposed) -> Self {
         Event::V5Proposed(event)
@@ -216,6 +230,7 @@ impl Event {
             Event::KeyAdded(_) => "v2.KeyAdded",
             Event::KeyRemoved(_) => "v2.KeyRemoved",
             Event::V2Rejected(_) => "v2.Rejected",
+            Event::V3Recorded(_) => "v3.Recorded",
             Event::V5Proposed(_) => "v5.Proposed",
             Event::IntentAnswered(_) => "v6.IntentAnswered",
             Event::IntentCanceled(_) => "v6.IntentCanceled",
@@ -244,6 +259,7 @@ impl Event {
             Event::KeyAdded(_) => 2,
             Event::KeyRemoved(_) => 2,
             Event::V2Rejected(_) => 2,
+            Event::V3Recorded(_) => 3,
             Event::V5Proposed(_) => 5,
             Event::IntentAnswered(_) => 6,
             Event::IntentCanceled(_) => 6,
@@ -273,6 +289,7 @@ impl Event {
             Event::KeyAdded(event) => ::serde_json::to_value(event),
             Event::KeyRemoved(event) => ::serde_json::to_value(event),
             Event::V2Rejected(event) => ::serde_json::to_value(event),
+            Event::V3Recorded(event) => ::serde_json::to_value(event),
             Event::V5Proposed(event) => ::serde_json::to_value(event),
             Event::IntentAnswered(event) => ::serde_json::to_value(event),
             Event::IntentCanceled(event) => ::serde_json::to_value(event),
@@ -288,14 +305,18 @@ impl Event {
     pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
         self::check(self.name(), &self.args())
     }
-    /// Reads the event of `name` from its arguments, only once they
-    /// pass its check: a name of no event is refused, and so are
-    /// arguments the check refuses, as it refuses them.
+    /// Reads the event of `name`, which a store gave, from its
+    /// arguments: leaves out each property that the event's version
+    /// lacks, at any depth, and holds the rest to the version. A
+    /// name of no event is refused, and so are arguments whose rest
+    /// the check refuses, as it refuses it. A writer holds its JSON
+    /// to `check` first, which refuses a property that this read
+    /// would leave out.
     pub fn read(
         name: &str,
         args: ::serde_json::Value,
     ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
-        self::check(name, &args)?;
+        let args = ::weir_instance::read(SCHEMA, name, args)?;
         let unread = || ::weir_instance::Refused::Unread {
             name: name.to_string(),
         };
@@ -355,6 +376,11 @@ impl Event {
             "v2.Rejected" => {
                 ::serde_json::from_value(args)
                     .map(Event::V2Rejected)
+                    .map_err(|_| unread())
+            }
+            "v3.Recorded" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V3Recorded)
                     .map_err(|_| unread())
             }
             "v5.Proposed" => {
@@ -455,6 +481,9 @@ impl Event {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::V2Rejected(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::V3Recorded(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::V5Proposed(event) => {

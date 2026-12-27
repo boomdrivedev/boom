@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::db::{Db, Writes};
+use crate::entry::{class_of, Class};
 use crate::Failure;
 
 fn text(name: &str) -> Column {
@@ -294,11 +295,25 @@ impl Logged {
 
 /// The statements that materialize `event`, read against `db`, the
 /// tables before it: its leaf and the tree's head at it, then its entry
-/// judged and, where it counts, the rows it changes.
+/// judged and, where it counts, the rows it changes. An event that the
+/// judge skips gives its leaf alone. One that stops the tables gives
+/// nothing, and neither does any event after it: the tree then lacks the
+/// row of the event before, so every table stays as it was before the
+/// stop, with no flag kept (no-event-stops-a-stores-tables).
 pub fn materialize(event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
+    materialize_as(class_of(&event.name), event, db)
+}
+
+/// The statements that materialize `event`, whose class is `class`.
+fn materialize_as(class: Class, event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
+    if class == Class::Stop || crate::tables::head_entry(db)?.0 + 1 != event.number {
+        return Ok(Vec::new());
+    }
     let mut writes = Writes::default();
     grow_tree(event, db, &mut writes)?;
-    crate::tables::materialize_entry(event, db, &mut writes)?;
+    if class == Class::Read {
+        crate::tables::materialize_entry(event, db, &mut writes)?;
+    }
     Ok(writes.0)
 }
 
@@ -361,4 +376,121 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
         .into_iter()
         .map(|row| Value::Array(row.0))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::memory::Memory;
+
+    /// An event `name` at `number`. Its arguments hold to no schema, so
+    /// the judge records an entry of one that it reads as not counted.
+    fn event(number: u64, name: &str) -> Logged {
+        Logged {
+            number,
+            parent: number - 1,
+            name: name.to_owned(),
+            client: "client".to_owned(),
+            session: "session".to_owned(),
+            args: serde_json::json!({ "signed": format!("entry {number}") }),
+        }
+    }
+
+    /// Runs `event`, of the class `class`, on `db`; whether it gave a
+    /// statement.
+    fn run(db: &Memory, class: Class, event: &Logged) -> bool {
+        let statements = materialize_as(class, event, db).unwrap();
+        db.run(&statements);
+        !statements.is_empty()
+    }
+
+    fn all(db: &Memory) -> Vec<(&'static str, Vec<Value>)> {
+        table_names()
+            .into_iter()
+            .map(|table| (table, rows_of(db, table).unwrap()))
+            .collect()
+    }
+
+    fn numbers(db: &Memory, table: &str, column: &str) -> Vec<u64> {
+        db.rows(
+            &format!("SELECT {column} FROM {table} ORDER BY {column}"),
+            &[],
+        )
+        .unwrap()
+        .into_iter()
+        .map(|row| row.get(0).unwrap())
+        .collect()
+    }
+
+    #[test]
+    fn an_event_that_stops_the_tables_and_each_after_it_give_nothing() {
+        for stops in ["v6.IntentAnswered", "v99.Example"] {
+            let db = Memory::new();
+            db.run(&materialize(&event(1, "v1.Proposed"), &db).unwrap());
+            let before = all(&db);
+            assert_eq!(numbers(&db, "tree", "number"), [1]);
+            for later in [event(2, stops), event(3, "v1.Proposed"), event(4, stops)] {
+                assert_eq!(materialize(&later, &db).unwrap(), [], "{}", later.number);
+            }
+            assert_eq!(all(&db), before);
+        }
+    }
+
+    #[test]
+    fn a_skipped_event_between_two_entries_leaves_its_leaf_alone() {
+        let db = Memory::new();
+        assert!(run(&db, Class::Read, &event(1, "v1.Proposed")));
+        let before = all(&db);
+        assert!(run(&db, Class::Skip, &event(2, "v9.Seen")));
+        for ((table, now), (_, then)) in all(&db).into_iter().zip(before) {
+            assert_eq!(now == then, !table.starts_with("tree"), "{table}");
+        }
+        assert!(run(&db, Class::Read, &event(3, "v1.Proposed")));
+        assert_eq!(numbers(&db, "tree", "number"), [1, 2, 3]);
+        assert_eq!(numbers(&db, "judgments", "seq"), [1, 3]);
+    }
+
+    /// One log under two builds: the tables of one that does not read
+    /// entry 2 stop before it, and one that reads it fills them from the
+    /// whole log, from the stop on as from the first event.
+    #[test]
+    fn a_build_that_reads_the_event_fills_the_tables_of_one_that_stopped() {
+        let log = [
+            event(1, "v1.Proposed"),
+            event(2, "v6.IntentAnswered"),
+            event(3, "v1.Proposed"),
+        ];
+        let filled = |db: &Memory, answered: Class| {
+            for event in &log {
+                let class = match event.number {
+                    2 => answered,
+                    _ => class_of(&event.name),
+                };
+                run(db, class, event);
+            }
+        };
+        let stopped = Memory::new();
+        filled(&stopped, Class::Stop);
+        assert_eq!(numbers(&stopped, "tree", "number"), [1]);
+        assert_eq!(numbers(&stopped, "judgments", "seq"), [1]);
+
+        let whole = Memory::new();
+        filled(&whole, Class::Read);
+        assert_eq!(numbers(&whole, "tree", "number"), [1, 2, 3]);
+        assert_eq!(numbers(&whole, "judgments", "seq"), [1, 2, 3]);
+
+        filled(&stopped, Class::Read);
+        assert_eq!(all(&stopped), all(&whole));
+    }
+
+    #[test]
+    fn an_event_that_is_not_the_next_gives_nothing() {
+        let db = Memory::new();
+        assert!(!run(&db, Class::Read, &event(2, "v1.Proposed")));
+        assert!(!run(&db, Class::Skip, &event(2, "v9.Seen")));
+        assert!(run(&db, Class::Read, &event(1, "v1.Proposed")));
+        assert!(!run(&db, Class::Read, &event(1, "v1.Proposed")));
+        assert!(!run(&db, Class::Read, &event(3, "v1.Proposed")));
+        assert_eq!(numbers(&db, "tree", "number"), [1]);
+    }
 }

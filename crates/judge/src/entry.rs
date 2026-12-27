@@ -1745,41 +1745,94 @@ pub const EVENT_NAMES: [&str; 21] = {
     names
 };
 
-/// The events of the published versions that boom holds whole and does
-/// not read, each with why: the store materializes each, and the judge
-/// counts each for nothing. boom reads only the newest form of a person's
-/// answer to an intent's version, and keeps no reader of version 6's
-/// (a-person-accepts-rejects-or-splits-an-intents-version).
-pub const UNREAD: [(&str, &str); 2] = [
-    (
-        v6::IntentAnswered::NAME,
-        "an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it",
-    ),
-    (
-        v7::RepositorySet::NAME,
-        "boom writes and reads a repository's settings as a v1.RepositorySet",
-    ),
-];
+/// What the judge does with an event of the log, by the event's name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Class {
+    /// The judge reads it: its leaf, its judgment and its rows.
+    Read,
+    /// The judge does not read it, and its schema marks it skippable: its
+    /// leaf alone.
+    Skip,
+    /// The judge does not read it, and nothing marks it skippable: the
+    /// tables stop before it, and nothing is written.
+    Stop,
+}
 
-/// Each event of the Rust that weir writes from boom's store schema that
-/// carries nothing for the judge, by its generated name: the events of
-/// [`UNREAD`]. Each event of boom's store schema is in this list or in
-/// [`EVENT_NAMES`], and a test holds the two, together, to the schema's
-/// names, each once, so an event that a new version adds is never passed
-/// over unread
-/// (a-reader-names-each-event-by-its-stores-generated-definition,
-/// a-gate-check-fails-what-it-cannot-read). The judge has no reading of
-/// an event of this list, so an entry of one counts for nothing, saying
-/// why [`UNREAD`] gives.
-pub const CARRIES_NOTHING: [&str; 2] = {
-    let mut names = [""; 2];
-    let mut at = 0;
-    while at < UNREAD.len() {
-        names[at] = UNREAD[at].0;
-        at += 1;
+impl Class {
+    /// Its word: `read`, `skip` or `stop`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Class::Read => "read",
+            Class::Skip => "skip",
+            Class::Stop => "stop",
+        }
     }
-    names
-};
+}
+
+/// The class of the event `name`, by the events that the judge reads and
+/// those that the pinned set marks skippable. An event that the pinned set
+/// lacks stops the tables, since boom cannot see a mark of it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn class_of(name: &str) -> Class {
+    class_among(name, &EVENT_NAMES, crate::events::SKIPPABLE)
+}
+
+/// The class of the event `name` where the judge reads the events `read`
+/// and the set marks the events `skippable`.
+pub fn class_among(name: &str, read: &[&str], skippable: &[&str]) -> Class {
+    if read.contains(&name) {
+        Class::Read
+    } else if skippable.contains(&name) {
+        Class::Skip
+    } else {
+        Class::Stop
+    }
+}
+
+/// The permission of an event that a host reports, which is each event
+/// that boom commits.
+pub const HOST_REPORT: &str = "boomdrive.host.report";
+
+/// The permission that the event `name` asks, from `x-permission` of its
+/// file in the pinned set: none where the set holds no such event.
+pub fn permission_of(name: &str) -> Option<&'static str> {
+    static PERMISSIONS: std::sync::LazyLock<BTreeMap<String, String>> =
+        std::sync::LazyLock::new(|| {
+            SCHEMAS
+                .iter()
+                .flat_map(|version| {
+                    version.files.iter().filter_map(|(name, text)| {
+                        let permission = parse(text)["x-permission"].as_str()?.to_owned();
+                        Some((format!("v{}.{name}", version.number), permission))
+                    })
+                })
+                .collect()
+        });
+    PERMISSIONS.get(name).map(String::as_str)
+}
+
+/// Holds the event `name` to what boom commits: refused, naming it, where
+/// the pinned set lacks it, where the judge does not read it, which would
+/// stop boom's own tables, and where its permission is not
+/// [`HOST_REPORT`], which the store's object in the cloud refuses from a
+/// host, holding each later event of the drive on the machine
+/// (a-members-accept-and-reject-are-events-of-version-2-and-boom-writes-version-1).
+pub fn may_commit(name: &str) -> Result<(), String> {
+    let Some(permission) = permission_of(name) else {
+        return Err(format!("its event {name} is none of boom's schema"));
+    };
+    if class_of(name) != Class::Read {
+        return Err(format!(
+            "boom does not commit the event {name}, which it does not read"
+        ));
+    }
+    if permission != HOST_REPORT {
+        return Err(format!(
+            "boom does not commit the event {name}, whose permission is {permission}: boom commits an event of {HOST_REPORT} alone"
+        ));
+    }
+    Ok(())
+}
 
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
@@ -1802,14 +1855,15 @@ impl Blob {
 }
 
 /// Each version of boom's store schema as the Rust that weir writes from
-/// `schema/` holds it: its number, the text of its `shared.schema.json`
+/// the pinned set holds it: its number, the text of its `shared.schema.json`
 /// and the text of each event's file, by the event's `<Name>`. The judge
 /// keeps no list of the schema's files or versions of its own, and a test
 /// holds these to the generated `VERSIONS`
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-const SCHEMAS: [weir_instance::Version<'static>; 5] = [
+const SCHEMAS: [weir_instance::Version<'static>; 6] = [
     crate::events::v1::SCHEMA,
     crate::events::v2::SCHEMA,
+    crate::events::v3::SCHEMA,
     crate::events::v5::SCHEMA,
     crate::events::v6::SCHEMA,
     crate::events::v7::SCHEMA,
@@ -1883,9 +1937,6 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 /// which keyword, where the event is none of the schema's or does not
 /// hold to it.
 pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
-    if let Some((_, why)) = UNREAD.iter().find(|(unread, _)| *unread == name) {
-        return Err(format!("its event {name} is none that boom reads: {why}"));
-    }
     let Some(validator) = validators().get(name) else {
         return Err(format!("its event {name} is none of boom's schema"));
     };
@@ -2846,21 +2897,79 @@ mod tests {
         assert_eq!(keys, names);
     }
 
-    /// Each event of the Rust that weir writes is one that the judge reads
-    /// or one that carries nothing for it, each once
+    /// Each event of the Rust that weir writes has one class, and the
+    /// events that stop the tables are these three, so an event that a
+    /// later set adds fails here until someone decides its reading
     /// (a-reader-names-each-event-by-its-stores-generated-definition,
     /// a-gate-check-fails-what-it-cannot-read).
     #[test]
-    fn each_event_of_booms_store_is_read_or_carries_nothing() {
-        let mut classed: Vec<&str> = EVENT_NAMES
-            .iter()
-            .chain(CARRIES_NOTHING.iter())
-            .copied()
-            .collect();
+    fn the_events_that_stop_the_tables() {
+        let of = |class: Class| -> Vec<&str> {
+            crate::events::NAMES
+                .iter()
+                .copied()
+                .filter(|name| class_of(name) == class)
+                .collect()
+        };
+        assert_eq!(
+            of(Class::Stop),
+            [
+                crate::events::v3::Recorded::NAME,
+                v6::IntentAnswered::NAME,
+                v7::RepositorySet::NAME,
+            ]
+        );
+        assert!(of(Class::Skip).is_empty());
+        let mut read = EVENT_NAMES.to_vec();
+        read.sort_unstable();
+        let mut classed = of(Class::Read);
         classed.sort_unstable();
-        let mut names = crate::events::NAMES.to_vec();
-        names.sort_unstable();
-        assert_eq!(classed, names);
+        assert_eq!(classed, read);
+    }
+
+    #[test]
+    fn an_event_that_a_set_marks_skippable() {
+        let class = |name| class_among(name, &["v1.Proposed", "v1.Sent"], &["v9.Seen", "v1.Sent"]);
+        assert_eq!(class("v9.Seen"), Class::Skip);
+        assert_eq!(class("v1.Proposed"), Class::Read);
+        // The judge reads an event that it can, whatever its mark.
+        assert_eq!(class("v1.Sent"), Class::Read);
+        assert_eq!(class("v9.Other"), Class::Stop);
+    }
+
+    #[test]
+    fn an_event_that_the_pinned_set_lacks() {
+        assert_eq!(class_of("v99.Example"), Class::Stop);
+        assert_eq!(permission_of("v99.Example"), None);
+        assert!(may_commit("v99.Example")
+            .unwrap_err()
+            .contains("v99.Example"));
+    }
+
+    /// boom commits each event that it reads and a host reports, and no
+    /// other of the set.
+    #[test]
+    fn the_events_that_boom_commits() {
+        for name in crate::events::NAMES {
+            let members = [v2::Accepted::NAME, v2::Rejected::NAME].contains(name);
+            assert_eq!(
+                permission_of(name),
+                Some(if members {
+                    "boomdrive.record.accept"
+                } else {
+                    HOST_REPORT
+                }),
+                "{name}"
+            );
+            match may_commit(name) {
+                Ok(()) => assert!(!members && class_of(name) == Class::Read, "{name}"),
+                Err(why) => {
+                    assert!(members || class_of(name) == Class::Stop, "{name}");
+                    assert!(why.contains(name), "{why}");
+                    assert_eq!(why.contains("boomdrive.record.accept"), members, "{why}");
+                }
+            }
+        }
     }
 
     /// Each act's events: boom writes an accept and a reject as version
