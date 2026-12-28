@@ -425,8 +425,10 @@ claims that hold.
   names. Else it takes the one `BOOM_REPOSITORY` names, which a launcher
   such as flume sets. Else it takes the registered repository whose
   remote matches a remote of the git repository that holds the working
-  folder. No file in a repository names it: boom reads no
-  `.config/boom.toml`.
+  folder. boom asks git for that repository, so a bare clone and a
+  worktree of one answer as any other clone, and so does the folder
+  `<name>` that holds a host's one bare clone, `<name>.git`. No file in a repository
+  names it: boom reads no `.config/boom.toml`.
 - **An owner registers each repository.** `boom repo add <name> --remote
   <url> --key <key>` registers a repository and its remote, as an act
   that the owner signs in the log. `boom repo set` changes its remote or
@@ -846,8 +848,9 @@ publish at each push to main, by the one step of timber's action,
 takes on GitHub. A landing makes a version where it changes
 what boom's flake builds, or the plugin or the marketplace that a host
 takes at the tag, as `.config/timber.toml` declares. No file of the
-tree carries a version: `boom --version` names the tree of the files that
-boom was built from and the build that made it.
+tree carries a version: `boom --version` names the version that
+`boom.version` beside boom holds, where it holds one, then the tree of the
+files that boom was built from and the build that made it.
 
 Each release on GitHub after `v0.49.0` holds the program for each system,
 which needs no Nix and no other library: `boom-x86_64-linux.tar.gz`,

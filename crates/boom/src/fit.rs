@@ -40,8 +40,8 @@ const ANY_CLIENT: &str = "00000000000000000000000000000000";
 /// 3. No body that it carries new holds a secret's form.
 /// 4. It passes weir's check of a commit.
 ///
-/// An event whose signature is still to come has none, which the schema
-/// takes, so an act is held to this before its key signs.
+/// An act is held to the first three, and to weir's as its store speaks its
+/// events, before its key signs too ([`words`]).
 pub fn check(event: &Event, bodies: Bodies, checkers: &dyn Checkers) -> Result<(), String> {
     check_args(&event.name, &event.args(), bodies, checkers)
 }
@@ -54,13 +54,26 @@ pub fn check_args(
     bodies: Bodies,
     checkers: &dyn Checkers,
 ) -> Result<(), String> {
+    words(name, args, bodies, checkers)?;
+    weir_resident::check::check(&SPOKEN, &fields(), None, ANY_CLIENT, None, name, args)
+        .map_err(|unfit| format!("the event {name} does not fit the store: {unfit}"))
+}
+
+/// [`check_args`] but for weir's check of a commit, which a look before a
+/// person's key signs makes as the open store speaks its events
+/// ([`crate::store::takes`]).
+pub(crate) fn words(
+    name: &str,
+    args: &Value,
+    bodies: Bodies,
+    checkers: &dyn Checkers,
+) -> Result<(), String> {
     signed_part(name, &Event::signed_of(args))?;
     let event = Event::read(name, args, checkers)?;
     if bodies == Bodies::New {
         new_bodies(&event)?;
     }
-    weir_resident::check::check(&SPOKEN, &fields(), None, ANY_CLIENT, None, name, args)
-        .map_err(|unfit| format!("the event {name} does not fit the store: {unfit}"))
+    Ok(())
 }
 
 /// Holds each text of `signed`, the signed part of the event `name`, to the

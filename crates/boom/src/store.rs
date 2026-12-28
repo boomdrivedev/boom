@@ -32,7 +32,9 @@ use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_instance::Checkers;
+use weir_resident::check::{check, Spoken, Unfit};
 use weir_resident::store::{Build, CommitError, Folders, OpenError, OpenStore, Opening};
+use weir_resident::sync::Backend;
 
 pub use boom_judge::context::accepted_globs;
 // The judge's reads and writes of the store's tables, at their paths in
@@ -622,6 +624,100 @@ pub(crate) fn commit_failure(error: CommitError) -> Failure {
     }
 }
 
+/// The armor of a signature that a key has not made yet, in the place of
+/// the signature in an event that a look holds to its store: shorter than
+/// any signature, so no look refuses for its size an event that a commit
+/// takes.
+const TO_BE_SIGNED: &str = "-----BEGIN SSH SIGNATURE-----\n-----END SSH SIGNATURE-----\n";
+
+/// Whether the open store `open`, which speaks `spoken`, takes `events` at
+/// a commit, as the cloud speaks the store: the check of a new entry and
+/// weir's check of each, with nothing committed. Refused with the words of
+/// the commit's refusal and what to do.
+pub(crate) fn takes(
+    open: &OpenStore,
+    spoken: &Spoken,
+    events: &[(String, serde_json::Value)],
+) -> Result<(), Failure> {
+    let principal = match open.backend() {
+        Backend::Cloud { host, .. } => Some(host.as_str()),
+        Backend::Given { principal, .. } => Some(principal.as_str()),
+        Backend::None => None,
+    };
+    fits(
+        spoken,
+        open.checkers(),
+        open.id(),
+        open.client_id(),
+        principal,
+        events,
+    )
+}
+
+/// [`takes`] of the store at `location` that this process has not opened:
+/// it checks each event as this boom's own opening would, with no
+/// principal and no client id.
+fn takes_unopened(
+    location: &Location,
+    events: &[(String, serde_json::Value)],
+) -> Result<(), Failure> {
+    let id = format!("{STORE}_{}", location.drive);
+    fits(
+        &location.speaks.0,
+        crate::checkers::own(),
+        &id,
+        "",
+        None,
+        events,
+    )
+}
+
+/// Whether the store that `boom init` makes at `location` takes its first
+/// entry, whose signed part is `signed`, before the first owner's key signs
+/// it. It makes nothing.
+pub fn takes_first(location: &Location, signed: &str) -> Result<(), Failure> {
+    let event = Event::of(signed, Some(TO_BE_SIGNED), &[]);
+    let args = event.args();
+    takes_unopened(location, &[(event.name, args)])
+}
+
+/// The check of a new entry ([`fit::words`]) of each of `events`, then
+/// weir's, as the store `store` speaks `spoken`.
+fn fits(
+    spoken: &Spoken,
+    checkers: &dyn Checkers,
+    store: &str,
+    client_id: &str,
+    principal: Option<&str>,
+    events: &[(String, serde_json::Value)],
+) -> Result<(), Failure> {
+    let fields = ledger::fields();
+    for (at, (name, args)) in events.iter().enumerate() {
+        entry::may_commit(name, &Event::signed_of(args)).map_err(Failure::refused)?;
+        fit::words(name, args, Bodies::New, checkers).map_err(Failure::refused)?;
+        check(spoken, &fields, None, client_id, principal, name, args).map_err(|why| {
+            let todo = match &why {
+                Unfit::Oversize { .. } => "write less in the act, or name fewer versions in it",
+                Unfit::Secret { .. } | Unfit::Path { .. } | Unfit::Own { .. } => {
+                    "take out of the act what its field may not hold"
+                }
+                Unfit::Unspoken
+                | Unfit::OtherStore { .. }
+                | Unfit::Schema(_)
+                | Unfit::Maker { .. } => "update boom on this machine, and then act again",
+            };
+            let refused = CommitError::Unfit {
+                store: store.to_owned(),
+                at: at + 1,
+                event: name.clone(),
+                why,
+            };
+            Failure::refused(format!("{refused}. No key was asked to sign: {todo}"))
+        })?;
+    }
+    Ok(())
+}
+
 impl Drop for Alone {
     /// Stops the answers to other commands' reads first, then shuts the
     /// store and waits for its tasks, so its locks are free once the
@@ -1159,6 +1255,22 @@ impl Db for Leading {
     }
 }
 
+/// What an append writes at the base that it read, before its commit.
+struct Planned<'a> {
+    /// The store's last entry when it was judged.
+    base: u64,
+    /// The last entry once its events are committed.
+    seq: u64,
+    /// What each entry writes, in order.
+    written: Vec<Written>,
+    /// The state after them.
+    state: State,
+    /// The event of each entry that counts.
+    events: Vec<Event>,
+    /// The files given with them, by fingerprint.
+    kept: BTreeMap<String, &'a [u8]>,
+}
+
 /// A store, open.
 pub struct Store {
     location: Location,
@@ -1286,11 +1398,11 @@ impl Store {
     /// part is `signed`, which the entry's event takes with `blobs`. The key
     /// waits on the person for as long as they take, or to the bound of
     /// the command's wait ([`Store::waits_with`]). The event is held first
-    /// to the check of a new entry ([`fit::check`]), with no signature yet,
-    /// so no act that its commit would refuse asks for a key
+    /// to the check of a new entry ([`fit::words`]), so no act that its
+    /// commit would refuse asks for a key
     /// (boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs).
-    /// Before the key asks for the person, the command closes its connection to `boom host`, or to
-    /// the command that holds the store alone, or lets go of the store
+    /// Before the key asks for the person, the command closes its
+    /// connection to `boom host`, or to the command that holds the store alone, or lets go of the store
     /// that it holds alone, and once the key has signed, it opens the
     /// store again as a write opens it. So `boom host` may end while the
     /// person signs, for any cause, each other command writes meanwhile,
@@ -1298,24 +1410,26 @@ impl Store {
     /// (a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs).
     /// A store held alone that another opening of this thread shares is
     /// held on. A signature that comes after the wait's bound is refused,
-    /// and nothing is opened again. Where the store's tables stopped, the
-    /// key is asked nothing.
+    /// and nothing is opened again. Where the store's tables stopped, or
+    /// the store would not take the act ([`Store::look`]), the act is
+    /// refused, and the key is asked nothing. The signer tells the person
+    /// `told`, where it holds words, once the store takes the act and
+    /// before the key asks for them.
     pub fn sign(
         &mut self,
         signer: &dyn Signer,
+        told: &str,
         signed: &str,
         blobs: &[&[u8]],
     ) -> Result<String, Failure> {
-        if !matches!(self.access, Access::LetGo) {
-            self.goes_on()?;
+        if let Access::LetGo = &self.access {
+            self.access = held(&self.location, true)?;
         }
-        let event = Event::of(signed, None, &self.carried_first(signed, blobs)?);
-        let own = crate::checkers::own();
-        let checkers: &dyn Checkers = match &self.access {
-            Access::Alone(alone) => alone.store().checkers(),
-            Access::Host(_) | Access::Holder(_) | Access::LetGo => own,
-        };
-        fit::check(&event, Bodies::New, checkers).map_err(Failure::Refused)?;
+        self.goes_on()?;
+        self.look(signer.public_key(), signed, blobs)?;
+        if !told.is_empty() {
+            signer.tell(told);
+        }
         let message = signed.as_bytes();
         match &self.access {
             Access::Alone(alone) if std::rc::Rc::strong_count(alone) > 1 => {
@@ -1337,11 +1451,10 @@ impl Store {
 
     /// The bodies of `blobs` that the entry whose signed part is `signed`
     /// is the first to name, which its event would carry.
-    fn carried_first(&mut self, signed: &str, blobs: &[&[u8]]) -> Result<Vec<Blob>, Failure> {
+    fn carried_first(&self, signed: &str, blobs: &[&[u8]]) -> Result<Vec<Blob>, Failure> {
         if blobs.is_empty() {
             return Ok(Vec::new());
         }
-        self.writable()?;
         let named = Entry::parse(signed)
             .map_err(Failure::Refused)?
             .bodies_named();
@@ -1354,6 +1467,64 @@ impl Store {
             }
         }
         Ok(carried)
+    }
+
+    /// Looks whether the store takes the entry whose signed part is
+    /// `signed`, with `blobs`, once the key `key` has signed it, and writes
+    /// nothing: it judges the entry against the tables as
+    /// [`Store::append`] will, and holds its event to the check of a new
+    /// entry and to what the store that commits it takes, as the cloud
+    /// speaks it. Refused where the append
+    /// would refuse it as the store stands, with the append's words and
+    /// what to do. What changes after the look is judged at the append. An
+    /// act that names a last signed act of its person that is not their
+    /// last now is held to its event and its new bodies alone, since its caller writes it
+    /// again at the append.
+    fn look(&self, key: &ssh_key::PublicKey, signed: &str, blobs: &[&[u8]]) -> Result<(), Failure> {
+        let entry = Entry::parse(signed).map_err(Failure::Refused)?;
+        let append = Append {
+            signed,
+            signature: None,
+            blobs,
+        };
+        let events = match self.plan(&[append], std::slice::from_ref(&entry), Some(key)) {
+            Err(Failure::Refused(why)) if why.contains("signers_last_act") => {
+                vec![Event::of(
+                    signed,
+                    Some(TO_BE_SIGNED),
+                    &self.carried_first(signed, blobs)?,
+                )]
+            }
+            planned => planned?.events,
+        };
+        if events.is_empty() {
+            return Ok(());
+        }
+        let events: Vec<(String, serde_json::Value)> = events
+            .into_iter()
+            .map(|event| {
+                let args = event.args();
+                (event.name, args)
+            })
+            .collect();
+        match &self.access {
+            Access::Alone(alone) => takes(alone.store(), &self.location.speaks.0, &events),
+            Access::Host(hosted) => {
+                // A secret is refused here, whatever boom host answers.
+                for (name, args) in &events {
+                    fit::words(name, args, Bodies::New, crate::checkers::own())
+                        .map_err(Failure::refused)?;
+                }
+                match hosted.look(&events)? {
+                    crate::host::Looked::Takes => Ok(()),
+                    crate::host::Looked::Unasked => takes_unopened(&self.location, &events),
+                }
+            }
+            // Another command holds the store: this one commits to it as
+            // it opens it, once the key has signed.
+            Access::Holder(_) => takes_unopened(&self.location, &events),
+            Access::LetGo => Err(let_go()),
+        }
     }
 
     /// Bounds each signature that a person's key makes on this store from
@@ -1545,6 +1716,48 @@ impl Store {
         entries: &[Append<'_>],
         parsed: &[Entry],
     ) -> Result<Option<(Vec<Written>, State)>, Failure> {
+        let Planned {
+            base,
+            seq,
+            written,
+            state,
+            events,
+            kept,
+        } = self.plan(entries, parsed, None)?;
+        if !events.is_empty() {
+            // Each file lies beside the store before the event that lists
+            // it.
+            let files = self.files();
+            files.keep(kept.values().copied())?;
+            match &self.access {
+                Access::Alone(alone) => {
+                    files.hold_each(&events)?;
+                    alone.commit(&events, Bodies::New)?;
+                }
+                Access::Host(hosted) => {
+                    if let crate::host::Committed::Moved(_) = hosted.commit(base, &events)? {
+                        return Ok(None);
+                    }
+                }
+                Access::Holder(_) | Access::LetGo => {
+                    unreachable!("a write opens the store as a write opens it")
+                }
+            }
+            self.check_counted(base, seq)?;
+        }
+        Ok(Some((written, state)))
+    }
+
+    /// What an append of `entries`, parsed as `parsed`, writes at the base
+    /// that it reads now, judged and not committed. Where `to_sign` gives a
+    /// key, each entry is judged as one that the key signs next, and its
+    /// event carries [`TO_BE_SIGNED`] in the place of the signature.
+    fn plan<'a>(
+        &self,
+        entries: &[Append<'a>],
+        parsed: &[Entry],
+        to_sign: Option<&ssh_key::PublicKey>,
+    ) -> Result<Planned<'a>, Failure> {
         let db = self.db()?;
         // The base comes first, so an event that the store takes between the
         // two reads moves it past the base, and nothing is judged on a state
@@ -1556,12 +1769,13 @@ impl Store {
         let mut events: Vec<Event> = Vec::new();
         let mut carried: BTreeSet<String> = BTreeSet::new();
         let mut listed: BTreeSet<String> = BTreeSet::new();
-        let mut kept: BTreeMap<String, &[u8]> = BTreeMap::new();
+        let mut kept: BTreeMap<String, &'a [u8]> = BTreeMap::new();
         let files = self.files();
         for (append, entry) in entries.iter().zip(parsed) {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
-            match judge::judge(&state, entry, append.signed, Proof::of(append.signature)) {
+            let proof = to_sign.map_or(Proof::of(append.signature), Proof::ToBeSigned);
+            match judge::judge(&state, entry, append.signed, proof) {
                 Verdict::Counts => {
                     boom_judge::act::had_read(&state, entry).map_err(Failure::Refused)?;
                 }
@@ -1576,7 +1790,7 @@ impl Store {
             let bodies = entry.bodies_named();
             let named_files = entry.files_named();
             let mut blobs = Vec::new();
-            let mut given: BTreeMap<String, &[u8]> = BTreeMap::new();
+            let mut given: BTreeMap<String, &'a [u8]> = BTreeMap::new();
             for bytes in append.blobs {
                 let fingerprint = crate::sha256_hex(bytes);
                 if named_files.contains(&fingerprint) {
@@ -1624,31 +1838,18 @@ impl Store {
                     .insert(person, entry::act_hash(append.signed));
             }
             read_body_of(&db, &mut state, entry, &pending);
-            events.push(Event::of(append.signed, append.signature, &blobs).listing(&first));
+            let signature = to_sign.map_or(append.signature, |_| Some(TO_BE_SIGNED));
+            events.push(Event::of(append.signed, signature, &blobs).listing(&first));
             written.push(Written::Entry(seq));
         }
-        drop(db);
-        if !events.is_empty() {
-            // Each file lies beside the store before the event that lists
-            // it.
-            files.keep(kept.values().copied())?;
-            match &self.access {
-                Access::Alone(alone) => {
-                    files.hold_each(&events)?;
-                    alone.commit(&events, Bodies::New)?;
-                }
-                Access::Host(hosted) => {
-                    if let crate::host::Committed::Moved(_) = hosted.commit(base, &events)? {
-                        return Ok(None);
-                    }
-                }
-                Access::Holder(_) | Access::LetGo => {
-                    unreachable!("a write opens the store as a write opens it")
-                }
-            }
-            self.check_counted(base, seq)?;
-        }
-        Ok(Some((written, state)))
+        Ok(Planned {
+            base,
+            seq,
+            written,
+            state,
+            events,
+            kept,
+        })
     }
 
     /// Checks that each entry after `base`, to `last`, counted, as the

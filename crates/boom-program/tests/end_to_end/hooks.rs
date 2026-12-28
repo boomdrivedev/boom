@@ -104,10 +104,16 @@ fn plugin_in(home: &Path, event: &str, folder: &Path, given: &Value, repository:
         std::fs::create_dir_all(&bin).unwrap();
         std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_boom"), bin.join("boom")).unwrap();
     }
+    // boom asks git for the session's repository, and a host may keep git
+    // outside the system's folders.
+    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .find(|folder| folder.join("git").is_file())
+        .expect("git is on PATH");
+    let path = format!("{}:/usr/bin:/bin:{}", bin.display(), git.display());
     let mut child = Command::new("sh")
         .args(["-c", &plugin_command(event)])
         .current_dir(folder)
-        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("PATH", path)
         .env("XDG_DATA_HOME", home.join("data"))
         .env("XDG_STATE_HOME", home.join("state"))
         .env("HOME", home.join("home"))
@@ -134,7 +140,7 @@ fn folder_in(home: &Path, name: &str, remote: Option<&str>) -> PathBuf {
     std::fs::create_dir_all(folder.join(".config")).unwrap();
     std::fs::write(folder.join(".config/boom.toml"), "repository = \"shop\"\n").unwrap();
     if let Some(remote) = remote {
-        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        support::git_folder(&folder.join(".git"));
         std::fs::write(
             folder.join(".git/config"),
             format!("[remote \"origin\"]\n\turl = {remote}\n"),

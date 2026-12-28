@@ -80,6 +80,20 @@ Each command SHALL first ask `boom host` on the socket `host.sock` in the folder
 - **WHEN** `boom host` runs, and two processes each propose a different claim at the same moment
 - **THEN** both exit 0, and the log holds both entries, one after the other, each counted
 
+### Requirement: boom host says whether a store takes an act
+
+`boom host` SHALL answer the ask `look`, which gives a drive and events, with whether the drive's store takes each event at a commit, as the cloud speaks the store. It SHALL commit nothing. Where the store does not take one, it SHALL refuse with the words of the commit's refusal and what to do. A command that reads through `boom host` SHALL ask it before a person's key signs. Where a `boom host` does not know the ask, the command SHALL hold the events to what its own boom offers.
+
+#### Scenario: A boom host whose store does not take the event
+
+- **WHEN** a `boom host` leads the store and does not offer `v2.KeyAdded`, and a command whose boom offers it runs `boom key add`
+- **THEN** the command exits 2 with the words of `boom host`, no key is asked for a touch, and nothing is appended
+
+#### Scenario: A boom host that does not know the look
+
+- **WHEN** a `boom host` of a boom before the ask `look` answers a command's `look` with a refusal of an ask that it does not know
+- **THEN** the command goes on, holding the events to what its own boom offers
+
 ### Requirement: A command opens the store alone where no boom host answers
 
 Where no `boom host` answers, a command SHALL open the drive's store itself, with no backend, for its own length, and shut it before it exits. Where another process holds the store, a command SHALL ask it if it is `boom host`. A read SHALL then ask it on `reads.sock`, and read through it where it answers with the command's own version and revision. Otherwise a command SHALL wait for the store, and after 30 seconds exit 3 and name the store.
