@@ -171,6 +171,18 @@ impl Default for Wait {
     }
 }
 
+/// How long a person's act waits for `boom host` to push what it is on,
+/// where the cloud does not hold that yet: 5 seconds, unless a test names
+/// another time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PushWait(pub Duration);
+
+impl Default for PushWait {
+    fn default() -> PushWait {
+        PushWait(Duration::from_secs(5))
+    }
+}
+
 /// Where a drive's store is: the folder of boom's stores, which
 /// `--store` names, and the drive; with the accounts folder, whose
 /// accounts' `host.toml` files name the drives that sync, and what starts
@@ -189,6 +201,8 @@ pub struct Location {
     /// How long a command waits for the store while another process
     /// holds it.
     pub wait: Wait,
+    /// How long a person's act waits for the push of what it is on.
+    pub push_wait: PushWait,
     /// The events that the store opens offering.
     pub speaks: Speaks,
     /// Who the command is, as its `hello` to `boom host` or to the holder
@@ -206,6 +220,7 @@ impl Location {
             accounts: None,
             start: Starter::default(),
             wait: Wait::default(),
+            push_wait: PushWait::default(),
             speaks: Speaks::default(),
             identity: crate::host::Identity::own(),
         }
@@ -440,6 +455,7 @@ pub fn resolve(
         accounts: crate::host::accounts_folder(env.xdg_config_home.as_deref(), home),
         start: env.start_host,
         wait: env.store_wait,
+        push_wait: env.push_wait,
         speaks: env.store_speaks,
         identity: env.identity.clone(),
     })
@@ -574,7 +590,7 @@ impl Alone {
         let inputs = events
             .iter()
             .map(|event| {
-                entry::may_commit(&event.name)?;
+                entry::may_commit(&event.name, &event.signed)?;
                 event.input()
             })
             .collect::<Result<Vec<_>, String>>()
@@ -1057,26 +1073,27 @@ impl Reads<'_> {
 
 /// The event that stopped the tables that `state` holds, by the log that
 /// `log` holds: the event after the last that the tree holds, where the
-/// judge neither reads nor skips it. The caller holds the store's one lock
-/// over both.
+/// judge neither reads nor skips it, or does not know the rule set of its
+/// entry ([`ledger::stop_at`]). The caller holds the store's one lock over
+/// both.
 pub(crate) fn stopped_in(
     state: &rusqlite::Connection,
     log: &rusqlite::Connection,
 ) -> Result<Option<Stopped>, Failure> {
     let last = head_entry(&crate::db::Sqlite(state))?.0;
     let next = crate::db::Sqlite(log).row(
-        "SELECT seqNumGlobal, name FROM eventlog \
+        "SELECT seqNumGlobal, name, argsJson FROM eventlog \
          WHERE seqNumGlobal > ? AND seqNumClient = 0 ORDER BY seqNumGlobal LIMIT 1",
         &binds![last],
     )?;
     let Some(next) = next else {
         return Ok(None);
     };
-    let stopped = Stopped {
-        number: next.get(0)?,
-        event: next.get(1)?,
-    };
-    Ok((entry::class_of(&stopped.event) == entry::Class::Stop).then_some(stopped))
+    let number: u64 = next.get(0)?;
+    let args = serde_json::from_str(&next.get::<String>(2)?).map_err(|error| {
+        Failure::not_run(format!("the store's event {number} does not read: {error}"))
+    })?;
+    Ok(ledger::stop_at(number, &next.get::<String>(1)?, &args))
 }
 
 impl Db for Reads<'_> {
@@ -1429,8 +1446,10 @@ impl Store {
     /// commit at the base it read: it judges each entry against the state
     /// the tables and the entries before it hold, as the materializers
     /// will, and commits the event of each that counts. A refusal of any
-    /// commits nothing; a repeat adds nothing. Answers what each wrote, in
-    /// order, and the state after them.
+    /// commits nothing; a repeat adds nothing. It refuses too a person's
+    /// act on what they had not read ([`boom_judge::act::had_read`]), as
+    /// where another person moved the intent while the key waited. Answers
+    /// what each wrote, in order, and the state after them.
     pub fn append_all(&mut self, entries: &[Append<'_>]) -> Result<(Vec<Written>, State), Failure> {
         let parsed = entries
             .iter()
@@ -1470,7 +1489,9 @@ impl Store {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
             match judge::judge(&state, entry, append.signed, Proof::of(append.signature)) {
-                Verdict::Counts => {}
+                Verdict::Counts => {
+                    boom_judge::act::had_read(&state, entry).map_err(Failure::Refused)?;
+                }
                 Verdict::Refused(why) => return Err(Failure::Refused(why)),
                 Verdict::Repeats(repeated) => {
                     written.push(Written::Repeats(repeated));
@@ -2210,6 +2231,16 @@ pub fn accepted_for(
         .collect())
 }
 
+/// The text of the body whose fingerprint is `fingerprint`, or none.
+pub fn body_text(db: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>, Failure> {
+    fingerprint
+        .map(|fingerprint| {
+            String::from_utf8(blob(db, fingerprint)?)
+                .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))
+        })
+        .transpose()
+}
+
 /// A version that a person accepted to stand, as [`rules_changed_in`]
 /// reads it.
 struct Stood {
@@ -2239,9 +2270,8 @@ impl Stood {
 }
 
 /// The newest entry that put in force, or took out of force, a version
-/// whose claim the text of `boom rules` for `repository` gives: an
-/// invariant, a term, a decision, an assumption or a context that binds
-/// the whole system, `repository` or a context of `contexts`, the
+/// whose claim the text of `boom rules` for `repository` gives: a claim of
+/// a kind of `kinds` that binds the whole system, `repository` or a context of `contexts`, the
 /// contexts of `repository` now. 0 where none was ever in force.
 ///
 /// A version comes in force by its accept. It leaves by the accept of the
@@ -2252,6 +2282,7 @@ pub fn rules_changed_in(
     db: &dyn Db,
     repository: &str,
     contexts: &[String],
+    kinds: &[Kind],
 ) -> Result<u64, Failure> {
     // A draft that a newer draft superseded has no entry that decided it,
     // and a version from history never stood: see `Version::stood`.
@@ -2267,8 +2298,6 @@ pub fn rules_changed_in(
              FROM versions v \
              WHERE v.status IN ('accepted', 'superseded') AND v.decided_in IS NOT NULL \
              AND json_extract(v.proposal, '$.history') IS NULL \
-             AND json_extract(v.proposal, '$.kind') \
-               IN ('invariant', 'term', 'decision', 'assumption', 'context') \
              ORDER BY v.name, v.term, v.decided_in, v.proposed_in",
             &[],
         )?
@@ -2301,7 +2330,8 @@ pub fn rules_changed_in(
         let stood_over = version.kind == Kind::Term.as_str()
             && version.term.is_empty()
             && own.contains(version.name.as_str());
-        if stood_over || !version.binds(repository, contexts) {
+        let given = kinds.iter().any(|kind| kind.as_str() == version.kind);
+        if stood_over || !given || !version.binds(repository, contexts) {
             continue;
         }
         let next = stood

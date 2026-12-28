@@ -49,7 +49,11 @@ stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
 may write one of the three before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
-log and the sync go on.
+log and the sync go on. An entry of a rule set later than `judge::RULES`,
+in an event that the judge reads, stops them the same way and is never
+recorded as not counted; `stopped` then names its `rules` too, and the
+WebAssembly module's `stopped` gives a host the stop of an event
+(`each-event-is-critical-unless-its-schema-marks-it-skippable`).
 Each read answers from them, says so on standard error with the entry and
 its event, and gives `stopped` in its JSON, beside `head` where it gives
 that; each hook and
@@ -71,7 +75,8 @@ each level of its tables with the claims that bind it, and `acts`,
 the accept, the send back and the drop of each batch that waits by its
 person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
-names, which boom's tests replay; `cloud-acts` holds a member's acts as
+names, then its person's acts on each intent that the intent's state
+allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
@@ -105,7 +110,9 @@ judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It gives the authors of a person's accept or reject: the person,
+it. It writes the signed part of a person's accept, reject, split, mark
+done, reopen or cancel of an intent the same way, and `boom intent`
+writes its acts through it. It gives the authors of a person's accept or reject: the person,
 each version that it names with the actor of the entry that proposed
 it, and `by_author`, whether the person proposed one, so the cloud's
 typed method refuses an act by the version's author with no copy of the
@@ -220,6 +227,11 @@ the repository gives the number of each of the three, each rule one
 time. It cuts nothing, and its bytes change only where a claim that it
 gives changes, comes or leaves
 (`boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with`).
+One JSON object on its standard input, `{"entry": {"of", "kinds"},
+"rules"}`, asks for less: `of` `repository` gives the same text of those
+kinds alone, and `work` gives each rule that `rules` names, whole, a
+superseded or withdrawn one marked on its first line
+(`a-launched-session-starts-with-what-its-stage-its-repository-and-its-work-name`).
 A version that amends a draft supersedes that draft, so a person
 accepts the newest draft of a claim, on the nearest version in its line
 of bases that a person accepted.
@@ -531,6 +543,9 @@ When to run tests:
 - Then submit.
 - Start tests through Moon, not `cargo test`: a run past Moon reuses
   nothing and saves nothing. One test while you debug is the exception.
+
+On a branch that lands on a bolt, write the test and run none: the bolt's
+whole tests run on another computer before it goes to main.
 
 ## Checks
 

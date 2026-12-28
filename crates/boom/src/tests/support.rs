@@ -466,6 +466,7 @@ impl Place {
             boom_drive: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
+            push_wait: boom::store::PushWait::default(),
             store_speaks: boom::store::Speaks::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
@@ -505,7 +506,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, keys, &self.env)
+        boom::cli::run_with_input(all, keys, &self.env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store, signing with the test's keys.
@@ -724,6 +725,16 @@ impl Place {
     /// agent's proposal of `after-the-stop`.
     pub fn stopped_by(&self, event: &str) {
         self.brought(&[(event, unread_args()), proposal_after_the_stop()]);
+    }
+
+    /// Brings an agent's proposal of `of-a-later-rule-set` under the rule
+    /// set `rules`, one that boom does not know and which stops the tables,
+    /// and then an agent's proposal of `after-the-stop`.
+    pub fn stopped_by_rule_set(&self, rules: u32) {
+        self.brought(&[
+            proposal_of("of-a-later-rule-set", rules),
+            proposal_after_the_stop(),
+        ]);
     }
 
     /// Commits `inputs` as they are, whatever they hold, as an older boom
@@ -965,9 +976,15 @@ pub fn unread_args() -> serde_json::Value {
 
 /// An agent's proposal of `after-the-stop`, as the sync brings it.
 pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
+    proposal_of("after-the-stop", boom::judge::RULES)
+}
+
+/// An agent's proposal of the invariant `name` under the rule set `rules`,
+/// as the sync brings it.
+pub fn proposal_of(name: &str, rules: u32) -> (&'static str, serde_json::Value) {
     let entry = boom::entry::Entry {
         at: 1_763_424_120,
-        rules: boom::judge::RULES,
+        rules,
         read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-9".to_owned(),
@@ -975,7 +992,7 @@ pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
         act: boom::entry::Act::Proposed {
             claim: Box::new(boom::claim::Proposal::new(
                 boom::claim::Kind::Invariant,
-                "after-the-stop",
+                name,
                 "A refund never exceeds the payment.",
                 Vec::new(),
                 None,
@@ -1222,7 +1239,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store with `cwd` its working folder.
@@ -1232,7 +1249,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` with `--json` and `cwd` its working folder, asserting

@@ -626,7 +626,7 @@ fn start_in_thread(folder: &Path, accounts_folder: Option<&Path>) -> Result<(), 
 
 /// Attaches the place's host for `drives`, in the accounts folder of its
 /// configuration, and starts `boom host` on a thread of the test.
-fn attached(place: &mut Place, drives: &[&str]) {
+pub(super) fn attached(place: &mut Place, drives: &[&str]) {
     let accounts_folder = place
         .env
         .xdg_config_home

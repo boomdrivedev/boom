@@ -23,8 +23,10 @@ A store's tables are stale from the first event in its log that this
 sync go on. A read then answers from the entries before it, with its usual
 exit code. It names the event on standard error, and its JSON gives
 `stopped`, that entry's `number` and `event`, which is null on any other
-store. A tool of `boom mcp` gives the same words after
-its JSON. A write exits 3 before it asks for a key. `boom
+store. The tables stop the same way before an entry of a rule set that
+this `boom` does not know, and `stopped` then gives its `rules` too. A
+tool of `boom mcp` gives the same words after its JSON. A write exits 3
+before it asks for a key. `boom
 wait` exits 3 where the round did not end before that event. `boom verify`
 checks the entries before the event and exits 3. A newer `boom` that reads
 the event fills the tables from the whole log and goes on.
@@ -682,6 +684,17 @@ an answer to a version that does not wait, naming its status. The same
 answer of the same person again appends nothing and answers as the first
 did.
 
+Before the key signs, Boom gives the words that the person signs, on
+standard error: the version's subject and its body, and for a split the
+two subjects. A control character shows as its escape, `\u{1b}`. This
+holds for each act on an intent.
+
+A person acts on what they had read. In a drive of the cloud, an act on a
+version that the cloud does not hold waits 5 seconds at most for its push,
+then exits 2 with `This proposal is not in the cloud yet.` So do
+`boom accept`, `boom reject` and `boom note`. A mark done, a reopen or a
+cancel is refused where another person moved the intent since.
+
 ```console
 $ boom intent accept checkout-in-under-a-minute
 intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is accepted and the intent is in progress, by entry 6
@@ -721,7 +734,8 @@ that names the version it was split from, and waits on an accept, a
 reject or a split, from any person, the one who split too. Boom reads each
 `--into` at its first `=`, and refuses a split of an intent that is not
 `proposed`, `--into` given other than two times, two of one name, and a
-name that an intent holds.
+name that an intent holds. The same split again appends nothing, and
+another split of a version that one answered is refused.
 
 ```console
 $ boom intent split checkout-in-under-a-minute@7c41d0e2a9b3 \
@@ -985,6 +999,26 @@ With `--json`, the answer is `boom-rules/1`. It gives `repository`,
 the order of the text, and `stopped`. A rule has its `name`, its `kind` and its
 `statement`, a context its `name` and its `rules`, and the last two hold
 names.
+
+What starts an agent can ask for less, with one JSON object on standard
+input. `of` is `repository` or `work`, and `kinds` holds one or more of
+`invariant`, `term`, `decision` and `assumption`. Boom refuses any other
+word, and names those that it takes. With `repository`, the answer is the
+text above, of those kinds alone, and a fourth line names them:
+
+```console
+$ echo '{"entry": {"of": "repository", "kinds": ["invariant"]}}' | boom rules
+```
+
+With `work`, the answer is each rule that `rules` names, whole, with its
+version, its scenarios and its body, of those kinds. It needs no
+repository. The first line of a rule that is superseded or withdrawn says
+so, and names the version that is accepted. A rule of another kind comes
+last, by its name alone. With `--json`, the answer is `boom-work-rules/1`.
+
+```console
+$ echo '{"entry": {"of": "work", "kinds": ["invariant"]}, "rules": ["refund-within-payment@5e8c210"]}' | boom rules
+```
 
 ## `boom check`
 

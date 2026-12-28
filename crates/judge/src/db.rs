@@ -39,22 +39,33 @@ pub trait Db {
 }
 
 /// The event that stopped a store's tables: one that the judge neither
-/// reads nor passes over (no-event-stops-a-stores-tables).
+/// reads nor passes over, or whose entry is of a rule set later than the
+/// judge's (no-event-stops-a-stores-tables,
+/// each-event-is-critical-unless-its-schema-marks-it-skippable).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stopped {
     /// Its number in the log.
     pub number: u64,
     /// Its name.
     pub event: String,
+    /// The rule set of its entry, where the judge reads the event and does
+    /// not know the rule set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<u64>,
 }
 
 impl Stopped {
     /// What a reader of the tables says of them.
     pub fn words(&self) -> String {
-        format!(
-            "the tables are stale: they stop before entry {}, {}, which this boom does not read; a newer boom reads it",
-            self.number, self.event
-        )
+        let Stopped { number, event, .. } = self;
+        match self.rules {
+            None => format!(
+                "the tables are stale: they stop before entry {number}, {event}, which this boom does not read; a newer boom reads it"
+            ),
+            Some(rules) => format!(
+                "the tables are stale: they stop before entry {number}, {event}, of rule set {rules}, which this boom does not know; a newer boom judges it"
+            ),
+        }
     }
 }
 

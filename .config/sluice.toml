@@ -50,17 +50,19 @@ setup = "proto"
 "program:dist-aarch64-linux" = ["forge"]
 "program:dist-aarch64-darwin" = ["forge"]
 
-# The archives too, so a bolt's version carries the files a version of main
-# does.
 [branches."bolt/*"]
 require = [
   "#check-static",
-  "#check-fast",
+  # A bolt's slow tests run elsewhere before it goes to main, and main still
+  # asks for them.
+  # "#check-fast",
   "#check-openspec",
-  "site:archive",
-  "program:dist-x86_64-linux",
-  "program:dist-aarch64-linux",
-  "program:dist-aarch64-darwin",
+  # Nor does a merge into a bolt wait for the archives, up to five minutes:
+  # main asks for them all.
+  # "site:archive",
+  # "program:dist-x86_64-linux",
+  # "program:dist-aarch64-linux",
+  # "program:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]

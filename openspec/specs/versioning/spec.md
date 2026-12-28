@@ -282,18 +282,18 @@ Each step of `boomdrivedev/sluice-action` in `sluice.yml` and `sluice-pr.yml` SH
 - **WHEN** the case reads, each in place of the tree's policy, a policy with no `[installations.boom.github]`, one whose `channel` is `stable`, and one whose `assets` hold no `boom-aarch64-darwin.tar.gz`
 - **THEN** it reports a line for each, naming `[installations.boom.github]`, `channel` for the second and `assets` for the third
 
-### Requirement: Each gate builds the program's archive for each system
+### Requirement: Main's gate builds the program's archive for each system
 
-The gate of `main` and of each bolt in `.config/sluice.toml` SHALL require `program:dist-<system>` for x86_64-linux, aarch64-linux and aarch64-darwin, each on a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+The gate of `main` in `.config/sluice.toml` SHALL require `program:dist-<system>` for x86_64-linux, aarch64-linux and aarch64-darwin. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name for each a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one.
 
 #### Scenario: The gates as they land
 
 - **WHEN** `nix:test` reads `.config/sluice.toml`
-- **THEN** each gate requires each archive on its system, each is placed on `forge`, whose runners are `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15`, and the case reports nothing
+- **THEN** `main` requires each archive, `main` and `bolt/*` each name its system, each is placed on `forge`, whose runners are `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15`, and the case reports nothing
 
 #### Scenario: An archive that deneb would build
 
-- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-darwin` on `macos-arm64`, one that places it on `hosts`, and one whose bolts do not require it
+- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-darwin` on `macos-arm64`, one that places it on `hosts`, and one whose `main` does not require it
 - **THEN** it reports a line for each, naming the table and the task
 
 ### Requirement: timber takes the program's archives on the pool's verdicts

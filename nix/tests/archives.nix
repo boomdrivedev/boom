@@ -1,7 +1,7 @@
-# nix:test: each gate builds boom's program for each system, on a machine of
-# GitHub's of that system, and timber's policy takes the archives from there
+# nix:test: main's gate builds boom's program for each system, on a machine of
+# GitHub's of that system, and timber's policy takes the archives from there. A
+# bolt's gate requires none, and names the same system for each
 # (every-family-tool-has-a-command-line-for-each-system-and-a-site;
-# a-bolts-merge-builds-the-same-files-as-a-merge-into-main;
 # each-file-is-built-once-and-taken-everywhere-by-its-digest). One function,
 # `findings`, gives a line for each break of .config/sluice.toml, of
 # .config/timber.toml and of the tasks of crates/boom-program/moon.yml, which
@@ -59,20 +59,20 @@ let
           gate =
             at:
             let
-              rule = (gates.branches or { }).${at} or { };
-              on = (rule.systems_for or { }).${task} or null;
+              on = (((gates.branches or { }).${at} or { }).systems_for or { }).${task} or null;
             in
-            t.expect (lib.elem task (
-              rule.require or [ ]
-            )) "[branches.\"${at}\"] require is ${json (rule.require or null)}, without ${task}"
-            ++ t.expect (
+            t.expect (
               on == [ built.on ]
             ) "[branches.\"${at}\".systems_for] ${task} is ${json on}, not [\"${built.on}\"]";
+          required = ((gates.branches or { }).main or { }).require or null;
           runner = (pool.runners or { }).${built.on} or null;
           place = (gates.place or { }).${task} or null;
           builds = ((policy.build or { }).outputs or { }).${file}.task or null;
         in
-        gate "main"
+        t.expect (lib.elem task (
+          if required == null then [ ] else required
+        )) "[branches.main] require is ${json required}, without ${task}"
+        ++ gate "main"
         ++ gate "bolt/*"
         ++ t.expect (
           place == [ "forge" ]
@@ -107,13 +107,17 @@ let
   darwin = "program:dist-aarch64-darwin";
 in
 {
-  "Each gate builds each archive on GitHub's machine of its system" =
+  "Main's gate builds each archive on GitHub's machine of its system" =
     findings sluice timber moon
       inputs;
 
-  "A bolt's gate without an archive" = t.named [ "[branches" "require" darwin ] (findings (bolts {
-    require = lib.remove darwin sluice.branches."bolt/*".require;
-  }) timber moon inputs) "where a bolt's gate requires no ${darwin}";
+  "Main's gate without an archive" = t.named [ "[branches.main]" "require" darwin ] (findings (
+    lib.recursiveUpdate
+      sluice
+      {
+        branches.main.require = lib.remove darwin sluice.branches.main.require;
+      }
+  ) timber moon inputs) "where main's gate requires no ${darwin}";
 
   "An archive built on deneb" = t.named [ "[branches" darwin "macos-arm64" ] (findings (bolts {
     systems_for.${darwin} = [ "macos-arm64" ];

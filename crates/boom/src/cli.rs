@@ -14,15 +14,17 @@ use std::path::{Path, PathBuf};
 use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
+use crate::act::{self, IntentMove, WrittenOfIntent};
 use crate::claim::{History, Kind, Origin, Proposal};
 use crate::db::{Db, Stopped};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
+use crate::rules::Asked;
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
-use crate::{act, batch, context, repository, settings, Failure};
+use crate::{batch, context, repository, settings, Failure};
 
 /// What a command reads from its process: the folders a store's path
 /// is resolved under, the working folder a repository is declared from,
@@ -51,6 +53,9 @@ pub struct Env {
     pub start_host: store::Starter,
     /// How long a command waits for a store that another process holds.
     pub store_wait: store::Wait,
+    /// How long a person's act waits for `boom host` to push what it is
+    /// on.
+    pub push_wait: store::PushWait,
     /// The versions of boom's store that a command opens it speaking.
     pub store_speaks: store::Speaks,
     /// The clock.
@@ -99,6 +104,7 @@ impl Env {
             boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
+            push_wait: store::PushWait::default(),
             store_speaks: store::Speaks::default(),
             clock: Clock::System,
             wait_poll: WAIT_POLL,
@@ -654,7 +660,10 @@ enum Command {
     /// with its name and what it says, for an agent to start with: the
     /// whole system's, the repository's, then those of each of its
     /// contexts, and the decisions and the assumptions by name. It cuts
-    /// nothing.
+    /// nothing. One JSON object on standard input asks for less:
+    /// `{"entry": {"of": "repository", "kinds": ["invariant"]}}` for those
+    /// kinds alone, or `{"entry": {"of": "work", "kinds": ["invariant"]},
+    /// "rules": ["<name>@<version>"]}` for each rule named, whole.
     Rules {
         /// The repository; by default the repository of the session:
         /// the one `BOOM_REPOSITORY` names, else the registered one whose
@@ -1081,11 +1090,13 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
 {
-    run_with_input(args, keys, env, &mut std::io::stdin())
+    let mut input = std::io::stdin();
+    let typed = std::io::IsTerminal::is_terminal(&input);
+    run_told(args, keys, env, &mut input, typed).0
 }
 
 /// Runs boom as [`run`] does, with `input` as its standard input, which
-/// only `boom terms check --hook` and `boom hook` read.
+/// only `boom terms check --hook`, `boom hook` and `boom rules` read.
 pub fn run_with_input<I, A>(
     args: I,
     keys: &dyn Keys,
@@ -1096,16 +1107,20 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
 {
-    run_told(args, keys, env, input).0
+    run_told(args, keys, env, input, false).0
 }
 
 /// Runs boom as [`run_with_input`] does, and gives beside its outcome the
 /// event that stopped the tables that it answered from, where one did.
+/// With `typed`, `input` is a person's terminal, which gives a command
+/// nothing until the person types: `boom rules`, which also answers with
+/// no input, does not read it.
 pub(crate) fn run_told<I, A>(
     args: I,
     keys: &dyn Keys,
     env: &Env,
     input: &mut dyn std::io::Read,
+    typed: bool,
 ) -> (Outcome, Option<Stopped>)
 where
     I: IntoIterator<Item = A>,
@@ -1114,14 +1129,20 @@ where
     // What the store says on the command's standard error, as where it
     // starts no boom host, comes before the answer's own words.
     store::saying();
-    let mut outcome = run_given(args, keys, env, input);
+    let mut outcome = run_given(args, keys, env, input, typed);
     outcome.stderr.insert_str(0, &store::said());
     (outcome, store::stale())
 }
 
 /// Runs boom as [`run_with_input`] does, with no words of the store's
 /// before its answer's.
-fn run_given<I, A>(args: I, keys: &dyn Keys, env: &Env, input: &mut dyn std::io::Read) -> Outcome
+fn run_given<I, A>(
+    args: I,
+    keys: &dyn Keys,
+    env: &Env,
+    input: &mut dyn std::io::Read,
+    typed: bool,
+) -> Outcome
 where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
@@ -1310,7 +1331,14 @@ where
             env,
         );
     }
-    let answer = execute(cli.command, path, keys, env);
+    let answer = match cli.command {
+        Command::Rules { repository } => {
+            let mut nothing = std::io::empty();
+            let input = if typed { &mut nothing } else { input };
+            rules(path, repository.as_deref(), env, input)
+        }
+        command => execute(command, path, keys, env),
+    };
     match answer {
         Ok(answer) if cli.json => Outcome {
             bytes: None,
@@ -2073,7 +2101,7 @@ fn execute(
             paths,
             elaboration: None,
         } => query(path, repository.as_deref(), if_declared, &paths, env),
-        Command::Rules { repository } => rules(path, repository.as_deref(), env),
+        Command::Rules { .. } => unreachable!("boom rules answers before a command answers"),
         Command::Search {
             words,
             proposed,
@@ -2176,6 +2204,77 @@ fn write(
     })
 }
 
+/// What boom says of a person's act on a proposal that the cloud does not
+/// hold yet.
+const NOT_IN_THE_CLOUD: &str = "This proposal is not in the cloud yet.";
+
+/// How long an act that waits for a push sleeps between two looks at the
+/// store.
+const PUSH_POLL: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// What `attempt` gives once the store's orderer has fixed what a person's
+/// act is on, so that how far the person had read covers it
+/// ([`act::had_read`]): it tries again while the act is refused for that,
+/// as while `boom host` pushes the proposal, for `wait` at most. The
+/// refusal then says that the proposal is not in the cloud, or, of an
+/// intent that another person moved, the judge's words. `attempt` reads
+/// the newest fixed event before it reads the tables, so that an entry at
+/// or before that event keeps its number and its words
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
+fn once_pushed<T>(
+    wait: store::PushWait,
+    mut attempt: impl FnMut() -> Result<T, Failure>,
+) -> Result<T, Failure> {
+    let until = std::time::Instant::now() + wait.0;
+    loop {
+        match attempt() {
+            Err(Failure::Refused(why))
+                if why.contains(act::UNREAD_VERSION) || why.contains(act::UNREAD_MOVE) =>
+            {
+                if std::time::Instant::now() >= until {
+                    return Err(Failure::refused(if why.contains(act::UNREAD_VERSION) {
+                        NOT_IN_THE_CLOUD.to_owned()
+                    } else {
+                        why
+                    }));
+                }
+                std::thread::sleep(PUSH_POLL);
+            }
+            done => return done,
+        }
+    }
+}
+
+/// Waits until the person of `entry`, their act that names how far they had
+/// read, had read what it is on ([`once_pushed`]), and gives the state that
+/// `scope` names and `entry` read again; `state` and `entry` as they are
+/// where the person had read it already.
+pub(crate) fn read_by_its_person(
+    store: &mut Store,
+    scope: &Scope,
+    state: State,
+    entry: Entry,
+) -> Result<(State, Entry), Failure> {
+    if act::had_read(&state, &entry).is_ok() {
+        return Ok((state, entry));
+    }
+    let wait = store.location().push_wait;
+    once_pushed(wait, || {
+        let mut entry = entry.clone();
+        let read = match &entry.actor {
+            Actor::Person(person) => Some((person.clone(), store.reading(person)?)),
+            Actor::Agent { .. } => None,
+        };
+        let mut state = store.state_for(scope)?;
+        if let Some((person, read)) = read {
+            store::held_to(&mut state, &person, &read);
+            entry.read = Some(read);
+        }
+        act::had_read(&state, &entry).map_err(Failure::Refused)?;
+        Ok((state, entry))
+    })
+}
+
 /// [`write`], where `build` gives with the entry the words that the
 /// signer tells the person once the judge takes the entry and before the
 /// key signs it.
@@ -2191,15 +2290,28 @@ fn write_told(
     if signer.is_some() {
         read_now(store, &mut state, &mut entry)?;
     }
-    let signed = entry.signed_part();
-    let proof = signer.map_or(Proof::Unsigned, |signer| {
-        Proof::ToBeSigned(signer.public_key())
-    });
-    match judge::judge(&state, &entry, &signed, proof) {
+    let judged = |state: &State, entry: &Entry| {
+        let proof = signer.map_or(Proof::Unsigned, |signer| {
+            Proof::ToBeSigned(signer.public_key())
+        });
+        judge::judge(state, entry, &entry.signed_part(), proof)
+    };
+    match judged(&state, &entry) {
         Verdict::Counts => {}
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
     }
+    if signer.is_some() && act::had_read(&state, &entry).is_err() {
+        // The cloud may have ordered other entries before the proposal, so
+        // the judge judges the act again where it now stands.
+        (state, entry) = read_by_its_person(store, scope, state, entry)?;
+        match judged(&state, &entry) {
+            Verdict::Counts => {}
+            Verdict::Refused(why) => return Err(Failure::Refused(why)),
+            Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
+        }
+    }
+    let signed = entry.signed_part();
     // A body larger than a body holds is refused before a key signs.
     store::bodies_fit(&entry, blobs)?;
     let signature = match signer {
@@ -2572,7 +2684,7 @@ fn intent_command(
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
-    let (act, target, into, key) = match what {
+    let (act, target, key) = match what {
         IntentCommand::Propose {
             name,
             subject,
@@ -2591,17 +2703,19 @@ fn intent_command(
             let key = key.as_deref().map(|key| given_key(key, env));
             return intent_propose(path, &given, key.as_ref(), keys, env);
         }
-        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, Vec::new(), key),
-        IntentCommand::Reject { target, key } => (IntentMove::Reject, target, Vec::new(), key),
-        IntentCommand::Split { target, into, key } => (IntentMove::Split, target, into, key),
-        IntentCommand::Done { target, key } => (IntentMove::Done, target, Vec::new(), key),
-        IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, Vec::new(), key),
-        IntentCommand::Cancel { target, key } => (IntentMove::Cancel, target, Vec::new(), key),
+        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, key),
+        IntentCommand::Reject { target, key } => (IntentMove::Reject, target, key),
+        IntentCommand::Split { target, into, key } => {
+            (IntentMove::Split(split_into(&into)?), target, key)
+        }
+        IntentCommand::Done { target, key } => (IntentMove::Done, target, key),
+        IntentCommand::Reopen { target, key } => (IntentMove::Reopen, target, key),
+        IntentCommand::Cancel { target, key } => (IntentMove::Cancel, target, key),
         IntentCommand::Show { name } => return intent_show(path, &name),
         IntentCommand::Acts { after } => return intent_acts(path, after),
     };
     let key = person_key(key.as_deref(), env)?;
-    intent_act(path, act, &target, &into, key.as_ref(), keys, env)
+    intent_act(path, act, &target, key.as_ref(), keys, env)
 }
 
 /// The words of a version of an intent that a view gives, `{version,
@@ -2875,8 +2989,9 @@ fn intent_propose(
             },
         };
         let told = format!(
-            "This version of the intent {}@{} is your accept: {}\n",
-            intent.name, intent.version, intent.subject
+            "This version of the intent {} is your accept.\n{}",
+            intent_words(&intent),
+            body_words(body.as_deref())
         );
         Ok((
             Entry {
@@ -2902,47 +3017,12 @@ fn intent_propose(
     ))
 }
 
-/// A person's act on an intent: an answer to a version that waits, or a
-/// move of the intent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum IntentMove {
-    Accept,
-    Reject,
-    Split,
-    Done,
-    Reopen,
-    Cancel,
-}
-
-impl IntentMove {
-    /// The command, `boom intent <word>`, as a refusal names it.
-    fn word(self) -> &'static str {
-        match self {
-            IntentMove::Accept => "accept",
-            IntentMove::Reject => "reject",
-            IntentMove::Split => "split",
-            IntentMove::Done => "done",
-            IntentMove::Reopen => "reopen",
-            IntentMove::Cancel => "cancel",
-        }
-    }
-
-    /// Whether it answers a version that waits, rather than naming the
-    /// intent's words.
-    fn answers(self) -> bool {
-        matches!(
-            self,
-            IntentMove::Accept | IntentMove::Reject | IntentMove::Split
-        )
-    }
-}
-
 /// The intent's name and the version that `target` names: `<name>@<version>`,
 /// or `<name>` for the version that waits on an answer where `act`
 /// answers one, else for the intent's words.
 fn intent_target(
     state: &State,
-    act: IntentMove,
+    act: &IntentMove,
     target: &str,
 ) -> Result<(String, String), Failure> {
     if let Some((name, version)) = target.split_once('@') {
@@ -2975,24 +3055,15 @@ fn intent_target(
         })
 }
 
-/// The two intents that `--into` gives a split of `name@version`, each
-/// `<name>=<subject>` read at its first `=`, each a first version with no
-/// body, split from the version answered (a-split-intent-reads-split).
-fn split_into(
-    name: &str,
-    version: &str,
-    into: &[String],
-) -> Result<Vec<crate::entry::IntentVersion>, Failure> {
+/// The two intents that `--into` gives a split, each `<name>=<subject>`
+/// read at its first `=` (a-split-intent-reads-split).
+fn split_into(into: &[String]) -> Result<Vec<act::Made>, Failure> {
     if into.len() != 2 {
         return Err(Failure::refused(format!(
             "a split makes two intents: boom intent split takes --into two times, and it is given {}",
             plural(into.len(), "time", "times")
         )));
     }
-    let from = Named {
-        name: name.to_owned(),
-        version: version.to_owned(),
-    };
     into.iter()
         .map(|given| {
             let (made, subject) = given.split_once('=').ok_or_else(|| {
@@ -3000,28 +3071,120 @@ fn split_into(
                     "--into names the intent that a split makes and its subject, <name>=<subject>: one --into gives no =",
                 )
             })?;
-            Ok(crate::intent::version(
-                made.trim(),
-                None,
-                subject.trim(),
-                None,
-                Some(from.clone()),
-            ))
+            Ok(act::Made {
+                name: made.to_owned(),
+                subject: subject.to_owned(),
+            })
         })
         .collect()
 }
 
+/// The intents that an act makes: a split's two, and none of another act.
+fn intents_made(act: &Act) -> &[crate::entry::IntentVersion] {
+    match act {
+        Act::IntentAnswered { into, .. } => into,
+        _ => &[],
+    }
+}
+
+/// `text` as a terminal shows it to a person before their key signs it:
+/// each control character, and each character that changes the order or the
+/// look of the words around it and shows nothing itself, as its escape,
+/// `\u{1b}`, so no words hide others.
+fn escaped(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    for c in text.chars() {
+        let hides = matches!(
+            c,
+            '\u{ad}'
+                | '\u{61c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        );
+        if c.is_control() || hides {
+            shown.extend(c.escape_unicode());
+        } else {
+            shown.push(c);
+        }
+    }
+    shown
+}
+
+/// A version of an intent in the words that a person reads before their key
+/// signs: `<name>@<version>: <subject>`.
+fn intent_words(intent: &crate::entry::IntentVersion) -> String {
+    format!(
+        "{}@{}: {}",
+        escaped(&intent.name),
+        intent.version,
+        escaped(&intent.subject)
+    )
+}
+
+/// The body of a version of an intent, where it has one, in the words that
+/// a person reads before their key signs: each line set in two spaces.
+fn body_words(body: Option<&[u8]>) -> String {
+    let Some(body) = body else {
+        return String::new();
+    };
+    String::from_utf8_lossy(body)
+        .lines()
+        .map(|line| format!("  {}\n", escaped(line)))
+        .collect()
+}
+
+/// What a person's act on an intent does, in the words that their signer
+/// tells them before their key signs: the version `words` that it names,
+/// its subject and its `body`, and the intents `made` that a split makes,
+/// each with its subject.
+fn intent_told(
+    act: &IntentMove,
+    words: &crate::entry::IntentVersion,
+    body: Option<&[u8]>,
+    made: &[crate::entry::IntentVersion],
+) -> String {
+    let does = match act {
+        IntentMove::Accept => "accepts",
+        IntentMove::Reject => "rejects",
+        IntentMove::Split(_) => "splits",
+        IntentMove::Done => "marks done",
+        IntentMove::Reopen => "reopens",
+        IntentMove::Cancel => "cancels",
+    };
+    let mut told = format!(
+        "This act {does} the intent {}\n{}",
+        intent_words(words),
+        body_words(body)
+    );
+    if !made.is_empty() {
+        told.push_str("It makes these intents:\n");
+        for made in made {
+            told.push_str(&format!("  {}\n", intent_words(made)));
+        }
+    }
+    told
+}
+
 /// A person's answer to a version of an intent that waits, `boom intent
 /// accept`, `reject` or `split`, or their mark done, reopen or cancel,
-/// `boom intent done`, `reopen` or `cancel`: one entry that their key
-/// signs, with `--key` or the key of Boom's settings
-/// (a-person-accepts-rejects-or-splits-an-intents-version;
-/// an-intent-is-proposed-in-progress-done-or-canceled).
+/// `boom intent done`, `reopen` or `cancel`: one entry that boom's judge
+/// writes, as it writes a page's, and that their key signs, with `--key`
+/// or the key of Boom's settings
+/// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
+/// a-person-accepts-rejects-or-splits-an-intents-version;
+/// an-intent-is-proposed-in-progress-done-or-canceled). The person reads
+/// the words that they sign first. Where the cloud does not hold them yet,
+/// it waits for the push ([`once_pushed`]). Where the append is refused
+/// because the person signed another act meanwhile, it asks the judge
+/// again and the key signs again, read up to the same event: that is what
+/// the person had read when boom told them the act
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
 fn intent_act(
     path: &Location,
     act: IntentMove,
     target: &str,
-    into: &[String],
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -3029,103 +3192,71 @@ fn intent_act(
     let Some(key) = key else {
         return Err(Failure::refused(format!(
             "only a person acts on an intent: boom intent {} takes the person's --key, or the key in Boom's settings",
-            act.word()
+            act.as_str()
         )));
     };
     let name = target.split_once('@').map_or(target, |(name, _)| name);
-    let mut scope = Scope {
+    let scope = Scope {
         intents: std::iter::once(name.to_owned()).collect(),
         ..Scope::default()
     };
-    // The intents that a split makes are read, for the judge to find
-    // whether an intent holds their names.
-    scope.intents.extend(
-        into.iter()
-            .filter_map(|given| given.split_once('='))
-            .map(|(made, _)| made.trim().to_owned()),
-    );
     let mut store = Store::open_to_write(path)?;
     let signer = keys.signer(key)?;
-    let mut acted = None;
-    let (written, state) = write_told(&mut store, &scope, Some(signer.as_ref()), &[], |state| {
-        let (name, version) = intent_target(state, act, target)?;
-        let mut made = Vec::new();
-        if act == IntentMove::Split {
-            made = split_into(&name, &version, into)?;
-        }
-        let person = person_of(state, signer.as_ref(), key)?;
-        let (entry_act, told) = match act {
-            IntentMove::Accept | IntentMove::Reject | IntentMove::Split => {
-                let (answer, does) = match act {
-                    IntentMove::Accept => (crate::entry::IntentAnswer::Accept, "accepts"),
-                    IntentMove::Reject => (crate::entry::IntentAnswer::Reject, "rejects"),
-                    _ => (crate::entry::IntentAnswer::Split, "splits"),
-                };
-                let mut told = format!("This act {does} the intent {name}@{version}");
-                if !made.is_empty() {
-                    told.push_str(&format!(
-                        " into {}",
-                        made.iter()
-                            .map(|made| format!("{}@{}", made.name, made.version))
-                            .collect::<Vec<_>>()
-                            .join(" and ")
-                    ));
-                }
-                told.push_str(".\n");
-                (
-                    Act::IntentAnswered {
-                        name: name.clone(),
-                        version: version.clone(),
-                        answer,
-                        into: made.clone(),
-                    },
-                    told,
-                )
-            }
-            IntentMove::Done => (
-                Act::IntentMarkedDone {
-                    name: name.clone(),
-                    version: version.clone(),
-                },
-                format!("This act marks the intent {name}@{version} done.\n"),
-            ),
-            IntentMove::Reopen => (
-                Act::IntentReopened {
-                    name: name.clone(),
-                    version: version.clone(),
-                },
-                format!("This act reopens the intent {name}@{version}.\n"),
-            ),
-            IntentMove::Cancel => (
-                Act::IntentCanceled {
-                    name: name.clone(),
-                    version: version.clone(),
-                },
-                format!("This act cancels the intent {name}@{version}.\n"),
-            ),
-        };
-        let act_name = entry_act.name().to_owned();
-        acted = Some((act_name, name, version, made));
-        Ok((
-            Entry {
-                at: env.clock.now(),
-                rules: crate::judge::RULES,
-                read: None,
-                actor: Actor::Person(person),
-                act: entry_act,
-            },
-            told,
-        ))
+    let state = store.state_for(&scope)?;
+    let (name, version) = intent_target(&state, &act, target)?;
+    let mut asked = act::AskedOfIntent {
+        act,
+        intent: name.clone(),
+        version: version.clone(),
+        person: person_of(&state, signer.as_ref(), key)?,
+        at: env.clock.now(),
+        fixed: store.fixed()?,
+    };
+    let wait = path.push_wait;
+    let mut given = once_pushed(wait, || {
+        asked.fixed = store.fixed()?;
+        store.read(|db| act::written_of_intent(db, &asked))
     })?;
-    let (act_name, name, version, made) = acted.expect("an act written was made");
+    let mut again = false;
+    let (act, seq, state) = loop {
+        let act = match given {
+            WrittenOfIntent::Repeats { seq, act } => break (act, seq, store.state_for(&scope)?),
+            WrittenOfIntent::ToSign(act) => act,
+        };
+        if !again {
+            let body = act
+                .words
+                .body
+                .as_deref()
+                .map(|body| store.read(|db| store::blob(db, body)))
+                .transpose()?;
+            signer.tell(&intent_told(
+                &asked.act,
+                &act.words,
+                body.as_deref(),
+                intents_made(&act.entry.act),
+            ));
+        }
+        let signature = store.sign(signer.as_ref(), act.signed.as_bytes())?;
+        match store.append(&act.signed, Some(&signature), &[]) {
+            Err(Failure::Refused(why)) if !again && why.contains("signers_last_act") => {
+                again = true;
+                given = store.read(|db| act::written_of_intent(db, &asked))?;
+            }
+            appended => {
+                let (written, state) = appended?;
+                break (act.entry.act, written.seq(), state);
+            }
+        }
+    };
     Ok(intent_act_answer(
         path,
-        &act_name,
-        written.seq(),
+        act.name(),
+        seq,
         &state,
         &name,
         &version,
-        &made,
+        intents_made(&act),
     ))
 }
 
@@ -4659,13 +4790,17 @@ pub(crate) fn accept_versions(
     let state = if waiting.is_empty() {
         store.state_for(&scope)?
     } else {
-        let told = accept_told(&state, &waiting);
         let entry = Entry {
             at: now,
             rules: crate::judge::RULES,
             read: Some(read.clone()),
             actor: Actor::Person(person.clone()),
             act: Act::Accepted { versions: waiting },
+        };
+        let (state, entry) = read_by_its_person(store, &scope, state, entry)?;
+        let told = match &entry.act {
+            Act::Accepted { versions } => accept_told(&state, versions),
+            _ => String::new(),
         };
         let signed = entry.signed_part();
         if let Verdict::Refused(why) = judge::judge(
@@ -5075,14 +5210,20 @@ pub fn reject_versions(
 /// written, and appends it. Where the append is refused because the
 /// person signed another act meanwhile, it asks the judge again, read up
 /// to the event that the store had fixed now, and the key signs again
-/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). The page's
-/// Accept, Send back and Drop write through it.
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). Where the
+/// cloud does not hold a version that it takes yet, it waits for the push
+/// ([`once_pushed`]). The page's Accept, Send back and Drop write through
+/// it.
 pub fn write_act(
     store: &mut Store,
     signer: &dyn Signer,
     asked: &act::Asked,
 ) -> Result<(Written, State), Failure> {
-    let written = store.read(|db| act::written(db, asked))?;
+    let mut asked = asked.clone();
+    let written = once_pushed(store.location().push_wait, || {
+        asked.fixed = store.fixed()?;
+        store.read(|db| act::written(db, &asked))
+    })?;
     let told = match (asked.ending, &written.entry.act) {
         (act::Ending::Accept, Act::Accepted { versions }) => {
             let state = store.state_for(&Scope::names(
@@ -5628,7 +5769,7 @@ fn show_in(
                 .map(|view| (claim, view))
         })
         .ok_or_else(|| Failure::refused(format!("the claim {name} has no version {version}")))?;
-    let body = body_text(conn, view.body.as_deref())?;
+    let body = store::body_text(conn, view.body.as_deref())?;
     let (imported, history) = proposed_with(conn, view.proposed_in)?;
     let mut object = serde_json::Map::new();
     object.insert("format".into(), json!("boom-show/3"));
@@ -6096,7 +6237,7 @@ fn claim_shown(
         .versions
         .last()
         .ok_or_else(|| Failure::not_run(format!("the claim {} has no version", claim.name)))?;
-    let newest_body = body_text(conn, newest.body.as_deref())?;
+    let newest_body = store::body_text(conn, newest.body.as_deref())?;
     let others: Vec<_> = claim.versions.iter().rev().skip(1).collect();
     let mut words = format!(
         "{} {}, {}\n\nnewest: {}\n{}\nbinds: {}\n",
@@ -6283,16 +6424,6 @@ fn proposed_with(conn: &dyn Db, seq: u64) -> Result<(Option<Imported>, Option<Hi
             "entry {seq} is not the proposal its version names"
         ))),
     }
-}
-
-/// The text of the body whose fingerprint is `fingerprint`, or none.
-fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>, Failure> {
-    fingerprint
-        .map(|fingerprint| {
-            String::from_utf8(store::blob(conn, fingerprint)?)
-                .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))
-        })
-        .transpose()
 }
 
 /// The claim's name and the version that the entry numbered `number`
@@ -7072,8 +7203,12 @@ fn verify(json: bool, path: Result<Location, Failure>) -> Outcome {
         verified.seq, verified.head
     );
     if let Some(stopped) = &verified.stopped {
+        let why = match stopped.rules {
+            None => "does not read it".to_owned(),
+            Some(rules) => format!("does not know its rule set {rules}"),
+        };
         words.push_str(&format!(
-            "The entries from {}, {}, on are not checked: this boom does not read it.\n",
+            "The entries from {}, {}, on are not checked: this boom {why}.\n",
             stopped.number, stopped.event
         ));
     }
@@ -7421,11 +7556,38 @@ fn query(
 /// The rules of the repository `named`, or else of the session's, whole,
 /// from one read of the store's tables, appending nothing
 /// (boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with).
+/// Where `input` holds an object, what it asks for: some kinds of the
+/// same, or each rule that a piece of work names, whole, for which it
+/// needs no repository
+/// (a-launched-session-starts-with-what-its-stage-its-repository-and-its-work-name).
 fn rules(
     path: Result<Location, Failure>,
     named: Option<&str>,
     env: &Env,
+    input: &mut dyn std::io::Read,
 ) -> Result<Answer, Failure> {
+    let mut given = String::new();
+    input.read_to_string(&mut given).map_err(|error| {
+        Failure::refused(format!(
+            "the standard input of boom rules cannot be read: {error}"
+        ))
+    })?;
+    let kinds = match Asked::read(&given)? {
+        None => crate::rules::KINDS.to_vec(),
+        Some(Asked::Repository { kinds }) => kinds,
+        Some(Asked::Work { kinds, rules }) => {
+            return Store::open(&path?)?.read(|conn| {
+                let work = crate::rules::work(conn, &kinds, &rules)?;
+                with_stopped(
+                    conn,
+                    Answer {
+                        json: work.json(),
+                        words: work.words(),
+                    },
+                )
+            });
+        }
+    };
     let path = path?;
     repository::check_launcher(env.boom_repository.as_deref())?;
     let mut store = Store::open(&path)?;
@@ -7441,7 +7603,7 @@ fn rules(
                 "boom rules answers for a repository: name it with --repository, or register its remote with boom repo add",
             )
         })?;
-        let rules = crate::rules::read(conn, &repository)?;
+        let rules = crate::rules::read(conn, &repository, &kinds)?;
         with_stopped(
             conn,
             Answer {
@@ -8128,4 +8290,67 @@ fn terms_found(
         }
     }
     Ok(Some(report))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    fn unread(how: &str) -> Failure {
+        Failure::refused(format!("an-intent@000000000000 {how}: entry 3"))
+    }
+
+    /// An act that waits for a push goes on once the push has come, and any
+    /// other failure ends the wait at once.
+    #[test]
+    fn an_act_goes_on_once_its_proposal_is_pushed() {
+        let wait = store::PushWait(Duration::from_secs(30));
+        let mut tries = 0;
+        let given = once_pushed(wait, || {
+            tries += 1;
+            if tries < 3 {
+                Err(unread(act::UNREAD_VERSION))
+            } else {
+                Ok(tries)
+            }
+        });
+        assert!(matches!(given, Ok(3)));
+        let mut tries = 0;
+        let refused: Result<(), Failure> = once_pushed(wait, || {
+            tries += 1;
+            Err(Failure::refused("no person bo is registered"))
+        });
+        assert!(matches!(refused, Err(Failure::Refused(why)) if why.contains("no person bo")));
+        assert_eq!(tries, 1);
+    }
+
+    /// Once the wait has passed, the refusal says that the proposal is not
+    /// in the cloud, and that of an intent that another person moved keeps
+    /// the judge's words.
+    #[test]
+    fn an_act_whose_proposal_is_not_pushed_in_time() {
+        let wait = store::PushWait(Duration::ZERO);
+        let refused = |how: &str| {
+            let given: Result<(), Failure> = once_pushed(wait, || Err(unread(how)));
+            match given {
+                Err(Failure::Refused(why)) => why,
+                other => panic!("the act is refused: {other:?}"),
+            }
+        };
+        assert_eq!(
+            refused(act::UNREAD_VERSION),
+            "This proposal is not in the cloud yet."
+        );
+        assert!(refused(act::UNREAD_MOVE).contains(act::UNREAD_MOVE));
+    }
+
+    #[test]
+    fn words_that_hide_words_are_escaped() {
+        assert_eq!(
+            escaped("Pay\u{1b}[2K\r\u{9b}\u{202e}\u{200b} \u{e9}\u{4e2d}"),
+            "Pay\\u{1b}[2K\\u{d}\\u{9b}\\u{202e}\\u{200b} \u{e9}\u{4e2d}"
+        );
+    }
 }
