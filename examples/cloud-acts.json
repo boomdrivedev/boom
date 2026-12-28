@@ -473,6 +473,93 @@
     ],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186"
+      },
+      {
+        "level": "system",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f"
+      },
+      {
+        "level": "system",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9934ccc871bf",
+        "html": "<p>Every amount is kept in cents.</p>"
+      },
+      {
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "090dde59382a",
+        "html": "<p>A currency&#39;s code is written in upper case.</p>"
+      },
+      {
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      },
+      {
+        "claim": "money-in-boom",
+        "version": "c03247149837",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0e08f33d3788",
+        "html": "<p>Money in Boom</p>"
+      },
+      {
+        "claim": "money-in-boom",
+        "version": "c03247149837",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "c3694b89e54d",
+        "html": "<h1>Money in Boom</h1>\n"
+      },
+      {
+        "claim": "money-in-boom",
+        "version": "c03247149837",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "177518078bfa",
+        "html": "<p>An amount names its currency and is kept in cents.</p>\n"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [
+      {
+        "note": "3adc311328d8",
+        "claim": "money-in-boom",
+        "version": "c03247149837",
+        "paragraph": 2,
+        "entry": 6,
+        "open": 1,
+        "shown": "{\"note\":\"3adc311328d8\",\"claim\":\"money-in-boom\",\"version\":\"c03247149837\",\"paragraph\":2,\"fingerprint\":\"177518078bfa\",\"selected\":null,\"person\":\"bo\",\"words\":\"Say which currencies.\",\"at\":1763424000,\"entry\":6,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
     "search": [
       {
         "name": "money-has-currency",

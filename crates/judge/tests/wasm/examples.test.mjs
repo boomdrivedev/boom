@@ -13,8 +13,11 @@
 // example's rows, the intents' among them, its `waiting`, its `closed`,
 // its `pages`, its `unsent`, its `sends`, its `book`, its `levels` and its
 // `acts`, and the module's authors of a person's act and its signed part of
-// a person's note held to the judge's words
-// (booms-webassembly-judge-is-held-to-the-examples-by-bun;
+// a person's note held to the judge's words. SQL over the tables alone
+// gives the batches, the levels and the page of each version too, but for
+// a paragraph's words, held to the module's answers
+// (a-stores-materializers-write-what-a-view-reads;
+// booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
 // booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;

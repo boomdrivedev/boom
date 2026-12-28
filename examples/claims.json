@@ -1035,6 +1035,244 @@
       }
     ],
     "book": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/billing",
+        "repository": "shop",
+        "context": "billing",
+        "context_version": "6814419a3b8b"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "amount",
+        "version": "46c685c70b7c"
+      },
+      {
+        "level": "shop",
+        "claim": "amounts-fit-in-128-bits",
+        "version": "520fbe65609d"
+      },
+      {
+        "level": "shop",
+        "claim": "amounts-in-cents",
+        "version": "15642a128fe5"
+      },
+      {
+        "level": "shop",
+        "claim": "amounts-in-cents",
+        "version": "f91765e721d9"
+      },
+      {
+        "level": "shop",
+        "claim": "cents-fit-in-64-bits",
+        "version": "a293264a7549"
+      },
+      {
+        "level": "shop",
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb"
+      },
+      {
+        "level": "shop",
+        "claim": "money-is-an-integer",
+        "version": "b82582a76329"
+      },
+      {
+        "level": "shop",
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d"
+      },
+      {
+        "level": "shop",
+        "claim": "prices-include-tax",
+        "version": "1cec7c4dba98"
+      },
+      {
+        "level": "shop",
+        "claim": "refunds-name-their-payment",
+        "version": "4407faf2b781"
+      },
+      {
+        "level": "shop",
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8"
+      },
+      {
+        "level": "shop/billing",
+        "claim": "invoices-never-change",
+        "version": "5264c1ae3654"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amount",
+        "version": "46c685c70b7c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a75125e9a9e0",
+        "html": "<p>An amount is a number of cents and its currency.</p>"
+      },
+      {
+        "claim": "amounts-fit-in-128-bits",
+        "version": "520fbe65609d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "955f244f28c8",
+        "html": "<p>No amount exceeds 2^127 cents.</p>"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "15642a128fe5",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9934ccc871bf",
+        "html": "<p>Every amount is kept in cents.</p>"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "15642a128fe5",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "54afc2c273e4",
+        "html": "<h1>Amounts in cents</h1>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "15642a128fe5",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "96a47a4a8946",
+        "html": "<p>An amount is an integer number of cents, never a float.</p>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "f91765e721d9",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "5d842c4a6280",
+        "html": "<p>Every amount is kept in cents of its currency.</p>"
+      },
+      {
+        "claim": "billing",
+        "version": "6814419a3b8b",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1e6d5861190a",
+        "html": "<p>Billing issues the invoices.</p>"
+      },
+      {
+        "claim": "cents-fit-in-64-bits",
+        "version": "a293264a7549",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "fdc96e885a47",
+        "html": "<p>No amount exceeds 2^63 cents.</p>"
+      },
+      {
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1a6dc4fc12a0",
+        "html": "<p>A discount is a percentage of its price.</p>"
+      },
+      {
+        "claim": "invoices-never-change",
+        "version": "5264c1ae3654",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "faf56a17255e",
+        "html": "<p>An invoice never changes once it is issued.</p>"
+      },
+      {
+        "claim": "money-is-an-integer",
+        "version": "b82582a76329",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "61724e745a5a",
+        "html": "<p>Money is an integer number of cents.</p>"
+      },
+      {
+        "claim": "money-is-an-integer",
+        "version": "b82582a76329",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "money-is-an-integer",
+        "version": "b82582a76329",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "8053d86d2364",
+        "html": "<p>Floats round.</p>\n"
+      },
+      {
+        "claim": "money-is-an-integer",
+        "version": "b82582a76329",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "a15c7c13f167",
+        "html": "<h2>Decision</h2>\n"
+      },
+      {
+        "claim": "money-is-an-integer",
+        "version": "b82582a76329",
+        "number": 4,
+        "kind": "text",
+        "fingerprint": "1cf262b422b1",
+        "html": "<p>Money is an integer of cents.</p>\n"
+      },
+      {
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      },
+      {
+        "claim": "prices-include-tax",
+        "version": "1cec7c4dba98",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "4b3aed0efd58",
+        "html": "<p>Every price includes its tax.</p>"
+      },
+      {
+        "claim": "refunds-name-their-payment",
+        "version": "4407faf2b781",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "440f6fcce2b8",
+        "html": "<p>Each refund names the payment that it returns.</p>"
+      },
+      {
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2725d1c31496",
+        "html": "<p>A refund names its payment.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
     "search": [
       {
         "name": "amount",

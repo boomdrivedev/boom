@@ -914,6 +914,204 @@
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186"
+      },
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "ca50a26d2c9b"
+      },
+      {
+        "level": "system",
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb"
+      },
+      {
+        "level": "system",
+        "claim": "invoices-are-numbered",
+        "version": "1d84971839b7"
+      },
+      {
+        "level": "system",
+        "claim": "invoices-never-change",
+        "version": "73e396ffd7fb"
+      },
+      {
+        "level": "system",
+        "claim": "invoices-never-change",
+        "version": "c35cec766bc4"
+      },
+      {
+        "level": "system",
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d"
+      },
+      {
+        "level": "system",
+        "claim": "prices-include-tax",
+        "version": "93b04c4c8764"
+      },
+      {
+        "level": "system",
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "3f8a07e039c9"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9934ccc871bf",
+        "html": "<p>Every amount is kept in cents.</p>"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "ca50a26d2c9b",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "5d842c4a6280",
+        "html": "<p>Every amount is kept in cents of its currency.</p>"
+      },
+      {
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1a6dc4fc12a0",
+        "html": "<p>A discount is a percentage of its price.</p>"
+      },
+      {
+        "claim": "invoices-are-numbered",
+        "version": "1d84971839b7",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a8cb1addb2b6",
+        "html": "<p>Each invoice has a number.</p>"
+      },
+      {
+        "claim": "invoices-never-change",
+        "version": "73e396ffd7fb",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f6a5ac0472af",
+        "html": "<p>An invoice never changes.</p>"
+      },
+      {
+        "claim": "invoices-never-change",
+        "version": "c35cec766bc4",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "faf56a17255e",
+        "html": "<p>An invoice never changes once it is issued.</p>"
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "38eeb1800424",
+        "html": "<p>Money, end to end</p>"
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "ccab0a8f91fd",
+        "html": "<h1>Money, end to end</h1>\n"
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "4875698a9f8f",
+        "html": "<p>A record never holds its status, and every amount is kept in cents.</p>\n"
+      },
+      {
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      },
+      {
+        "claim": "prices-include-tax",
+        "version": "93b04c4c8764",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "4b3aed0efd58",
+        "html": "<p>Every price includes its tax.</p>"
+      },
+      {
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2725d1c31496",
+        "html": "<p>A refund names its payment.</p>"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "3f8a07e039c9",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "e74f47af52cb",
+        "html": "<p>No record holds its status, and each reads it from its events.</p>"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "position": 0,
+        "included": "status-read-from-events",
+        "included_version": "febbd1c3e80e",
+        "paragraph": null
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "position": 1,
+        "included": "amounts-in-cents",
+        "included_version": "7a7370188186",
+        "paragraph": null
+      }
+    ],
+    "page_notes": [],
     "search": [
       {
         "name": "amounts-in-cents",
