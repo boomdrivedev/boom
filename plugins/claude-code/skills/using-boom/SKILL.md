@@ -123,7 +123,9 @@ written in the person's name:
   it rejects. A drop names no note.
 - `boom note`: a person writes a note on one paragraph of a version of
   any claim, its statement or a paragraph of its body, and may give the
-  words that the note is about with `--selected`.
+  words that the note is about with `--selected`. The key that signs the
+  note says who writes it: `boom note` and `boom page` take no
+  `--person`.
 - `boom send`, and Send in the bar of `boom page`: a person sends every
   note of theirs not yet sent, once they finish reading, in one entry in
   their name with no key. You never send a person's notes, though no

@@ -564,15 +564,13 @@ fn generated(seed: u64) -> Place {
                     let named = format!("{}@{}", target.name, target.version);
                     let paragraph = (1 + numbers.below(3)).to_string();
                     let words = format!("A note that the generator wrote at {act}.");
-                    let (person, key) = persons[numbers.below(2)];
+                    let (_, key) = persons[numbers.below(2)];
                     tried(&[
                         "note",
                         &named,
                         "--paragraph",
                         &paragraph,
                         &words,
-                        "--person",
-                        person,
                         "--key",
                         key,
                     ]);

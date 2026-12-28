@@ -294,7 +294,6 @@ fn page(place: &Place, keys: &Arc<support::SoftKeys>) -> Served {
         port: PORT,
         open: false,
         idle: 60,
-        person: Some("chuck".to_owned()),
         touch_for: boom::sign::TOUCH_FOR,
     };
     served_with(place, &place.location(), options, keys.clone())

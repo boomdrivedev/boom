@@ -156,17 +156,7 @@ fn the_notes_of_the_judges_page() {
     let v1 = one_narrative(&place, &[]);
     let ada = place.registered(&place.key_of("chuck"), "ada", 2);
     let target = format!("{NAME}@{v1}");
-    let asked = place.json(&[
-        "note",
-        &target,
-        "--paragraph",
-        "2",
-        DRIVE,
-        "--person",
-        "ada",
-        "--key",
-        &ada,
-    ])["note"]
+    let asked = place.json(&["note", &target, "--paragraph", "2", DRIVE, "--key", &ada])["note"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -187,8 +177,6 @@ fn the_notes_of_the_judges_page() {
         "--paragraph",
         "3",
         "Say how.",
-        "--person",
-        "chuck",
         "--key",
         &place.key_of("chuck"),
     ])["note"]
@@ -649,7 +637,7 @@ fn a_claims_page_and_the_view_waiting_on_you() {
     }
 
     place.settings_key(&chuck);
-    let page = served(&place, &["--person", "chuck"]);
+    let page = served(&place, &[]);
     for html in pages(&page) {
         assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
         assert!(html.contains(&script), "{html}");
@@ -689,8 +677,7 @@ pub(super) struct Served {
 }
 
 /// The server of `boom page <args>` on the place's store: a narrative,
-/// `--view <outline>`, `--person <name>` and `--drive <id>`, as `boom
-/// page` reads them.
+/// `--view <outline>` and `--drive <id>`, as `boom page` reads them.
 pub(super) fn served(place: &Place, args: &[&str]) -> Served {
     let mut location = place.location();
     let mut options = boom::page::Options {
@@ -699,14 +686,12 @@ pub(super) fn served(place: &Place, args: &[&str]) -> Served {
         port: PORT,
         open: false,
         idle: 60,
-        person: None,
         touch_for: boom::sign::TOUCH_FOR,
     };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match *arg {
             "--view" => options.view = args.next().map(|view| view.to_string()),
-            "--person" => options.person = args.next().map(|person| person.to_string()),
             "--drive" => location.drive = args.next().unwrap().to_string(),
             target => options.target = Some(target.to_owned()),
         }
@@ -1204,8 +1189,11 @@ fn a_form_of_another_site_with_no_referrer() {
     assert_eq!(place.log().len(), before.len() + 1);
 }
 
+/// The key of Boom's settings says whose page it is, as the settings are
+/// at each request, and with none a page of two persons gives no form
+/// (who-signed-is-read-from-the-key).
 #[test]
-fn two_persons_and_no_person() {
+fn the_key_of_the_settings_says_whose_page_it_is() {
     let place = Place::new();
     let ada = place.made();
     let bo = place.registered(&ada, "bo", 2);
@@ -1214,16 +1202,34 @@ fn two_persons_and_no_person() {
     let body = page.page(NAME).body;
     assert!(!body.contains("<form method=\"post\""), "{body}");
     assert!(
-        body.contains(&format!("boom page {NAME} --person")),
+        body.contains("settings name the key that signs a note"),
         "{body}"
     );
-    // The key of Boom's settings says whose page it is
-    // (who-signed-is-read-from-the-key).
-    place.settings_key(&bo);
-    for args in [&[NAME][..], &[NAME, "--person", "bo"]] {
-        let body = served(&place, args).page(NAME).body;
-        assert!(body.contains("<form method=\"post\""), "{args:?}: {body}");
+    assert!(!body.contains("--person"), "{body}");
+    for (person, key) in [("bo", &bo), ("ada", &ada)] {
+        place.settings_key(key);
+        let body = page.page(NAME).body;
+        assert!(
+            body.contains(&format!("Write a note on ¶1 as {person}\"")),
+            "{person}: {body}"
+        );
     }
+}
+
+/// `boom page` takes no name of a person, and says in one line that the
+/// key does, before it opens a store.
+#[test]
+fn a_person_named_to_the_page() {
+    let place = Place::new();
+    let outcome = place.run(&["page", "--no-open", "--person", "ada"]);
+    assert_eq!(outcome.code, 2, "{outcome:?}");
+    assert_eq!(
+        outcome.stderr,
+        "boom: refused: the key of Boom's settings says who writes on the page: boom page takes no --person\n"
+    );
+    assert!(outcome.stdout.is_empty(), "{outcome:?}");
+    let help = place.run_bare(&["page", "--help"]).stdout;
+    assert!(!help.contains("--person"), "{help}");
 }
 
 #[test]

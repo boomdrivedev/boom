@@ -904,7 +904,7 @@ pub fn claim_page(
             key = escape(context.signing.key_words())
         );
     }
-    main.push_str(&no_form_hint(context, name));
+    main.push_str(&no_form_hint(context));
     if page.paragraphs.len() > 1 {
         main.push_str("<div class=\"body\">\n");
         for paragraph in page
