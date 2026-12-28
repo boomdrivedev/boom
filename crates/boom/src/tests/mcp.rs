@@ -839,7 +839,8 @@ fn a_note_asked_of_the_server() {
     ]);
     assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
     let message = answers[1]["error"]["message"].as_str().unwrap();
-    assert!(message.contains("note"), "{message}");
+    assert!(message.contains("no tool is named note"), "{message}");
+    assert!(message.contains("no key signs it"), "{message}");
     assert_eq!(place.log(), before);
 }
 
@@ -890,7 +891,7 @@ fn the_instructions_name_the_note() {
     assert!(instructions.contains("boom page"), "{instructions}");
     assert!(instructions.contains("boom note"), "{instructions}");
     assert!(
-        instructions.contains("the key that signs the note says who writes it"),
+        instructions.contains("no key signs it: the send back that a person signs names it"),
         "{instructions}"
     );
 }

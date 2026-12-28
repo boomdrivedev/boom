@@ -134,7 +134,7 @@ fn a_path_in_each_kind_of_words() {
     ]);
     let target = format!("{MONEY}@{}", proposed["version"].as_str().unwrap());
     let note = "Name the file, as ~/notes/money.md does.";
-    place.json(&["note", &target, "--paragraph", "0", note, "--key", &ada]);
+    place.json(&["note", &target, "--paragraph", "0", note]);
     let reason = "It is said in ~/notes already.";
     place.json(&["reject", &target, "--reason", reason, "--key", &ada]);
 

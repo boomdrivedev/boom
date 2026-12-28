@@ -1475,7 +1475,8 @@ impl Place {
     }
 
     /// A note on paragraph `paragraph` of `target`, by the one person of
-    /// the store, signed by their key, giving its answer.
+    /// the store, its first where it registers several, with no key,
+    /// giving its answer.
     pub fn noted(&self, target: &str, paragraph: u64, words: &str) -> serde_json::Value {
         let paragraph = paragraph.to_string();
         let persons: Vec<String> = self
@@ -1488,15 +1489,14 @@ impl Place {
                 signed["person"].as_str().unwrap().to_owned()
             })
             .collect();
-        let key = self.key_of(&persons[0]);
         self.json(&[
             "note",
             target,
             "--paragraph",
             &paragraph,
             words,
-            "--key",
-            &key,
+            "--person",
+            &persons[0],
         ])
     }
 

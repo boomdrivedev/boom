@@ -140,12 +140,12 @@ fn notes_html(batch: &Batch) -> String {
 /// the key of Boom's settings, a form that sends `POST` to the page with
 /// Accept, where Boom takes the batch, Send back with the count of the
 /// notes that the judge's batch gives, and Drop, each of those notes above
-/// the buttons ([`notes_html`]), and the page that it is on, after the box of an act on the batch whose key waits, or that was
-/// not written, its reason holding the words that the person had given it
-/// where the page keeps them (no-page-loses-what-a-person-has-typed);
-/// otherwise the commands
-/// of a send back and a drop, each naming each proposed version of the
-/// batch
+/// the buttons ([`notes_html`]), and the page that it is on. It follows the
+/// box of an act on the batch whose key waits, or that was not written, and
+/// its reason holds the words that the person had given it where the page
+/// keeps them (no-page-loses-what-a-person-has-typed). Otherwise the
+/// commands of a send back and a drop, each naming each proposed version of
+/// the batch
 /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings,
 /// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 pub fn acts_html(batch: &Batch, context: &Context) -> String {

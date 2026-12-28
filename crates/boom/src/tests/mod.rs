@@ -11,6 +11,7 @@ mod cloud;
 mod support;
 
 mod acts;
+mod acts_of_notes;
 mod approvals;
 mod attachments;
 mod authors;

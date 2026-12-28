@@ -139,8 +139,6 @@ fn no_key_in_the_settings() {
         "--paragraph",
         "0",
         "Say which record.",
-        "--key",
-        &chuck,
     ]);
     let page = served(&place, &[]);
     counts(&page, &page.at(""), "1 note not yet sent", "/");
@@ -153,15 +151,15 @@ fn two_persons_and_the_key_of_the_settings() {
     let bo = place.registered(&ada, "bo", 2);
     let v1 = place.proposed(STATUS, RECORD);
     place.accepted(STATUS, &v1, &ada);
-    for (person, key) in [("ada", &ada), ("bo", &bo)] {
+    for person in ["ada", "bo"] {
         let answer: Value = place.json(&[
             "note",
             &format!("{STATUS}@{v1}"),
             "--paragraph",
             "0",
             &format!("Say which record, {person}."),
-            "--key",
-            key,
+            "--person",
+            person,
         ]);
         assert_eq!(answer["person"], person);
     }

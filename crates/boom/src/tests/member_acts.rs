@@ -72,9 +72,9 @@ fn bo_with_a_passkey(place: &Place) -> (String, String) {
 }
 
 /// The narrative proposed by an agent, including `status-read-from-events`,
-/// and bo's note on its paragraph 2, signed by bo's passkey: giving the
-/// narrative's version and the note's name.
-fn narrative_with_bos_note(place: &Place, bo: &str) -> (String, String) {
+/// and bo's note on its paragraph 2: giving the narrative's version and the
+/// note's name.
+fn narrative_with_bos_note(place: &Place) -> (String, String) {
     place.proposed(STATUS, "A record never holds its status.");
     let story = place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS])["version"]
         .as_str()
@@ -86,8 +86,8 @@ fn narrative_with_bos_note(place: &Place, bo: &str) -> (String, String) {
         "--paragraph",
         "2",
         "Name the claim.",
-        "--key",
-        bo,
+        "--person",
+        "bo",
     ])["note"]
         .as_str()
         .unwrap()
@@ -115,7 +115,7 @@ fn a_members_accept_as_the_cloud_writes_it() {
 fn a_members_send_back_as_the_cloud_writes_it() {
     let place = Place::new();
     let (_, bo) = bo_with_a_passkey(&place);
-    let (story, note) = narrative_with_bos_note(&place, &bo);
+    let (story, note) = narrative_with_bos_note(&place);
     let written = written(&place, Ending::SendBack, NAME, &story, "bo");
     let signed: Value = serde_json::from_str(&written.signed).unwrap();
     assert_eq!(signed["round"], "send_back");

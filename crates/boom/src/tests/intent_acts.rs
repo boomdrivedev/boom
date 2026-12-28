@@ -567,10 +567,10 @@ fn an_act_on_a_version_that_its_person_had_not_read() {
 }
 
 /// Tables that the event 16 stopped, over the tables that it reads.
-struct Stale<'a>(&'a dyn Db);
+pub(super) struct Stale<'a>(pub(super) &'a dyn Db);
 
 /// The event that stops the tables of [`Stale`].
-fn stopping() -> Stopped {
+pub(super) fn stopping() -> Stopped {
     Stopped {
         number: 16,
         event: "v7.RepositorySet".to_owned(),
@@ -649,8 +649,9 @@ fn no_bytes_to_sign_from_stopped_tables() {
 }
 
 /// In a drive of the cloud whose cloud has taken no event, each act of a
-/// person's on a proposal, an intent's or a claim's, waits for the push,
-/// then says that the proposal is not in the cloud, and asks for no key.
+/// person's on a proposal that their key signs, an intent's or a claim's,
+/// waits for the push, then says that the proposal is not in the cloud, and
+/// asks for no key.
 #[test]
 fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
     let (example, mut place, key) = intents();
@@ -659,13 +660,12 @@ fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
     let before = example["events"].as_array().unwrap().len();
     let returns = format!("{RETURNS}@1106102d1dbb");
     let ships = "each-paid-order-ships-in-a-day@11695a46abce";
-    let commands: [&[&str]; 6] = [
+    let commands: [&[&str]; 5] = [
         &["intent", "accept", &returns],
         &["intent", "reject", &returns],
         &["accept", ships],
         &["reject", ships, "--drop"],
         &["reject", ships, "--reason", "Not yet."],
-        &["note", ships, "--paragraph", "0", "Say which day."],
     ];
     for command in commands {
         let mut args = command.to_vec();
@@ -683,4 +683,42 @@ fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
     assert!(key.told.lock().unwrap().is_empty());
     super::support::end_host(&place.store);
     assert_eq!(place.log().len(), before);
+}
+
+/// In a drive of the cloud whose cloud has taken no event, a person's note
+/// on a proposal is written, and names nothing that the cloud must hold
+/// first (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+#[test]
+fn a_note_on_a_proposal_that_the_cloud_does_not_hold() {
+    let (example, mut place, key) = intents();
+    super::host::attached(&mut place, &[boom::store::LOCAL]);
+    // A wait for the push would outlast the test's own bound.
+    place.env.push_wait = boom::store::PushWait(std::time::Duration::from_secs(600));
+    let before = example["events"].as_array().unwrap().len();
+    let ships = "each-paid-order-ships-in-a-day@11695a46abce";
+    let outcome = place.run_with(
+        &key,
+        &[
+            "note",
+            ships,
+            "--paragraph",
+            "0",
+            "Say which day.",
+            "--person",
+            "ada",
+        ],
+    );
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert!(key.asked.lock().unwrap().is_empty());
+    assert!(key.told.lock().unwrap().is_empty());
+    super::support::end_host(&place.store);
+    let log = place.log();
+    assert_eq!(log.len(), before + 1);
+    let last = log.last().unwrap();
+    assert_eq!(last["act"], "noted", "{last}");
+    assert_eq!(last["actor"], json!({"person": "ada"}), "{last}");
+    assert_eq!(last["signature"], Value::Null, "{last}");
+    assert_eq!(last["counted"], true, "{last}");
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+    assert!(signed.get("read_up_to").is_none(), "{signed}");
 }

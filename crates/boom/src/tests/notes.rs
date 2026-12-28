@@ -1,15 +1,12 @@
-//! A person's note on a paragraph of a version of a narrative: an entry
-//! of the person's, signed by their key, open until a later version of
-//! the narrative answers it.
+//! A person's note on a paragraph of a version of any claim: an entry with
+//! the person's name and no signature, open until a later version of the
+//! claim answers it
+//! (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
 
 use super::support;
 
-use std::cell::RefCell;
-use std::path::PathBuf;
-
 use boom::entry::{Act, Actor, Entry};
-use boom::sign::{Key, Keys, SignError, Signer};
-use boom::Failure;
+use boom_judge::act::{self, AskedOfNote};
 use serde_json::{json, Value};
 use support::{Place, NARRATIVE};
 
@@ -51,191 +48,251 @@ fn amend(place: &Place, base: &str, extra: &[&str]) -> boom::cli::Outcome {
     place.run(&args)
 }
 
+/// The log's last entry, a note of `person` that counts and that no key
+/// signed.
+fn unsigned_note_of(place: &Place, person: &str) -> Value {
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["act"], "noted", "{last}");
+    assert_eq!(last["actor"], json!({"person": person}), "{last}");
+    assert_eq!(last["rules"], boom::judge::RULES, "{last}");
+    assert_eq!(last["signature"], Value::Null, "{last}");
+    assert_eq!(last["counted"], true, "{last}");
+    last
+}
+
+/// Boom's settings name chuck's key, and a note asks for none.
 #[test]
 fn a_note_written() {
     let place = Place::new();
     let (chuck, v1) = one_narrative(&place);
     place.settings_key(&chuck);
     let target = format!("{NAME}@{v1}");
+    let signatures = place.keys.signatures();
     let outcome = place.run(&["note", &target, "--paragraph", "3", DRIVE]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
-    let last = place.log().last().unwrap().clone();
-    assert_eq!(last["act"], "noted");
-    assert_eq!(last["actor"], json!({"person": "chuck"}));
-    assert_eq!(last["counted"], true);
-    // Signed by chuck's key, the key of Boom's settings.
-    boom::sign::verify(
-        &place.keys.public_key(std::path::Path::new(&chuck)),
-        last["signed"].as_str().unwrap().as_bytes(),
-        last["signature"].as_str().unwrap(),
-    )
-    .unwrap();
+    assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    let last = unsigned_note_of(&place, "chuck");
     let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["name"], NAME);
     assert_eq!(signed["version"], v1);
     assert_eq!(signed["paragraph"], 3);
     assert_eq!(signed["words"], DRIVE);
-    assert!(signed.get("selected").is_none(), "{signed}");
+    for absent in ["selected", "read_up_to", "signers_last_act"] {
+        assert!(signed.get(absent).is_none(), "{absent}: {signed}");
+    }
 }
 
-/// A note signed with `--key`: the key of `--key` signs, and Boom's
-/// settings name none.
+/// `--person` names the one of two persons who writes, whatever key Boom's
+/// settings name.
 #[test]
-fn a_note_signed_with_key() {
-    let place = Place::new();
-    let (chuck, v1) = one_narrative(&place);
-    let target = format!("{NAME}@{v1}");
-    let outcome = place.run(&["note", &target, "--paragraph", "1", DRIVE, "--key", &chuck]);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
-    let last = place.log().last().unwrap().clone();
-    assert_eq!(last["act"], "noted");
-    assert_eq!(last["actor"], json!({"person": "chuck"}));
-    assert_eq!(last["counted"], true);
-    boom::sign::verify(
-        &place.keys.public_key(std::path::Path::new(&chuck)),
-        last["signed"].as_str().unwrap().as_bytes(),
-        last["signature"].as_str().unwrap(),
-    )
-    .unwrap();
-}
-
-/// The key that signs a note says whose it is, the one that `--key` names
-/// and the key of Boom's settings, where the store registers two persons
-/// (who-signed-is-read-from-the-key).
-#[test]
-fn a_note_is_of_the_holder_of_its_key() {
+fn a_note_of_two_persons() {
     let place = Place::new();
     let ada = place.made();
-    let bo = place.registered(&ada, "bo", 2);
-    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
-    let target = format!("{NAME}@{v1}");
-    let note = ["note", &target, "--paragraph", "1", DRIVE];
-    let answer = place.json(&[&note[..], &["--key", &bo]].concat());
-    assert_eq!(answer["person"], "bo");
+    place.registered(&ada, "bo", 2);
     place.settings_key(&ada);
-    let answer = place.json(&note);
-    assert_eq!(answer["person"], "ada");
-    let log = place.log();
-    for (entry, person) in log[log.len() - 2..].iter().zip(["bo", "ada"]) {
-        assert_eq!(entry["act"], "noted");
-        assert_eq!(entry["actor"], json!({"person": person}));
-        assert_eq!(entry["counted"], true, "{entry}");
-    }
-}
-
-/// Keys that no one touches: each gives its public half, keeps the signed
-/// part that it was asked to sign, and signs nothing.
-struct NeverTouched<'a> {
-    place: &'a Place,
-    asked: RefCell<Vec<String>>,
-}
-
-struct NoTouch<'a> {
-    public_key: ssh_key::PublicKey,
-    keys: &'a NeverTouched<'a>,
-}
-
-impl Keys for NeverTouched<'_> {
-    fn signer(&self, key: &Key) -> Result<Box<dyn Signer + '_>, Failure> {
-        Ok(Box::new(NoTouch {
-            public_key: self.place.keys.public_key(&key.path),
-            keys: self,
-        }))
-    }
-}
-
-impl Signer for NoTouch<'_> {
-    fn public_key(&self) -> &ssh_key::PublicKey {
-        &self.public_key
-    }
-
-    fn sign(&self, _namespace: &str, message: &[u8]) -> Result<String, SignError> {
-        let message = String::from_utf8(message.to_vec()).unwrap();
-        self.keys.asked.borrow_mut().push(message);
-        Err(SignError::NotSigned {
-            program: PathBuf::from("ssh-keygen"),
-            why: "was not touched".to_owned(),
-        })
-    }
-
-    fn tell(&self, _words: &str) {}
-}
-
-/// What a key is asked to sign names its own holder, read before any
-/// touch: bo's key asks for a note of bo, and ada's for one of ada
-/// (who-signed-is-read-from-the-key).
-#[test]
-fn the_signed_part_names_the_holder_of_the_key() {
-    let place = Place::new();
-    let ada = place.made();
-    let bo = place.registered(&ada, "bo", 2);
     let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
     let target = format!("{NAME}@{v1}");
-    let before = place.log();
-    for (person, key) in [("bo", &bo), ("ada", &ada)] {
-        let keys = NeverTouched {
-            place: &place,
-            asked: RefCell::default(),
-        };
-        let outcome = place.run_with(
-            &keys,
-            &["note", &target, "--paragraph", "1", DRIVE, "--key", key],
-        );
-        assert_ne!(outcome.code, 0, "{outcome:?}");
-        let asked = keys.asked.borrow();
-        assert_eq!(asked.len(), 1, "{outcome:?}");
-        let signed: Value = serde_json::from_str(&asked[0]).unwrap();
-        assert_eq!(signed["actor"], json!({"person": person}));
-    }
-    assert_eq!(place.log(), before);
+    let signatures = place.keys.signatures();
+    let answer = place.json(&["note", &target, "--paragraph", "1", DRIVE, "--person", "bo"]);
+    assert_eq!(answer["person"], "bo");
+    assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    unsigned_note_of(&place, "bo");
 }
 
-/// A key that the store registers to no one writes no note.
+/// Boom's settings name no key.
 #[test]
-fn a_note_by_a_key_that_no_person_holds() {
+fn a_note_with_no_key() {
     let place = Place::new();
-    place.made();
-    let cy = place.key("cy", 5);
-    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
-    let target = format!("{NAME}@{v1}");
-    let note = ["note", &target, "--paragraph", "1", DRIVE];
-    place.refused(
-        &[&note[..], &["--key", &cy]].concat(),
-        &format!("the key {cy} is not registered in this store"),
-    );
+    let (_, v1) = one_narrative(&place);
+    let answer = place.json(&["note", &format!("{NAME}@{v1}"), "--paragraph", "3", DRIVE]);
+    assert_eq!(answer["person"], "chuck");
+    unsigned_note_of(&place, "chuck");
 }
 
-/// `boom note` takes no name of a person, the key's own holder's too, and
-/// says in one line that the key does, before a key is asked.
+/// `boom note` appends the signed part that the judge prepares for the same
+/// note.
 #[test]
-fn a_person_named_to_a_note() {
+fn the_commands_note_is_the_judges() {
+    let place = Place::new();
+    let (_, v1) = one_narrative(&place);
+    let asked = AskedOfNote {
+        claim: NAME.to_owned(),
+        version: v1.clone(),
+        paragraph: 3,
+        words: DRIVE.to_owned(),
+        selected: Some("record".to_owned()),
+        person: "chuck".to_owned(),
+        at: place.env.clock.now(),
+    };
+    let prepared = place.opened().read(|db| act::noted(db, &asked)).unwrap();
+    let answer = place.json(&[
+        "note",
+        &format!("{NAME}@{v1}"),
+        "--paragraph",
+        "3",
+        "--selected",
+        "record",
+        DRIVE,
+    ]);
+    assert_eq!(answer["note"], prepared.note.as_str());
+    let last = unsigned_note_of(&place, "chuck");
+    assert_eq!(last["signed"], prepared.signed.as_str());
+}
+
+/// A note is judged by the rules that it was written under
+/// (an-entry-is-judged-by-the-rules-it-was-written-under): a signed one and
+/// one with no signature of each rule set that changed what a note
+/// carries, and one of a person whom the store does not register, before a
+/// replay of the whole log and after it.
+#[test]
+fn a_note_is_judged_by_its_rule_set() {
+    const SIGNED: &str = "a note is signed by the person's key";
+    const UNSIGNED: &str = "a note carries the person's name and no signature";
     let place = Place::new();
     let (chuck, v1) = one_narrative(&place);
-    let target = format!("{NAME}@{v1}");
-    let before = place.log();
-    let signatures = place.keys.signatures();
-    for person in ["chuck", "cy"] {
-        let outcome = place.run(&[
-            "note",
-            &target,
-            "--paragraph",
-            "1",
-            DRIVE,
-            "--person",
-            person,
-            "--key",
-            &chuck,
-        ]);
-        assert_eq!(outcome.code, 2, "{outcome:?}");
-        assert_eq!(
-            outcome.stderr,
-            "boom: refused: the key that signs a note says who writes it: boom note takes no --person\n"
+    let fingerprint = boom::narrative::fingerprints(NARRATIVE)[1].clone();
+    // The rule set, the person, whether chuck's key signs the note, and why
+    // it counts for nothing, where it does.
+    let cases: [(u32, &str, bool, Option<&str>); 11] = [
+        (1, "chuck", false, None),
+        (1, "chuck", true, Some(UNSIGNED)),
+        (2, "chuck", false, Some(SIGNED)),
+        (2, "chuck", true, None),
+        (5, "chuck", false, Some(SIGNED)),
+        (5, "chuck", true, None),
+        (10, "chuck", false, Some(SIGNED)),
+        (10, "chuck", true, None),
+        (11, "chuck", false, None),
+        (11, "chuck", true, Some(UNSIGNED)),
+        (11, "cy", false, Some("no person cy is registered")),
+    ];
+    let before = place.log().len();
+    for (rules, person, signed, _) in cases {
+        place.append_by_hand(
+            &Entry {
+                at: 1_763_424_500,
+                rules,
+                read: None,
+                actor: Actor::Person(person.to_owned()),
+                act: Act::Noted {
+                    name: NAME.to_owned(),
+                    version: v1.clone(),
+                    paragraph: 2,
+                    fingerprint: fingerprint.clone(),
+                    words: format!("{person}, rule set {rules}, signed: {signed}."),
+                    selected: None,
+                },
+            },
+            signed.then(|| std::path::Path::new(&chuck)),
         );
+    }
+    let judged = |when: &str| {
+        let log = place.log();
+        let mut failures = Vec::new();
+        for (entry, (rules, person, signed, why)) in log[before..].iter().zip(cases) {
+            if entry["counted"] != why.is_none() || entry["reason"].as_str() != why {
+                failures.push(format!(
+                    "{when}, rule set {rules}, {person}, signed: {signed}: {entry}"
+                ));
+            }
+        }
+        assert_eq!(log.len(), before + cases.len());
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        let open = place.show(NAME)["notes"].as_array().unwrap().len();
+        assert_eq!(open, cases.iter().filter(|case| case.3.is_none()).count());
+    };
+    judged("before the replay");
+    assert_eq!(place.json(&["verify"])["rebuilt"], json!([]));
+    judged("after the replay");
+}
+
+const MONEY: &str = "money-has-currency";
+
+/// A note is taken on a version of any status, with no key.
+#[test]
+fn a_note_on_a_version_of_each_status() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let proposed = place.proposed("names-no-plan", "A claim names no plan.");
+    let old = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &old, &chuck);
+    let accepted = place.amended(MONEY, "Each amount names its currency.", &old);
+    place.accepted(MONEY, &accepted, &chuck);
+    let rejected = place.proposed("orders-are-paid-once", "An order is paid once.");
+    place.json(&[
+        "reject",
+        &format!("orders-are-paid-once@{rejected}"),
+        "--reason",
+        "Not yet.",
+        "--key",
+        &chuck,
+    ]);
+    let withdrawn = place.proposed("amounts-in-cents", "Every amount is in cents.");
+    place.json(&[
+        "withdraw",
+        &format!("amounts-in-cents@{withdrawn}"),
+        "--reason",
+        "A duplicate.",
+        "--provenance",
+        "run-1",
+    ]);
+    let signatures = place.keys.signatures();
+    for (name, version, status) in [
+        ("names-no-plan", &proposed, "proposed"),
+        (MONEY, &accepted, "accepted"),
+        (MONEY, &old, "superseded"),
+        ("orders-are-paid-once", &rejected, "rejected"),
+        ("amounts-in-cents", &withdrawn, "withdrawn"),
+    ] {
+        assert_eq!(place.status(name, version), status, "{name}@{version}");
+        let entries = place.log().len();
+        let target = format!("{name}@{version}");
+        let outcome = place.run(&["note", &target, "--paragraph", "0", "Say more."]);
+        assert_eq!(outcome.code, 0, "{status}: {outcome:?}");
+        assert_eq!(place.log().len(), entries + 1, "{status}");
+        unsigned_note_of(&place, "chuck");
+        assert_eq!(place.status(name, version), status, "{name}@{version}");
     }
     assert_eq!(place.keys.signatures(), signatures, "a key signed");
-    assert_eq!(place.log(), before);
-    let help = place.run_bare(&["note", "--help"]).stdout;
-    assert!(!help.contains("--person"), "{help}");
+}
+
+/// An agent proposes `<v2>` on the draft that the person reads: their note
+/// on `<v1>` stands, open, and holds the next version to an answer.
+#[test]
+fn a_note_on_an_older_draft() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let v1 = place.proposed(MONEY, "Every amount names its currency.");
+    let v2 = place.amended(MONEY, "Each amount names its currency.", &v1);
+    let note = place.json(&[
+        "note",
+        &format!("{MONEY}@{v1}"),
+        "--paragraph",
+        "0",
+        "Which currency?",
+    ])["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    unsigned_note_of(&place, "chuck");
+    let shown = place.show(MONEY)["notes"].clone();
+    assert_eq!(shown.as_array().unwrap().len(), 1, "{shown}");
+    assert_eq!(shown[0]["note"], note.as_str());
+    assert_eq!(shown[0]["version"], v1.as_str());
+    assert_eq!(shown[0]["status"], "open");
+    place.refused(
+        &[
+            "propose",
+            "invariant",
+            MONEY,
+            "An amount names its currency.",
+            "--amends",
+            &v2,
+            "--provenance",
+            "run-3",
+        ],
+        &note,
+    );
 }
 
 /// Each command that keeps `--person` signs with no key, and its help says
@@ -243,35 +300,12 @@ fn a_person_named_to_a_note() {
 #[test]
 fn a_person_is_named_only_where_no_key_signs() {
     let place = Place::new();
-    for command in ["send", "withdraw", "append"] {
+    for command in ["note", "send", "withdraw", "append"] {
         let help = place.run_bare(&[command, "--help"]).stdout;
         let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(words.contains("--person <NAME>"), "{command}: {help}");
         assert!(words.contains("since no key signs"), "{command}: {help}");
     }
-}
-
-#[test]
-fn an_agents_note() {
-    let place = Place::new();
-    let (chuck, v1) = one_narrative(&place);
-    let target = format!("{NAME}@{v1}");
-    place.refused(
-        &[
-            "note",
-            &target,
-            "--paragraph",
-            "1",
-            DRIVE,
-            "--provenance",
-            "run-1",
-        ],
-        "only a person writes a note",
-    );
-    place.refused(
-        &["note", &target, "--paragraph", "1", "  ", "--key", &chuck],
-        "a note holds words",
-    );
 }
 
 #[test]
@@ -322,7 +356,7 @@ fn a_note_from_an_agent() {
     assert_eq!(place.show(NAME)["notes"], json!([]));
 }
 
-// Only a withdrawal counts with no signature
+// A withdrawal, a send and a note alone count with no signature
 
 #[test]
 fn an_unsigned_accept_counts_for_nothing() {
@@ -372,47 +406,9 @@ fn a_signed_withdrawal_counts_for_nothing() {
 }
 
 #[test]
-fn an_unsigned_note_of_rule_set_2_counts_for_nothing() {
-    let place = Place::new();
-    let (_, v1) = one_narrative(&place);
-    let fingerprint = boom::narrative::fingerprints(NARRATIVE)[1].clone();
-    place.append_by_hand(
-        &Entry {
-            at: 1_763_424_500,
-            rules: 2,
-            read: None,
-            actor: Actor::Person("chuck".to_owned()),
-            act: Act::Noted {
-                name: NAME.to_owned(),
-                version: v1,
-                paragraph: 2,
-                fingerprint,
-                words: DRIVE.to_owned(),
-                selected: None,
-            },
-        },
-        None,
-    );
-    let last = place.log().last().unwrap().clone();
-    assert_eq!(last["counted"], false);
-    assert_eq!(last["reason"], "a note is signed by the person's key");
-    assert_eq!(place.show(NAME)["notes"], json!([]));
-}
-
-#[test]
-fn a_note_without_a_key_is_refused() {
-    let place = Place::new();
-    let (_, v1) = one_narrative(&place);
-    place.refused(
-        &["note", &format!("{NAME}@{v1}"), "--paragraph", "3", DRIVE],
-        "a note is signed by the person's key: name it with --key",
-    );
-}
-
-#[test]
 fn a_note_on_a_paragraph_of_another_fingerprint() {
     let place = Place::new();
-    let (chuck, v1) = one_narrative(&place);
+    let (_, v1) = one_narrative(&place);
     place.append_by_hand(
         &Entry {
             at: 1_763_424_500,
@@ -428,7 +424,7 @@ fn a_note_on_a_paragraph_of_another_fingerprint() {
                 selected: None,
             },
         },
-        Some(std::path::Path::new(&chuck)),
+        None,
     );
     let last = place.log().last().unwrap().clone();
     assert_eq!(last["counted"], false, "{last}");
@@ -798,8 +794,8 @@ fn one_invariant(place: &Place) -> (String, String) {
 
 /// chuck's note of rule set `rules` on paragraph `paragraph` of
 /// `name@version`, with `fingerprint` and `selected`, signed by chuck's
-/// key and committed as another program would, giving what `boom log`
-/// gives of it.
+/// key where `rules` asks for it, and committed as another program would,
+/// giving what `boom log` gives of it.
 fn noted_by_hand(
     place: &Place,
     chuck: &str,
@@ -823,7 +819,9 @@ fn noted_by_hand(
                 selected,
             },
         },
-        Some(std::path::Path::new(chuck)),
+        (boom::judge::READS..boom::judge::UNSIGNED_NOTES)
+            .contains(&rules)
+            .then(|| std::path::Path::new(chuck)),
     );
     place.log().pop().unwrap()
 }
@@ -1196,6 +1194,7 @@ fn each_refusal_of_boom_notes_input() {
     let logged = format!("{LOGGED}@{decision}");
     let invariant = format!("{STATUS}@{status}");
     let twelve = format!("{NAME}@{narrative}");
+    let chuck = place.key_of("chuck");
     let cases: Vec<(&str, Vec<&str>, String)> = vec![
         (
             "a version that the store does not hold",
@@ -1232,21 +1231,48 @@ fn each_refusal_of_boom_notes_input() {
             vec![&logged, "--paragraph", "2", "--selected", "the log", DRIVE],
             format!("boom: refused: paragraph 2 of {logged} holds \"the log\" 2 times: select more words, so that the paragraph holds them one time\n"),
         ),
+        (
+            "a person not registered",
+            vec![&logged, "--paragraph", "2", DRIVE, "--person", "cy"],
+            "boom: refused: cy is not registered in this store: --person names a person it registers\n".to_owned(),
+        ),
+        (
+            "an agent",
+            vec![&logged, "--paragraph", "2", DRIVE, "--provenance", "run-1"],
+            "boom: refused: only a person writes a note: boom note takes no --provenance\n".to_owned(),
+        ),
+        (
+            "a key given",
+            vec![&logged, "--paragraph", "2", DRIVE, "--key", &chuck],
+            "boom: refused: error: unexpected argument '--key' found\n\n  tip: to pass '--key' as a value, use '-- --key'\n\nUsage: boom note --paragraph <N> <TARGET> <WORDS>\n\nFor more information, try '--help'.\n".to_owned(),
+        ),
     ];
-    let before = place.log();
+    let signatures = place.keys.signatures();
     let mut failures = Vec::new();
-    for (what, args, says) in cases {
-        let mut args = args;
-        args.insert(0, "note");
-        let outcome = place.run(&args);
-        if outcome.code != 2 || outcome.stderr != says {
-            failures.push(format!(
-                "{what}: exit {} saying {:?}, not exit 2 saying {says:?}",
-                outcome.code, outcome.stderr
-            ));
+    let mut refused = |cases: Vec<(&str, Vec<&str>, String)>| {
+        let before = place.log();
+        for (what, args, says) in cases {
+            let mut args = args;
+            args.insert(0, "note");
+            let outcome = place.run(&args);
+            if outcome.code != 2 || outcome.stderr != says {
+                failures.push(format!(
+                    "{what}: exit {} saying {:?}, not exit 2 saying {says:?}",
+                    outcome.code, outcome.stderr
+                ));
+            }
         }
-    }
-    assert_eq!(place.log(), before);
+        assert_eq!(place.log(), before);
+    };
+    refused(cases);
+    assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    place.registered(&chuck, "bo", 2);
+    refused(vec![(
+        "two persons and no --person",
+        vec![&logged, "--paragraph", "2", DRIVE],
+        "boom: refused: the store registers 2 persons: --person names the person who writes\n"
+            .to_owned(),
+    )]);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

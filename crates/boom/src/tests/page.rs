@@ -154,9 +154,17 @@ fn judges_page(place: &Place, name: &str, version: &str) -> boom_judge::page::Pa
 fn the_notes_of_the_judges_page() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
-    let ada = place.registered(&place.key_of("chuck"), "ada", 2);
+    place.registered(&place.key_of("chuck"), "ada", 2);
     let target = format!("{NAME}@{v1}");
-    let asked = place.json(&["note", &target, "--paragraph", "2", DRIVE, "--key", &ada])["note"]
+    let asked = place.json(&[
+        "note",
+        &target,
+        "--paragraph",
+        "2",
+        DRIVE,
+        "--person",
+        "ada",
+    ])["note"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -177,8 +185,8 @@ fn the_notes_of_the_judges_page() {
         "--paragraph",
         "3",
         "Say how.",
-        "--key",
-        &place.key_of("chuck"),
+        "--person",
+        "chuck",
     ])["note"]
         .as_str()
         .unwrap()
@@ -613,8 +621,9 @@ fn no_figure_and_no_control() {
 }
 
 /// A claim's page and the view "Waiting on you" load boom's page script
-/// once, with the box that it shows at a form that the person's key
-/// signs; with no key of the person's, the script and no box
+/// once. The view holds the box that the script shows at a form that the
+/// person's key signs, where it has such forms; the claim's page has a note
+/// form alone, which no key signs, and holds none
 /// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
 #[test]
 fn a_claims_page_and_the_view_waiting_on_you() {
@@ -638,12 +647,12 @@ fn a_claims_page_and_the_view_waiting_on_you() {
 
     place.settings_key(&chuck);
     let page = served(&place, &[]);
-    for html in pages(&page) {
+    for (html, boxes) in pages(&page).into_iter().zip([0, 1]) {
         assert_eq!(html.to_lowercase().matches("<script").count(), 1, "{html}");
         assert!(html.contains(&script), "{html}");
         assert_eq!(
             html.matches("<template class=\"asking\">").count(),
-            1,
+            boxes,
             "{html}"
         );
     }
@@ -1033,6 +1042,7 @@ fn a_note_sent() {
     let page = served(&place, &[NAME]);
     let target = format!("{NAME}@{v1}");
     let origin = format!("http://{}", page.host());
+    let signatures = place.keys.signatures();
     let response = page.post(&target, &origin, "paragraph=3&words=Say+what+a+drive+is.");
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
@@ -1045,41 +1055,70 @@ fn a_note_sent() {
     let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
     assert_eq!(signed["paragraph"], 3);
     assert_eq!(signed["words"], DRIVE);
-    // Signed by chuck's key, the key of Boom's settings.
-    boom::sign::verify(
-        &place
-            .keys
-            .public_key(std::path::Path::new(&place.key_of("chuck"))),
-        last["signed"].as_str().unwrap().as_bytes(),
-        last["signature"].as_str().unwrap(),
-    )
-    .unwrap();
+    // The key of Boom's settings says whose note it is, and signs nothing.
+    assert_eq!(last["signature"], Value::Null, "{last}");
+    assert_eq!(place.keys.signatures(), signatures, "the page asked a key");
     assert_eq!(last["counted"], true);
     assert!(paragraph(&page.page(&target).body, 3).contains(DRIVE));
 }
 
-/// Where Boom's settings name no key, the page has no form for a note
-/// and says that the settings name the key that signs one.
+/// Why a page that knows no person gives no note form.
+const NO_WRITER: &str =
+    "Boom does not know who writes here until Boom&#39;s settings name the person&#39;s key";
+
+/// Where Boom's settings name no key and the store registers one person, the
+/// page gives its forms, and a note that one sends is that person's.
 #[test]
 fn no_key_in_the_settings() {
     let place = Place::new();
-    one_narrative(&place, &[]);
+    let v1 = one_narrative(&place, &[]);
     let page = served(&place, &[NAME]);
-    let body = page.page(NAME).body;
-    assert!(!body.contains("<form method=\"post\""), "{body}");
+    let target = format!("{NAME}@{v1}");
+    let body = page.page(&target).body;
     assert!(
-        body.contains("Boom&#39;s settings name the key that signs a note")
-            || body.contains("Boom's settings name the key that signs a note"),
+        paragraph(&body, 3).contains("<form method=\"post\""),
         "{body}"
     );
+    assert!(!body.contains(NO_WRITER), "{body}");
+    let origin = format!("http://{}", page.host());
+    let response = page.post(&target, &origin, "paragraph=3&words=Say+what+a+drive+is.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["act"], "noted", "{last}");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    assert_eq!(last["signature"], Value::Null, "{last}");
+    assert_eq!(last["counted"], true, "{last}");
+}
+
+/// A page that knows no person gives no form, says why, and takes no note.
+#[test]
+fn two_persons_and_no_key() {
+    let place = Place::new();
+    let v1 = one_narrative(&place, &[]);
+    place.registered(&place.key_of("chuck"), "bo", 2);
+    let page = served(&place, &[NAME]);
+    let target = format!("{NAME}@{v1}");
+    let body = page.page(&target).body;
+    assert!(!body.contains("<form method=\"post\""), "{body}");
+    assert!(body.contains(NO_WRITER), "{body}");
+    let before = place.log();
+    let origin = format!("http://{}", page.host());
+    let response = page.post(&target, &origin, "paragraph=3&words=Hello");
+    assert_eq!(response.status, 403, "{}", response.body);
+    assert!(
+        response.body.contains("Boom does not know who writes here"),
+        "{}",
+        response.body
+    );
+    assert_eq!(place.log(), before);
 }
 
 #[test]
 fn a_form_from_another_site() {
     let place = Place::new();
     let v1 = one_narrative(&place, &[]);
-    // The settings name chuck's key, so the page would sign a note: only
-    // the form's origin refuses it.
+    // The page knows chuck, so it would write a note: only the form's
+    // origin refuses it.
     place.settings_key(&place.key_of("chuck"));
     let page = served(&place, &[NAME]);
     let before = place.log();
@@ -1120,7 +1159,7 @@ fn origin_of_the_form(policy: &str, own: &str) -> String {
     }
 }
 
-/// A note sent from the page's form is signed and committed, and the
+/// A note sent from the page's form is committed, and the
 /// answer sends the browser back to its paragraph.
 #[test]
 fn a_note_sent_from_the_pages_form() {
@@ -1201,10 +1240,7 @@ fn the_key_of_the_settings_says_whose_page_it_is() {
     let page = served(&place, &[NAME]);
     let body = page.page(NAME).body;
     assert!(!body.contains("<form method=\"post\""), "{body}");
-    assert!(
-        body.contains("settings name the key that signs a note"),
-        "{body}"
-    );
+    assert!(body.contains(NO_WRITER), "{body}");
     assert!(!body.contains("--person"), "{body}");
     for (person, key) in [("bo", &bo), ("ada", &ada)] {
         place.settings_key(key);
@@ -3442,8 +3478,7 @@ fn a_logged_narrative(place: &Place) -> String {
 }
 
 /// The note form holds one text box, the note, with its visible label,
-/// no field of selected words and no quote, and beside its button the
-/// words that the key will ask for a touch
+/// no field of selected words and no quote, and says nothing of a touch
 /// (a-note-on-the-page-is-on-a-whole-paragraph,
 /// each-field-says-what-it-takes-in-the-persons-words).
 #[test]
@@ -3460,7 +3495,6 @@ fn the_note_form_has_one_box() {
         "<input type=\"hidden\" name=\"paragraph\" value=\"2\">",
         "<label for=\"note-2\">Your note on ¶2</label>",
         "<textarea id=\"note-2\" name=\"words\" required></textarea>",
-        "Your security key will ask for a touch.",
     ] {
         assert!(form.contains(words), "{words}: {form}");
     }
@@ -3468,8 +3502,16 @@ fn the_note_form_has_one_box() {
     assert!(!form.contains("type=\"text\""), "{form}");
     assert!(!form.contains("selected"), "{form}");
     assert!(!form.contains("quote"), "{form}");
-    // The page holds the box that its script shows at a form that it
-    // sends, and no refresh.
+    assert!(!form.contains("touch"), "{form}");
+    // The form of the narrative's acts, which the key signs, says that it
+    // will ask, and the page holds the box that its script shows there, and
+    // no refresh.
+    assert_eq!(
+        html.matches("Your security key will ask for a touch.")
+            .count(),
+        1,
+        "{html}"
+    );
     assert!(html.contains("<template class=\"asking\">"), "{html}");
     assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
 }
@@ -3651,11 +3693,76 @@ fn a_claims_page_with_no_key() {
     one_narrative(&place, &[]);
     let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
     let page = served(&place, &[]);
-    let html = page.at(&format!("claims/{STATUS}@{v1}")).body;
-    assert!(!html.contains("<form method=\"post\""), "{html}");
+    let target = format!("{STATUS}@{v1}");
+    let html = page.at(&format!("claims/{target}")).body;
     assert!(
-        html.contains("Boom&#39;s settings name the key that signs a note")
-            || html.contains("Boom's settings name the key that signs a note"),
+        paragraph(&html, 0).contains("<form method=\"post\""),
         "{html}"
     );
+    assert!(!html.contains(NO_WRITER), "{html}");
+    let origin = format!("http://{}", page.host());
+    let response = page.post_on_claim(&target, &origin, "paragraph=0&words=Say+which+record.");
+    assert_eq!(response.status, 303, "{}", response.body);
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["act"], "noted", "{last}");
+    assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
+    assert_eq!(last["counted"], true, "{last}");
+}
+
+#[test]
+fn a_claims_page_that_knows_no_person() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    place.registered(&place.key_of("chuck"), "bo", 2);
+    let v1 = place.show(STATUS)["accepted"].as_str().unwrap().to_owned();
+    let page = served(&place, &[]);
+    let html = page.at(&format!("claims/{STATUS}@{v1}")).body;
+    assert!(!html.contains("<form method=\"post\""), "{html}");
+    assert!(html.contains(NO_WRITER), "{html}");
+}
+
+/// The page of a version that no round waits on takes a note.
+#[test]
+fn a_note_on_a_version_that_no_round_waits_on() {
+    const MONEY: &str = "money-has-currency";
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let old = place.proposed(MONEY, "Every amount names its currency.");
+    let rejected = place.amended(MONEY, "Each amount names its currency.", &old);
+    place.json(&[
+        "reject",
+        &format!("{MONEY}@{rejected}"),
+        "--reason",
+        "Not yet.",
+        "--key",
+        &chuck,
+    ]);
+    let withdrawn = place.proposed(STATUS, "A record never holds its status.");
+    place.json(&[
+        "withdraw",
+        &format!("{STATUS}@{withdrawn}"),
+        "--reason",
+        "A duplicate.",
+        "--provenance",
+        "run-1",
+    ]);
+    let page = served(&place, &[]);
+    let origin = format!("http://{}", page.host());
+    for (name, version, status) in [
+        (MONEY, &old, "superseded"),
+        (MONEY, &rejected, "rejected"),
+        (STATUS, &withdrawn, "withdrawn"),
+    ] {
+        assert_eq!(place.status(name, version), status, "{name}@{version}");
+        let entries = place.log().len();
+        let target = format!("{name}@{version}");
+        let response = page.post_on_claim(&target, &origin, "paragraph=0&words=Say+more.");
+        assert_eq!(response.status, 303, "{status}: {}", response.body);
+        let log = place.log();
+        assert_eq!(log.len(), entries + 1, "{status}");
+        let last = log.last().unwrap();
+        assert_eq!(last["counted"], true, "{last}");
+        let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+        assert_eq!(signed["version"], version.as_str(), "{status}");
+    }
 }

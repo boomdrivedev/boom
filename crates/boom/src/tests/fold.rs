@@ -1635,6 +1635,7 @@ impl Making<'_> {
                 let held = self.versions();
                 let one = self.one(&held)?;
                 rules = boom::judge::RULES;
+                signer = None;
                 let row = self
                     .fold
                     .tables
@@ -1658,6 +1659,10 @@ impl Making<'_> {
             }
         };
         let actor = match signer {
+            // No key signs a person's note.
+            None if matches!(act, Act::Noted { .. }) => {
+                Actor::Person(self.keys[person].0.to_owned())
+            }
             Some(who) => Actor::Person(self.keys[who].0.to_owned()),
             None => Actor::Agent {
                 provenance: "run-9".to_owned(),

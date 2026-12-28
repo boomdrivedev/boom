@@ -239,17 +239,7 @@ fn a_note_answered_as_json() {
         .unwrap()
         .to_owned();
     let target = format!("boom-end-to-end@{version}");
-    let key = place.key_of("chuck");
-    let outcome = place.run(&[
-        "note",
-        &target,
-        "--paragraph",
-        "1",
-        "A word.",
-        "--key",
-        &key,
-        "--json",
-    ]);
+    let outcome = place.run(&["note", &target, "--paragraph", "1", "A word.", "--json"]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
@@ -260,7 +250,7 @@ fn a_note_answered_as_json() {
 #[test]
 fn a_note_on_an_invariant_answered_as_json() {
     let place = Place::new();
-    let key = place.made_by("chuck");
+    place.made_by("chuck");
     let version = place.proposed(
         "status-read-from-events",
         "A record never holds its status.",
@@ -273,8 +263,6 @@ fn a_note_on_an_invariant_answered_as_json() {
         "--selected",
         "status",
         "Which status?",
-        "--key",
-        &key,
         "--json",
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");

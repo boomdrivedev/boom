@@ -30,7 +30,7 @@ fn a_persons_reason_that_holds_a_token() {
 
 /// The page's note that holds a token: the page says at the paragraph why it
 /// was not written, naming the field, and gives the form open with the
-/// person's words, and no key is asked.
+/// person's words, once.
 #[test]
 fn a_note_from_the_page() {
     let place = Place::new();
@@ -68,5 +68,47 @@ fn a_note_from_the_page() {
         "{around}"
     );
     assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    assert_eq!(place.rows(), rows);
+}
+
+/// The page's note of spaces alone: the page says at the paragraph why it was
+/// not written, once, with the form open and the person's words in it.
+#[test]
+fn a_note_of_spaces_from_the_page() {
+    let place = Place::new();
+    place.made_by("ada");
+    let name = "how-the-shop-counts";
+    let version = place.narrative(name, "How the shop counts", NARRATIVE, &[])["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let target = format!("{name}@{version}");
+    let rows = place.rows();
+    let page = served(&place, &[name]);
+    let host = page.host();
+    let answer = page.send(
+        "POST",
+        &format!("/{}/n/{target}/note", page.token),
+        &[("Host", &host), ("Origin", &format!("http://{host}"))],
+        "paragraph=3&words=+++",
+    );
+    assert_eq!(answer.status, 303, "{}", answer.body);
+    assert_eq!(
+        answer.header("Location"),
+        Some(format!("/{}/n/{target}#p3", page.token).as_str())
+    );
+    let html = page.page(&target).body;
+    let third = &html[html.find("id=\"p3\"").unwrap()..];
+    let third = &third[..third.find("id=\"p4\"").unwrap()];
+    for words in [
+        "The note was not written.",
+        "a note holds words: this one is empty",
+        "<details class=\"write\" open>",
+        "name=\"words\" required>   </textarea>",
+    ] {
+        assert!(third.contains(words), "{words}: {third}");
+    }
+    let html = page.page(&target).body;
+    assert!(!html.contains("The note was not written."), "{html}");
     assert_eq!(place.rows(), rows);
 }

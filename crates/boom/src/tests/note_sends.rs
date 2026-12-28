@@ -110,8 +110,8 @@ fn a_note_of_another_person() {
         "--paragraph",
         "0",
         WHICH,
-        "--key",
-        &ada,
+        "--person",
+        "ada",
     ]));
     let logged = appended(&place, &sent_entry(chuck(), 6, &[&note]), None);
     refused_for(&logged, "a send names only its person's notes");
@@ -397,8 +397,8 @@ fn another_persons_note_is_not_sent() {
         "--paragraph",
         "0",
         WHICH,
-        "--key",
-        &ada,
+        "--person",
+        "ada",
     ]);
     nothing_to_send(&place, &["--person", "chuck"], "chuck");
 }
@@ -563,15 +563,15 @@ fn each_refusal_of_boom_sends_input() {
     let bo = place.registered(&ada, "bo", 2);
     let v1 = place.proposed(STATUS, RECORD);
     place.accepted(STATUS, &v1, &ada);
-    for key in [&ada, &bo] {
+    for person in ["ada", "bo"] {
         place.json(&[
             "note",
             &format!("{STATUS}@{v1}"),
             "--paragraph",
             "0",
             WHICH,
-            "--key",
-            key,
+            "--person",
+            person,
         ]);
     }
     let cases: Vec<(&str, Vec<&str>, String)> = vec![
