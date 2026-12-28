@@ -44,3 +44,5 @@ Each command runs in the devenv shell. Each test's example of a token is built f
 ## 7. The lint of what the change touches
 
 - [x] 7.1 Run rustfmt and hold the engine to Clippy and its licenses, `weir-words` among them. Check: `sluice exec main -- moon run boom:lint`
+
+- [x] 7.2 Have the look before a person's key signs, `Store::look` and the ask `look` of `boom host`, hold the event and each new body to the check of a new entry, then to weir's check as the open store speaks its events, so a secret and an event that the store does not take are both refused with no touch. A note that the look refuses gives its form again. Check: `sluice exec main -- moon run boom:lint`
