@@ -64,7 +64,16 @@ asked. `boom wait` exits 3 where the round has not ended before the stop,
 and `boom verify` checks the entries before it and exits 3. A newer boom,
 which reads the event, fills the tables from the whole log and goes on
 (`no-event-stops-a-stores-tables`,
-`a-person-accepts-rejects-or-splits-an-intents-version`). `examples/` holds the example ledgers, each a
+`a-person-accepts-rejects-or-splits-an-intents-version`).
+Boom reads an event, and its signed part, past a field that it does not
+know, at any depth, and counts the entry for the rest, with the signature
+over the signed part as written. A field excuses no other fault, and a
+version whose fingerprint covers one counts for nothing. Boom refuses to
+commit an event with such a field, alone and in boom host, and names the
+field's place. A field that changes what the judge decides comes with a
+new rule set or a new event, and either stops an older boom
+(`a-reader-ignores-properties-its-pinned-set-lacks`,
+`an-entry-is-judged-by-the-rules-it-was-written-under`). `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
@@ -138,9 +147,10 @@ paths included, and holds no secret's form: a known token, a private key
 or a long run of mixed characters. `crates/boom/src/fit.rs` is the one
 check of a new entry, before a person's key signs and again at its
 commit, alone and in boom host. It holds the entry's signed part, its
-schema, the text of each body that its event is the first to carry, and
-weir's own check of a commit, and a refusal names the field, or the claim
-and the line, and no part of the value. The signed part of an act on a
+schema, each field of its signed part to the definition of its entry, the
+text of each body that its event is the first to carry, and weir's own
+check of a commit, and a refusal names the field, or the claim and the
+line, and no part of the value. The signed part of an act on a
 key, `v1.Registered`, `v2.KeyAdded` and `v2.KeyRemoved`, may hold a
 key's long run, and no path. A body that a store holds already is held
 to nothing. The forms are weir's, in its crate `weir-words`, and boom has
