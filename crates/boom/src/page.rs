@@ -276,7 +276,7 @@ pub fn write_note(
     }
     let (_, entry) = crate::cli::read_by_its_person(store, &scope, state, entry)?;
     let signed = entry.signed_part();
-    let signature = store.sign(signer, signed.as_bytes())?;
+    let signature = store.sign(signer, &signed, &[])?;
     let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
         entry: appended.seq(),
@@ -2265,7 +2265,8 @@ impl Server {
     /// key's wait bound to the server's bound, and answers once it has
     /// ended: 303 to the place, which shows the act written, or says once
     /// that it timed out or that its key's program failed, with its form
-    /// again; 400 for a refusal and 500 for a failure before the key
+    /// again, as it does for a note that was refused before its key waited;
+    /// 400 for each other refusal and 500 for a failure before the key
     /// waited, each with `not_written` and why; and 409 where the key
     /// waits on the person for another act already
     /// (the-page-asks-for-the-touch-where-the-act-was-made,

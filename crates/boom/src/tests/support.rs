@@ -703,7 +703,12 @@ impl Place {
     /// store's materializers alone.
     pub fn synced_by_hand(&self, events: &[boom::entry::Event]) {
         self.opened()
-            .commit_inputs(events.iter().map(|event| event.input().unwrap()).collect())
+            .commit_inputs(
+                events
+                    .iter()
+                    .map(|event| event.input(boom::checkers::own()).unwrap())
+                    .collect(),
+            )
             .unwrap();
     }
 
@@ -904,15 +909,28 @@ const NAMES_OF_VERSION_1: &[&str] = {
 /// the cloud speaks only at version 1 opens.
 pub const SPEAKS_1: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
     names: NAMES_OF_VERSION_1,
-    check: boom::events::check,
+    checker: boom::events::checker,
     makers: &[],
 });
+
+/// The checker of an event `v1.Any` whose schema takes every value, for the
+/// event `name`.
+fn takes_everything(_name: &str) -> Result<weir_instance::Checker, weir_instance::Refused> {
+    weir_instance::checker(
+        &[weir_instance::Version {
+            number: 1,
+            files: &[("Any", "{}")],
+            shared: None,
+        }],
+        "v1.Any",
+    )
+}
 
 /// boom's store as an older boom's weir spoke it, which checked no event
 /// of a commit.
 const UNCHECKED: weir_resident::check::Spoken = weir_resident::check::Spoken {
     names: NAMES_OF_VERSION_1,
-    check: |_, _| Ok(()),
+    checker: takes_everything,
     makers: &[],
 };
 
@@ -930,7 +948,7 @@ fn taking(
             >::synced(name));
         }
     }
-    weir_resident::store::Opening::new(
+    let mut opening = weir_resident::store::Opening::new(
         &weir_resident::store::Folders {
             data: location.folder.clone(),
             state: location.folder.clone(),
@@ -940,14 +958,16 @@ fn taking(
         schema,
         spoken,
         weir_resident::store::Build::new(boom::version::tree(), boom::version::build()),
-    )
+    );
+    opening.fields = boom::ledger::fields();
+    opening
 }
 
 /// boom's store as a newer boom offers it, whose sync brings events that
 /// this boom does not read.
 const BROUGHT: weir_resident::check::Spoken = weir_resident::check::Spoken {
     names: &["v1.Proposed", "v6.IntentAnswered", "v99.Example"],
-    check: |_, _| Ok(()),
+    checker: takes_everything,
     makers: &[],
 };
 

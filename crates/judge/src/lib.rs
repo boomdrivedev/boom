@@ -29,6 +29,7 @@
 pub mod act;
 pub mod batch;
 mod batch_rows;
+pub mod checkers;
 pub mod claim;
 pub mod context;
 pub mod db;

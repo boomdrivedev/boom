@@ -235,6 +235,7 @@ dependencies = [
  "weir-attach",
  "weir-bounded",
  "weir-drive-id",
+ "weir-instance",
  "weir-resident",
  "weir-schema",
  "weir-sign",
@@ -284,6 +285,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "weir-git-tree",
+ "weir-instance",
  "weir-resident",
 ]
 

@@ -41,6 +41,10 @@ weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "959b478c469
 # ends one, which the put of a file to the cloud takes as weir-attach's
 # calls take them.
 weir-bounded = { git = "https://github.com/boomdrivedev/weir", rev = "959b478c4697c192c0923b3e5150c2c28c5e950e" }
+# weir's one check of an event against its version, whose checkers an open
+# store holds and the check of a new entry reads by
+# (weir-instance-holds-the-one-check-of-a-value-against-its-version).
+weir-instance = { workspace = true }
 # weir's one set of forms of a secret, by which boom looks at what an entry
 # newly holds before a person's key signs it, at the revision above. It has
 # no dependency of its own

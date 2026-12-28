@@ -101,7 +101,9 @@ async fn ordered_by_the_object(held: Vec<(String, Value)>) {
         },
     };
     let ours = boom::entry::Event::of(&ours.signed_part(), None, &[]);
-    store.commit([ours.input().unwrap()]).unwrap();
+    store
+        .commit([ours.input(boom::checkers::own()).unwrap()])
+        .unwrap();
 
     // The object holds the other host's events first.
     let mut factory = EventFactory::new(ClientIdentity::new("other-host"));

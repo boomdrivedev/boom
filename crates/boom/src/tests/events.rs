@@ -2184,3 +2184,61 @@ fn the_fingerprint_of_the_published_examples_content() {
     );
     assert_eq!(version.version, "0cd62aa89429");
 }
+
+/// boom's lists of fields say of each event of the generated Rust, and of
+/// each event of the pinned set, what its signed part, its signature and the
+/// bytes of its blobs hold, and name no event that the Rust lacks: an event
+/// that a later set adds fails this until it has its reading.
+#[test]
+fn each_event_has_a_reading_of_its_fields() {
+    use boom::ledger::{BYTES, IDENTIFIERS, SIGNATURE, SIGNED, WRITTEN};
+
+    let mut of_the_set = Vec::new();
+    for version in std::fs::read_dir(published::store()).unwrap() {
+        let version = version.unwrap();
+        if !version.file_type().unwrap().is_dir() {
+            continue;
+        }
+        let number = version.file_name().into_string().unwrap();
+        for file in std::fs::read_dir(version.path()).unwrap() {
+            let file = file.unwrap().file_name().into_string().unwrap();
+            match file.strip_suffix(".schema.json") {
+                Some("shared") | None => {}
+                Some(name) => of_the_set.push(format!("{number}.{name}")),
+            }
+        }
+    }
+    of_the_set.sort();
+    let mut names: Vec<String> = boom::events::NAMES
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, of_the_set);
+
+    let mut wrong = Vec::new();
+    for name in boom::events::NAMES {
+        let read = |list: &[(&str, &str)], field: &str| {
+            list.iter()
+                .filter(|listed| **listed == (*name, field))
+                .count()
+        };
+        if read(WRITTEN, SIGNED) + read(IDENTIFIERS, SIGNED) != 1 {
+            wrong.push(format!("{name}{SIGNED} is not in one list, one time"));
+        }
+        for field in [SIGNATURE, BYTES] {
+            if read(IDENTIFIERS, field) != 1 || read(WRITTEN, field) != 0 {
+                wrong.push(format!("{name}{field} is not an identifier, one time"));
+            }
+        }
+    }
+    for (name, field) in WRITTEN.iter().chain(IDENTIFIERS) {
+        if !boom::events::NAMES.contains(name) {
+            wrong.push(format!("{name}{field} is of an event that the Rust lacks"));
+        }
+        if ![SIGNED, SIGNATURE, BYTES].contains(field) {
+            wrong.push(format!("{name}{field} is a field that no event has"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

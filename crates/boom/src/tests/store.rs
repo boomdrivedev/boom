@@ -57,7 +57,7 @@ fn an_event_that_the_cloud_would_refuse_is_refused_alone() {
         panic!("{refused:?}");
     };
     assert!(
-        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, its one message of the sync would be"),
+        why.contains("v1.Withdrawn") && why.contains("its one message of the sync would be"),
         "{why}"
     );
     assert!(why.contains("past the cap of 900000 bytes"), "{why}");
@@ -247,7 +247,9 @@ fn a_store_that_an_earlier_boom_made_opens_where_it_lies() {
             .await
             .unwrap();
         assert_eq!(open.folder(), place.store.join("stores/boom_d-1"));
-        open.commit(vec![proposal_event("prices-are-rounded").input().unwrap()])
+        open.commit(vec![proposal_event("prices-are-rounded")
+            .input(open.checkers())
+            .unwrap()])
             .await
             .unwrap();
         open.shut().await.unwrap();

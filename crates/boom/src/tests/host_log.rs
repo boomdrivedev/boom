@@ -25,6 +25,7 @@ fn cloud(connected: bool, waiting: usize, failure: Option<(&str, i64)>) -> SyncH
             at: at(1_796_881_980) + time::Duration::seconds(second),
         }),
         token_refusal: None,
+        facts_refusal: None,
         push_refusal: None,
         caught_up: false,
         heads: Default::default(),
@@ -112,6 +113,7 @@ fn the_log_says_a_refused_push() {
         waiting: 1,
         last_error: None,
         token_refusal: None,
+        facts_refusal: None,
         push_refusal: Some(PushRefusal {
             event: "v1.Proposed".into(),
             reason: "v1.Proposed lists a file that the cloud does not hold".into(),
