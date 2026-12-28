@@ -1,7 +1,9 @@
-//! What the program says of itself: the tree id of the files that it was
-//! built from and the build that made it, and no version and no commit
+//! What the program says of itself: the version that its installer wrote
+//! beside it, then the tree id of the files that it was built from and the
+//! build that made it, which name no version and no commit
 //! (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`).
-//! The program, the crate `boom-program`, gives both as it starts.
+//! The program, the crate `boom-program`, gives the tree and the build as
+//! it starts.
 //!
 //! A running boom reads its version from the package that installed it,
 //! the file `boom.version` beside its executable, and has none where the
@@ -20,12 +22,10 @@ pub use weir_resident::version::Version;
 /// The name of a build whose program gave none, such as a test's.
 const UNKNOWN: &str = "unknown";
 
-/// What the program was built from and by, and `boom --version`'s line of
-/// both.
+/// What the program was built from and by.
 struct Program {
     tree: String,
     build: String,
-    line: String,
 }
 
 impl Program {
@@ -33,7 +33,16 @@ impl Program {
         Program {
             tree: tree.to_owned(),
             build: build.to_owned(),
-            line: format!("tree {tree}, built by {build}"),
+        }
+    }
+
+    /// The words of `boom --version` after the name, for the program
+    /// installed as `version` where that is known.
+    fn line(&self, version: Option<&Version>) -> String {
+        let Program { tree, build } = self;
+        match version {
+            Some(version) => format!("{version}, tree {tree}, built by {build}"),
+            None => format!("tree {tree}, built by {build}"),
         }
     }
 }
@@ -66,10 +75,12 @@ pub fn build() -> &'static str {
     &program().build
 }
 
-/// What `boom --version` prints after the name: the tree and the build, as
-/// timber's program prints them for itself.
+/// What `boom --version` prints after the name: this process's own version
+/// where it has one, then the tree and the build, as timber's program
+/// prints them for itself.
 pub fn line() -> &'static str {
-    &program().line
+    static LINE: OnceLock<String> = OnceLock::new();
+    LINE.get_or_init(|| program().line(own().as_ref()))
 }
 
 /// The file beside boom's executable that names the version of the
@@ -103,7 +114,7 @@ pub fn word() -> String {
 mod tests {
     use std::path::Path;
 
-    use super::{beside, Version, FILE};
+    use super::{beside, Program, Version, FILE};
 
     /// A folder with an executable in it, and `boom.version` beside it
     /// holding `text` where it is given.
@@ -120,6 +131,26 @@ mod tests {
     /// The version that `text` writes.
     fn v(text: &str) -> Version {
         Version::parse(text).unwrap()
+    }
+
+    /// The words of `boom --version` for a package whose `boom.version`
+    /// holds a version, a prerelease among them, is absent, or holds none.
+    #[test]
+    fn the_line() {
+        let program = Program::of("4b825dc6", "rustc 1.99.1 for aarch64-apple-darwin");
+        let unversioned = "tree 4b825dc6, built by rustc 1.99.1 for aarch64-apple-darwin";
+        for (text, line) in [
+            (Some("0.48.1\n"), format!("0.48.1, {unversioned}")),
+            (
+                Some("0.45.3-pre.2\n"),
+                format!("0.45.3-pre.2, {unversioned}"),
+            ),
+            (None, unversioned.to_owned()),
+            (Some("dev\n"), unversioned.to_owned()),
+        ] {
+            let (_dir, executable) = package(text);
+            assert_eq!(program.line(beside(&executable).as_ref()), line, "{text:?}");
+        }
     }
 
     /// A Version beside the binary, and a prerelease beside it: one line,

@@ -19,14 +19,23 @@ a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it).
 - **WHEN** cargo checks the crates on the tree
 - **THEN** the three crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom`, `boom-program` and `boom-judge` `0.0.0`, as cargo writes it
 
-### Requirement: The binary names its tree and its build
+### Requirement: The binary names its version, its tree and its build
 
-`boom --version` and `boom -V` SHALL print `boom tree <tree>, built by <compiler> for <target>` and exit 0, and name no version and no commit. The tree SHALL be `BOOM_TREE` where the build is given one that is not empty, else the id that git gives the tracked files of the build's checkout as they are on disk, else `unknown`. The compiler SHALL be the words of `rustc -V`. The program's crate alone SHALL hold both, so a commit compiles no library again.
+`boom --version` and `boom -V` SHALL print `boom <version>, tree <tree>, built by <compiler> for <target>` and exit 0, the version the one that `boom.version` beside the binary holds. Where the file is absent or holds no version, they SHALL print `boom tree <tree>, built by <compiler> for <target>`. They SHALL name no commit.
 
 #### Scenario: The line
 
-- **WHEN** `boom --version` runs
+- **WHEN** `boom --version` runs with `boom.version` beside the binary holding `0.48.1` and a newline
+- **THEN** it prints `boom 0.48.1, tree <tree>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
+
+#### Scenario: The line of a build that no installer placed
+
+- **WHEN** `boom --version` runs with no `boom.version` beside the binary, or one that holds `dev`
 - **THEN** it prints `boom tree <tree>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
+
+### Requirement: The tree and the build come from the build's own files
+
+The tree SHALL be `BOOM_TREE` where the build is given one that is not empty, else the id that git gives the tracked files of the build's checkout as they are on disk, else `unknown`. The compiler SHALL be the words of `rustc -V`. The program's crate alone SHALL hold both, so a commit compiles no library again.
 
 #### Scenario: Two commits of the same files
 

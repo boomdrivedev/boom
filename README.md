@@ -848,8 +848,9 @@ publish at each push to main, by the one step of timber's action,
 takes on GitHub. A landing makes a version where it changes
 what boom's flake builds, or the plugin or the marketplace that a host
 takes at the tag, as `.config/timber.toml` declares. No file of the
-tree carries a version: `boom --version` names the tree of the files that
-boom was built from and the build that made it.
+tree carries a version: `boom --version` names the version that
+`boom.version` beside boom holds, where it holds one, then the tree of the
+files that boom was built from and the build that made it.
 
 Each release on GitHub after `v0.49.0` holds the program for each system,
 which needs no Nix and no other library: `boom-x86_64-linux.tar.gz`,
