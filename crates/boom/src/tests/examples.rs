@@ -1066,7 +1066,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "context-map",
-        description: "The context map of a shop: a repository with an invariant, a decision, an assumption and a term, a context of two repositories, and one with a claim of each kind, its term by another program; a customer and its supplier with a term that crosses and two claims behind it, one of them in a narrative; a shared kernel of two equals; a narrative that includes a relationship and one that binds a context; and a context and a relationship that wait, which the map leaves out.",
+        description: "The context map of a shop: a repository with an invariant, a decision, an assumption and a term, a context of two repositories, and one with an invariant, a decision and an assumption; a customer and its supplier with a term that crosses and two claims behind it, one of them in a narrative; a shared kernel of two equals; a narrative that includes a relationship and one that binds a context; and a context and a relationship that wait, which the map leaves out.",
         run: context_map,
     },
     Scenario {
@@ -2861,12 +2861,10 @@ fn relationships(place: &Place) -> &'static str {
 
 /// The example `context-map`: ada accepts the contexts `catalog`, of `shop`
 /// and `till`, `checkout` and `core-utils`, claims of `shop` and of
-/// `checkout` of each kind, two relationships and two narratives, and a
+/// `checkout` of each kind that each can bind, two relationships and two narratives, and a
 /// context and a relationship wait
 /// (a-stores-materializers-write-what-a-view-reads).
 fn context_map(place: &Place) -> &'static str {
-    use boom::claim::{Kind, Proposal};
-    use boom::entry::{Act, Actor, Attach, Entry};
     let ada = place.made();
     let proposed = |args: &[&str]| -> String {
         let mut all = vec!["propose"];
@@ -2889,7 +2887,7 @@ fn context_map(place: &Place) -> &'static str {
         "--path",
         "till:src/catalog/**",
     ]);
-    let checkout = agreed(&[
+    agreed(&[
         "context",
         "checkout",
         "What a person buys, and how they pay.",
@@ -2963,37 +2961,6 @@ fn context_map(place: &Place) -> &'static str {
     ] {
         agreed(&[&claim[..], &bound, &["--body", &decision]].concat());
     }
-    // A term of a context, which the judge takes and no command proposes.
-    let basket = Proposal::new(
-        Kind::Term,
-        "basket",
-        "What a person means to buy.",
-        Vec::new(),
-        None,
-        None,
-        None,
-    );
-    let basket_version = basket.version.clone();
-    place.append_by_hand(
-        &Entry {
-            at: 1_763_424_400,
-            rules: boom::judge::RULES,
-            read: None,
-            actor: Actor::Agent {
-                provenance: "run-2".to_owned(),
-            },
-            act: Act::Proposed {
-                claim: Box::new(basket),
-                imported: None,
-                attach: Some(Attach {
-                    repositories: Vec::new(),
-                    contexts: vec![format!("checkout@{checkout}")],
-                }),
-            },
-        },
-        None,
-    );
-    place.accepted("basket", &basket_version, &ada);
     agreed(&[
         "relationship",
         "checkout-is-a-customer-of-catalog",
@@ -4034,11 +4001,15 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
                 .is_some_and(|rows| rows.iter().any(is))
         })
     };
-    let counts_each_kind = |row: &Value| {
-        ["invariants", "decisions", "assumptions", "terms"]
+    let counts = |row: &Value, kinds: &[&str]| {
+        kinds
             .iter()
             .all(|kind| row[kind].as_u64().is_some_and(|count| count > 0))
     };
+    // The kinds whose claims bind a context: the judge takes no term that
+    // binds one.
+    let of_a_context = ["invariants", "decisions", "assumptions"];
+    let of_a_repository = ["invariants", "decisions", "assumptions", "terms"];
     let of_two_repositories = |row: &Value| {
         row["repositories"]
             .as_str()
@@ -4047,7 +4018,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
     };
     [
         (
-            holds("map_repositories", &counts_each_kind),
+            holds("map_repositories", &|row| counts(row, &of_a_repository)),
             "a repository of the map with a count of each kind",
         ),
         (
@@ -4055,8 +4026,8 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
             "a context of the map with two repositories",
         ),
         (
-            holds("map_contexts", &counts_each_kind),
-            "a context of the map with a count of each kind",
+            holds("map_contexts", &|row| counts(row, &of_a_context)),
+            "a context of the map with a count of each kind that binds a context",
         ),
         (
             holds("map_relationships", &|row| row["equals"] == 0),

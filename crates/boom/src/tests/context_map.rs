@@ -563,12 +563,14 @@ fn the_counts_of_a_context() {
     assert_eq!(counts("catalog"), json!([2, 1, 0, 0]));
     assert_eq!(counts("checkout"), json!([0, 0, 1, 0]));
 
-    // No command proposes a term of a context, which the judge takes: an
-    // entry by hand does.
-    let term = term_of_a_context(&shop, "price", "catalog");
+    // A term binds no context, and one of its repository counts for none.
+    shop.accepted(
+        "term",
+        "price",
+        "What a thing costs.",
+        &["--repository", "shop"],
+    );
     assert_eq!(counts("catalog"), json!([2, 1, 0, 0]));
-    shop.accept(&[&term]);
-    assert_eq!(counts("catalog"), json!([2, 1, 0, 1]));
 
     // A claim that moves to another context.
     shop.amended(
@@ -577,7 +579,7 @@ fn the_counts_of_a_context() {
         "Each thing in a basket has a name.",
         &["--context", "checkout"],
     );
-    assert_eq!(counts("catalog"), json!([1, 1, 0, 1]));
+    assert_eq!(counts("catalog"), json!([1, 1, 0, 0]));
     assert_eq!(counts("checkout"), json!([1, 0, 1, 0]));
 
     // A claim that a version of a claim of the whole system supersedes.
@@ -600,50 +602,12 @@ fn the_counts_of_a_context() {
         "money-in-cents@{}",
         answer["version"].as_str().unwrap()
     )]);
-    assert_eq!(counts("catalog"), json!([1, 0, 0, 1]));
+    assert_eq!(counts("catalog"), json!([1, 0, 0, 0]));
 
     // A claim of the repository.
     let before = shop.rows("map_contexts");
     shop.invariant("each-sale-has-a-price", &["--repository", "shop"]);
     assert_eq!(shop.rows("map_contexts"), before);
-}
-
-/// An agent's proposal, by hand, of the term `name` that binds the
-/// accepted version of `context`, giving its `<name>@<version>`.
-fn term_of_a_context(shop: &Shop, name: &str, context: &str) -> String {
-    use boom::claim::{Kind, Proposal};
-    use boom::entry::{Act, Actor, Attach, Entry};
-    let meant = shop.standing(context);
-    let proposal = Proposal::new(
-        Kind::Term,
-        name,
-        "What a thing costs.",
-        Vec::new(),
-        None,
-        None,
-        None,
-    );
-    let target = format!("{name}@{}", proposal.version);
-    shop.place.append_by_hand(
-        &Entry {
-            at: 1_763_424_600,
-            rules: boom::judge::RULES,
-            read: None,
-            actor: Actor::Agent {
-                provenance: "run-2".to_owned(),
-            },
-            act: Act::Proposed {
-                claim: Box::new(proposal),
-                imported: None,
-                attach: Some(Attach {
-                    repositories: Vec::new(),
-                    contexts: vec![format!("{context}@{meant}")],
-                }),
-            },
-        },
-        None,
-    );
-    target
 }
 
 #[test]

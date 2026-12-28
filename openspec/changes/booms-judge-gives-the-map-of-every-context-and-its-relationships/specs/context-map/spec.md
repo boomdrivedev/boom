@@ -56,12 +56,12 @@ After each event, `map_contexts` SHALL hold one row for each context that has an
 
 ### Requirement: A context's row counts the claims that bind it
 
-A context's row SHALL give, in `invariants`, `decisions`, `assumptions` and `terms`, the number of claims of each kind whose accepted version binds the context, at any version of the context, each claim one time. A version that waits, and a claim that binds a repository of the context and not the context, SHALL NOT count.
+A context's row SHALL give, in `invariants`, `decisions`, `assumptions` and `terms`, the number of claims of each kind whose accepted version binds the context, at any version of the context, each claim one time. A version that waits, and a claim that binds a repository of the context and not the context, SHALL NOT count. Boom's judge refuses a term that binds a context, so `terms` SHALL be 0 while no such term counts.
 
 #### Scenario: The counts of a context
 
-- **WHEN** the accepted versions of two invariants, one decision and one term bind `catalog`, a context of two repositories, and a proposed invariant binds it too
-- **THEN** its row gives 2 invariants, 1 decision, 0 assumptions and 1 term
+- **WHEN** the accepted versions of two invariants and one decision bind `catalog`, a context of two repositories, a proposed invariant binds it too, and an accepted term binds one of its repositories
+- **THEN** its row gives 2 invariants, 1 decision, 0 assumptions and 0 terms
 
 #### Scenario: A claim that moves to another context
 
