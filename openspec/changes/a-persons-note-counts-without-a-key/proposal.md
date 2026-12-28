@@ -63,7 +63,9 @@ None.
 - `crates/boom`: `cli.rs`, `page.rs`, `page/claims.rs`,
   `page/waiting.rs`, `page/touch.rs`, `mcp.rs`, `assets/page/page.js`,
   and their tests.
-- `examples/rounds.json` and `examples/sends.json`.
+- `examples/rounds.json` and `examples/sends.json`, whose notes carry no
+  signature, and the `acts` of each other example that has some, whose
+  signed parts name rule set 11.
 - `README.md`, `CLAUDE.md`, `site/src/content/docs/commands.md` and the
   plugin's skill `using-boom`.
 - No schema of the store changes: `v1.Noted` takes a null signature.

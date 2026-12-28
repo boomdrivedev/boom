@@ -181,7 +181,8 @@ The browser's tests stay in `notes.spec.cjs` for a note and in
 `forms.spec.cjs` for an act. The examples `rounds` and `sends` are made
 again, so their notes carry no signature and a send back names two of
 them. The other examples keep their events, so signed notes of rule set
-10 stay in the set.
+10 stay in the set. Their `acts` are what the judge writes now, so each
+signed part there names rule set 11, and its bytes to sign follow.
 
 ## Risks / Trade-offs
 
