@@ -73,6 +73,11 @@ Boom SHALL refuse to commit, alone or through `boom host`, an event that carries
 - **WHEN** an agent proposes a claim whose body holds a run of 40 mixed letters and digits after no known opening
 - **THEN** boom exits 2 naming the claim and the line, and takes the same body with the run cut and an ellipsis in its place
 
+#### Scenario: A body that shows a signature
+
+- **WHEN** an agent proposes a claim whose body shows the base64 of a signature as an example
+- **THEN** boom exits 2 naming the claim and the line, and takes the same body with the example shortened
+
 #### Scenario: A body with a labeled fingerprint
 
 - **WHEN** an agent proposes a claim whose body names `sha256:` with 64 hexadecimal characters

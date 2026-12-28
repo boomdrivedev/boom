@@ -30,7 +30,7 @@ The claims this design relies on:
 - `each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision@ac0289e9480d`: LiveStore moves only with Weir.
 - `a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs`: what the check before a key may hold open.
 
-This change proposes `boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs`, for the event that a later change adds. It waits on a person, and this design does not rest on it: decisions 4 and 5 stand here in full.
+This change proposes `boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs@77392f60be1a`, for the event that a later change adds. It waits on a person, and this design does not rest on it: decisions 4 and 5 stand here in full.
 
 ## Goals / Non-Goals
 
@@ -102,7 +102,7 @@ It is called at two places. `Store::sign` takes the event that the signature wil
 
 An event carries a body only where no event before it did. So the check of a carried blob is the check of what is new, and an act on a version whose body the store holds is never refused for it.
 
-The refusal of a body ends with what to do: shorten the example, or take the secret out and replace it where it is in use. Boom has no pattern, no list of issuers and no exception of its own. What Weir's crate lets through, such as a fingerprint with its label, passes.
+The refusal of a body ends with what to do: shorten the example, or take the secret out and replace it where it is in use. Boom has no pattern, no list of issuers and no exception of its own. So a long mixed run in a new body is refused whatever it is, a signature shown as an example among them, until its writer shortens it: only a key, a fingerprint or a signature in a field of its own is an identifier. What Weir's crate lets through, such as a fingerprint with its label, passes.
 
 Not taken: `OwnCheck` for the bodies. Its `Fault` holds two fixed texts, so it can name neither the claim nor the line, and it runs after the key has signed. Not taken: only known openings in a body, which lets through the many tokens of 40 mixed characters that have none. One body in a hundred then has to shorten an example, which its writer does with an ellipsis.
 
