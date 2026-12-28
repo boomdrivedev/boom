@@ -425,8 +425,9 @@ claims that hold.
   names. Else it takes the one `BOOM_REPOSITORY` names, which a launcher
   such as flume sets. Else it takes the registered repository whose
   remote matches a remote of the git repository that holds the working
-  folder. No file in a repository names it: boom reads no
-  `.config/boom.toml`.
+  folder. boom asks git for that repository, so a bare clone and a
+  worktree of one answer as any other clone. No file in a repository
+  names it: boom reads no `.config/boom.toml`.
 - **An owner registers each repository.** `boom repo add <name> --remote
   <url> --key <key>` registers a repository and its remote, as an act
   that the owner signs in the log. `boom repo set` changes its remote or
