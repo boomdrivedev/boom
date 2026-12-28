@@ -319,7 +319,9 @@ claims that hold.
   of an intent, from the tables alone, and the bytes that a signature
   signs over it, which a passkey signs as its challenge. `boom page` and
   `boom intent` write their acts through it, so the machine and a page sign one signed part for
-  one act. It gives the authors of a person's accept or reject: the
+  one act. It prepares a person's note too, with its name and no bytes to
+  sign, since no key signs a note, and `boom note` and `boom page` append
+  what it prepares. It gives the authors of a person's accept or reject: the
   person, each version that it names with the actor of the entry that
   proposed it, and whether the person proposed one of them, so the
   cloud refuses a member's act on their own proposal with no copy of
@@ -329,12 +331,13 @@ claims that hold.
   change them for each event, the rows of a table, the batches that
   wait, and the closed batches, the page of a claim's version, the
   design book, each level with its claims, as `levels`, the signed part of a person's act with the bytes that
-  its signature signs beside them, and, as `authors`, the authors of a
-  person's act, as JSON text, and reads the tables
+  its signature signs beside them, as `authors`, the authors of a
+  person's act, and, as `note`, the signed part of a person's note, as
+  JSON text, and reads the tables
   through a function that its host gives, so a page or a cloud object
   makes boom's tables and shows what waits, what a person closed, a
-  narrative with its notes and the book, and writes a person's act, with
-  boom's own judge.
+  narrative with its notes and the book, and writes a person's act and
+  their note, with boom's own judge.
   boom's flake gives the module as the package `boom-judge-wasm`, built
   by `crates/judge/build-wasm.sh`, the script that the module's test
   builds it with, so the module that a page loads is the one that the
@@ -529,38 +532,43 @@ claims that hold.
   `boom show <name>@<version> --paragraphs` gives one line for each
   paragraph: its number, its kind and its words. With `--json`, `boom
   show <name>@<version>` gives each paragraph with its fingerprint too.
-- **A person writes a note on any claim.** A note is on one paragraph
-  of a version of any claim: its statement, paragraph 0, or a paragraph
-  of its body. A person writes it with `boom note <name>@<version>
-  --paragraph <n> "<words>"`, or in the form of a page. A note is an act
-  of the person's, signed by their key: the one `--key` names, else the
-  key of Boom's settings. `--selected "<words>"` gives the words of the
-  paragraph that the note is about. boom keeps them with a few words
-  before and after them, so a reader finds them again. boom refuses
-  words that the paragraph does not hold, or holds more than one time.
-- **A person reads a narrative on a page and writes notes on it.**
-  `boom page <name>` serves the page of the narrative on `127.0.0.1` and
-  opens it in the browser. The page gives the title and each paragraph
-  with its number, each included claim after the first paragraph that
-  names it, and each note at its paragraph, with its selected words
-  marked. It draws the paragraphs, the place of each included claim and
-  each note from the page that boom's judge gives. The title and each
-  paragraph have a form for a note, with one box, "Your note on ¶<n>".
-  A note from the page is on its whole paragraph, and the page selects
-  no words: a person who means a few words quotes them in the note. The
-  page of a claim gives its statement and each paragraph of its body
-  with the same form. The page signs the note of its form with the key of
-  Boom's settings, and gives no form where they name none of the
-  person's. boom computes the page
-  from the log for each request, and no file holds it. The page loads
-  nothing from another host. A `mermaid` code block in a body shows as a
-  picture, drawn by Mermaid's script, which boom holds in its binary and
-  serves itself. A narrative's page, a claim's page and "Waiting on
-  you" run boom's own script, which boom serves the same way. The page
-  shows each image
-  that the version names, and boom serves the image that this machine
-  keeps under the token at `images/sha256-<hex>`, with the type that its
-  bytes give and a policy
+- **A person writes a note on any claim.** A note is on one paragraph of
+  a version of any claim: its statement, paragraph 0, or a paragraph of
+  its body. A person writes it with `boom note <name>@<version>
+  --paragraph <n> "<words>"`, or in the form of a page. A note is an
+  entry with the person's name and no key, so a review of ten notes
+  takes no touch, and the one touch that ends the round covers each note
+  that it names. `--person <name>` names the person, else the one person
+  that the store registers. From rule set 11 a note with a signature
+  counts for nothing. A note may be on a version of any status, and one
+  on a draft that a newer draft supersedes stays open. `--selected
+  "<words>"` gives the words of the paragraph that the note is about.
+  boom keeps them with a few words before and after them, so a reader
+  finds them again. boom refuses words that the paragraph does not hold,
+  or holds more than one time.
+- **A person reads a narrative on a page and writes notes on it.** `boom
+  page <name>` serves the page of the narrative on `127.0.0.1` and opens
+  it in the browser. The page gives the title and each paragraph with
+  its number, each included claim after the first paragraph that names
+  it, and each note at its paragraph, with its selected words marked. It
+  draws the paragraphs, the place of each included claim and each note
+  from the page that boom's judge gives. The title and each paragraph
+  have a form for a note, with one box, "Your note on ¶<n>". A note from
+  the page is on its whole paragraph, and the page selects no words: a
+  person who means a few words quotes them in the note. The page of a
+  claim gives its statement and each paragraph of its body with the same
+  form. The page writes the note of its form at once and asks for no
+  key, also while the key of an act waits. The note is of the person who
+  holds the key of Boom's settings, else of the one person registered;
+  where the page knows neither, it gives no form and says why. boom
+  computes the page from the log for each request, and no file holds it.
+  The page loads nothing from another host. A `mermaid` code block in a
+  body shows as a picture, drawn by Mermaid's script, which boom holds
+  in its binary and serves itself. A narrative's page, a claim's page
+  and "Waiting on you" run boom's own script, which boom serves the same
+  way. The page shows each image that the version names, and boom serves
+  the image that this machine keeps under the token at
+  `images/sha256-<hex>`, with the type that its bytes give and a policy
   under which a script inside an SVG never runs. A click on a figure, an
   image or a diagram, shows it over the whole window, and Escape closes
   it. The Left and Right arrow keys, a swipe or the Figures control step
@@ -642,31 +650,35 @@ claims that hold.
   one entry that their key signs one time. `boom reject
   <name>@<version>... --send-back` names each note of the claims that it
   rejects that no version answers once the reject counts, and lists each
-  note before the key signs. A note whose answer it rejects is open again.
-  `boom reject ... --drop` names no note. A send back that names a note,
-  and a drop, need no `--reason`. Under each batch of "Waiting on you",
-  `boom page` gives Accept, where boom takes the batch, Send back with
-  the number of its open notes, and Drop, with a field for the reason,
-  and signs the act with the key of Boom's settings. With no key there,
-  it gives the command of each. The page of a proposed narrative that
-  heads a batch gives the same acts. Rule set 4 lets a reject say
-  `send_back` or `drop`.
-- **The page asks for the touch.** `boom page` signs each act on a
-  thread of its own, one at a time, and the form's answer waits for it
-  while the page answers each other request; no page reloads itself.
-  The paragraph or the batch where the act was made says "Touch your
-  security key to sign the note." and "Touch your security key when it
+  note before the key signs. A note whose answer it rejects is open
+  again. `boom reject ... --drop` names no note. A send back that names
+  a note, and a drop, need no `--reason`. Under each batch of "Waiting
+  on you", `boom page` gives Accept, where boom takes the batch, Send
+  back with the number of its open notes, and Drop, with a field for the
+  reason, and signs the act with the key of Boom's settings. With no key
+  there, it gives the command of each. Above the form's buttons it gives
+  each note that the send back carries, with its version, its paragraph, its
+  person and its words. Where another note was written after the page
+  was drawn, a send back asks for no key and writes nothing, and the
+  batch says that its open notes changed and gives them. The page of a
+  proposed narrative that heads a batch gives the same acts. Rule set 4
+  lets a reject say `send_back` or `drop`.
+- **The page asks for the touch.** `boom page` signs each accept, send
+  back and drop on a thread of its own, one at a time, and the form's
+  answer waits for it while the page answers each other request; no page
+  reloads itself. The batch where the act was made says "Touch your
+  security key to sign the accept." and "Touch your security key when it
   blinks", with the key's kind, its fingerprint and its path. On a
   narrative's page, a claim's page and "Waiting on you", the other forms
   wait meanwhile, each note form that the person had open comes back
   open with its words, and each reason written on another batch comes
-  back in its form. Once the key
-  has waited 120 seconds, the page lets the signature go, ends the
-  `ssh-keygen` that it started, so the key is free, writes no act, and
-  says that the signature timed out, with the form and its words and
-  Try again. Where the key's program fails, the place says what to do,
-  as "Boom couldn't reach your security key. Check that it's plugged in,
-  then try again.", with the program's own words under it.
+  back in its form. Once the key has waited 120 seconds, the page lets
+  the signature go, ends the `ssh-keygen` that it started, so the key is
+  free, writes no act, and says that the signature timed out, with the
+  form and its words and Try again. Where the key's program fails, the
+  place says what to do, as "Boom couldn't reach your security key.
+  Check that it's plugged in, then try again.", with the program's own
+  words under it.
 - **boom wait returns when the round ends.** `boom wait
   <name>@<version>` reads the log until the person's round on that
   version, or on the newest draft of its line, ends. `boom wait --origin
@@ -694,12 +706,12 @@ claims that hold.
   program that gives its passphrase:
   `key = { path = "~/.ssh/id_ed25519_sk", askpass = "~/bin/boom-askpass" }`.
   `boom accept`, `reject`, `approve`, `register`, `key`, `repo` and a
-  person's act on an intent then sign
-  with that key when no `--key` is given, and `ssh-keygen` gets the
-  passphrase from the program as `SSH_ASKPASS`. The page gives each
-  command with no `--key`, and signs a note and the acts of a round with
-  that key. Boom never reads the passphrase, and the
-  log holds none of the file.
+  person's act on an intent then sign with that key when no `--key` is
+  given, and `ssh-keygen` gets the passphrase from the program as
+  `SSH_ASKPASS`.
+  The page gives each command with no `--key`, and signs the acts of a
+  round with that key, whose holder is the person of its notes. Boom
+  never reads the passphrase, and the log holds none of the file.
 - **A proposal warns of a plan word.** A claim says what the system is
   and does, and never the plan. `boom propose` warns of each plan word
   in the statement or the body: `wave`, `phase`, `milestone`, `sprint`,
@@ -758,8 +770,9 @@ boom log
 An agent in a session runs `boom page <name> --no-open` in the
 background and gives the person the URL that boom prints. boom stops
 the page after 60 minutes with no request, or after the minutes that
-`--idle` names. A note is of the person who holds the key that signs it,
-the key of Boom's settings, and no option names the person.
+`--idle` names. A note from the page is of the person who holds the key
+of Boom's settings, else of the one person registered, and no option of
+`boom page` names the person.
 
 `boom query` writes its words to standard output alone, so a harness
 can put them in an agent's context as they are. A person or a script
@@ -951,7 +964,7 @@ tag.
 |---|---|
 | `crates/boom` | the engine, a library, with the commands of `boom`: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |

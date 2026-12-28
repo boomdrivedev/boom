@@ -1,11 +1,14 @@
 # narrative-notes Specification
 
 ## Purpose
-A note of a person on one paragraph of a version of a narrative: an
-entry of the log that names the person and that the person's key
-signs, open until a later version of the narrative answers it. The
-note is the signal that goes back to the author of the narrative
-(`events-are-appended-never-changed`, `status-read-from-events`,
+A note of a person on one paragraph of a version of any claim, its
+statement or a paragraph of its body: an entry of the log with the
+person's name and no key, open until a later version of the claim
+answers it. The send back that the person signs names it, so one touch
+of their key covers each note of the round. The note is the signal that
+goes back to the author of the claim
+(`a-note-takes-no-touch-and-the-end-of-a-round-takes-one`,
+`events-are-appended-never-changed`, `status-read-from-events`,
 `a-link-remembers-the-version-it-meant`).
 
 ## Requirements
