@@ -18,7 +18,7 @@ use super::support::{self, Place};
 /// be written to it.
 const NO_ACTS: boom::store::Speaks = boom::store::Speaks(Spoken {
     names: &["v1.Proposed", "v6.IntentProposed"],
-    check: boom::events::check,
+    checker: boom::events::checker,
     makers: &[],
 });
 
@@ -301,8 +301,9 @@ fn page(place: &Place, keys: &Arc<support::SoftKeys>) -> Served {
 }
 
 /// An accept and a note from the page, on a store that does not take their
-/// events, are each refused with no touch, saying the event and what to do;
-/// on a store that takes them, each is written with one.
+/// events, are each refused with no touch, saying the event and what to do,
+/// the note at its paragraph with its form and the person's words again; on
+/// a store that takes them, each is written with one.
 #[test]
 fn an_act_of_the_page_touches_the_key_only_where_the_store_takes_its_event() {
     let mut place = Place::new();
@@ -340,9 +341,17 @@ fn an_act_of_the_page_touches_the_key_only_where_the_store_takes_its_event() {
     let refusing = page(&place, &keys);
     for (path, body, event) in &sends {
         let response = send(&refusing, path, body);
-        assert_eq!(response.status, 400, "{}", response.body);
-        assert!(response.body.contains(event), "{}", response.body);
-        assert!(response.body.contains(TO_DO), "{}", response.body);
+        let said = if let Some(claim) = path.strip_suffix("/note") {
+            assert_eq!(response.status, 303, "{}", response.body);
+            let html = refusing.at(claim).body;
+            assert!(html.contains(">Name the code.</textarea>"), "{html}");
+            html
+        } else {
+            assert_eq!(response.status, 400, "{}", response.body);
+            response.body
+        };
+        assert!(said.contains(event), "{said}");
+        assert!(said.contains(TO_DO), "{said}");
     }
     assert_eq!(keys.signatures(), before, "the page touched the key");
     drop(refusing);

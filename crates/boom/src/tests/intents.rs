@@ -980,7 +980,7 @@ fn an_answer_with_no_signature() {
     signed["read_up_to"] = serde_json::json!({"number": 1, "head": "ab".repeat(32)});
     signed["signers_last_act"] = Value::Null;
     args["signed"] = Value::String(signed.to_string());
-    let event = Event::read("v7.IntentAnswered", &args).unwrap();
+    let event = Event::read("v7.IntentAnswered", &args, boom::checkers::own()).unwrap();
     place.commit_by_hand(&[event]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["counted"], false, "{logged}");

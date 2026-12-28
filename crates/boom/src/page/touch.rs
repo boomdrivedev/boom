@@ -163,10 +163,12 @@ pub enum Ended {
     /// It was written.
     Written,
     /// It was refused or not run before its key waited on the person,
-    /// with why: the form's answer says it.
+    /// with why: the form's answer says it. A note that was refused is
+    /// [`Ended::Told`].
     Before(Failure),
     /// It was let go at its bound, its key's program failed, or it failed
-    /// once the key had signed: its place says so, once.
+    /// once the key had signed, or it is a note that was refused before its
+    /// key waited: its place says so, once, with its form again.
     Told,
     /// The key waits on the person for another act already.
     Busy,
@@ -325,6 +327,11 @@ impl Signing {
                 true,
             ),
             (_, Some(Ok(()))) => (Ended::Written, String::new(), false),
+            // A note refused before its key waits, as for a secret in its
+            // words, gives its form again, with what the person typed.
+            (Phase::Before, Some(Err(Failure::Refused(why)))) if place.is_note() => {
+                (Ended::Told, not_written(base, place, &why), true)
+            }
             (Phase::Before, Some(Err(failure))) => {
                 return Ended::Before(failure);
             }

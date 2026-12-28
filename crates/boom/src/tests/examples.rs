@@ -1624,7 +1624,9 @@ fn the_events_of_each_example() {
                 }
                 continue;
             }
-            if let Err(why) = boom::entry::held_to_schema(event_name, &event["args"]) {
+            if let Err(why) =
+                boom::entry::held_to_schema(event_name, &event["args"], boom::checkers::own())
+            {
                 wrong.push(format!("{name}: event {number}: {why}"));
             }
             let signed = event["args"]["signed"].as_str().unwrap_or_default();

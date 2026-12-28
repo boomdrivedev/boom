@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
+use weir_instance::{Checkers, Refused};
 
 use crate::claim::Proposal;
 use crate::events::{v1, v2, v5, v6, v7};
@@ -1912,32 +1913,6 @@ fn parse(text: &str) -> serde_json::Value {
     serde_json::from_str(text).expect("the crate's schema reads")
 }
 
-/// A validator for each event of each version, by its name, built once.
-fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
-    static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
-        std::sync::OnceLock::new();
-    VALIDATORS.get_or_init(|| {
-        let registry = registry();
-        SCHEMAS
-            .iter()
-            .flat_map(|version| {
-                version
-                    .files
-                    .iter()
-                    .map(move |(name, text)| (version.number, *name, *text))
-            })
-            .map(|(version, name, text)| {
-                let validator = jsonschema::options()
-                    .with_registry(&registry)
-                    .with_base_uri(format!("json-schema:///v{version}/{name}.schema.json"))
-                    .build(&parse(text))
-                    .expect("the crate's schema builds");
-                (format!("v{version}.{name}"), validator)
-            })
-            .collect()
-    })
-}
-
 /// The most bytes that a body holds: 256 KiB
 /// (booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
 pub const LARGEST_BODY: usize = 262_144;
@@ -1955,30 +1930,44 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 }
 
 /// Holds the arguments `args` of the event `name` to its file of boom's
-/// store schema, as JSON Schema gives it: refused, saying where and by
-/// which keyword, where the event is none of the schema's or does not
-/// hold to it.
-pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
-    let Some(validator) = validators().get(name) else {
-        return Err(format!("its event {name} is none of boom's schema"));
+/// store schema, by the checker of its name that `checkers` hold: refused,
+/// saying where and by which keyword, where the event is none of the
+/// schema's or does not hold to it. An open store gives its own checkers,
+/// and [`crate::checkers::own`] gives those of a reader that has none.
+pub fn held_to_schema(
+    name: &str,
+    args: &serde_json::Value,
+    checkers: &dyn Checkers,
+) -> Result<(), String> {
+    let refused = match checkers
+        .checker(name)
+        .and_then(|checker| checker.check(args))
+    {
+        Ok(()) => return Ok(()),
+        Err(refused) => refused,
     };
-    let mut places: Vec<String> = validator
-        .iter_errors(args)
-        .map(|error| {
-            let at = error.instance_path().as_str();
-            let at = if at.is_empty() { "its root" } else { at };
-            format!("{at} fails `{}`", error.kind().keyword())
-        })
-        .collect();
-    if places.is_empty() {
-        return Ok(());
+    match refused {
+        Refused::Unknown { .. } => Err(format!("its event {name} is none of boom's schema")),
+        Refused::Failed { failures, .. } => {
+            let mut places: Vec<String> = failures
+                .iter()
+                .map(|failure| {
+                    let at = match failure.at.as_str() {
+                        "" => "its root",
+                        at => at,
+                    };
+                    format!("{at} fails `{}`", failure.keyword)
+                })
+                .collect();
+            // A judgment keeps these words, so their order never changes.
+            places.sort();
+            Err(format!(
+                "its event {name} does not hold to its schema: {}",
+                places.join(", ")
+            ))
+        }
+        other => Err(other.to_string()),
     }
-    places.sort();
-    places.dedup();
-    Err(format!(
-        "its event {name} does not hold to its schema: {}",
-        places.join(", ")
-    ))
 }
 
 /// The definition in its version's `shared.schema.json` of the signed
@@ -2207,19 +2196,23 @@ impl Event {
 
     /// The event as LiveStore commits it, through the Rust that weir
     /// writes from the schema: refused, saying why, where it does not
-    /// hold to its schema.
-    pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
+    /// hold to its schema, by the checkers that `checkers` hold.
+    pub fn input(&self, checkers: &dyn Checkers) -> Result<livestore_schema::EventInput, String> {
         let args = self.args();
-        held_to_schema(&self.name, &args)?;
+        held_to_schema(&self.name, &args, checkers)?;
         (reading_of(&self.name)?.input)(args)
     }
 
     /// Reads the event `name` back from its arguments `args`, held to its
-    /// schema, through the Rust that weir writes from it: refused, saying
-    /// why, where the event is not one of the schema's, or does not hold
-    /// to it.
-    pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        held_to_schema(name, args)?;
+    /// schema by the checkers that `checkers` hold, through the Rust that
+    /// weir writes from it: refused, saying why, where the event is not one
+    /// of the schema's, or does not hold to it.
+    pub fn read(
+        name: &str,
+        args: &serde_json::Value,
+        checkers: &dyn Checkers,
+    ) -> Result<Event, String> {
+        held_to_schema(name, args, checkers)?;
         (reading_of(name)?.read)(args)?;
         let field = |name: &str| args.get(name).cloned().unwrap_or_default();
         let signed = field("signed").as_str().unwrap_or_default().to_owned();
@@ -2912,7 +2905,14 @@ mod tests {
     fn the_judges_versions_are_the_generated_versions() {
         let numbers: Vec<u32> = SCHEMAS.iter().map(|version| version.number).collect();
         assert_eq!(numbers, crate::events::VERSIONS);
-        let mut keys: Vec<&str> = validators().keys().map(String::as_str).collect();
+        let mut keys: Vec<String> = SCHEMAS
+            .iter()
+            .flat_map(|version| {
+                let number = version.number;
+                let files = version.files.iter();
+                files.map(move |(name, _)| format!("v{number}.{name}"))
+            })
+            .collect();
         keys.sort_unstable();
         let mut names = crate::events::NAMES.to_vec();
         names.sort_unstable();

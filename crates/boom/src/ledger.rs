@@ -22,7 +22,7 @@ use livestore_schema::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use weir_resident::check::Spoken;
+use weir_resident::check::{Fields, Spoken};
 
 use crate::db::{self, Query};
 use crate::events::{v1, v2, v5, v6, v7};
@@ -167,15 +167,123 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// the cloud would check its push. Its events are each event of the pinned
 /// set, by the list that weir generates, since a set of the stable branch
 /// holds only what production speaks
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks), and its check
-/// is the one that weir writes with it. No event of boom's names its maker,
-/// as the cloud's definition of boom's store names none: a person's
-/// authority is the signature in `signed`.
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks), and the
+/// builder of its checkers is the one that weir writes with it. No event
+/// of boom's names its maker, as the cloud's definition of boom's store
+/// names none: a person's authority is the signature in `signed`.
 pub const SPOKEN: Spoken = Spoken {
     names: crate::events::NAMES,
-    check: crate::events::check,
+    checker: crate::events::checker,
     makers: &[],
 };
+
+/// The fields that hold words that a person or an agent wrote: the signed
+/// part of each event that [`IDENTIFIERS`] does not name. A path stands in
+/// it as it was written, and no secret does
+/// (boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs).
+/// A test holds these two lists to each event of the generated Rust, so an
+/// event that a later set adds fails it until someone gives it a reading.
+pub const WRITTEN: &[(&str, &str)] = &[
+    ("v1.Accepted", SIGNED),
+    ("v1.Appended", SIGNED),
+    ("v1.Approved", SIGNED),
+    ("v1.Noted", SIGNED),
+    ("v1.Proposed", SIGNED),
+    ("v1.Recorded", SIGNED),
+    ("v1.Rejected", SIGNED),
+    ("v1.RepositorySet", SIGNED),
+    ("v1.Sent", SIGNED),
+    ("v1.Withdrawn", SIGNED),
+    ("v2.Accepted", SIGNED),
+    ("v2.Rejected", SIGNED),
+    ("v3.Recorded", SIGNED),
+    ("v5.Proposed", SIGNED),
+    ("v6.IntentAnswered", SIGNED),
+    ("v6.IntentCanceled", SIGNED),
+    ("v6.IntentMarkedDone", SIGNED),
+    ("v6.IntentProposed", SIGNED),
+    ("v6.IntentReopened", SIGNED),
+    ("v7.IntentAnswered", SIGNED),
+    ("v7.RepositorySet", SIGNED),
+];
+
+/// The fields that hold an identifier: the signed part of each act on a
+/// key, which holds the key itself, each event's signature, and the bytes
+/// of each blob in base64, whose text [`crate::fit`] reads, since base64
+/// is itself a long run of mixed characters.
+pub const IDENTIFIERS: &[(&str, &str)] = &[
+    ("v1.Registered", SIGNED),
+    ("v2.KeyAdded", SIGNED),
+    ("v2.KeyRemoved", SIGNED),
+    ("v1.Accepted", SIGNATURE),
+    ("v1.Appended", SIGNATURE),
+    ("v1.Approved", SIGNATURE),
+    ("v1.Noted", SIGNATURE),
+    ("v1.Proposed", SIGNATURE),
+    ("v1.Recorded", SIGNATURE),
+    ("v1.Registered", SIGNATURE),
+    ("v1.Rejected", SIGNATURE),
+    ("v1.RepositorySet", SIGNATURE),
+    ("v1.Sent", SIGNATURE),
+    ("v1.Withdrawn", SIGNATURE),
+    ("v2.Accepted", SIGNATURE),
+    ("v2.KeyAdded", SIGNATURE),
+    ("v2.KeyRemoved", SIGNATURE),
+    ("v2.Rejected", SIGNATURE),
+    ("v3.Recorded", SIGNATURE),
+    ("v5.Proposed", SIGNATURE),
+    ("v6.IntentAnswered", SIGNATURE),
+    ("v6.IntentCanceled", SIGNATURE),
+    ("v6.IntentMarkedDone", SIGNATURE),
+    ("v6.IntentProposed", SIGNATURE),
+    ("v6.IntentReopened", SIGNATURE),
+    ("v7.IntentAnswered", SIGNATURE),
+    ("v7.RepositorySet", SIGNATURE),
+    ("v1.Accepted", BYTES),
+    ("v1.Appended", BYTES),
+    ("v1.Approved", BYTES),
+    ("v1.Noted", BYTES),
+    ("v1.Proposed", BYTES),
+    ("v1.Recorded", BYTES),
+    ("v1.Registered", BYTES),
+    ("v1.Rejected", BYTES),
+    ("v1.RepositorySet", BYTES),
+    ("v1.Sent", BYTES),
+    ("v1.Withdrawn", BYTES),
+    ("v2.Accepted", BYTES),
+    ("v2.KeyAdded", BYTES),
+    ("v2.KeyRemoved", BYTES),
+    ("v2.Rejected", BYTES),
+    ("v3.Recorded", BYTES),
+    ("v5.Proposed", BYTES),
+    ("v6.IntentAnswered", BYTES),
+    ("v6.IntentCanceled", BYTES),
+    ("v6.IntentMarkedDone", BYTES),
+    ("v6.IntentProposed", BYTES),
+    ("v6.IntentReopened", BYTES),
+    ("v7.IntentAnswered", BYTES),
+    ("v7.RepositorySet", BYTES),
+];
+
+/// The field of an event that holds its entry's signed part.
+pub const SIGNED: &str = "/signed";
+
+/// The field of an event that holds its signature.
+pub const SIGNATURE: &str = "/signature";
+
+/// The field of an event that holds the bytes of each blob that it
+/// carries.
+pub const BYTES: &str = "/blobs/*/bytes";
+
+/// What boom says of the fields of its events, which each opening of the
+/// store gives beside [`SPOKEN`].
+pub fn fields() -> Fields {
+    Fields {
+        written: WRITTEN,
+        identifiers: IDENTIFIERS,
+        ..Fields::default()
+    }
+}
 
 /// The store's LiveStore schema: its tables, and the materializer of each
 /// event that the judge reads or skips. Any other event has none, so

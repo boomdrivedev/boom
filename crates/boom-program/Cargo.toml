@@ -31,4 +31,5 @@ ssh-key.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
+weir-instance = { workspace = true }
 weir-resident = { workspace = true, features = ["kit"] }

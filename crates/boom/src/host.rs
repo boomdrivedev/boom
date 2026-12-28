@@ -25,8 +25,8 @@
 //! asks before a person's key signs, and which commits nothing;
 //! and `end`, an ask to end or, with `take_over`, to take over. One
 //! `boom host` runs for each folder: it holds `host.lock` while it runs.
-//! It ends once no ask has come for ten minutes and none of its stores
-//! holds an event that waits to sync, when a command's ask to end or to
+//! It ends once no ask has come for ten minutes, none is in hand and none
+//! of its stores holds an event that waits to sync, when a command's ask to end or to
 //! take over passes, and when it is stopped, and it shuts each store
 //! before it exits.
 //!
@@ -45,10 +45,15 @@
 //! upload of each file that boom host has not sent since it started,
 //! [`FILES_PER_ASK`] at a time, puts each file that the cloud does not
 //! hold with the bytes that `files.sqlite` keeps, and stops at the first
-//! failure. A commit's sends run within [`SEND_BOUND`], and a commit
-//! within [`SEND_AGAIN_AFTER`] of a failed send of its drive sends
-//! nothing, so a machine that cannot reach the cloud pays for one failed
-//! connection a minute. Where the cloud refuses the ask for the sync
+//! failure. The asks take turns at the host, and no send runs in a turn
+//! (a-call-that-can-wait-never-holds-a-queue): a commit with a file to send
+//! is checked in one turn, sends with none held, and is committed in a
+//! later one, where the store's last event is still its base and no event
+//! stopped its tables meanwhile ([`commit`]). So a slow send holds up no
+//! other ask, of the same drive or of another. A commit's sends run within
+//! [`SEND_BOUND`], and a commit within [`SEND_AGAIN_AFTER`] of a failed
+//! send of its drive sends nothing, so a machine that cannot reach the
+//! cloud pays for one failed connection a minute. Where the cloud refuses the ask for the sync
 //! token, boom host asks the cloud nothing for that drive's sends for
 //! [`REFUSAL_HELD_FOR`]. A commit goes on where its files cannot be sent:
 //! the object then refuses the event's push, the event waits on this
@@ -102,8 +107,9 @@ use weir_resident::version::Reach;
 
 use crate::db::{Db, Row, SqlValue, Stopped};
 use crate::files::Files;
+use crate::fit::{self, Bodies};
 use crate::host_log::{Heard, Say};
-use crate::store::STORE;
+use crate::store::{Leading, STORE};
 use crate::Failure;
 
 /// The socket that `boom host` listens on, in the folder of boom's stores.
@@ -473,7 +479,7 @@ impl Host {
         for (drive, open) in &self.stores {
             lines.extend(self.heard.sync(drive, &open.health(), now));
             // A look that cannot read the tables says nothing of a stop.
-            if let Some(Ok(stopped)) = open.leader().map(|leader| stopped_of(&leader)) {
+            if let Ok(stopped) = Leading::of(open).and_then(|leading| leading.stopped()) {
                 lines.extend(self.heard.stop(drive, stopped));
             }
         }
@@ -551,12 +557,10 @@ impl Host {
         self.stores.get(drive).map(|open| open.backend().clone())
     }
 
-    /// The reads of `drive`'s store, its leader's tables.
-    async fn leader(&mut self, drive: &str) -> Result<livestore_sync::Leader, Failure> {
-        self.store(drive)
-            .await?
-            .leader()
-            .ok_or_else(|| Failure::not_run(format!("the store of the drive {drive} is shut")))
+    /// The reads of `drive`'s store.
+    async fn leading(&mut self, drive: &str) -> Result<Leading, Failure> {
+        Leading::of(self.store(drive).await?)
+            .map_err(|_| Failure::not_run(format!("the store of the drive {drive} is shut")))
     }
 
     /// The rows that `sql`, a statement that reads, gives on `drive`'s
@@ -569,46 +573,41 @@ impl Host {
         binds: &[SqlValue],
     ) -> Result<Answered, Failure> {
         let backend = self.store(drive).await?.backend().clone();
-        let leader = self.leader(drive).await?;
-        let mut answered = read_tables(&leader, sql, binds)?;
+        let leading = self.leading(drive).await?;
+        let mut answered = read_tables(&leading, sql, binds)?;
         let last = answered.fixed;
         answered.fixed = match backend {
             Backend::None => last,
             Backend::Cloud { .. } | Backend::Given { .. } => {
-                let upstream = leader.sync_state().borrow().upstream_head.global;
+                let upstream = leading.log().sync_state().borrow().upstream_head.global;
                 u64::try_from(upstream).unwrap_or(0).min(last)
             }
         };
         Ok(answered)
     }
 
-    /// Commits `events`, each its name and its arguments, to `drive`'s
-    /// store where its last event is still `base`: the store moved
-    /// otherwise, and nothing is committed. Not run where the store's
-    /// tables stopped, naming the event that stopped them. Refused, and
-    /// nothing committed, where an event is none that boom commits
-    /// ([`crate::entry::may_commit`]), does not hold to its schema or lists
-    /// a file that this machine does not keep beside the store. For a store
-    /// that syncs with the cloud, it first sends each file that the events
-    /// list and the host has not sent, so the store pushes each event
-    /// after its files.
-    pub async fn commit(
+    /// The store of `drive`, where it takes a commit at `base` now: its last
+    /// event, where that is no longer `base`. Not run where the store's
+    /// tables stopped, naming the event that stopped them.
+    async fn at_base(&mut self, drive: &str, base: u64) -> Result<Option<Committed>, Failure> {
+        let leading = self.leading(drive).await?;
+        if let Some(stopped) = leading.stopped()? {
+            return Err(Failure::not_run(stopped.words()));
+        }
+        let last = crate::store::head_entry(&leading)?.0;
+        Ok((last != base).then_some(Committed::Moved(last)))
+    }
+
+    /// The first step of a commit ([`commit`]): `events` as LiveStore takes
+    /// them, with the send that they wait on, or that the store moved.
+    async fn checked(
         &mut self,
         drive: &str,
         base: u64,
         events: Vec<(String, Value)>,
-    ) -> Result<Committed, Failure> {
-        let leader = self.leader(drive).await?;
-        let last = {
-            let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-            let (state, log) = (db.state_conn(), db.eventlog_conn());
-            if let Some(stopped) = crate::store::stopped_in(state, log)? {
-                return Err(Failure::not_run(stopped.words()));
-            }
-            crate::store::head_entry(&crate::db::Sqlite(state))?.0
-        };
-        if last != base {
-            return Ok(Committed::Moved(last));
+    ) -> Result<Checked, Failure> {
+        if let Some(moved) = self.at_base(drive, base).await? {
+            return Ok(Checked::Answered(moved));
         }
         let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
         let listed = listed_files(events.iter().map(|(_, args)| args));
@@ -617,41 +616,42 @@ impl Host {
                 "an event lists the file {fingerprint}, which this machine does not keep beside the store"
             )));
         }
+        let checkers = self.store(drive).await?.checkers();
         let inputs = events
             .into_iter()
             .map(|(name, args)| {
                 crate::entry::may_commit(&name, args["signed"].as_str().unwrap_or_default())
                     .map_err(Failure::refused)?;
-                crate::entry::held_to_schema(&name, &args).map_err(Failure::refused)?;
+                fit::check_args(&name, &args, Bodies::New, checkers).map_err(Failure::refused)?;
                 crate::ledger::raw(&name, args)
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))
             })
             .collect::<Result<Vec<_>, Failure>>()?;
-        if let Some(cloud) = self.clouds.get(drive).cloned() {
-            let unsent = cloud.unsent(&listed);
-            if !unsent.is_empty() && cloud.may_send(&self.waits) {
-                let bound = self.waits.bound;
-                let sent = tokio::time::timeout(bound, cloud.send(&unsent, &Halt::default()))
-                    .await
-                    .unwrap_or_else(|_| {
-                        Err(weir_bounded::stopped(
-                            "the sends of a commit",
-                            "the cloud",
-                            bound,
-                        ))
-                    });
-                cloud.ended(&sent);
-            }
-        }
+        let send = self.clouds.get(drive).and_then(|cloud| {
+            let files = cloud.unsent(&listed);
+            (!files.is_empty() && cloud.may_send(&self.waits)).then(|| CommitSend {
+                cloud: cloud.clone(),
+                files,
+                bound: self.waits.bound,
+            })
+        });
+        Ok(Checked::ToCommit(inputs, send))
+    }
+
+    /// The last step of a commit: writes `inputs` to `drive`'s store, and
+    /// gives its last event.
+    async fn write(
+        &mut self,
+        drive: &str,
+        inputs: Vec<livestore_schema::EventInput>,
+    ) -> Result<Committed, Failure> {
         self.store(drive)
             .await?
             .commit(inputs)
             .await
             .map_err(crate::store::commit_failure)?;
-        let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(Committed::Committed(
-            crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0,
-        ))
+        let leading = self.leading(drive).await?;
+        Ok(Committed::Committed(crate::store::head_entry(&leading)?.0))
     }
 
     /// Whether `drive`'s store takes `events` at a commit, as the cloud
@@ -672,11 +672,11 @@ impl Host {
     /// under its stop, with no bound, and records how it ended.
     pub fn send_waiting(&self) {
         for (drive, cloud) in &self.clouds {
-            let Some(leader) = self.stores.get(drive).and_then(OpenStore::leader) else {
+            let Some(log) = self.stores.get(drive).and_then(OpenStore::log) else {
                 continue;
             };
             let listed = {
-                let state = leader.sync_state();
+                let state = log.sync_state();
                 let state = state.borrow();
                 listed_files(state.pending.iter().map(|event| &event.args))
             };
@@ -708,15 +708,13 @@ impl Host {
     /// is answered while it waits, and records how it ended.
     pub fn fetch_lacking(&self) {
         for (drive, cloud) in &self.clouds {
-            let Some(leader) = self.stores.get(drive).and_then(OpenStore::leader) else {
+            let Some(Ok(tables)) = self.stores.get(drive).map(Leading::of) else {
                 continue;
             };
             if !cloud.may_fetch(&self.waits) {
                 continue;
             }
             let listed = {
-                let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-                let tables = crate::db::Sqlite(db.state_conn());
                 let Ok((last, _)) = crate::store::head_entry(&tables) else {
                     continue;
                 };
@@ -753,8 +751,8 @@ impl Host {
         self.stores.values().any(|open| {
             matches!(open.backend(), Backend::Cloud { .. })
                 && open
-                    .leader()
-                    .is_some_and(|leader| !leader.sync_state().borrow().pending.is_empty())
+                    .log()
+                    .is_some_and(|log| !log.sync_state().borrow().pending.is_empty())
         })
     }
 
@@ -764,6 +762,79 @@ impl Host {
             let _ = open.shut().await;
         }
     }
+}
+
+/// What the first step of a commit found.
+enum Checked {
+    /// The commit's answer: the store moved.
+    Answered(Committed),
+    /// The events to write, and the send that they wait on, where a file
+    /// that they list is to be sent.
+    ToCommit(Vec<livestore_schema::EventInput>, Option<CommitSend>),
+}
+
+/// A commit's send of the files that its events list, which holds the
+/// drive's state and never the host.
+struct CommitSend {
+    cloud: Arc<Cloud>,
+    files: Vec<String>,
+    bound: Duration,
+}
+
+impl CommitSend {
+    /// Sends the files within the bound, and records how it ended.
+    async fn run(self) {
+        let halt = Halt::default();
+        let sent = tokio::time::timeout(self.bound, self.cloud.send(&self.files, &halt))
+            .await
+            .unwrap_or_else(|_| {
+                Err(weir_bounded::stopped(
+                    "the sends of a commit",
+                    "the cloud",
+                    self.bound,
+                ))
+            });
+        self.cloud.ended(&sent);
+    }
+}
+
+/// Commits `events`, each its name and its arguments, to the store of
+/// `drive` that `host` leads, where its last event is still `base`: the
+/// store moved otherwise, and nothing is committed. Not run where the
+/// store's tables stopped, naming the event that stopped them. Refused, and
+/// nothing committed, where an event is none that boom commits
+/// ([`crate::entry::may_commit`]), does not pass the check of a new entry
+/// ([`crate::fit`]) or lists a file that this machine does not keep beside
+/// the store.
+///
+/// For a store that syncs with the cloud, it first sends each file that the
+/// events list and the host has not sent, so the store pushes each event
+/// after its files. It holds the host for no part of that send, so each
+/// other ask is answered meanwhile
+/// (a-call-that-can-wait-never-holds-a-queue): it takes the host again for
+/// the write, and looks again at the stop and at the base, right before it.
+/// A commit with nothing to send holds the host once.
+pub async fn commit(
+    host: &tokio::sync::Mutex<Host>,
+    drive: &str,
+    base: u64,
+    events: Vec<(String, Value)>,
+) -> Result<Committed, Failure> {
+    let mut held = host.lock().await;
+    let (inputs, send) = match held.checked(drive, base, events).await? {
+        Checked::Answered(answered) => return Ok(answered),
+        Checked::ToCommit(inputs, send) => (inputs, send),
+    };
+    let Some(send) = send else {
+        return held.write(drive, inputs).await;
+    };
+    drop(held);
+    send.run().await;
+    let mut held = host.lock().await;
+    if let Some(moved) = held.at_base(drive, base).await? {
+        return Ok(moved);
+    }
+    held.write(drive, inputs).await
 }
 
 /// What boom host holds for one drive whose store syncs with the cloud:
@@ -1039,40 +1110,23 @@ fn matches(file: &StoreFile, bytes: &[u8]) -> bool {
 }
 
 /// The rows that `sql`, a statement that reads, gives on the tables of
-/// `leader`, with the number of the last event that they hold and the event
-/// that stopped them: refused where the statement writes. It holds the
-/// leader's database while it reads, so it reads each transaction whole.
+/// `leading`, with the number of the last event that they hold and the event
+/// that stopped them: refused where the statement writes. It reads the last
+/// event before the rows, so it never names one that the rows lack.
 pub(crate) fn read_tables(
-    leader: &livestore_sync::Leader,
+    leading: &Leading,
     sql: &str,
     binds: &[SqlValue],
 ) -> Result<Answered, Failure> {
-    let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-    let conn = db.state_conn();
-    let readonly = conn
-        .prepare(sql)
-        .map_err(|error| Failure::refused(format!("no such statement reads: {error}")))?
-        .readonly();
-    if !readonly {
-        return Err(Failure::refused(
-            "a read takes a statement that reads, and this one writes",
-        ));
-    }
-    let rows = crate::db::Sqlite(conn).rows(sql, binds)?;
+    let fixed = crate::store::head_entry(leading)?.0;
     Ok(Answered {
-        rows,
-        fixed: crate::store::head_entry(&crate::db::Sqlite(conn))?.0,
-        stopped: crate::store::stopped_in(conn, db.eventlog_conn())?,
+        rows: leading.rows(sql, binds)?,
+        fixed,
+        stopped: leading.stopped()?,
     })
 }
 
-/// The event that stopped the tables of `leader`'s store, where one did.
-fn stopped_of(leader: &livestore_sync::Leader) -> Result<Option<Stopped>, Failure> {
-    let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-    crate::store::stopped_in(db.state_conn(), db.eventlog_conn())
-}
-
-/// What a read of a drive's tables gives, read under one lock.
+/// What a read of a drive's tables gives.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answered {
     /// The rows.
@@ -1204,8 +1258,36 @@ pub fn bind(folder: &Path) -> Result<UnixListener, Failure> {
     })
 }
 
-/// When `boom host` last had an ask.
-type Asked = Arc<std::sync::Mutex<tokio::time::Instant>>;
+/// The asks of `boom host`: how many are in hand, and when the last came
+/// or was answered. A send holds no turn at the host, so this count is what
+/// keeps the host from ending as idle before it answers a commit that sends.
+struct Asks {
+    in_hand: usize,
+    last: tokio::time::Instant,
+}
+
+type Asked = Arc<std::sync::Mutex<Asks>>;
+
+/// One ask in hand, from its line to its answer's.
+struct InHand(Asked);
+
+impl InHand {
+    fn of(asked: &Asked) -> InHand {
+        let mut asks = asked.lock().unwrap_or_else(PoisonError::into_inner);
+        asks.in_hand += 1;
+        asks.last = tokio::time::Instant::now();
+        drop(asks);
+        InHand(asked.clone())
+    }
+}
+
+impl Drop for InHand {
+    fn drop(&mut self) {
+        let mut asks = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asks.in_hand -= 1;
+        asks.last = tokio::time::Instant::now();
+    }
+}
 
 /// The [`Why`] of the ask to end or to take over that passed, which a
 /// connection keeps for the serve to end the run with.
@@ -1306,7 +1388,8 @@ impl Resident {
 
 /// Serves `host` on `listener` as the run `run` until it is stopped, a
 /// command's ask to end or to take over passes, or no ask has come for
-/// `idle` and none of its stores holds an event that waits to sync; then
+/// `idle`, none is in hand and none of its stores holds an event that waits
+/// to sync; then
 /// shuts each store and ends the run with its one line of why
 /// (a-resident-writes-why-it-ends). At each look it starts the sends of
 /// the files of the events that wait to push ([`Host::send_waiting`]) and
@@ -1342,7 +1425,10 @@ pub async fn serve_while(
 ) -> Result<(), Failure> {
     let host = Arc::new(tokio::sync::Mutex::new(host));
     let run: Shared = Arc::new(std::sync::Mutex::new(run));
-    let asked: Asked = Arc::new(std::sync::Mutex::new(tokio::time::Instant::now()));
+    let asked: Asked = Arc::new(std::sync::Mutex::new(Asks {
+        in_hand: 0,
+        last: tokio::time::Instant::now(),
+    }));
     let passed: Passed = Arc::default();
     let ended = stop.child_token();
     let connections = TaskTracker::new();
@@ -1366,16 +1452,18 @@ pub async fn serve_while(
                 }
             }
             _ = look.tick() => {
-                // A command holds the host while it reads or commits, and a
-                // commit while it sends: this look then starts no send and
-                // no fetch.
+                // A command holds the host while it reads and while it
+                // writes: this look then starts no send and no fetch.
                 if let Ok(mut host) = host.try_lock() {
                     host.send_waiting();
                     host.fetch_lacking();
                     host.say_what_changed();
                 }
-                let since = asked.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
-                if since >= idle && !waits(&*host.lock().await) {
+                let is_idle = {
+                    let asks = asked.lock().unwrap_or_else(PoisonError::into_inner);
+                    asks.in_hand == 0 && asks.last.elapsed() >= idle
+                };
+                if is_idle && !waits(&*host.lock().await) {
                     break Some(Why::Idle(idle));
                 }
             }
@@ -1427,7 +1515,7 @@ async fn connection(
         let Ok(Some(line)) = line else {
             return;
         };
-        *asked.lock().unwrap_or_else(PoisonError::into_inner) = tokio::time::Instant::now();
+        let _in_hand = InHand::of(&asked);
         let (answer, why) = match serde_json::from_str::<Value>(&line) {
             Ok(ask) if ask["ask"] == "end" => {
                 let run = run.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1512,8 +1600,7 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
     match ask["ask"].as_str() {
         Some("commit") => {
             let base = ask["base"].as_u64().unwrap_or(0);
-            let committed = host.lock().await.commit(&drive, base, events_of(ask)).await;
-            match committed {
+            match commit(host, &drive, base, events_of(ask)).await {
                 Ok(Committed::Committed(last)) => json!({"answer": "committed", "last": last}),
                 Ok(Committed::Moved(last)) => json!({"answer": "moved", "last": last}),
                 Err(failure) => failed(failure),
