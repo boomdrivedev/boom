@@ -594,9 +594,7 @@
           "kind": "invariant",
           "version": "5ed0381d457c",
           "statement": "A person signs each act with a security key.",
-          "narratives": [
-            "booms-pages"
-          ],
+          "narratives": ["booms-pages"],
           "open_notes": 0
         },
         {
@@ -604,9 +602,7 @@
           "kind": "invariant",
           "version": "febbd1c3e80e",
           "statement": "A record never holds its status.",
-          "narratives": [
-            "booms-pages"
-          ],
+          "narratives": ["booms-pages"],
           "open_notes": 0
         }
       ]

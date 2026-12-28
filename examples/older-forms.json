@@ -1363,9 +1363,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": null,
       "versions": [
         {
@@ -1391,9 +1389,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": null,
       "versions": [
         {

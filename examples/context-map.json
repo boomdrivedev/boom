@@ -2276,9 +2276,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": null,
       "versions": [
         {
@@ -2304,9 +2302,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": "shipping-conforms-to-checkout@75bb013d6639: the context shipping has no accepted version: a relationship stands between two accepted contexts, accepted before it or in the same accept",
       "versions": [
         {
@@ -2657,10 +2653,7 @@
         "version": "74ecbde1a7aa",
         "status": "accepted",
         "statement": "What the shop sells, and at what price.",
-        "globs": [
-          "shop:src/catalog/**",
-          "till:src/catalog/**"
-        ]
+        "globs": ["shop:src/catalog/**", "till:src/catalog/**"]
       },
       "accepted": [],
       "proposed": []
@@ -2673,9 +2666,7 @@
         "version": "2a722346c17f",
         "status": "accepted",
         "statement": "What a person buys, and how they pay.",
-        "globs": [
-          "shop:src/checkout/**"
-        ]
+        "globs": ["shop:src/checkout/**"]
       },
       "accepted": [
         {
@@ -2699,9 +2690,7 @@
           "kind": "invariant",
           "version": "c0bf92c2d420",
           "statement": "An order keeps the price that it was placed at.",
-          "narratives": [
-            "how-a-price-reaches-an-order"
-          ],
+          "narratives": ["how-a-price-reaches-an-order"],
           "open_notes": 0
         }
       ],
@@ -2715,9 +2704,7 @@
         "version": "e2fa1d1fad99",
         "status": "accepted",
         "statement": "What each part of the shop counts with.",
-        "globs": [
-          "shop:src/core-utils/**"
-        ]
+        "globs": ["shop:src/core-utils/**"]
       },
       "accepted": [],
       "proposed": []
@@ -2750,10 +2737,7 @@
         "version": "74ecbde1a7aa",
         "status": "accepted",
         "statement": "What the shop sells, and at what price.",
-        "globs": [
-          "shop:src/catalog/**",
-          "till:src/catalog/**"
-        ]
+        "globs": ["shop:src/catalog/**", "till:src/catalog/**"]
       },
       "accepted": [],
       "proposed": []

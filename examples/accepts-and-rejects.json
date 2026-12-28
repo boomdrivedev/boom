@@ -1366,9 +1366,7 @@
           "kind": "invariant",
           "version": "ca50a26d2c9b",
           "statement": "Every amount is kept in cents of its currency.",
-          "narratives": [
-            "money-end-to-end"
-          ],
+          "narratives": ["money-end-to-end"],
           "open_notes": 0
         },
         {
@@ -1392,9 +1390,7 @@
           "kind": "invariant",
           "version": "3f8a07e039c9",
           "statement": "No record holds its status, and each reads it from its events.",
-          "narratives": [
-            "money-end-to-end"
-          ],
+          "narratives": ["money-end-to-end"],
           "open_notes": 0
         }
       ],

@@ -1470,9 +1470,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "till"
-      ],
+      "repositories": ["till"],
       "refused": null,
       "versions": [
         {
@@ -1799,9 +1797,7 @@
           "kind": "invariant",
           "version": "907bde00f366",
           "statement": "A store keeps one log.",
-          "narratives": [
-            "the-shop-end-to-end"
-          ],
+          "narratives": ["the-shop-end-to-end"],
           "open_notes": 0
         },
         {
@@ -1847,9 +1843,7 @@
         "version": "6814419a3b8b",
         "status": "accepted",
         "statement": "Billing issues the invoices.",
-        "globs": [
-          "shop:src/billing/**"
-        ]
+        "globs": ["shop:src/billing/**"]
       },
       "accepted": [
         {
@@ -1871,10 +1865,7 @@
         "version": "37d1fd0d971a",
         "status": "accepted",
         "statement": "The ledger keeps the entries of each sale.",
-        "globs": [
-          "shop:src/ledger/**",
-          "till:src/ledger/**"
-        ]
+        "globs": ["shop:src/ledger/**", "till:src/ledger/**"]
       },
       "accepted": [
         {
@@ -1921,10 +1912,7 @@
         "version": "37d1fd0d971a",
         "status": "accepted",
         "statement": "The ledger keeps the entries of each sale.",
-        "globs": [
-          "shop:src/ledger/**",
-          "till:src/ledger/**"
-        ]
+        "globs": ["shop:src/ledger/**", "till:src/ledger/**"]
       },
       "accepted": [
         {

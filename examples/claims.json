@@ -1447,9 +1447,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": null,
       "versions": [
         {
@@ -1475,9 +1473,7 @@
           "provenance": "run-2"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": null,
       "versions": [
         {
@@ -1696,9 +1692,7 @@
         "version": "6814419a3b8b",
         "status": "accepted",
         "statement": "Billing issues the invoices.",
-        "globs": [
-          "shop:src/billing/**"
-        ]
+        "globs": ["shop:src/billing/**"]
       },
       "accepted": [],
       "proposed": []

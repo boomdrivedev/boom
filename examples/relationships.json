@@ -1885,9 +1885,7 @@
           "provenance": "run-1"
         }
       },
-      "repositories": [
-        "shop"
-      ],
+      "repositories": ["shop"],
       "refused": null,
       "versions": [
         {
@@ -2116,15 +2114,11 @@
         "pattern": "customer_supplier",
         "upstream": {
           "context": "checkout@2a722346c17f",
-          "roles": [
-            "supplier"
-          ]
+          "roles": ["supplier"]
         },
         "downstream": {
           "context": "shipping@555a5026b6a1",
-          "roles": [
-            "customer"
-          ]
+          "roles": ["customer"]
         }
       },
       "line": "checkout -> shipping: customer and supplier"
@@ -2197,9 +2191,7 @@
         "version": "60cd9e1ef7f8",
         "status": "accepted",
         "statement": "What the shop sells, and at what price, today.",
-        "globs": [
-          "shop:src/catalog/**"
-        ]
+        "globs": ["shop:src/catalog/**"]
       },
       "accepted": [],
       "proposed": []
@@ -2212,9 +2204,7 @@
         "version": "2a722346c17f",
         "status": "accepted",
         "statement": "What a person buys, and how they pay.",
-        "globs": [
-          "shop:src/checkout/**"
-        ]
+        "globs": ["shop:src/checkout/**"]
       },
       "accepted": [],
       "proposed": []
@@ -2227,9 +2217,7 @@
         "version": "e2fa1d1fad99",
         "status": "accepted",
         "statement": "What each part of the shop counts with.",
-        "globs": [
-          "shop:src/core-utils/**"
-        ]
+        "globs": ["shop:src/core-utils/**"]
       },
       "accepted": [],
       "proposed": []
@@ -2242,9 +2230,7 @@
         "version": "555a5026b6a1",
         "status": "accepted",
         "statement": "How an order reaches the person.",
-        "globs": [
-          "shop:src/shipping/**"
-        ]
+        "globs": ["shop:src/shipping/**"]
       },
       "accepted": [],
       "proposed": []
