@@ -974,6 +974,237 @@ pub fn levels_of(db: &dyn Db) -> Result<Vec<Level>, Failure> {
     Ok(levels(&state, &repositories, &book))
 }
 
+// The context map, computed anew from every claim, to which boom's tests
+// hold the rows that the materializer writes of it.
+
+/// The name of a claim in `<name>@<version>`, and the version.
+fn parted(stored: &str) -> (&str, &str) {
+    stored.split_once('@').unwrap_or((stored, ""))
+}
+
+/// The accepted version of each claim of `state` of the kind `kind`, in
+/// the order of the claims' names.
+fn accepted(state: &State, kind: Kind) -> Vec<Held<'_>> {
+    state
+        .claims
+        .values()
+        .filter(|claim| claim.kind == kind)
+        .filter_map(|claim| Some((claim, claim.version(claim.standing.as_deref()?)?)))
+        .collect()
+}
+
+/// The claim that each of `edges`, each `<name>@<version>`, names, found by
+/// the version that it meant.
+fn meant<'a>(state: &'a State, edges: &[String]) -> Vec<&'a Claim> {
+    edges
+        .iter()
+        .filter_map(|stored| {
+            let (name, version) = parted(stored);
+            state.holding(name, version)
+        })
+        .collect()
+}
+
+/// The context map of `state`, with the repositories `repositories` that
+/// the store registers: the rows of each table of the map, by the table's
+/// name, each row its values in the order of the table's columns, the rows
+/// in the order of the table's key. `state` holds every claim whole. No
+/// command draws the map: a reader that runs no judge reads the rows that
+/// the materializer writes, which are these after every event.
+pub fn map(
+    state: &State,
+    repositories: &[String],
+) -> BTreeMap<&'static str, Vec<serde_json::Value>> {
+    use serde_json::json;
+    use std::collections::BTreeSet;
+    // The claims of each kind that a level gives, counted.
+    let counts = |level: &LevelClaims<'_>| {
+        LEVEL_KINDS.map(|kind| {
+            level
+                .accepted
+                .iter()
+                .filter(|(claim, _)| claim.kind == kind)
+                .count()
+        })
+    };
+    let levels = claim_levels(state, &LEVEL_KINDS, repositories);
+    let contexts = accepted(state, Kind::Context);
+    let relationships = accepted(state, Kind::Relationship);
+    let narratives = accepted(state, Kind::Narrative);
+
+    let map_repositories = levels
+        .iter()
+        .filter_map(|level| match &level.level {
+            ClaimLevel::Repository(repository) => {
+                let [invariants, decisions, assumptions, terms] = counts(level);
+                Some(json!([
+                    repository,
+                    invariants,
+                    decisions,
+                    assumptions,
+                    terms
+                ]))
+            }
+            _ => None,
+        })
+        .collect();
+
+    // A context of several repositories has a level under each, which give
+    // the same claims, so the first of them counts each claim one time.
+    let map_contexts = contexts
+        .iter()
+        .map(|(claim, version)| {
+            let [invariants, decisions, assumptions, terms] = levels
+                .iter()
+                .find(|level| {
+                    matches!(&level.level, ClaimLevel::Context(_, name) if *name == claim.name)
+                })
+                .map(counts)
+                .unwrap_or_default();
+            json!([
+                claim.name,
+                version.proposal.version,
+                version.proposal.statement,
+                tables::to_json(&version.repositories),
+                invariants,
+                decisions,
+                assumptions,
+                terms,
+            ])
+        })
+        .collect();
+
+    // Whether an accepted narrative includes `claim`, at any version.
+    let included = |claim: &Claim| {
+        narratives.iter().any(|(_, version)| {
+            meant(state, &version.proposal.includes)
+                .iter()
+                .any(|held| held.key() == claim.key())
+        })
+    };
+    let mut map_relationships = Vec::new();
+    let mut map_claims = Vec::new();
+    let mut map_terms = Vec::new();
+    for (claim, version) in &relationships {
+        let Some(relationship) = &version.proposal.relationship else {
+            continue;
+        };
+        let names = relationship.context_names();
+        let [first_roles, second_roles] = relationship.role_names();
+        map_relationships.push(json!([
+            claim.name,
+            version.proposal.version,
+            version.proposal.statement,
+            relationship.pattern.as_str(),
+            relationship.pattern.words(),
+            relationship.line(),
+            names.first(),
+            names.get(1),
+            i64::from(relationship.pattern.joins_equals()),
+            tables::to_json(&first_roles),
+            tables::to_json(&second_roles),
+        ]));
+        for (position, stored) in version.proposal.source.iter().enumerate() {
+            let (name, version) = parted(stored);
+            let Some(source) = state.holding(name, version) else {
+                continue;
+            };
+            map_claims.push(json!([
+                claim.name,
+                position,
+                name,
+                version,
+                source.kind.as_str(),
+                source
+                    .version(version)
+                    .map(|version| &version.proposal.statement),
+                i64::from(included(source)),
+            ]));
+        }
+        for (position, crossing) in relationship.terms.iter().enumerate() {
+            let (name, version) = parted(&crossing.term);
+            let Some(term) = state
+                .holding(name, version)
+                .and_then(|term| term.version(version))
+            else {
+                continue;
+            };
+            map_terms.push(json!([
+                claim.name,
+                position,
+                name,
+                version,
+                term.proposal.statement,
+                parted(&crossing.context).0,
+            ]));
+        }
+    }
+
+    // What each accepted narrative crosses: the name, the narrative, the
+    // kind of what it crosses, and the narrative's version and title.
+    let mut crossings: BTreeSet<(&str, &str, &str, &str, &str)> = BTreeSet::new();
+    for (narrative, version) in &narratives {
+        let mut crosses = |name, kind: Kind| {
+            crossings.insert((
+                name,
+                narrative.name.as_str(),
+                kind.as_str(),
+                version.proposal.version.as_str(),
+                version.proposal.statement.as_str(),
+            ));
+        };
+        let includes = meant(state, &version.proposal.includes);
+        let mut of_contexts: BTreeSet<&str> = crate::context::names(&version.contexts)
+            .into_iter()
+            .collect();
+        for claim in &includes {
+            let Some(stands) = claim
+                .standing
+                .as_deref()
+                .and_then(|standing| claim.version(standing))
+            else {
+                continue;
+            };
+            of_contexts.extend(crate::context::names(&stands.contexts));
+            if claim.kind == Kind::Context {
+                of_contexts.insert(&claim.name);
+            }
+            if let Some(relationship) = &stands.proposal.relationship {
+                of_contexts.extend(relationship.context_names());
+            }
+        }
+        for (context, _) in &contexts {
+            if of_contexts.contains(context.name.as_str()) {
+                crosses(context.name.as_str(), Kind::Context);
+            }
+        }
+        for (relationship, accepted) in &relationships {
+            let sources = meant(state, &accepted.proposal.source);
+            if includes.iter().any(|claim| {
+                claim.key() == relationship.key()
+                    || sources.iter().any(|source| source.key() == claim.key())
+            }) {
+                crosses(relationship.name.as_str(), Kind::Relationship);
+            }
+        }
+    }
+    let map_narratives = crossings
+        .into_iter()
+        .map(|(crossed, narrative, kind, version, title)| {
+            json!([crossed, narrative, kind, version, title])
+        })
+        .collect();
+
+    BTreeMap::from([
+        ("map_repositories", map_repositories),
+        ("map_contexts", map_contexts),
+        ("map_relationships", map_relationships),
+        ("map_claims", map_claims),
+        ("map_terms", map_terms),
+        ("map_narratives", map_narratives),
+    ])
+}
+
 /// A version that names a claim with `--source` or `--changes`.
 #[derive(Debug, Clone)]
 pub struct Naming<'a> {

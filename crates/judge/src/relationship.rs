@@ -306,10 +306,31 @@ impl Relationship {
         }
     }
 
+    /// The names of its two contexts, in the order of
+    /// [`Relationship::contexts`].
+    pub fn context_names(&self) -> Vec<&str> {
+        self.contexts().into_iter().map(name_of).collect()
+    }
+
+    /// The roles of each of its two contexts as an entry writes them, in
+    /// the order of [`Relationship::contexts`]: none for two equals.
+    pub fn role_names(&self) -> [Vec<&'static str>; 2] {
+        match &self.parties {
+            Parties::Equals(_) => [Vec::new(), Vec::new()],
+            Parties::Sides {
+                upstream,
+                downstream,
+            } => [
+                upstream.roles.iter().map(|role| role.as_str()).collect(),
+                downstream.roles.iter().map(|role| role.as_str()).collect(),
+            ],
+        }
+    }
+
     /// The names of its two contexts, sorted, so that two relationships of
     /// the same two contexts have the same pair in whatever direction.
     pub fn pair(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self.contexts().into_iter().map(name_of).collect();
+        let mut names = self.context_names();
         names.sort_unstable();
         names
     }

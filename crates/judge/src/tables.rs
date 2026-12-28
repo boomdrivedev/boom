@@ -15,6 +15,7 @@ use crate::entry::{self, Act, Actor, Blob, Entry, Event, File, IntentAnswer, Int
 use crate::intent::{Held, Intent, IntentState, Moved};
 use crate::judge::{self, Claim, Judgment, Person, State, Status, Version};
 use crate::ledger::Logged;
+use crate::map_rows;
 use crate::relationship::Relationship;
 use crate::Failure;
 
@@ -409,6 +410,7 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
     if judgment.counted {
         read_body_of(db, &mut state, &entry, &read.blobs);
         write_touched(writes, &before, &state, &entry)?;
+        map_rows::write(db, writes, &before, &state, &entry)?;
         if changes_the_book(&state, &entry) {
             write_book(writes, &book_state(db, &state)?);
         }
@@ -466,6 +468,11 @@ impl Was {
     /// Whether `claim` has another accepted version than it had.
     pub(crate) fn stands_otherwise(&self, claim: &Claim) -> bool {
         self.standing != claim.standing
+    }
+
+    /// The accepted version that the claim had, where it had one.
+    pub(crate) fn standing(&self) -> Option<&str> {
+        self.standing.as_deref()
     }
 
     /// The status that `version` had, where it was there.

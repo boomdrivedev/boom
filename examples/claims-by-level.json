@@ -1276,6 +1276,48 @@
         "reason": null
       }
     ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 1,
+        "assumptions": 0,
+        "terms": 1
+      },
+      {
+        "repository": "till",
+        "invariants": 0,
+        "decisions": 1,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "billing",
+        "version": "6814419a3b8b",
+        "statement": "Billing issues the invoices.",
+        "repositories": "[\"shop\"]",
+        "invariants": 1,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "ledger",
+        "version": "37d1fd0d971a",
+        "statement": "The ledger keeps the entries of each sale.",
+        "repositories": "[\"shop\",\"till\"]",
+        "invariants": 1,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
