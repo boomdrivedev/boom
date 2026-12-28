@@ -2210,6 +2210,16 @@ pub fn accepted_for(
         .collect())
 }
 
+/// The text of the body whose fingerprint is `fingerprint`, or none.
+pub fn body_text(db: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>, Failure> {
+    fingerprint
+        .map(|fingerprint| {
+            String::from_utf8(blob(db, fingerprint)?)
+                .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))
+        })
+        .transpose()
+}
+
 /// A version that a person accepted to stand, as [`rules_changed_in`]
 /// reads it.
 struct Stood {
@@ -2239,9 +2249,8 @@ impl Stood {
 }
 
 /// The newest entry that put in force, or took out of force, a version
-/// whose claim the text of `boom rules` for `repository` gives: an
-/// invariant, a term, a decision, an assumption or a context that binds
-/// the whole system, `repository` or a context of `contexts`, the
+/// whose claim the text of `boom rules` for `repository` gives: a claim of
+/// a kind of `kinds` that binds the whole system, `repository` or a context of `contexts`, the
 /// contexts of `repository` now. 0 where none was ever in force.
 ///
 /// A version comes in force by its accept. It leaves by the accept of the
@@ -2252,6 +2261,7 @@ pub fn rules_changed_in(
     db: &dyn Db,
     repository: &str,
     contexts: &[String],
+    kinds: &[Kind],
 ) -> Result<u64, Failure> {
     // A draft that a newer draft superseded has no entry that decided it,
     // and a version from history never stood: see `Version::stood`.
@@ -2267,8 +2277,6 @@ pub fn rules_changed_in(
              FROM versions v \
              WHERE v.status IN ('accepted', 'superseded') AND v.decided_in IS NOT NULL \
              AND json_extract(v.proposal, '$.history') IS NULL \
-             AND json_extract(v.proposal, '$.kind') \
-               IN ('invariant', 'term', 'decision', 'assumption', 'context') \
              ORDER BY v.name, v.term, v.decided_in, v.proposed_in",
             &[],
         )?
@@ -2301,7 +2309,8 @@ pub fn rules_changed_in(
         let stood_over = version.kind == Kind::Term.as_str()
             && version.term.is_empty()
             && own.contains(version.name.as_str());
-        if stood_over || !version.binds(repository, contexts) {
+        let given = kinds.iter().any(|kind| kind.as_str() == version.kind);
+        if stood_over || !given || !version.binds(repository, contexts) {
             continue;
         }
         let next = stood

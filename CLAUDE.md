@@ -223,6 +223,11 @@ the repository gives the number of each of the three, each rule one
 time. It cuts nothing, and its bytes change only where a claim that it
 gives changes, comes or leaves
 (`boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with`).
+One JSON object on its standard input, `{"entry": {"of", "kinds"},
+"rules"}`, asks for less: `of` `repository` gives the same text of those
+kinds alone, and `work` gives each rule that `rules` names, whole, a
+superseded or withdrawn one marked on its first line
+(`a-launched-session-starts-with-what-its-stage-its-repository-and-its-work-name`).
 A version that amends a draft supersedes that draft, so a person
 accepts the newest draft of a claim, on the nearest version in its line
 of bases that a person accepted.
