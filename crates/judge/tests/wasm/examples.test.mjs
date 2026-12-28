@@ -811,6 +811,19 @@ describe("the WebAssembly judge", () => {
     expect(batch.proposer.agent).toBeDefined();
   });
 
+  test("gives the authors of an accept with a field that it does not know", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const [{ signed }] = example.acts;
+    const more = JSON.stringify({ ...JSON.parse(signed), seen_on: "a page" });
+    const db = loaded(example.events);
+    const given = judge.authors(signed, reader(db));
+    const givenPast = judge.authors(more, reader(db));
+    db.close();
+    expect(JSON.parse(signed).act).toBe("accepted");
+    expect(more).not.toBe(signed);
+    expect(givenPast).toBe(given);
+  });
+
   test("refuses the authors of a signed part that it does not give them for, saying why", () => {
     const example = examples.find((one) => one.name === "claims");
     const [act] = example.acts;

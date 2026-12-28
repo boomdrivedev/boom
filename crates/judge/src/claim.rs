@@ -80,7 +80,6 @@ impl HistoryStatus {
 /// accepted as history and never stands
 /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct History {
     /// Superseded, deprecated or rejected.
     pub status: HistoryStatus,
@@ -90,7 +89,6 @@ pub struct History {
 
 /// A version of a claim, as a `proposed` entry holds it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Proposal {
     /// The claim's name, kebab case.
     pub name: String,
@@ -174,7 +172,6 @@ pub struct Proposal {
 /// The accepted version of another claim that a version supersedes, and
 /// why.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Supersession {
     /// The version it supersedes, `<name>@<version>`.
     pub claim: String,
@@ -212,7 +209,6 @@ pub const BOOK: &str = "book";
 
 /// A note that a version of a claim answers, and its answer.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Answer {
     /// The note's name, 12 hexadecimal characters.
     pub note: String,
@@ -260,9 +256,10 @@ impl Answer {
 
 /// Where a version came from: a file boom keeps by the fingerprint of
 /// its bytes, a file in a commit of a repository, or the elaboration
-/// that made it (a-claim-links-to-its-origin).
+/// that made it (a-claim-links-to-its-origin). It reads past a field that
+/// it does not know.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "lowercase", deny_unknown_fields)]
+#[serde(rename_all = "lowercase", try_from = "OriginFields")]
 pub enum Origin {
     /// A file boom keeps as a blob.
     File {
@@ -288,6 +285,76 @@ pub enum Origin {
         /// The elaboration's name in its repository.
         name: String,
     },
+}
+
+/// The object that an [`Origin`] is read from, which names one of the
+/// three: an enum's own read refuses each key beside its variant's.
+/// `_rest` passes over each other key, and holds the read to an object,
+/// where a struct alone reads a list too.
+#[derive(Deserialize)]
+struct OriginFields {
+    #[serde(default, deserialize_with = "crate::entry::present")]
+    file: Option<FileFields>,
+    #[serde(default, deserialize_with = "crate::entry::present")]
+    git: Option<GitFields>,
+    #[serde(default, deserialize_with = "crate::entry::present")]
+    elaboration: Option<ElaborationFields>,
+    #[serde(flatten)]
+    _rest: serde::de::IgnoredAny,
+}
+
+/// The fields of a file.
+#[derive(Deserialize)]
+struct FileFields {
+    name: String,
+    fingerprint: String,
+}
+
+/// The fields of a file in a commit.
+#[derive(Deserialize)]
+struct GitFields {
+    repository: String,
+    commit: String,
+    path: String,
+}
+
+/// The fields of an elaboration.
+#[derive(Deserialize)]
+struct ElaborationFields {
+    repository: String,
+    name: String,
+}
+
+impl TryFrom<OriginFields> for Origin {
+    type Error = &'static str;
+
+    fn try_from(fields: OriginFields) -> Result<Origin, Self::Error> {
+        match (fields.file, fields.git, fields.elaboration) {
+            (Some(FileFields { name, fingerprint }), None, None) => {
+                Ok(Origin::File { name, fingerprint })
+            }
+            (
+                None,
+                Some(GitFields {
+                    repository,
+                    commit,
+                    path,
+                }),
+                None,
+            ) => Ok(Origin::Git {
+                repository,
+                commit,
+                path,
+            }),
+            (None, None, Some(ElaborationFields { repository, name })) => {
+                Ok(Origin::Elaboration { repository, name })
+            }
+            (None, None, None) => {
+                Err("an origin names a file, a git or an elaboration: this one names none")
+            }
+            _ => Err("an origin names a file, a git or an elaboration: this one names several"),
+        }
+    }
 }
 
 /// The prefix of an origin that names a file in a commit.

@@ -49,6 +49,15 @@ pub fn own() -> &'static Held {
     &OWN
 }
 
+/// The holder of the checkers of the entries' definitions, each by its
+/// event's name, which the check of a new entry alone uses
+/// ([`crate::entry::fields_not_known`]). No materializer does.
+pub(crate) fn definitions() -> &'static Held {
+    static DEFINITIONS: LazyLock<Held> =
+        LazyLock::new(|| Held::new(crate::entry::definition_checker));
+    &DEFINITIONS
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};

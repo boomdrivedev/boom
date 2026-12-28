@@ -15,7 +15,7 @@ use serde_json::Value;
 use weir_instance::Checkers;
 use weir_words::{first_secret, first_secret_in_written, SecretForm};
 
-use crate::entry::{Act, Entry, Event};
+use crate::entry::{fields_not_known, held_to_schema, Act, Entry, Event};
 use crate::ledger::{fields, IDENTIFIERS, SIGNED, SPOKEN};
 
 /// What the bodies that an event carries are.
@@ -36,11 +36,15 @@ const ANY_CLIENT: &str = "00000000000000000000000000000000";
 ///
 /// 1. No text of its signed part holds a secret's form, but for the long run
 ///    that a key is, in an act on a key.
-/// 2. It holds to its schema, by the checkers that `checkers` hold.
-/// 3. No body that it carries new holds a secret's form.
-/// 4. It passes weir's check of a commit.
+/// 2. It holds whole to its schema, by the checkers that `checkers` hold.
+/// 3. Its signed part holds no field that the definition of its entry does
+///    not name, at any depth: boom's judge reads past such a field, so a
+///    misspelled one would be written for good and pass unseen
+///    (a-reader-ignores-properties-its-pinned-set-lacks).
+/// 4. No body that it carries new holds a secret's form.
+/// 5. It passes weir's check of a commit.
 ///
-/// An act is held to the first three, and to weir's as its store speaks its
+/// An act is held to the first four, and to weir's as its store speaks its
 /// events, before its key signs too ([`words`]).
 pub fn check(event: &Event, bodies: Bodies, checkers: &dyn Checkers) -> Result<(), String> {
     check_args(&event.name, &event.args(), bodies, checkers)
@@ -61,7 +65,8 @@ pub fn check_args(
 
 /// [`check_args`] but for weir's check of a commit, which a look before a
 /// person's key signs makes as the open store speaks its events
-/// ([`crate::store::takes`]).
+/// ([`crate::store::takes`]): its signed part's secrets, its schema, the
+/// fields of its signed part and its new bodies, in that order.
 pub(crate) fn words(
     name: &str,
     args: &Value,
@@ -69,11 +74,36 @@ pub(crate) fn words(
     checkers: &dyn Checkers,
 ) -> Result<(), String> {
     signed_part(name, &Event::signed_of(args))?;
+    held_to_schema(name, args, checkers)?;
     let event = Event::read(name, args, checkers)?;
+    known_fields(name, &event.signed)?;
     if bodies == Bodies::New {
         new_bodies(&event)?;
     }
     Ok(())
+}
+
+/// Refuses `signed`, the signed part of the event `name`, where it holds a
+/// field that its entry's definition does not name, by the place of each and
+/// no part of a value.
+fn known_fields(name: &str, signed: &str) -> Result<(), String> {
+    let places: Vec<String> = fields_not_known(name, signed)
+        .into_iter()
+        .map(|place| {
+            if place.is_empty() {
+                "its root".to_owned()
+            } else {
+                place
+            }
+        })
+        .collect();
+    if places.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "the event {name} holds a field that boom does not know in its entry, {SIGNED}: {}",
+        places.join(", ")
+    ))
 }
 
 /// Holds each text of `signed`, the signed part of the event `name`, to the
