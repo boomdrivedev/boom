@@ -426,7 +426,8 @@ claims that hold.
   such as flume sets. Else it takes the registered repository whose
   remote matches a remote of the git repository that holds the working
   folder. boom asks git for that repository, so a bare clone and a
-  worktree of one answer as any other clone. No file in a repository
+  worktree of one answer as any other clone, and so does the folder
+  `<name>` that holds a host's one bare clone, `<name>.git`. No file in a repository
   names it: boom reads no `.config/boom.toml`.
 - **An owner registers each repository.** `boom repo add <name> --remote
   <url> --key <key>` registers a repository and its remote, as an act

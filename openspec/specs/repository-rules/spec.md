@@ -60,12 +60,17 @@ Boom SHALL NOT read `.config/boom.toml`. Boom SHALL refuse a name from `BOOM_REP
 
 ### Requirement: git says which repository holds a folder
 
-Boom SHALL ask git which repository holds the working folder and which remotes its configuration names, so a bare repository and a worktree of one answer as any other clone. Where git does not run, or refuses the repository, boom SHALL exit 3 with git's words.
+Boom SHALL ask git which repository holds the working folder and which remotes its configuration names, so a bare repository and a worktree of one answer as any other clone. Where no repository holds the folder `<name>` and it holds the bare clone `<name>.git`, boom SHALL answer for that clone (`flume-hosts-clone-is-the-hosts-one-clone-of-a-repository`). Where git does not run, or refuses the repository, boom SHALL exit 3 with git's words.
 
 #### Scenario: A bare clone and its worktree
 
 - **WHEN** `boom query` runs in a bare clone whose git remote `origin` is `git@github.com:boomdrivedev/sluice.git`, whatever its folder's name, and in a worktree of that clone, and the store registers `sluice` with that remote
 - **THEN** it answers for `sluice` in each
+
+#### Scenario: The folder of a host's one clone
+
+- **WHEN** `boom query` runs in the folder `<root>/boomdrivedev/sluice`, which holds the bare clone `sluice.git` of the repository registered as `sluice` and no `.git`
+- **THEN** it answers for `sluice`
 
 #### Scenario: A repository that git cannot read
 

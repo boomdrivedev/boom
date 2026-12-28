@@ -6,7 +6,7 @@
 //! answer as any other clone. No file in a repository names it:
 //! `.config/boom.toml` is not read.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 pub use boom_judge::repository::{check_name, remote_form, words};
@@ -99,9 +99,20 @@ pub fn in_worktree(folder: &Path) -> Result<Option<String>, Failure> {
         }))
 }
 
+/// The folder `<name>.git` that the folder `<name>` holds, where a host
+/// keeps its one clone of a repository. git says whether it is one.
+fn held_clone(folder: &Path) -> Option<PathBuf> {
+    let mut name = folder.file_name()?.to_owned();
+    name.push(".git");
+    Some(folder.join(name)).filter(|clone| clone.is_dir())
+}
+
 /// The remotes of the git repository that holds `cwd`, each as its
 /// configuration names it, as git finds that repository: a common clone, a
-/// bare one, or a worktree of either. None where no repository holds it.
+/// bare one, or a worktree of either. Where no repository holds it, the
+/// host's one clone that it holds answers, `<name>/<name>.git`, since
+/// flume host launches in the folder `<name>`
+/// (flume-hosts-clone-is-the-hosts-one-clone-of-a-repository); else none.
 /// Where `cwd` is gone, the nearest folder above it answers.
 pub fn remotes(cwd: &Path) -> Result<Vec<String>, Failure> {
     let Some(folder) = cwd.ancestors().find(|folder| folder.is_dir()) else {
@@ -130,7 +141,10 @@ pub fn remotes(cwd: &Path) -> Result<Vec<String>, Failure> {
         // git config says the same of a folder outside a repository and of
         // a repository that git refuses, which git rev-parse tells apart.
         _ => match rev_parse(folder, &["--git-dir"])? {
-            None => Ok(Vec::new()),
+            None => match held_clone(folder) {
+                Some(clone) => remotes(&clone),
+                None => Ok(Vec::new()),
+            },
             Some(_) => Err(failed(folder, &output)),
         },
     }
@@ -230,7 +244,7 @@ mod tests {
     /// A common clone in `dir`, `work`, with one commit and the remote
     /// [`SLUICE`]; a bare clone of it, whose folder's name says nothing of
     /// git; and a worktree of the bare clone, apart from it.
-    fn clones(dir: &Path) -> [std::path::PathBuf; 3] {
+    fn clones(dir: &Path) -> [PathBuf; 3] {
         let [work, bare, worktree] = ["work", "kept", "place"].map(|name| dir.join(name));
         git_repository(&work, &[("origin", SLUICE)]);
         git_in(&work, &["commit", "-q", "--allow-empty", "-m", "first"]);
@@ -274,6 +288,24 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The folder that flume host launches in, with no `.git` in it: it
+    /// answers by the bare clone that it holds, and by no folder that is
+    /// only named as one
+    /// (flume-hosts-clone-is-the-hosts-one-clone-of-a-repository).
+    #[test]
+    fn the_folder_of_a_hosts_one_clone_answers_by_that_clone() {
+        let dir = tempfile::tempdir().unwrap();
+        let [_, bare, _] = clones(dir.path());
+        let folder = dir.path().join("sluice");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::rename(&bare, folder.join("sluice.git")).unwrap();
+        assert_eq!(remotes(&folder).unwrap(), [SLUICE]);
+
+        let empty = dir.path().join("flume");
+        std::fs::create_dir_all(empty.join("flume.git")).unwrap();
+        assert!(remotes(&empty).unwrap().is_empty());
     }
 
     #[test]
