@@ -5,6 +5,12 @@ license.workspace = true
 description = "A ledger of what a project has claimed about itself, with every view of it computed and a check that reads the work against the claims that stand."
 publish = false
 
+# The stores that a person makes and measures by hand. Its made-up log and
+# its measure have tests, which `cargo test` runs.
+[[example]]
+name = "scale"
+test = true
+
 [dependencies]
 clap.workspace = true
 # boom's judge, its reading of entries, its signature check, the store's

@@ -28,3 +28,14 @@ tasks:
   test-files:
     command: 'cargo test --locked -p boom'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
+  # No check: it writes a made-up log of a whole drive, one event on each
+  # line, as `moon run boom:made-up-log -- <entries> <file>`.
+  made-up-log:
+    command: 'cargo run --locked --release -p boom --example scale -- made-up-log'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
+  # No check: it times a store's tables built anew and prints the megabytes
+  # that each table of the book's pages takes, as
+  # `moon run boom:measure-book -- <entries>|<eventlog.db>`.
+  measure-book:
+    command: 'cargo run --locked --release -p boom --example scale -- measure-book'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
