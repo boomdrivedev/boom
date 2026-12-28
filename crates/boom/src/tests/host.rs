@@ -949,6 +949,47 @@ fn boom_host_refuses_an_event_that_breaks_its_schema() {
     assert_eq!(place.rows(), rows);
 }
 
+/// `boom host` refuses an event whose signed part holds a field `colour`,
+/// at the look before a key signs and at the commit, naming the event and
+/// the field's place and no part of its value, and commits nothing.
+#[test]
+fn boom_host_refuses_a_field_that_it_does_not_know() {
+    let place = Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    let mut signed = super::events::withdrawal(&[("money-has-currency", &version)]);
+    signed["colour"] = "ultramarine".into();
+    let event = boom::entry::Event::of(&signed.to_string(), None, &[]);
+    assert_eq!(event.name, "v1.Withdrawn");
+    let looked = client
+        .look("local", &[(event.name.clone(), event.args())])
+        .map(|_| ());
+    let committed = client
+        .commit_raw(
+            "local",
+            2,
+            vec![serde_json::json!({"name": event.name, "args": event.args()})],
+        )
+        .map(|_| ());
+    for refused in [looked, committed] {
+        let Err(boom::Failure::Refused(why)) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(
+            why.contains("v1.Withdrawn") && why.contains("/signed: /colour"),
+            "{why}"
+        );
+        assert!(!why.contains("ultramarine"), "{why}");
+    }
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}
+
 /// `boom host` refuses a member's accept, which only the cloud writes,
 /// naming its event and its permission, and an event that boom does not
 /// read, naming it, and commits neither.
