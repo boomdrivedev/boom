@@ -1194,6 +1194,14 @@ pub fn accept_entry(person: &str, name: &str, version: &str) -> boom::entry::Ent
 /// The remote of the repository `shop` in the tests.
 pub const SHOP_REMOTE: &str = "git@github.com:example/shop.git";
 
+/// Makes `at` a git folder with no commit and no configuration.
+pub fn git_folder(at: &Path) {
+    for part in ["objects", "refs"] {
+        std::fs::create_dir_all(at.join(part)).unwrap();
+    }
+    std::fs::write(at.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
 impl Place {
     /// Makes the empty folder `name` in the place, giving its path.
     pub fn empty_folder(&self, name: &str) -> PathBuf {
@@ -1211,10 +1219,11 @@ impl Place {
 
     /// Makes a repository's folder `name` in the place, holding a `.git`
     /// folder whose configuration names `remote` as its `origin`, where
-    /// it is given, giving its path.
+    /// it is given, giving its path. The folder holds what git asks of a
+    /// repository, and no commit.
     pub fn repository(&self, name: &str, remote: Option<&str>) -> PathBuf {
         let folder = self.empty_folder(name);
-        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        git_folder(&folder.join(".git"));
         let mut config = String::from("[core]\n\tbare = false\n");
         if let Some(remote) = remote {
             config.push_str(&format!("[remote \"origin\"]\n\turl = {remote}\n"));
