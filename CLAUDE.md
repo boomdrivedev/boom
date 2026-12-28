@@ -173,6 +173,10 @@ and lets go of a store that it holds alone before a person's key signs,
 and opens the store again once it has signed, so boom host may end and
 other commands write while the person touches the key
 (`a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs`).
+Before that, `Store::sign` looks whether the rules allow the act as the
+store stands and whether the store, as the cloud speaks it, takes its
+event, which it asks `boom host` with `look`. Where either does not, boom
+refuses the act and asks for no touch.
 `boom page` signs each act on a thread of its own, and the form's answer
 waits for it while the page answers on and reloads nothing: the place
 of the act says "Touch your security key" and names the key by its kind

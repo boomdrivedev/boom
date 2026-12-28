@@ -41,6 +41,7 @@ mod ledger;
 mod lineage;
 mod links;
 mod log;
+mod looks;
 mod mcp;
 mod member_acts;
 mod narratives;
