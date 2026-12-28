@@ -45,8 +45,10 @@ claims that hold.
   version of a claim that names the intents it came from, version 6
   the five events of an intent, and version 7 `v7.IntentAnswered`, a
   person's accept, reject or split of an intent's version, which boom
-  writes in place of version 6's answer, and `v7.RepositorySet`, which
-  boom does not read yet. An accept
+  writes in place of version 6's answer, and `v7.Proposed` and `v7.RepositorySet`,
+  which boom does not read yet. Version 8 holds `v8.Proposed`, as which
+  boom writes a relationship, and `v8.Deprecated` and `v8.RepositorySet`,
+  which boom does not read yet. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
@@ -92,7 +94,8 @@ claims that hold.
   it names. The example
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
-  `intents` holds each act on an intent and each of its states. Each image of a page keeps the address that its body
+  `intents` holds each act on an intent and each of its states, and
+  `relationships` a relationship of each form. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
   book, its levels and its acts, so a reader that makes boom's tables holds itself
@@ -178,6 +181,23 @@ claims that hold.
   version's fingerprint, so a person signs them. A context binds the
   repositories that its globs name. Until someone draws a context, each
   repository is one context, and drawing a context moves no claim.
+- **A relationship says how two contexts relate.** `boom propose
+  relationship <name> <statement> --pattern <pattern>` proposes one, and
+  its statement says why they relate so. A partnership and a shared
+  kernel join two equals, each named with `--between`. Each other pattern
+  names `--upstream` and `--downstream`, and each side has its roles. The
+  pattern is one of `partnership`, `shared_kernel`, `customer_supplier`,
+  `conformist`, `anticorruption_layer`, `open_host_service` and
+  `published_language`. `--term <term>=<context>` names a term that
+  crosses, and the context that defines it. Between two contexts, a term
+  crosses in one relationship alone, and where a person accepts more than
+  one relationship of the two, each names its terms. A relationship binds
+  the repositories of its two contexts, at the versions that it names. A
+  person accepts it only between accepted contexts, accepted before it or
+  in the same accept. `boom show`, `boom query` and `boom search` give it
+  in one line, such as `catalog -> checkout: conformist; price crosses,
+  catalog defines it`. It is no rule, so `boom rules` gives none. An agent
+  gets the relationships of a context at its first edit there.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
   and consequences. An invariant's body is optional and says what it
@@ -723,6 +743,9 @@ boom import adr docs/adr --repository shop --drafts drafts.json --provenance run
 boom show money-has-currency --json
 boom propose context shop-billing "The billing of the shop." \
   --path 'shop:src/billing/**' --provenance run-3
+boom propose relationship shop-orders-serve-billing "Billing takes each order as it is." \
+  --pattern conformist --upstream shop-orders --downstream shop-billing \
+  --term order=shop-orders --provenance run-3
 boom rules --repository shop
 boom query --repository shop
 boom query --path shop:src/billing/refund.rs
@@ -789,8 +812,9 @@ standard input and answers with the JSON of Claude Code, or nothing.
   `MultiEdit`. It stops a write that holds an old word of an accepted
   term, and the agent reads the term to write in its place. At the
   first edit of a file in a context in a session, it stops the edit and
-  gives the rules of that context, each with its body: what breaks the
-  rule, what does not, and its source. The agent then makes the edit
+  gives the accepted relationships of that context, one line each, and
+  its rules, each with its body: what breaks the rule, what does not,
+  and its source. The agent then makes the edit
   again, and the hook is silent for that context in that session.
 - Three skills teach an agent to use Boom, in any repository that boom
   serves and with no other tool. `using-boom` reads and cites claims,

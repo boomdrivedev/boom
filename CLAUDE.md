@@ -38,15 +38,22 @@ Version 5 holds `v5.Proposed`, the version of a claim that names the
 intents it came from, version 6 the five events of an intent, and
 version 7 `v7.IntentAnswered`, a person's accept, reject or split of an
 intent's version, which boom writes in place of version 6's answer,
-and `v7.RepositorySet`, which boom does not read yet. Boom opens each
+and `v7.Proposed` and `v7.RepositorySet`, which boom does not read yet.
+Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
+writes a relationship between two contexts and nothing else, and
+`v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
+judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
+a correlation id, a context's testing tier or planning tier, and a list of
+superseded claims. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
 whose permission is `boomdrive.host.report`. The judge gives each event's
 name a reading: `read`, `skip`, where the set marks an event that it does
-not read skippable, or `stop`, for any other. Three events of the set
-stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
-may write one of the three before each host of its drive runs a boom that
+not read skippable, or `stop`, for any other. Six events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.Proposed`,
+`v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
+write one of the six before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on. An entry of a rule set later than `judge::RULES`,
@@ -77,7 +84,8 @@ person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
 names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
-the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
+the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
+`relationships` a relationship of each form.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -312,8 +320,8 @@ its plan, its brief or its draft names
 (`a-session-that-compacts-gets-the-repositorys-rules-again`); where it
 cannot read the store, it names `boom rules` and exits 0 with one
 line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
-file in a context in a session, gives the rules of that context with
-their bodies, and the agent makes the edit again. Each hook shows the
+file in a context in a session, gives the relationships of that context
+and its rules with their bodies, and the agent makes the edit again. Each hook shows the
 person one line. Its skills `using-boom`, `proposing-claims` and
 `writing-narratives` teach an agent to read, propose and explain
 claims, and `boom propose` warns of each plan word, such as `wave` or
@@ -321,6 +329,20 @@ claims, and `boom propose` warns of each plan word, such as `wave` or
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.
+A relationship is a claim of the kind `relationship`, from rule set 12,
+that says how two contexts relate: `--pattern`, one of the seven patterns
+of domain-driven design, with two equals, `--between`, or an `--upstream`
+and a `--downstream` side with their roles, and each term that crosses
+with the context that defines it, `--term <term>=<context>`. It binds the
+repositories of its two contexts, at the versions that it names. Between
+two contexts a term crosses in one relationship alone, which the judge
+holds each proposal to; at an accept, it holds the relationship to two
+accepted contexts, and each of several accepted relationships of a pair to
+its terms (`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind`).
+Rule set 11 is that of the other parts of version 8, which this boom does
+not read. A relationship is no rule and is at no level. The judge writes its
+one line, which `boom show`, `boom query`, `boom search`, `boom page` and
+the first edit in one of its contexts give.
 A term is a word and its meaning in one repository, with the old words
 that it replaces, which only the log keeps: `boom query` gives the term
 and never its old words. `boom terms check` names each old word of an

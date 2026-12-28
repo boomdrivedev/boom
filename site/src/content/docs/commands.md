@@ -98,6 +98,52 @@ recorded in shop-ledger at 2f6d9b1
 }
 ```
 
+A relationship says how two contexts relate, and its statement says why:
+
+```text
+boom propose relationship <name> <statement> --pattern <pattern>
+             (--between <context> --between <context> |
+              --upstream <context> --downstream <context>
+              [--upstream-role <role>]... [--downstream-role <role>]...)
+             [--term <term>=<context>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--pattern` takes `partnership` or `shared_kernel`, which join two
+equals, each named with `--between`. It also takes `customer_supplier`,
+`conformist`, `anticorruption_layer`, `open_host_service` or
+`published_language`, which put `--upstream` before `--downstream`: the
+changes of the upstream context reach the downstream one.
+`--upstream-role` takes `supplier`, `open_host_service` or
+`published_language`, and `--downstream-role` takes `customer`,
+`conformist` or `anticorruption_layer`. Boom adds the role that the
+pattern names, and a downstream side has one role at least. `--term`
+names a term that crosses, and the context that defines it.
+
+A relationship binds the repositories of its two contexts. Between two
+contexts a term crosses in one relationship alone. Where a person accepts
+more than one relationship of the same two contexts, each names its
+terms. A person accepts a relationship only between accepted contexts,
+accepted before it or in the same accept.
+
+```console
+$ boom propose relationship checkout-takes-the-prices-of-catalog \
+    "The catalog gives each price in one published form." \
+    --pattern open_host_service --upstream catalog \
+    --upstream-role published_language --downstream checkout \
+    --downstream-role conformist --term price=catalog --provenance run-1
+```
+
+`boom show` gives it in one line, after its statement:
+
+```text
+catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it
+```
+
+`boom show <context>` gives each accepted relationship of the context,
+one line each, and so does the stop of a session's first edit in that
+context.
+
 ## `boom accept`
 
 ```text
@@ -376,8 +422,8 @@ boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
-invariant, a decision, an assumption, a term, a context, a narrative or
-an outline. Paragraph 0 is the statement. The paragraphs of the body
+invariant, a decision, an assumption, a term, a context, a relationship,
+a narrative or an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
 them, from 1. The note is an act of the person's, signed by their key:
 the one that `--key` names, else the key of Boom's settings. The note is
