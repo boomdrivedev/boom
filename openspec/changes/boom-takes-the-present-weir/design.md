@@ -61,7 +61,7 @@ A commit with nothing to send does the three in one hold. The step in the middle
 
 The client already reads and judges again on `moved`. Its next try sends nothing that the cloud took, so a slow send costs its commit one more round.
 
-`serve_while` counts the asks in hand. It ends as idle only at a count of 0, since a send no longer keeps the lock that the idle look waits for. A stop of the host cancels nothing of a commit's send: the connection's task is waited for, as today, within the bound. `send_waiting` and `fetch_lacking` may now start during a commit's send.
+`serve_while` counts the asks in hand, and the idle time runs from the answer of the last. It ends as idle only at a count of 0, since a send no longer keeps the lock that the idle look waits for. A stop of the host cancels nothing of a commit's send: the connection's task is waited for, as today, within the bound. `send_waiting` and `fetch_lacking` may now start during a commit's send.
 
 Not taken: one lock for each drive. A slow send would still hold up its own drive. Not taken: a commit first and the send after it. The store would push an event before its files.
 
@@ -73,7 +73,7 @@ The tables and the log are two reads, with no lock over both. So:
 - **`fixed`.** Read it before the rows, so it never names an event that the rows lack.
 - **A base.** `append_at_base` reads the last event before it loads the state, so an event that comes between the two gives `Moved`, never a judgment on a stale state.
 
-`Tables::rows` runs any statement. Boom refuses one that writes, as today, by preparing it on a database in memory that has the store's tables and asking SQLite whether it only reads. `Log::rows` makes that check itself.
+`Tables::rows` runs any statement. Boom refuses one that writes, as today, by preparing it on a database in memory that has the store's tables and asking SQLite whether it only reads. `Log::rows` makes that check itself. A row of Weir's is an object, which keeps one value for each name. So Boom reads a statement with two columns of one name through a table expression that names each column apart, and gives each value in its place.
 
 ### 4. Boom says what each field holds, in one list
 
@@ -94,11 +94,14 @@ A fingerprint is lowercase hexadecimal, which no form counts. A test reads the p
 
 `crates/boom/src/fit.rs` has one function that takes an event to commit and gives the first refusal:
 
-1. Each text of the parsed signed part, by its JSON Pointer in the entry, against `weir_words::holds`: `Held::Secret`, and `Held::MixedRun` where the event's `signed` is written words. The refusal names the event and the entry's field, such as `statement`. The signed part is one line of JSON, so Weir's own words can say only `/signed`.
-2. Each blob that the event carries, decoded, against both forms. The refusal names the claim or the intent that the entry names, and the line: `weir_words::line_of` gives the line of each form, and the lesser counts.
-3. Weir's public `weir_resident::check::check` with `SPOKEN` and the lists, which also gives the size, the name and the form.
+1. Each text of the parsed signed part, by its JSON Pointer in the entry, with the calls that Weir's own check makes: `weir_words::first_secret_in_written` where the event's `signed` is written words, and `first_secret` with the private key and the token alone where it is an identifier. The refusal names the event, the entry's field, such as `/claim/statement`, the line in it and the form. The signed part is one line of JSON, so Weir's own words can say only `/signed`.
+2. The event against its schema, in the words that the judge has for it.
+3. Each blob that the event carries, decoded, by `first_secret_in_written`. The refusal names the claim or the intent that the entry names, the first line and the form.
+4. Weir's public `weir_resident::check::check` with `SPOKEN` and the lists, which also gives the size, the name and the form.
 
-It is called at two places. `Store::sign` takes the event that the signature will complete, with a `null` signature, which the schema takes, and checks it before it lets go of the store and asks for the key. So no path to a key goes round it. The commit, alone and in step 1 of `boom host`, checks the event as it will be written. A program that speaks to `boom host` directly gets Weir's words for `/signed`, and Boom's for a body.
+It is called at two places. `Store::sign` takes the signed part and the bodies that go with it, makes the event that the signature will complete, with a `null` signature, which the schema takes, and checks it before it lets go of the store and asks for the key. `boom init` signs before there is a store, and calls the check itself. So no path to a key goes round it. The commit, alone and in step 1 of `boom host`, checks the event as it will be written. A program that speaks to `boom host` directly gets the same words as a command.
+
+The page answers a note that the check refused as it answers one whose key failed: at its paragraph, with why and the form open with the person's words. A refused act on a batch is answered 400, as each other refusal of it.
 
 An event carries a body only where no event before it did. So the check of a carried blob is the check of what is new, and an act on a version whose body the store holds is never refused for it.
 
@@ -114,7 +117,7 @@ A materializer runs while LiveStore opens the store, when there is no open store
 
 ### 7. The move checks the whole file first
 
-`ledger_file::import` runs steps 1 and 3 of decision 5 over every entry of the file, before it makes the store. It gathers each refusal and names each entry by its number, its act and the field. It passes over step 2: a body of an old ledger is not written new. Weir's check at each batch then finds nothing.
+`ledger_file::import` runs decision 5 over every entry of the file but for step 3, before it makes the store: a body of an old ledger is not written new. It gathers each refusal and names each entry by its number, its act and the field. Weir's check at each batch then finds nothing. `boom host` cannot tell an old body from a new one, and holds each to step 3. So where a batch carries a body that would not pass as new, the move holds the store alone.
 
 ### 8. boom verify takes the tables' file away and opens the store
 
@@ -122,7 +125,7 @@ LiveStore builds the tables from the whole log where the folder has no complete 
 
 1. holds the store alone, replays the log in memory, and checks the tree and each signed head;
 2. compares each table, and ends here where none differs;
-3. shuts the store, removes the `state*.db` files and their side files in the store's folder, and opens it again;
+3. shuts the store, removes the `state*.db` files and their side files in the store's folder while it holds the lock of the folder, Weir's `leader.lock`, and opens the store again as a read opens it;
 4. gives the head that the new tables hold.
 
 Between 3's shut and its opening another command may open the store. It then builds the tables itself, and the end is the same. A stop anywhere leaves a store whose next opening builds what lacks. A state file that was cut off while it was built is not marked complete, and LiveStore builds it again. The log's files are named nowhere in the step.
