@@ -352,8 +352,8 @@ Before a person's key signs an act, a command SHALL close its connection to `boo
 
 #### Scenario: A note and a reject while boom host ends
 
-- **WHEN** `boom note` or `boom reject` reads through `boom host`, and `boom host` ends while the person's key signs
-- **THEN** the act exits 0, and its entry counts
+- **WHEN** `boom reject` reads through `boom host`, `boom host` ends while the person's key signs, and `boom note` runs meanwhile
+- **THEN** each exits 0, and its entry counts
 
 #### Scenario: A command that holds the store alone lets it go while the key signs
 
