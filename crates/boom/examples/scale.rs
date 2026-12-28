@@ -1,8 +1,8 @@
 //! Builds large stores through the store's own append path, and times
 //! what the command line cannot sign for: an accept by a security key
 //! made in software, as the tests make theirs. It also writes a made-up log
-//! of a whole drive, and measures the tables of the book's pages: the time
-//! of a store's tables built anew, and the megabytes that each table takes.
+//! of a whole drive, and measures a store before and after the tables of the
+//! book's pages: its size, its rebuild and a reader's first copy.
 //! No check runs any of it (a-gate-test-asserts-no-real-time-bound).
 //!
 //! cargo run --release --example scale -- generate <dir> <entries>
@@ -370,12 +370,21 @@ fn made_up_log(entries: usize, file: &Path) {
     std::fs::write(file, text).unwrap();
 }
 
-/// The events of the log `eventlog`, a copy of a store's `eventlog.db`,
-/// which it opens read only.
-fn events_of(eventlog: &Path) -> Vec<Logged> {
-    let conn =
-        rusqlite::Connection::open_with_flags(eventlog, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .unwrap();
+/// The events of the store's file `eventlog`, its `eventlog.db`, in order.
+/// It only reads the file: it opens a copy of it, with the events that lie
+/// in its `-wal` file, in the folder `scratch`.
+fn events_of(eventlog: &Path, scratch: &Path) -> Vec<Logged> {
+    let copy = scratch.join("eventlog.db");
+    std::fs::copy(eventlog, &copy).unwrap();
+    let beside = |file: &Path| {
+        let mut name = file.as_os_str().to_owned();
+        name.push("-wal");
+        PathBuf::from(name)
+    };
+    if beside(eventlog).exists() {
+        std::fs::copy(beside(eventlog), beside(&copy)).unwrap();
+    }
+    let conn = rusqlite::Connection::open(&copy).unwrap();
     let mut statement = conn
         .prepare(
             "SELECT seqNumGlobal, parentSeqNumGlobal, name, clientId, sessionId, argsJson \
@@ -397,24 +406,117 @@ fn events_of(eventlog: &Path) -> Vec<Logged> {
     events.map(Result::unwrap).collect()
 }
 
+/// What a store costs with the tables of the book's pages or without them.
+struct Cost {
+    tables: boom::db::Sqlite,
+    file: PathBuf,
+    /// The seconds of each build, the lowest first.
+    seconds: Vec<f64>,
+}
+
+impl Cost {
+    /// The median of its builds.
+    fn median(&self) -> f64 {
+        self.seconds[self.seconds.len() / 2]
+    }
+
+    /// The megabytes of the file, with no empty page.
+    fn megabytes(&self) -> f64 {
+        self.tables.execute_batch("VACUUM").unwrap();
+        std::fs::metadata(&self.file).unwrap().len() as f64 / 1_000_000.0
+    }
+
+    /// The rows of all its tables.
+    fn rows(&self) -> u64 {
+        let names: Vec<String> = self
+            .tables
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        names
+            .iter()
+            .map(|name| -> u64 {
+                let sql = format!("SELECT count(*) FROM \"{name}\"");
+                self.tables.query_row(&sql, [], |row| row.get(0)).unwrap()
+            })
+            .sum()
+    }
+
+    /// The megabytes of the file as `gzip` makes it at its default level.
+    fn packed(&self) -> f64 {
+        let packed = std::process::Command::new("gzip")
+            .arg("-c")
+            .arg(&self.file)
+            .output()
+            .unwrap();
+        assert!(packed.status.success());
+        packed.stdout.len() as f64 / 1_000_000.0
+    }
+}
+
 /// Builds the tables of `events` in the new file `file`, in one
-/// transaction, and gives them with the seconds that it took.
-fn built(events: &[Logged], file: &Path) -> (boom::db::Sqlite, f64) {
+/// transaction, with the tables of the book's pages or, as before a store
+/// had them, without, and gives them with the seconds that it took.
+fn built(events: &[Logged], file: &Path, pages: bool) -> (boom::db::Sqlite, f64) {
     let conn = rusqlite::Connection::open(file).unwrap();
     for table in ledger::TABLES.iter() {
+        if !pages && PAGES.contains(&table.name.as_str()) {
+            continue;
+        }
         for statement in table.ddl() {
             conn.execute_batch(&statement).unwrap();
         }
     }
     let tables = boom::db::Sqlite(conn);
+    let materialize = if pages {
+        ledger::materialize
+    } else {
+        boom_judge::ledger::materialize_without_pages
+    };
     let started = Instant::now();
     tables.execute_batch("BEGIN").unwrap();
     for event in events {
-        let writes = ledger::materialize(event, &tables).unwrap();
+        let writes = materialize(event, &tables).unwrap();
         boom::db::run(&tables, &writes).unwrap();
     }
     tables.execute_batch("COMMIT").unwrap();
-    (tables, started.elapsed().as_secs_f64())
+    let took = started.elapsed().as_secs_f64();
+    // The tables stay as they were from an event that they stop at, and
+    // their figures would then be those of a part of the log.
+    let taken: usize = tables
+        .query_row("SELECT count(*) FROM tree", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(taken, events.len(), "the tables stop inside the log");
+    (tables, took)
+}
+
+/// Builds the tables of `events` in the folder `scratch`, without the
+/// tables of the book's pages and with them, three times each and in
+/// turns, so that a load that grows or falls weighs on both.
+fn costs(events: &[Logged], scratch: &Path) -> [Cost; 2] {
+    let mut seconds = [Vec::new(), Vec::new()];
+    let mut last = [None, None];
+    for run in 0..RUNS {
+        for side in [run % 2, 1 - run % 2] {
+            let file = scratch.join(format!("tables-{side}-{run}.db"));
+            let (tables, took) = built(events, &file, side == 1);
+            seconds[side].push(took);
+            last[side] = Some((tables, file));
+        }
+    }
+    let mut sides = seconds.into_iter().zip(last).map(|(mut seconds, last)| {
+        seconds.sort_by(f64::total_cmp);
+        let (tables, file) = last.unwrap();
+        Cost {
+            tables,
+            file,
+            seconds,
+        }
+    });
+    [sides.next().unwrap(), sides.next().unwrap()]
 }
 
 /// The host's load, over 1, 5 and 15 minutes, as `uptime` says it.
@@ -425,56 +527,70 @@ fn load() -> String {
     load.trim_start_matches(['s', ':', ' ']).trim().to_owned()
 }
 
+/// A line of the measure's table: what it counts, before and after the
+/// tables of the book's pages, and how much more that is.
+fn line(what: &str, before: f64, after: f64, decimals: usize) -> String {
+    let more = (after / before - 1.0) * 100.0;
+    format!("{what:<30}{before:>12.decimals$}{after:>12.decimals$}{more:>+9.1}%")
+}
+
 /// The figures of the tables of `given`, a number of entries of a made-up
-/// log or a copy of a store's `eventlog.db`: the time of their build, three
-/// times, then their megabytes, whole and after each table of the book's
-/// pages is dropped, so the last figure is the store without the five. The
-/// time is that of the judge and SQLite in this build, without LiveStore's
-/// own work for each statement
+/// log or the path of a store's `eventlog.db`. First one table, each line
+/// before and after the tables of the book's pages: the megabytes of the
+/// database, the median seconds of its rebuild from the events, and a
+/// reader's first copy, which is a snapshot of the tables
+/// (tables-are-livestores-wherever-they-are-read), as its rows and as its
+/// megabytes with gzip. Then the spread of the times, the host's load, and
+/// the megabytes as each of the five is dropped. The time is that of the
+/// judge and SQLite in this build, without LiveStore's own work for each
+/// statement
 /// (a-speed-figure-measures-the-shipped-build-on-a-working-drive). No figure
 /// holds a name or a word of the log.
 fn figures(given: &str) -> Vec<String> {
+    let scratch = tempfile::tempdir().unwrap();
     let events = match given.parse() {
         Ok(entries) => made_up::log(entries, &SoftKey { secret: [1; 32] }),
-        Err(_) => events_of(Path::new(given)),
+        Err(_) => events_of(Path::new(given), scratch.path()),
     };
-    let scratch = tempfile::tempdir().unwrap();
-    let before = load();
-    let mut seconds = Vec::new();
-    let mut last = None;
-    for run in 0..RUNS {
-        let file = scratch.path().join(format!("tables-{run}.db"));
-        let (tables, took) = built(&events, &file);
-        seconds.push(took);
-        last = Some(tables);
-    }
-    seconds.sort_by(f64::total_cmp);
-    let tables = last.unwrap();
+    let loaded = load();
+    let [before, after] = costs(&events, scratch.path());
+    let load = format!("load: {loaded} before, {} after", load());
+    let whole = after.megabytes();
     let mut said = vec![
         format!("{} events", events.len()),
-        format!(
-            "build: median {:.2} s, lowest {:.2} s, highest {:.2} s, of {RUNS}",
-            seconds[RUNS / 2],
-            seconds[0],
-            seconds[RUNS - 1]
+        format!("{:<30}{:>12}{:>12}{:>10}", "", "before", "after", "more"),
+        line("database, MB", before.megabytes(), whole, 2),
+        line("rebuild, s", before.median(), after.median(), 2),
+        line(
+            "first copy, rows",
+            before.rows() as f64,
+            after.rows() as f64,
+            0,
         ),
-        format!("load: {before} before, {} after", load()),
+        line(
+            "first copy, MB with gzip",
+            before.packed(),
+            after.packed(),
+            2,
+        ),
     ];
-    let megabytes = || {
-        tables.execute_batch("VACUUM").unwrap();
-        let read = |pragma: &str| -> f64 {
-            tables
-                .pragma_query_value(None, pragma, |row| row.get(0))
-                .unwrap()
-        };
-        read("page_count") * read("page_size") / 1_000_000.0
-    };
-    said.push(format!("whole: {:.2} MB", megabytes()));
+    for (side, cost) in [("before", &before), ("after", &after)] {
+        said.push(format!(
+            "rebuild {side}: {:.2} s to {:.2} s, of {RUNS}",
+            cost.seconds[0],
+            cost.seconds[RUNS - 1]
+        ));
+    }
+    said.push(load);
+    let mut held = whole;
     for table in PAGES {
-        tables
+        after
+            .tables
             .execute_batch(&format!("DROP TABLE {table}"))
             .unwrap();
-        said.push(format!("without {table} too: {:.2} MB", megabytes()));
+        let left = after.megabytes();
+        said.push(format!("{table}: {:.2} MB", held - left));
+        held = left;
     }
     said
 }
@@ -499,22 +615,85 @@ fn main() {
 mod tests {
     use super::*;
 
-    /// The measure gives the time, the load, the whole store's megabytes
-    /// and a figure after each table of the book's pages is dropped.
+    /// The measure gives the database, the rebuild and the first copy,
+    /// each before and after the tables of the book's pages, then the
+    /// spread, the load and a figure for each table.
     #[test]
     fn the_measure_drops_each_table() {
         let said = figures("60");
-        assert_eq!(said.len(), 4 + PAGES.len(), "{said:?}");
+        assert_eq!(said.len(), 9 + PAGES.len(), "{said:?}");
         assert_eq!(said[0], "60 events");
-        assert!(said[1].starts_with("build: median "), "{said:?}");
-        assert!(said[2].starts_with("load: "), "{said:?}");
-        assert!(said[3].starts_with("whole: "), "{said:?}");
-        for (line, table) in said[4..].iter().zip(PAGES) {
-            assert!(
-                line.starts_with(&format!("without {table} too: ")),
-                "{said:?}"
-            );
-            assert!(line.ends_with(" MB"), "{said:?}");
+        let counted = [
+            "database, MB",
+            "rebuild, s",
+            "first copy, rows",
+            "first copy, MB with gzip",
+        ];
+        for (line, what) in said[2..].iter().zip(counted) {
+            let given = line.strip_prefix(what).unwrap();
+            assert_eq!(given.split_whitespace().count(), 3, "{said:?}");
+        }
+        assert!(said[6].starts_with("rebuild before: "), "{said:?}");
+        assert!(said[7].starts_with("rebuild after: "), "{said:?}");
+        assert!(said[8].starts_with("load: "), "{said:?}");
+        for (line, table) in said[9..].iter().zip(PAGES) {
+            assert!(line.starts_with(&format!("{table}: ")), "{said:?}");
+        }
+    }
+
+    /// A store's file, which the measure only reads, gives the events that
+    /// it holds, those in its `-wal` file among them.
+    #[test]
+    fn a_stores_file_is_only_read() {
+        let events = made_up::log(20, &SoftKey { secret: [1; 32] });
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("eventlog.db");
+        let conn = rusqlite::Connection::open(&file).unwrap();
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             CREATE TABLE eventlog (seqNumGlobal, seqNumClient, parentSeqNumGlobal, name,
+             argsJson, clientId, sessionId);",
+        )
+        .unwrap();
+        for event in &events {
+            conn.execute(
+                "INSERT INTO eventlog VALUES (?1, 0, ?2, ?3, ?4, ?5, ?6)",
+                rusqlite::params![
+                    event.number,
+                    event.parent,
+                    event.name,
+                    event.args.to_string(),
+                    event.client,
+                    event.session
+                ],
+            )
+            .unwrap();
+        }
+        let held = || {
+            ["eventlog.db", "eventlog.db-wal"]
+                .map(|name| std::fs::read(dir.path().join(name)).unwrap())
+        };
+        let before = held();
+        let scratch = tempfile::tempdir().unwrap();
+        assert_eq!(events_of(&file, scratch.path()), events);
+        assert_eq!(held(), before);
+    }
+
+    /// The tables without the pages are the others of a store, row for row.
+    #[test]
+    fn a_store_without_the_pages_holds_the_same_other_rows() {
+        let events = made_up::log(200, &SoftKey { secret: [1; 32] });
+        let scratch = tempfile::tempdir().unwrap();
+        let [(without, _), (with, _)] = [false, true]
+            .map(|pages| built(&events, &scratch.path().join(format!("{pages}.db")), pages));
+        for table in ledger::table_names() {
+            if !PAGES.contains(&table) {
+                assert_eq!(
+                    ledger::rows_of(&without, table).unwrap(),
+                    ledger::rows_of(&with, table).unwrap(),
+                    "{table}"
+                );
+            }
         }
     }
 }

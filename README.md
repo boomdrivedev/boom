@@ -1005,13 +1005,16 @@ devenv shell -- prose                   # the prose, through Vale, for its write
 Two tasks measure the tables, and no check runs them. `boom:made-up-log`
 writes a made-up log of a whole drive, one event on each line in the form
 of an example's `events`, to a file in the worktree. `boom:measure-book`
-times a store's tables built anew, of a made-up log or of a copy of a
-store's `eventlog.db`, and prints the megabytes of the whole store and
-after each table of the book's pages is dropped:
+prints, before and after the tables of the book's pages, the megabytes of
+a store's database, the time of its rebuild from the events, and the rows
+and the megabytes of a reader's first copy. It takes a number of entries
+of a made-up log, or the path of a store's `eventlog.db`, which it only
+reads:
 
 ```sh
 sluice exec main -- moon run boom:made-up-log -- 10000 target/made-up.log
 sluice exec main -- moon run boom:measure-book -- 10000
+sluice exec main -- moon run boom:measure-book -- <path of eventlog.db>
 ```
 
 ## License

@@ -14,7 +14,7 @@ A member's page shows any page of the drive's design book: a narrative, a level 
 - `page_notes` holds each note in its one form, with whether it is open.
 - An event writes only the rows of the table `book` that it changes. Today it writes the whole table again.
 - The module's list of tables names the five, so a page learns from the module that it loaded that the rows are written.
-- Boom gives a generator of a made-up log of any length, each person's act signed with a key made for it, and one command that prints the size of a store with and without the five tables and the time to build it anew.
+- Boom gives a generator of a made-up log of any length, each person's act signed with a key made for it, and one command that prints, with and without the five tables, the size of a store, the time to build it anew and what a reader's first copy carries.
 - Boom's log, its events, its rule sets and its store versions stay as they are. No answer of a command and no page of `boom page` changes.
 
 ## Capabilities

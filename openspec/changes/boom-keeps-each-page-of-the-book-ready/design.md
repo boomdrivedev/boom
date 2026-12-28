@@ -49,9 +49,9 @@ Alternative: each page as one JSON text. A note, or a new status of an included 
 
 ### 2. `page_paragraphs` has no words
 
-The judge's page gives each paragraph's `words` beside its `html`. Rows with both would hold each body twice more. The rule for this table, set before it was built, is that `words` goes where a real store of some 10,000 entries grows by more than half. From the figures in "Context", the two texts, the statements and the keys come to about 93 MB on 109 MB, which is 85%. So `words` is left out from the start. A reader that needs a paragraph's words takes them from the version's body in `blobs`, by the paragraph's number. A note's own selected words are in its `shown`.
+The judge's page gives each paragraph's `words` beside its `html`. Rows with both would hold each body twice more: from the figures in "Context", the two texts, the statements and the keys come to about 93 MB on 109 MB, which is 85%. So the table has no `words`. A reader that needs a paragraph's words takes them from the version's body in `blobs`, by the paragraph's number. A note's own selected words are in its `shown`.
 
-Alternative: build with `words` and take the column away after the measure. The estimate is not near the limit, and each change of a table's shape makes each copy build itself anew.
+Alternative: build with `words` and take the column away after the measure. Each change of a table's shape makes each copy build itself anew.
 
 ### 3. An image keeps its fingerprint
 
@@ -93,7 +93,14 @@ The generator of `tests::ledger` gains contexts of one repository and of two, ve
 `crates/boom/examples/scale.rs` already signs acts with a security key made in software from a fixed seed, for stores of invariants alone. It gains, in a module `made_up`, a generator of a whole drive's log: repositories, contexts, invariants, decisions, terms, narratives with bodies and includes, an outline, notes, answers, accepts, rejects and withdrawals. The kinds, the lengths of the bodies and the number of includes follow the averages of a working store, in made-up words. It folds each event as it makes it, since a signed act names the tree's head. Two runs give the same bytes.
 
 - `moon run boom:made-up-log -- <entries> <file>` writes the log, one event on each line in the form of an example's `events`, for any reader of Boom's store to fold.
-- `moon run boom:measure-book -- <entries>`, or `-- <eventlog.db>` for a copy of a real store, builds the store's tables anew in a file three times and prints the median, the lowest and the highest time and the host's load. It then prints the megabytes after a `VACUUM` with the five tables, and after each of them is dropped, so the last figure is the store without them. It opens a log read only, works in a scratch folder that it removes, and prints figures alone, no name and no word of the log.
+- `moon run boom:measure-book -- <entries>`, or `-- <path>` for a store's `eventlog.db`, prints one table of three things, each before and after the five tables and with how much more that is:
+  - the database in megabytes, after a `VACUUM`;
+  - the median time of three rebuilds from the events;
+  - a reader's first copy, as its rows and as its megabytes with gzip. That copy is a snapshot, the file of the store's tables (`tables-are-livestores-wherever-they-are-read`). The database's megabytes are its size where nothing packs it.
+
+  Below the table it prints the lowest and the highest time, the host's load and the megabytes of each of the five. It only reads the store's file: it copies it, with its `-wal` file, to a scratch folder that it removes, and works there. It prints figures alone, no name and no word of the log. It ends with a fault where the tables stop inside the log.
+
+"Before" is a build by `ledger::materialize_without_pages`, on tables that lack the five: the same materializer without the call of `book_rows`, so its time holds none of their work. It writes `book` in part too, so that gain is in neither side. The two are built in turns.
 
 Both are built for release. Neither is a check, has a tag or runs in CI, and no test asserts a time or a size. The time is that of the machine's build, without LiveStore's own work for each statement. `judge:measure-fold` still compares two modules.
 
@@ -110,7 +117,9 @@ A change that stores each body as text, on another branch, alters `tables::blob`
 
 ## Size
 
-The five tables should add about 65 to 70 MB to the 109 MB of the store in "Context": 32 MB of HTML, some 30 MB for the keys and the row of each paragraph, and 4 to 6 MB for the includes. That is an estimate and still more than half, with `words` already gone. `boom:measure-book` gives the true figures on another computer before this lands, on a copy of a real store and on a made-up log of 10,000 entries.
+The five tables should add about 65 to 70 MB to the 109 MB of the store in "Context": 32 MB of HTML, some 30 MB for the keys and the row of each paragraph, and 4 to 6 MB for the includes. That is an estimate of some 60%.
+
+Every version keeps its rows, HTML among them, if the measure holds: `boom:measure-book` gives the true figures on another computer before this lands, on a copy of a real store of some 10,000 entries and on a made-up log of 10,000. Where they do not hold, the HTML goes first for each version that another replaced, whose rows keep `number`, `kind` and `fingerprint`. Only `book_rows.rs` writes `page_paragraphs`, so that is a change of one module and of the table's column.
 
 ## Claims this design relies on
 
@@ -126,7 +135,7 @@ This design makes no rule that guides other work, so it proposes no claim.
 
 ## Risks / Trade-offs
 
-- [The store grows by more than half even without `words`] → the measure is run before the landing. What would shrink it next is a narrower key or fewer versions with rows, and each changes the form of the tables, so it is a decision for the measure's reader.
+- [The store, its rebuild and a reader's first copy grow, the store by some 60%] → the measure is run before the landing, and its reader decides. "Size" says what goes first.
 - [The rows drift from the judge's answer] → decision 6, and `boom verify`, which holds each table to a replay.
 - [A context that many claims bind changes its repositories] → one read of the index of `bindings`, and only the rows that differ are written.
 - [Each proposal parses its body again for its HTML] → one parse gives the paragraphs that the judge checks notes on and the rows.

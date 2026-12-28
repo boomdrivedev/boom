@@ -132,7 +132,9 @@ fn write_repositories(db: &dyn Db, writes: &mut Writes, act: &Act) -> Result<(),
 
 /// Writes each paragraph of the version `claim`, its statement among
 /// them, with each image that it names at `blob:sha256-` and its
-/// fingerprint: the judge knows no host's address.
+/// fingerprint: the judge knows no host's address. Nothing else writes
+/// `page_paragraphs`, so this module alone says which versions keep their
+/// HTML, and each does.
 fn write_paragraphs(writes: &mut Writes, claim: &Proposal, written: &Written) {
     let rows: Vec<Vec<SqlValue>> = written
         .paragraphs

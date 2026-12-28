@@ -15,7 +15,7 @@ use crate::db::{Db, Writes};
 use crate::entry::{self, Act, Actor, Blob, Entry, Event, File, IntentAnswer, IntentVersion};
 use crate::intent::{Held, Intent, IntentState, Moved};
 use crate::judge::{self, Claim, Judgment, Person, State, Status, Version};
-use crate::ledger::Logged;
+use crate::ledger::{Logged, Pages};
 use crate::Failure;
 
 thread_local! {
@@ -293,7 +293,12 @@ fn files_differ(db: &dyn Db, entry: &Entry, listed: &[File]) -> Result<Option<St
 /// its act's, whose blob does not hash or is no body of its version,
 /// whose files differ from its entry's, or whose entry names a body that
 /// no event carries, counts for nothing.
-pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Result<(), Failure> {
+pub fn materialize_entry(
+    event: &Logged,
+    db: &dyn Db,
+    writes: &mut Writes,
+    pages: Pages,
+) -> Result<(), Failure> {
     let seq = event.number;
     let refuse = |writes: &mut Writes, signed: &str, signature: Option<&str>, why: String| {
         write_judgment(
@@ -381,7 +386,9 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
     if judgment.counted {
         let written = read_body_of(db, &mut state, &entry, &read.blobs);
         write_touched(writes, &before, &state, &entry)?;
-        book_rows::write(db, writes, &before, &state, &entry, written.as_ref())?;
+        if pages == Pages::Written {
+            book_rows::write(db, writes, &before, &state, &entry, written.as_ref())?;
+        }
         if changes_the_book(&state, &entry) {
             write_book(db, writes, &book_state(db, &state)?)?;
         }

@@ -33,8 +33,8 @@ tasks:
   made-up-log:
     command: 'cargo run --locked --release -p boom --example scale -- made-up-log'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
-  # No check: it times a store's tables built anew and prints the megabytes
-  # that each table of the book's pages takes, as
+  # No check: it prints a store's size, the time of its rebuild and a
+  # reader's first copy, before and after the tables of the book's pages, as
   # `moon run boom:measure-book -- <entries>|<eventlog.db>`.
   measure-book:
     command: 'cargo run --locked --release -p boom --example scale -- measure-book'
