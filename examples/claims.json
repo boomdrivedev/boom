@@ -1293,6 +1293,31 @@
         "reason": "Billing decides these."
       }
     ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 2,
+        "decisions": 1,
+        "assumptions": 1,
+        "terms": 1
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "billing",
+        "version": "6814419a3b8b",
+        "statement": "Billing issues the invoices.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
@@ -1422,7 +1447,9 @@
           "provenance": "run-1"
         }
       },
-      "repositories": ["shop"],
+      "repositories": [
+        "shop"
+      ],
       "refused": null,
       "versions": [
         {
@@ -1448,7 +1475,9 @@
           "provenance": "run-2"
         }
       },
-      "repositories": ["shop"],
+      "repositories": [
+        "shop"
+      ],
       "refused": null,
       "versions": [
         {
@@ -1667,7 +1696,9 @@
         "version": "6814419a3b8b",
         "status": "accepted",
         "statement": "Billing issues the invoices.",
-        "globs": ["shop:src/billing/**"]
+        "globs": [
+          "shop:src/billing/**"
+        ]
       },
       "accepted": [],
       "proposed": []

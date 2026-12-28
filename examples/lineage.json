@@ -381,6 +381,12 @@
         "reason": null
       }
     ],
+    "map_repositories": [],
+    "map_contexts": [],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

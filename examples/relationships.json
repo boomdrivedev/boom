@@ -1593,6 +1593,126 @@
         "reason": null
       }
     ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 3
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "catalog",
+        "version": "60cd9e1ef7f8",
+        "statement": "What the shop sells, and at what price, today.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "checkout",
+        "version": "2a722346c17f",
+        "statement": "What a person buys, and how they pay.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "core-utils",
+        "version": "e2fa1d1fad99",
+        "statement": "What each part of the shop counts with.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "shipping",
+        "version": "555a5026b6a1",
+        "statement": "How an order reaches the person.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_relationships": [
+      {
+        "relationship": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "statement": "The catalog counts what is sold, in words of its own.",
+        "pattern": "anticorruption_layer",
+        "words": "anticorruption layer",
+        "line": "checkout -> catalog: anticorruption layer; order-placed crosses, checkout defines it",
+        "first_context": "checkout",
+        "second_context": "catalog",
+        "equals": 0,
+        "first_roles": "[]",
+        "second_roles": "[\"anticorruption_layer\"]"
+      },
+      {
+        "relationship": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "statement": "Both count money in one way, and change it together.",
+        "pattern": "shared_kernel",
+        "words": "shared kernel",
+        "line": "checkout -- core-utils: shared kernel; money crosses, core-utils defines it",
+        "first_context": "checkout",
+        "second_context": "core-utils",
+        "equals": 1,
+        "first_roles": "[]",
+        "second_roles": "[]"
+      },
+      {
+        "relationship": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "statement": "The catalog gives each price in one published form, and checkout takes it as it is.",
+        "pattern": "open_host_service",
+        "words": "open host service",
+        "line": "catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it",
+        "first_context": "catalog",
+        "second_context": "checkout",
+        "equals": 0,
+        "first_roles": "[\"open_host_service\",\"published_language\"]",
+        "second_roles": "[\"conformist\"]"
+      }
+    ],
+    "map_claims": [],
+    "map_terms": [
+      {
+        "relationship": "catalog-translates-the-orders",
+        "position": 0,
+        "term": "order-placed",
+        "version": "aff31b0f6a90",
+        "statement": "A person bought what an order names.",
+        "context": "checkout"
+      },
+      {
+        "relationship": "checkout-and-core-utils-share-money",
+        "position": 0,
+        "term": "money",
+        "version": "87c99d3ee83a",
+        "statement": "An amount and its currency.",
+        "context": "core-utils"
+      },
+      {
+        "relationship": "checkout-takes-the-prices-of-catalog",
+        "position": 0,
+        "term": "price",
+        "version": "896812800563",
+        "statement": "What a thing costs.",
+        "context": "catalog"
+      }
+    ],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
@@ -1765,7 +1885,9 @@
           "provenance": "run-1"
         }
       },
-      "repositories": ["shop"],
+      "repositories": [
+        "shop"
+      ],
       "refused": null,
       "versions": [
         {
@@ -1994,11 +2116,15 @@
         "pattern": "customer_supplier",
         "upstream": {
           "context": "checkout@2a722346c17f",
-          "roles": ["supplier"]
+          "roles": [
+            "supplier"
+          ]
         },
         "downstream": {
           "context": "shipping@555a5026b6a1",
-          "roles": ["customer"]
+          "roles": [
+            "customer"
+          ]
         }
       },
       "line": "checkout -> shipping: customer and supplier"
@@ -2071,7 +2197,9 @@
         "version": "60cd9e1ef7f8",
         "status": "accepted",
         "statement": "What the shop sells, and at what price, today.",
-        "globs": ["shop:src/catalog/**"]
+        "globs": [
+          "shop:src/catalog/**"
+        ]
       },
       "accepted": [],
       "proposed": []
@@ -2084,7 +2212,9 @@
         "version": "2a722346c17f",
         "status": "accepted",
         "statement": "What a person buys, and how they pay.",
-        "globs": ["shop:src/checkout/**"]
+        "globs": [
+          "shop:src/checkout/**"
+        ]
       },
       "accepted": [],
       "proposed": []
@@ -2097,7 +2227,9 @@
         "version": "e2fa1d1fad99",
         "status": "accepted",
         "statement": "What each part of the shop counts with.",
-        "globs": ["shop:src/core-utils/**"]
+        "globs": [
+          "shop:src/core-utils/**"
+        ]
       },
       "accepted": [],
       "proposed": []
@@ -2110,7 +2242,9 @@
         "version": "555a5026b6a1",
         "status": "accepted",
         "statement": "How an order reaches the person.",
-        "globs": ["shop:src/shipping/**"]
+        "globs": [
+          "shop:src/shipping/**"
+        ]
       },
       "accepted": [],
       "proposed": []

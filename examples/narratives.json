@@ -1046,6 +1046,12 @@
         "reason": null
       }
     ],
+    "map_repositories": [],
+    "map_contexts": [],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
@@ -1607,7 +1613,9 @@
           "kind": "invariant",
           "version": "5ed0381d457c",
           "statement": "A person signs each act with a security key.",
-          "narratives": ["boom-end-to-end"],
+          "narratives": [
+            "boom-end-to-end"
+          ],
           "open_notes": 0
         },
         {
@@ -1615,7 +1623,9 @@
           "kind": "invariant",
           "version": "febbd1c3e80e",
           "statement": "A record never holds its status.",
-          "narratives": ["boom-end-to-end"],
+          "narratives": [
+            "boom-end-to-end"
+          ],
           "open_notes": 0
         }
       ]
