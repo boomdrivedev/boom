@@ -53,7 +53,7 @@ Together, Boom's examples SHALL hold each event that boom reads, an entry of eac
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 11, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 10, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -319,12 +319,3 @@ Boom's examples SHALL hold an example `stopped`, whose events hold one that boom
 
 - **WHEN** boom's tests read each example but `stopped` and `stopped-by-rule-set`
 - **THEN** boom reads each of its events and knows the rule set of each of its entries
-
-### Requirement: The examples hold notes of both forms
-
-Together, Boom's examples SHALL hold a person's note that the person's key signed and that counts, a person's note with no signature that counts, and a counted send back that names a note with no signature.
-
-#### Scenario: The notes among the examples
-
-- **WHEN** boom's tests read every example
-- **THEN** they find a counted `noted` entry with a signature, a counted `noted` entry of rule set 11 with none, and a counted `rejected` entry that says `send_back` and names a note whose entry has none
