@@ -4,24 +4,21 @@
 
 See `proposal.md` for why. What shapes the approach:
 
-- Boomdrive Cloud defines version 8 of boom's store. Its `v8.Proposed`
-  holds a claim whose kind may be `relationship`, with one field
-  `relationship`. The schema gives the form, and leaves to Boom what the
-  schema's keywords cannot say: the two contexts differ and stand, equals
-  are sorted, no role repeats, a pattern's role is among its side's
-  roles, and a term's context is one of the two.
-- Version 8 is on the cloud's `main` and is not published: no `beta` or
-  `stable` set of `boomdrivedev/schemas` that this change can read holds
-  it.
-- Boom keeps copies of the published folders in `schema/`, and other
-  tools build from a pinned set. The unit
-  `boom-builds-its-store-from-the-pinned-stable-set` brings Boom to the
-  same.
+- The set that `boomdrivedev/schemas` publishes holds version 8 of boom's
+  store, marked `beta`. Its `v8.Proposed` holds a claim whose kind may be
+  `relationship`, with one field `relationship`. The schema gives the form,
+  and leaves to Boom what the schema's keywords cannot say: the two
+  contexts differ and stand, equals are sorted, no role repeats, a
+  pattern's role is among its side's roles, and a term's context is one of
+  the two.
+- Boom builds from the set that `devenv.yaml` pins, opens each store
+  offering each event of the set, and commits each event that it reads and
+  that a host reports. An event that it does not read stops its tables.
 - Boom judges an entry by its rule set, so a new kind takes a new one
   (`an-entry-is-judged-by-the-rules-it-was-written-under@c1609c15f0c3`).
 
 The design relies on
-`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind@0b9d2cbe08af`
+`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind@d73d9582fc87`
 for the kind and its fields,
 `design-work-draws-and-revises-the-context-map@168ade57193f` for who
 proposes one and when,
@@ -35,7 +32,8 @@ for a rule that names a relationship as its source, and
 
 - The whole path of a relationship: proposed, judged, accepted, shown,
   found, and given to an agent and to a person.
-- No store of a drive holds a relationship before production reads one.
+- Each part of version 8 that Boom does not read is refused by its name, or
+  stops the tables, and never passed over in silence.
 - Every fingerprint, entry and answer about a claim of another kind stays
   as it was.
 
@@ -44,72 +42,54 @@ its planned work.
 
 ## Decisions
 
-### 1. Boom builds from a copy of the cloud's version 8
+### 1. The bolt pins the beta set
 
-`schema/v8/` is `workers/control-plane/stores/boom/schema/v8/` of
-boomdrive-cloud's `main` as it is when this change is built, byte for
-byte. The version still moves: the cloud adds two optional fields to a
-context's claim, a risk tier and a planning level. The commit of the copy
-names the cloud's commit and the folder's tree.
-`weir schema gen` writes `events/v8.rs`, and the test that holds versions
-5, 6 and 7 to the SHA-256 of their published bytes holds version 8 to
-those of the cloud's.
+`devenv.yaml` pins `boomdrivedev/schemas` at
+`520da9352c925a82e326a4b1a15f1f9d0d6e2f88`, whose `stores/boom/v8/` holds
+`Deprecated`, `Proposed` and `RepositorySet`. `weir schema gen` writes
+`events/v8.rs` from it. Boom keeps no copy of the folder
+(`a-tool-builds-each-schema-only-from-its-pinned-set@1efdfff8b3be`).
 
-This departs from
-`a-tool-builds-each-schema-only-from-its-pinned-set@1efdfff8b3be`, as the
-folders of versions 1 to 7 do today. The tools that pin a set would pin a
-`beta` commit on this bolt. Boom has no pin to move yet, and no published
-set holds the version.
-`rollways-store-builds-from-a-copy-of-the-clouds-schema-until-production-publishes-it@cb9cfa9ecc68`
-is the same answer to the same wait. The copy lives on the bolt only.
+A bolt may pin a set that the branch `stable` never held, and waits to land
+on main until it holds it
+(`each-pin-on-main-is-on-its-dependency-channel@b1867a6e4b5f`). The last
+piece of the bolt moves the pin to that commit.
 
-Not taken: the pin built here, which is the planned unit's work, and a
-wait for the publication, which holds the bolt for no gain.
+### 2. Boom reads v8.Proposed and stops at the other three
 
-### 2. No build of boom speaks version 8
+`v8.Proposed` is read, so a relationship commits on every store.
+`v8.Deprecated` and `v8.RepositorySet` stop the tables, and so does
+`v7.Proposed`, which the set holds too, with a correlation id: each is an
+event that the judge does not read and that its set does not mark skippable
+(`each-event-is-critical-unless-its-schema-marks-it-skippable@1784b1d74f9f`).
+No tool writes one of them before the hosts of its drive read it.
 
-`ledger::SPOKEN` stays 1, 5, 6 and 7. weir-resident checks each commit
-against it, alone or through `boom host`, so `boom propose relationship`
-on a drive's store is refused, naming version 8, and appends nothing.
-Version 2 waits in the same way. A test opens its store with `Speaks` of
-version 8 too, through the seam that tests of version 2 use, so each
-scenario runs through the commands. The end-to-end tests run the binary,
-which speaks no version 8, and hold the refusal alone.
+### 3. The parts of a v8.Proposed that Boom refuses
 
-The last piece of the bolt moves the pin to a stable set that holds
-version 8 and adds 8 to `SPOKEN`. The bolt lands on main only with it
-(`each-tool-offers-only-schema-versions-the-cloud-speaks@1d0eeebff959`,
-`each-pin-on-main-is-on-its-dependency-channel@b1867a6e4b5f`).
+The kind `example`, a `correlation`, a context's `testing_tier` and
+`planning_tier`, and `supersedes` as a list are each refused by name,
+before the claim is read, so the entry counts for nothing with a reason
+that says what this Boom lacks. Taken in silence, a later Boom would read
+more in the entry than this one said it did. Each stays refused until the
+piece that builds it takes its line out of one list in `entry.rs`.
 
-Not taken: a flag or a setting that lets a store speak version 8. It
-would be a second way for the event to reach the cloud early.
+### 4. Rule set 12
 
-### 3. The pinned set comes first, on main
+`RULES` is 12 and `RELATIONSHIPS` is 12. A relationship of an earlier rule
+set counts for nothing. Rule set 11 is that of the other parts of version
+8, a context's tiers and a list of superseded claims, whose pieces are
+built beside this one. Boom judges an entry of rule set 11 by the rules of
+10, and refuses those parts by name, so whichever piece lands first, no
+rule set means two things.
 
-`boom-builds-its-store-from-the-pinned-stable-set` needs nothing of
-version 8, and lands on main before this bolt does. The bolt then takes
-main: `schema/` goes, `v8/` with it, the pin moves on the bolt to a
-`beta` commit that holds version 8, and the SHA-256 rows go with the
-copies. The last piece moves the pin to the stable commit. The two meet
-in three places: the folder, those rows, and the path that `weir schema
-gen` reads. The generated Rust is the same bytes from either source.
+The set's examples of a relationship name rule set 10. They are examples of
+the schema's form, and Boom's test reads them and writes them back without
+judging them.
 
-This change waits for neither. If the bolt is ready first, it waits for
-that unit, since a bolt that lands `schema/v8/` would add a copy that the
-unit removes.
-
-### 4. Rule set 11
-
-`RULES` is 11 and `RELATIONSHIPS` is 11. A relationship of an earlier rule
-set counts for nothing. The cloud's example of a relationship names rule
-set 10. It is an example of the schema's form, and Boom's test reads it
-and writes it back without judging it.
-
-An entry of any kind that this Boom writes names rule set 11, and a judge
-of rule set 10 counts it for nothing. So the cloud and each host take
+An entry of any kind that this Boom writes names rule set 12, and the tables
+of a judge of rule set 10 stop before it. So the cloud and each host take
 this judge before the bolt's last piece reaches a machine, the order that
-each earlier rule set took. The kind `example` takes rule set 11 in the
-cloud's own example. Whichever of the two reaches main second takes 12.
+each earlier rule set took.
 
 ### 5. The form in the judge
 
@@ -120,15 +100,10 @@ gains `Relationship`, and `Proposal` and `Content` gain `relationship`,
 last and left out where absent, so no other fingerprint moves.
 
 `Event::of` writes a relationship as `v8.Proposed`, and any other version
-as today. `events_of("proposed")` gains `v8.Proposed`, so the judge reads
-one of any kind that it holds, since the cloud may write one. The kind
-`example`, a `correlation`, and a context's risk tier and planning level
-are refused by name: taken in silence, a later Boom would read more in the
-entry than this one said it did. Each stays refused until the piece that
-builds it. Where the copied folder does not yet hold the tier and the
-level, the schema's check refuses them first, and the same words are given
-from the claim's JSON.
-`v8.RepositorySet` joins `UNREAD`, beside version 7's.
+as before. `events_of("proposed")` holds `v8.Proposed` too, so the judge
+reads one of any kind that it holds, since the cloud may write one. A
+relationship in an event of version 1 or 5 counts for nothing: version 5
+gives it another form.
 
 ### 6. The flags, in the method's words and the schema's spelling
 
@@ -171,11 +146,12 @@ about one model that crosses, and two contexts can share several: each may
 be upstream of the other with a term of its own, and a shared kernel may
 stand beside an upstream and a downstream side. What tells two
 relationships of a pair apart is their terms. So a term crosses in one of
-them alone, and where a pair has more than one, each names its terms.
-Direction and pattern play no part: two relationships contradict each
-other where they say how one term crosses, in whatever direction. Two that
+them alone, and where a pair has more than one accepted, each names its
+terms. Direction and pattern play no part: two relationships contradict
+each other where they say how one term crosses, in whatever direction. Two that
 name no term, or one that names none beside one that does, cannot be told
-apart, so Boom says which has to name its terms.
+apart, so Boom refuses the accept that would leave them so, and says which
+names none.
 
 A pair is two contexts by name, in either order. A term is its claim, not
 its version, so a new version of `price` is the same term, and `price` of
@@ -184,10 +160,15 @@ version of each other relationship of the pair, and no version of the
 relationship itself. So an amendment may turn its sides or change its
 pattern with the same terms, and is refused where it takes another's.
 
-The check runs at the proposal, in the judge, so it holds for an entry of
-another machine too: the log's order decides which counts. No later entry
-can bring a rejected, withdrawn or superseded version back, so the accept
-needs no second check.
+The check of a term runs at the proposal, in the judge, so it holds for an
+entry of another machine too: the log's order decides which counts. No
+later entry can bring a rejected, withdrawn or superseded version back, so
+the accept needs no second check of it.
+
+The check of a relationship with no term runs at the accept, over what the
+whole accept leaves. So a person takes an amendment that names the first
+one's terms and a second relationship in one act, and a proposal that
+waits blocks no other.
 
 Where a pair has two, `boom show <context>`, the first edit in a context
 and the page of a context give one line for each, by name.
@@ -205,12 +186,19 @@ the new one.
 The version's `proposal` holds the relationship. The table `edges` gains
 two kinds of edge, `relates` to each context version and `crosses` to each
 term version, in no new table. Its index by target answers `boom show
-<context>`, the first edit and the pair check. For a proposal, the judge
-loads the relationships that name either context. For an accept, it loads
-the contexts of the relationship that it accepts, as `superseded_names`
-loads the claims of a supersession. `boom show <term>` does not list a
-crossing among the claims that rest on it, since a term that crosses is
+<context>` and the pair check. For a proposal, the judge loads the other
+relationships of its two contexts. For an accept, it loads those and the
+contexts of each relationship that it accepts. `boom show <term>` does not
+list a crossing among the claims that rest on it, since a term that crosses is
 no source.
+
+The rows of the batches that wait hold what the judge says of each accept.
+A relationship's accept turns on claims that its own row does not name: its
+contexts and the other relationships of the pair. So an entry that changes
+the accepted version of a context, or of a relationship, has the waiting
+relationships that stand on it judged again, found by the edges `relates`.
+A batch that holds a relationship beside other versions is judged whole,
+since its contexts may be accepted in the same act.
 
 The table `search` keeps the words of a claim. For a relationship, its
 statement's words gain no others: the names of the contexts and the terms
@@ -247,34 +235,34 @@ that delta.
 
 ### 12. No new claim
 
-The rule of decision 7 belongs to
-`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind`, whose
-next version the design work proposes. This change proposes none: the
-rest is what it builds.
+`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind@d73d9582fc87`
+holds the rules of decision 7. This change proposes no claim: the rest is
+what it builds.
 
 ## Risks / Trade-offs
 
-- [Every entry of the new Boom names rule set 11, so an older judge drops
-  invariants and accepts too] → the order of decision 4, which the bolt's
+- [Every entry of the new Boom names rule set 12, so an older judge's
+  tables stop at the first one] → the order of decision 4, which the bolt's
   last piece states and holds.
-- [The cloud changes version 8 before it publishes it] → the last piece
-  pins the published set, and the generated Rust and the examples fail
-  their tests where a byte that matters differs.
+- [The set changes version 8 before `stable` holds it] → the last piece
+  moves the pin, and the generated Rust and the examples fail their tests
+  where a byte that matters differs.
 - [A ruling on a relationship waits while its contexts wait apart, and
   "Waiting on you" shows it refused] → the refusal names the contexts to
   accept first, and a narrative that includes the three is one accept.
 - [Each version of a relationship that waits holds its terms, first
   versions that wait together among them] → the refusal names the
   version, which its author withdraws.
-- [An accepted relationship with no term blocks a second one of its pair
-  until a person accepts an amendment that names its terms] → the refusal
-  says which version has to name them. A design that draws two
-  relationships of one pair gives each its terms from the start.
+- [An accepted relationship with no term blocks the accept of a second one
+  of its pair] → the refusal says which version names none, and one accept
+  takes its amendment and the second. A design that draws two relationships
+  of one pair gives each its terms from the start.
 - [An accepted relationship cannot be taken out of force] → `boom deprecate`
   holds it, as the proposal says.
 
 ## Migration Plan
 
-No store changes at this change's landing on the bolt: version 8 is not
-spoken. The tables are built again from the log where their hash changes,
-as at each earlier rule set. To go back is to revert the bolt.
+A store takes a relationship once its boom is this one. The tables are built
+again from the log where their hash changes, as at each earlier rule set.
+To go back is to revert the bolt before a drive's log holds an entry of
+rule set 12; after that, an older boom's tables stop there.

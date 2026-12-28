@@ -4,7 +4,7 @@
 
 ### Requirement: Answered in one JSON object, or in words an agent reads
 
-With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head` and `claims`. `head` SHALL hold the `number` and `hash` of the last entry of the log. `claims` SHALL hold the invariants, decisions, assumptions, terms, contexts and relationships, in that order, each kind by name. In words, it SHALL write to standard output only: a first line with the repository, the number of claims and the entry, then each claim. It SHALL append nothing. The same log SHALL give the same answer.
+With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head`, `stopped` and `claims`. `head` SHALL hold the `number` and `hash` of the tables' last entry. `claims` SHALL hold the invariants, decisions, assumptions, terms, contexts and relationships, in that order, each kind by name. In words, it SHALL write to standard output one line with the repository, the number of claims and the entry, then each claim. It SHALL append nothing. The same log SHALL give the same answer.
 
 #### Scenario: Answered as JSON
 

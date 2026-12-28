@@ -4,7 +4,7 @@
 
 ### Requirement: The rules of a context come before the first edit in it
 
-A context of the file is new when the record of the session does not hold it, and an accepted claim binds it or an accepted relationship names it. For each new context, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, the line of each accepted relationship that names it, each of its rules with its body, and its decisions and assumptions by name. It SHALL tell the agent to make the edit again. The hook SHALL put each such context into the record.
+A context of the file is new when the session's record does not hold it and an accepted claim binds it or an accepted relationship names it. For each, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, the line of each accepted relationship of it, each of its rules with its body as `boom show` gives it, and its decisions and assumptions by name. It SHALL tell the agent to make the edit again. The hook SHALL put each such context into the record.
 
 #### Scenario: The first edit in a context
 

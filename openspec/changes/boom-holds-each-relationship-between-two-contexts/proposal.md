@@ -28,9 +28,10 @@ form.
   accepted, before it or with it.
 - A relationship is about one model that crosses, and two contexts may
   share several. Between two contexts, a term crosses in one relationship
-  alone, and where they have more than one, each names its terms. Boom
-  refuses a version that breaks this, and names the relationship and the
-  term, or the relationship that has to name its terms.
+  alone, and Boom refuses a version that takes a term of another, naming
+  that relationship and the term. Where two contexts have more than one
+  accepted relationship, each names its terms, and Boom refuses an accept
+  that would leave one that names none.
 - `boom show` gives a relationship in one line, with its two sides, its
   pattern, its roles and the terms that cross it, and marks a context or
   a term of it out of date. `boom show <context>` gives the context's
@@ -42,12 +43,12 @@ form.
   relationship.
 - `boom page` gives a relationship on its page and in the claims view,
   so a person reads what the accept takes.
-- Rule set 11 brings the kind. An older boom says that a newer boom
-  judges an entry of rule set 11.
-- Boom reads version 8 of its store and writes a relationship as a
-  `v8.Proposed`. It opens no store speaking version 8, so no store of a
-  drive takes a relationship until a stable set of the schemas holds that
-  version.
+- Rule set 12 brings the kind. An older boom's tables stop before an
+  entry of rule set 12, and it says that a newer boom judges it.
+- Boom pins a set of the schemas that holds version 8 of its store, reads
+  `v8.Proposed`, and writes a relationship as one. Its tables stop at a
+  `v7.Proposed`, a `v8.Deprecated` and a `v8.RepositorySet`, which it does
+  not read yet.
 
 ## Capabilities
 
@@ -60,12 +61,13 @@ form.
 ### Modified Capabilities
 
 - `claim-versions`: the kinds of a claim gain `relationship`.
-- `ledger-events`: the schema gains version 8, held and read and not
-  spoken; a relationship is a `v8.Proposed`; the judge classes the two
-  events of version 8.
-- `record-log`: the rule set becomes 11, which brings the kind.
-- `ledger-examples`: the examples hold a relationship of each form, each
-  event of version 8 and rule set 11.
+- `ledger-events`: a relationship is a `v8.Proposed`, which the judge
+  reads, and the other two events of version 8, and `v7.Proposed`, stop
+  the tables.
+- `record-log`: the rule set becomes 12, which brings the kind.
+- `record-store`: the tables stop before an entry of rule set 13.
+- `ledger-examples`: the examples hold a relationship of each form, a
+  `v8.Proposed` and rule sets 11 and 12.
 - `agent-tools`: the tool `propose` takes the fields of a relationship.
 - `repository-rules`: `boom query` gives relationships after contexts.
 - `session-context`: the first edit in a context gives its
@@ -73,15 +75,20 @@ form.
 
 ## Impact
 
-- `schema/v8/` and `crates/judge/src/events/`; `crates/judge`
-  (`claim.rs`, a new `relationship.rs`, `entry.rs`, `judge.rs`,
-  `tables.rs`, `page.rs`, `view.rs`); `crates/boom` (`ledger.rs`,
-  `cli.rs`, `hook.rs`, `mcp.rs`, `store.rs`, `page/claims.rs`);
+- The pin of `schemas` in `devenv.yaml` and `crates/judge/src/events/`;
+  `crates/judge` (`claim.rs`, a new `relationship.rs`, `entry.rs`,
+  `judge.rs`, `tables.rs`, `batch_rows.rs`, `page.rs`); `crates/boom`
+  (`ledger.rs`, `cli.rs`, `hook.rs`, `search.rs`, `store.rs`,
+  `page/claims.rs`);
   `examples/`; `README.md`, `CLAUDE.md` and
   `site/src/content/docs/commands.md`.
-- Boomdrive Cloud runs Boom's judge. A judge of rule set 10 counts no
-  entry of rule set 11, of any kind, so the cloud takes this judge before
-  a boom of rule set 11 writes to a drive that the cloud serves.
+- Boomdrive Cloud runs Boom's judge. The tables of a judge of rule set 10
+  stop before an entry of rule set 12, of any kind, so the cloud and each
+  host take this judge before a boom of rule set 12 writes to a drive that
+  they serve.
+- The pinned set marks version 8 `beta`, so the bolt lands on main once the
+  branch `stable` of `boomdrivedev/schemas` holds the set
+  (`each-pin-on-main-is-on-its-dependency-channel`).
 
 Left out, each with the work that holds it:
 
@@ -93,20 +100,21 @@ Left out, each with the work that holds it:
 - **The guide for agents,** the plugin's skills among it: the last unit
   that writes for agents. Here the help of the command and of the tool
   gives the fields.
-- **Speaking version 8:** the last piece of this bolt moves the pin to a
-  stable set that holds the version, and Boom then speaks it.
-- **The end of Boom's own `schema/`:** the unit
-  `boom-builds-its-store-from-the-pinned-stable-set`.
-- **The rest of version 8,** which this Boom refuses or does not read:
+- **The pin of a stable set:** the last piece of this bolt moves the pin to
+  a commit of the branch `stable`.
+- **The rest of version 8,** which this Boom refuses by name or stops at:
   - the correlation id of a proposal:
     `boom-records-the-proposing-places-correlation-id`;
   - the kind `example`: `boom-proposes-and-checks-an-example`;
-  - a context's risk tier and planning level:
-    `a-context-holds-its-risk-tier-and-its-planning-level`;
+  - a context's testing tier and planning tier:
+    `a-context-holds-its-testing-tier-and-its-planning-tier`;
+  - a list of superseded claims:
+    `boom-supersedes-several-claims-with-one-version`;
   - `v8.RepositorySet`: its team that accepts,
     `a-repository-names-the-team-that-accepts-its-design`, and its library
     of mockups,
     `boom-draws-a-mockup-with-the-library-that-its-repository-sets`.
 - **Taking an accepted relationship out of force:** `boom deprecate`, one
-  signed act of a person for every kind, planned as a piece of its own.
+  signed act of a person for every kind, a `v8.Deprecated`, planned as a
+  piece of its own.
   `boom supersede` takes an invariant, a decision or an assumption alone.

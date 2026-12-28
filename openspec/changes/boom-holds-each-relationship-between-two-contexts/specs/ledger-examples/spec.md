@@ -4,7 +4,7 @@
 
 ### Requirement: The examples hold a relationship of each form
 
-Together, Boom's examples SHALL hold an accepted relationship of two equals, an accepted one with an upstream and a downstream side, two upstream roles and a term that crosses, one that waits with a note on it, one whose context is out of date, two of the same two contexts with a term each, one that counts for nothing since its term crosses already, and a `v8.RepositorySet`, which counts for nothing. Both builds of the judge SHALL make each example's tables and pages from its events.
+Together, Boom's examples SHALL hold an accepted relationship of two equals, an accepted one with an upstream and a downstream side, two upstream roles and a term that crosses, one that waits with a note on it, one whose context is out of date, two of the same two contexts with a term each, and one that counts for nothing since its term crosses already. Both builds of the judge SHALL make each example's tables and pages from its events.
 
 #### Scenario: Relationships among the examples
 
@@ -25,12 +25,12 @@ Together, Boom's examples SHALL hold an accepted relationship of two equals, an 
 
 ### Requirement: The examples hold each event, rule set, table and shape of batch
 
-Together, Boom's examples SHALL hold each event of boom's store schema, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
+Together, Boom's examples SHALL hold each event that boom reads, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
 
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each event of the schema, an entry of each rule set from 0 to 11, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 12, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 

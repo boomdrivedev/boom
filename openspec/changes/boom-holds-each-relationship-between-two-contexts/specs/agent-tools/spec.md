@@ -88,5 +88,5 @@
 
 #### Scenario: A relationship proposed through its tool
 
-- **WHEN** the store speaks version 8 and holds the accepted contexts `catalog` and `checkout`, and an agent calls `propose` with `kind` `relationship`, a name, a statement, `pattern` `conformist`, `upstream` `catalog`, `downstream` `checkout` and `provenance` `run-1`
+- **WHEN** the store holds the accepted contexts `catalog` and `checkout`, and an agent calls `propose` with `kind` `relationship`, a name, a statement, `pattern` `conformist`, `upstream` `catalog`, `downstream` `checkout` and `provenance` `run-1`
 - **THEN** the result is not an error, and the log gets one `proposed` entry for a relationship with `catalog` upstream of `checkout`

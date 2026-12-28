@@ -180,27 +180,32 @@ Between two contexts, a term SHALL cross in one relationship alone. Boom SHALL r
 
 ### Requirement: Each of several relationships of two contexts names its terms
 
-Boom SHALL refuse a version of a relationship while another relationship of the same two contexts has an accepted or a proposed version, where either version names no term. The refusal SHALL name each version that has to name its terms. Boom SHALL hold an amendment to this too, and never against another version of its own relationship.
+Boom SHALL refuse a person's accept that would leave two contexts with more than one accepted relationship, where one of them names no term. The refusal SHALL name each version that names none, and nothing SHALL change. Boom SHALL judge the accept whole: an accept that also takes an amendment naming the terms of the first relationship SHALL count. A proposal SHALL NOT be refused for this.
 
 #### Scenario: A second relationship with no term
 
-- **WHEN** a relationship of `catalog` and `checkout` that `price` crosses is accepted, and an agent proposes another of the two with no `--term`
-- **THEN** boom exits 2, says that the new relationship has to name its terms, and appends nothing
+- **WHEN** a relationship of `catalog` and `checkout` that `price` crosses is accepted, an agent proposes another of the two with no `--term`, and a person accepts it
+- **THEN** the proposal exits 0, and the accept exits 2, names the new relationship's version as one that names no term, and appends nothing
 
 #### Scenario: A first relationship with no term
 
-- **WHEN** an accepted relationship of `catalog` and `checkout` names no term, and an agent proposes another of the two with `--term price=catalog`
-- **THEN** boom exits 2, says that the accepted relationship's version has to name its terms, and appends nothing
+- **WHEN** an accepted relationship of `catalog` and `checkout` names no term, and a person accepts another of the two that `price` crosses
+- **THEN** boom exits 2, names the accepted relationship's version as one that names no term, and appends nothing
+
+#### Scenario: An amendment and a second relationship in one accept
+
+- **WHEN** an accepted relationship of `catalog` and `checkout` names no term, and a person accepts in one act its amendment, which `money` crosses, and another relationship of the two, which `price` crosses
+- **THEN** both are `accepted`
 
 #### Scenario: An amendment that drops its terms
 
-- **WHEN** `catalog` and `checkout` have two accepted relationships, each with a term, and an agent amends one to name none
-- **THEN** boom exits 2, says that the new version has to name its terms, and appends nothing
+- **WHEN** `catalog` and `checkout` have two accepted relationships, each with a term, an agent amends one to name none, and a person accepts the amendment
+- **THEN** boom exits 2, names the amendment's version as one that names no term, and appends nothing
 
 #### Scenario: The only relationship with no term
 
-- **WHEN** `catalog` and `checkout` have no relationship, and an agent proposes one with no `--term`
-- **THEN** boom exits 0
+- **WHEN** `catalog` and `checkout` have no relationship, an agent proposes one with no `--term`, and a person accepts it
+- **THEN** it is `accepted`
 
 ### Requirement: A relationship binds the repositories of its contexts
 
@@ -353,9 +358,28 @@ Boom SHALL write a relationship as one line: `<upstream> -> <downstream>: ` or `
 - **WHEN** a store holds an accepted relationship, and boom's test reads the judge's levels
 - **THEN** no level gives it among its claims
 
+### Requirement: A waiting relationship is judged again as its contexts are accepted
+
+The rows of the batches that wait SHALL give in `refused` what the judge says of the accept of each batch that holds a relationship, after each entry: after the accept of a context that it names, of a version of another relationship of its two contexts, and for a batch that holds its contexts too. The rows SHALL be those that the judge computes from the store's tables.
+
+#### Scenario: A context accepted before its relationship
+
+- **WHEN** `catalog`, `checkout` and a relationship between them wait, each a ruling, and a person accepts first `catalog` and then `checkout`
+- **THEN** the relationship's row of `waiting_batches` names both contexts in `refused`, then `checkout` alone, and then gives null
+
+#### Scenario: A narrative that includes a relationship and its contexts
+
+- **WHEN** a narrative that includes two proposed contexts and a proposed relationship between them waits
+- **THEN** its row of `waiting_batches` gives `refused` null, and its accept takes the four versions
+
+#### Scenario: Another relationship accepted
+
+- **WHEN** two relationships of `catalog` and `checkout` wait, one that names no term, and a person accepts the other
+- **THEN** the row of the one that names no term gives in `refused` that it names none
+
 ### Requirement: The judge reads the other relationships of a pair alone
 
-To judge a relationship, the judge SHALL read each other relationship that names either of its contexts, and no other relationship of the store.
+To judge a relationship, the judge SHALL read each other relationship of its two contexts, and no other relationship of the store.
 
 #### Scenario: A relationship among many
 
