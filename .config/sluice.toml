@@ -55,7 +55,9 @@ setup = "proto"
 [branches."bolt/*"]
 require = [
   "#check-static",
-  "#check-fast",
+  # A bolt's slow tests run elsewhere before it goes to main, and main still
+  # asks for them.
+  # "#check-fast",
   "#check-openspec",
   "site:archive",
   "program:dist-x86_64-linux",

@@ -532,6 +532,9 @@ When to run tests:
 - Start tests through Moon, not `cargo test`: a run past Moon reuses
   nothing and saves nothing. One test while you debug is the exception.
 
+On a branch that lands on a bolt, write the test and run none: the bolt's
+whole tests run on another computer before it goes to main.
+
 ## Checks
 
 Every tool runs through the shell, one command at a time:
