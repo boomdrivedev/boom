@@ -303,8 +303,8 @@ enum Command {
         /// paragraph writes them, which it holds one time.
         #[arg(long, value_name = "WORDS")]
         selected: Option<String>,
-        /// The person who writes it; by default the one person the store
-        /// registers.
+        /// The person who writes it; by default the person who holds the
+        /// key that signs it.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
         /// The person's key, which signs the note; by default the key of
@@ -402,8 +402,9 @@ enum Command {
             value_parser = clap::value_parser!(u64).range(1..)
         )]
         idle: u64,
-        /// The person who writes the notes of the page; by default the one
-        /// person the store registers.
+        /// The person who writes the notes of the page; by default the
+        /// person who holds the key of Boom's settings, else the one person
+        /// the store registers.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
         /// How many seconds the page waits for a key's touch before it
@@ -1955,7 +1956,7 @@ fn execute(
                 (paragraph, selected.as_deref()),
                 &words,
                 person.as_deref(),
-                signer.as_ref(),
+                (signer.as_ref(), &key),
                 env,
             )
         }
@@ -2412,7 +2413,7 @@ fn given_key(path: &Path, env: &Env) -> Key {
 /// The person who holds the key that `signer` signs with: refused where
 /// an entry removed it from them, or where the store registers it to no
 /// one (a-persons-act-counts-only-by-a-key-they-held-at-its-place).
-fn person_of(state: &State, signer: &dyn Signer, key: &Key) -> Result<String, Failure> {
+pub(crate) fn person_of(state: &State, signer: &dyn Signer, key: &Key) -> Result<String, Failure> {
     let public_key = signer.public_key();
     if let Some(person) = state.person_by_key(public_key) {
         return Ok(person.name.clone());
@@ -4489,13 +4490,13 @@ fn note(
     (paragraph, selected): (u64, Option<&str>),
     words: &str,
     person: Option<&str>,
-    signer: &dyn Signer,
+    signed_by: (&dyn Signer, &Key),
     env: &Env,
 ) -> Result<Answer, Failure> {
     let (name, version) = version_target("note", target)?;
     let mut store = Store::open_to_write(path)?;
     let written = crate::page::write_note(
-        &mut store, name, version, paragraph, words, selected, person, signer, env,
+        &mut store, name, version, paragraph, words, selected, person, signed_by, env,
     )?;
     let mut lines = format!(
         "note {} on paragraph {paragraph} of {name}@{version}, by {}, by entry {}\n",

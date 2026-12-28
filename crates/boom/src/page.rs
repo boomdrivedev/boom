@@ -138,10 +138,9 @@ pub struct Written {
     pub entry: u64,
 }
 
-/// The person who writes a note: `given`, registered, or the one person
-/// the store registers.
-fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
-    person_who(state, given, "writes the note")
+/// The person who writes a note: `given`, registered.
+fn person_named(state: &State, given: &str) -> Result<String, Failure> {
+    person_who(state, Some(given), "writes the note")
 }
 
 /// The person who `does` an act with no key, as a note or a send names
@@ -168,9 +167,10 @@ pub(crate) fn person_who(
 
 /// Writes a person's note on paragraph `paragraph` of `name@version`, a
 /// version of any claim, its statement as paragraph 0, the entry that
-/// `boom note` and the page append, signed by `signer`, the person's key,
-/// with the person present. Where `selected` gives words, the note holds
-/// them, found in the paragraph's words
+/// `boom note` and the page append, signed by `signer`, the key `key`,
+/// with the person present. With no `person`, the note is of the person who
+/// holds the key (who-signed-is-read-from-the-key). Where `selected` gives
+/// words, the note holds them, found in the paragraph's words
 /// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[allow(clippy::too_many_arguments)]
 pub fn write_note(
@@ -181,12 +181,15 @@ pub fn write_note(
     words: &str,
     selected: Option<&str>,
     person: Option<&str>,
-    signer: &dyn crate::sign::Signer,
+    (signer, key): (&dyn crate::sign::Signer, &crate::sign::Key),
     env: &Env,
 ) -> Result<Written, Failure> {
     let scope = Scope::names([name]);
     let mut state = store.state_for(&scope)?;
-    let person = person_of(&state, person)?;
+    let person = match person {
+        Some(given) => person_named(&state, given)?,
+        None => crate::cli::person_of(&state, signer, key)?,
+    };
     let read = store.reading(&person)?;
     store::held_to(&mut state, &person, &read);
     let Some(found) = state
@@ -1827,8 +1830,14 @@ impl Page {
             (None, None) => "the design book".to_owned(),
         };
         let person = match options.person.as_deref() {
-            Some(given) => Some(person_of(&state, Some(given))?),
-            None => person_of(&state, None).ok(),
+            Some(given) => Some(person_named(&state, given)?),
+            // The key of Boom's settings says whose page it is, and a store
+            // of one person needs no key to say it
+            // (who-signed-is-read-from-the-key).
+            None => settings::signing(env, &state)
+                .person()
+                .map(str::to_owned)
+                .or_else(|| person_who(&state, None, "writes the note").ok()),
         };
         let first = match (&options.target, &options.view) {
             (Some(target), _) => format!("/n/{target}"),
@@ -2432,7 +2441,7 @@ impl Server {
                 &words,
                 None,
                 Some(&person),
-                signer.as_ref(),
+                (signer.as_ref(), &key),
                 &env,
             )
             .map(|_| ())

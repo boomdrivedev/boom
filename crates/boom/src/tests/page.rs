@@ -1209,7 +1209,6 @@ fn two_persons_and_no_person() {
     let place = Place::new();
     let ada = place.made();
     let bo = place.registered(&ada, "bo", 2);
-    place.settings_key(&bo);
     place.narrative(NAME, TITLE, NARRATIVE, &[]);
     let page = served(&place, &[NAME]);
     let body = page.page(NAME).body;
@@ -1218,11 +1217,13 @@ fn two_persons_and_no_person() {
         body.contains(&format!("boom page {NAME} --person")),
         "{body}"
     );
-    let with_person = served(&place, &[NAME, "--person", "bo"]);
-    assert!(with_person
-        .page(NAME)
-        .body
-        .contains("<form method=\"post\""));
+    // The key of Boom's settings says whose page it is
+    // (who-signed-is-read-from-the-key).
+    place.settings_key(&bo);
+    for args in [&[NAME][..], &[NAME, "--person", "bo"]] {
+        let body = served(&place, args).page(NAME).body;
+        assert!(body.contains("<form method=\"post\""), "{args:?}: {body}");
+    }
 }
 
 #[test]

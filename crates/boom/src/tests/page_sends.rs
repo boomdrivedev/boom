@@ -171,6 +171,10 @@ fn two_persons_and_no_person() {
     counts_none(&page.at(""));
     let bos = served(&place, &["--person", "bo"]);
     counts(&bos, &bos.at(""), "1 note not yet sent", "/");
+    // The key of Boom's settings says whose page it is.
+    place.settings_key(&bo);
+    let bos = served(&place, &[]);
+    counts(&bos, &bos.at(""), "1 note not yet sent", "/");
 }
 
 // A send from the page

@@ -94,36 +94,49 @@ fn a_note_signed_with_key() {
     .unwrap();
 }
 
+/// The key that signs a note says whose it is, the one that `--key` names
+/// and the key of Boom's settings, where the store registers two persons
+/// (who-signed-is-read-from-the-key).
 #[test]
 fn two_persons_and_no_person() {
     let place = Place::new();
     let ada = place.made();
     let bo = place.registered(&ada, "bo", 2);
     let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let target = format!("{NAME}@{v1}");
+    let note = ["note", &target, "--paragraph", "1", DRIVE];
+    let answer = place.json(&[&note[..], &["--key", &bo]].concat());
+    assert_eq!(answer["person"], "bo");
+    place.settings_key(&ada);
+    let answer = place.json(&note);
+    assert_eq!(answer["person"], "ada");
+    let log = place.log();
+    for (entry, person) in log[log.len() - 2..].iter().zip(["bo", "ada"]) {
+        assert_eq!(entry["act"], "noted");
+        assert_eq!(entry["actor"], json!({"person": person}));
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
+}
+
+/// A key that the store registers to no one writes no note, and neither
+/// does one person's key under the name of another.
+#[test]
+fn a_note_by_a_key_that_is_not_the_persons() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let cy = place.key("cy", 5);
+    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let target = format!("{NAME}@{v1}");
+    let note = ["note", &target, "--paragraph", "1", DRIVE];
     place.refused(
-        &[
-            "note",
-            &format!("{NAME}@{v1}"),
-            "--paragraph",
-            "1",
-            DRIVE,
-            "--key",
-            &bo,
-        ],
-        "--person names the person",
+        &[&note[..], &["--key", &cy]].concat(),
+        &format!("the key {cy} is not registered in this store"),
     );
-    let outcome = place.run(&[
-        "note",
-        &format!("{NAME}@{v1}"),
-        "--paragraph",
-        "1",
-        DRIVE,
-        "--person",
-        "bo",
-        "--key",
-        &bo,
-    ]);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
+    place.refused(
+        &[&note[..], &["--person", "ada", "--key", &bo]].concat(),
+        "the key is not the one registered to ada",
+    );
 }
 
 #[test]
