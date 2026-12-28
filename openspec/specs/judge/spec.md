@@ -534,12 +534,17 @@ The judge SHALL give no signed part of an act on a version, a claim's, a batch's
 
 ### Requirement: The judge gives nothing to sign from stopped tables
 
-Where an event stopped the tables, the judge SHALL give no signed part and no bytes to sign, saying that the tables are stale and naming the event. The module's `act` SHALL take the event as `stopped`, its `number` and its `event`, or null, since the host alone knows it.
+Where an event stopped the tables, the judge SHALL give no signed part and no bytes to sign, saying that the tables are stale and naming the event. The module's `act` SHALL take the event as `stopped`, the object that the module's `stopped` gives of it, or null, since the host alone knows it.
 
 #### Scenario: An act from stopped tables
 
 - **WHEN** the WebAssembly test asks the module for each act of the example `intents`, with `stopped` `{"number": 16, "event": "v7.RepositorySet"}`
 - **THEN** each call throws, and its message says that the tables stop before entry 16
+
+#### Scenario: An act from tables that a rule set stopped
+
+- **WHEN** the WebAssembly test asks the module for an act of the example `intents`, with the `stopped` that the module gives of the example `stopped-by-rule-set`
+- **THEN** the call throws the `words` of that `stopped`
 
 ### Requirement: The judge's signed part counts once its person signs it
 
@@ -891,21 +896,30 @@ The store's table `versions` SHALL have an index on `name`, `term` and `proposed
 
 ### Requirement: The materializer gives nothing from a stop on
 
-For an event whose reading is stop, and for each event after it, the judge's materializer SHALL give no statement, in the native build and in the WebAssembly module alike. It SHALL tell this from the tables alone.
+For an event whose reading is stop or whose entry is of a rule set that the judge does not know, and for each event after it, the judge's materializer SHALL give no statement, in the native build and in the WebAssembly module alike. It SHALL tell this from the tables alone.
 
 #### Scenario: The statements from a stop on
 
-- **WHEN** the WebAssembly test gives the module's materializer the events of the example `stopped` in order, running each event's statements before the next
+- **WHEN** the WebAssembly test gives the module's materializer the events of the example `stopped`, and those of `stopped-by-rule-set`, in order, running each event's statements before the next
 - **THEN** the event that stops the tables and each later event give an empty JSON array, and each earlier event gives statements
 
 ### Requirement: The module names an event's reading
 
-The WebAssembly module SHALL export `reading`, which takes the name of an event and gives `read`, `skip` or `stop`, as the native judge gives it, so that a host can mark its tables stale.
+The WebAssembly module SHALL export `reading`, which takes the name of an event and gives `read`, `skip` or `stop`, as the native judge gives it, by the name alone.
 
 #### Scenario: The readings that the module gives
 
 - **WHEN** the WebAssembly test asks the module for the reading of `v1.Proposed`, of `v6.IntentAnswered` and of `v99.Example`
 - **THEN** the module gives `read`, `stop` and `stop`
+
+### Requirement: The module gives the stop that an event makes
+
+The WebAssembly module SHALL export `stopped`, which a host asks of the event after the last that `tree` holds. Where that event stops the tables, it SHALL give `number`, `event`, `rules`, the entry's rule set where the judge does not know it, else `null`, and `words`, what a reader says of the tables. For an event that the judge reads or skips, it SHALL give `undefined`.
+
+#### Scenario: The stops of the examples
+
+- **WHEN** the WebAssembly test asks the module for the stop of each event of `stopped` and of `stopped-by-rule-set`
+- **THEN** the first stop of each names entry 3, `v6.IntentAnswered` with `rules` `null` in the one and `v1.Proposed` with `rules` 99 in the other, and its `words` say that a newer boom reads or judges it
 
 ### Requirement: The materializer writes each batch that waits as rows
 

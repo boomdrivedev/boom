@@ -1811,13 +1811,30 @@ pub fn permission_of(name: &str) -> Option<&'static str> {
     PERMISSIONS.get(name).map(String::as_str)
 }
 
-/// Holds the event `name` to what boom commits: refused, naming it, where
-/// the pinned set lacks it, where the judge does not read it, which would
-/// stop boom's own tables, and where its permission is not
+/// The rule set that the signed part `signed` names, where it is later
+/// than `known`, the newest rule set of a judge. It is read from the JSON
+/// alone, since an entry of a later rule set may hold fields that this
+/// boom's form of an entry lacks.
+pub fn later_rule_set(signed: &str, known: u32) -> Option<u64> {
+    #[derive(Deserialize)]
+    struct Named {
+        rules: Option<serde_json::Value>,
+    }
+    serde_json::from_str::<Named>(signed)
+        .ok()?
+        .rules?
+        .as_u64()
+        .filter(|rules| *rules > u64::from(known))
+}
+
+/// Holds the event `name`, whose entry's signed part is `signed`, to what
+/// boom commits: refused, naming it, where the pinned set lacks it, where
+/// the judge does not read it or does not know its entry's rule set, which
+/// would stop boom's own tables, and where its permission is not
 /// [`HOST_REPORT`], which the store's object in the cloud refuses from a
 /// host, holding each later event of the drive on the machine
 /// (a-members-accept-and-reject-are-events-of-version-2-and-boom-writes-version-1).
-pub fn may_commit(name: &str) -> Result<(), String> {
+pub fn may_commit(name: &str, signed: &str) -> Result<(), String> {
     let Some(permission) = permission_of(name) else {
         return Err(format!("its event {name} is none of boom's schema"));
     };
@@ -1829,6 +1846,11 @@ pub fn may_commit(name: &str) -> Result<(), String> {
     if permission != HOST_REPORT {
         return Err(format!(
             "boom does not commit the event {name}, whose permission is {permission}: boom commits an event of {HOST_REPORT} alone"
+        ));
+    }
+    if let Some(rules) = later_rule_set(signed, crate::judge::RULES) {
+        return Err(format!(
+            "boom does not commit the event {name} of rule set {rules}, which this boom does not know: a newer boom judges it"
         ));
     }
     Ok(())
@@ -2941,9 +2963,44 @@ mod tests {
     fn an_event_that_the_pinned_set_lacks() {
         assert_eq!(class_of("v99.Example"), Class::Stop);
         assert_eq!(permission_of("v99.Example"), None);
-        assert!(may_commit("v99.Example")
+        assert!(may_commit("v99.Example", "{}")
             .unwrap_err()
             .contains("v99.Example"));
+    }
+
+    /// The rule set of a signed part, where it is later than the judge's:
+    /// a whole number alone names one, whatever else the part holds.
+    #[test]
+    fn a_later_rule_set() {
+        for (signed, later) in [
+            (r#"{"rules":11}"#, Some(11)),
+            (r#"{"rules":5000000000}"#, Some(5_000_000_000)),
+            (
+                r#"{"format":"boom-entry/1","act":"unheard_of","rules":11,"more":{}}"#,
+                Some(11),
+            ),
+            (r#"{"rules":10}"#, None),
+            (r#"{"rules":0}"#, None),
+            (r#"{"rules":null}"#, None),
+            (r#"{"rules":-11}"#, None),
+            (r#"{"rules":"11"}"#, None),
+            (r#"{"claim":{"rules":11}}"#, None),
+            ("{}", None),
+            ("rules 11", None),
+        ] {
+            assert_eq!(later_rule_set(signed, 10), later, "{signed}");
+        }
+    }
+
+    /// boom commits no entry of a rule set later than its own, which would
+    /// stop its own tables.
+    #[test]
+    fn an_entry_of_a_later_rule_set_that_boom_does_not_commit() {
+        let of = |rules: u32| format!(r#"{{"rules":{rules}}}"#);
+        assert_eq!(may_commit("v1.Proposed", &of(crate::judge::RULES)), Ok(()));
+        let later = crate::judge::RULES + 1;
+        let why = may_commit("v1.Proposed", &of(later)).unwrap_err();
+        assert!(why.contains(&format!("rule set {later}")), "{why}");
     }
 
     /// boom commits each event that it reads and a host reports, and no
@@ -2961,7 +3018,7 @@ mod tests {
                 }),
                 "{name}"
             );
-            match may_commit(name) {
+            match may_commit(name, "{}") {
                 Ok(()) => assert!(!members && class_of(name) == Class::Read, "{name}"),
                 Err(why) => {
                     assert!(members || class_of(name) == Class::Stop, "{name}");

@@ -128,10 +128,34 @@ pub fn materialize(event: &str, db: &dyn Db) -> Result<String, Failure> {
     Ok(statements(&ledger::materialize(&event, db)?))
 }
 
-/// What the judge does with an event `name`: `read`, `skip` or `stop`.
-/// [`materialize`] gives no statement from the event that stops the tables
-/// on, as it does for no other event, so a host that meets `stop` marks its
-/// tables stale, and names the event in each act that it asks for ([`act`]).
+/// The stop that the event that `event` gives makes, where the tables hold
+/// each event before it, as a JSON object of its `number`, its `event`,
+/// its name, its `rules`, the entry's rule set where that is what the
+/// judge does not know, else null, and `words`, what a reader says of the
+/// tables; none where the judge reads or skips the event. Refused where
+/// the text is no event. A host asks it of the event after the last that
+/// `tree` holds, and marks its tables stale where it gives one
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn stopped(event: &str) -> Result<Option<String>, Failure> {
+    let event = self::event(event).map_err(Failure::Refused)?;
+    Ok(
+        ledger::stop_at(event.number, &event.name, &event.args).map(|stop| {
+            json!({
+                "number": stop.number,
+                "event": stop.event,
+                "rules": stop.rules,
+                "words": stop.words(),
+            })
+            .to_string()
+        }),
+    )
+}
+
+/// What the judge does with an event `name`: `read`, `skip` or `stop`, by
+/// its name alone. An event that it reads stops the tables too where its
+/// entry is of a rule set later than the judge's, which [`stopped`] tells
+/// from the whole event. A host names the stop in each act that it asks for
+/// ([`act`]).
 pub fn reading(name: &str) -> &'static str {
     crate::entry::class_of(name).word()
 }
@@ -392,10 +416,11 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `version`, the version that waits for an answer and the intent's words
 /// for the other three, and, for a split, `into`, the two intents that it
 /// makes, each its `name` and its `subject`. Either may give `stopped`, the
-/// event that stopped the host's tables, its `number` and its `event`, or
-/// null: the judge reads the tables and no log, so only the host knows it
-/// ([`reading`]), and it gives no bytes to sign where one is named.
-/// Refused, saying why, where the text is not JSON, is not an object, lacks a field, names another act,
+/// event that stopped the host's tables as [`stopped`] gives it, its
+/// `number`, its `event` and its `rules`, or null: the judge reads the
+/// tables and no log, so only the host knows it, and it gives no bytes to
+/// sign where one is named. Refused, saying why, where the text is not
+/// JSON, is not an object, lacks a field, names another act,
 /// gives a time or an entry that is not a whole number from 0 to
 /// 2^53 - 1, holds a field of another form or one that it does not read,
 /// gives a reason with an accept or `into` with an act that is no split,

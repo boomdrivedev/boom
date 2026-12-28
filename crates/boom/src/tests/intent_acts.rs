@@ -574,6 +574,7 @@ fn stopping() -> Stopped {
     Stopped {
         number: 16,
         event: "v7.RepositorySet".to_owned(),
+        rules: None,
     }
 }
 
@@ -601,6 +602,13 @@ fn no_bytes_to_sign_from_stopped_tables() {
         asked["stopped"] = json!({"number": 16, "event": "v7.RepositorySet"});
         match judged(&place, &asked) {
             Err(Failure::NotRun(why)) => assert_eq!(why, words, "{asked}"),
+            other => panic!("the judge gives no act from stopped tables: {other:?}"),
+        }
+        asked["stopped"] = json!({
+            "number": 16, "event": "v1.Proposed", "rules": 99, "words": "as the judge gives them"
+        });
+        match judged(&place, &asked) {
+            Err(Failure::NotRun(why)) => assert!(why.contains("of rule set 99"), "{why}"),
             other => panic!("the judge gives no act from stopped tables: {other:?}"),
         }
         asked["stopped"] = json!(true);
