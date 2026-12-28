@@ -826,7 +826,7 @@ describe("the WebAssembly judge", () => {
     const after = loaded(events.slice(0, at + 1));
     const notes = JSON.parse(judge.rows("notes", reader(after)));
     after.close();
-    expect(notes.map((note) => note.note)).toEqual([given.note]);
+    expect(notes.map((note) => note.name)).toEqual([given.note]);
   });
 
   test("refuses a note that it does not read, or that the judge refuses, saying why", () => {
