@@ -106,6 +106,35 @@ Except a withdrawal, a send, and a note of rule set 0 or 1, an entry whose actor
 - **WHEN** chuck, registered, sends a note with `boom send`, and Boom's settings name no key
 - **THEN** the `sent` entry names chuck and carries no signature, and it counts
 
+### Requirement: An act that cannot be written asks for no touch
+
+Before a person's key signs an act, on the command line or on the page, boom SHALL look whether the rules allow its entry as the store stands, and whether the store, as the cloud speaks it, takes its event. Where either does not, boom SHALL refuse at once with the words of the commit's refusal, ask no key and append nothing. For an event, it SHALL also say what to do. What changes after the look SHALL be judged at the commit.
+
+#### Scenario: An event that the store does not take
+
+- **WHEN** the store does not offer the events of a key's add, a key's removal, a registration, an accept, a reject, a note or an intent's accept, and ada runs that act with ada's key
+- **THEN** boom exits 2, names the event and says what to do, ada's key is asked for no touch, and nothing is appended
+
+#### Scenario: An event that the store takes
+
+- **WHEN** the store offers the event of the act, and ada runs it with ada's key
+- **THEN** ada's key is asked for one touch, and the act's entry counts
+
+#### Scenario: An act that the rules refuse
+
+- **WHEN** bo, who is no owner, adds a key to bo with bo's key
+- **THEN** boom exits 2, bo's key is asked for no touch, and nothing is appended
+
+#### Scenario: An act of the page
+
+- **WHEN** the store does not offer `v1.Accepted`, and chuck accepts a batch on `boom page`
+- **THEN** the page answers 400, naming the event and what to do, chuck's key is asked for no touch, and nothing is appended
+
+#### Scenario: The first owner of a store
+
+- **WHEN** the store would not take `v1.Registered`, and ada runs `boom init --person ada --key <ada's key>`
+- **THEN** boom exits 2, ada's key is asked for no touch, and no store is made
+
 ### Requirement: A signature covers the act, not its place in the log
 
 An entry's signed part SHALL be the entry without its number, its leaf and its signature, so the signature holds wherever the entry is ordered. `boom log --json` SHALL give each signed entry's signed part and signature, so a reader can verify it with `ssh-keygen -Y verify` and no boom.
@@ -603,7 +632,7 @@ A person SHALL hold the key that registered them and each key that an owner adde
 #### Scenario: A key added to a store that speaks version 1 alone
 
 - **WHEN** the store offers the events of version 1 alone, and ada runs `boom key add bo <bo's passkey's public key> --key <ada's key>`
-- **THEN** boom refuses, naming `v2.KeyAdded`, and nothing is appended
+- **THEN** boom refuses, naming `v2.KeyAdded`, asks ada's key for no touch, and nothing is appended
 
 ### Requirement: An owner removes a person's key
 
@@ -642,7 +671,7 @@ A person SHALL hold the key that registered them and each key that an owner adde
 #### Scenario: A key removed from a store that speaks version 1 alone
 
 - **WHEN** the store offers the events of version 1 alone, bo holds two keys, and ada runs `boom key remove bo <bo's security key> --key <ada's key>`
-- **THEN** boom refuses, naming `v2.KeyRemoved`, and nothing is appended
+- **THEN** boom refuses, naming `v2.KeyRemoved`, asks ada's key for no touch, and nothing is appended
 
 ### Requirement: A person's act counts by a key held at its place
 

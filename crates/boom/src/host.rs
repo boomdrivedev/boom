@@ -21,6 +21,8 @@
 //! reads the tables of a drive's store, which it refuses where a
 //! statement writes; `commit`, events at the base the command read,
 //! which it commits only where the store's last event is still that base;
+//! `look`, whether the store takes events at a commit, which a command
+//! asks before a person's key signs, and which commits nothing;
 //! and `end`, an ask to end or, with `take_over`, to take over. One
 //! `boom host` runs for each folder: it holds `host.lock` while it runs.
 //! It ends once no ask has come for ten minutes and none of its stores
@@ -392,6 +394,18 @@ pub enum Committed {
     Moved(u64),
 }
 
+/// What `boom host` said of a look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Looked {
+    /// The store takes the events.
+    Takes,
+    /// The `boom host` is of a boom before the look, and answers none.
+    Unasked,
+}
+
+/// How a `boom host` starts its refusal of an ask that it does not know.
+const ANSWERS: &str = "boom host answers hello, read,";
+
 /// boom's stores that `boom host` leads, by drive, and the sends and the
 /// fetches of each drive whose store syncs with the cloud.
 pub struct Host {
@@ -405,6 +419,7 @@ pub struct Host {
     say: Say,
     heard: Heard,
     identity: Identity,
+    speaks: crate::store::Speaks,
 }
 
 impl Host {
@@ -427,7 +442,14 @@ impl Host {
             say: crate::host_log::nowhere(),
             heard: Heard::default(),
             identity: Identity::own(),
+            speaks: crate::store::Speaks::default(),
         }
+    }
+
+    /// Opens each store offering the events of `speaks`, in place of each
+    /// event of the pinned set: the seam where a test's cloud speaks fewer.
+    pub fn set_speaks(&mut self, speaks: crate::store::Speaks) {
+        self.speaks = speaks;
     }
 
     /// Answers each `hello` as `identity`, in place of this process's
@@ -483,7 +505,7 @@ impl Host {
     /// names the drive, and none for a drive that no account holds.
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
-            let mut opening = crate::store::opening(&self.folder, drive, crate::ledger::SPOKEN);
+            let mut opening = crate::store::opening(&self.folder, drive, self.speaks.0);
             let attached = self
                 .accounts
                 .as_ref()
@@ -630,6 +652,16 @@ impl Host {
         Ok(Committed::Committed(
             crate::store::head_entry(&crate::db::Sqlite(db.state_conn()))?.0,
         ))
+    }
+
+    /// Whether `drive`'s store takes `events` at a commit, as the cloud
+    /// speaks the store: refused, with the commit's words and what to do,
+    /// where it does not. It commits and sends nothing, and holds the
+    /// events to no base, since the store may move while a person's key
+    /// signs.
+    pub async fn look(&mut self, drive: &str, events: &[(String, Value)]) -> Result<(), Failure> {
+        let speaks = self.speaks;
+        crate::store::takes(self.store(drive).await?, &speaks.0, events)
     }
 
     /// Starts a send of the files of the events that wait to push, for
@@ -1446,6 +1478,24 @@ fn end(run: &Run, ask: &Value, hello: Option<&str>, pid: u32) -> (Value, Option<
     }
 }
 
+/// The events that the ask `ask` gives, each its name and its arguments.
+fn events_of(ask: &Value) -> Vec<(String, Value)> {
+    ask["events"]
+        .as_array()
+        .map(|events| {
+            events
+                .iter()
+                .map(|event| {
+                    (
+                        event["name"].as_str().unwrap_or_default().to_owned(),
+                        event["args"].clone(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The answer to the ask `ask` that is not `end`.
 async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
     let identity = host.lock().await.identity.clone();
@@ -1462,30 +1512,21 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
     match ask["ask"].as_str() {
         Some("commit") => {
             let base = ask["base"].as_u64().unwrap_or(0);
-            let events: Vec<(String, Value)> = ask["events"]
-                .as_array()
-                .map(|events| {
-                    events
-                        .iter()
-                        .map(|event| {
-                            (
-                                event["name"].as_str().unwrap_or_default().to_owned(),
-                                event["args"].clone(),
-                            )
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let committed = host.lock().await.commit(&drive, base, events).await;
+            let committed = host.lock().await.commit(&drive, base, events_of(ask)).await;
             match committed {
                 Ok(Committed::Committed(last)) => json!({"answer": "committed", "last": last}),
                 Ok(Committed::Moved(last)) => json!({"answer": "moved", "last": last}),
                 Err(failure) => failed(failure),
             }
         }
-        _ => failed(Failure::refused(
-            "boom host answers hello, read, commit and end",
-        )),
+        Some("look") => {
+            let looked = host.lock().await.look(&drive, &events_of(ask)).await;
+            match looked {
+                Ok(()) => json!({"answer": "takes"}),
+                Err(failure) => failed(failure),
+            }
+        }
+        _ => failed(Failure::refused(format!("{ANSWERS} look, commit and end"))),
     }
 }
 
@@ -1793,6 +1834,25 @@ impl Client {
         }
     }
 
+    /// Asks `boom host` whether `drive`'s store takes `events`, each its
+    /// name and its arguments, at a commit: refused, with its words, where
+    /// it does not.
+    pub fn look(&mut self, drive: &str, events: &[(String, Value)]) -> Result<Looked, Failure> {
+        let events: Vec<Value> = events
+            .iter()
+            .map(|(name, args)| json!({"name": name, "args": args}))
+            .collect();
+        match self.ask(&json!({"ask": "look", "drive": drive, "events": events})) {
+            Ok(answer) if answer["answer"] == "takes" => Ok(Looked::Takes),
+            Ok(answer) => Err(Failure::not_run(format!(
+                "{} gave no answer to a look: {answer}",
+                self.answerer
+            ))),
+            Err(Failure::Refused(why)) if why.starts_with(ANSWERS) => Ok(Looked::Unasked),
+            Err(failure) => Err(failure),
+        }
+    }
+
     /// Asks `boom host` of the folder `folder` to end, as a command of
     /// `identity`, and returns once it has let its socket go. Refused,
     /// with its words, where `boom host` refuses the ask: it runs on
@@ -1919,6 +1979,11 @@ impl Hosted {
             .borrow_mut()
             .read(&self.drive, "SELECT 1", &[])?
             .fixed)
+    }
+
+    /// Whether the store takes `events` at a commit ([`Client::look`]).
+    pub fn look(&self, events: &[(String, Value)]) -> Result<Looked, Failure> {
+        self.client.borrow_mut().look(&self.drive, events)
     }
 
     /// Commits `events` at `base`.

@@ -276,7 +276,7 @@ pub fn write_note(
     }
     let (_, entry) = crate::cli::read_by_its_person(store, &scope, state, entry)?;
     let signed = entry.signed_part();
-    let signature = store.sign(signer, signed.as_bytes())?;
+    let signature = store.sign(signer, "", &signed, &[])?;
     let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
         entry: appended.seq(),
