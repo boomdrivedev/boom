@@ -1526,8 +1526,9 @@ fn an_accept_lets_go_of_the_store_that_it_holds_alone_while_the_key_signs() {
     assert_eq!(place.status("money-has-currency", &version), "accepted");
 }
 
-/// Each other act that a person's key signs commits where boom host ends
-/// while the key signs: a reject, and a note.
+/// A reject reads through boom host, which ends while the person's key
+/// signs, and a note runs meanwhile, from another thread as from another
+/// process, with no key asked. Each commits, and counts.
 #[test]
 fn a_reject_and_a_note_commit_where_boom_host_ends_while_the_key_signs() {
     let place = Place::new();
@@ -1537,23 +1538,32 @@ fn a_reject_and_a_note_commit_where_boom_host_ends_while_the_key_signs() {
     let _serving = Serving::of(&place.store, None);
     signed_while_boom_host_ends(
         &place,
-        &[
-            "note",
-            &target,
-            "--paragraph",
-            "0",
-            "Name the currency's code.",
-            "--key",
-            &ada,
-        ],
-        &|| ended_by_a_newer_version(&place.store),
-        "noted",
-    );
-    let _serving = Serving::of(&place.store, None);
-    signed_while_boom_host_ends(
-        &place,
         &["reject", &target, "--reason", "Not yet.", "--key", &ada],
-        &|| ended_by_a_newer_version(&place.store),
+        &|| {
+            let signatures = place.keys.signatures();
+            let noted = std::thread::scope(|scope| {
+                scope
+                    .spawn(|| {
+                        place.run(&[
+                            "note",
+                            &target,
+                            "--paragraph",
+                            "0",
+                            "Name the currency's code.",
+                        ])
+                    })
+                    .join()
+                    .unwrap()
+            });
+            assert_eq!(noted.code, 0, "{noted:?}");
+            assert_eq!(place.keys.signatures(), signatures, "the note asked a key");
+            ended_by_a_newer_version(&place.store);
+        },
         "rejected",
     );
+    let log = place.log();
+    let noted = &log[log.len() - 2];
+    assert_eq!(noted["act"], "noted", "{noted}");
+    assert_eq!(noted["signature"], serde_json::Value::Null, "{noted}");
+    assert_eq!(noted["counted"], true, "{noted}");
 }

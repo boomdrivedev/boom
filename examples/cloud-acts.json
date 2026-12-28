@@ -806,8 +806,8 @@
         "fixed": 11,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"72c217694bd69f11a8f378c4c37497995dee95066b9f53ce1273828002155d67\"},\"signers_last_act\":\"2e152538e609ffb4136f67cf0d853af9c035a6db267adb7b1d1eeae2ed03de0f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAV1-noTpvRMSOXZ_JPBP5ozZAs2BGMzW_QyB5TBoFwslfnStHrF9V0116Cm4ps5RsDB067eFAMDPVV7yg29SVs",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"72c217694bd69f11a8f378c4c37497995dee95066b9f53ce1273828002155d67\"},\"signers_last_act\":\"2e152538e609ffb4136f67cf0d853af9c035a6db267adb7b1d1eeae2ed03de0f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBhV0d5my_59vSa0X3CBR3_5U18A1n-FkiprjTq0tdLnMjvUKay-t4wgiOVwPUhaTC8LDixfLvh2KyZmTct4ppj",
       "authors": {
         "person": "ada",
         "versions": [
@@ -832,8 +832,8 @@
         "fixed": 11,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"72c217694bd69f11a8f378c4c37497995dee95066b9f53ce1273828002155d67\"},\"signers_last_act\":\"2e152538e609ffb4136f67cf0d853af9c035a6db267adb7b1d1eeae2ed03de0f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDyuKf3ukkw-jc9r51AYwXESw9iiOf_bUofHJrPrAJd_0IkzIofrLJB1neTELlwbyUhka90PZvpxn-jUU2aQ78D",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":11,\"head\":\"72c217694bd69f11a8f378c4c37497995dee95066b9f53ce1273828002155d67\"},\"signers_last_act\":\"2e152538e609ffb4136f67cf0d853af9c035a6db267adb7b1d1eeae2ed03de0f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECmIPaUxWtqYxW7SZvtAxsUsQYb3S-RCQTz7KVveYWCR8jLPA7x-FSh2ShVJP5_vfAmNbghT9vYMIjqHmaIKHRg",
       "authors": {
         "person": "ada",
         "versions": [

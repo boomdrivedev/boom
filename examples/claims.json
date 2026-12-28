@@ -1684,8 +1684,8 @@
         "fixed": 20,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAwoj1tYQq9oPsR5WFgt9i8s5nftW-RqbvbEPpYgSIRMF3K2vGi_Wc0f60XLbFl3HleeKNmWlmnAO43G6zzNcTn",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBaHhrblVyi_MPfuE52S44PeV6ItAJyYiGLYs_4ZCXWl_ad-iKADjuEFLrs2SUVK6nSORUxctGiHFx2z2_dgmWM",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1712,8 +1712,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDXbGPCABSEGJjb4_AzcTlM6BpeZXJEpFugS4l1cpU8x_5l_TOptWwKJhUw1FNfBRxMW7efEpxtJfwhQEd2Ep6l",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED66zxod3rNKekZOoXJDxXXP7G4DEmbcHxoXZ9LThavovXZZ16xzcF0NdzWet94Ee8JoA1FkymQ_tm4kIfI8oee",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1740,8 +1740,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEASABQdudJDP5sCt6uOgMK-2Mos5T9VXqLoKDHzIMIDDSxo0gDxjSqmdi35T4XWMXF2_a1It97aKIPejFUz4c1Z",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"name\":\"amounts-fit-in-128-bits\",\"version\":\"520fbe65609d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDQFJUT3ukRZicio9Zp0jq1JB6ZsZw0XUvvFuCAUiOsFNh9dIs8fp8dc63nTX2OULFNV0N5k1s3vSwgp52wiW6n",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1768,8 +1768,8 @@
         "fixed": 20,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}]}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB4b7mE7CtoPYQm6kGfBQbPfeiRzYvOcBHdzETyTmwPXsQcqfMx-p3iiqIWbRhnQg50rEzMvIU2Sx_H3CqcUGHk",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECLIXfFuv9Z7b2D4jqdXUxNGVXoeEeCV5n4mixwu1_YXYIaLkh60z9tU5gLTt1HtZjX20xBmO5Fzts2inJF2PG3",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1805,8 +1805,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDaJbpEhlnuHi-G9G3Ut3IRnjwPGGjZjGctW8MuAxXODQ-aeYxydw0lbe0BIirCcABxxTCimfHUMKXrJoPbQMJC",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB9jzAgb40u29L5RwdgS10tvarHrCwgEFc48D8GdDoyyYSkcxtYXDQvfaakTTTnQd_raA7sIPFBYQevVfvjeA6H",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1842,8 +1842,8 @@
         "fixed": 20,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":10,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAeV-M05ARvnKBzBELt7y9YAQ1u6gaYL0PnyaPzUioYw1QoxEPVrUxtqod7D6Nl9sCaPy8WSgl__3FtSvbMTHfT",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"80d70608c6da7fab8a8af11fc78a49c206d6030ab565b982b21a40a3b1f900fe\"},\"signers_last_act\":\"72da25580b4d0829781f32d8dfcbe84cc6de13157e376cc478f803b376298897\",\"versions\":[{\"name\":\"money-names-its-currency\",\"version\":\"c4cb30711f3d\"},{\"name\":\"amounts-in-cents\",\"version\":\"f91765e721d9\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB4J4xJ3a37Mllu-fNdT9irk0EQ0VRw1m_uC-er2rNMTsj9uV4veDOtY-PMtLmsQsG7WwZsyhtPapmORIZtyUie",
       "authors": {
         "person": "ada",
         "versions": [

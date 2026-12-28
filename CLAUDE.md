@@ -121,7 +121,10 @@ tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
 it. It writes the signed part of a person's accept, reject, split, mark
 done, reopen or cancel of an intent the same way, and `boom intent`
-writes its acts through it. It gives the authors of a person's accept or reject: the person,
+writes its acts through it. It prepares a person's note, its signed part
+and its name, with no bytes to sign, and `boom note` and `boom page`
+append what it prepares, with no signature. It gives the authors of a
+person's accept or reject: the person,
 each version that it names with the actor of the entry that proposed
 it, and `by_author`, whether the person proposed one, so the cloud's
 typed method refuses an act by the version's author with no copy of the
@@ -131,7 +134,8 @@ source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, the closed batches, the notes not
 yet sent, the sends, the page of a claim's version, the design book,
 the levels, as `levels`, the signed part of a person's act with the bytes that its signature
-signs beside them and, as `authors`, the authors of a person's act, as
+signs beside them, as `authors`, the authors of a person's act and, as
+`note`, the signed part of a person's note, as
 JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
@@ -202,8 +206,9 @@ Before that, `Store::sign` looks whether the rules allow the act as the
 store stands and whether the store, as the cloud speaks it, takes its
 event, which it asks `boom host` with `look`. Where either does not, boom
 refuses the act and asks for no touch.
-`boom page` signs each act on a thread of its own, and the form's answer
-waits for it while the page answers on and reloads nothing: the place
+`boom page` signs each accept, send back and drop on a thread of its
+own, and the form's answer
+waits for it while the page answers on and reloads nothing: the batch
 of the act says "Touch your security key" and names the key by its kind
 and fingerprint, and after 120 seconds the page lets the signature go,
 ends the `boom sign` process group that signs, `ssh-keygen` with it,
@@ -211,7 +216,10 @@ writes no act and gives the form again with its words
 (`the-page-asks-for-the-touch-where-the-act-was-made`,
 `the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes`,
 `no-page-loses-what-a-person-has-typed`,
-`an-act-a-page-lets-go-leaves-nothing-running`). A note form has one
+`an-act-a-page-lets-go-leaves-nothing-running`). The page writes a note
+while it answers the form and asks for no key, also while the key of an
+act waits, and where a note is not written it gives the form again with
+its words. A note form has one
 box, and a note from the page is on its whole paragraph: the page
 selects no words
 (`a-note-on-the-page-is-on-a-whole-paragraph`).
@@ -408,8 +416,12 @@ A person's note is on one paragraph of a version of any claim: its
 statement, paragraph 0, or a paragraph of its body, as `boom show
 <name>@<version> --paragraphs` numbers them
 (`a-note-is-on-a-paragraph-of-any-claims-version`). `boom note` writes
-it: an act of the person's, signed by their key, `--key` or the key of
-Boom's settings, as the page signs it with the key of Boom's settings.
+it: an entry with the person's name and no key, `--person` or the one
+person registered. From rule set 11 a signed note counts for nothing;
+rule sets 2 to 10 hold a note to its person's signature. A note on the
+page is of the holder of the key of Boom's settings, else of the one
+person registered, and a page that knows neither gives no note form
+(`a-note-takes-no-touch-and-the-end-of-a-round-takes-one`).
 `boom note --selected "<words>"` keeps the words of the paragraph that
 the note is about, with a few words before and after them, and boom
 refuses words that the paragraph does not hold one time. A note stays
@@ -450,7 +462,10 @@ a send back that names a note, and a drop, need no `--reason`. Rule set
 4 lets a reject say `send_back` or `drop`. `boom page` gives Accept,
 Send back and Drop under each batch of "Waiting on you", and on the page
 of a proposed narrative that heads one, signed with the key of Boom's
-settings, or the command of each where the settings name no key.
+settings, or the command of each where the settings name no key. Each
+batch's form gives each note that its send back names, and a send back
+that would name a note that the form did not give asks for no key,
+writes nothing and gives the form again with the notes as they stand.
 A person sends every note not yet sent on versions that no round waits
 on in one act, with Send in the bar of `boom page`, which counts those
 notes, or with `boom send`: an entry with the person's name and no key,

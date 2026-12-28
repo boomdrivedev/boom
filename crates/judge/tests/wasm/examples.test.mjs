@@ -12,15 +12,16 @@
 // example's acts, with the authors of its signed part, compared with the
 // example's rows, the intents' among them, its `waiting`, its `closed`,
 // its `pages`, its `unsent`, its `sends`, its `book`, its `levels` and its
-// `acts`, and the module's authors of a person's act held to the judge's
-// words
+// `acts`, and the module's authors of a person's act and its signed part of
+// a person's note held to the judge's words
 // (booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
 // booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;
 // booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch;
 // booms-judge-crate-gives-each-level-with-the-claims-that-bind-it;
-// booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
+// booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
+// a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
 // boom's own test holds the machine's build to the same rows, batches,
 // pages, notes, sends, book, levels and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
@@ -290,7 +291,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors, an event's reading and the stop that an event makes", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors, a person's note, an event's reading and the stop that an event makes", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -314,6 +315,7 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.levels).toBe("function");
     expect(typeof judge.act).toBe("function");
     expect(typeof judge.authors).toBe("function");
+    expect(typeof judge.note).toBe("function");
     expect(typeof judge.reading).toBe("function");
     expect(typeof judge.stopped).toBe("function");
   });
@@ -792,6 +794,107 @@ describe("the WebAssembly judge", () => {
       stopped.words,
     );
     db.close();
+  });
+
+  // The first note of the example `sends`, its place in the events, its
+  // signed part, and the note as a host asks for it.
+  const firstNote = () => {
+    const { events } = examples.find((one) => one.name === "sends");
+    const at = events.findIndex((event) => event.name === "v1.Noted");
+    const { signature, signed } = events[at].args;
+    const entry = JSON.parse(signed);
+    const asked = {
+      claim: entry.name,
+      version: entry.version,
+      paragraph: entry.paragraph,
+      words: entry.words,
+      selected: entry.selected?.words,
+      person: entry.actor.person,
+      at: entry.at,
+    };
+    return { events, at, signature, signed, asked };
+  };
+
+  test("prepares a person's note: its name and its signed part, with no bytes to sign", () => {
+    const { events, at, signature, signed, asked } = firstNote();
+    expect(signature).toBeNull();
+    const before = loaded(events.slice(0, at));
+    const given = JSON.parse(judge.note(JSON.stringify(asked), reader(before)));
+    before.close();
+    expect(Object.keys(given).sort()).toEqual(["note", "signed"]);
+    expect(given.signed).toBe(signed);
+    const after = loaded(events.slice(0, at + 1));
+    const notes = JSON.parse(judge.rows("notes", reader(after)));
+    after.close();
+    expect(notes.map((note) => note.name)).toEqual([given.note]);
+  });
+
+  test("refuses a note that it does not read, or that the judge refuses, saying why", () => {
+    const { events, asked } = firstNote();
+    const without = (field) => {
+      const { [field]: _, ...rest } = asked;
+      return JSON.stringify(rest);
+    };
+    const changed = (fields) => JSON.stringify({ ...asked, ...fields });
+    const cases = {
+      "not JSON": "a note",
+      "not an object": "[]",
+      "no claim": without("claim"),
+      "no version": without("version"),
+      "no paragraph": without("paragraph"),
+      "no words": without("words"),
+      "no person": without("person"),
+      "no at": without("at"),
+      "a field of another form": changed({ claim: 3 }),
+      "a field that it does not read": changed({ key: "chuck" }),
+      "a paragraph that is not a whole number": changed({ paragraph: -1 }),
+      "a time that is not a whole number": changed({ at: 1.5 }),
+      "an unregistered person": changed({ person: "zed" }),
+      "a claim that the store does not hold": changed({ claim: "no-such-claim" }),
+      "a version that the store does not hold": changed({ version: "000000000000" }),
+      "a paragraph that the version does not have": changed({ paragraph: 9 }),
+      "words that are only spaces": changed({ words: "   " }),
+      "a note that the log holds": changed({}),
+      "tables that an event stopped": changed({
+        stopped: { number: 16, event: "v7.RepositorySet" },
+      }),
+    };
+    const db = loaded(events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, text]) => {
+        try {
+          judge.note(text, reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    const { "tables that an event stopped": stopped, ...refusals } = answers;
+    expect(stopped).toContain("the tables are stale: they stop before entry 16, v7.RepositorySet");
+    expect(refusals).toMatchInlineSnapshot(`
+      {
+        "a claim that the store does not hold": "Error: the store holds no version no-such-claim@febbd1c3e80e: no claim has the name no-such-claim",
+        "a field of another form": "Error: the note is not as boom reads it: invalid type: integer \`3\`, expected a string",
+        "a field that it does not read": "Error: the note is not as boom reads it: unknown field \`key\`, expected one of \`claim\`, \`version\`, \`paragraph\`, \`words\`, \`person\`, \`at\`, \`selected\`",
+        "a note that the log holds": "Error: the note repeats entry 6, and adds nothing",
+        "a paragraph that is not a whole number": "Error: paragraph is the number of a paragraph, a whole number of 0 or more: -1 is not",
+        "a paragraph that the version does not have": "Error: status-read-from-events@febbd1c3e80e has its statement, paragraph 0, alone: it has no paragraph 9",
+        "a time that is not a whole number": "Error: at is a time in seconds, a whole number of 0 or more: 1.5 is not",
+        "a version that the store does not hold": "Error: the store holds no version status-read-from-events@000000000000: the claim status-read-from-events has no version 000000000000",
+        "an unregistered person": "Error: no person zed is registered",
+        "no at": "Error: the note has no at",
+        "no claim": "Error: the note has no claim",
+        "no paragraph": "Error: the note has no paragraph",
+        "no person": "Error: the note has no person",
+        "no version": "Error: the note has no version",
+        "no words": "Error: the note has no words",
+        "not JSON": "Error: the note is not JSON: expected value at line 1 column 1",
+        "not an object": "Error: the note is not a JSON object: []",
+        "words that are only spaces": "Error: a note holds words: this one is empty",
+      }
+    `);
   });
 
   test("gives the authors of an act: its person, each version with its author, and whether the person proposed one", () => {

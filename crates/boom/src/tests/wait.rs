@@ -381,8 +381,6 @@ fn a_send_back_of_an_invariant_with_a_note_on_selected_words() {
         "--selected",
         "status",
         "Which status?",
-        "--key",
-        &chuck,
     ])["note"]
         .clone();
     place.json(&["reject", &target, "--send-back", "--key", &chuck]);

@@ -286,9 +286,9 @@ pub enum Act {
         /// Why.
         reason: String,
     },
-    /// A person's note on one paragraph of a version of a claim, signed
-    /// by the person's key from rule set 2: of a narrative's body before
-    /// rule set 5, and from it of any claim, its statement as paragraph 0,
+    /// A person's note on one paragraph of a version of a claim, with the
+    /// person's name and no signature, and signed by their key in rule sets
+    /// 2 to 10: of a narrative's body before rule set 5, and from it of any claim, its statement as paragraph 0,
     /// with the words selected in it where the person selected some
     /// (a-note-is-on-a-paragraph-of-any-claims-version).
     Noted {
@@ -3045,22 +3045,22 @@ mod tests {
     #[test]
     fn a_later_rule_set() {
         for (signed, later) in [
-            (r#"{"rules":11}"#, Some(11)),
+            (r#"{"rules":12}"#, Some(12)),
             (r#"{"rules":5000000000}"#, Some(5_000_000_000)),
             (
-                r#"{"format":"boom-entry/1","act":"unheard_of","rules":11,"more":{}}"#,
-                Some(11),
+                r#"{"format":"boom-entry/1","act":"unheard_of","rules":12,"more":{}}"#,
+                Some(12),
             ),
             (r#"{"rules":10}"#, None),
             (r#"{"rules":0}"#, None),
             (r#"{"rules":null}"#, None),
-            (r#"{"rules":-11}"#, None),
-            (r#"{"rules":"11"}"#, None),
-            (r#"{"claim":{"rules":11}}"#, None),
+            (r#"{"rules":-12}"#, None),
+            (r#"{"rules":"12"}"#, None),
+            (r#"{"claim":{"rules":12}}"#, None),
             ("{}", None),
-            ("rules 11", None),
+            ("rules 12", None),
         ] {
-            assert_eq!(later_rule_set(signed, 10), later, "{signed}");
+            assert_eq!(later_rule_set(signed, 11), later, "{signed}");
         }
     }
 

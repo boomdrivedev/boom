@@ -167,14 +167,13 @@ fn playwright(place: &Place, spec: &str, vars: &[(&str, String)]) {
 
 /// The stand-in of the person's `ssh-keygen` with a security key, which
 /// `boom page` finds first on its `PATH`. As `ssh-sk-helper` does, it
-/// holds the key while it runs: a second one while it runs, or one while
-/// the file `unplugged` is there, ends with "Couldn't sign message: device
-/// not found". It writes the act to `<pid>.act` and waits until the test
+/// holds the key while it runs: a second one while it runs ends with
+/// "Couldn't sign message: device not found". It writes the act to `<pid>.act` and waits until the test
 /// has written its signature to `<pid>.sig` and the person has touched
 /// the key, the file `touched`, which it takes.
 const STAND_IN: &str = r#"#!/bin/sh
 dir="$BOOM_TEST_KEY"
-if [ -e "$dir/unplugged" ] || { [ -e "$dir/held" ] && kill -0 "$(cat "$dir/held")" 2>/dev/null; }; then
+if [ -e "$dir/held" ] && kill -0 "$(cat "$dir/held")" 2>/dev/null; then
   cat > /dev/null
   echo "Couldn't sign message: device not found" >&2
   exit 255
@@ -192,14 +191,16 @@ rm -f "$dir/held"
 /// The body of the narrative of the browser test of the note form.
 const NOTED: &str = "Paragraph one says what a drive is.\n\nParagraph two says who keeps the log of a drive.\n\nParagraph three says that a record never holds its status.\n\nParagraph four says what an agent proposes.\n\nParagraph five says what a person accepts.\n";
 
-/// What a person does with the note form in a browser, and what the
-/// page does while their key waits for a touch: `boom page --touch-for 6`
+/// What a person does with the note form in a browser, which asks for no
+/// key, and what the page does while the key of a drop waits for a touch:
+/// `boom page --touch-for 6`
 /// through the binary, whose key's program is [`STAND_IN`], and
 /// `crates/boom/tests/browser/notes.spec.cjs`, each case a test of its
 /// own, run by the Playwright of devenv.nix in its Chromium. The test
 /// signs each act that the stand-in writes with chuck's key, and the
 /// spec touches the key
-/// (what-a-person-does-on-a-page-is-proved-in-a-browser,
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one,
+/// what-a-person-does-on-a-page-is-proved-in-a-browser,
 /// an-act-a-page-lets-go-leaves-nothing-running).
 #[test]
 fn the_note_form_in_a_browser() {
@@ -316,10 +317,21 @@ fn the_forms_in_a_browser(width: &str) {
     let body = place.file("forms.md", FORMS_BODY);
     let claim = place.proposed_with_body(FORMS, "A page keeps what a person typed.", &body);
     let target = format!("{FORMS}@{}", version(&claim));
-    for ruling in ["while-the-key-waits", "after-a-timeout", "with-no-script"] {
+    for ruling in [
+        "accepts-while-the-key-waits",
+        "accepts-while-a-note-is-sent",
+        "accepts-after-a-timeout",
+        "accepts-with-no-script",
+        "holds-the-key",
+        "takes-the-free-key",
+        "times-out-before-a-note",
+        "accepts-after-a-note",
+        "leaves-nothing-running",
+        "drops-with-no-key",
+    ] {
         place.proposed(
-            &format!("the-{width}-accepts-{ruling}"),
-            "A person accepts it on the page.",
+            &format!("the-{width}-{ruling}"),
+            "A person ends its round on the page.",
         );
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
