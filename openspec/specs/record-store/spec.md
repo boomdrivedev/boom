@@ -258,7 +258,7 @@ From an event whose reading is skip, boom SHALL write its leaf in the tree and n
 
 ### Requirement: A read of a stopped store says that its tables are stale
 
-A command that reads a store whose tables stopped SHALL answer from them as they stand, with its usual exit code, and SHALL say on its standard error that they are stale, naming the number and the name of the event that stopped them and that a newer boom reads it. With `--json`, each answer that gives the log's `head`, and each of `boom show`, `boom rules`, `boom intents`, `boom intent show` and `boom lineage`, SHALL give `stopped`, `null` or that event's `number` and `event`, with `rules` where its rule set stopped them.
+A command that reads a store whose tables stopped SHALL answer from them with its usual exit code, and SHALL say on its standard error that they are stale, the number and name of the event that stopped them, and that a newer boom reads it. With `--json`, each answer that gives the log's `head`, and each of `boom show`, `boom rules`, `boom intents`, `boom intent show` and `boom lineage`, SHALL give `stopped`: `null`, or that event's `number`, `event` and, where its rule set stopped them, `rules`.
 
 #### Scenario: A query of a stopped store
 
