@@ -338,6 +338,42 @@ The line of the repository SHALL give the number of the repository's rules, of t
 - **WHEN** the tables of the drive's store are not a database, and `boom rules` runs
 - **THEN** it exits 3, standard output is empty, and standard error names the store
 
+### Requirement: An entry on standard input says which rules boom rules gives
+
+Where its standard input holds text, `boom rules` SHALL read it as one JSON object, `{"entry": {"from", "of", "kinds"}, "rules"}`. Where standard input is empty or a terminal, it SHALL answer with the whole text of the repository. `of` SHALL be `repository` or `work`. `kinds` SHALL hold one or more of `invariant`, `term`, `decision` and `assumption`. It SHALL read nothing of `from`, nor of a word beside `entry` and `rules`.
+
+#### Scenario: No standard input
+
+- **WHEN** `boom rules` runs with an empty standard input
+- **THEN** it prints the whole text of the repository
+
+### Requirement: boom rules refuses an entry that it does not know
+
+`boom rules` SHALL exit 2 on another word in the entry, and on a kind or an `of` that it does not know, naming those that it takes. It SHALL exit 2 on a claim or a version named in `rules` that the store does not hold.
+
+#### Scenario: A kind that boom does not know
+
+- **WHEN** `boom rules` reads an entry with `kinds` `["rule"]`
+- **THEN** it exits 2, standard output is empty, and standard error names `invariant`, `term`, `decision` and `assumption`
+
+### Requirement: An entry of a repository gives its kinds alone
+
+With `of` `repository`, `boom rules` SHALL give the text of the repository with the claims of the kinds asked for alone. Where a kind is left out, a line after the three fixed lines SHALL name the kinds given, and the JSON SHALL hold them as `kinds`. The contexts SHALL come only with the invariants. The entry that the text names SHALL be the newest that changed a claim that it gives.
+
+#### Scenario: Some kinds of a repository
+
+- **WHEN** `boom rules` reads an entry with `of` `repository` and `kinds` `["invariant", "decision"]`
+- **THEN** the text gives the accepted invariants, one line each, and the decisions by name, and gives no term and no assumption
+
+### Requirement: An entry of a work gives each rule that it names whole
+
+With `of` `work`, `boom rules` SHALL give each claim that `rules` names as `<name>@<version>`, of those kinds, one time, in the order named, with its statement, scenarios and body. The first line of a version that is not accepted SHALL give its status, and the accepted version where there is one. A claim of another kind SHALL come last, by name. It SHALL need no repository. With `--json`, it SHALL answer `boom-work-rules/1` with `rules`, `left_out` and `stopped`.
+
+#### Scenario: The rules of a work
+
+- **WHEN** `boom rules` reads an entry with `of` `work` and `kinds` `["invariant"]`, and `rules` names an accepted invariant with a body, a superseded version of another and a term
+- **THEN** the text gives both invariants whole, the first line of the second says that it is superseded and names the accepted version, and the term comes last by its name
+
 ### Requirement: The rules answered as JSON
 
 With `--json`, `boom rules` SHALL answer `boom-rules/1` with what the text holds: `repository`, `entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in the order of the text, and `stopped`, `null` or the `number` and `event` of the entry that stopped the tables. A rule SHALL have its `name`, its `kind` and its `statement`. A context SHALL have its `name` and its `rules`. `decisions` and `assumptions` SHALL hold names.

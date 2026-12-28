@@ -381,6 +381,20 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
 /// judged as `accepter`'s accept, a refusal of an act naming the example
 /// `name`.
 pub fn replayed(name: &str, events: &[Value], accepter: &str) -> Made {
+    read_from(events, |db| made_of(db, name, accepter))
+}
+
+/// What `read` gives of the tables of the example `name`, its events
+/// brought into a new store as [`replayed`] brings them.
+pub fn read_of<T>(name: &str, read: impl FnOnce(&dyn boom::db::Db) -> T) -> T {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(found, _)| found == name)
+        .unwrap_or_else(|| panic!("examples/ holds no {name}"));
+    read_from(example["events"].as_array().unwrap(), read)
+}
+
+fn read_from<T>(events: &[Value], read: impl FnOnce(&dyn boom::db::Db) -> T) -> T {
     let events: Vec<boom::ledger::Logged> = events
         .iter()
         .map(|event| {
@@ -392,10 +406,13 @@ pub fn replayed(name: &str, events: &[Value], accepter: &str) -> Made {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(synced(name, events, accepter.to_owned()))
+        .block_on(synced(events, read))
 }
 
-async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
+async fn synced<T>(
+    events: Vec<boom::ledger::Logged>,
+    read: impl FnOnce(&dyn boom::db::Db) -> T,
+) -> T {
     let backend = MockSyncBackend::new(MockSyncBackendOptions::default());
     let adapter = InMemoryAdapter {
         client_id: "examples-replay".to_owned(),
@@ -458,7 +475,7 @@ async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String)
     }
     let made = store
         .sqlite_db_wrapper()
-        .with_conn(|conn| made_of(&boom::db::Sqlite(conn), name, &accepter));
+        .with_conn(|conn| read(&boom::db::Sqlite(conn)));
     store.shutdown(None).await;
     made
 }

@@ -506,7 +506,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, keys, &self.env)
+        boom::cli::run_with_input(all, keys, &self.env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store, signing with the test's keys.
@@ -1223,7 +1223,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store with `cwd` its working folder.
@@ -1233,7 +1233,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` with `--json` and `cwd` its working folder, asserting

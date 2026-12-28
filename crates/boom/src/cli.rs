@@ -21,6 +21,7 @@ use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
+use crate::rules::Asked;
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
 use crate::{batch, context, repository, settings, Failure};
@@ -659,7 +660,10 @@ enum Command {
     /// with its name and what it says, for an agent to start with: the
     /// whole system's, the repository's, then those of each of its
     /// contexts, and the decisions and the assumptions by name. It cuts
-    /// nothing.
+    /// nothing. One JSON object on standard input asks for less:
+    /// `{"entry": {"of": "repository", "kinds": ["invariant"]}}` for those
+    /// kinds alone, or `{"entry": {"of": "work", "kinds": ["invariant"]},
+    /// "rules": ["<name>@<version>"]}` for each rule named, whole.
     Rules {
         /// The repository; by default the repository of the session:
         /// the one `BOOM_REPOSITORY` names, else the registered one whose
@@ -1086,11 +1090,13 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
 {
-    run_with_input(args, keys, env, &mut std::io::stdin())
+    let mut input = std::io::stdin();
+    let typed = std::io::IsTerminal::is_terminal(&input);
+    run_told(args, keys, env, &mut input, typed).0
 }
 
 /// Runs boom as [`run`] does, with `input` as its standard input, which
-/// only `boom terms check --hook` and `boom hook` read.
+/// only `boom terms check --hook`, `boom hook` and `boom rules` read.
 pub fn run_with_input<I, A>(
     args: I,
     keys: &dyn Keys,
@@ -1101,16 +1107,20 @@ where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
 {
-    run_told(args, keys, env, input).0
+    run_told(args, keys, env, input, false).0
 }
 
 /// Runs boom as [`run_with_input`] does, and gives beside its outcome the
 /// event that stopped the tables that it answered from, where one did.
+/// With `typed`, `input` is a person's terminal, which gives a command
+/// nothing until the person types: `boom rules`, which also answers with
+/// no input, does not read it.
 pub(crate) fn run_told<I, A>(
     args: I,
     keys: &dyn Keys,
     env: &Env,
     input: &mut dyn std::io::Read,
+    typed: bool,
 ) -> (Outcome, Option<Stopped>)
 where
     I: IntoIterator<Item = A>,
@@ -1119,14 +1129,20 @@ where
     // What the store says on the command's standard error, as where it
     // starts no boom host, comes before the answer's own words.
     store::saying();
-    let mut outcome = run_given(args, keys, env, input);
+    let mut outcome = run_given(args, keys, env, input, typed);
     outcome.stderr.insert_str(0, &store::said());
     (outcome, store::stale())
 }
 
 /// Runs boom as [`run_with_input`] does, with no words of the store's
 /// before its answer's.
-fn run_given<I, A>(args: I, keys: &dyn Keys, env: &Env, input: &mut dyn std::io::Read) -> Outcome
+fn run_given<I, A>(
+    args: I,
+    keys: &dyn Keys,
+    env: &Env,
+    input: &mut dyn std::io::Read,
+    typed: bool,
+) -> Outcome
 where
     I: IntoIterator<Item = A>,
     A: Into<OsString>,
@@ -1315,7 +1331,14 @@ where
             env,
         );
     }
-    let answer = execute(cli.command, path, keys, env);
+    let answer = match cli.command {
+        Command::Rules { repository } => {
+            let mut nothing = std::io::empty();
+            let input = if typed { &mut nothing } else { input };
+            rules(path, repository.as_deref(), env, input)
+        }
+        command => execute(command, path, keys, env),
+    };
     match answer {
         Ok(answer) if cli.json => Outcome {
             bytes: None,
@@ -2078,7 +2101,7 @@ fn execute(
             paths,
             elaboration: None,
         } => query(path, repository.as_deref(), if_declared, &paths, env),
-        Command::Rules { repository } => rules(path, repository.as_deref(), env),
+        Command::Rules { .. } => unreachable!("boom rules answers before a command answers"),
         Command::Search {
             words,
             proposed,
@@ -5746,7 +5769,7 @@ fn show_in(
                 .map(|view| (claim, view))
         })
         .ok_or_else(|| Failure::refused(format!("the claim {name} has no version {version}")))?;
-    let body = body_text(conn, view.body.as_deref())?;
+    let body = store::body_text(conn, view.body.as_deref())?;
     let (imported, history) = proposed_with(conn, view.proposed_in)?;
     let mut object = serde_json::Map::new();
     object.insert("format".into(), json!("boom-show/3"));
@@ -6214,7 +6237,7 @@ fn claim_shown(
         .versions
         .last()
         .ok_or_else(|| Failure::not_run(format!("the claim {} has no version", claim.name)))?;
-    let newest_body = body_text(conn, newest.body.as_deref())?;
+    let newest_body = store::body_text(conn, newest.body.as_deref())?;
     let others: Vec<_> = claim.versions.iter().rev().skip(1).collect();
     let mut words = format!(
         "{} {}, {}\n\nnewest: {}\n{}\nbinds: {}\n",
@@ -6401,16 +6424,6 @@ fn proposed_with(conn: &dyn Db, seq: u64) -> Result<(Option<Imported>, Option<Hi
             "entry {seq} is not the proposal its version names"
         ))),
     }
-}
-
-/// The text of the body whose fingerprint is `fingerprint`, or none.
-fn body_text(conn: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String>, Failure> {
-    fingerprint
-        .map(|fingerprint| {
-            String::from_utf8(store::blob(conn, fingerprint)?)
-                .map_err(|_| Failure::not_run(format!("the blob {fingerprint} is not text")))
-        })
-        .transpose()
 }
 
 /// The claim's name and the version that the entry numbered `number`
@@ -7539,11 +7552,38 @@ fn query(
 /// The rules of the repository `named`, or else of the session's, whole,
 /// from one read of the store's tables, appending nothing
 /// (boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with).
+/// Where `input` holds an object, what it asks for: some kinds of the
+/// same, or each rule that a piece of work names, whole, for which it
+/// needs no repository
+/// (a-launched-session-starts-with-what-its-stage-its-repository-and-its-work-name).
 fn rules(
     path: Result<Location, Failure>,
     named: Option<&str>,
     env: &Env,
+    input: &mut dyn std::io::Read,
 ) -> Result<Answer, Failure> {
+    let mut given = String::new();
+    input.read_to_string(&mut given).map_err(|error| {
+        Failure::refused(format!(
+            "the standard input of boom rules cannot be read: {error}"
+        ))
+    })?;
+    let kinds = match Asked::read(&given)? {
+        None => crate::rules::KINDS.to_vec(),
+        Some(Asked::Repository { kinds }) => kinds,
+        Some(Asked::Work { kinds, rules }) => {
+            return Store::open(&path?)?.read(|conn| {
+                let work = crate::rules::work(conn, &kinds, &rules)?;
+                with_stopped(
+                    conn,
+                    Answer {
+                        json: work.json(),
+                        words: work.words(),
+                    },
+                )
+            });
+        }
+    };
     let path = path?;
     repository::check_launcher(env.boom_repository.as_deref())?;
     let mut store = Store::open(&path)?;
@@ -7559,7 +7599,7 @@ fn rules(
                 "boom rules answers for a repository: name it with --repository, or register its remote with boom repo add",
             )
         })?;
-        let rules = crate::rules::read(conn, &repository)?;
+        let rules = crate::rules::read(conn, &repository, &kinds)?;
         with_stopped(
             conn,
             Answer {
