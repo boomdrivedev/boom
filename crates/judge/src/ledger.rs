@@ -10,8 +10,10 @@
 //! nothing, its judgment kept with why. It adds each event's leaf to the
 //! tree, whatever its entry holds, so the tree proves the whole log. It
 //! writes the batches that wait on a person and the batches that an act
-//! closed as rows too, for a reader that runs no judge: boom's commands
-//! compute them, and read none of those rows.
+//! closed as rows too, and the levels and the page of each version of
+//! every claim, `levels`, `level_claims`, `page_paragraphs`, `page_claims`
+//! and `page_notes`, for a reader that runs no judge: boom's commands
+//! and `boom page` compute them, and read none of those rows.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its
@@ -37,7 +39,7 @@ fn int(name: &str) -> Column {
 }
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
-/// words of the claims that stand, what waits on a person, the batches
+/// levels and the page of each version, the words of the claims that stand, what waits on a person, the batches
 /// that wait and the batches that an act closed, the intents, and the
 /// tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
@@ -189,6 +191,59 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(int("open_notes"))
             .column(int("held"))
             .column(text("body").nullable()),
+        // Each level of the store, by its id: `system`, `<repository>` or
+        // `<repository>/<context>`, with its repository, and the context
+        // at its shown version, its accepted version or else its newest.
+        // Read by repository and then context, the rows are in the
+        // judge's order.
+        Table::new("levels")
+            .column(text("level").primary_key())
+            .column(text("repository").nullable())
+            .column(text("context").nullable())
+            .column(text("context_version").nullable()),
+        // Each level that each version of an invariant, a decision, an
+        // assumption or a term binds, whatever the version's status,
+        // which `versions` holds.
+        Table::new("level_claims")
+            .column(text("level").primary_key())
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .index("level_claims_claim", &["claim"]),
+        // Each paragraph of each version of every claim: its statement as
+        // paragraph 0, then each paragraph of its body, with its HTML,
+        // in which each image of the version is `blob:sha256-<hex>`. It
+        // holds no words, which the version's body in `blobs` gives. No
+        // later event changes it.
+        Table::new("page_paragraphs")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("number").primary_key())
+            .column(text("kind"))
+            .column(text("fingerprint"))
+            .column(text("html")),
+        // Each claim that a narrative's version includes, by its place
+        // among the includes, with the number of the first paragraph of
+        // the body that names it, null where none does. No later event
+        // changes it.
+        Table::new("page_claims")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("position").primary_key())
+            .column(text("included"))
+            .column(text("included_version"))
+            .column(int("paragraph").nullable()),
+        // Each note: the version and the paragraph that it is on, the
+        // entry that holds it, whether no version answers it, and the
+        // note in its one form, as JSON.
+        Table::new("page_notes")
+            .column(text("note").primary_key())
+            .column(text("claim"))
+            .column(text("version"))
+            .column(int("paragraph"))
+            .column(int("entry"))
+            .column(int("open"))
+            .column(text("shown"))
+            .index("page_notes_claim", &["claim"]),
         // The words of each claim that stands, which a search puts in its
         // table in memory.
         Table::new("search")
@@ -418,6 +473,10 @@ fn materialize_as(class: Class, event: &Logged, db: &dyn Db) -> Result<Vec<SqlSt
     }
     let mut writes = Writes::default();
     grow_tree(event, db, &mut writes)?;
+    if event.number == 1 {
+        // Whatever the event is, so no later event asks for the row.
+        crate::book_rows::write_system(&mut writes);
+    }
     if class == Class::Read {
         crate::tables::materialize_entry(event, db, &mut writes)?;
     }

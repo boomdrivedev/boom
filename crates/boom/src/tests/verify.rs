@@ -168,6 +168,59 @@ fn no_command_reads_the_batches_rows() {
     assert_eq!(title(), statement);
 }
 
+/// The rows of the book's pages are for a reader that runs no judge: a
+/// paragraph's row that another program changed changes nothing on the
+/// page that `boom page` serves, and boom verify builds it again.
+#[test]
+fn no_command_reads_the_pages_rows() {
+    let place = Place::new();
+    place.made();
+    let words = "Boom keeps claims.";
+    place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &[],
+    );
+    let page = || -> String {
+        let context = boom::page::Context {
+            base: "/t".to_owned(),
+            person: Some("ada".to_owned()),
+            ..boom::page::Context::default()
+        };
+        place
+            .opened()
+            .read(|db| boom::page::narrative_page(db, "boom-end-to-end", None, &context))
+            .unwrap()
+    };
+    let html = || -> String {
+        place
+            .sqlite()
+            .query_row(
+                "SELECT html FROM page_paragraphs WHERE number = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let (before, written) = (page(), html());
+    assert!(before.contains(words), "{before}");
+    assert!(written.contains(words), "{written}");
+    let edited = place
+        .sqlite()
+        .execute(
+            "UPDATE page_paragraphs SET html = '<p>Forged.</p>' WHERE number = 2",
+            [],
+        )
+        .unwrap();
+    assert_eq!(edited, 1);
+    assert_eq!(html(), "<p>Forged.</p>");
+    assert_eq!(page(), before);
+    let answer = place.json(&["verify"]);
+    assert_eq!(answer["rebuilt"], json!(["page_paragraphs"]));
+    assert_eq!(html(), written);
+}
+
 /// Each event of the place's log, each column of it that boom reads, as the
 /// file holds it.
 fn log_as_held(place: &Place) -> Vec<(i64, i64, [String; 4])> {

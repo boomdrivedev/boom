@@ -5,7 +5,8 @@
 //! (booms-judge-is-one-crate-that-the-page-runs-as-webassembly), the
 //! batches that wait on a person and those that each act closed, computed
 //! from the tables, which the materializer also writes as rows for a
-//! reader that runs no judge
+//! reader that runs no judge, as it writes the levels and the page of each
+//! version of every claim
 //! (a-stores-materializers-write-what-a-view-reads), a person's
 //! notes not yet sent and the sends after a reader's position
 //! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the
@@ -29,6 +30,7 @@
 pub mod act;
 pub mod batch;
 mod batch_rows;
+mod book_rows;
 pub mod checkers;
 pub mod claim;
 pub mod context;

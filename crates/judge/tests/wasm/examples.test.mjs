@@ -224,6 +224,112 @@ function batchesBySql(db) {
 }
 
 /**
+ * The levels that the rows of `db` give, by SQL alone, as a page reads
+ * them, each in the form of an example's `levels`.
+ */
+function levelsBySql(db) {
+  const claims = (level, status) =>
+    db
+      .query(
+        "SELECT claims.name AS claim, claims.kind, versions.version, versions.statement FROM level_claims AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE held.level = ? AND versions.status = ? ORDER BY claims.name, claims.term, versions.proposed_in",
+      )
+      .all(level, status)
+      .map((claim) => ({
+        ...claim,
+        narratives: db
+          .query(
+            "SELECT DISTINCT book.name FROM page_claims AS held JOIN book ON book.name = held.claim AND book.version = held.version WHERE book.part <> 'outline' AND held.included = ? ORDER BY book.name",
+          )
+          .all(claim.claim)
+          .map(({ name }) => name),
+        open_notes: db
+          .query("SELECT count(*) AS open FROM page_notes WHERE claim = ? AND open = 1")
+          .get(claim.claim).open,
+      }));
+  return db
+    .query("SELECT * FROM levels ORDER BY repository, context")
+    .all()
+    .map((row) => ({
+      level: row.level,
+      repository: row.repository,
+      context:
+        row.context === null
+          ? null
+          : {
+              ...db
+                .query(
+                  "SELECT name, version, status, statement FROM versions WHERE name = ? AND version = ?",
+                )
+                .get(row.context, row.context_version),
+              globs: db
+                .query(
+                  "SELECT paths.repository || ':' || paths.pattern AS glob FROM paths JOIN claims ON claims.name = paths.name AND claims.standing = paths.version WHERE paths.name = ? ORDER BY paths.position",
+                )
+                .all(row.context)
+                .map(({ glob }) => glob),
+            },
+      accepted: claims(row.level, "accepted"),
+      proposed: claims(row.level, "proposed"),
+    }));
+}
+
+/**
+ * The page of `claim`@`version` that the rows of `db` give, by SQL alone,
+ * in the form of the module's page without the words of a paragraph.
+ */
+function pageBySql(db, claim, version) {
+  const { kind, term } = db
+    .query(
+      "SELECT claims.kind, claims.term FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
+    )
+    .get(claim, version);
+  const included = db
+    .query(
+      "SELECT held.paragraph, held.included AS claim, held.included_version AS version, claims.kind, versions.statement, versions.status FROM page_claims AS held JOIN versions ON versions.name = held.included AND versions.version = held.included_version JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE held.claim = ? AND held.version = ? ORDER BY held.position",
+    )
+    .all(claim, version);
+  const namedAt = (number) =>
+    included
+      .filter(({ paragraph }) => paragraph === number)
+      .map(({ paragraph: _, ...shown }) => shown);
+  // Each note on a version of the claim, and of no term of the same word
+  // in another repository.
+  const notes = db
+    .query(
+      "SELECT held.version, held.paragraph, held.shown FROM page_notes AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version WHERE held.claim = ? AND versions.term = ? ORDER BY held.entry",
+    )
+    .all(claim, term);
+  return {
+    claim,
+    kind,
+    version,
+    paragraphs: db
+      .query(
+        "SELECT number, kind, fingerprint, html FROM page_paragraphs WHERE claim = ? AND version = ? ORDER BY number",
+      )
+      .all(claim, version)
+      .map((paragraph) => ({
+        ...paragraph,
+        claims: namedAt(paragraph.number),
+        notes: notes
+          .filter((note) => note.version === version && note.paragraph === paragraph.number)
+          .map(({ shown }) => JSON.parse(shown)),
+      })),
+    unnamed: namedAt(null),
+    others: notes.filter((note) => note.version !== version).map(({ shown }) => JSON.parse(shown)),
+  };
+}
+
+/** The module's page `page` without the words of its paragraphs, which no row holds. */
+function withoutWords(page) {
+  return {
+    ...page,
+    paragraphs: page.paragraphs.map(({ words: _, ...paragraph }) => paragraph),
+    others: page.others.map(({ paragraph_words: _, ...note }) => note),
+  };
+}
+
+/**
  * Where what the module made differs from the example, the example and
  * the first difference: of each table's rows, naming the table and the
  * row, then of the batches that wait, naming `waiting` and the batch,
@@ -412,6 +518,31 @@ describe("the WebAssembly judge", () => {
     }
     expect(held.waiting).toBeGreaterThan(0);
     expect(held.closed).toBeGreaterThan(0);
+  });
+
+  test("gives the levels and the pages from the rows alone", () => {
+    const held = { claims: 0, included: 0, unnamed: 0, notes: 0, others: 0 };
+    for (const example of examples) {
+      const db = loaded(example.events);
+      const read = reader(db);
+      const levels = levelsBySql(db);
+      expect(levels, example.name).toEqual(JSON.parse(judge.levels(read)));
+      held.claims += levels.flatMap(({ accepted, proposed }) => [...accepted, ...proposed]).length;
+      for (const { name, version } of db.query("SELECT name, version FROM versions").all()) {
+        const page = pageBySql(db, name, version);
+        expect(page, `${example.name}: ${name}@${version}`).toEqual(
+          withoutWords(JSON.parse(judge.narrative(name, version, address, read))),
+        );
+        held.included += page.paragraphs.flatMap(({ claims }) => claims).length;
+        held.unnamed += page.unnamed.length;
+        held.notes += page.paragraphs.flatMap(({ notes }) => notes).length;
+        held.others += page.others.length;
+      }
+      db.close();
+    }
+    for (const [what, count] of Object.entries(held)) {
+      expect(count, what).toBeGreaterThan(0);
+    }
   });
 
   test("makes the rows of intents, intent_versions and claim_intents of the example intents", () => {

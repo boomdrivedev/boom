@@ -779,6 +779,81 @@ mod tests {
         );
     }
 
+    /// The tables name those of the book's pages, each with its columns
+    /// and its key, by which a page knows that the materializer writes
+    /// them, and the index on `claim` of the two that a page reads by it.
+    #[test]
+    fn the_tables_name_the_pages() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        for (name, columns, key) in [
+            (
+                "levels",
+                &["level", "repository", "context", "context_version"][..],
+                json!(["level"]),
+            ),
+            (
+                "level_claims",
+                &["level", "claim", "version"],
+                json!(["level", "claim", "version"]),
+            ),
+            (
+                "page_paragraphs",
+                &["claim", "version", "number", "kind", "fingerprint", "html"],
+                json!(["claim", "version", "number"]),
+            ),
+            (
+                "page_claims",
+                &[
+                    "claim",
+                    "version",
+                    "position",
+                    "included",
+                    "included_version",
+                    "paragraph",
+                ],
+                json!(["claim", "version", "position"]),
+            ),
+            (
+                "page_notes",
+                &[
+                    "note",
+                    "claim",
+                    "version",
+                    "paragraph",
+                    "entry",
+                    "open",
+                    "shown",
+                ],
+                json!(["note"]),
+            ),
+        ] {
+            let table = tables
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|table| table["name"] == name)
+                .unwrap_or_else(|| panic!("no table {name}"));
+            let held: Vec<&str> = table["columns"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|column| column["name"].as_str().unwrap())
+                .collect();
+            assert_eq!(held, columns, "{name}");
+            assert_eq!(table["primaryKey"], key, "{name}");
+            let indexed = table["create"].as_array().unwrap().iter().any(|create| {
+                let create = create.as_str().unwrap();
+                create.contains(" index ") && create.contains("(\"claim\")")
+            });
+            assert_eq!(
+                indexed,
+                ["level_claims", "page_notes"].contains(&name),
+                "{name}: {}",
+                table["create"]
+            );
+        }
+    }
+
     /// The table `versions` gives, among the statements that create it,
     /// the one that creates its index on `name`, `term` and
     /// `proposed_in`, which the read of a claim's versions in the order
