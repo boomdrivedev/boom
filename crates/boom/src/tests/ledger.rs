@@ -349,13 +349,107 @@ fn outline_args(made: &[Made]) -> Vec<String> {
     args
 }
 
+/// Relationships between three contexts, and what a person does with each:
+/// the contexts and the relationships proposed by agents, some
+/// relationships with a term, some amended, and accepts and rejects of any
+/// of them in any order. A proposal that a command refuses does not
+/// happen; an accept that a command refuses is committed by hand, and
+/// counts for nothing.
+fn relationships(place: &Place, numbers: &mut Numbers, persons: [(&str, &str); 2]) {
+    const CONTEXTS: [&str; 3] = ["catalog", "checkout", "shipping"];
+    let tried = |args: &[&str]| -> Option<String> {
+        let mut all = args.to_vec();
+        all.push("--json");
+        let outcome = place.run(&all);
+        match outcome.code {
+            0 => {
+                let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
+                Some(answer["version"].as_str().unwrap_or_default().to_owned())
+            }
+            2 => None,
+            _ => panic!("{args:?}: {outcome:?}"),
+        }
+    };
+    let mut made: Vec<(String, String)> = Vec::new();
+    for name in CONTEXTS {
+        let glob = format!("shop:src/{name}/**");
+        let statement = "It owns its part.";
+        let args = ["propose", "context", name, statement, "--path", &glob];
+        let version = tried(&[&args[..], &["--provenance", "the-generator"]].concat()).unwrap();
+        made.push((name.to_owned(), version));
+    }
+    for name in ["price", "money"] {
+        let args = ["propose", "term", name, "A word of the shop."];
+        let bound = ["--repository", "shop", "--provenance", "the-generator"];
+        let version = tried(&[&args[..], &bound].concat()).unwrap();
+        made.push((name.to_owned(), version));
+    }
+    for act in 0..30 {
+        // The first is a proposal, which nothing can refuse.
+        if act == 0 || numbers.below(2) == 0 {
+            let upstream = numbers.below(3);
+            let downstream = (upstream + 1 + numbers.below(2)) % 3;
+            let mut args = vec![
+                "--pattern",
+                "conformist",
+                "--upstream",
+                CONTEXTS[upstream],
+                "--downstream",
+                CONTEXTS[downstream],
+                "--provenance",
+                "the-generator",
+            ];
+            let term = format!(
+                "{}={}",
+                ["price", "money"][numbers.below(2)],
+                CONTEXTS[upstream]
+            );
+            if numbers.below(3) > 0 {
+                args.extend(["--term", &term]);
+            }
+            let amended = if numbers.below(3) == 0 {
+                made.iter()
+                    .rfind(|(name, _)| name.starts_with("relates-"))
+                    .cloned()
+            } else {
+                None
+            };
+            let (name, base) = match amended {
+                Some((name, base)) => (name, Some(base)),
+                None => (format!("relates-{act}"), None),
+            };
+            if let Some(base) = &base {
+                args.extend(["--amends", base]);
+            }
+            let statement = format!("They relate as the generator wrote at {act}.");
+            let head = ["propose", "relationship", &name, &statement];
+            if let Some(version) = tried(&[&head[..], &args].concat()) {
+                made.push((name, version));
+            }
+            continue;
+        }
+        let (name, version) = &made[numbers.below(made.len())];
+        let named = format!("{name}@{version}");
+        let (person, key) = persons[numbers.below(2)];
+        if numbers.below(4) == 0 && name.starts_with("relates-") {
+            tried(&["reject", &named, "--reason", "the generator", "--key", key]);
+        } else if tried(&["accept", &named, "--key", key]).is_none() {
+            place.append_by_hand(
+                &support::accept_entry(person, name, version),
+                Some(std::path::Path::new(key)),
+            );
+        }
+    }
+}
+
 /// The log that the generator seeded with `seed` makes, in a store that
 /// ada and bea hold: proposals of invariants by agents and by persons,
 /// some of two repositories, each citing up to two versions made before,
 /// one of them as its cause in some; amendments; accepts and rejects, by
 /// the versions' authors and by others, some of the rejects a send back
 /// or a drop; withdrawals by their authors; supersessions; narratives that include versions made before,
-/// with notes, and new versions of them that answer the notes; and
+/// with notes, and new versions of them that answer the notes;
+/// relationships between contexts, as [`relationships`] makes them; and
 /// versions of the outline of the book, one of them the log's last
 /// entry. Each act runs as a command; an accept that a command refuses is
 /// committed by hand, and counts for nothing.
@@ -578,6 +672,7 @@ fn generated(seed: u64) -> Place {
             }
         }
     }
+    relationships(&place, &mut numbers, persons);
     // Last, a new version of each narrative with open notes, which
     // answers them, and then a version of the outline: the book that the
     // tables end with is the one that the outline's proposal wrote, which
@@ -632,6 +727,7 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
         "v1.Rejected",
         "v1.Withdrawn",
         "v1.Noted",
+        "v8.Proposed",
     ] {
         assert!(acts.contains(act), "no {act} in {acts:?}");
     }

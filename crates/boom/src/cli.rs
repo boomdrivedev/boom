@@ -21,6 +21,9 @@ use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
+use crate::relationship::{
+    roles, Crossing, DownstreamRole, Parties, Pattern, Relationship, Side, UpstreamRole,
+};
 use crate::rules::Asked;
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
@@ -286,6 +289,8 @@ enum Command {
         /// where none of its versions is accepted.
         #[arg(long = "intent", value_name = "INTENT")]
         intents: Vec<String>,
+        #[command(flatten)]
+        relating: Relating,
     },
     /// Write a person's note on one paragraph of a version of any claim,
     /// its statement as paragraph 0: an entry of the person's, signed by
@@ -1877,6 +1882,7 @@ fn execute(
             narratives,
             cause,
             intents,
+            relating,
         } => propose(
             &path?,
             Proposed {
@@ -1900,6 +1906,7 @@ fn execute(
                 narratives,
                 cause,
                 intents,
+                relating,
                 supersedes: None,
                 kept_body: None,
             },
@@ -3419,6 +3426,108 @@ fn key_show(path: &Location, person: Option<&str>) -> Result<Answer, Failure> {
     })
 }
 
+/// How the two contexts of a relationship relate, as `boom propose
+/// relationship` takes it
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+#[derive(clap::Args, Debug, Clone, Default)]
+struct Relating {
+    /// For a relationship, its pattern of domain-driven design. A
+    /// partnership and a shared kernel join two equals, each named with
+    /// --between; each other pattern names --upstream and --downstream.
+    #[arg(long, value_name = "PATTERN")]
+    pattern: Option<Pattern>,
+    /// For a partnership or a shared kernel, one of its two contexts,
+    /// `<name>` or `<name>@<version>` of a context of the store; two
+    /// times. A name stores its accepted version, or its newest where none
+    /// is accepted.
+    #[arg(long, value_name = "CONTEXT")]
+    between: Vec<String>,
+    /// For a relationship of another pattern, the context whose changes
+    /// reach the other, named as --between names one.
+    #[arg(long, value_name = "CONTEXT")]
+    upstream: Option<String>,
+    /// The context that the changes of the upstream context reach, named
+    /// as --between names one.
+    #[arg(long, value_name = "CONTEXT")]
+    downstream: Option<String>,
+    /// What the upstream context does for the other; any number of times.
+    /// The role that the pattern names is added.
+    #[arg(long = "upstream-role", value_name = "ROLE")]
+    upstream_roles: Vec<UpstreamRole>,
+    /// How the downstream context takes what reaches it; any number of
+    /// times, and one at least. The role that the pattern names is added.
+    #[arg(long = "downstream-role", value_name = "ROLE")]
+    downstream_roles: Vec<DownstreamRole>,
+    /// For a relationship, a term that crosses it and the one of its two
+    /// contexts that defines the term, `<term>=<context>`; any number of
+    /// times. The term is `<name>`, of a repository of that context, else
+    /// of the whole system, or `<name>@<version>`.
+    #[arg(long = "term", value_name = "TERM=CONTEXT")]
+    terms: Vec<String>,
+}
+
+impl Relating {
+    /// Each flag given, with what it says of a relationship.
+    fn given(&self) -> Vec<(&'static str, &'static str)> {
+        [
+            (self.pattern.is_some(), "pattern", "names a pattern"),
+            (!self.between.is_empty(), "between", "joins two equals"),
+            (
+                self.upstream.is_some(),
+                "upstream",
+                "names an upstream context",
+            ),
+            (
+                self.downstream.is_some(),
+                "downstream",
+                "names a downstream context",
+            ),
+            (
+                !self.upstream_roles.is_empty(),
+                "upstream-role",
+                "names the roles of a side",
+            ),
+            (
+                !self.downstream_roles.is_empty(),
+                "downstream-role",
+                "names the roles of a side",
+            ),
+            (
+                !self.terms.is_empty(),
+                "term",
+                "names the terms that cross it",
+            ),
+        ]
+        .into_iter()
+        .filter(|(given, ..)| *given)
+        .map(|(_, flag, what)| (flag, what))
+        .collect()
+    }
+
+    /// The contexts that it names, as given.
+    fn contexts(&self) -> impl Iterator<Item = &String> {
+        self.between
+            .iter()
+            .chain(&self.upstream)
+            .chain(&self.downstream)
+    }
+
+    /// Each `--term`, its term and its context, as given.
+    fn crossings(&self) -> Result<Vec<(String, String)>, Failure> {
+        self.terms
+            .iter()
+            .map(|given| match given.split_once('=') {
+                Some((term, context)) if !term.is_empty() && !context.is_empty() => {
+                    Ok((term.to_owned(), context.to_owned()))
+                }
+                _ => Err(Failure::refused(format!(
+                    "a term that crosses names the context that defines it, <term>=<context>: --term {given} does not"
+                ))),
+            })
+            .collect()
+    }
+}
+
 /// A proposal's arguments.
 struct Proposed {
     kind: Kind,
@@ -3443,6 +3552,8 @@ struct Proposed {
     /// The intents it came from, each `<name>` or `<name>@<version>`, as
     /// given.
     intents: Vec<String>,
+    /// How the two contexts of a relationship relate, as given.
+    relating: Relating,
     /// The accepted version it supersedes, which `boom supersede` names.
     supersedes: Option<crate::claim::Supersession>,
     /// The fingerprint of a body that the store keeps, which the version
@@ -3514,6 +3625,198 @@ fn resolve_edges(state: &State, flag: &str, given: &[String]) -> Result<Vec<Stri
     Ok(crate::claim::once(&resolved))
 }
 
+/// Refuses a flag of a relationship on another kind, and a relationship
+/// whose flags are not those of its pattern.
+fn check_relating(proposed: &Proposed) -> Result<(), Failure> {
+    let relating = &proposed.relating;
+    if proposed.kind != Kind::Relationship {
+        return match relating.given().first() {
+            Some((flag, what)) => Err(Failure::refused(format!(
+                "only a relationship {what}: {} is proposed as {} {}, with --{flag}",
+                proposed.name,
+                crate::claim::article(proposed.kind),
+                proposed.kind.as_str()
+            ))),
+            None => Ok(()),
+        };
+    }
+    let Some(pattern) = relating.pattern else {
+        return Err(Failure::refused(format!(
+            "a relationship names one pattern, with --pattern: {}",
+            crate::relationship::patterns_words()
+        )));
+    };
+    if pattern.joins_equals() {
+        if let Some((flag, _)) = relating
+            .given()
+            .iter()
+            .find(|(flag, _)| flag.contains("stream"))
+        {
+            return Err(Failure::refused(format!(
+                "a {} joins two equals, each named with --between: it takes no --{flag}",
+                pattern.words()
+            )));
+        }
+        if relating.between.len() != 2 {
+            return Err(Failure::refused(format!(
+                "a {} joins two contexts, each named with --between: {} given",
+                pattern.words(),
+                match relating.between.len() {
+                    0 => "none is".to_owned(),
+                    1 => "1 is".to_owned(),
+                    n => format!("{n} are"),
+                }
+            )));
+        }
+        return Ok(());
+    }
+    if !relating.between.is_empty() {
+        return Err(Failure::refused(format!(
+            "a relationship of the pattern {} names an upstream and a downstream context, --upstream and --downstream, and takes no --between",
+            pattern.as_str()
+        )));
+    }
+    for (side, given) in [
+        ("upstream", &relating.upstream),
+        ("downstream", &relating.downstream),
+    ] {
+        if given.is_none() {
+            return Err(Failure::refused(format!(
+                "the relationship {} names no {side} context: the pattern {} takes --{side}",
+                proposed.name,
+                pattern.as_str()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// How the contexts of a proposed relationship relate, as an entry stores
+/// it: each context at the version that its name means, two equals by
+/// name, the pattern's own role added to its side, and each of `crossings`,
+/// a term and its context as given. None for another kind.
+fn resolve_relationship(
+    state: &State,
+    proposed: &Proposed,
+    crossings: &[(String, String)],
+) -> Result<Option<Relationship>, Failure> {
+    let relating = &proposed.relating;
+    let (Kind::Relationship, Some(pattern)) = (proposed.kind, relating.pattern) else {
+        return Ok(None);
+    };
+    let parties =
+        if let (Some(upstream), Some(downstream)) = (&relating.upstream, &relating.downstream) {
+            Parties::Sides {
+                upstream: Side {
+                    context: resolve_context(state, "upstream", upstream)?,
+                    roles: roles(&relating.upstream_roles, pattern.upstream_role()),
+                },
+                downstream: Side {
+                    context: resolve_context(state, "downstream", downstream)?,
+                    roles: roles(&relating.downstream_roles, pattern.downstream_role()),
+                },
+            }
+        } else {
+            let mut equals = relating
+                .between
+                .iter()
+                .map(|given| resolve_context(state, "between", given))
+                .collect::<Result<Vec<_>, _>>()?;
+            // By name, then by version: `a-b@` sorts before `a@` as text.
+            equals.sort_by(|one, other| one.split('@').cmp(other.split('@')));
+            Parties::Equals(equals)
+        };
+    let mut relationship = Relationship {
+        pattern,
+        parties,
+        terms: Vec::new(),
+    };
+    for (term, given) in crossings {
+        let defines = relationship
+            .contexts()
+            .into_iter()
+            .find(|stored| {
+                *stored == given || stored.split_once('@').is_some_and(|(name, _)| name == given)
+            })
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                Failure::refused(format!(
+                    "{given} is neither of the relationship's contexts, and one of the two defines each term that crosses: --term {term}={given}"
+                ))
+            })?;
+        let term = resolve_term(state, term, &defines)?;
+        relationship.terms.push(Crossing {
+            term,
+            context: defines,
+        });
+    }
+    Ok(Some(relationship))
+}
+
+/// The term that `--term <given>=<context>` names, as an entry stores it,
+/// `<name>@<version>`: for a name, the term of a repository of `context`,
+/// `<name>@<version>`, else of the whole system, at its accepted version,
+/// or its newest where none is accepted.
+fn resolve_term(state: &State, given: &str, context: &str) -> Result<String, Failure> {
+    if given.contains('@') {
+        return resolve_edge(state, "term", given);
+    }
+    let claims = state.named(given);
+    let Some(first) = claims.first() else {
+        return Err(Failure::refused(format!(
+            "no claim has the name {given}: --term names a term of the store"
+        )));
+    };
+    if first.kind != Kind::Term {
+        return Err(Failure::refused(format!(
+            "{given} is not a term: it is {} {}, and --term names a term",
+            crate::claim::article(first.kind),
+            first.kind.as_str()
+        )));
+    }
+    let repositories: &[String] = context
+        .split_once('@')
+        .and_then(|(name, version)| state.holding(name, version)?.version(version))
+        .map_or(&[], |version| &version.repositories);
+    let own: Vec<_> = claims
+        .iter()
+        .filter(|claim| {
+            claim
+                .repository
+                .as_ref()
+                .is_some_and(|repository| repositories.contains(repository))
+        })
+        .collect();
+    let claim = match own.as_slice() {
+        [claim] => claim,
+        [] => claims
+            .iter()
+            .find(|claim| claim.repository.is_none())
+            .ok_or_else(|| {
+                Failure::refused(format!(
+                    "{given} is no term of {} or of the whole system: name its version, --term {given}@<version>=<context>",
+                    crate::repository::words(repositories)
+                ))
+            })?,
+        _ => {
+            return Err(Failure::refused(format!(
+                "the word {given} has a term in several repositories of the context: name its version, --term {given}@<version>=<context>"
+            )))
+        }
+    };
+    let version = claim
+        .standing
+        .as_deref()
+        .or_else(|| {
+            claim
+                .versions
+                .last()
+                .map(|version| version.proposal.version.as_str())
+        })
+        .ok_or_else(|| Failure::not_run(format!("the term {given} has no version")))?;
+    Ok(format!("{given}@{version}"))
+}
+
 /// The intent versions that `--intent` names, as an entry stores them,
 /// `<name>@<version>`, each one time in the order first given: for a name,
 /// the intent's words, or its newest version where none of its versions
@@ -3583,27 +3886,27 @@ fn origins(given: &[String]) -> Result<(Vec<Origin>, Vec<Vec<u8>>), Failure> {
     Ok((crate::claim::once(&kept), files))
 }
 
-/// The binding that `--context <given>` names, as an entry stores it,
+/// The context that `--<flag> <given>` names, as an entry stores it,
 /// `<name>@<version>`: for a name, the accepted version of the context, or
 /// its newest where none is accepted.
-fn resolve_context(state: &State, given: &str) -> Result<String, Failure> {
+fn resolve_context(state: &State, flag: &str, given: &str) -> Result<String, Failure> {
     let (name, version) = match given.split_once('@') {
         Some((name, version)) => (name, Some(version)),
         None => (given, None),
     };
     if crate::claim::check_name(name).is_err() || version.is_some_and(str::is_empty) {
         return Err(Failure::refused(format!(
-            "--context names a context of the store, <name> or <name>@<version>: {given} does not"
+            "--{flag} names a context of the store, <name> or <name>@<version>: {given} does not"
         )));
     }
     let Some(claim) = state.named(name).first().copied() else {
         return Err(Failure::refused(format!(
-            "no claim has the name {name}: --context {given} names a context of the store"
+            "no claim has the name {name}: --{flag} {given} names a context of the store"
         )));
     };
     if claim.kind != Kind::Context {
         return Err(Failure::refused(format!(
-            "{name} is not a context: it is {} {}, and --context names a context",
+            "{name} is not a context: it is {} {}, and --{flag} names a context",
             crate::claim::article(claim.kind),
             claim.kind.as_str()
         )));
@@ -3612,7 +3915,7 @@ fn resolve_context(state: &State, given: &str) -> Result<String, Failure> {
         Some(version) if claim.version(version).is_some() => version.to_owned(),
         Some(version) => {
             return Err(Failure::refused(format!(
-                "the context {name} has no version {version}: --context {given}"
+                "the context {name} has no version {version}: --{flag} {given}"
             )))
         }
         None => claim
@@ -3633,7 +3936,7 @@ fn resolve_context(state: &State, given: &str) -> Result<String, Failure> {
 fn resolve_contexts(state: &State, given: &[String]) -> Result<Vec<String>, Failure> {
     let mut resolved = given
         .iter()
-        .map(|context| resolve_context(state, context))
+        .map(|context| resolve_context(state, "context", context))
         .collect::<Result<Vec<_>, _>>()?;
     resolved.sort();
     resolved.dedup();
@@ -3648,6 +3951,7 @@ fn resolve_contexts(state: &State, given: &[String]) -> Result<Vec<String>, Fail
 }
 
 /// What a proposal binds: for a context, the repositories of its globs;
+/// for a relationship, those of its two contexts;
 /// else the repositories and the contexts it names; else, with
 /// `--system`, the whole system; else, for an amendment, the repositories
 /// of its base and the contexts of its base by name, each at its accepted
@@ -3655,6 +3959,7 @@ fn resolve_contexts(state: &State, given: &[String]) -> Result<Vec<String>, Fail
 /// whole system.
 fn attachment(
     proposed: &Proposed,
+    relationship: Option<&Relationship>,
     declared: Option<&str>,
     state: &State,
 ) -> Result<Option<Attach>, Failure> {
@@ -3666,6 +3971,20 @@ fn attachment(
     };
     if proposed.kind == Kind::Context {
         return Ok(made(context::repositories(&proposed.paths), Vec::new()));
+    }
+    // A relationship binds the repositories of the two contexts at the
+    // versions that it names.
+    if let Some(relationship) = relationship {
+        let mut repositories: Vec<String> = relationship
+            .contexts()
+            .into_iter()
+            .filter_map(|stored| stored.split_once('@'))
+            .filter_map(|(name, version)| state.holding(name, version)?.version(version))
+            .flat_map(|version| version.repositories.iter().cloned())
+            .collect();
+        repositories.sort();
+        repositories.dedup();
+        return Ok(made(repositories, Vec::new()));
     }
     // An outline binds the whole system, wherever it is proposed.
     if proposed.kind == Kind::Outline {
@@ -3780,6 +4099,12 @@ fn propose(
                 "a term binds one repository or the whole system, and never a context: boom propose term takes no --context",
             ))
         }
+        Kind::Relationship if proposed.names_its_binding() => {
+            return Err(Failure::refused(format!(
+                "{}: boom propose relationship takes no --repository, --system or --context",
+                judge::BINDS_ITS_CONTEXTS
+            )))
+        }
         Kind::Context => {}
         kind if !proposed.paths.is_empty() => {
             return Err(Failure::refused(format!(
@@ -3791,10 +4116,12 @@ fn propose(
         }
         _ => {}
     }
+    check_relating(&proposed)?;
     let declared = if !proposed.names_its_binding()
         && proposed.amends.is_none()
         && proposed.kind != Kind::Context
         && proposed.kind != Kind::Outline
+        && proposed.kind != Kind::Relationship
     {
         session_repository(path, None, env)?
     } else {
@@ -3867,6 +4194,8 @@ fn propose(
         .map(|given| crate::claim::Answer::parse(given).map_err(Failure::Refused))
         .collect::<Result<Vec<_>, _>>()?;
     let (origin, files) = origins(&proposed.origin)?;
+    let crossings = proposed.relating.crossings()?;
+    let terms_given: Vec<String> = crossings.iter().map(|(term, _)| term.clone()).collect();
     let signer = key.map(|key| keys.signer(key)).transpose()?;
     // The claims the edges and the contexts name are read with the
     // claim, for the judge to find the versions they mean. An amendment
@@ -3883,11 +4212,29 @@ fn propose(
                     .chain(&proposed.includes)
                     .chain(&proposed.narratives)
                     .chain(&proposed.cause)
+                    .chain(proposed.relating.contexts())
+                    .chain(&terms_given)
                     .chain(proposed.supersedes.as_ref().map(|s| &s.claim))
                     .map(|edge| edge.split_once('@').map_or(edge.as_str(), |(name, _)| name)),
             )
             .map(str::to_owned),
     );
+    // The other relationships of the two contexts, by which the judge finds
+    // a term that crosses already.
+    if proposed.kind == Kind::Relationship {
+        let mut pair: Vec<String> = proposed
+            .relating
+            .contexts()
+            .map(|given| {
+                given
+                    .split_once('@')
+                    .map_or(given.as_str(), |(name, _)| name)
+            })
+            .map(str::to_owned)
+            .collect();
+        pair.sort();
+        scope.pairs.insert(pair);
+    }
     // The judge reads each outline for the one book of a store, and each
     // intent that the version names.
     scope.outlines = proposed.kind == Kind::Outline;
@@ -3955,7 +4302,10 @@ fn propose(
         proposal
     };
     // The edges are part of its content, so a person signs them.
-    let version_of = |attach: Option<&Attach>, edges: [Vec<String>; 5], cause: Option<String>| {
+    let version_of = |attach: Option<&Attach>,
+                      edges: [Vec<String>; 5],
+                      cause: Option<String>,
+                      relationship: Option<Relationship>| {
         let mut proposal = version_without_edges(attach);
         let [source, changes, includes, narratives, intents] = edges;
         if source.is_empty()
@@ -3966,12 +4316,14 @@ fn propose(
             && narratives.is_empty()
             && intents.is_empty()
             && cause.is_none()
+            && relationship.is_none()
             && proposed.supersedes.is_none()
         {
             return proposal;
         }
         proposal.intents = intents;
         proposal.cause = cause;
+        proposal.relationship = relationship;
         proposal.supersedes.clone_from(&proposed.supersedes);
         proposal.source = source;
         proposal.changes = changes;
@@ -3993,7 +4345,8 @@ fn propose(
                 provenance: proposed.provenance.clone().unwrap_or_default(),
             },
         };
-        let attach = attachment(&proposed, declared.as_deref(), state)?;
+        let relationship = resolve_relationship(state, &proposed, &crossings)?;
+        let attach = attachment(&proposed, relationship.as_ref(), declared.as_deref(), state)?;
         let source = resolve_edges(state, "source", &proposed.source)?;
         let changes = resolve_edges(state, "changes", &proposed.changes)?;
         let includes = resolve_edges(state, "includes", &proposed.includes)?;
@@ -4013,6 +4366,7 @@ fn propose(
             attach.as_ref(),
             [source, changes, includes, narratives, intents],
             cause,
+            relationship,
         );
         made = Some(proposal.clone());
         Ok(Entry {
@@ -4052,6 +4406,9 @@ fn propose(
         written.seq(),
         context::binds_words(&version.repositories, &version.contexts)
     );
+    if let Some(relationship) = &proposal.relationship {
+        words.push_str(&format!("{}\n", relationship.line()));
+    }
     for glob in &proposal.paths {
         words.push_str(&format!("path: {glob}\n"));
     }
@@ -4093,8 +4450,7 @@ fn propose(
     if let Some(accept) = &accept {
         words.push_str(&format!("a person accepts it with: {accept}\n"));
     }
-    Ok(Answer {
-        json: json!({
+    let mut json = json!({
             "format": "boom-propose/2",
             "claim": proposal.name,
             "kind": claim.kind.as_str(),
@@ -4117,9 +4473,12 @@ fn propose(
             "intents": proposal.intents,
             "accept": accept,
             "plan_words": plan_words,
-        }),
-        words,
-    })
+    });
+    if let Some(relationship) = &proposal.relationship {
+        json["relationship"] = json!(relationship);
+        json["line"] = json!(relationship.line());
+    }
+    Ok(Answer { json, words })
 }
 
 /// A narrative's body as boom keeps it, and its images.
@@ -4383,6 +4742,7 @@ fn supersede(
         narratives: Vec::new(),
         cause: None,
         intents: given.intents.clone(),
+        relating: Relating::default(),
         supersedes: Some(supersedes),
         kept_body: None,
     };
@@ -5783,6 +6143,8 @@ fn show_in(
     }
     object.extend(version_json(view));
     object.insert("statement".into(), json!(view.statement));
+    let (relates, relationship_words) = relationship_shown(conn, view)?;
+    object.extend(relates);
     object.insert("scenarios".into(), json!(view.scenarios));
     object.insert("replaces".into(), json!(view.replaces));
     object.insert("body_fingerprint".into(), json!(view.body));
@@ -5869,6 +6231,7 @@ fn show_in(
         version_words(view),
         view.statement
     );
+    words.push_str(&relationship_words);
     for scenario in &view.scenarios {
         words.push_str(&format!("scenario: {scenario}\n"));
     }
@@ -6048,6 +6411,77 @@ fn edges_shown(
     };
     object.insert("supersedes".into(), supersedes);
     Ok((object, words))
+}
+
+/// How the two contexts of a relationship's version relate, as `boom show`
+/// gives it after the statement: its line, and each context and each term
+/// of it marked out of date where another version of that claim is
+/// accepted now. Nothing for a version of another kind.
+fn relationship_shown(
+    conn: &dyn Db,
+    view: &store::VersionView,
+) -> Result<(serde_json::Map<String, Value>, String), Failure> {
+    let mut object = serde_json::Map::new();
+    let Some(relationship) = &view.relationship else {
+        return Ok((object, String::new()));
+    };
+    let mut words = format!("{}\n", relationship.line());
+    let mut late = Vec::new();
+    let named = relationship
+        .contexts()
+        .into_iter()
+        .map(|stored| ("context", stored))
+        .chain(
+            relationship
+                .terms
+                .iter()
+                .map(|crossing| ("term", crossing.term.as_str())),
+        );
+    for (what, stored) in named {
+        let (name, version) = stored.split_once('@').unwrap_or((stored, ""));
+        let (_, accepted) = store::meant(conn, name, version)?.ok_or_else(|| {
+            Failure::not_run(format!(
+                "the views hold no version {stored}, which a relationship names"
+            ))
+        })?;
+        if let Some(accepted) = accepted.filter(|accepted| accepted != version) {
+            words.push_str(&format!(
+                "{what}: {stored}, out of date: {name}@{accepted} is accepted\n"
+            ));
+            late.push(stored);
+        }
+    }
+    object.insert("relationship".into(), json!(relationship));
+    object.insert("line".into(), json!(relationship.line()));
+    object.insert("out_of_date".into(), json!(late));
+    Ok((object, words))
+}
+
+/// The relationships whose accepted version names the context `claim`, as
+/// `boom show <context>` gives them under `relationships:`, by name.
+fn relationships_shown(
+    conn: &dyn Db,
+    claim: &store::ClaimView,
+) -> Result<(Value, String), Failure> {
+    let state = store::relating_to(conn, &claim.name)?;
+    let mut words = String::new();
+    let mut listed = Vec::new();
+    for (found, version, relationship) in state.relationships_of(&claim.name) {
+        if listed.is_empty() {
+            words.push_str("\nrelationships:\n");
+        }
+        let line = relationship.line();
+        words.push_str(&format!(
+            "  {}@{}: {line}\n",
+            found.name, version.proposal.version
+        ));
+        listed.push(json!({
+            "claim": found.name,
+            "version": version.proposal.version,
+            "line": line,
+        }));
+    }
+    Ok((Value::Array(listed), words))
 }
 
 /// The versions that supersede a version of `claim`, as `boom show
@@ -6242,8 +6676,9 @@ fn claim_shown(
         .ok_or_else(|| Failure::not_run(format!("the claim {} has no version", claim.name)))?;
     let newest_body = store::body_text(conn, newest.body.as_deref())?;
     let others: Vec<_> = claim.versions.iter().rev().skip(1).collect();
+    let (relates, relationship_words) = relationship_shown(conn, newest)?;
     let mut words = format!(
-        "{} {}, {}\n\nnewest: {}\n{}\nbinds: {}\n",
+        "{} {}, {}\n\nnewest: {}\n{}\n{relationship_words}binds: {}\n",
         claim.kind,
         claim.name,
         claim
@@ -6293,7 +6728,9 @@ fn claim_shown(
     let bound = if claim.kind == Kind::Context.as_str() {
         let (bound, bound_words) = bound_shown(conn, claim)?;
         words.push_str(&bound_words);
-        Some(bound)
+        let (relationships, relationship_words) = relationships_shown(conn, claim)?;
+        words.push_str(&relationship_words);
+        Some((bound, relationships))
     } else {
         None
     };
@@ -6318,6 +6755,7 @@ fn claim_shown(
     };
     let mut newest_json = version_json(newest);
     newest_json.insert("statement".into(), json!(newest.statement));
+    newest_json.extend(relates);
     newest_json.insert("replaces".into(), json!(newest.replaces));
     newest_json.insert("body".into(), json!(newest_body));
     newest_json.extend(newest_edges);
@@ -6338,8 +6776,9 @@ fn claim_shown(
     object.insert("versions".into(), Value::Array(versions));
     object.extend(resting);
     object.insert("superseded_by".into(), superseded_by);
-    if let Some(bound) = bound {
+    if let Some((bound, relationships)) = bound {
         object.insert("bound".into(), bound);
+        object.insert("relationships".into(), relationships);
     }
     object.insert("notes".into(), notes);
     if let Some((book, unheld)) = book {
@@ -7250,6 +7689,10 @@ fn standing_json(
         "accepted".into(),
         json!({"by": standing.decided_by, "entry": standing.decided_in}),
     );
+    if let Some(relationship) = &proposal.relationship {
+        object.insert("relationship".into(), json!(relationship));
+        object.insert("line".into(), json!(relationship.line()));
+    }
     object
 }
 
@@ -7525,6 +7968,9 @@ fn query(
                 proposal.version,
                 proposal.statement
             ));
+            if let Some(relationship) = &proposal.relationship {
+                lines.push_str(&format!("  {}\n", relationship.line()));
+            }
             for scenario in &proposal.scenarios {
                 lines.push_str(&format!("  - {scenario}\n"));
             }
@@ -7780,6 +8226,9 @@ fn search(
                 ));
             }
             claims.push(Value::Object(object));
+            if let Some(relationship) = &proposal.relationship {
+                lines.push_str(&format!("  {}\n", relationship.line()));
+            }
             if let Some(excerpt) = &found.excerpt {
                 lines.push_str(&format!("  excerpt: {excerpt}\n"));
             }

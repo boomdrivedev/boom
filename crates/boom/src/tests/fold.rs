@@ -1812,3 +1812,72 @@ fn the_rows_are_the_judges_batches_whatever_an_entry_does() {
         assert!(met.contains(what), "{what}: {met:?}");
     }
 }
+
+/// A relationship of `catalog` and `checkout` folded onto a store of twenty
+/// relationships of other contexts, each statement with the marker: no
+/// read hands the judge one of them, and the one other relationship of the
+/// pair is handed to it.
+#[test]
+fn a_relationship_among_many() {
+    let place = Place::new();
+    place.made();
+    let context = |name: &str| {
+        let glob = format!("shop:src/{name}/**");
+        place.json(&[
+            "propose",
+            "context",
+            name,
+            "It owns its part.",
+            "--path",
+            &glob,
+            "--provenance",
+            "run-1",
+        ]);
+    };
+    let relating = |name: &str, statement: &str, [upstream, downstream]: [&str; 2]| {
+        place.json(&[
+            "propose",
+            "relationship",
+            name,
+            statement,
+            "--pattern",
+            "conformist",
+            "--upstream",
+            upstream,
+            "--downstream",
+            downstream,
+            "--provenance",
+            "run-1",
+        ]);
+    };
+    context("catalog");
+    context("checkout");
+    for at in 0..20 {
+        let other = format!("part-{at}");
+        context(&other);
+        // Each names one of the two contexts, and none names both.
+        let one = if at % 2 == 0 { "catalog" } else { "checkout" };
+        relating(
+            &format!("{other}-conforms"),
+            &format!("{MARKER} {at}"),
+            [one, &other],
+        );
+    }
+    const PAIR: &str = "the-other-of-the-pair";
+    relating("checkout-conforms", PAIR, ["catalog", "checkout"]);
+    relating("catalog-conforms", "The last.", ["checkout", "catalog"]);
+    let events = log(&place);
+    let fold = Fold::new();
+    let last = fold.fold(&events).pop().unwrap();
+    assert_eq!(fold.judgment(last.number), (true, None));
+    let marked = fold
+        .rows("versions")
+        .iter()
+        .filter(|row| row.to_string().contains(MARKER))
+        .count();
+    assert_eq!(marked, 20);
+    for read in &last.reads {
+        assert!(!read.holds(MARKER), "{}", read.sql);
+    }
+    assert!(last.reads.iter().any(|read| read.holds(PAIR)));
+}

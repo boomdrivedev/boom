@@ -59,6 +59,7 @@ mod pins;
 mod plan_words;
 mod published;
 mod query;
+mod relationships;
 mod repositories;
 mod resident;
 mod rounds;

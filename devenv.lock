@@ -163,17 +163,17 @@
     "schemas": {
       "flake": false,
       "locked": {
-        "lastModified": 1798047997,
-        "narHash": "sha256-82AP6o4o0BpWbjMf3Bj9tfflaCO5lFEb08HmBDzdlwI=",
+        "lastModified": 1798466631,
+        "narHash": "sha256-hB2ymfrCOS+sg9FhwEN/S9fIVuOFe2iMQDfMAzeNSb8=",
         "owner": "boomdrivedev",
         "repo": "schemas",
-        "rev": "f3135766a4453a7ad47ccefc1886a829d7e2704b",
+        "rev": "520da9352c925a82e326a4b1a15f1f9d0d6e2f88",
         "type": "github"
       },
       "original": {
         "owner": "boomdrivedev",
         "repo": "schemas",
-        "rev": "f3135766a4453a7ad47ccefc1886a829d7e2704b",
+        "rev": "520da9352c925a82e326a4b1a15f1f9d0d6e2f88",
         "type": "github"
       }
     },

@@ -24,13 +24,14 @@ use ssh_key::PublicKey;
 
 use crate::claim::{self, Kind, Proposal};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
+use crate::relationship::Relationship;
 use crate::{repository, sign};
 
 /// The rule set this boom writes each new entry under, and the newest
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 10;
+pub const RULES: u32 = 12;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -97,6 +98,15 @@ pub const KEYS: u32 = 8;
 /// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
 /// counts for nothing. Rule set 9 adds no rule over rule set 8.
 pub const INTENTS: u32 = 10;
+
+/// The rule set from which a claim is a relationship between two contexts
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind). It is
+/// a new kind with a field of its own, so its rules are a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
+/// counts for nothing. Rule set 11 is that of the other parts of version 8
+/// of the store, and this boom adds no rule for it over rule set 10: it
+/// refuses each of those parts by its name.
+pub const RELATIONSHIPS: u32 = 12;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -707,12 +717,29 @@ impl State {
                 .is_some_and(|own| own.kind == Kind::Term && own.standing.is_some())
     }
 
+    /// Each relationship whose accepted version names the context `context`,
+    /// by name, with that version and how it relates the two.
+    pub fn relationships_of(&self, context: &str) -> Vec<(&Claim, &Version, &Relationship)> {
+        self.claims
+            .values()
+            .filter(|claim| claim.kind == Kind::Relationship)
+            .filter_map(|claim| {
+                let version = claim.version(claim.standing.as_deref()?)?;
+                let relationship = version.proposal.relationship.as_ref()?;
+                relationship
+                    .pair()
+                    .contains(&context)
+                    .then_some((claim, version, relationship))
+            })
+            .collect()
+    }
+
     /// Each claim that stands with its standing version: for
     /// `Some(repository)`, those whose standing version binds that
     /// repository, a context named in `contexts`, or the whole system, less
     /// each term of the whole system that a term of the repository stands
     /// over; for `None`, every one. In the order invariants, decisions,
-    /// assumptions, terms, contexts, narratives and outlines, each kind by
+    /// assumptions, terms, contexts, relationships, narratives and outlines, each kind by
     /// name and a term then by its repository
     /// (an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log).
     pub fn standing_for(
@@ -727,6 +754,7 @@ impl State {
             Kind::Assumption,
             Kind::Term,
             Kind::Context,
+            Kind::Relationship,
             Kind::Narrative,
             Kind::Outline,
         ] {
@@ -830,6 +858,7 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
         ));
     }
     check_intents_rule_set(entry)?;
+    check_relationships_rule_set(entry)?;
     check_form(&entry.act)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
@@ -888,6 +917,22 @@ fn check_intents_rule_set(entry: &Entry) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A relationship comes with rule set [`RELATIONSHIPS`]: one of an earlier
+/// rule set counts for nothing.
+fn check_relationships_rule_set(entry: &Entry) -> Result<(), String> {
+    match &entry.act {
+        Act::Proposed { claim, .. }
+            if claim.kind == Kind::Relationship && entry.rules < RELATIONSHIPS =>
+        {
+            Err(format!(
+                "a relationship comes with rule set {RELATIONSHIPS}: this one is of rule set {}",
+                entry.rules
+            ))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// What a signed act of rule set 2 links holds: its `read_up_to` names an
@@ -1009,6 +1054,13 @@ fn check_form(act: &Act) -> Result<(), String> {
                     Kind::Context => {
                         return Err(format!(
                             "a context binds the repositories of its globs, and no context: {} binds {}",
+                            claim.name,
+                            crate::repository::words(bound)
+                        ))
+                    }
+                    Kind::Relationship => {
+                        return Err(format!(
+                            "{BINDS_ITS_CONTEXTS}, and no context: {} binds {}",
                             claim.name,
                             crate::repository::words(bound)
                         ))
@@ -1621,7 +1673,89 @@ fn check_accepts(
                 .map_err(|why| naming(&named.name, &named.version, why))?,
         );
     }
-    whole("accept", "accepted", versions, &verdicts)
+    let verdict = whole("accept", "accepted", versions, &verdicts)?;
+    if verdict == Verdict::Counts {
+        check_accepted_relationships(state, versions)?;
+    }
+    Ok(verdict)
+}
+
+/// The relationships that one accept of `versions` takes, judged whole: a
+/// relationship stands only between two contexts that are accepted before
+/// it or with it, and where the accept leaves two contexts with more than
+/// one accepted relationship, each names its terms
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+fn check_accepted_relationships(state: &State, versions: &[Named]) -> Result<(), String> {
+    let taken: Vec<(&Named, &Relationship)> = versions
+        .iter()
+        .filter_map(|named| {
+            let (_, found) = find(state, &named.name, &named.version).ok()?;
+            Some((named, found.proposal.relationship.as_ref()?))
+        })
+        .collect();
+    for (named, relationship) in &taken {
+        let lacking: Vec<&str> = relationship
+            .contexts()
+            .into_iter()
+            .filter_map(|stored| Some(stored.split_once('@')?.0))
+            .filter(|context| {
+                !versions.iter().any(|also| also.name == *context)
+                    && !state
+                        .named(context)
+                        .iter()
+                        .any(|claim| claim.standing.is_some())
+            })
+            .collect();
+        let why = match lacking.as_slice() {
+            [] => continue,
+            [one] => format!("the context {one} has no accepted version"),
+            _ => format!(
+                "the contexts {} have no accepted version",
+                lacking.join(" and ")
+            ),
+        };
+        return Err(format!(
+            "{}@{}: {why}: a relationship stands between two accepted contexts, accepted before it or in the same accept",
+            named.name, named.version
+        ));
+    }
+    // Each relationship that is accepted once the accept counts, at the
+    // version that then stands.
+    let after: Vec<(&str, &str, &Relationship)> = state
+        .claims
+        .values()
+        .filter(|claim| claim.kind == Kind::Relationship)
+        .filter_map(|claim| {
+            let version = versions
+                .iter()
+                .find(|named| named.name == claim.name)
+                .map(|named| named.version.as_str())
+                .or(claim.standing.as_deref())?;
+            let relationship = claim.version(version)?.proposal.relationship.as_ref()?;
+            Some((claim.name.as_str(), version, relationship))
+        })
+        .collect();
+    for (_, relationship) in &taken {
+        let of_pair: Vec<&(&str, &str, &Relationship)> = after
+            .iter()
+            .filter(|(_, _, other)| other.pair() == relationship.pair())
+            .collect();
+        let unnamed: Vec<String> = of_pair
+            .iter()
+            .filter(|(_, _, other)| other.terms.is_empty())
+            .map(|(name, version, _)| format!("{name}@{version}"))
+            .collect();
+        if of_pair.len() > 1 && !unnamed.is_empty() {
+            return Err(format!(
+                "{} would have {} accepted relationships, and each of several names its terms: {} {} none",
+                relationship.pair().join(" and "),
+                of_pair.len(),
+                unnamed.join(" and "),
+                if unnamed.len() == 1 { "names" } else { "name" }
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The judge's own check of an accept of `versions` by the person
@@ -2172,7 +2306,103 @@ fn check_proposal(
     if proposal.kind == Kind::Outline {
         check_outline(state, proposal, attach)?;
     }
+    if let Some(relationship) = &proposal.relationship {
+        check_relationship(state, name, relationship, attach)?;
+    }
     Ok(Verdict::Counts)
+}
+
+/// What a relationship binds, for each refusal of another binding.
+pub const BINDS_ITS_CONTEXTS: &str = "a relationship binds the repositories of its two contexts";
+
+/// The relationship of the claim `name`: each of its contexts is a version
+/// of a context that no person rejected and no author withdrew, each of its
+/// terms a version of a term, each term one time, and it binds the
+/// repositories of its contexts. A term crosses in one relationship of two
+/// contexts, so no accepted or proposed version of another relationship of
+/// the two names a term of it, at any version of the term, whatever the
+/// direction and the pattern of either
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+fn check_relationship(
+    state: &State,
+    name: &str,
+    relationship: &Relationship,
+    attach: Option<&Attach>,
+) -> Result<(), String> {
+    let mut named: Vec<String> = Vec::new();
+    for stored in relationship.contexts() {
+        let (target, version) = claim::edge(stored)?;
+        let (context, found) = find(state, target, version)?;
+        if context.kind != Kind::Context {
+            return Err(format!(
+                "{target} is not a context: it is {} {}",
+                claim::article(context.kind),
+                context.kind.as_str()
+            ));
+        }
+        if matches!(found.status, Status::Rejected | Status::Withdrawn) {
+            return Err(format!(
+                "a relationship joins two contexts of the store: {stored} is {}",
+                found.status.as_str()
+            ));
+        }
+        named.extend(found.repositories.iter().cloned());
+    }
+    named.sort();
+    named.dedup();
+    if repositories(attach) != named.as_slice() {
+        return Err(format!(
+            "{BINDS_ITS_CONTEXTS}: {name} binds {}, and its contexts bind {}",
+            crate::repository::words(repositories(attach)),
+            crate::repository::words(&named)
+        ));
+    }
+    let mut terms: Vec<Key> = Vec::with_capacity(relationship.terms.len());
+    for crossing in &relationship.terms {
+        let (target, version) = claim::edge(&crossing.term)?;
+        let (term, _) = find(state, target, version)
+            .map_err(|why| format!("the term {}: {why}", crossing.term))?;
+        if term.kind != Kind::Term {
+            return Err(format!(
+                "{target} is not a term: it is {} {}",
+                claim::article(term.kind),
+                term.kind.as_str()
+            ));
+        }
+        if terms.contains(&term.key()) {
+            return Err(crate::relationship::names_twice(target));
+        }
+        terms.push(term.key());
+    }
+    let others = state
+        .claims
+        .values()
+        .filter(|claim| claim.kind == Kind::Relationship && claim.name != name)
+        .flat_map(|claim| claim.versions.iter().map(move |version| (claim, version)))
+        .filter(|(_, version)| matches!(version.status, Status::Accepted | Status::Proposed));
+    for (claim, version) in others {
+        let Some(other) = &version.proposal.relationship else {
+            continue;
+        };
+        if other.pair() != relationship.pair() {
+            continue;
+        }
+        for crossing in &other.terms {
+            let (target, meant) = claim::edge(&crossing.term)?;
+            if state
+                .holding(target, meant)
+                .is_some_and(|term| terms.contains(&term.key()))
+            {
+                return Err(format!(
+                    "{target} crosses {}@{} already, which is {}: between two contexts, a term crosses in one relationship alone",
+                    claim.name,
+                    version.proposal.version,
+                    version.status.as_str()
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Only a narrative's version names images, from rule set 3
@@ -3216,6 +3446,7 @@ fn naming(name: &str, version: &str, why: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::relationship::{Crossing, DownstreamRole, Parties, Pattern, Side};
 
     /// Two invariants of one name, one version and two statements: a version
     /// is 48 bits of its content's hash, and these two share them.
@@ -3462,5 +3693,431 @@ mod tests {
                     .to_owned()
             )
         );
+    }
+
+    const PROPOSED: Status = Status::Proposed;
+    const ACCEPTED: Status = Status::Accepted;
+
+    /// The relationships' tests' state: the contexts `catalog`, `checkout`
+    /// and `shipping` of `shop` and `ledger` of `books`, and the terms
+    /// `price`, in two versions, and `money`, each accepted.
+    fn shop() -> State {
+        let mut state = State::default();
+        for (name, repository) in [
+            ("catalog", "shop"),
+            ("checkout", "shop"),
+            ("shipping", "shop"),
+            ("ledger", "books"),
+        ] {
+            let context = Proposal::context(
+                name,
+                "It owns its part.",
+                None,
+                None,
+                &[format!("{repository}:src/{name}/**")],
+            );
+            hold(&mut state, context, &[repository], None, ACCEPTED);
+        }
+        for (name, meaning) in [
+            ("price", "What a thing costs."),
+            ("money", "An amount and its currency."),
+        ] {
+            let term = Proposal::term(name, meaning, None, None, Some("shop"), &[]);
+            hold(&mut state, term, &["shop"], Some("shop"), ACCEPTED);
+        }
+        let first = version_of(&state, "price");
+        let second = Proposal::term(
+            "price",
+            "What a thing costs, with tax.",
+            None,
+            Some(first),
+            Some("shop"),
+            &[],
+        );
+        hold(&mut state, second, &["shop"], Some("shop"), PROPOSED);
+        state
+    }
+
+    /// Puts `proposal` into `state`, at `status`.
+    fn hold(
+        state: &mut State,
+        proposal: Proposal,
+        repositories: &[&str],
+        term: Option<&str>,
+        status: Status,
+    ) {
+        let claim = state
+            .claims
+            .entry(key(&proposal.name, term))
+            .or_insert_with(|| Claim {
+                name: proposal.name.clone(),
+                kind: proposal.kind,
+                repository: term.map(str::to_owned),
+                standing: None,
+                versions: Vec::new(),
+                whole: true,
+            });
+        if status == ACCEPTED {
+            claim.standing = Some(proposal.version.clone());
+        }
+        claim.versions.push(Version {
+            proposal,
+            repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
+            contexts: Vec::new(),
+            proposer: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            proposed_in: 2,
+            status,
+            decided_by: (status == ACCEPTED).then_some("ada".to_owned()),
+            decided_in: (status == ACCEPTED).then_some(3),
+            reason: None,
+            imported: None,
+        });
+    }
+
+    /// The first version of the claim `name` in `state`.
+    fn version_of(state: &State, name: &str) -> String {
+        state.named(name)[0].versions[0].proposal.version.clone()
+    }
+
+    /// The first version of `name` in `state`, as an edge names it.
+    fn at(state: &State, name: &str) -> String {
+        format!("{name}@{}", version_of(state, name))
+    }
+
+    /// A relationship `name` with `up` upstream of `down`, crossed by
+    /// `terms`, each an edge, which `up` defines.
+    fn relating(state: &State, name: &str, [up, down]: [&str; 2], terms: &[String]) -> Proposal {
+        let relationship = Relationship {
+            pattern: Pattern::Conformist,
+            parties: Parties::Sides {
+                upstream: Side {
+                    context: at(state, up),
+                    roles: Vec::new(),
+                },
+                downstream: Side {
+                    context: at(state, down),
+                    roles: vec![DownstreamRole::Conformist],
+                },
+            },
+            terms: crossings(terms, &at(state, up)),
+        };
+        related(name, relationship, None)
+    }
+
+    /// A shared kernel `name` of `catalog` and `checkout`.
+    fn kernel(state: &State, name: &str, terms: &[String]) -> Proposal {
+        let relationship = Relationship {
+            pattern: Pattern::SharedKernel,
+            parties: Parties::Equals(vec![at(state, "catalog"), at(state, "checkout")]),
+            terms: crossings(terms, &at(state, "catalog")),
+        };
+        related(name, relationship, None)
+    }
+
+    fn crossings(terms: &[String], context: &str) -> Vec<Crossing> {
+        terms
+            .iter()
+            .map(|term| Crossing {
+                term: term.clone(),
+                context: context.to_owned(),
+            })
+            .collect()
+    }
+
+    fn related(name: &str, relationship: Relationship, base: Option<String>) -> Proposal {
+        let mut proposal = Proposal::new(
+            Kind::Relationship,
+            name,
+            "They share one model.",
+            Vec::new(),
+            None,
+            base,
+            None,
+        );
+        proposal.relationship = Some(relationship);
+        proposal.version = proposal.fingerprint(None);
+        proposal
+    }
+
+    /// The judge's verdict on `proposal`, of the rule set `rules`, that
+    /// binds `repositories`.
+    fn judged(state: &State, proposal: &Proposal, repositories: &[&str], rules: u32) -> Verdict {
+        let entry = Entry {
+            at: 1,
+            rules,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(proposal.clone()),
+                imported: None,
+                attach: (!repositories.is_empty()).then(|| Attach {
+                    repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
+                    contexts: Vec::new(),
+                }),
+            },
+        };
+        judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
+    }
+
+    /// Why the judge refuses `proposal`, which binds `shop`.
+    fn refused(state: &State, proposal: &Proposal) -> String {
+        match judged(state, proposal, &["shop"], RULES) {
+            Verdict::Refused(why) => why,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    const PAIR: [&str; 2] = ["catalog", "checkout"];
+
+    #[test]
+    fn a_relationship_comes_with_its_rule_set() {
+        let state = shop();
+        let one = relating(&state, "one", PAIR, &[]);
+        assert_eq!(judged(&state, &one, &["shop"], RULES), Verdict::Counts);
+        for rules in [10, 11] {
+            assert_eq!(
+                judged(&state, &one, &["shop"], rules),
+                Verdict::Refused(format!(
+                    "a relationship comes with rule set 12: this one is of rule set {rules}"
+                ))
+            );
+        }
+    }
+
+    #[test]
+    fn a_relationship_joins_two_contexts_of_the_store() {
+        let mut state = shop();
+        let price = at(&state, "price");
+        let mut other = relating(&state, "one", PAIR, &[]);
+        let mut to = |context: &str| {
+            if let Some(Parties::Sides { upstream, .. }) =
+                other.relationship.as_mut().map(|found| &mut found.parties)
+            {
+                context.clone_into(&mut upstream.context);
+            }
+            other.version = other.fingerprint(None);
+            other.clone()
+        };
+        for (context, words) in [
+            ("catalogue@0123456789ab", "no claim has the name catalogue"),
+            (
+                "catalog@0123456789ab",
+                "the claim catalog has no version 0123456789ab",
+            ),
+            (&price, "price is not a context: it is a term"),
+        ] {
+            let why = refused(&state, &to(context));
+            assert!(why.contains(words), "{words}: {why}");
+        }
+        let one = relating(&state, "one", PAIR, &[]);
+        for status in [Status::Rejected, Status::Withdrawn] {
+            let catalog = state.claims.get_mut(&key("catalog", None)).unwrap();
+            catalog.standing = None;
+            catalog.versions[0].status = status;
+            let why = refused(&state, &one);
+            assert!(why.contains(&format!("is {}", status.as_str())), "{why}");
+        }
+        state
+            .claims
+            .get_mut(&key("catalog", None))
+            .unwrap()
+            .versions[0]
+            .status = PROPOSED;
+        assert_eq!(judged(&state, &one, &["shop"], RULES), Verdict::Counts);
+    }
+
+    #[test]
+    fn a_relationship_binds_the_repositories_of_its_contexts() {
+        let state = shop();
+        let one = relating(&state, "one", ["catalog", "ledger"], &[]);
+        assert_eq!(
+            judged(&state, &one, &["books", "shop"], RULES),
+            Verdict::Counts
+        );
+        for bound in [&["shop"][..], &["books", "docs", "shop"], &[]] {
+            let Verdict::Refused(why) = judged(&state, &one, bound, RULES) else {
+                panic!("{bound:?} counts");
+            };
+            assert!(why.starts_with(BINDS_ITS_CONTEXTS), "{why}");
+        }
+    }
+
+    #[test]
+    fn a_relationship_names_terms_of_the_store() {
+        let state = shop();
+        let price = at(&state, "price");
+        let newer = format!(
+            "price@{}",
+            state.named("price")[0].versions[1].proposal.version
+        );
+        for (terms, words) in [
+            (
+                vec![at(&state, "shipping")],
+                "shipping is not a term: it is a context",
+            ),
+            (
+                vec!["cost@0123456789ab".to_owned()],
+                "no claim has the name cost",
+            ),
+            (vec![price, newer], "it names price two times"),
+        ] {
+            let why = refused(&state, &relating(&state, "one", PAIR, &terms));
+            assert!(why.contains(words), "{words}: {why}");
+        }
+    }
+
+    #[test]
+    fn a_relationship_beside_another_of_its_pair() {
+        let mut state = shop();
+        let price = at(&state, "price");
+        let money = at(&state, "money");
+        let newer = format!(
+            "price@{}",
+            state.named("price")[0].versions[1].proposal.version
+        );
+        let first = relating(&state, "first", PAIR, std::slice::from_ref(&price));
+        hold(&mut state, first.clone(), &["shop"], None, ACCEPTED);
+        let turned = ["checkout", "catalog"];
+        // Each upstream of the other, a shared kernel beside it, a pair
+        // that shares one context alone, and one with no term yet.
+        for counts in [
+            relating(&state, "second", turned, std::slice::from_ref(&money)),
+            kernel(&state, "second", std::slice::from_ref(&money)),
+            relating(
+                &state,
+                "second",
+                ["catalog", "shipping"],
+                std::slice::from_ref(&price),
+            ),
+            relating(&state, "second", turned, &[]),
+        ] {
+            assert_eq!(judged(&state, &counts, &["shop"], RULES), Verdict::Counts);
+        }
+        for (term, second) in [
+            (
+                &price,
+                relating(&state, "second", turned, std::slice::from_ref(&price)),
+            ),
+            (
+                &newer,
+                kernel(&state, "second", std::slice::from_ref(&newer)),
+            ),
+        ] {
+            assert_eq!(
+                refused(&state, &second),
+                format!(
+                    "price crosses first@{} already, which is accepted: between two contexts, a term crosses in one relationship alone",
+                    first.version
+                ),
+                "{term}"
+            );
+        }
+        // An amendment is held to the other relationships, and never to
+        // the versions of its own.
+        let mut amended = relating(&state, "first", turned, std::slice::from_ref(&price));
+        amended.base = Some(first.version.clone());
+        amended.version = amended.fingerprint(None);
+        assert_eq!(judged(&state, &amended, &["shop"], RULES), Verdict::Counts);
+        let second = kernel(&state, "second", std::slice::from_ref(&money));
+        hold(&mut state, second.clone(), &["shop"], None, PROPOSED);
+        let mut taking = kernel(&state, "second", std::slice::from_ref(&price));
+        taking.base = Some(second.version.clone());
+        taking.version = taking.fingerprint(None);
+        assert!(refused(&state, &taking).starts_with("price crosses first@"));
+        // A rejected version holds its terms no longer.
+        state.claims.get_mut(&key("first", None)).unwrap().versions[0].status = Status::Rejected;
+        assert_eq!(judged(&state, &taking, &["shop"], RULES), Verdict::Counts);
+    }
+
+    /// The versions `names` of `state` as an accept names them.
+    fn taken(state: &State, names: &[&str]) -> Vec<Named> {
+        names
+            .iter()
+            .map(|name| Named {
+                name: (*name).to_owned(),
+                version: version_of(state, name),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_relationship_is_accepted_between_accepted_contexts() {
+        let mut state = shop();
+        let one = relating(&state, "one", PAIR, &[]);
+        hold(&mut state, one.clone(), &["shop"], None, PROPOSED);
+        assert_eq!(
+            check_accepted(&state, "ada", &taken(&state, &["one"])),
+            Ok(Verdict::Counts)
+        );
+        for name in PAIR {
+            let context = state.claims.get_mut(&key(name, None)).unwrap();
+            context.standing = None;
+            context.versions[0].status = PROPOSED;
+            context.versions[0].decided_by = None;
+        }
+        for (names, words) in [
+            (
+                &["one"][..],
+                "the contexts catalog and checkout have no accepted version",
+            ),
+            (
+                &["one", "catalog"],
+                "the context checkout has no accepted version",
+            ),
+        ] {
+            let why = check_accepted(&state, "ada", &taken(&state, names)).unwrap_err();
+            assert!(
+                why.starts_with(&format!("one@{}: {words}", one.version)),
+                "{why}"
+            );
+        }
+        assert_eq!(
+            check_accepted(
+                &state,
+                "ada",
+                &taken(&state, &["one", "catalog", "checkout"])
+            ),
+            Ok(Verdict::Counts)
+        );
+    }
+
+    #[test]
+    fn a_relationship_that_names_no_term_is_accepted_alone() {
+        let mut state = shop();
+        let none = relating(&state, "none", PAIR, &[]);
+        let money = relating(
+            &state,
+            "with-money",
+            ["checkout", "catalog"],
+            &[at(&state, "money")],
+        );
+        hold(&mut state, none.clone(), &["shop"], None, PROPOSED);
+        hold(&mut state, money, &["shop"], None, PROPOSED);
+        let accepted =
+            |state: &State, names: &[&str]| check_accepted(state, "ada", &taken(state, names));
+        for alone in ["none", "with-money"] {
+            assert_eq!(accepted(&state, &[alone]), Ok(Verdict::Counts));
+        }
+        let words = format!(
+            "catalog and checkout would have 2 accepted relationships, and each of several names its terms: none@{} names none",
+            none.version
+        );
+        assert_eq!(
+            accepted(&state, &["none", "with-money"]),
+            Err(words.clone())
+        );
+        // One accepted before is held to it as one of the same accept.
+        for (before, after) in [("none", "with-money"), ("with-money", "none")] {
+            let mut state = state.clone();
+            let version = version_of(&state, before);
+            let claim = state.claims.get_mut(&key(before, None)).unwrap();
+            claim.standing = Some(version);
+            claim.versions[0].status = ACCEPTED;
+            assert_eq!(accepted(&state, &[after]), Err(words.clone()));
+        }
     }
 }

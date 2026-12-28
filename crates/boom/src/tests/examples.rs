@@ -1060,6 +1060,11 @@ pub fn scenarios() -> Vec<Scenario> {
         run: intents,
     },
     Scenario {
+        name: "relationships",
+        description: "Four contexts and three terms accepted, and the relationships between the contexts: an accepted shared kernel of two equals; two accepted relationships of the same two contexts, each upstream of the other with a term of its own, one of them an open host service that also offers a published language; one that waits with a note on it; and one of another program that counts for nothing, since its term crosses already. A later version of a context leaves the two relationships that name it out of date, and an agent's invariant of rule set 11 waits.",
+        run: relationships,
+    },
+    Scenario {
         name: "stopped",
         description: "A log whose tables stop: a person registered and an agent's invariant, then a person's answer to an intent in the words of version 6 of the store, which boom does not read, and another invariant after it. Each table and each other part is that of the events before the answer.",
         run: stopped,
@@ -2696,6 +2701,159 @@ fn keys(place: &Place) -> &'static str {
     "bo"
 }
 
+/// The example `relationships`: ada accepts the contexts `catalog`,
+/// `checkout`, `core-utils` and `shipping` of `shop` and three terms, and
+/// the relationships between the contexts of each form
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+fn relationships(place: &Place) -> &'static str {
+    use boom::entry::{Act, Actor, Attach, Entry};
+    let ada = place.made();
+    let agreed = |args: &[&str]| -> String {
+        let mut all = args.to_vec();
+        all.extend(["--provenance", "run-1"]);
+        let version = version(&ran(place, &all));
+        place.accepted(args[2], &version, &ada);
+        version
+    };
+    let mut catalog = String::new();
+    for (name, statement) in [
+        ("catalog", "What the shop sells, and at what price."),
+        ("checkout", "What a person buys, and how they pay."),
+        ("core-utils", "What each part of the shop counts with."),
+        ("shipping", "How an order reaches the person."),
+    ] {
+        let glob = format!("shop:src/{name}/**");
+        let version = agreed(&["propose", "context", name, statement, "--path", &glob]);
+        if name == "catalog" {
+            catalog = version;
+        }
+    }
+    for (name, meaning) in [
+        ("price", "What a thing costs."),
+        ("money", "An amount and its currency."),
+        ("order-placed", "A person bought what an order names."),
+    ] {
+        agreed(&["propose", "term", name, meaning, "--repository", "shop"]);
+    }
+    agreed(&[
+        "propose",
+        "relationship",
+        "checkout-and-core-utils-share-money",
+        "Both count money in one way, and change it together.",
+        "--pattern",
+        "shared_kernel",
+        "--between",
+        "core-utils",
+        "--between",
+        "checkout",
+        "--term",
+        "money=core-utils",
+    ]);
+    let price = {
+        agreed(&[
+            "propose",
+            "relationship",
+            "checkout-takes-the-prices-of-catalog",
+            "The catalog gives each price in one published form, and checkout takes it as it is.",
+            "--pattern",
+            "open_host_service",
+            "--upstream",
+            "catalog",
+            "--upstream-role",
+            "published_language",
+            "--downstream",
+            "checkout",
+            "--downstream-role",
+            "conformist",
+            "--term",
+            "price=catalog",
+        ]);
+        place.last_proposal("checkout-takes-the-prices-of-catalog")
+    };
+    agreed(&[
+        "propose",
+        "relationship",
+        "catalog-translates-the-orders",
+        "The catalog counts what is sold, in words of its own.",
+        "--pattern",
+        "anticorruption_layer",
+        "--upstream",
+        "checkout",
+        "--downstream",
+        "catalog",
+        "--term",
+        "order-placed=checkout",
+    ]);
+    // Another program's, which the first of `price` leaves for nothing.
+    let mut again = price;
+    again.name = "checkout-reads-the-prices".to_owned();
+    again.version = again.fingerprint(None);
+    let of_shop = || {
+        Some(Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        })
+    };
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_400,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-2".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(again),
+                imported: None,
+                attach: of_shop(),
+            },
+        },
+        None,
+    );
+    let waits = version(&ran(
+        place,
+        &[
+            "propose",
+            "relationship",
+            "shipping-is-a-customer-of-checkout",
+            "Checkout plans what an order holds with shipping, which needs it to send one.",
+            "--pattern",
+            "customer_supplier",
+            "--upstream",
+            "checkout",
+            "--downstream",
+            "shipping",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.noted(
+        &format!("shipping-is-a-customer-of-checkout@{waits}"),
+        0,
+        "Say who plans it.",
+    );
+    agreed(&[
+        "propose",
+        "context",
+        "catalog",
+        "What the shop sells, and at what price, today.",
+        "--path",
+        "shop:src/catalog/**",
+        "--amends",
+        &catalog,
+    ]);
+    place.append_by_hand(
+        &old_proposal(
+            "each-order-has-one-address",
+            "Each order has one address.",
+            &[],
+            11,
+        ),
+        None,
+    );
+    "ada"
+}
+
 /// The signed part of `person`'s act that ends the round on the batch
 /// headed by `claim@version`, as the judge writes it for the cloud, at
 /// the time of the log's last entry and read up to it.
@@ -3288,6 +3446,98 @@ impl Levels {
     }
 }
 
+/// The forms of a relationship that no example holds, in words.
+fn relationships_not_held(examples: &[(String, Value)]) -> Vec<String> {
+    use boom::relationship::{Parties, Relationship};
+    let name_of = |stored: &str| stored.split_once('@').unwrap().0.to_owned();
+    let mut held = [false; 6];
+    for (_, example) in examples {
+        let counted = counted_of(example);
+        let rows = |table: &str| {
+            example["tables"][table]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        };
+        let versions = rows("versions");
+        let status = |name: &str, version: &str| {
+            versions
+                .iter()
+                .find(|row| row["name"] == name && row["version"] == version)
+                .and_then(|row| row["status"].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        // The pair and the terms of each accepted relationship.
+        let mut accepted: Vec<(Vec<String>, Vec<String>)> = Vec::new();
+        for event in example["events"].as_array().into_iter().flatten() {
+            let claim = signed_of(event)["claim"].clone();
+            let Ok(relationship) =
+                serde_json::from_value::<Relationship>(claim["relationship"].clone())
+            else {
+                continue;
+            };
+            let number = event["number"].as_u64().unwrap_or_default();
+            if !counted.contains(&number) {
+                held[5] |= rows("judgments").iter().any(|row| {
+                    row["seq"] == number
+                        && row["reason"]
+                            .as_str()
+                            .is_some_and(|reason| reason.contains("already"))
+                });
+                continue;
+            }
+            let name = claim["name"].as_str().unwrap_or_default();
+            let version = claim["version"].as_str().unwrap_or_default();
+            let status_of = status(name, version);
+            if status_of == "proposed" {
+                held[2] |= rows("notes")
+                    .iter()
+                    .any(|note| note["claim"] == name && note["version"] == version);
+            }
+            if status_of != "accepted" {
+                continue;
+            }
+            match &relationship.parties {
+                Parties::Equals(_) => held[0] = true,
+                Parties::Sides { upstream, .. } => {
+                    held[1] |= upstream.roles.len() == 2 && !relationship.terms.is_empty();
+                }
+            }
+            held[3] |= relationship.contexts().into_iter().any(|stored| {
+                let (context, meant) = stored.split_once('@').unwrap();
+                status(context, meant) == "superseded"
+            });
+            accepted.push((
+                relationship.pair().into_iter().map(str::to_owned).collect(),
+                relationship
+                    .terms
+                    .iter()
+                    .map(|crossing| name_of(&crossing.term))
+                    .collect(),
+            ));
+        }
+        held[4] |= accepted.iter().enumerate().any(|(at, (pair, terms))| {
+            accepted[..at].iter().any(|(other, others)| {
+                pair == other && !terms.is_empty() && !others.is_empty() && terms != others
+            })
+        });
+    }
+    [
+        "a relationship of two equals",
+        "a relationship with two upstream roles and a term that crosses",
+        "a relationship that waits with a note on it",
+        "a relationship whose context is out of date",
+        "two relationships of the same two contexts with a term each",
+        "a relationship whose term crosses already",
+    ]
+    .into_iter()
+    .zip(held)
+    .filter(|(_, held)| !held)
+    .map(|(words, _)| words.to_owned())
+    .collect()
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -3548,6 +3798,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     missing.extend(levels.not_held());
+    missing.extend(relationships_not_held(examples));
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -3561,8 +3812,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the twenty-one events, an entry of
-/// each rule set from 0 to 10, an intent in each of its six states, with
+/// Together, the examples hold each of the twenty-two events that boom
+/// reads, an entry of each rule set from 0 to 12, an intent in each of its six states, with
 /// a reopen that counts, each of the six acts on an intent as the judge
 /// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -3583,14 +3834,14 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// a repository and a context, each with a claim, a context of two
 /// repositories, an invariant, a decision, an assumption and a term, a
 /// claim at two levels, a proposed version, a claim that a narrative
-/// includes and a claim with an open note.
+/// includes and a claim with an open note; and a relationship of each form.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 21);
-    assert_eq!(boom::judge::RULES, 10);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 22);
+    assert_eq!(boom::judge::RULES, 12);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -3604,6 +3855,26 @@ fn what_the_examples_hold() {
         }
     }
     assert_eq!(not_held(&examples), ["the event v2.Rejected"]);
+}
+
+/// Together, the examples hold a relationship of each form.
+#[test]
+fn relationships_among_the_examples() {
+    assert_eq!(relationships_not_held(&examples()), Vec::<String>::new());
+}
+
+/// With each relationship of two equals taken out of every example, the
+/// check of what the examples hold names a relationship of two equals.
+#[test]
+fn a_form_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events
+                .retain(|event| !signed_of(event)["claim"]["relationship"]["contexts"].is_array());
+        }
+    }
+    assert_eq!(not_held(&examples), ["a relationship of two equals"]);
 }
 
 /// The example `cloud-acts` holds a member's accept, send back that names

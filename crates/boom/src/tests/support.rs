@@ -581,6 +581,20 @@ impl Place {
         self.json(&["show", target])
     }
 
+    /// The newest version of the claim `name` that an entry proposed, as
+    /// the entry holds it.
+    pub fn last_proposal(&self, name: &str) -> boom::claim::Proposal {
+        self.log()
+            .iter()
+            .rev()
+            .filter_map(|entry| boom::entry::Entry::parse(entry["signed"].as_str().unwrap()).ok())
+            .find_map(|entry| match entry.act {
+                boom::entry::Act::Proposed { claim, .. } if claim.name == name => Some(*claim),
+                _ => None,
+            })
+            .unwrap()
+    }
+
     /// Where the store of the drive `local` is.
     pub fn location(&self) -> boom::store::Location {
         boom::store::Location {

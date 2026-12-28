@@ -421,6 +421,18 @@ describe("the WebAssembly judge", () => {
     }
   });
 
+  test("gives the page of the relationship that a note is on, with its line", () => {
+    const example = examples.find((one) => one.name === "relationships");
+    const page = example.pages.find((one) => one.claim === "shipping-is-a-customer-of-checkout");
+    expect(page.relationship.pattern).toBe("customer_supplier");
+    expect(page.line).toBe("checkout -> shipping: customer and supplier");
+    const db = loaded(example.events);
+    expect(JSON.parse(judge.narrative(page.claim, page.version, address, reader(db)))).toEqual(
+      page,
+    );
+    db.close();
+  });
+
   test("names the example, the table and the row where a row is not the judge's", () => {
     const example = examples.find((one) => one.name === "claims");
     const altered = structuredClone(example);

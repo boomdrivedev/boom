@@ -15,6 +15,7 @@ use super::{
 };
 use crate::claim::{Kind, Origin};
 use crate::judge::{Claim, State, Status, Version};
+use crate::relationship::{Piece, Relationship};
 use crate::settings::Signing;
 use crate::store;
 use crate::view::{ClaimLevel, Held, LevelClaims};
@@ -66,6 +67,7 @@ impl Of {
                 Kind::Assumption,
                 Kind::Term,
                 Kind::Context,
+                Kind::Relationship,
             ],
         }
     }
@@ -415,16 +417,23 @@ fn kept<'a>(
             None => Ok(None),
         })
         .collect::<Result<Vec<_>, Failure>>()?;
+    let related: Vec<Option<String>> = held
+        .iter()
+        .map(|(_, version)| crate::search::searched_of(version))
+        .collect();
     let searched: Vec<crate::search::Claim<'_>> = held
         .iter()
         .zip(&bodies)
-        .map(|((claim, version), body)| {
+        .zip(&related)
+        .map(|(((claim, version), body), related)| {
             let imported = version.imported.as_ref();
             crate::search::Claim {
                 name: &claim.name,
                 legacy: imported.and_then(|imported| imported.legacy.as_deref()),
                 statement: &version.proposal.statement,
-                section: imported.and_then(|imported| imported.section.as_deref()),
+                section: related
+                    .as_deref()
+                    .or_else(|| imported.and_then(|imported| imported.section.as_deref())),
                 scenarios: &version.proposal.scenarios,
                 body: body.as_deref(),
             }
@@ -725,6 +734,9 @@ fn item_html(
     } else {
         let _ = write!(html, "<p>{}</p>", escape(&version.proposal.statement));
     }
+    if let Some(relationship) = &version.proposal.relationship {
+        let _ = write!(html, "<p>{}</p>", line_html(relationship, base));
+    }
     if version.proposal.body.is_some() && of != Of::Terms {
         let body = body_text(conn, version.proposal.body.as_deref())?;
         let _ = write!(
@@ -851,9 +863,16 @@ pub fn claim_page(
         html
     };
     let mut main = format!(
-        "<section class=\"title\" id=\"p0\"><h1>{}</h1>{}</section>\n<p class=\"meta\">{} <code>{at}</code> · <span class=\"status\">{}</span> · proposed by {}",
+        "<section class=\"title\" id=\"p0\"><h1>{}</h1>{}</section>\n{}<p class=\"meta\">{} <code>{at}</code> · <span class=\"status\">{}</span> · proposed by {}",
         escape(&shown.proposal.statement),
         notes_on(0),
+        page.relationship
+            .as_ref()
+            .map(|relationship| format!(
+                "<p class=\"line\">{}</p>\n",
+                line_html(relationship, base)
+            ))
+            .unwrap_or_default(),
         claim.kind.as_str(),
         shown.status.as_str(),
         escape(&actor_words(&shown.proposer)),
@@ -945,6 +964,20 @@ pub fn claim_page(
     }
     if claim.kind == Kind::Context {
         main.push_str(&context_html(conn, &state, name, shown, base)?);
+    }
+    if let Some(relationship) = &shown.proposal.relationship {
+        let contexts: Vec<String> = relationship
+            .contexts()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let terms: Vec<String> = relationship
+            .terms
+            .iter()
+            .map(|crossing| crossing.term.clone())
+            .collect();
+        main.push_str(&edges_html(&state, "Its contexts", &contexts, base));
+        main.push_str(&edges_html(&state, "The terms that cross it", &terms, base));
     }
     main.push_str(&edges_html(&state, "Sources", &shown.proposal.source, base));
     main.push_str(&edges_html(
@@ -1176,7 +1209,25 @@ fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result
     ))
 }
 
-/// A context's globs, and each accepted claim that binds it, by kind.
+/// The line of a relationship, each of its contexts and its terms a link
+/// to the page of the version that it names.
+fn line_html(relationship: &Relationship, base: &str) -> String {
+    relationship
+        .pieces()
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Words(words) => escape(words),
+            Piece::Claim(stored) => format!(
+                "<a href=\"{base}/claims/{}\">{}</a>",
+                escape(stored),
+                escape(stored.split_once('@').map_or(stored, |(name, _)| name))
+            ),
+        })
+        .collect()
+}
+
+/// A context's globs, each accepted relationship that names it, and each
+/// accepted claim that binds it, by kind.
 fn context_html(
     conn: &dyn Db,
     state: &State,
@@ -1191,6 +1242,20 @@ fn context_html(
         html.push_str("<ul class=\"edges globs\">\n");
         for glob in &shown.proposal.paths {
             let _ = writeln!(html, "<li><code>{}</code></li>", escape(glob));
+        }
+        html.push_str("</ul>\n");
+    }
+    let relationships = state.relationships_of(name);
+    if !relationships.is_empty() {
+        html.push_str("<h2>Its relationships</h2>\n<ul class=\"edges\" id=\"relationships\">\n");
+        for (claim, version, relationship) in relationships {
+            let _ = writeln!(
+                html,
+                "<li data-claim=\"{n}\"><a href=\"{base}/claims/{n}@{v}\"><code>{n}@{v}</code></a> {}</li>",
+                line_html(relationship, base),
+                n = escape(&claim.name),
+                v = version.proposal.version,
+            );
         }
         html.push_str("</ul>\n");
     }

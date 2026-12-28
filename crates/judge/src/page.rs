@@ -23,6 +23,7 @@ use crate::html;
 use crate::judge::Status;
 use crate::narrative;
 use crate::notes::Shown;
+use crate::relationship::Relationship;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
@@ -43,6 +44,9 @@ pub struct Page {
     pub unnamed: Vec<Included>,
     /// Each note on another version of the claim, in the order written.
     pub others: Vec<Other>,
+    /// How the two contexts of a relationship relate; none for a claim of
+    /// another kind.
+    pub relationship: Option<Relationship>,
 }
 
 /// A note on another version of the page's claim, with the words of its
@@ -119,9 +123,10 @@ impl Included {
 
 impl Page {
     /// The page in its one JSON form, which the WebAssembly module gives
-    /// and each example's `pages` holds.
+    /// and each example's `pages` holds: a relationship's gives
+    /// `relationship`, as its entry holds it, and its `line` too.
     pub fn json(&self) -> Value {
-        json!({
+        let mut json = json!({
             "claim": self.claim,
             "kind": self.kind.as_str(),
             "version": self.version,
@@ -140,7 +145,12 @@ impl Page {
                 .collect::<Vec<_>>(),
             "unnamed": self.unnamed.iter().map(Included::json).collect::<Vec<_>>(),
             "others": self.others.iter().map(Other::json).collect::<Vec<_>>(),
-        })
+        });
+        if let Some(relationship) = &self.relationship {
+            json["relationship"] = json!(relationship);
+            json["line"] = json!(relationship.line());
+        }
+        json
     }
 }
 
@@ -277,6 +287,7 @@ pub fn page(
         paragraphs,
         unnamed,
         others,
+        relationship: shown.proposal.relationship.clone(),
     }))
 }
 

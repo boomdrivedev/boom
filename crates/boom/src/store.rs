@@ -54,6 +54,7 @@ use crate::files::Files;
 use crate::fit::{self, Bodies};
 use crate::judge::{self, Claim, Proof, State, Verdict, Version};
 use crate::ledger::{self, Logged};
+use crate::relationship::Relationship;
 use crate::sign::{self, Signer, Touch};
 use crate::Failure;
 
@@ -2400,6 +2401,22 @@ pub fn bound_to(db: &dyn Db, context: &str) -> Result<Vec<Bound>, Failure> {
     .collect()
 }
 
+/// The relationships whose accepted version names the context `context`,
+/// whole, and no other claim, for `boom show` of a context.
+pub fn relating_to(db: &dyn Db, context: &str) -> Result<State, Failure> {
+    let mut state = State::default();
+    load_claims(
+        db,
+        &mut state,
+        "WHERE EXISTS (SELECT 1 FROM edges WHERE edges.name = claims.name \
+         AND edges.version = claims.standing AND edges.edge = 'relates' \
+         AND edges.target_name = ?)",
+        &binds![context],
+        Reading::Whole,
+    )?;
+    Ok(state)
+}
+
 /// A version whose `source` or `changes` names a claim, as the tables
 /// hold it, for `boom show` to give the claims that rest on a claim.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2856,6 +2873,8 @@ pub struct VersionView {
     /// The intent versions it came from, each `<name>@<version>`, in
     /// order.
     pub intents: Vec<String>,
+    /// How the two contexts of a relationship relate.
+    pub relationship: Option<Relationship>,
     /// The repositories its proposal binds.
     pub repositories: Vec<String>,
     /// The contexts its proposal binds, each `<name>@<version>` of the
@@ -2932,6 +2951,7 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             cause: proposal.cause,
             supersedes: proposal.supersedes,
             intents: proposal.intents,
+            relationship: proposal.relationship,
             repositories: from_json(&repositories)?,
             contexts: from_json(&contexts)?,
             proposer: from_json(&proposer)?,
