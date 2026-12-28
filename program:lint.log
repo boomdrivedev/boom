@@ -1,0 +1,47 @@
+--- stderr ---
+    Blocking waiting for file lock on build directory
+    Checking smallvec v1.16.6
+   Compiling libc v0.2.191
+   Compiling regex-syntax v0.8.12
+   Compiling weir-git-tree v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+    Checking icu_normalizer v2.4.0
+    Checking parking_lot_core v0.9.12
+   Compiling regex-automata v0.4.19
+    Checking idna_adapter v1.2.2
+    Checking parking_lot v0.12.5
+    Checking idna v1.1.0
+    Checking hyper v1.13.0
+   Compiling regex v1.13.2
+    Checking url v2.5.9
+    Checking hyper-util v0.1.21
+    Checking referencing v0.60.2
+    Checking tower-http v0.6.11
+    Checking hyper-rustls v0.27.10
+    Checking tlog_tiles v0.2.0
+    Checking reqwest v0.13.5
+   Compiling clang-sys v1.9.1
+    Checking weir-tree v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+    Checking jsonschema v0.60.2
+   Compiling bindgen v0.72.1
+   Compiling boom-program v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fboom-maps-contexts-and-their-relationships+2F2/crates/boom-program)
+   Compiling libsqlite3-sys v0.35.0
+    Checking weir-instance v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+    Checking weir-attach v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+    Checking boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fboom-maps-contexts-and-their-relationships+2F2/crates/judge)
+    Checking rusqlite v0.37.0
+    Checking livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+    Checking livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+    Checking livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+    Checking livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+    Checking weir-resident v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+    Checking boom v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fboom-maps-contexts-and-their-relationships+2F2/crates/boom)
+error[E0433]: cannot find module or crate `boom_judge` in this scope
+    --> crates/boom-program/tests/end_to_end/../../../boom/src/tests/support.rs:1659:24
+     |
+1659 |     let repositories = boom_judge::tables::repository_names(db).unwrap();
+     |                        ^^^^^^^^^^ use of unresolved module or unlinked crate `boom_judge`
+     |
+     = help: if you wanted to use a crate named `boom_judge`, use `cargo add boom_judge` to add it to your `Cargo.toml`
+
+For more information about this error, try `rustc --explain E0433`.
+error: could not compile `boom-program` (test "end_to_end") due to 1 previous error
