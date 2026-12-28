@@ -1,49 +1,30 @@
 # Verify
 
-The change goes back to its apply stage: `root:format` fails on eight
-files of `examples/`. The gate requires that task of the branch, so the
-change is not archived. The rest of the work holds against the change,
-judged by reading the code, the tests and the documents.
-
-## What fails
-
-`sluice exec main -- moon run root:format`, at `38090f34`, exits 1:
-"Error: unexpected changes detected, --fail-on-change is enabled", with
-"formatted 352 files (8 changed)":
-
-- `examples/accepts-and-rejects.json`
-- `examples/claims-by-level.json`
-- `examples/claims.json`
-- `examples/context-map.json`
-- `examples/narratives.json`
-- `examples/older-forms.json`
-- `examples/pages.json`
-- `examples/relationships.json`
-
-`write_examples` spreads each short list, such as `"globs"`, over several
-lines, and treefmt puts it on one. In the seven older files the change
-undid the form that they had. Run the repository's formatter over
-`examples/` and commit the files.
+The work holds against the change, judged by reading the code, the tests
+and the documents at `606b565c`. No test ran: by the person's word, tests
+run on the Mac Studio, on the bolt's newest head. The runs under "Owed"
+have not happened, and this report claims no result for them.
 
 ## The checks
 
 `sluice exec bolt/boom-maps-contexts-and-their-relationships`, the whole
-gate, was not run: by the person's word, no test runs on this computer. So
-the gate gave no verdict. These checks, which run no test, ran alone:
+gate, was not run, for the same reason. So the gate gave no verdict. These
+checks, which run no test, ran alone:
 
 | Check | Outcome |
 |---|---|
-| `root:format` | fails, as above |
+| `root:format` | passes, 352 files, 0 changed |
+| `root:schemas` | passes |
 | `judge:format`, `judge:lint` | pass, from moon's cache |
 | `boom:format`, `boom:lint` | pass, from moon's cache |
-| `root:schemas` | passes |
 | `root:terms` | exits 0, and checked nothing: "no store, so no term of boom is accepted" |
+| `check-openspec` | passes: 39 specs and 5 open changes, each valid and each archiving to valid specs |
 
 ## OpenSpec
 
 - `openspec validate booms-judge-gives-the-map-of-every-context-and-its-relationships --strict`:
   valid.
-- `openspec instructions apply --json`: `all_done`, 21 of 21 tasks. A tick
+- `openspec instructions apply --json`: `all_done`, 22 of 22 tasks. A tick
   that names a test run is not evidence here that the test passes.
 
 ## The requirements
