@@ -1,7 +1,7 @@
 //! A stand-in for the cloud on 127.0.0.1, served on threads of the test:
 //! the Worker's calls that a send and a fetch of boom host make,
-//! `POST /host/v3/sync-token`, `POST /host/v3/file-uploads` and
-//! `POST /host/v3/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
+//! `POST /host/v7/sync-token`, `POST /host/v7/file-uploads` and
+//! `POST /host/v7/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
 //! of each upload that it gives, and R2's `GET /r2/<fingerprint>`, the URL
 //! of each download that it gives; and the store's `/sync`, which it
 //! answers 404, so each event waits to push. It answers each body in the
@@ -11,15 +11,18 @@
 //! that the crate's own tests touch.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine as _;
 use boom::host::{self, Accounts};
 use serde_json::{json, Value};
 use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+use weir_bounded::Halt;
 
 /// How the stand-in answers an ask for a sync token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +46,11 @@ pub enum Uploads {
     Refused,
     /// It reads the ask and never answers it.
     Silent,
+    /// It reads the ask, tells the test, and answers it as [`Answered`]
+    /// once the test says so.
+    ///
+    /// [`Answered`]: Uploads::Answered
+    Held,
 }
 
 /// How the stand-in answers an ask for downloads.
@@ -105,6 +113,10 @@ struct Shared {
     gets: Vec<String>,
     look: Option<Look>,
     unanswered: Vec<TcpStream>,
+    /// Each ask for uploads that the stand-in holds, with its body.
+    asks_held: Vec<(TcpStream, Value)>,
+    /// Who is told of each ask for uploads that the stand-in holds.
+    told: Option<std::sync::mpsc::Sender<()>>,
 }
 
 /// The stand-in, serving until the test ends.
@@ -141,6 +153,8 @@ impl Cloud {
             gets: Vec::new(),
             look: None,
             unanswered: Vec::new(),
+            asks_held: Vec::new(),
+            told: None,
         }));
         let (serving, at) = (shared.clone(), origin.clone());
         std::thread::spawn(move || {
@@ -167,6 +181,26 @@ impl Cloud {
     /// Answers each ask for uploads as `uploads`.
     pub fn uploads(&self, uploads: Uploads) {
         self.shared().uploads = uploads;
+    }
+
+    /// Holds each ask for uploads from now on until
+    /// [`Cloud::answer_uploads`]: what is told of each as it comes.
+    pub fn hold_uploads(&self) -> std::sync::mpsc::Receiver<()> {
+        let (told, asked) = std::sync::mpsc::channel();
+        let mut shared = self.shared();
+        shared.uploads = Uploads::Held;
+        shared.told = Some(told);
+        asked
+    }
+
+    /// Answers each ask for uploads that the stand-in holds, and each that
+    /// comes from now on.
+    pub fn answer_uploads(&self) {
+        let mut shared = self.shared();
+        shared.uploads = Uploads::Answered;
+        for (stream, asked) in std::mem::take(&mut shared.asks_held) {
+            answer_uploads(stream, &asked, &shared.held, &self.origin);
+        }
     }
 
     /// Answers each ask for downloads as `downloads`.
@@ -305,8 +339,12 @@ impl KeyStore for OneKey {
         Ok(())
     }
 
-    fn read(&self, _name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(Some(host_key().clone()))
+    fn read<'a>(
+        &'a self,
+        _name: &'a KeyName,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        Box::pin(std::future::ready(Ok(Some(host_key().clone()))))
     }
 }
 
@@ -403,7 +441,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     match (request.method.as_str(), path.as_str()) {
-        ("POST", "/host/v3/sync-token") => {
+        ("POST", "/host/v7/sync-token") => {
             shared.token_asks += 1;
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             match shared.tokens {
@@ -423,7 +461,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                 ),
             }
         }
-        ("POST", "/host/v3/file-uploads") => {
+        ("POST", "/host/v7/file-uploads") => {
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             let files = asked["files"].as_array().cloned().unwrap_or_default();
             shared.upload_asks.push(
@@ -433,17 +471,7 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                     .collect(),
             );
             match shared.uploads {
-                Uploads::Answered => {
-                    let files: Vec<Value> = files
-                        .iter()
-                        .map(|file| upload(file, &shared.held, origin))
-                        .collect();
-                    answer(
-                        stream,
-                        200,
-                        Some(json!({"store": asked["store"], "files": files})),
-                    );
-                }
+                Uploads::Answered => answer_uploads(stream, &asked, &shared.held, origin),
                 Uploads::Failed => answer(stream, 500, None),
                 Uploads::Refused => answer(
                     stream,
@@ -451,9 +479,15 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
                     Some(json!({"refused": "token", "words": "The sync token was not taken."})),
                 ),
                 Uploads::Silent => shared.unanswered.push(stream),
+                Uploads::Held => {
+                    shared.asks_held.push((stream, asked));
+                    if let Some(told) = &shared.told {
+                        let _ = told.send(());
+                    }
+                }
             }
         }
-        ("POST", "/host/v3/file-downloads") => {
+        ("POST", "/host/v7/file-downloads") => {
             let asked: Value = serde_json::from_slice(&request.body).unwrap_or_default();
             let files = asked["files"].as_array().cloned().unwrap_or_default();
             shared.download_asks.push(
@@ -523,6 +557,21 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
         }
         _ => answer(stream, 404, None),
     }
+}
+
+/// Answers `stream`, the ask for uploads `asked`, with each of its files.
+fn answer_uploads(stream: TcpStream, asked: &Value, held: &BTreeSet<String>, origin: &str) {
+    let files: Vec<Value> = asked["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|file| upload(file, held, origin))
+        .collect();
+    answer(
+        stream,
+        200,
+        Some(json!({"store": asked["store"], "files": files})),
+    );
 }
 
 /// The answer for the file `file` of an ask: held where R2 holds it, and

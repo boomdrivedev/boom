@@ -15,8 +15,8 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 
 #### Scenario: The version
 
-- **WHEN** `boom --version` runs
-- **THEN** boom prints `boom revision <revision>, built by <compiler> for <target>`, names no version, and exits 0
+- **WHEN** `boom --version` runs with no `boom.version` beside the binary
+- **THEN** boom prints `boom tree <tree>, built by <compiler> for <target>`, names no version, and exits 0
 
 #### Scenario: The log of a new store
 

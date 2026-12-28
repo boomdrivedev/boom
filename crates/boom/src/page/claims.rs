@@ -348,6 +348,7 @@ pub fn view_page(
         waiting: super::waiting_count(conn)?,
         script: false,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(Ok(shell(&page, &main)))
@@ -903,7 +904,7 @@ pub fn claim_page(
             key = escape(context.signing.key_words())
         );
     }
-    main.push_str(&no_form_hint(context, name));
+    main.push_str(&no_form_hint(context));
     if page.paragraphs.len() > 1 {
         main.push_str("<div class=\"body\">\n");
         for paragraph in page
@@ -982,6 +983,7 @@ pub fn claim_page(
         // (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
         script: true,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))

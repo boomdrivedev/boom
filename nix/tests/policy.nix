@@ -1,8 +1,8 @@
 # nix:test: timber's policy for boom, .config/timber.toml, read as TOML,
 # holds what the spec versioning says of boom's component, its paths, its
 # bump, its signer and its GitHub release: two components, boom and the
-# site, which nix/tests/site.nix holds; boom of no output, with the prefix
-# v, whose paths hold each file that a version of boom is made from and no
+# site, which nix/tests/site.nix holds; boom of one archive for each system,
+# which nix/tests/archives.nix holds, with the prefix v, whose paths hold each file that a version of boom is made from and no
 # file that no host takes, and the bump that cliff.toml's [bump] gave
 # (`a-version-belongs-to-a-declared-component`); the signer main, the
 # workflow timber on main, whose provenance accepts a version
@@ -15,8 +15,7 @@
 # reads the policy only at a landed revision
 # (`the-policy-is-read-from-a-landed-revision`); this case reads the
 # worktree's file and is no publish. Boomdrive's nix/tests/publish.nix at
-# boomdrivedev/boomdrive 987edfcb, for boom's policy, whose component
-# packs no output.
+# boomdrivedev/boomdrive 987edfcb, for boom's policy.
 t:
 let
   inherit (t) lib;
@@ -37,6 +36,13 @@ let
     "site"
   ];
 
+  # The archive of the program for each system.
+  archives = map (system: "boom-${system}.tar.gz") [
+    "x86_64-linux"
+    "aarch64-linux"
+    "aarch64-darwin"
+  ];
+
   # The files that a version of boom is made from: what boom's flake
   # builds its packages and its module from, with the plugin and the
   # marketplace that a host takes at the tag.
@@ -48,10 +54,11 @@ let
     "Cargo.toml"
     "Cargo.lock"
     ".prototools"
-    "crates/boom/src/main.rs"
+    "rust-toolchain.toml"
+    "crates/boom/src/lib.rs"
+    "crates/boom-program/src/main.rs"
     "crates/judge/src/lib.rs"
     "crates/judge/build-wasm.sh"
-    "schema/v1/Proposed.schema.json"
     "plugins/claude-code/.claude-plugin/plugin.json"
     ".claude-plugin/marketplace.json"
   ];
@@ -89,7 +96,7 @@ let
   under = paths: file: builtins.filter (path: builtins.match (regexOf path) file != null) paths;
 
   # A line for each break of the versioning requirements `timber's policy
-  # declares boom as a component of no output beside the site`, `The
+  # declares boom as a component of three archives beside the site`, `The
   # component's paths are what a host takes of boom at its tag`, `timber's
   # policy gives boom's bump`, `timber's policy lists the workflow timber as
   # its signer main` and `boom's GitHub release follows beta` in `policy`,
@@ -131,11 +138,13 @@ let
     ) components
     ++ lib.optionals (boom != null) (
       t.expect (
-        (boom.outputs or null) == [ ]
-      ) "[[component]] ${name}: outputs is ${json (boom.outputs or null)}, not []: boom packs no output"
-      ++ t.expect (
-        !(boom ? projections)
-      ) "[[component]] ${name}: projections is ${json boom.projections}, where boom packs no output"
+        (boom.outputs or null) == archives
+      ) "[[component]] ${name}: outputs is ${json (boom.outputs or null)}, not ${json archives}"
+      ++
+        t.expect ((boom.projections or null) == lib.genAttrs archives (_: "file"))
+          "[[component]] ${name}: projections is ${
+            json (boom.projections or null)
+          }, not each archive as a file"
       ++ t.expect (
         (boom.prefix or null) == "v"
       ) "[[component]] ${name}: prefix is ${json (boom.prefix or null)}, not \"v\""
@@ -195,7 +204,7 @@ let
           json (policy.acceptance or null)
         }, so a version that main published is not accepted"
     # Its GitHub release, which follows beta, applied by timber.yml's job
-    # with the job's own token, and carries no asset.
+    # with the job's own token, and carries each archive.
     ++ t.expect (
       github != null
     ) "[installations.boom.github] is not declared: no GitHub release follows beta"
@@ -212,11 +221,11 @@ let
             (github.target or null) == {
               github_release = {
                 credential = "boom-releases";
-                assets = [ ];
+                assets = archives;
               };
             }
           )
-          "[installations.boom.github] target is ${json (github.target or null)}, not github_release with the credential boom-releases and no asset"
+          "[installations.boom.github] target is ${json (github.target or null)}, not github_release with the credential boom-releases and the assets ${json archives}"
     );
 
   # The findings of `policy` beside the tree's workflows.
@@ -267,9 +276,15 @@ in
     name = "cli";
   })) "where the component boom is named cli";
 
-  "A component with an output" = named [ "[[component]]" "boom" "outputs" ] (findings (copyBoom {
-    outputs = [ "boom.tar.gz" ];
-  })) "where the component's outputs are boom.tar.gz";
+  "A component without an archive" = named [ "[[component]]" "boom" "outputs" ] (findings (copyBoom {
+    outputs = lib.init archives;
+  })) "where the component packs no archive for aarch64-darwin";
+
+  "A GitHub release without an archive" = named [ "[installations.boom.github]" "assets" ] (findings
+    (copy {
+      installations.boom.github.target.github_release.assets = lib.init archives;
+    })
+  ) "where the GitHub release carries no archive for aarch64-darwin";
 
   "A component with another prefix" = named [ "[[component]]" "boom" "prefix" ] (findings (copyBoom {
     prefix = "boom-v";
@@ -278,16 +293,13 @@ in
   "Paths with no crates" =
     namedFiles
       [
-        "crates/boom/src/main.rs"
+        "crates/boom/src/lib.rs"
+        "crates/boom-program/src/main.rs"
         "crates/judge/src/lib.rs"
         "crates/judge/build-wasm.sh"
       ]
       (findings (withPaths (lib.remove "crates/**" treeBoom.paths)))
       "where the paths leave out crates/**";
-
-  "Paths with no schema" = namedFiles [ "schema/v1/Proposed.schema.json" ] (findings (
-    withPaths (lib.remove "schema/**" treeBoom.paths)
-  )) "where the paths leave out schema/**";
 
   "Paths with no plugins" =
     namedFiles [ "plugins/claude-code/.claude-plugin/plugin.json" ]

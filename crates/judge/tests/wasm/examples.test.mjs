@@ -148,7 +148,8 @@ function pagedVersions(made) {
  * that gets a page by its tables `claims`, `versions` and `notes`, the
  * notes of `accepter` not yet sent, the sends after entry 0, the design
  * book, the levels, and the act of each `asked` of `acts`, with its
- * `signed`, its `signed_data` and the module's `authors` of its `signed`.
+ * `signed`, its `signed_data` and, for an act on a batch, the module's
+ * `authors` of its `signed`.
  */
 function replay(events, accepter, pages, acts) {
   const db = loaded(events);
@@ -170,11 +171,55 @@ function replay(events, accepter, pages, acts) {
     levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
       const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      // The judge gives the authors of an act on claims alone.
+      if ("intent" in asked) return { asked, ...given };
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
     }),
   };
   db.close();
   return made;
+}
+
+/**
+ * The batches that the rows of `db` give, by SQL alone, as a page reads
+ * them: those that wait, each in the form of an example's `waiting`, and
+ * those that each act closed, in the form of its `closed`.
+ */
+function batchesBySql(db) {
+  const waiting = db
+    .query("SELECT * FROM waiting_batches ORDER BY since, batch, shape")
+    .all()
+    .map((row) => {
+      const versions = db
+        .query(
+          "SELECT claim, version, kind, status FROM waiting_batch_versions WHERE batch = ? AND shape = ? ORDER BY position",
+        )
+        .all(row.batch, row.shape);
+      const notes = db
+        .query("SELECT shown FROM waiting_batch_notes WHERE batch = ? AND shape = ? ORDER BY entry")
+        .all(row.batch, row.shape);
+      return {
+        shape: row.shape,
+        claim: row.claim,
+        version: row.version,
+        kind: row.kind,
+        title: row.title,
+        counts: row.counts,
+        proposer: JSON.parse(row.proposer),
+        repositories: JSON.parse(row.repositories),
+        refused: row.refused,
+        versions: versions.filter(({ status }) => status === "proposed"),
+        accepted: versions.filter(({ status }) => status === "accepted"),
+        closed: versions.filter(({ status }) => !["proposed", "accepted"].includes(status)),
+        notes: notes.map(({ shown }) => JSON.parse(shown)),
+      };
+    });
+  const closed = db
+    .query(
+      "SELECT shape, claim, version, kind, title, act, number, person, at, reason FROM closed_batches ORDER BY number, position",
+    )
+    .all();
+  return { waiting, closed };
 }
 
 /**
@@ -245,7 +290,7 @@ function difference(name, example, made) {
 }
 
 describe("the WebAssembly judge", () => {
-  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors", () => {
+  test("gives each table with its columns, its key and its statements, and exports the materializer, the read of rows, the batches that wait, the closed batches, the notes not yet sent, the sends, a version's page, the design book, the levels, a person's act and its authors, an event's reading and the stop that an event makes", () => {
     expect(tables.map((table) => table.name)).toEqual(Object.keys(examples[0].tables));
     for (const table of tables) {
       expect(table.columns.length).toBeGreaterThan(0);
@@ -269,6 +314,8 @@ describe("the WebAssembly judge", () => {
     expect(typeof judge.levels).toBe("function");
     expect(typeof judge.act).toBe("function");
     expect(typeof judge.authors).toBe("function");
+    expect(typeof judge.reading).toBe("function");
+    expect(typeof judge.stopped).toBe("function");
   });
 
   test("holds no custom section: no debug data, no names, no producers and no target features", () => {
@@ -308,6 +355,62 @@ describe("the WebAssembly judge", () => {
       ).toBeNull();
     });
   }
+
+  for (const [name, event, rules] of [
+    ["stopped", "v6.IntentAnswered", null],
+    ["stopped-by-rule-set", "v1.Proposed", 99],
+  ]) {
+    test(`gives the stop of the example ${name}, and no statement for it nor for an event after it`, () => {
+      const { events } = examples.find((one) => one.name === name);
+      const stops = events.map((one) => judge.stopped(JSON.stringify(one)));
+      const at = stops.findIndex((stop) => stop !== undefined);
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThan(events.length - 1);
+      const { words, ...stop } = JSON.parse(stops[at]);
+      expect(stop).toEqual({ number: at + 1, event, rules });
+      expect(words).toContain(`they stop before entry ${at + 1}, ${event},`);
+      expect(words).toContain("a newer boom");
+      const db = store();
+      const read = reader(db);
+      for (const [place, one] of events.entries()) {
+        const statements = judge.materialize(JSON.stringify(one), read);
+        if (place < at) {
+          expect(JSON.parse(statements).length).toBeGreaterThan(0);
+        } else {
+          expect(JSON.parse(statements)).toEqual([]);
+        }
+        run(db, statements);
+      }
+      db.close();
+    });
+  }
+
+  test("throws where the text whose stop is asked is no event", () => {
+    expect(() => judge.stopped("{}")).toThrow("the event has no number");
+  });
+
+  test("gives the reading of an event by its name", () => {
+    const names = ["v1.Proposed", "v6.IntentAnswered", "v99.Example"];
+    expect(names.map((name) => judge.reading(name))).toEqual(["read", "stop", "stop"]);
+  });
+
+  test("gives the batches from the rows alone", () => {
+    const held = { waiting: 0, closed: 0 };
+    for (const example of examples) {
+      const db = loaded(example.events);
+      const read = reader(db);
+      const batches = batchesBySql(db);
+      expect(batches, example.name).toEqual({
+        waiting: JSON.parse(judge.waiting("", read)),
+        closed: JSON.parse(judge.closed(read)),
+      });
+      held.waiting += batches.waiting.length;
+      held.closed += batches.closed.length;
+      db.close();
+    }
+    expect(held.waiting).toBeGreaterThan(0);
+    expect(held.closed).toBeGreaterThan(0);
+  });
 
   test("makes the rows of intents, intent_versions and claim_intents of the example intents", () => {
     const example = examples.find((one) => one.name === "intents");
@@ -629,6 +732,66 @@ describe("the WebAssembly judge", () => {
         "the accept of a refused batch": "Error: Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
       }
     `);
+  });
+
+  test("refuses an act on an intent that it does not read, or that the judge refuses, saying why", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const { asked } = example.acts.find((act) => act.asked.intent && act.asked.act === "accept");
+    const { intent: _, ...unnamed } = asked;
+    const cases = {
+      "no intent": unnamed,
+      "another act": { ...asked, act: "drop" },
+      "intents to make with an accept": {
+        ...asked,
+        into: [{ name: "one-part", subject: "One part." }],
+      },
+      "a split that makes no intent": { ...asked, act: "split" },
+      "a reason, which no act on an intent takes": { ...asked, reason: "Not now." },
+      "a state that does not allow the act": { ...asked, act: "done" },
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, given]) => {
+        try {
+          judge.act(JSON.stringify(given), reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, `${error.constructor.name}: ${error.message}`];
+        }
+      }),
+    );
+    db.close();
+    expect(answers).toMatchInlineSnapshot(`
+      {
+        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`",
+        "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
+        "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
+        "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
+        "no intent": "Error: the act has no claim",
+      }
+    `);
+  });
+
+  test("gives no bytes to sign where its host says that an event stopped the tables", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const db = loaded(example.events);
+    for (const { asked, signed } of example.acts) {
+      const going = JSON.parse(judge.act(JSON.stringify({ ...asked, stopped: null }), reader(db)));
+      expect(going.signed).toBe(signed);
+      const stopped = { number: 16, event: "v7.RepositorySet" };
+      expect(() => judge.act(JSON.stringify({ ...asked, stopped }), reader(db))).toThrow(
+        "the tables are stale: they stop before entry 16, v7.RepositorySet",
+      );
+    }
+    const { events } = examples.find((one) => one.name === "stopped-by-rule-set");
+    const given = events.map((one) => judge.stopped(JSON.stringify(one))).find(Boolean);
+    const stopped = JSON.parse(given);
+    const [{ asked }] = example.acts;
+    expect(() => judge.act(JSON.stringify({ ...asked, stopped }), reader(db))).toThrow(
+      stopped.words,
+    );
+    db.close();
   });
 
   test("gives the authors of an act: its person, each version with its author, and whether the person proposed one", () => {

@@ -64,7 +64,7 @@ Boom SHALL serve the page until it is stopped, or until `--idle <minutes>` pass 
 
 ### Requirement: The page is computed from the log for each request
 
-Boom SHALL compute each response from the views at the last entry of the log. Boom SHALL write no file of the page.
+Boom SHALL compute each response from the views at the last entry that they hold. Boom SHALL write no file of the page.
 
 #### Scenario: A note from the terminal
 
@@ -130,7 +130,7 @@ The page SHALL give each included claim after the first paragraph whose words na
 
 ### Requirement: A note written on the page
 
-The statement and each paragraph SHALL have a form that sends a note on it. A `POST` of the form SHALL append the entry that `boom note` appends for the person of the page, signed by the key of Boom's settings. Boom SHALL then send the browser to `#p<n>`. The person of the page SHALL be `--person <name>`, or the one person that the store registers. Where boom knows no person or no key, the page SHALL give no form and say why. Boom SHALL refuse a `POST` whose `Origin` is not the page's own.
+The statement and each paragraph SHALL have a form that sends a note on it. A `POST` of the form SHALL append the entry that `boom note` appends for the person of the page, signed by the key of Boom's settings. Boom SHALL then send the browser to `#p<n>`. The page's person SHALL be the holder of that key, else the one person registered, and `boom page` SHALL refuse `--person`. With no such key, it SHALL give no form and say why. Boom SHALL refuse a `POST` whose `Origin` is not the page's own.
 
 #### Scenario: A note sent
 
@@ -147,10 +147,20 @@ The statement and each paragraph SHALL have a form that sends a note on it. A `P
 - **WHEN** a `POST` with the token gives the header `Origin: https://example.com`
 - **THEN** boom answers 403, and appends nothing
 
-#### Scenario: Two persons and no --person
+#### Scenario: Two persons
 
-- **WHEN** the store registers ada and bo, and `boom page <name>` runs with no `--person`
-- **THEN** the page gives no form, and names `boom page <name> --person <name>`
+- **WHEN** the store registers ada and bo, Boom's settings name bo's key, and `boom page <name>` runs
+- **THEN** the page gives its forms, and a note that one sends is bo's
+
+#### Scenario: Two persons and no key
+
+- **WHEN** the store registers ada and bo, Boom's settings name no key, and `boom page <name>` runs
+- **THEN** the page gives no form, and says that Boom's settings name the key that signs a note
+
+#### Scenario: A person named
+
+- **WHEN** `boom page <name> --person ada` runs
+- **THEN** boom exits 2, says in one line that the key of Boom's settings says who writes on the page, and serves nothing
 
 #### Scenario: No key in the settings
 
@@ -674,9 +684,9 @@ Where the page knows its person and that person has notes not yet sent, the bar 
 - **WHEN** the store registers chuck only, Boom's settings name no key, chuck wrote a note on an accepted version with `boom note --key`, and the book is asked for
 - **THEN** the bar gives "1 note not yet sent" and Send
 
-#### Scenario: Two persons and no --person
+#### Scenario: Two persons and no key
 
-- **WHEN** the store registers ada and bo, each wrote a note on an accepted version, and `boom page` runs with no `--person`
+- **WHEN** the store registers ada and bo, each wrote a note on an accepted version, Boom's settings name no key, and `boom page` runs
 - **THEN** the bar gives no count of notes and no Send
 
 ### Requirement: A send from the page
@@ -705,8 +715,8 @@ A `POST` of `<base>/send` SHALL append the entry that `boom send` appends for th
 
 #### Scenario: A send where the page knows no person
 
-- **WHEN** the store registers ada and bo, `boom page` runs with no `--person`, and a `POST` of `<base>/send` comes
-- **THEN** boom answers 400, says that `boom page --person <name>` names the person who sends, and appends nothing
+- **WHEN** the store registers ada and bo, Boom's settings name no key, `boom page` runs, and a `POST` of `<base>/send` comes
+- **THEN** boom answers 400, says to set `key` in Boom's settings to the person's security key, and appends nothing
 
 #### Scenario: A send from another site
 
@@ -894,3 +904,22 @@ Each note form SHALL hold one text box, the note, with the visible label "Your n
 
 - **WHEN** chuck wrote a note on paragraph 2 with `boom note --selected "never changed"`, and the page of the version is asked for
 - **THEN** the note's box gives `<mark>never changed</mark>` between the words before and after it
+
+### Requirement: boom page says that the tables are stale
+
+Where the store's tables stopped before an event that boom does not read, each page of `boom page` SHALL say at its top that it is stale, naming the entry and its event. Where such a store has no claim, version, narrative or outline that a page is asked for, the 404 SHALL say the same before it says what is not there. An act or a note sent from a page SHALL be refused with those words, and the form SHALL keep what the person typed.
+
+#### Scenario: A page of a stopped store
+
+- **WHEN** the store stopped at entry 3, and a browser asks `boom page` for a narrative
+- **THEN** the page shows the narrative as it stood at entry 2, and says at its top that it is stale, naming entry 3 and its event
+
+#### Scenario: The page of a claim proposed after the stop
+
+- **WHEN** the store stopped at entry 3, entry 4 of its log proposes `after-the-stop`, and a browser asks `boom page` for the claim, the narrative or the outline `after-the-stop`
+- **THEN** boom answers 404, and the page says that it is stale, naming entry 3 and its event, and then that the store has no such claim
+
+#### Scenario: A note sent from a page of a stopped store
+
+- **WHEN** a person sends a note from that page
+- **THEN** no key is asked for, the page names entry 3 and its event, the form holds the note's words, and the log holds the same events as before

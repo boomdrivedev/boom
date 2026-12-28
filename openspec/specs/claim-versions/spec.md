@@ -210,16 +210,16 @@ The base that an accept checks SHALL be the nearest version in the line of bases
 
 ### Requirement: Each version's status is read from the log
 
-Boom SHALL compute a version's status from the log:
+A version's status SHALL come from the log's entries before a stop of the tables:
 
-- `proposed`, until it takes another status.
-- `accepted`, after an accept, while no later version of its claim is accepted.
-- `superseded`, after a later version of its claim is accepted, or, while proposed, after a new draft amends it.
+- `proposed`, until another status.
+- `accepted`, after an accept, until a later version of its claim is accepted.
+- `superseded`, after a later version of its claim is accepted, or a new draft amends it while proposed.
 - `rejected`, after a person rejects it.
 - `withdrawn`, after its author withdraws it.
 - For accepted history, the status of its file.
 
-No act makes a version `deprecated` yet. The log SHALL keep each entry.
+No act gives `deprecated` yet. The log SHALL keep each entry.
 
 #### Scenario: Proposed, standing, replaced
 
@@ -640,3 +640,17 @@ The content of a narrative's version SHALL hold its images, in the order of the 
 
 - **WHEN** the same two invariants are accepted, a note on paragraph 0 of `<k1>` is open, and an agent runs `boom supersede tests-as-units-too tests-as-units --reason "a duplicate" --provenance run-2`
 - **THEN** boom exits 2 and names the open note with its paragraph and its words, and boom appends nothing
+
+### Requirement: boom show gives the event that stopped the tables
+
+With `--json`, each answer of `boom show`, of a claim, a version, a change record or an artifact, SHALL give `stopped`, `null` or the `number` and `event` of the entry that stopped the tables.
+
+#### Scenario: A claim of a stopped store
+
+- **WHEN** a store stopped at entry 3, a `v6.IntentAnswered`, and `boom show money-has-currency --json` runs
+- **THEN** boom exits 0, and `stopped` gives `{"number": 3, "event": "v6.IntentAnswered"}`
+
+#### Scenario: A claim of a store that is not stopped
+
+- **WHEN** `boom show money-has-currency --json` runs on a store whose every event boom reads
+- **THEN** `stopped` is `null`

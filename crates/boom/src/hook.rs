@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 
 use crate::claim::Kind;
 use crate::cli::Env;
+use crate::db::Stopped;
 use crate::judge::{Claim, State, Version};
 use crate::rules::{Counts, OPENING};
 use crate::store::{self, Wanted};
@@ -85,6 +86,20 @@ fn rule_line((claim, version): Given<'_>) -> String {
     )
 }
 
+/// The lines of `body`, each set in under the line of its rule.
+pub(crate) fn set_in(body: &str) -> String {
+    body.trim_end()
+        .lines()
+        .map(|line| {
+            if line.trim().is_empty() {
+                "\n".to_owned()
+            } else {
+                format!("  {line}\n")
+            }
+        })
+        .collect()
+}
+
 /// The lines of the decisions and the assumptions of `claims`: for each
 /// kind with one claim at least, its count, then each claim by name.
 fn by_name(claims: &[Given<'_>]) -> String {
@@ -110,6 +125,7 @@ fn by_name(claims: &[Given<'_>]) -> String {
 /// (session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit).
 /// `claims` are those of `repository`, the repository of the session, and
 /// `counts` its rules at `entry`, the numbers that `boom rules` gives. It
+/// says that the tables are stale where the event `stopped` stopped them,
 /// gives no claim's statement, and names the contexts alone, or gives
 /// their number where the names would take the text to [`SESSION_LIMIT`]. Nothing else of it grows with the store.
 pub fn session_layer(
@@ -118,7 +134,11 @@ pub fn session_layer(
     counts: &Counts,
     claims: &[Given<'_>],
     compacted: bool,
+    stopped: Option<&Stopped>,
 ) -> String {
+    let stale = stopped.map_or_else(String::new, |stopped| {
+        format!("Tell the person: {}.\n", stopped.words())
+    });
     let bind = match counts.all() {
         1 => "1 rule binds".to_owned(),
         n => format!("{n} rules bind"),
@@ -141,7 +161,7 @@ pub fn session_layer(
              - boom search <words>: the claims whose words hold <words>.\n\
              - boom show <name>: a claim in full, with its version. A rule gives what breaks it and what does not.\n\
              - boom propose <kind> <name> \"<statement>\": propose a claim for a person to accept. Load the skill boom:proposing-claims first.\n\
-             {contexts}{}",
+             {contexts}{stale}{}",
             if compacted { COMPACTED } else { "" }
         )
     };
@@ -211,13 +231,7 @@ pub fn edit_layer(
         for rule in rules {
             text.push_str(&rule_line(rule));
             if let Some(body) = body(rule.1)? {
-                for line in body.trim_end().lines() {
-                    if line.trim().is_empty() {
-                        text.push('\n');
-                    } else {
-                        text.push_str(&format!("  {line}\n"));
-                    }
-                }
+                text.push_str(&set_in(&body));
             }
         }
     }
@@ -438,12 +452,22 @@ pub fn session_start(
             read.state.standing_for(Some(&repository), &contexts),
             &repository,
         );
-        let text = session_layer(read.head.0, &repository, &counts, &claims, compacted);
+        let text = session_layer(
+            read.head.0,
+            &repository,
+            &counts,
+            &claims,
+            compacted,
+            read.stopped.as_ref(),
+        );
         Ok(Some(json!({
             "systemMessage": format!(
-                "Boom: {} for {repository}, at entry {}",
+                "Boom: {} for {repository}, at entry {}{}",
                 count(claims.len(), "claim", "claims"),
-                read.head.0
+                read.head.0,
+                read.stopped
+                    .as_ref()
+                    .map_or_else(String::new, |stopped| format!("; {}", stopped.words()))
             ),
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
@@ -486,18 +510,29 @@ fn delivered(registered: &[crate::judge::Repository], repository: &str) -> bool 
 }
 
 /// The path of `file` from the root of its worktree, with `/` between
-/// its parts; none where boom finds no root above it.
-pub fn path_in_worktree(file: &Path) -> Option<String> {
-    let root = repository::root(&terms::folder_of(file)?)?;
-    let inside = file.strip_prefix(&root).ok()?;
-    let parts: Option<Vec<&str>> = inside
-        .components()
-        .map(|part| match part {
+/// its parts; none where git finds no worktree that holds it.
+pub fn path_in_worktree(file: &Path) -> Result<Option<String>, Failure> {
+    let Some(folder) = terms::folder_of(file) else {
+        return Ok(None);
+    };
+    let Some(prefix) = repository::in_worktree(&folder)? else {
+        return Ok(None);
+    };
+    let absolute = std::path::absolute(file)
+        .map_err(|why| Failure::NotRun(format!("{}: {why}", file.display())))?;
+    let Ok(inside) = absolute.strip_prefix(&folder) else {
+        return Ok(None);
+    };
+    let parts: Option<Vec<&str>> = std::iter::once(Some(prefix.as_str()))
+        .filter(|prefix| *prefix != Some(""))
+        .chain(inside.components().map(|part| match part {
             std::path::Component::Normal(part) => part.to_str(),
             _ => None,
-        })
+        }))
         .collect();
-    Some(parts?.join("/")).filter(|path| !path.is_empty())
+    Ok(parts
+        .map(|parts| parts.join("/"))
+        .filter(|path| !path.is_empty()))
 }
 
 /// A context that the edit gives: its name, the counts of its claims,
@@ -539,7 +574,7 @@ pub fn pre_tool_use(
         else {
             return Ok(None);
         };
-        let inside = path_in_worktree(&file);
+        let inside = path_in_worktree(&file)?;
         let shown = file.display().to_string();
 
         // The old words of the text that the tool writes.
@@ -572,16 +607,7 @@ pub fn pre_tool_use(
                     continue;
                 }
                 let layer = edit_layer(given, &claims, |version| {
-                    version
-                        .proposal
-                        .body
-                        .as_deref()
-                        .map(|fingerprint| {
-                            String::from_utf8(store::blob(conn, fingerprint)?).map_err(|_| {
-                                Failure::not_run(format!("the blob {fingerprint} is not text"))
-                            })
-                        })
-                        .transpose()
+                    store::body_text(conn, version.proposal.body.as_deref())
                 })?;
                 gives.push(Gives {
                     name,
@@ -647,6 +673,10 @@ pub fn pre_tool_use(
                 reason.push_str(&one.layer);
             }
             reason.push_str("More: boom show <name> gives a claim in full.\n");
+        }
+        if let Some(stopped) = &read.stopped {
+            message.push(stopped.words());
+            reason.push_str(&format!("\nTell the person: {}.\n", stopped.words()));
         }
         Ok(Some(json!({
             "systemMessage": format!("Boom: {}", message.join(", and ")),

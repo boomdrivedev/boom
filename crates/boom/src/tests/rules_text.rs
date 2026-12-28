@@ -6,10 +6,12 @@ use super::hooks_store::{
     many_rules, sluice, unreadable, version, HOST, HOST_GLOB, ONE_READ, ONE_READ_WORDS, QUEUE,
     QUEUE_WORDS,
 };
-use super::support;
+use super::{examples, support};
 
 use std::path::Path;
 
+use boom::claim::Kind;
+use boom::rules::{self, Asked};
 use serde_json::{json, Value};
 use support::{path_arg, Place};
 
@@ -61,7 +63,14 @@ fn changed_in(place: &Place) -> u64 {
     store
         .read(|db| {
             let contexts = boom::store::contexts_in(db, "sluice")?;
-            boom::store::rules_changed_in(db, "sluice", &contexts)
+            let kinds = [
+                Kind::Invariant,
+                Kind::Term,
+                Kind::Decision,
+                Kind::Assumption,
+                Kind::Context,
+            ];
+            boom::store::rules_changed_in(db, "sluice", &contexts, &kinds)
         })
         .unwrap()
 }
@@ -733,5 +742,204 @@ fn answered_as_json() {
             rules(&answer["contexts"][0]["rules"]),
             decisions.join("\n"),
         )
+    );
+}
+
+// What an entry asks for
+
+/// `boom rules` in `folder` with `input` on its standard input.
+fn asked(place: &Place, folder: &Path, args: &[&str], input: &str) -> boom::cli::Outcome {
+    let mut env = place.env.clone();
+    env.cwd = Some(folder.to_owned());
+    let store = place.store_arg();
+    let mut all = vec!["rules", "--store", &store];
+    all.extend(args);
+    boom::cli::run_with_input(all, &place.keys, &env, &mut input.as_bytes())
+}
+
+/// The object that asks for `kinds` of `of`, with the rules `named`.
+fn entry(of: &str, kinds: &[&str], named: &[&str]) -> String {
+    json!({"entry": {"from": "boom", "of": of, "kinds": kinds}, "rules": named}).to_string()
+}
+
+/// The words of the refusal of `input`.
+fn refusal(input: &str) -> String {
+    match Asked::read(input) {
+        Err(boom::Failure::Refused(words)) => words,
+        other => panic!("{input}: {other:?}"),
+    }
+}
+
+#[test]
+fn the_kinds_of_a_repository_over_an_example() {
+    let input = entry("repository", &["decision", "invariant"], &[]);
+    let Some(Asked::Repository { kinds }) = Asked::read(&input).unwrap() else {
+        panic!("{input}");
+    };
+    let given = examples::read_of("claims", |db| rules::read(db, "shop", &kinds).unwrap());
+    let text = given.words();
+    let (_, parts) = text.split_once("with why.\n").unwrap();
+    assert_eq!(
+        parts,
+        format!(
+            "Of the invariants, terms, decisions and assumptions, this text gives the invariants and decisions alone.
+
+The rules of the whole system: none.
+
+The rules of shop, 2, beside the 0 of the whole system above, at entry {} of the log:
+amounts-in-cents: Every amount is kept in cents.
+refunds-name-their-payment: Each refund names the payment that it returns.
+
+The context billing has no rule of its own.
+
+The decisions, by name:
+money-is-an-integer
+",
+            given.entry
+        )
+    );
+    assert_eq!(given.json()["kinds"], json!(["invariant", "decision"]));
+}
+
+#[test]
+fn the_rules_of_a_work_over_an_example() {
+    let input = entry(
+        "work",
+        &["invariant", "decision"],
+        &[
+            "amounts-in-cents@15642a128fe5",
+            "refunds-name-their-payment@c089d5301ed8",
+            "amount@46c685c70b7c",
+            "discounts-are-percentages@7c57e91555cb",
+            "amounts-in-cents@15642a128fe5",
+        ],
+    );
+    let Some(Asked::Work { kinds, rules }) = Asked::read(&input).unwrap() else {
+        panic!("{input}");
+    };
+    let work = examples::read_of("claims", |db| rules::work(db, &kinds, &rules).unwrap());
+    let body = work.rules[0].body.clone().expect("the example has a body");
+    let text = work.words();
+    for line in body.lines() {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with(' '))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "These are the invariants and decisions that this work names, each whole, at the version that it names. The work keeps each of them.",
+            "invariant amounts-in-cents@15642a128fe5: Every amount is kept in cents.",
+            "invariant refunds-name-their-payment@c089d5301ed8, superseded, while refunds-name-their-payment@4407faf2b781 is accepted: A refund names its payment.",
+            "invariant discounts-are-percentages@7c57e91555cb, withdrawn: A discount is a percentage of its price.",
+            "The work also names these, of a kind that was not asked for:",
+            "term amount@46c685c70b7c",
+        ]
+    );
+}
+
+#[test]
+fn a_word_that_boom_does_not_know() {
+    let takes = "it takes invariant, term, decision, assumption";
+    for kind in ["rule", "narrative"] {
+        let words = refusal(&entry("work", &["invariant", kind], &[]));
+        assert!(words.contains(kind) && words.contains(takes), "{words}");
+    }
+    let words = refusal(&entry("drive", &["invariant"], &[]));
+    assert!(
+        words.contains("\"drive\": it takes \"repository\" or \"work\""),
+        "{words}"
+    );
+    let words = refusal(r#"{"entry": {"of": "work", "kind": ["invariant"]}}"#);
+    assert!(words.contains("it takes of and kinds"), "{words}");
+    let words = refusal(r#"{"entry": {"of": "work"}}"#);
+    assert!(words.contains("lists its kinds"), "{words}");
+    let words = refusal(&entry("work", &["invariant"], &["amounts-in-cents"]));
+    assert!(words.contains("<name>@<version>"), "{words}");
+    for input in ["rules", "[]", "{}"] {
+        let words = refusal(input);
+        assert!(words.contains("standard input"), "{input}: {words}");
+    }
+}
+
+#[test]
+fn asked_on_standard_input() {
+    let place = Place::new();
+    let (_, folder) = two_repositories(&place);
+    let whole = text(&place, &folder, &[]);
+    for nothing in ["", "\n"] {
+        assert_eq!(asked(&place, &folder, &[], nothing).stdout, whole);
+    }
+    let all = ["assumption", "decision", "invariant", "term"];
+    let every = asked(&place, &folder, &[], &entry("repository", &all, &[]));
+    assert_eq!(every.stdout, whole, "each kind is the whole text");
+
+    let refused = asked(&place, &folder, &[], &entry("repository", &["rule"], &[]));
+    assert_eq!(refused.code, 2, "{refused:?}");
+    assert_eq!(refused.stdout, "");
+    assert!(refused.stderr.contains("invariant, term"), "{refused:?}");
+
+    // A work needs no repository, and a rule that no store holds is refused.
+    let anywhere = place.empty_folder("anywhere");
+    let named = format!(
+        "{QUEUE}@{}",
+        place.show(QUEUE)["accepted"].as_str().unwrap()
+    );
+    let work = asked(
+        &place,
+        &anywhere,
+        &["--json"],
+        &entry("work", &["invariant"], &[&named]),
+    );
+    assert_eq!(work.code, 0, "{work:?}");
+    let work: Value = serde_json::from_str(&work.stdout).unwrap();
+    assert_eq!(work["format"], "boom-work-rules/1");
+    assert_eq!(work["rules"][0]["statement"], QUEUE_WORDS);
+    assert_eq!(work["rules"][0]["status"], "accepted");
+    let none = asked(&place, &anywhere, &[], &entry("work", &["invariant"], &[]));
+    assert_eq!(
+        none.stdout,
+        "This work names no rule among the invariants.\n"
+    );
+    for absent in [
+        "no-such-rule@15642a128fe5",
+        &format!("{QUEUE}@000000000000"),
+    ] {
+        let outcome = asked(
+            &place,
+            &anywhere,
+            &[],
+            &entry("work", &["invariant"], &[absent]),
+        );
+        assert_eq!(outcome.code, 2, "{outcome:?}");
+        assert_eq!(outcome.stdout, "");
+    }
+}
+
+/// The entry that the text names moves only with a claim of a kind that it
+/// gives.
+#[test]
+fn the_entry_of_the_kinds_asked_for() {
+    let place = Place::new();
+    let (ada, folder) = sluice(&place);
+    let decisions = entry("repository", &["decision"], &[]);
+    let before = asked(&place, &folder, &[], &decisions);
+    assert_eq!(before.code, 0, "{before:?}");
+    accepted(
+        &place,
+        &ada,
+        &[
+            "invariant",
+            "a-new-rule",
+            "It is new.",
+            "--repository",
+            "sluice",
+        ],
+    );
+    assert_eq!(
+        asked(&place, &folder, &[], &decisions).stdout,
+        before.stdout
     );
 }

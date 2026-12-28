@@ -4,7 +4,12 @@
 
 use super::support;
 
+use std::cell::RefCell;
+use std::path::PathBuf;
+
 use boom::entry::{Act, Actor, Entry};
+use boom::sign::{Key, Keys, SignError, Signer};
+use boom::Failure;
 use serde_json::{json, Value};
 use support::{Place, NARRATIVE};
 
@@ -94,56 +99,156 @@ fn a_note_signed_with_key() {
     .unwrap();
 }
 
+/// The key that signs a note says whose it is, the one that `--key` names
+/// and the key of Boom's settings, where the store registers two persons
+/// (who-signed-is-read-from-the-key).
 #[test]
-fn two_persons_and_no_person() {
+fn a_note_is_of_the_holder_of_its_key() {
     let place = Place::new();
     let ada = place.made();
     let bo = place.registered(&ada, "bo", 2);
     let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
-    place.refused(
-        &[
-            "note",
-            &format!("{NAME}@{v1}"),
-            "--paragraph",
-            "1",
-            DRIVE,
-            "--key",
-            &bo,
-        ],
-        "--person names the person",
-    );
-    let outcome = place.run(&[
-        "note",
-        &format!("{NAME}@{v1}"),
-        "--paragraph",
-        "1",
-        DRIVE,
-        "--person",
-        "bo",
-        "--key",
-        &bo,
-    ]);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let target = format!("{NAME}@{v1}");
+    let note = ["note", &target, "--paragraph", "1", DRIVE];
+    let answer = place.json(&[&note[..], &["--key", &bo]].concat());
+    assert_eq!(answer["person"], "bo");
+    place.settings_key(&ada);
+    let answer = place.json(&note);
+    assert_eq!(answer["person"], "ada");
+    let log = place.log();
+    for (entry, person) in log[log.len() - 2..].iter().zip(["bo", "ada"]) {
+        assert_eq!(entry["act"], "noted");
+        assert_eq!(entry["actor"], json!({"person": person}));
+        assert_eq!(entry["counted"], true, "{entry}");
+    }
 }
 
+/// Keys that no one touches: each gives its public half, keeps the signed
+/// part that it was asked to sign, and signs nothing.
+struct NeverTouched<'a> {
+    place: &'a Place,
+    asked: RefCell<Vec<String>>,
+}
+
+struct NoTouch<'a> {
+    public_key: ssh_key::PublicKey,
+    keys: &'a NeverTouched<'a>,
+}
+
+impl Keys for NeverTouched<'_> {
+    fn signer(&self, key: &Key) -> Result<Box<dyn Signer + '_>, Failure> {
+        Ok(Box::new(NoTouch {
+            public_key: self.place.keys.public_key(&key.path),
+            keys: self,
+        }))
+    }
+}
+
+impl Signer for NoTouch<'_> {
+    fn public_key(&self) -> &ssh_key::PublicKey {
+        &self.public_key
+    }
+
+    fn sign(&self, _namespace: &str, message: &[u8]) -> Result<String, SignError> {
+        let message = String::from_utf8(message.to_vec()).unwrap();
+        self.keys.asked.borrow_mut().push(message);
+        Err(SignError::NotSigned {
+            program: PathBuf::from("ssh-keygen"),
+            why: "was not touched".to_owned(),
+        })
+    }
+
+    fn tell(&self, _words: &str) {}
+}
+
+/// What a key is asked to sign names its own holder, read before any
+/// touch: bo's key asks for a note of bo, and ada's for one of ada
+/// (who-signed-is-read-from-the-key).
 #[test]
-fn a_person_not_registered() {
+fn the_signed_part_names_the_holder_of_the_key() {
+    let place = Place::new();
+    let ada = place.made();
+    let bo = place.registered(&ada, "bo", 2);
+    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let target = format!("{NAME}@{v1}");
+    let before = place.log();
+    for (person, key) in [("bo", &bo), ("ada", &ada)] {
+        let keys = NeverTouched {
+            place: &place,
+            asked: RefCell::default(),
+        };
+        let outcome = place.run_with(
+            &keys,
+            &["note", &target, "--paragraph", "1", DRIVE, "--key", key],
+        );
+        assert_ne!(outcome.code, 0, "{outcome:?}");
+        let asked = keys.asked.borrow();
+        assert_eq!(asked.len(), 1, "{outcome:?}");
+        let signed: Value = serde_json::from_str(&asked[0]).unwrap();
+        assert_eq!(signed["actor"], json!({"person": person}));
+    }
+    assert_eq!(place.log(), before);
+}
+
+/// A key that the store registers to no one writes no note.
+#[test]
+fn a_note_by_a_key_that_no_person_holds() {
+    let place = Place::new();
+    place.made();
+    let cy = place.key("cy", 5);
+    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let target = format!("{NAME}@{v1}");
+    let note = ["note", &target, "--paragraph", "1", DRIVE];
+    place.refused(
+        &[&note[..], &["--key", &cy]].concat(),
+        &format!("the key {cy} is not registered in this store"),
+    );
+}
+
+/// `boom note` takes no name of a person, the key's own holder's too, and
+/// says in one line that the key does, before a key is asked.
+#[test]
+fn a_person_named_to_a_note() {
     let place = Place::new();
     let (chuck, v1) = one_narrative(&place);
-    place.refused(
-        &[
+    let target = format!("{NAME}@{v1}");
+    let before = place.log();
+    let signatures = place.keys.signatures();
+    for person in ["chuck", "cy"] {
+        let outcome = place.run(&[
             "note",
-            &format!("{NAME}@{v1}"),
+            &target,
             "--paragraph",
             "1",
             DRIVE,
             "--person",
-            "cy",
+            person,
             "--key",
             &chuck,
-        ],
-        "cy is not registered",
-    );
+        ]);
+        assert_eq!(outcome.code, 2, "{outcome:?}");
+        assert_eq!(
+            outcome.stderr,
+            "boom: refused: the key that signs a note says who writes it: boom note takes no --person\n"
+        );
+    }
+    assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    assert_eq!(place.log(), before);
+    let help = place.run_bare(&["note", "--help"]).stdout;
+    assert!(!help.contains("--person"), "{help}");
+}
+
+/// Each command that keeps `--person` signs with no key, and its help says
+/// so.
+#[test]
+fn a_person_is_named_only_where_no_key_signs() {
+    let place = Place::new();
+    for command in ["send", "withdraw", "append"] {
+        let help = place.run_bare(&[command, "--help"]).stdout;
+        let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(words.contains("--person <NAME>"), "{command}: {help}");
+        assert!(words.contains("since no key signs"), "{command}: {help}");
+    }
 }
 
 #[test]

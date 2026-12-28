@@ -975,6 +975,103 @@
         "proposed_in": 19
       }
     ],
+    "waiting_batches": [
+      {
+        "batch": "invoices-never-change@c35cec766bc4",
+        "shape": "ruling",
+        "since": 19,
+        "claim": "invoices-never-change",
+        "version": "c35cec766bc4",
+        "kind": "invariant",
+        "title": "An invoice never changes once it is issued.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "invoices-never-change@c35cec766bc4",
+        "shape": "ruling",
+        "claim": "invoices-never-change",
+        "version": "c35cec766bc4",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 19,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 6,
+        "position": 0,
+        "shape": "narrative",
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "kind": "narrative",
+        "title": "Money, end to end",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 10,
+        "position": 0,
+        "shape": "revision",
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d",
+        "kind": "invariant",
+        "title": "Every amount names its currency.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 13,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "prices-include-tax",
+        "version": "93b04c4c8764",
+        "kind": "invariant",
+        "title": "Every price includes its tax.",
+        "act": "rejected",
+        "person": "bo",
+        "at": 1763424000,
+        "reason": "Billing decides these."
+      },
+      {
+        "number": 13,
+        "position": 1,
+        "shape": "ruling",
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb",
+        "kind": "invariant",
+        "title": "A discount is a percentage of its price.",
+        "act": "rejected",
+        "person": "bo",
+        "at": 1763424000,
+        "reason": "Billing decides these."
+      },
+      {
+        "number": 15,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8",
+        "kind": "invariant",
+        "title": "A refund names its payment.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

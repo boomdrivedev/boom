@@ -1,12 +1,13 @@
-// Written by `weir schema gen` from versions 1, 2, 5, 6 and 7 of the store's schema. Do not edit it by hand.
+// Written by `weir schema gen` from versions 1, 2, 3, 5, 6 and 7 of the store's schema. Do not edit it by hand.
 #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
 pub mod v2;
+pub mod v3;
 pub mod v5;
 pub mod v6;
 pub mod v7;
 /// The number of each version of the schema, in order.
-pub const VERSIONS: &[u32] = &[1, 2, 5, 6, 7];
+pub const VERSIONS: &[u32] = &[1, 2, 3, 5, 6, 7];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
 pub const NAMES: &[&str] = &[
@@ -25,6 +26,7 @@ pub const NAMES: &[&str] = &[
     "v2.KeyAdded",
     "v2.KeyRemoved",
     "v2.Rejected",
+    "v3.Recorded",
     "v5.Proposed",
     "v6.IntentAnswered",
     "v6.IntentCanceled",
@@ -38,6 +40,7 @@ pub const NAMES: &[&str] = &[
 const SCHEMA: &[::weir_instance::Version<'static>] = &[
     v1::SCHEMA,
     v2::SCHEMA,
+    v3::SCHEMA,
     v5::SCHEMA,
     v6::SCHEMA,
     v7::SCHEMA,
@@ -51,6 +54,19 @@ pub fn check(
 ) -> ::std::result::Result<(), ::weir_instance::Refused> {
     ::weir_instance::check(SCHEMA, name, args)
 }
+/// Builds the checker of `name`, `v<N>.<Name>`, as weir's one check
+/// builds it: it holds any number of values to the file and builds
+/// nothing more. The caller keeps it. A name of no event is refused.
+pub fn checker(
+    name: &str,
+) -> ::std::result::Result<::weir_instance::Checker, ::weir_instance::Refused> {
+    ::weir_instance::checker(SCHEMA, name)
+}
+/// The name `v<N>.<Name>` of each event marked skippable, by
+/// version and then by name: a reader that does not know one of
+/// these events may pass over it. Every other event is critical,
+/// and a reader that does not know it stops at it.
+pub const SKIPPABLE: &[&str] = &[];
 /// Each event of each version: `<Name>` in the lowest version that
 /// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
 #[derive(Clone, Debug)]
@@ -70,6 +86,7 @@ pub enum Event {
     KeyAdded(v2::KeyAdded),
     KeyRemoved(v2::KeyRemoved),
     V2Rejected(v2::Rejected),
+    V3Recorded(v3::Recorded),
     V5Proposed(v5::Proposed),
     IntentAnswered(v6::IntentAnswered),
     IntentCanceled(v6::IntentCanceled),
@@ -154,6 +171,11 @@ impl ::std::convert::From<v2::Rejected> for Event {
         Event::V2Rejected(event)
     }
 }
+impl ::std::convert::From<v3::Recorded> for Event {
+    fn from(event: v3::Recorded) -> Self {
+        Event::V3Recorded(event)
+    }
+}
 impl ::std::convert::From<v5::Proposed> for Event {
     fn from(event: v5::Proposed) -> Self {
         Event::V5Proposed(event)
@@ -216,6 +238,7 @@ impl Event {
             Event::KeyAdded(_) => "v2.KeyAdded",
             Event::KeyRemoved(_) => "v2.KeyRemoved",
             Event::V2Rejected(_) => "v2.Rejected",
+            Event::V3Recorded(_) => "v3.Recorded",
             Event::V5Proposed(_) => "v5.Proposed",
             Event::IntentAnswered(_) => "v6.IntentAnswered",
             Event::IntentCanceled(_) => "v6.IntentCanceled",
@@ -244,6 +267,7 @@ impl Event {
             Event::KeyAdded(_) => 2,
             Event::KeyRemoved(_) => 2,
             Event::V2Rejected(_) => 2,
+            Event::V3Recorded(_) => 3,
             Event::V5Proposed(_) => 5,
             Event::IntentAnswered(_) => 6,
             Event::IntentCanceled(_) => 6,
@@ -273,6 +297,7 @@ impl Event {
             Event::KeyAdded(event) => ::serde_json::to_value(event),
             Event::KeyRemoved(event) => ::serde_json::to_value(event),
             Event::V2Rejected(event) => ::serde_json::to_value(event),
+            Event::V3Recorded(event) => ::serde_json::to_value(event),
             Event::V5Proposed(event) => ::serde_json::to_value(event),
             Event::IntentAnswered(event) => ::serde_json::to_value(event),
             Event::IntentCanceled(event) => ::serde_json::to_value(event),
@@ -284,18 +309,71 @@ impl Event {
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
-    /// Holds the event's arguments to its version.
+    /// Holds the event's arguments to its version. A writer makes its
+    /// event from JSON with `write`, which refuses a property that the
+    /// version lacks and names its place. It builds a checker for
+    /// this one event: for many events, call `check_by`.
     pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
         self::check(self.name(), &self.args())
     }
-    /// Reads the event of `name` from its arguments, only once they
-    /// pass its check: a name of no event is refused, and so are
-    /// arguments the check refuses, as it refuses them.
+    /// `check`, by the checker of the event's name that `checkers`
+    /// hold.
+    pub fn check_by(
+        &self,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<(), ::weir_instance::Refused> {
+        checkers.checker(self.name())?.check(&self.args())
+    }
+    /// Reads the event of `name`, which a store gave, from its
+    /// arguments: leaves out each property that the event's version
+    /// lacks, at any depth, and holds the rest to the version. A
+    /// name of no event is refused, and so are arguments whose rest
+    /// the check refuses, as it refuses it. A writer makes its event
+    /// with `write`, which refuses a property that this read would
+    /// leave out. It builds a checker for this one event: for many
+    /// events, call `read_by`.
     pub fn read(
         name: &str,
         args: ::serde_json::Value,
     ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
-        self::check(name, &args)?;
+        let args = ::weir_instance::read(SCHEMA, name, args)?;
+        Event::typed(name, args)
+    }
+    /// `read`, by the checker of `name` that `checkers` hold.
+    pub fn read_by(
+        name: &str,
+        args: ::serde_json::Value,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        let args = checkers.checker(name)?.read(args)?;
+        Event::typed(name, args)
+    }
+    /// Makes the event of `name`, which a tool means to write, from
+    /// its arguments. It refuses a property that the event's version
+    /// lacks, at any depth, naming the place of each, and then what
+    /// the check refuses. It writes nothing. It builds a checker for
+    /// this one event: for many events, call `write_by`.
+    pub fn write(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        ::weir_instance::write(SCHEMA, name, &args)?;
+        Event::typed(name, args)
+    }
+    /// `write`, by the checker of `name` that `checkers` hold.
+    pub fn write_by(
+        name: &str,
+        args: ::serde_json::Value,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        checkers.checker(name)?.write(&args)?;
+        Event::typed(name, args)
+    }
+    /// The event of `name` from arguments that its version takes.
+    fn typed(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
         let unread = || ::weir_instance::Refused::Unread {
             name: name.to_string(),
         };
@@ -357,6 +435,11 @@ impl Event {
                     .map(Event::V2Rejected)
                     .map_err(|_| unread())
             }
+            "v3.Recorded" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V3Recorded)
+                    .map_err(|_| unread())
+            }
             "v5.Proposed" => {
                 ::serde_json::from_value(args)
                     .map(Event::V5Proposed)
@@ -405,6 +488,8 @@ impl Event {
         }
     }
     /// LiveStore's input of the event, only once it passes its check.
+    /// It builds a checker for this one event: for many events, call
+    /// `input_by`.
     pub fn input(
         &self,
     ) -> ::std::result::Result<
@@ -412,77 +497,78 @@ impl Event {
         ::weir_instance::Refused,
     > {
         self.check()?;
-        Ok(
-            match self {
-                Event::Accepted(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Appended(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Approved(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Noted(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Proposed(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Recorded(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Registered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Rejected(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::RepositorySet(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::Sent(event) => ::livestore_schema::EventInput::from(event.clone()),
-                Event::Withdrawn(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V2Accepted(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::KeyAdded(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::KeyRemoved(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V2Rejected(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V5Proposed(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::IntentAnswered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::IntentCanceled(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::IntentMarkedDone(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::IntentProposed(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::IntentReopened(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V7IntentAnswered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V7RepositorySet(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-            },
-        )
+        Ok(self.unchecked())
+    }
+    /// `input`, by the checker of the event's name that `checkers`
+    /// hold.
+    pub fn input_by(
+        &self,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<
+        ::livestore_schema::EventInput,
+        ::weir_instance::Refused,
+    > {
+        self.check_by(checkers)?;
+        Ok(self.unchecked())
+    }
+    /// LiveStore's input of the event, which passed its check.
+    fn unchecked(&self) -> ::livestore_schema::EventInput {
+        match self {
+            Event::Accepted(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Appended(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Approved(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Noted(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Proposed(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Recorded(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Registered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::Rejected(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::RepositorySet(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::Sent(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::Withdrawn(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V2Accepted(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::KeyAdded(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::KeyRemoved(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V2Rejected(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V3Recorded(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V5Proposed(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::IntentAnswered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::IntentCanceled(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::IntentMarkedDone(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::IntentProposed(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::IntentReopened(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V7IntentAnswered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V7RepositorySet(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+        }
     }
 }
 impl ::std::cmp::PartialEq for Event {

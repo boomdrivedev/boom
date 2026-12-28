@@ -1,29 +1,30 @@
-//! boom's store schema and its events: the Rust that weir writes from
-//! `schema/`, and each event's examples read through it.
+//! boom's store schema, `stores/boom/` of the pinned set, and its events:
+//! the Rust that weir writes from it, and each event's examples read
+//! through it.
 
 use std::path::{Path, PathBuf};
 
-use boom::events::{v1, v2, v5, v6, v7};
+use boom::entry::{Act, Entry};
+use boom::events::{v1, v2, v3, v5, v6, v7};
 use livestore_schema::Event;
 use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
 
-fn schema() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema")
-}
+use super::published;
 
 fn events() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../judge/src/events")
 }
 
-/// The Rust in the tree is what `weir schema gen schema --rust
-/// crates/judge/src/events` writes, at the revision of weir that boom's
-/// workspace names.
+/// The Rust in the tree is what `weir schema gen
+/// "$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`
+/// writes, at the revision of weir that boom's workspace names
+/// (each-stores-events-have-one-schema-and-one-generator).
 #[test]
 fn the_generated_rust_is_what_weir_writes() {
     let events = events();
     let differences = check(
-        &schema(),
+        &published::store(),
         &Outputs {
             form: Form::Store,
             rust: Some(&events),
@@ -33,7 +34,7 @@ fn the_generated_rust_is_what_weir_writes() {
     .unwrap_or_else(|failure| panic!("weir could not check the schema: {failure}"));
     assert!(
         differences.is_empty(),
-        "the Rust in the tree is not what `weir schema gen schema --rust crates/judge/src/events` writes:\n{}",
+        "the Rust in the tree is not what `weir schema gen \"$BOOM_PUBLISHED_SCHEMAS/stores/boom\" --rust crates/judge/src/events` writes:\n{}",
         differences
             .iter()
             .map(Difference::to_string)
@@ -55,7 +56,7 @@ fn rust_that_weir_did_not_write_is_found() {
     let rust = std::fs::read_to_string(&v1).unwrap();
     std::fs::write(&v1, format!("{rust}\npub struct Edited;\n")).unwrap();
     let differences = check(
-        &schema(),
+        &published::store(),
         &Outputs {
             form: Form::Store,
             rust: Some(copy.path()),
@@ -64,14 +65,6 @@ fn rust_that_weir_did_not_write_is_found() {
     )
     .unwrap_or_else(|failure| panic!("weir could not check the schema: {failure}"));
     assert!(!differences.is_empty(), "the edit was not found");
-}
-
-/// The file `<name>.schema.json` of the version `version`, `v1`, `v2`,
-/// `v5`, `v6` or `v7`, read as JSON.
-fn file(version: &str, name: &str) -> Value {
-    let path = schema().join(format!("{version}/{name}.schema.json"));
-    serde_json::from_slice(&std::fs::read(&path).unwrap())
-        .unwrap_or_else(|error| panic!("{} is no JSON: {error}", path.display()))
 }
 
 /// The version and the name of the event `v<N>.<Name>`: `("v2", "KeyAdded")`
@@ -85,40 +78,65 @@ fn version_and_name(event: &str) -> (&str, &str) {
 /// The file of the event `v<N>.<Name>`, read as JSON.
 fn event_file(event: &str) -> Value {
     let (version, name) = version_and_name(event);
-    file(version, name)
+    published::file(version, name)
 }
 
 /// The shared definitions of the version of the event `v<N>.<Name>`,
 /// read as JSON.
 fn shared_of(event: &str) -> Value {
-    file(version_and_name(event).0, "shared")
+    published::file(version_and_name(event).0, "shared")
 }
 
-/// The events of each version's folder, `v<N>.<Name>`, in the order of
-/// their versions and then their names.
-fn event_files() -> Vec<String> {
-    let mut versions: Vec<String> = std::fs::read_dir(schema())
+/// The folder of each version of the generated Rust, `v<N>`, in order.
+fn versions() -> Vec<String> {
+    boom::events::VERSIONS
+        .iter()
+        .map(|version| format!("v{version}"))
+        .collect()
+}
+
+/// The name of each file of the pinned set's folder of `version`, with no
+/// `.schema.json`, in order.
+fn files_of(version: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(published::store().join(version))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .map(|name| {
+            name.strip_suffix(".schema.json")
+                .unwrap_or_else(|| panic!("{version}/{name} is no schema"))
+                .to_owned()
+        })
         .collect();
-    versions.sort();
-    let mut events = Vec::new();
-    for version in versions {
-        let mut names: Vec<String> = std::fs::read_dir(schema().join(&version))
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter_map(|name| name.strip_suffix(".schema.json").map(str::to_owned))
-            .filter(|name| name != "shared")
-            .collect();
-        names.sort();
-        events.extend(names.into_iter().map(|name| format!("{version}.{name}")));
-    }
-    events
+    names.sort();
+    names
 }
 
-/// The examples of the file of `T`'s event, each read through `T` and
-/// written back as it was.
-fn reads_and_writes_back<T: Event>() -> Vec<Value> {
+/// The events of the pinned set, `v<N>.<Name>`, one for each file of an
+/// event in each folder of a version, in the order of their versions and
+/// then their names.
+fn event_files() -> Vec<String> {
+    let mut folders: Vec<String> = std::fs::read_dir(published::store())
+        .unwrap()
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    folders.sort();
+    assert_eq!(folders, versions(), "the set's versions are the Rust's");
+    folders
+        .iter()
+        .flat_map(|version| {
+            files_of(version)
+                .into_iter()
+                .filter(|name| name != "shared")
+                .map(move |name| format!("{version}.{name}"))
+        })
+        .collect()
+}
+
+/// Reads each example of the file of `T`'s event through `T`, and holds
+/// what it writes back to the example. Gives the event's name.
+fn reads_and_writes_back<T: Event>() -> &'static str {
     let event = T::NAME;
     let examples = event_file(event)["examples"]
         .as_array()
@@ -135,7 +153,7 @@ fn reads_and_writes_back<T: Event>() -> Vec<Value> {
             T::NAME
         );
     }
-    examples
+    event
 }
 
 /// The permission that the file of the event `v<N>.<Name>` names: a
@@ -150,180 +168,14 @@ fn permission_of(event: &str) -> &'static str {
     }
 }
 
-/// The SHA-256 of each file of `stores/boom/v5/`, `stores/boom/v6/` and
-/// `stores/boom/v7/` of `boomdrivedev/schemas` at `ac3cdcf11df0`, whose
-/// `marks.json` marks versions 5, 6 and 7 stable, by its path under
-/// `schema/`
-/// (boom-speaks-each-published-version-of-its-store-that-it-holds-whole;
-/// a-released-schema-version-never-changes).
-const PUBLISHED: &[(&str, &str)] = &[
-    (
-        "v5/Proposed.schema.json",
-        "c9a76763a639a8c443a14c0b98339eb8ee3834ba6374a9397584cb35df44a45b",
-    ),
-    (
-        "v5/shared.schema.json",
-        "6d208d4505e90565a86bf03a69d44ecf1403831b4fe16bfbf57d617e56b00273",
-    ),
-    (
-        "v6/IntentAnswered.schema.json",
-        "10a795167775faa8700fe3be34646e240ca40b41ad76141562e69c4e2bc42abc",
-    ),
-    (
-        "v6/IntentCanceled.schema.json",
-        "944d5eb6711fbe26bec8ebc6840e7ad2929f86e66376b7070de91528390d1df9",
-    ),
-    (
-        "v6/IntentMarkedDone.schema.json",
-        "e117228407b08609651bee08c2db2e6ee2ea46913ed22e54b72a04cae9c27683",
-    ),
-    (
-        "v6/IntentProposed.schema.json",
-        "a940fc8f3abb569142a7a277b43907130a27e288f078589b58d1fcaf2b716b76",
-    ),
-    (
-        "v6/IntentReopened.schema.json",
-        "308ce2b4215f85b75fcb321f63243d0fa88383d8b7fe338f6cd1c6ca52f9e4d1",
-    ),
-    (
-        "v6/shared.schema.json",
-        "04af0c4f648d143e9882948508a17b2eb237a6b5577c0cf975adf2930b271c23",
-    ),
-    (
-        "v7/IntentAnswered.schema.json",
-        "62eccf47441195b57e5dfc4e9c12bb6df7c13c3cd09952e0435f620a4e42c3b4",
-    ),
-    (
-        "v7/RepositorySet.schema.json",
-        "f5fe3a7f3607377b55c7e461c7fe6a22aa7efac1853c003ee08079a2f943e25e",
-    ),
-    (
-        "v7/shared.schema.json",
-        "704825db6c6ea4abb9ac5091d32d55c48fa95c9faf13462130c3f6bcc6a1265f",
-    ),
-];
-
-/// The folders under `schema/` that boom holds as published.
-const PUBLISHED_VERSIONS: [&str; 3] = ["v5", "v6", "v7"];
-
-/// Each file of the published folders under `schema` that differs from
-/// the bytes that the set publishes, is missing or is added, named by its
-/// path under `schema/`.
-fn published_differences(schema: &Path) -> Vec<String> {
-    use sha2::{Digest, Sha256};
-    let mut found = Vec::new();
-    let mut held = std::collections::BTreeSet::new();
-    for version in PUBLISHED_VERSIONS {
-        let Ok(entries) = std::fs::read_dir(schema.join(version)) else {
-            continue;
-        };
-        for entry in entries {
-            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-            held.insert(format!("{version}/{name}"));
-        }
-    }
-    for (path, sha256) in PUBLISHED {
-        if !held.remove(*path) {
-            found.push(format!("schema/{path} is missing"));
-            continue;
-        }
-        let bytes = std::fs::read(schema.join(path)).unwrap();
-        let hex: String = Sha256::digest(&bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        if hex != *sha256 {
-            found.push(format!(
-                "schema/{path} is not the published file: its SHA-256 is {hex}, not {sha256}"
-            ));
-        }
-    }
-    found.extend(
-        held.into_iter()
-            .map(|path| format!("schema/{path} is not a published file")),
-    );
-    found
-}
-
-/// `schema/v5/`, `schema/v6/` and `schema/v7/` are the published folders
-/// byte for byte: each file has the SHA-256 of its published bytes, and no file
-/// is missing or added.
-#[test]
-fn the_published_versions_are_copied_whole() {
-    let found = published_differences(&schema());
-    assert!(found.is_empty(), "{}", found.join("\n"));
-}
-
-/// One byte changed in `schema/v6/shared.schema.json` fails the test of
-/// the published folders, naming the file.
-#[test]
-fn a_byte_changed_in_a_published_version() {
-    let copy = tempfile::tempdir().unwrap();
-    for version in PUBLISHED_VERSIONS {
-        std::fs::create_dir(copy.path().join(version)).unwrap();
-        for entry in std::fs::read_dir(schema().join(version)).unwrap() {
-            let path = entry.unwrap().path();
-            std::fs::copy(
-                &path,
-                copy.path().join(version).join(path.file_name().unwrap()),
-            )
-            .unwrap();
-        }
-    }
-    assert!(published_differences(copy.path()).is_empty());
-    let shared = copy.path().join("v6/shared.schema.json");
-    let mut bytes = std::fs::read(&shared).unwrap();
-    let last = bytes.len() - 2;
-    bytes[last] ^= 0x01;
-    std::fs::write(&shared, bytes).unwrap();
-    let found = published_differences(copy.path());
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        found[0].contains("schema/v6/shared.schema.json"),
-        "{}",
-        found[0]
-    );
-}
-
-/// Each event of each version is one of an act: version 1 holds eleven,
-/// version 2 a key's add and its removal, which version 1 does not hold,
-/// and a member's accept and reject, version 5
-/// the version of a claim that names its intents, version 6 the five
-/// acts on an intent, and version 7 a person's answer to an intent's
-/// version and a repository's settings that name their teams. Each
-/// example reads through its Rust and writes back as it was, and each
-/// event names its permission.
+/// Each event's file of the pinned set is a name of the generated Rust,
+/// and each name of the Rust has its file, which names the event's
+/// permission. Each example of each event reads through its Rust and
+/// writes back as it was.
 #[test]
 fn each_example_reads_and_writes_back() {
     let files = event_files();
-    assert_eq!(
-        files,
-        [
-            "v1.Accepted",
-            "v1.Appended",
-            "v1.Approved",
-            "v1.Noted",
-            "v1.Proposed",
-            "v1.Recorded",
-            "v1.Registered",
-            "v1.Rejected",
-            "v1.RepositorySet",
-            "v1.Sent",
-            "v1.Withdrawn",
-            "v2.Accepted",
-            "v2.KeyAdded",
-            "v2.KeyRemoved",
-            "v2.Rejected",
-            "v5.Proposed",
-            "v6.IntentAnswered",
-            "v6.IntentCanceled",
-            "v6.IntentMarkedDone",
-            "v6.IntentProposed",
-            "v6.IntentReopened",
-            "v7.IntentAnswered",
-            "v7.RepositorySet",
-        ]
-    );
+    assert_eq!(files, boom::events::NAMES);
     for event in &files {
         assert_eq!(
             event_file(event)["x-permission"],
@@ -331,49 +183,77 @@ fn each_example_reads_and_writes_back() {
             "{event}"
         );
     }
-    reads_and_writes_back::<v1::Accepted>();
-    reads_and_writes_back::<v1::Appended>();
-    reads_and_writes_back::<v1::Approved>();
-    reads_and_writes_back::<v1::Noted>();
-    reads_and_writes_back::<v1::Proposed>();
-    reads_and_writes_back::<v1::Recorded>();
-    reads_and_writes_back::<v1::Registered>();
-    reads_and_writes_back::<v1::Rejected>();
-    reads_and_writes_back::<v1::RepositorySet>();
-    reads_and_writes_back::<v1::Sent>();
-    reads_and_writes_back::<v1::Withdrawn>();
-    reads_and_writes_back::<v2::Accepted>();
-    reads_and_writes_back::<v2::KeyAdded>();
-    reads_and_writes_back::<v2::KeyRemoved>();
-    reads_and_writes_back::<v2::Rejected>();
-    reads_and_writes_back::<v5::Proposed>();
-    reads_and_writes_back::<v6::IntentAnswered>();
-    reads_and_writes_back::<v6::IntentCanceled>();
-    reads_and_writes_back::<v6::IntentMarkedDone>();
-    reads_and_writes_back::<v6::IntentProposed>();
-    reads_and_writes_back::<v6::IntentReopened>();
-    reads_and_writes_back::<v7::IntentAnswered>();
-    reads_and_writes_back::<v7::RepositorySet>();
+    let read = [
+        reads_and_writes_back::<v1::Accepted>(),
+        reads_and_writes_back::<v1::Appended>(),
+        reads_and_writes_back::<v1::Approved>(),
+        reads_and_writes_back::<v1::Noted>(),
+        reads_and_writes_back::<v1::Proposed>(),
+        reads_and_writes_back::<v1::Recorded>(),
+        reads_and_writes_back::<v1::Registered>(),
+        reads_and_writes_back::<v1::Rejected>(),
+        reads_and_writes_back::<v1::RepositorySet>(),
+        reads_and_writes_back::<v1::Sent>(),
+        reads_and_writes_back::<v1::Withdrawn>(),
+        reads_and_writes_back::<v2::Accepted>(),
+        reads_and_writes_back::<v2::KeyAdded>(),
+        reads_and_writes_back::<v2::KeyRemoved>(),
+        reads_and_writes_back::<v2::Rejected>(),
+        reads_and_writes_back::<v3::Recorded>(),
+        reads_and_writes_back::<v5::Proposed>(),
+        reads_and_writes_back::<v6::IntentAnswered>(),
+        reads_and_writes_back::<v6::IntentCanceled>(),
+        reads_and_writes_back::<v6::IntentMarkedDone>(),
+        reads_and_writes_back::<v6::IntentProposed>(),
+        reads_and_writes_back::<v6::IntentReopened>(),
+        reads_and_writes_back::<v7::IntentAnswered>(),
+        reads_and_writes_back::<v7::RepositorySet>(),
+    ];
+    assert_eq!(read, boom::events::NAMES, "each event's examples are read");
 }
 
-/// boom's schema holds versions 1, 2, 5, 6 and 7, and boom offers the
-/// cloud versions 1, 5, 6 and 7, and leaves version 2 unoffered
-/// (the-cloud-leads-each-stores-schema).
+/// A command and `boom host` each open a store offering each event of the
+/// generated Rust's list, those of version 2 among them, and boom keeps no
+/// list of its own (each-tool-offers-only-schema-versions-the-cloud-speaks).
 #[test]
-fn boom_offers_versions_1_5_6_and_7() {
-    assert_eq!(boom::events::VERSIONS, [1, 2, 5, 6, 7]);
-    assert_eq!(boom::ledger::SPOKEN.versions, [1, 5, 6, 7]);
-    assert_eq!(boom::store::Speaks::default().0.versions, [1, 5, 6, 7]);
-    assert_eq!(
-        boom::cli::Env::from_process().store_speaks.0.versions,
-        [1, 5, 6, 7]
-    );
+fn boom_offers_each_event_of_the_set() {
+    let names = boom::events::NAMES;
+    for version_2 in [v2::KeyAdded::NAME, v2::KeyRemoved::NAME, v2::Accepted::NAME] {
+        assert!(names.contains(&version_2), "{version_2}");
+    }
+    assert_eq!(boom::ledger::SPOKEN.names, names);
+    assert_eq!(boom::store::Speaks::default().0.names, names);
+    assert_eq!(boom::cli::Env::from_process().store_speaks.0.names, names);
+}
+
+/// A command that holds the store alone commits no event that boom does
+/// not read, and none whose permission a host does not hold, naming each,
+/// and the store holds the same events.
+#[test]
+fn boom_offers_no_commit_of_an_event_that_it_does_not_write() {
+    let place = super::support::Place::new();
+    place.made();
+    let before = place.rows();
+    for (name, words) in [
+        (v6::IntentAnswered::NAME, "does not read"),
+        (v2::Accepted::NAME, "boomdrive.record.accept"),
+        ("v1.Example", "none of boom's schema"),
+    ] {
+        let mut event = boom::entry::Event::of("{}", None, &[]);
+        event.name = name.to_owned();
+        let refused = place.opened().commit_events(&[event]).unwrap_err();
+        let boom::Failure::Refused(why) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(why.contains(name) && why.contains(words), "{why}");
+    }
+    assert_eq!(place.rows(), before);
 }
 
 /// The events that boom's store materializes, and the events that
 /// `ledger::raw` gives `boom host` to commit, are the events of the Rust
-/// that weir writes, by their generated names, and `ledger::raw` gives
-/// none for a name that is none of the schema's
+/// that weir writes that the judge reads or skips, by their generated
+/// names, and `ledger::raw` gives none for any other name
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 #[test]
 fn the_stores_events_are_the_generated_names() {
@@ -384,14 +264,20 @@ fn the_stores_events_are_the_generated_names() {
         .map(|event| event.name.as_str())
         .collect();
     materialized.sort_unstable();
-    let mut names = boom::events::NAMES.to_vec();
+    let mut names: Vec<&str> = boom::events::NAMES
+        .iter()
+        .copied()
+        .filter(|name| boom::entry::class_of(name) != boom::entry::Class::Stop)
+        .collect();
     names.sort_unstable();
     assert_eq!(materialized, names);
-    for name in boom::events::NAMES {
+    for name in names {
         let event = boom::ledger::raw(name, json!({}));
-        assert_eq!(event.as_ref().map(|event| event.name()), Some(*name));
+        assert_eq!(event.as_ref().map(|event| event.name()), Some(name));
     }
-    assert!(boom::ledger::raw("v1.Example", json!({})).is_none());
+    for name in [v6::IntentAnswered::NAME, "v1.Example"] {
+        assert!(boom::ledger::raw(name, json!({})).is_none(), "{name}");
+    }
 }
 
 /// Each event of the store's log, `(number, name, arguments)`, as the
@@ -417,22 +303,20 @@ fn events_of(place: &super::support::Place) -> Vec<(i64, String, Value)> {
         .collect()
 }
 
-/// weir's reader takes the schema with no finding, the twenty-one
-/// events of each act and the two that boom does not read,
-/// `v6.IntentAnswered` and `v7.RepositorySet`, `v2.Accepted` and
+/// weir's reader takes the pinned set's `stores/boom/` with no finding,
+/// each event of the generated Rust in it, `v2.Accepted` and
 /// `v2.Rejected` with the permission `boomdrive.record.accept` and each
-/// other event, those of versions 5, 6 and 7 among them, with
-/// `boomdrive.host.report`; `shared.schema.json` defines
-/// `proposed_entry`, and the description of `v1/Proposed.schema.json`
-/// names it.
+/// other event with `boomdrive.host.report`; `v1/shared.schema.json`
+/// defines `proposed_entry`, and the description of
+/// `v1/Proposed.schema.json` names it.
 #[test]
 fn the_schema_read_by_weir() {
-    let shared = file("v1", "shared");
+    let shared = published::file("v1", "shared");
     assert!(
         shared["$defs"]["proposed_entry"].is_object(),
         "shared.schema.json defines no proposed_entry"
     );
-    let described = file("v1", "Proposed")["description"]
+    let described = published::file("v1", "Proposed")["description"]
         .as_str()
         .unwrap_or_default()
         .to_owned();
@@ -440,7 +324,7 @@ fn the_schema_read_by_weir() {
         described.contains("shared.schema.json#/$defs/proposed_entry"),
         "the description of v1/Proposed.schema.json names no proposed_entry: {described}"
     );
-    let tree = weir_schema::read_schema(&schema()).unwrap();
+    let tree = weir_schema::read_schema(&published::store()).unwrap();
     let read = weir_schema::check_schema(&tree, Form::Store)
         .unwrap_or_else(|refusals| panic!("weir refuses boom's schema: {refusals:?}"));
     let events: Vec<(String, Option<String>)> = read
@@ -451,13 +335,9 @@ fn the_schema_read_by_weir() {
         .collect();
     let mut names: Vec<&str> = events.iter().map(|(name, _)| name.as_str()).collect();
     names.sort_unstable();
-    let mut acts = boom::entry::EVENT_NAMES.to_vec();
-    let unread = boom::entry::UNREAD.map(|(event, _)| event);
-    assert_eq!(unread, ["v6.IntentAnswered", "v7.RepositorySet"]);
-    acts.extend(unread);
-    acts.sort_unstable();
-    assert_eq!(names, acts);
-    assert_eq!(names.len(), 23);
+    let mut generated = boom::events::NAMES.to_vec();
+    generated.sort_unstable();
+    assert_eq!(names, generated);
     for (name, permission) in &events {
         assert_eq!(permission.as_deref(), Some(permission_of(name)), "{name}");
     }
@@ -477,11 +357,9 @@ fn definition_of(event: &str) -> String {
     format!("{snake}_entry")
 }
 
-/// Each of the twenty-one events' files, of `schema/v1/`, `schema/v2/`,
-/// `schema/v5/`, `schema/v6/` and `schema/v7/`, names in its description
-/// the definition
-/// named for its event, and the `shared.schema.json` of its version
-/// defines it.
+/// The file of each event that boom reads names in its description the
+/// definition named for its event, and the `shared.schema.json` of its
+/// version defines it.
 #[test]
 fn a_definition_for_each_event() {
     let mut missing = Vec::new();
@@ -503,14 +381,6 @@ fn a_definition_for_each_event() {
             ));
         }
     }
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 21);
-    let mut versions: Vec<&str> = boom::entry::EVENT_NAMES
-        .iter()
-        .map(|event| version_and_name(event).0)
-        .collect();
-    versions.sort_unstable();
-    versions.dedup();
-    assert_eq!(versions, ["v1", "v2", "v5", "v6", "v7"]);
     assert!(missing.is_empty(), "{}", missing.join("\n"));
 }
 
@@ -530,8 +400,7 @@ fn a_proposals_event() {
 }
 
 /// An event whose name is not its act's counts for nothing: a proposal
-/// under `v1.Accepted`, and, where the store speaks versions 1 and 2, a
-/// reject under `v2.Accepted`.
+/// under `v1.Accepted`, and a reject under `v2.Accepted`.
 #[test]
 fn an_event_that_names_another_act() {
     let place = super::support::Place::new();
@@ -553,14 +422,13 @@ fn an_event_that_names_another_act() {
         },
     }
     .signed_part();
-    assert_eq!(place.location().speaks.0.versions, [1, 2, 5, 6, 7]);
     for (signed, name, act) in [
         (&proposal, "v1.Accepted", "proposed"),
         (&reject, "v2.Accepted", "rejected"),
     ] {
         let mut event = boom::entry::Event::of(signed, None, &[]);
         event.name = name.to_owned();
-        place.commit_by_hand(&[event]);
+        place.synced_by_hand(&[event]);
         let entry = place.log().pop().unwrap();
         assert_eq!(entry["act"], act, "{name}");
         assert_eq!(entry["counted"], false, "{name}");
@@ -1188,28 +1056,21 @@ fn whole_numbers(value: &Value, at: &str, found: &mut Vec<(String, Option<Value>
     }
 }
 
-/// Each whole number of each file of each version's folder, `schema/v1/`,
-/// `schema/v2/`, `schema/v5/`, `schema/v6/` and `schema/v7/`, gives the
-/// maximum 9007199254740991.
+/// Each whole number of each file of each version's folder of the pinned
+/// set gives the maximum 9007199254740991.
 #[test]
 fn each_whole_number_gives_its_maximum() {
     let mut found = Vec::new();
-    for version in ["v1", "v2", "v5", "v6", "v7"] {
+    for version in versions() {
         let before = found.len();
-        for entry in std::fs::read_dir(schema().join(version)).unwrap() {
-            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-            if let Some(event) = name.strip_suffix(".schema.json") {
-                whole_numbers(
-                    &file(version, event),
-                    &format!("{version}/{name}#"),
-                    &mut found,
-                );
-            }
+        for name in files_of(&version) {
+            whole_numbers(
+                &published::file(&version, &name),
+                &format!("{version}/{name}.schema.json#"),
+                &mut found,
+            );
         }
-        assert!(
-            found.len() > before,
-            "schema/{version}/ gives no whole number"
-        );
+        assert!(found.len() > before, "{version}/ gives no whole number");
     }
     let wrong: Vec<String> = found
         .iter()
@@ -2253,7 +2114,7 @@ fn a_version_of_version_5_that_names_no_intent() {
 fn a_relationship_of_version_5() {
     let place = super::support::Place::new();
     place.made();
-    let example = file("v5", "Proposed")["examples"][0].clone();
+    let example = published::file("v5", "Proposed")["examples"][0].clone();
     let signed = example["signed"].as_str().unwrap().to_owned();
     assert!(signed.contains(r#""kind":"relationship""#), "{signed}");
     let logged = committed_by_another_program(&place, "v5.Proposed", &signed);
@@ -2299,4 +2160,85 @@ fn a_version_that_names_its_intents() {
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "proposed");
     assert_eq!(logged["counted"], true, "{logged}");
+}
+
+/// The fingerprint of the content of the set's example of a
+/// `v6.IntentProposed`: the JSON of its name, its base, its subject and
+/// its body. The example's own version is the set's illustration, not
+/// the fingerprint of its content.
+#[test]
+fn the_fingerprint_of_the_published_examples_content() {
+    let file = published::file("v6", "IntentProposed");
+    let signed = file["examples"][0]["signed"].as_str().unwrap();
+    let Act::IntentProposed { intent } = Entry::parse(signed).unwrap().act else {
+        panic!("the example is an intent's proposal");
+    };
+    assert_eq!(intent.name, "checkout-in-under-a-minute");
+    assert_eq!(boom_judge::intent::fingerprint(&intent), "0cd62aa89429");
+    let version = boom_judge::intent::version(
+        &intent.name,
+        intent.base.clone(),
+        &intent.subject,
+        intent.body.clone(),
+        None,
+    );
+    assert_eq!(version.version, "0cd62aa89429");
+}
+
+/// boom's lists of fields say of each event of the generated Rust, and of
+/// each event of the pinned set, what its signed part, its signature and the
+/// bytes of its blobs hold, and name no event that the Rust lacks: an event
+/// that a later set adds fails this until it has its reading.
+#[test]
+fn each_event_has_a_reading_of_its_fields() {
+    use boom::ledger::{BYTES, IDENTIFIERS, SIGNATURE, SIGNED, WRITTEN};
+
+    let mut of_the_set = Vec::new();
+    for version in std::fs::read_dir(published::store()).unwrap() {
+        let version = version.unwrap();
+        if !version.file_type().unwrap().is_dir() {
+            continue;
+        }
+        let number = version.file_name().into_string().unwrap();
+        for file in std::fs::read_dir(version.path()).unwrap() {
+            let file = file.unwrap().file_name().into_string().unwrap();
+            match file.strip_suffix(".schema.json") {
+                Some("shared") | None => {}
+                Some(name) => of_the_set.push(format!("{number}.{name}")),
+            }
+        }
+    }
+    of_the_set.sort();
+    let mut names: Vec<String> = boom::events::NAMES
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, of_the_set);
+
+    let mut wrong = Vec::new();
+    for name in boom::events::NAMES {
+        let read = |list: &[(&str, &str)], field: &str| {
+            list.iter()
+                .filter(|listed| **listed == (*name, field))
+                .count()
+        };
+        if read(WRITTEN, SIGNED) + read(IDENTIFIERS, SIGNED) != 1 {
+            wrong.push(format!("{name}{SIGNED} is not in one list, one time"));
+        }
+        for field in [SIGNATURE, BYTES] {
+            if read(IDENTIFIERS, field) != 1 || read(WRITTEN, field) != 0 {
+                wrong.push(format!("{name}{field} is not an identifier, one time"));
+            }
+        }
+    }
+    for (name, field) in WRITTEN.iter().chain(IDENTIFIERS) {
+        if !boom::events::NAMES.contains(name) {
+            wrong.push(format!("{name}{field} is of an event that the Rust lacks"));
+        }
+        if ![SIGNED, SIGNATURE, BYTES].contains(field) {
+            wrong.push(format!("{name}{field} is a field that no event has"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

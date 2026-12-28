@@ -12,6 +12,9 @@ devenv.local.nix
 # cargo's build directory
 /target
 
+# The program's archives (crates/boom-program/dist.sh)
+/crates/boom-program/dist/
+
 # The site's dependencies, build, archive and screenshots (site/README.md)
 /site/node_modules/
 /site/dist/

@@ -3,11 +3,14 @@
 //! and its end.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use boom::host::{self, Accounts, Host};
 use weir_attach::{HostKey, KeyError, KeyName, KeyStore};
+use weir_bounded::Halt;
 use weir_resident::kit::{self, Setup};
 use weir_resident::sync::Backend;
 
@@ -26,8 +29,13 @@ impl KeyStore for MemoryKeys {
         Ok(())
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        let key = self.0.lock().unwrap().get(name.account()).cloned();
+        Box::pin(std::future::ready(Ok(key)))
     }
 }
 
@@ -167,13 +175,13 @@ fn a_drive_of_the_hosts_own_host_toml() {
 
 /// A `boom host` of the place's folder, run on a thread of the test,
 /// which ends when the test lets it go.
-struct Serving {
+pub(super) struct Serving {
     folder: std::path::PathBuf,
     thread: Option<std::thread::JoinHandle<Result<(), boom::Failure>>>,
 }
 
 impl Serving {
-    fn of(folder: &Path, accounts: Option<Accounts>) -> Serving {
+    pub(super) fn of(folder: &Path, accounts: Option<Accounts>) -> Serving {
         let at = folder.to_path_buf();
         let thread = std::thread::spawn(move || host::run(&at, accounts));
         host::answers(folder).unwrap();
@@ -429,7 +437,7 @@ fn the_hello() {
     let mut place = Place::new();
     place.made();
     place.env.identity = command_of(Some("0.44.0"));
-    let stand_in = StandIn::of(&place, "0.44.0", boom::version::REVISION);
+    let stand_in = StandIn::of(&place, "0.44.0", boom::version::tree());
     let log = place.run(&["log"]);
     assert_eq!(log.code, 0, "{log:?}");
     assert_eq!(
@@ -437,8 +445,8 @@ fn the_hello() {
         serde_json::json!({
             "ask": "hello",
             "version": "0.44.0",
-            "revision": boom::version::REVISION,
-            "build": boom::version::BUILD,
+            "revision": boom::version::tree(),
+            "build": boom::version::build(),
         })
     );
     assert!(stand_in.asked().contains(&"read".to_owned()));
@@ -461,8 +469,8 @@ fn the_hello() {
         serde_json::json!({
             "answer": "hello",
             "version": boom::version::word(),
-            "revision": boom::version::REVISION,
-            "build": boom::version::BUILD,
+            "revision": boom::version::tree(),
+            "build": boom::version::build(),
         })
     );
     drop((reader, writer));
@@ -618,7 +626,7 @@ fn start_in_thread(folder: &Path, accounts_folder: Option<&Path>) -> Result<(), 
 
 /// Attaches the place's host for `drives`, in the accounts folder of its
 /// configuration, and starts `boom host` on a thread of the test.
-fn attached(place: &mut Place, drives: &[&str]) {
+pub(super) fn attached(place: &mut Place, drives: &[&str]) {
     let accounts_folder = place
         .env
         .xdg_config_home
@@ -657,9 +665,10 @@ fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let mut client =
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
             .expect("the proposal started boom host");
-    let (rows, _) = client
+    let rows = client
         .read("d-1", "SELECT act FROM acts ORDER BY seq", &[])
-        .unwrap();
+        .unwrap()
+        .rows;
     let acts: Vec<String> = rows.into_iter().map(|row| row.get(0).unwrap()).collect();
     assert_eq!(acts, ["registered", "proposed"]);
     // boom host refuses a read that writes.
@@ -803,22 +812,27 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
-        let mut host = Host::new(
+        let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
-        );
-        let committed = host
-            .commit("d-1", 0, vec![proposal("a-claim")])
+        ));
+        let committed = host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
             .await
             .unwrap();
         assert_eq!(committed, host::Committed::Committed(1));
-        assert!(host.waits_to_sync());
+        assert!(host.lock().await.waits_to_sync());
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
         let run = super::support::run_in(&folder);
-        let served = tokio::spawn(host::serve(host, run, listener, host::IDLE, stop.clone()));
+        let served = tokio::spawn(host::serve(
+            host.into_inner(),
+            run,
+            listener,
+            host::IDLE,
+            stop.clone(),
+        ));
         tokio::time::sleep(host::IDLE * 2).await;
         assert!(
             !served.is_finished(),
@@ -840,23 +854,23 @@ fn boom_host_ends_once_the_event_syncs() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
-        let mut host = Host::new(
+        let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
-        );
-        host.commit("d-1", 0, vec![proposal("a-claim")])
+        ));
+        host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
             .await
             .unwrap();
-        assert!(host.waits_to_sync());
+        assert!(host.lock().await.waits_to_sync());
         let taken = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let synced = taken.clone();
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
         let run = super::support::run_in(&folder);
         let served = tokio::spawn(host::serve_while(
-            host,
+            host.into_inner(),
             run,
             listener,
             host::IDLE,
@@ -935,6 +949,40 @@ fn boom_host_refuses_an_event_that_breaks_its_schema() {
     assert_eq!(place.rows(), rows);
 }
 
+/// `boom host` refuses a member's accept, which only the cloud writes,
+/// naming its event and its permission, and an event that boom does not
+/// read, naming it, and commits neither.
+#[test]
+fn boom_host_refuses_an_event_that_boom_does_not_commit() {
+    let place = Place::new();
+    place.made();
+    let serving = Serving::of(&place.store, None);
+    let rows = place.rows();
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    for (name, words) in [
+        ("v2.Accepted", "boomdrive.record.accept"),
+        ("v6.IntentAnswered", "does not read"),
+        ("v1.Example", "none of boom's schema"),
+    ] {
+        let args = super::support::unread_args();
+        let refused = client
+            .commit_raw(
+                "local",
+                1,
+                vec![serde_json::json!({"name": name, "args": args})],
+            )
+            .unwrap_err();
+        let boom::Failure::Refused(why) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(why.contains(name) && why.contains(words), "{why}");
+    }
+    drop(client);
+    drop(serving);
+    assert_eq!(place.rows(), rows);
+}
+
 /// `boom host` refuses, with weir's words, an event that holds to its
 /// schema and that the cloud would refuse, and commits nothing.
 #[test]
@@ -957,13 +1005,71 @@ fn boom_host_refuses_an_event_that_the_cloud_would_refuse() {
         panic!("{refused:?}");
     };
     assert!(
-        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, its one message of the sync would be"),
+        why.contains("v1.Withdrawn") && why.contains("its one message of the sync would be"),
         "{why}"
     );
     assert!(why.contains("past the cap of 900000 bytes"), "{why}");
     drop(client);
     drop(serving);
     assert_eq!(place.rows(), rows);
+}
+
+/// `boom host` refuses a read whose statement writes, whether or not it gives
+/// rows, and the tables stay.
+#[test]
+fn a_statement_that_writes_is_refused() {
+    let place = Place::new();
+    place.three_entries();
+    let tables = |place: &Place| -> Vec<Vec<serde_json::Value>> {
+        let db = place.sqlite();
+        boom::ledger::table_names()
+            .into_iter()
+            .map(|table| boom::ledger::rows_of(&db, table).unwrap())
+            .collect()
+    };
+    let before = tables(&place);
+    let serving = Serving::of(&place.store, None);
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    for statement in [
+        "UPDATE versions SET statement = 'Forged.'",
+        "UPDATE versions SET statement = 'Forged.' RETURNING name",
+        "INSERT INTO versions DEFAULT VALUES RETURNING name",
+    ] {
+        let refused = client.read("local", statement, &[]).unwrap_err();
+        assert!(
+            matches!(&refused, boom::Failure::Refused(why) if why.contains("this one writes")),
+            "{statement}: {refused:?}"
+        );
+    }
+    drop(client);
+    drop(serving);
+    assert_eq!(tables(&place), before);
+}
+
+/// A read whose columns share a name gives each of them, in its place.
+#[test]
+fn a_read_with_two_columns_of_one_name() {
+    let place = Place::new();
+    place.three_entries();
+    let serving = Serving::of(&place.store, None);
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    let answered = client
+        .read(
+            "local",
+            "SELECT a.seq, b.seq FROM acts a JOIN acts b ON b.seq = a.seq + 1 ORDER BY a.seq",
+            &[],
+        )
+        .unwrap();
+    let pairs: Vec<(u64, u64)> = answered
+        .rows
+        .iter()
+        .map(|row| (row.get(0).unwrap(), row.get(1).unwrap()))
+        .collect();
+    assert_eq!(pairs, [(1, 2), (2, 3)]);
+    drop(client);
+    drop(serving);
 }
 
 /// A `boom host` of the place's folder that answers each read from the

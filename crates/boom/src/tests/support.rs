@@ -466,7 +466,8 @@ impl Place {
             boom_drive: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
-            store_speaks: SPEAKS_1_2_5_6_AND_7,
+            push_wait: boom::store::PushWait::default(),
+            store_speaks: boom::store::Speaks::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
             identity: boom::host::Identity::own(),
@@ -505,7 +506,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, keys, &self.env)
+        boom::cli::run_with_input(all, keys, &self.env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store, signing with the test's keys.
@@ -659,6 +660,19 @@ impl Place {
         rusqlite::Connection::open(self.store_folder().join("eventlog.db")).unwrap()
     }
 
+    /// The name of each event of the store's log, in order.
+    pub fn event_names(&self) -> Vec<String> {
+        let conn = self.eventlog();
+        let mut statement = conn
+            .prepare("SELECT name FROM eventlog ORDER BY seqNumGlobal")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
     /// Replaces `from` with `to` in the arguments of the event numbered
     /// `seq` in the store's event log, as another program does while no
     /// one holds the store.
@@ -689,14 +703,60 @@ impl Place {
     /// store's materializers alone.
     pub fn synced_by_hand(&self, events: &[boom::entry::Event]) {
         self.opened()
-            .commit_inputs(events.iter().map(|event| event.input().unwrap()).collect())
+            .commit_inputs(
+                events
+                    .iter()
+                    .map(|event| event.input(boom::checkers::own()).unwrap())
+                    .collect(),
+            )
             .unwrap();
+    }
+
+    /// Brings `events`, each its name and its arguments, into the store as
+    /// the sync brings another copy's, though boom does not read each: the
+    /// store opened by the test, offering each name.
+    pub fn brought(&self, events: &[(&str, serde_json::Value)]) {
+        self.committed_as(
+            BROUGHT,
+            events
+                .iter()
+                .map(|(name, args)| livestore_schema::EventInput::raw(*name, args.clone()))
+                .collect(),
+        );
+    }
+
+    /// Brings the event `event`, `v6.IntentAnswered` or `v99.Example`,
+    /// which boom does not read and which stops the tables, and then an
+    /// agent's proposal of `after-the-stop`.
+    pub fn stopped_by(&self, event: &str) {
+        self.brought(&[(event, unread_args()), proposal_after_the_stop()]);
+    }
+
+    /// Brings an agent's proposal of `of-a-later-rule-set` under the rule
+    /// set `rules`, one that boom does not know and which stops the tables,
+    /// and then an agent's proposal of `after-the-stop`.
+    pub fn stopped_by_rule_set(&self, rules: u32) {
+        self.brought(&[
+            proposal_of("of-a-later-rule-set", rules),
+            proposal_after_the_stop(),
+        ]);
     }
 
     /// Commits `inputs` as they are, whatever they hold, as an older boom
     /// committed them, whose weir checked no event of a commit: the store
     /// opened by the test with a check that takes every event.
     pub fn committed_unchecked(&self, inputs: Vec<livestore_schema::EventInput>) {
+        self.committed_as(UNCHECKED, inputs);
+    }
+
+    /// Commits `inputs` to the store opened by the test as `spoken`, whose
+    /// schema has each name of it that boom does not read as an event with
+    /// no materializer, as LiveStore takes such an event from the sync.
+    fn committed_as(
+        &self,
+        spoken: weir_resident::check::Spoken,
+        inputs: Vec<livestore_schema::EventInput>,
+    ) {
         let location = self.location();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -705,10 +765,20 @@ impl Place {
         let tasks = tokio_util::task::TaskTracker::new();
         let stop = tokio_util::sync::CancellationToken::new();
         runtime.block_on(async {
-            let opening = boom::store::opening(&location.folder, &location.drive, UNCHECKED);
-            let open = weir_resident::store::open(opening, &tasks, stop.child_token())
-                .await
-                .unwrap();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let open = loop {
+                let opening = taking(&location, spoken);
+                match weir_resident::store::open(opening, &tasks, stop.child_token()).await {
+                    Ok(open) => break open,
+                    // A command of the test's holds the store as it reads.
+                    Err(weir_resident::store::OpenError::Held(_))
+                        if std::time::Instant::now() < until =>
+                    {
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            };
             open.commit(inputs).await.unwrap();
             open.shut().await.unwrap();
         });
@@ -825,42 +895,139 @@ impl Drop for RawHold {
     }
 }
 
-/// boom's store speaking version 1 alone, as a store that the cloud
-/// speaks only at version 1 opens.
+/// The generated names of version 1, which start [`boom::events::NAMES`].
+const NAMES_OF_VERSION_1: &[&str] = {
+    let names = boom::events::NAMES;
+    let mut count = 0;
+    while count < names.len() && matches!(names[count].as_bytes(), [b'v', b'1', b'.', ..]) {
+        count += 1;
+    }
+    names.split_at(count).0
+};
+
+/// boom's store offering the events of version 1 alone, as a store that
+/// the cloud speaks only at version 1 opens.
 pub const SPEAKS_1: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
-    versions: &[1],
-    check: boom::events::check,
+    names: NAMES_OF_VERSION_1,
+    checker: boom::events::checker,
     makers: &[],
 });
 
-/// boom's store speaking versions 1 and 2, the events of a key's
-/// add and removal, and not the versions of an intent.
-pub const SPEAKS_1_AND_2: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
-    versions: &[1, 2],
-    check: boom::events::check,
-    makers: &[],
-});
-
-/// boom's store speaking versions 1, 2, 5, 6 and 7, as each place's
-/// commands open it, so that a test commits each event of the schema: a
-/// key's add and its removal, the events of version 2, which
-/// [`boom::ledger::SPOKEN`] does not name,
-/// and the version of a claim and the acts of an intent, of versions 5,
-/// 6 and 7.
-pub const SPEAKS_1_2_5_6_AND_7: boom::store::Speaks =
-    boom::store::Speaks(weir_resident::check::Spoken {
-        versions: &[1, 2, 5, 6, 7],
-        check: boom::events::check,
-        makers: &[],
-    });
+/// The checker of an event `v1.Any` whose schema takes every value, for the
+/// event `name`.
+fn takes_everything(_name: &str) -> Result<weir_instance::Checker, weir_instance::Refused> {
+    weir_instance::checker(
+        &[weir_instance::Version {
+            number: 1,
+            files: &[("Any", "{}")],
+            shared: None,
+        }],
+        "v1.Any",
+    )
+}
 
 /// boom's store as an older boom's weir spoke it, which checked no event
 /// of a commit.
 const UNCHECKED: weir_resident::check::Spoken = weir_resident::check::Spoken {
-    versions: &[1],
-    check: |_, _| Ok(()),
+    names: NAMES_OF_VERSION_1,
+    checker: takes_everything,
     makers: &[],
 };
+
+/// The opening of the store at `location` as `spoken`, by this build of
+/// boom, that also takes each event of `spoken` that boom does not read.
+fn taking(
+    location: &boom::store::Location,
+    spoken: weir_resident::check::Spoken,
+) -> weir_resident::store::Opening {
+    let mut schema = boom::ledger::schema();
+    for name in spoken.names {
+        if boom::entry::class_of(name) != boom::entry::Class::Read {
+            schema = schema.event_without_materializer(&livestore_schema::EventDef::<
+                serde_json::Value,
+            >::synced(name));
+        }
+    }
+    let mut opening = weir_resident::store::Opening::new(
+        &weir_resident::store::Folders {
+            data: location.folder.clone(),
+            state: location.folder.clone(),
+        },
+        boom::store::STORE,
+        &location.drive,
+        schema,
+        spoken,
+        weir_resident::store::Build::new(boom::version::tree(), boom::version::build()),
+    );
+    opening.fields = boom::ledger::fields();
+    opening
+}
+
+/// boom's store as a newer boom offers it, whose sync brings events that
+/// this boom does not read.
+const BROUGHT: weir_resident::check::Spoken = weir_resident::check::Spoken {
+    names: &["v1.Proposed", "v6.IntentAnswered", "v99.Example"],
+    checker: takes_everything,
+    makers: &[],
+};
+
+/// The arguments of an event that boom does not read: ada's answer `yes`
+/// to a version of an intent, in the words of version 6 of the store.
+pub fn unread_args() -> serde_json::Value {
+    let signed = serde_json::json!({
+        "format": "boom-entry/1",
+        "act": "intent_answered",
+        "at": 1_763_424_060,
+        "rules": boom::judge::RULES,
+        "actor": {"person": "ada"},
+        "read_up_to": {"number": 1, "head": "ab".repeat(32)},
+        "signers_last_act": null,
+        "name": "checkout-in-under-a-minute",
+        "version": "0123456789ab",
+        "answer": "yes",
+    });
+    serde_json::json!({
+        "signed": signed.to_string(),
+        "signature": null,
+        "blobs": [],
+        "files": [],
+    })
+}
+
+/// An agent's proposal of `after-the-stop`, as the sync brings it.
+pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
+    proposal_of("after-the-stop", boom::judge::RULES)
+}
+
+/// An agent's proposal of the invariant `name` under the rule set `rules`,
+/// as the sync brings it.
+pub fn proposal_of(name: &str, rules: u32) -> (&'static str, serde_json::Value) {
+    let entry = boom::entry::Entry {
+        at: 1_763_424_120,
+        rules,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-9".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(boom::claim::Proposal::new(
+                boom::claim::Kind::Invariant,
+                name,
+                "A refund never exceeds the payment.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            )),
+            imported: None,
+            attach: None,
+        },
+    };
+    (
+        "v1.Proposed",
+        boom::entry::Event::of(&entry.signed_part(), None, &[]).args(),
+    )
+}
 
 /// Copies the folder `from`, each file and folder in it, to `to`.
 pub fn copy_folder(from: &Path, to: &Path) {
@@ -1047,6 +1214,14 @@ pub fn accept_entry(person: &str, name: &str, version: &str) -> boom::entry::Ent
 /// The remote of the repository `shop` in the tests.
 pub const SHOP_REMOTE: &str = "git@github.com:example/shop.git";
 
+/// Makes `at` a git folder with no commit and no configuration.
+pub fn git_folder(at: &Path) {
+    for part in ["objects", "refs"] {
+        std::fs::create_dir_all(at.join(part)).unwrap();
+    }
+    std::fs::write(at.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
 impl Place {
     /// Makes the empty folder `name` in the place, giving its path.
     pub fn empty_folder(&self, name: &str) -> PathBuf {
@@ -1064,10 +1239,11 @@ impl Place {
 
     /// Makes a repository's folder `name` in the place, holding a `.git`
     /// folder whose configuration names `remote` as its `origin`, where
-    /// it is given, giving its path.
+    /// it is given, giving its path. The folder holds what git asks of a
+    /// repository, and no commit.
     pub fn repository(&self, name: &str, remote: Option<&str>) -> PathBuf {
         let folder = self.empty_folder(name);
-        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        git_folder(&folder.join(".git"));
         let mut config = String::from("[core]\n\tbare = false\n");
         if let Some(remote) = remote {
             config.push_str(&format!("[remote \"origin\"]\n\turl = {remote}\n"));
@@ -1092,7 +1268,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store with `cwd` its working folder.
@@ -1102,7 +1278,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` with `--json` and `cwd` its working folder, asserting
@@ -1354,6 +1530,111 @@ impl Numbers {
             .wrapping_add(1_442_695_040_888_963_407);
         ((self.0 >> 33) % bound as u64) as usize
     }
+}
+
+/// The batches that the rows of `db` give, by SQL alone and with no
+/// judge, as a page reads them: those that wait, each in the form of an
+/// example's `waiting`, and those that each act closed, in the form of its
+/// `closed`.
+pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+    use boom::db::{Bind as _, SqlValue};
+    use serde_json::{json, Value};
+    let read = |sql: &str, binds: &[SqlValue]| -> Vec<Vec<Value>> {
+        let rows = db.rows(sql, binds).unwrap();
+        rows.into_iter().map(|row| row.0).collect()
+    };
+    let parsed = |text: &Value| -> Value { serde_json::from_str(text.as_str().unwrap()).unwrap() };
+    let waiting = read(
+        "SELECT batch, shape, claim, version, kind, title, counts, proposer, repositories, \
+         refused FROM waiting_batches ORDER BY since, batch, shape",
+        &[],
+    )
+    .into_iter()
+    .map(|row| {
+        let key = [
+            row[0].as_str().unwrap().bind(),
+            row[1].as_str().unwrap().bind(),
+        ];
+        let named = |statuses: &str| -> Vec<Value> {
+            read(
+                &format!(
+                    "SELECT claim, version, kind, status FROM waiting_batch_versions \
+                     WHERE batch = ? AND shape = ? AND status {statuses} ORDER BY position"
+                ),
+                &key,
+            )
+            .into_iter()
+            .map(|row| {
+                json!({ "claim": row[0], "version": row[1], "kind": row[2], "status": row[3] })
+            })
+            .collect()
+        };
+        let notes: Vec<Value> = read(
+            "SELECT shown FROM waiting_batch_notes WHERE batch = ? AND shape = ? ORDER BY entry",
+            &key,
+        )
+        .iter()
+        .map(|row| parsed(&row[0]))
+        .collect();
+        json!({
+            "shape": row[1],
+            "claim": row[2],
+            "version": row[3],
+            "kind": row[4],
+            "title": row[5],
+            "counts": row[6],
+            "proposer": parsed(&row[7]),
+            "repositories": parsed(&row[8]),
+            "refused": row[9],
+            "versions": named("= 'proposed'"),
+            "accepted": named("= 'accepted'"),
+            "closed": named("NOT IN ('proposed', 'accepted')"),
+            "notes": notes,
+        })
+    })
+    .collect();
+    let closed = read(
+        "SELECT shape, claim, version, kind, title, act, number, person, at, reason \
+         FROM closed_batches ORDER BY number, position",
+        &[],
+    )
+    .into_iter()
+    .map(|row| {
+        json!({
+            "shape": row[0],
+            "claim": row[1],
+            "version": row[2],
+            "kind": row[3],
+            "title": row[4],
+            "act": row[5],
+            "number": row[6],
+            "person": row[7],
+            "at": row[8],
+            "reason": row[9],
+        })
+    })
+    .collect();
+    (waiting, closed)
+}
+
+/// Holds the batches that the rows of `db` give to those that the judge
+/// computes from its other tables, for no person, naming `at` where they
+/// differ.
+pub fn held_to_the_judges_batches(db: &dyn boom::db::Db, at: &str) {
+    let (waiting, closed) = batches_by_sql(db);
+    let judged: Vec<serde_json::Value> = boom::batch::waiting(db, None)
+        .unwrap()
+        .batches
+        .iter()
+        .map(boom::batch::Batch::json)
+        .collect();
+    assert_eq!(waiting, judged, "the batches that wait after {at}");
+    let judged: Vec<serde_json::Value> = boom::batch::closed(db)
+        .unwrap()
+        .iter()
+        .map(boom::batch::Closed::json)
+        .collect();
+    assert_eq!(closed, judged, "the closed batches after {at}");
 }
 
 /// The rows of the table `book` for the design book that `state` gives.

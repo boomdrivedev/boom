@@ -13,7 +13,7 @@
 //! holds both in its binary and serves them under the token, and each
 //! response refuses each other script with its policy.
 
-use crate::db::Db;
+use crate::db::{Db, Stopped};
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
@@ -115,8 +115,6 @@ pub struct Options {
     pub open: bool,
     /// How many minutes boom serves with no request.
     pub idle: u64,
-    /// The person of the page, `--person`.
-    pub person: Option<String>,
     /// How long the page waits for a key's touch before it lets the
     /// signature go: [`crate::sign::TOUCH_FOR`], unless a test gives less.
     pub touch_for: Duration,
@@ -138,19 +136,9 @@ pub struct Written {
     pub entry: u64,
 }
 
-/// The person who writes a note: `given`, registered, or the one person
-/// the store registers.
-fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
-    person_who(state, given, "writes the note")
-}
-
-/// The person who `does` an act with no key, as a note or a send names
-/// them: `given`, registered, or the one person the store registers.
-pub(crate) fn person_who(
-    state: &State,
-    given: Option<&str>,
-    does: &str,
-) -> Result<String, Failure> {
+/// The person who sends, an act that no key signs: `given`, registered, or
+/// the one person the store registers.
+pub(crate) fn person_who(state: &State, given: Option<&str>) -> Result<String, Failure> {
     match given {
         Some(name) if state.persons.contains_key(name) => Ok(name.to_owned()),
         Some(name) => Err(Failure::refused(format!(
@@ -159,7 +147,7 @@ pub(crate) fn person_who(
         None => match state.persons.keys().collect::<Vec<_>>().as_slice() {
             [one] => Ok((*one).clone()),
             all => Err(Failure::refused(format!(
-                "the store registers {} persons: --person names the person who {does}",
+                "the store registers {} persons: --person names the person who sends",
                 all.len()
             ))),
         },
@@ -168,9 +156,10 @@ pub(crate) fn person_who(
 
 /// Writes a person's note on paragraph `paragraph` of `name@version`, a
 /// version of any claim, its statement as paragraph 0, the entry that
-/// `boom note` and the page append, signed by `signer`, the person's key,
-/// with the person present. Where `selected` gives words, the note holds
-/// them, found in the paragraph's words
+/// `boom note` and the page append, signed by `signer`, the key `key`,
+/// with the person present. The note is of the person who holds the key
+/// (who-signed-is-read-from-the-key). Where `selected` gives words, the
+/// note holds them, found in the paragraph's words
 /// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[allow(clippy::too_many_arguments)]
 pub fn write_note(
@@ -180,12 +169,12 @@ pub fn write_note(
     paragraph: u64,
     words: &str,
     selected: Option<&str>,
-    person: Option<&str>,
-    signer: &dyn crate::sign::Signer,
+    (signer, key): (&dyn crate::sign::Signer, &crate::sign::Key),
     env: &Env,
 ) -> Result<Written, Failure> {
-    let mut state = store.state_for(&Scope::names([name]))?;
-    let person = person_of(&state, person)?;
+    let scope = Scope::names([name]);
+    let mut state = store.state_for(&scope)?;
+    let person = crate::cli::person_of(&state, signer, key)?;
     let read = store.reading(&person)?;
     store::held_to(&mut state, &person, &read);
     let Some(found) = state
@@ -273,7 +262,9 @@ pub fn write_note(
             })
         }
     }
-    let signature = store.sign(signer, signed.as_bytes())?;
+    let (_, entry) = crate::cli::read_by_its_person(store, &scope, state, entry)?;
+    let signed = entry.signed_part();
+    let signature = store.sign(signer, "", &signed, &[])?;
     let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
         entry: appended.seq(),
@@ -291,49 +282,23 @@ const NO_ACT_KEY: &str =
 const NO_KEY: &str =
     "Boom's settings name the key that signs a note: set key in them to the person's security key";
 
-/// Whether the key of Boom's settings signs the notes of the page's
-/// person: the store registers it to them.
-fn signs(context: &Context) -> bool {
-    matches!(
-        (&context.signing, &context.person),
-        (Signing::Settings { person: keyed }, Some(person)) if keyed == person
-    )
-}
-
-/// Why the page gives no form to its person: Boom's settings name no key
-/// that the store registers, or one of another person's.
-fn no_key_words(context: &Context) -> String {
-    match (&context.signing, &context.person) {
-        (Signing::Settings { person: keyed }, Some(person)) if keyed != person => format!(
-            "The key of Boom's settings is {keyed}'s, and a note of {person} is signed by {person}'s key"
-        ),
-        _ => match &context.settings {
-            Some(file) => format!("{NO_KEY}, {}", file.display()),
-            None => NO_KEY.to_owned(),
-        },
+/// Why the page gives no note form, as a hint, where it gives none:
+/// Boom's settings name no key that the store registers; else nothing.
+fn no_form_hint(context: &Context) -> String {
+    if note_writer(context).is_some() {
+        return String::new();
     }
+    let why = match &context.settings {
+        Some(file) => format!("{NO_KEY}, {}", file.display()),
+        None => NO_KEY.to_owned(),
+    };
+    format!("<p class=\"hint\">{}</p>\n", escape(&why))
 }
 
-/// Why the page gives no note form, as a hint, where it gives none: it
-/// knows no person, or Boom's settings name no key of theirs; else
-/// nothing.
-fn no_form_hint(context: &Context, name: &str) -> String {
-    if context.person.is_none() {
-        format!(
-            "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>\n",
-            escape(name)
-        )
-    } else if !signs(context) {
-        format!("<p class=\"hint\">{}</p>\n", escape(&no_key_words(context)))
-    } else {
-        String::new()
-    }
-}
-
-/// The person who writes the page's notes, where its key of Boom's
-/// settings signs them.
+/// The person who writes the page's notes: the one who holds the key of
+/// Boom's settings, which signs them (who-signed-is-read-from-the-key).
 fn note_writer(context: &Context) -> Option<&str> {
-    context.person.as_deref().filter(|_| signs(context))
+    context.signing.person()
 }
 
 /// Where the page's paths start and who writes its notes.
@@ -341,8 +306,9 @@ fn note_writer(context: &Context) -> Option<&str> {
 pub struct Context {
     /// The start of each path, `/<token>`.
     pub base: String,
-    /// The person of the page; none where boom knows none, and the page
-    /// then gives no form.
+    /// The person whose notes the bar counts and sends: the holder of the
+    /// key of Boom's settings, else the one person the store registers;
+    /// none where boom knows none, and the bar then gives no Send.
     pub person: Option<String>,
     /// How the commands of the page name the person's key, read from
     /// Boom's settings for each request.
@@ -352,6 +318,9 @@ pub struct Context {
     /// The number of the person's notes not yet sent, which the bar
     /// gives with Send; 0 where the page knows no person.
     pub unsent: usize,
+    /// The event that stopped the store's tables, where one did, which
+    /// each page says at its top.
+    pub stopped: Option<Stopped>,
     /// The path of the page under the base, which the bar's Send sends
     /// the browser back to.
     pub back: String,
@@ -514,12 +483,15 @@ struct Shell<'a> {
     unsent: usize,
     /// The path of the page under the base.
     back: &'a str,
+    /// The event that stopped the store's tables, where one did.
+    stopped: Option<&'a Stopped>,
 }
 
-/// The whole document around `main`: the bar with each view, the search
-/// form, the count of the person's notes not yet sent with Send, where
-/// there are some, and the log's entry; the control that folds the sidebar and the
-/// sidebar, where the view gives one; `<main>`; Mermaid's license where
+/// The whole document around `main`, which starts with the words of the
+/// event that stopped the store's tables, where one did: the bar with each
+/// view, the search form, the count of the person's notes not yet sent with
+/// Send, where there are some, and the log's entry; the control that folds
+/// the sidebar and the sidebar, where the view gives one; `<main>`; Mermaid's license where
 /// `main` draws a diagram; boom's page script where the page loads it;
 /// and Mermaid's script where `main` draws a diagram. Each view has this
 /// one shell.
@@ -580,6 +552,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
     } else {
         String::new()
     };
+    let stale = page.stopped.map_or_else(String::new, stale_line);
     let (control, side) = match &page.side {
         Some(side) => (
             "<input type=\"checkbox\" id=\"contents\" class=\"fold\">\
@@ -598,7 +571,7 @@ fn shell(page: &Shell<'_>, main: &str) -> String {
          <input type=\"search\" name=\"q\" value=\"{query}\" placeholder=\"Search the book and the claims\" aria-label=\"Search the book and the claims\">\
          <button type=\"submit\">Search</button></form>{send}\
          <span class=\"entry\">entry {entry}</span></header>\n\
-         {control}<div class=\"page\">\n{side}<main>\n{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
+         {control}<div class=\"page\">\n{side}<main>\n{stale}{main}</main>\n</div>\n{scripts}</body>\n</html>\n",
         title = escape(page.title),
         query = escape(page.query),
         entry = page.entry,
@@ -688,6 +661,7 @@ details.write button{font:600 13px system-ui,sans-serif;padding:.35rem .8rem;bor
 .claim details>summary{cursor:pointer;color:var(--soft);font-size:12px}
 .note{background:var(--note);border-color:var(--note-edge)}
 .note.answered{background:var(--done);border-color:var(--done-edge)}
+.stale{margin:0 0 1rem;padding:.55rem .8rem;border-left:3px solid #b4452c;border-radius:0 6px 6px 0;background:var(--note);font:14px/1.5 system-ui,sans-serif}
 .asking{background:var(--note);border-color:var(--note-edge)}
 .asking.ended{border-color:#b4452c}
 .asking textarea{width:100%;min-height:3rem;margin:.3rem 0}
@@ -885,7 +859,7 @@ pub fn narrative_page(
         .collect();
     main.push_str(&links.join(" · "));
     main.push_str("</p>\n");
-    main.push_str(&no_form_hint(context, name));
+    main.push_str(&no_form_hint(context));
 
     main.push_str("<article>\n");
     // The statement, paragraph 0, is the page's title.
@@ -1011,6 +985,7 @@ pub fn narrative_page(
         waiting: waiting_count(conn)?,
         script: true,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))
@@ -1402,6 +1377,7 @@ pub fn book_page(
         waiting: waiting_count(conn)?,
         script: false,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))
@@ -1444,6 +1420,7 @@ pub fn search_page(conn: &dyn Db, query: &str, context: &Context) -> Result<Stri
         waiting: waiting_count(conn)?,
         script: false,
         unsent: context.unsent,
+        stopped: context.stopped.as_ref(),
         back: &context.back,
     };
     Ok(shell(&page, &main))
@@ -1645,6 +1622,14 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The line at the top of a page of a store whose tables `stopped` stopped.
+fn stale_line(stopped: &Stopped) -> String {
+    format!(
+        "<p class=\"stale\" role=\"status\">This page is stale: {}.</p>\n",
+        escape(&stopped.words())
+    )
+}
+
 /// A response: its status, its type, its bytes, and a place to go to.
 pub struct Reply {
     /// The status, such as 200, 303 or 404.
@@ -1688,13 +1673,30 @@ impl Reply {
     }
 
     fn words(status: u16, words: &str) -> Reply {
+        Reply::said(status, &format!("<p>{}</p>", escape(words)))
+    }
+
+    /// A short page of `status`, whose body is the HTML `body`.
+    fn said(status: u16, body: &str) -> Reply {
         Reply {
             status,
             ..Reply::page(format!(
-                "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Boom</title></head><body><p>{}</p></body></html>\n",
-                escape(words)
+                "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Boom</title></head><body>{body}</body></html>\n"
             ))
         }
+    }
+
+    /// 404 with `why`, for what the tables lack. Where the event `stopped`
+    /// stopped the tables, it says first that they are stale: the store's
+    /// log may hold what they lack.
+    fn lacking(why: &str, stopped: Option<&Stopped>) -> Reply {
+        let Some(stopped) = stopped else {
+            return Reply::words(404, why);
+        };
+        Reply::said(
+            404,
+            &format!("{}<p>{}</p>", stale_line(stopped), escape(why)),
+        )
     }
 
     /// A file that boom holds in its binary.
@@ -1722,19 +1724,17 @@ impl Reply {
 }
 
 /// What one run of `boom page` serves, checked before it binds a port:
-/// the words of its line, the path of its first page and the person of
-/// its notes.
+/// the words of its line and the path of its first page.
 pub struct Page {
     path: crate::store::Location,
     shown: String,
     first: String,
-    person: Option<String>,
     env: Env,
 }
 
 impl Page {
     /// Checks what `options` asks `boom page` to serve from the store at
-    /// `path`: the narrative or the outline, and the person.
+    /// `path`: the narrative or the outline.
     pub fn checked(
         path: &crate::store::Location,
         options: &Options,
@@ -1787,10 +1787,6 @@ impl Page {
             }
             (None, None) => "the design book".to_owned(),
         };
-        let person = match options.person.as_deref() {
-            Some(given) => Some(person_of(&state, Some(given))?),
-            None => person_of(&state, None).ok(),
-        };
         let first = match (&options.target, &options.view) {
             (Some(target), _) => format!("/n/{target}"),
             (None, Some(view)) => format!("/v/{view}"),
@@ -1800,7 +1796,6 @@ impl Page {
             path: path.to_owned(),
             shown,
             first,
-            person,
             env: env.clone(),
         })
     }
@@ -1823,10 +1818,11 @@ impl Page {
             first: format!("{base}{}", self.first),
             context: Context {
                 base,
-                person: self.person,
+                person: None,
                 signing: Signing::Given,
                 settings: settings::path(&self.env),
                 unsent: 0,
+                stopped: None,
                 back: String::new(),
                 asking: None,
                 key: None,
@@ -1935,16 +1931,18 @@ impl Server {
             ("GET" | "HEAD", None) if claims::Of::from_path(rest).is_some() => {
                 let of = claims::Of::from_path(rest).expect("a view of the claims");
                 let fields = form(query_of(url));
+                let mut stopped = None;
                 let answered = Store::open(&self.path).and_then(|mut store| {
                     store.read(|conn| {
                         let context = self.viewing(conn, back)?;
+                        stopped.clone_from(&context.stopped);
                         claims::view_page(conn, of, &fields, &context)
                     })
                 });
                 match answered {
                     Ok(Ok(html)) => Reply::page(html),
                     Ok(Err(words)) => Reply::words(400, &words),
-                    Err(Failure::Refused(why)) => Reply::words(404, &why),
+                    Err(Failure::Refused(why)) => Reply::lacking(&why, stopped.as_ref()),
                     Err(Failure::NotRun(why)) => Reply::words(500, &why),
                 }
             }
@@ -2050,11 +2048,18 @@ impl Server {
     }
 
     /// The page's context for one request: how its commands name the
-    /// key, from Boom's settings as they are now.
+    /// key, from Boom's settings as they are now, and its person, whom that
+    /// key says; a store of one person needs no key to say it
+    /// (who-signed-is-read-from-the-key).
     fn now(&self, conn: &dyn Db) -> Result<Context, Failure> {
         let state = store::load_state_for(conn, &Scope::default())?;
+        let signing = settings::signing(&self.env, &state);
         Ok(Context {
-            signing: settings::signing(&self.env, &state),
+            person: signing
+                .person()
+                .map(str::to_owned)
+                .or_else(|| person_who(&state, None).ok()),
+            signing,
             ..self.context.clone()
         })
     }
@@ -2068,6 +2073,7 @@ impl Server {
             Some(person) => crate::sends::unsent(conn, person)?.len(),
             None => 0,
         };
+        context.stopped = conn.stopped()?;
         back.clone_into(&mut context.back);
         context.asking = self.signing.shown(back, Instant::now());
         context.key = match settings::key(&self.env) {
@@ -2083,15 +2089,17 @@ impl Server {
         back: &str,
         page: impl FnOnce(&dyn Db, &Context) -> Result<String, Failure>,
     ) -> Reply {
+        let mut stopped = None;
         let answered = Store::open(&self.path).and_then(|mut store| {
             store.read(|conn| {
                 let context = self.viewing(conn, back)?;
+                stopped.clone_from(&context.stopped);
                 page(conn, &context)
             })
         });
         match answered {
             Ok(html) => Reply::page(html),
-            Err(Failure::Refused(why)) => Reply::words(404, &why),
+            Err(Failure::Refused(why)) => Reply::lacking(&why, stopped.as_ref()),
             Err(Failure::NotRun(why)) => Reply::words(500, &why),
         }
     }
@@ -2193,14 +2201,35 @@ impl Server {
             };
             crate::cli::write_act(&mut store, signer.as_ref(), &asked).map(|_| ())
         };
+        if let Some(told) = self.stopped(&place) {
+            return told;
+        }
         self.signed(place, "The act was not written", work)
+    }
+
+    /// The answer to an act made at `place` where the store's tables
+    /// stopped: 303 to the place, which says so once with the act's form
+    /// again, and no key asked. None where the act goes on, as where the
+    /// store cannot be read, which the act itself then says.
+    fn stopped(&self, place: &touch::Place) -> Option<Reply> {
+        let stopped = Store::open(&self.path)
+            .and_then(|store| store.stopped())
+            .ok()??;
+        self.signing
+            .refused(&self.context.base, place, &stopped.words());
+        Some(Reply {
+            status: 303,
+            location: Some(place.url(&self.context.base)),
+            ..Reply::page(String::new())
+        })
     }
 
     /// Signs `work`, an act made at `place`, on a thread of its own, its
     /// key's wait bound to the server's bound, and answers once it has
     /// ended: 303 to the place, which shows the act written, or says once
     /// that it timed out or that its key's program failed, with its form
-    /// again; 400 for a refusal and 500 for a failure before the key
+    /// again, as it does for a note that was refused before its key waited;
+    /// 400 for each other refusal and 500 for a failure before the key
     /// waited, each with `not_written` and why; and 409 where the key
     /// waits on the person for another act already
     /// (the-page-asks-for-the-touch-where-the-act-was-made,
@@ -2274,16 +2303,16 @@ impl Server {
     /// and the form's `back`, or to the book where `back` is not a path of
     /// the page (the-person-sends-the-notes-written-outside-a-round-in-one-act).
     fn send(&self, body: &[u8]) -> Reply {
-        let Some(person) = self.context.person.as_deref() else {
-            return Reply::words(
-                400,
-                "boom knows no person of this page: boom page --person <name> names the person who sends",
-            );
-        };
         let fields = form(&String::from_utf8_lossy(body));
         let back = back_of(&fields).unwrap_or(BOOK.path);
-        let sent = Store::open(&self.path)
-            .and_then(|mut store| crate::cli::send(&mut store, Some(person), self.env.clock.now()));
+        let sent = Store::open(&self.path).and_then(|mut store| {
+            let Some(person) = store.read(|conn| self.now(conn))?.person else {
+                return Err(Failure::refused(
+                    "boom knows no person of this page: set key in Boom's settings to the person's security key",
+                ));
+            };
+            crate::cli::send(&mut store, Some(&person), self.env.clock.now())
+        });
         match sent {
             Ok(_) => Reply {
                 status: 303,
@@ -2306,12 +2335,6 @@ impl Server {
     /// `<base>/<page>/<target>#p<n>`, `n` a narrative's page and `claims`
     /// a claim's.
     fn note(&self, target: &str, page: &str, body: &[u8]) -> Reply {
-        let Some(person) = self.context.person.clone() else {
-            return Reply::words(
-                403,
-                "boom knows no person of this page: start it with --person <name>",
-            );
-        };
         // The key of Boom's settings signs the note, the person present.
         let key = match settings::key(&self.env) {
             Ok(Some(key)) => key,
@@ -2365,12 +2388,14 @@ impl Server {
                 paragraph,
                 &words,
                 None,
-                Some(&person),
-                signer.as_ref(),
+                (signer.as_ref(), &key),
                 &env,
             )
             .map(|_| ())
         };
+        if let Some(told) = self.stopped(&place) {
+            return told;
+        }
         self.signed(place, "The note was not written", work)
     }
 }

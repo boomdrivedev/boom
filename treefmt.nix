@@ -46,13 +46,6 @@ in
     # SHA-256.
     "crates/boom/assets/mermaid/mermaid.min.js"
     "crates/boom/assets/mermaid/LICENSE"
-    # Versions 5, 6 and 7 of boom's store schema, the folders that
-    # boomdrivedev/schemas publishes byte for byte, in the cloud's layout;
-    # a test holds each file to the SHA-256 of its published bytes
-    # (boom-speaks-each-published-version-of-its-store-that-it-holds-whole).
-    "schema/v5/**"
-    "schema/v6/**"
-    "schema/v7/**"
     # boom's two licenses, each license's text as its steward gives it,
     # with MadSwan LLC's copyright line in LICENSE-MIT
     # (each-tool-is-licensed-mit-or-apache-2-0;
@@ -70,8 +63,12 @@ in
     # does not write.
     ".github/workflows/sluice.yml"
     ".github/workflows/sluice-pr.yml"
+    # The answers of program:dist-cases, which it compares byte for byte with
+    # what crates/boom-program/dist.sh answers over each case.
+    "crates/boom-program/dist-cases/*/said.txt"
     # Build outputs and caches.
     "target/**"
+    "crates/boom-program/dist/**"
     ".devenv/**"
     ".moon/cache/**"
     "site/node_modules/**"
@@ -79,8 +76,8 @@ in
     "site/.astro/**"
     "site/archive/**"
     "site/shots/**"
-    # boom's events, in its judge, written by `weir schema gen` from
-    # schema/ in weir's own layout, which boom:test holds to what weir
+    # boom's events, in its judge, written by `weir schema gen` from the
+    # pinned set in weir's own layout, which boom:test holds to what weir
     # writes byte for byte; rustfmt would lay them out otherwise.
     "crates/judge/src/events/**"
     # The design models, in Allium: Allium has no formatter;
@@ -111,7 +108,7 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, boom's store schema and its example ledgers, the crate's page
+  # JSON, boom's example ledgers, the crate's page
   # script, its browser test and that test's key, and the judge's test of its WebAssembly
   # module, by the settings biome.json holds, the ones site:format,
   # claude-code:format, boom:format, judge:format and their lint tasks
@@ -138,7 +135,6 @@ in
       "site/*.css"
       "site/*.json"
       "site/*.jsonc"
-      "schema/*.json"
       "examples/*.json"
       "crates/boom/*.js"
       "crates/boom/*.cjs"

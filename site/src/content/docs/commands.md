@@ -18,6 +18,19 @@ for a person; the examples below lay it out over several lines to read.
 A command exits 0 when it did what it was asked, 1 when `boom check`
 finds a claim violated or unclear, and 2 when it refuses.
 
+A store's tables are stale from the first event in its log that this
+`boom` does not read. They stop before that event, and the log and its
+sync go on. A read then answers from the entries before it, with its usual
+exit code. It names the event on standard error, and its JSON gives
+`stopped`, that entry's `number` and `event`, which is null on any other
+store. The tables stop the same way before an entry of a rule set that
+this `boom` does not know, and `stopped` then gives its `rules` too. A
+tool of `boom mcp` gives the same words after its JSON. A write exits 3
+before it asks for a key. `boom
+wait` exits 3 where the round did not end before that event. `boom verify`
+checks the entries before the event and exits 3. A newer `boom` that reads
+the event fills the tables from the whole log and goes on.
+
 | Command | What it does |
 |---|---|
 | [`boom propose`](#boom-propose) | Proposes a claim, or a narrative, context, relationship or term. |
@@ -197,7 +210,7 @@ tool that runs the work waits with it, not the agent.
 | Exit | What ended |
 |---|---|
 | 0 | the round, in an accept |
-| 3 | the round, in a send back; or, at its first read, a run that cannot run, whose answer is `boom-not-run/1` |
+| 3 | the round, in a send back; or a run that cannot run, at its first read or where the store's tables stop before the round ends, whose answer is `boom-not-run/1` |
 | 4 | the round, in a drop, a reject that says neither, or a withdrawal |
 | 5 | the time of `--timeout`, while the round goes on |
 
@@ -246,8 +259,9 @@ boom withdraw <name>@<version>... --reason <text> (--provenance <text> | --perso
 The author of a proposed version withdraws it, with a reason and no
 key: an agent the versions that an agent proposed, with
 `--provenance`, and a person the versions that the person proposed,
-with `--person`. A withdrawn version is closed. No one accepts or
-rejects it, and it leaves each list of what waits.
+with `--person`, since no key signs a withdrawal. A withdrawn version is
+closed. No one accepts or rejects it, and it leaves each list of what
+waits.
 `boom search --proposed` lists the versions that wait, each with its
 author and its age.
 
@@ -358,7 +372,7 @@ invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it su
 
 ```text
 boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
-          [--person <name>] [--key <key>]
+          [--key <key>]
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
@@ -366,9 +380,8 @@ invariant, a decision, an assumption, a term, a context, a narrative or
 an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
 them, from 1. The note is an act of the person's, signed by their key:
-the one that `--key` names, else the key of Boom's settings. With one
-person registered, the note is that person's; otherwise `--person`
-names the person.
+the one that `--key` names, else the key of Boom's settings. The note is
+of the person who holds that key, and `boom note` takes no `--person`.
 
 `--selected` gives the words of the paragraph that the note is about, as
 the paragraph writes them. Boom keeps them with the whole words of the
@@ -419,8 +432,8 @@ names it, and the version that it is on is not proposed, so no round
 waits on it. A note on an accepted, rejected or withdrawn version can
 be sent, and a note on a version that waits goes with the round's send
 back. With one person registered, the send is that person's; otherwise
-`--person` names the person. `boom send` takes no `--key`, since no key
-signs a send. Where no note waits to be sent, Boom appends nothing.
+`--person` names the person, since no key signs a send, and `boom send`
+takes no `--key`. Where no note waits to be sent, Boom appends nothing.
 Send in the bar of `boom page` writes the same act.
 
 ```console
@@ -671,6 +684,17 @@ an answer to a version that does not wait, naming its status. The same
 answer of the same person again appends nothing and answers as the first
 did.
 
+Before the key signs, Boom gives the words that the person signs, on
+standard error: the version's subject and its body, and for a split the
+two subjects. A control character shows as its escape, `\u{1b}`. This
+holds for each act on an intent.
+
+A person acts on what they had read. In a drive of the cloud, an act on a
+version that the cloud does not hold waits 5 seconds at most for its push,
+then exits 2 with `This proposal is not in the cloud yet.` So do
+`boom accept`, `boom reject` and `boom note`. A mark done, a reopen or a
+cancel is refused where another person moved the intent since.
+
 ```console
 $ boom intent accept checkout-in-under-a-minute
 intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is accepted and the intent is in progress, by entry 6
@@ -710,7 +734,8 @@ that names the version it was split from, and waits on an accept, a
 reject or a split, from any person, the one who split too. Boom reads each
 `--into` at its first `=`, and refuses a split of an intent that is not
 `proposed`, `--into` given other than two times, two of one name, and a
-name that an intent holds.
+name that an intent holds. The same split again appends nothing, and
+another split of a version that one answered is refused.
 
 ```console
 $ boom intent split checkout-in-under-a-minute@7c41d0e2a9b3 \
@@ -804,6 +829,7 @@ With `--json`, the answer is `boom-intents/1`:
 {
   "format": "boom-intents/1",
   "store": "/home/ada/.local/share/boom",
+  "stopped": null,
   "intents": [
     {"name": "orders-ship-in-a-day", "state": "done",
      "words": {"version": "51f7d3e8a2c6", "subject": "Each order ships within a day."},
@@ -825,7 +851,8 @@ Gives one intent as `boom intents` lists it, with each of its versions,
 its base, subject, body, the version it was split from, proposer, entry,
 status and answer, and each act on it, as `boom intent acts` gives it.
 Boom refuses a name that no intent holds. With `--json`, the answer is
-`boom-intent/1`, with `state`, `versions`, `acts` and `claims`.
+`boom-intent/1`, with `state`, `versions`, `acts`, `claims` and
+`stopped`.
 
 ```console
 $ boom intent show checkout-in-under-a-minute
@@ -897,7 +924,7 @@ $ boom show one-way@4d5e6f7a8b9c --paragraphs
 With `--json`, the answer is `boom-show/3`. A version gives
 `paragraphs`, each with its `number`, `fingerprint`, `kind` and
 `words`, and `notes`, each with its `claim` and its `selected` words, or
-null.
+null. Each answer gives `stopped`.
 
 ## `boom query`
 
@@ -969,9 +996,29 @@ amounts-in-cents
 
 With `--json`, the answer is `boom-rules/1`. It gives `repository`,
 `entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in
-the order of the text. A rule has its `name`, its `kind` and its
+the order of the text, and `stopped`. A rule has its `name`, its `kind` and its
 `statement`, a context its `name` and its `rules`, and the last two hold
 names.
+
+What starts an agent can ask for less, with one JSON object on standard
+input. `of` is `repository` or `work`, and `kinds` holds one or more of
+`invariant`, `term`, `decision` and `assumption`. Boom refuses any other
+word, and names those that it takes. With `repository`, the answer is the
+text above, of those kinds alone, and a fourth line names them:
+
+```console
+$ echo '{"entry": {"of": "repository", "kinds": ["invariant"]}}' | boom rules
+```
+
+With `work`, the answer is each rule that `rules` names, whole, with its
+version, its scenarios and its body, of those kinds. It needs no
+repository. The first line of a rule that is superseded or withdrawn says
+so, and names the version that is accepted. A rule of another kind comes
+last, by its name alone. With `--json`, the answer is `boom-work-rules/1`.
+
+```console
+$ echo '{"entry": {"of": "work", "kinds": ["invariant"]}, "rules": ["refund-within-payment@5e8c210"]}' | boom rules
+```
 
 ## `boom check`
 

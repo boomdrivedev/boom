@@ -39,7 +39,7 @@ when it starts and ends.
 
 ### Requirement: A command asks boom host where it answers
 
-Each command SHALL first ask `boom host` on the socket `host.sock` in the folder that `--store` names. The asks and answers SHALL be JSON lines, a `hello` first, each naming boom's version, empty where there is none, its revision and its build. Where `boom host` answers, the command SHALL read the store's tables and commit its events through it, unless the command is newer and has it take over.
+Each command SHALL first ask `boom host` on the socket `host.sock` in the folder that `--store` names. The asks and answers SHALL be JSON lines, a `hello` first, each naming boom's version, empty where there is none, its revision, the tree id of the files that it was built from, and its build. Where `boom host` answers, the command SHALL read the store's tables and commit its events through it, unless the command is newer and has it take over.
 
 #### Scenario: A read through boom host
 
@@ -73,12 +73,36 @@ Each command SHALL first ask `boom host` on the socket `host.sock` in the folder
 
 ### Requirement: A commit through boom host holds at the base it read
 
-`boom host` SHALL commit a command's events only where the store's last event is still the one that the command read before it judged them. Otherwise it SHALL answer that the store moved, and commit nothing. The command SHALL then read and judge again, up to 32 times, and exit 3 after the last.
+`boom host` SHALL commit a command's events only where the store's last event, right before the write and after each send, is still the one that the command read before it judged them. Otherwise it SHALL answer that the store moved, and commit nothing. The command SHALL then read and judge again, up to 32 times, and exit 3 after the last.
 
 #### Scenario: Two proposals at once
 
 - **WHEN** `boom host` runs, and two processes each propose a different claim at the same moment
 - **THEN** both exit 0, and the log holds both entries, one after the other, each counted
+
+#### Scenario: A store that moves during a send
+
+- **WHEN** a commit through `boom host` waits on the send of its file, and another commit to the same drive lands meanwhile
+- **THEN** `boom host` answers the first that the store moved, with the number of the last event, and the log holds the second commit's event alone
+
+#### Scenario: A store that stops during a send
+
+- **WHEN** a commit through `boom host` waits on the send of its file, and an event that stops the tables lands meanwhile
+- **THEN** `boom host` refuses the commit, naming that event, and commits nothing of it
+
+### Requirement: boom host says whether a store takes an act
+
+`boom host` SHALL answer the ask `look`, which gives a drive and events, with whether the drive's store takes each event at a commit, as the cloud speaks the store. It SHALL commit nothing. Where the store does not take one, it SHALL refuse with the words of the commit's refusal and what to do. A command that reads through `boom host` SHALL ask it before a person's key signs. Where a `boom host` does not know the ask, the command SHALL hold the events to what its own boom offers.
+
+#### Scenario: A boom host whose store does not take the event
+
+- **WHEN** a `boom host` leads the store and does not offer `v2.KeyAdded`, and a command whose boom offers it runs `boom key add`
+- **THEN** the command exits 2 with the words of `boom host`, no key is asked for a touch, and nothing is appended
+
+#### Scenario: A boom host that does not know the look
+
+- **WHEN** a `boom host` of a boom before the ask `look` answers a command's `look` with a refusal of an ask that it does not know
+- **THEN** the command goes on, holding the events to what its own boom offers
 
 ### Requirement: A command opens the store alone where no boom host answers
 
@@ -469,3 +493,41 @@ Before it exits, `boom host` SHALL write one line to its log naming why it ends:
 
 - **WHEN** a `boom host` of the version `0.45.0` is killed with `SIGKILL`, and a command starts another in the same folder
 - **THEN** the log of the second says that the last run, of `0.45.0`, with the first one's process id and its start, ended with no line
+
+### Requirement: boom host leads a stopped store
+
+Where the tables of a store that `boom host` leads stopped, it SHALL go on with the store's sync, SHALL give with each read the event that stopped them, and SHALL refuse each commit, naming that event. It SHALL write one line to its standard error when a store stops, which names the drive, the entry and the event.
+
+#### Scenario: A read of a stopped store through boom host
+
+- **WHEN** `boom host` leads a store that stopped at entry 3, and `boom query --json` runs
+- **THEN** the answer gives `stopped` with entry 3 and its event, as a command that opens the store itself gives it
+
+#### Scenario: A commit to a stopped store through boom host
+
+- **WHEN** `boom host` leads a store that stopped at entry 3, and a program asks it to commit a `v1.Proposed` event
+- **THEN** `boom host` refuses, naming entry 3 and its event, and the log holds the same events as before
+
+#### Scenario: One line for one stop
+
+- **WHEN** a store stopped at entry 3, and the sync brings three events more
+- **THEN** `boom host` has written one line of the stop, which names the drive, entry 3 and its event, and the log holds the three events
+
+### Requirement: A file's send holds up no other ask
+
+While `boom host` sends the files of a commit to the cloud, it SHALL answer each other ask, a read or a commit, of the same drive and of each other drive, with no wait for the send. It SHALL count the commit as an ask in hand, so it does not end as idle before it has answered the commit.
+
+#### Scenario: A read during a slow send
+
+- **WHEN** a commit to the drive A waits on a cloud that does not answer, and a command reads the drive A and another reads the drive B
+- **THEN** both reads are answered before the send ends
+
+#### Scenario: A commit during a slow send
+
+- **WHEN** a commit to the drive A waits on a cloud that does not answer, and a commit that lists no file comes for the drive A and one for the drive B
+- **THEN** both are committed and answered before the send ends
+
+#### Scenario: A send longer than the idle time
+
+- **WHEN** a commit waits on a send for longer than the time after which `boom host` ends as idle, and no other ask comes
+- **THEN** `boom host` answers the commit before it ends

@@ -163,10 +163,12 @@ pub enum Ended {
     /// It was written.
     Written,
     /// It was refused or not run before its key waited on the person,
-    /// with why: the form's answer says it.
+    /// with why: the form's answer says it. A note that was refused is
+    /// [`Ended::Told`].
     Before(Failure),
     /// It was let go at its bound, its key's program failed, or it failed
-    /// once the key had signed: its place says so, once.
+    /// once the key had signed, or it is a note that was refused before its
+    /// key waited: its place says so, once, with its form again.
     Told,
     /// The key waits on the person for another act already.
     Busy,
@@ -318,7 +320,6 @@ impl Signing {
             }
         }
         let place = &job.place;
-        let kept = place.kept.clone();
         let (outcome, html, again) = match (job.touch.phase(), ended) {
             (Phase::Abandoned, _) => (
                 Ended::Told,
@@ -326,6 +327,11 @@ impl Signing {
                 true,
             ),
             (_, Some(Ok(()))) => (Ended::Written, String::new(), false),
+            // A note refused before its key waits, as for a secret in its
+            // words, gives its form again, with what the person typed.
+            (Phase::Before, Some(Err(Failure::Refused(why)))) if place.is_note() => {
+                (Ended::Told, not_written(base, place, &why), true)
+            }
             (Phase::Before, Some(Err(failure))) => {
                 return Ended::Before(failure);
             }
@@ -334,15 +340,7 @@ impl Signing {
             }
             (_, Some(Err(Failure::Refused(why) | Failure::NotRun(why)))) => (
                 Ended::Told,
-                ended_box(
-                    base,
-                    place,
-                    &format!(
-                        "<p><strong>The {} was not written.</strong> {}</p>",
-                        place.act,
-                        escape(&why)
-                    ),
-                ),
+                not_written(base, place, &why),
                 true,
             ),
             (_, None) => (
@@ -358,7 +356,22 @@ impl Signing {
                 true,
             ),
         };
-        let mut filled = kept;
+        self.tell(place, html, again);
+        outcome
+    }
+
+    /// Keeps, for the next load of `place`'s page, that the act made there
+    /// was not written, and `why`, with its form again: for an act refused
+    /// before a thread signs it.
+    pub fn refused(&self, base: &str, place: &Place, why: &str) {
+        self.tell(place, not_written(base, place, why), true);
+    }
+
+    /// Keeps `html` for the next load of `place`'s page, with the forms
+    /// that the page kept, and the form of the act again where `again`
+    /// says so.
+    fn tell(&self, place: &Place, html: String, again: bool) {
+        let mut filled = place.kept.clone();
         if again && place.is_note() {
             filled.push(Filled {
                 at: place.at.clone(),
@@ -376,7 +389,6 @@ impl Signing {
                 },
             ));
         }
-        outcome
     }
 
     /// What the page at `page`, its path under `base`, shows of the acts
@@ -475,6 +487,20 @@ fn unsigned(base: &str, place: &Place, why: &str) -> String {
         &format!(
             "<p><strong>{said}</strong> No {} was written.</p>\
              <p class=\"hint\">What the key's program said: <code>{}</code></p>",
+            place.act,
+            escape(why)
+        ),
+    )
+}
+
+/// The box that says that the act made at `place` was not written, and
+/// `why`.
+fn not_written(base: &str, place: &Place, why: &str) -> String {
+    ended_box(
+        base,
+        place,
+        &format!(
+            "<p><strong>The {} was not written.</strong> {}</p>",
             place.act,
             escape(why)
         ),

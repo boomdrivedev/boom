@@ -2,7 +2,7 @@
 
 ## Purpose
 What boom's tree, its binary and a running boom say of boom's version:
-the tree carries none and makes none, the binary names its revision and
+the tree carries none and makes none, the binary names its tree and
 its build, a running boom reads its version from the package that
 installed it, and only git-cliff, in timber's publish, names a version
 (no-file-of-a-tree-carries-a-version;
@@ -17,21 +17,30 @@ a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it).
 #### Scenario: The manifests
 
 - **WHEN** cargo checks the crates on the tree
-- **THEN** both crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom` and `boom-judge` `0.0.0`, as cargo writes it
+- **THEN** the three crates build, no manifest holds a `version` key, and `Cargo.lock` gives `boom`, `boom-program` and `boom-judge` `0.0.0`, as cargo writes it
 
-### Requirement: The binary names its revision and its build
+### Requirement: The binary names its version, its tree and its build
 
-`boom --version` and `boom -V` SHALL print `boom revision <revision>, built by <compiler> for <target>` and exit 0, and name no version. The revision SHALL be `BOOM_REVISION` where the build is given one that is not empty, else the commit at HEAD of the build's checkout, else `unknown`. The compiler SHALL be the words of `rustc -V`.
+`boom --version` and `boom -V` SHALL print `boom <version>, tree <tree>, built by <compiler> for <target>` and exit 0, the version the one that `boom.version` beside the binary holds. Where the file is absent or holds no version, they SHALL print `boom tree <tree>, built by <compiler> for <target>`. They SHALL name no commit.
 
 #### Scenario: The line
 
-- **WHEN** `boom --version` runs
-- **THEN** it prints `boom revision <revision>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
+- **WHEN** `boom --version` runs with `boom.version` beside the binary holding `0.48.1` and a newline
+- **THEN** it prints `boom 0.48.1, tree <tree>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
 
-#### Scenario: The revision given to the build
+#### Scenario: The line of a build that no installer placed
 
-- **WHEN** the build's revision is read with `BOOM_REVISION` set to a commit, with it unset in a git checkout, and with neither
-- **THEN** it is that commit, then the checkout's HEAD, then `unknown`
+- **WHEN** `boom --version` runs with no `boom.version` beside the binary, or one that holds `dev`
+- **THEN** it prints `boom tree <tree>, built by rustc <x.y.z> (<hash> <date>) for <target>` and exits 0
+
+### Requirement: The tree and the build come from the build's own files
+
+The tree SHALL be `BOOM_TREE` where the build is given one that is not empty, else the id that git gives the tracked files of the build's checkout as they are on disk, else `unknown`. The compiler SHALL be the words of `rustc -V`. The program's crate alone SHALL hold both, so a commit compiles no library again.
+
+#### Scenario: Two commits of the same files
+
+- **WHEN** the program is built in a checkout, a commit that changes no file is made, and it is built again
+- **THEN** both programs are the same bytes
 
 ### Requirement: A running boom reads its version beside its executable
 
@@ -160,18 +169,18 @@ No script, workflow or task of the tree SHALL reckon a version, write one into a
 - **WHEN** `cliff.toml` is read
 - **THEN** its `[changelog]` names no `output`, and the tree holds no `CHANGELOG.md`
 
-### Requirement: timber's policy declares boom as a component of no output beside the site
+### Requirement: timber's policy declares boom as a component of three archives beside the site
 
-`.config/timber.toml` SHALL declare two `[[component]]`s, `boom` and `site`, the site's as the spec site-pages says. The component `boom` SHALL have no output, no projection and the prefix `v`, so that a version of boom is a name and a tag on the commit that main landed. A case of `nix:test` SHALL hold the policy to this, with a line that names the table or the key for each break (`a-version-belongs-to-a-declared-component@599ce9146994`).
+`.config/timber.toml` SHALL declare two `[[component]]`s, `boom` and `site`, the site's as the spec site-pages says. The component `boom` SHALL have the prefix `v` and three outputs, each projected as a file: `boom-x86_64-linux.tar.gz`, `boom-aarch64-linux.tar.gz` and `boom-aarch64-darwin.tar.gz`. A case of `nix:test` SHALL name the table or the key of each break (`a-version-belongs-to-a-declared-component@599ce9146994`).
 
 #### Scenario: The component as it lands
 
 - **WHEN** `nix:test` reads the tree's `.config/timber.toml` as TOML
-- **THEN** it finds two `[[component]]`s, `boom` and `site`, and `boom` has `outputs = []`, no `projections` and `prefix = "v"`, and the case reports nothing
+- **THEN** it finds two `[[component]]`s, `boom` and `site`, and `boom` has the three archives as `outputs`, each `"file"` in `projections`, and `prefix = "v"`, and the case reports nothing
 
-#### Scenario: A policy whose component boom is not one of no output
+#### Scenario: A policy whose component boom is not one of three archives
 
-- **WHEN** the case reads, each in place of the tree's policy, a policy with a third `[[component]]`, `judge`, the component `boom` named `cli`, its `outputs = ["boom.tar.gz"]`, and its `prefix = "boom-v"`
+- **WHEN** the case reads, each in place of the tree's policy, a policy with a third `[[component]]`, `judge`, the component `boom` named `cli`, its `outputs` without `boom-aarch64-darwin.tar.gz`, and its `prefix = "boom-v"`
 - **THEN** it reports a line for each, naming `[[component]]` with the component's name and the key
 
 ### Requirement: The component's paths are what a host takes of boom at its tag
@@ -180,7 +189,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 #### Scenario: The files that a version is made from
 
-- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `crates/boom/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `schema/v1/Proposed.schema.json`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
+- **WHEN** `nix:test` matches `flake.nix`, `flake.lock`, `nix/packages/boom.nix`, `nix/modules/plugin-dirs.sh`, `Cargo.toml`, `Cargo.lock`, `.prototools`, `rust-toolchain.toml`, `crates/boom/src/lib.rs`, `crates/boom-program/src/main.rs`, `crates/judge/src/lib.rs`, `crates/judge/build-wasm.sh`, `plugins/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` against the paths of the tree's policy
 - **THEN** each lies under a path, and the case reports nothing
 
 #### Scenario: The files that no host takes
@@ -190,7 +199,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 #### Scenario: Paths that leave out what a version is made from
 
-- **WHEN** the case reads, each in place of the tree's policy, the component's paths with `crates/**` left out, with `schema/**` left out, with `plugins/**` left out, and with `"**"` added
+- **WHEN** the case reads, each in place of the tree's policy, the component's paths with `crates/**` left out, with `plugins/**` left out, and with `"**"` added
 - **THEN** it reports a line for each, naming the file that lies under no path, or the file that lies under one
 
 ### Requirement: timber's policy gives boom's bump
@@ -270,14 +279,60 @@ Each step of `boomdrivedev/sluice-action` in `sluice.yml` and `sluice-pr.yml` SH
 
 ### Requirement: boom's GitHub release follows beta
 
-`.config/timber.toml` SHALL declare `[installations.boom.github]`, which follows `beta`, runs in `github-actions`, and whose target is `github_release` with the credential `boom-releases` and no asset, since boom packs none. So each version that beta takes is released on GitHub by its tag with its notes, as boom's releases were up to `v0.43.3` (`a-github-release-target-runs-gh-with-a-token-read-at-use@da70db01bf2f`).
+`.config/timber.toml` SHALL declare `[installations.boom.github]`, which follows `beta`, runs in `github-actions`, and whose target is `github_release` with the credential `boom-releases` and the three archives as its assets. So each version that beta takes is released on GitHub by its tag with its notes, as boom's releases were up to `v0.43.3` (`a-github-release-target-runs-gh-with-a-token-read-at-use@da70db01bf2f`).
 
 #### Scenario: The GitHub release as it lands
 
 - **WHEN** `nix:test` reads the tree's `.config/timber.toml`
-- **THEN** `[installations.boom.github]` follows `beta`, runs in `github-actions`, and its target is `github_release` with `credential = "boom-releases"` and `assets = []`, and the case reports nothing
+- **THEN** `[installations.boom.github]` follows `beta`, runs in `github-actions`, and its target is `github_release` with `credential = "boom-releases"` and the three archives as `assets`, and the case reports nothing
 
-#### Scenario: No GitHub release, or one that follows stable
+#### Scenario: No GitHub release, one that follows stable, or one without an archive
 
-- **WHEN** the case reads, each in place of the tree's policy, a policy with no `[installations.boom.github]`, and one whose `channel` is `stable`
-- **THEN** it reports a line for each, naming `[installations.boom.github]`, and `channel` for the second
+- **WHEN** the case reads, each in place of the tree's policy, a policy with no `[installations.boom.github]`, one whose `channel` is `stable`, and one whose `assets` hold no `boom-aarch64-darwin.tar.gz`
+- **THEN** it reports a line for each, naming `[installations.boom.github]`, `channel` for the second and `assets` for the third
+
+### Requirement: Main's gate builds the program's archive for each system
+
+The gate of `main` in `.config/sluice.toml` SHALL require `program:dist-<system>` for x86_64-linux, aarch64-linux and aarch64-darwin. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name for each a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one.
+
+#### Scenario: The gates as they land
+
+- **WHEN** `nix:test` reads `.config/sluice.toml`
+- **THEN** `main` requires each archive, `main` and `bolt/*` each name its system, each is placed on `forge`, whose runners are `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15`, and the case reports nothing
+
+#### Scenario: An archive that deneb would build
+
+- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-darwin` on `macos-arm64`, one that places it on `hosts`, and one whose `main` does not require it
+- **THEN** it reports a line for each, naming the table and the task
+
+### Requirement: timber takes the program's archives on the pool's verdicts
+
+timber's policy SHALL accept a version on the verdict of `forge` for each archive, so a publish builds none (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`). The inputs of the three tasks SHALL be the paths of the component `boom`, those that cargo does not read among them. So each landing that makes a version builds its own archives, and a version carries no archive of an earlier merge (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+
+#### Scenario: The policy as it lands
+
+- **WHEN** `nix:test` reads `.config/timber.toml` and `crates/boom-program/moon.yml`
+- **THEN** `[acceptance]` requires each verdict of `forge`, the tasks' inputs are the paths of the component, and the case reports nothing
+
+#### Scenario: A path of the component that the archives' inputs lack
+
+- **WHEN** the case reads the inputs of the tasks without `flake.lock`, and with `README.md`
+- **THEN** it reports a line for each, naming that file and the component's paths
+
+### Requirement: An archive holds the program alone, linked for any machine of its system
+
+`crates/boom-program/dist.sh <system>` SHALL build the program with cargo-zigbuild, at the releases that `.prototools` lists, and pack `boom` alone as `boom-<system>.tar.gz` (`the-linux-archives-build-with-zig-from-the-trees-pins`). For Linux it SHALL be static, and for macOS it SHALL link no library outside `/usr/lib` and `/System`. Where it is linked otherwise or names no tree, on a host of another system, or with a tool of another release, `dist.sh` SHALL pack nothing and fail.
+
+#### Scenario: Each kind of answer
+
+- **WHEN** `program:dist-cases` runs a copy of `dist.sh` over each case of `crates/boom-program/dist-cases/`, with stand-ins for the tools that it calls
+- **THEN** each answer is the case's `said.txt`, byte for byte: the three archives, and each refusal with nothing packed
+
+### Requirement: The pinned Rust holds the target of each Linux archive
+
+`rust-toolchain.toml` SHALL list the target of each Linux archive, since no tool of the build adds one (`the-linux-archives-build-with-zig-from-the-trees-pins`).
+
+#### Scenario: The targets of the Linux archives
+
+- **WHEN** `nix:test` reads `rust-toolchain.toml`
+- **THEN** its `targets` hold `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, and the case reports nothing

@@ -8,6 +8,7 @@ use boom::claim::{Kind, Proposal};
 use boom::entry::{Act, Actor, Entry};
 use serde_json::json;
 
+use super::fit::{refused_naming, run_of_40, token};
 use super::support::{self, Place};
 
 /// The tables of the store that boom kept before, which held the truth:
@@ -576,6 +577,140 @@ fn an_entry_that_would_count_in_the_store_alone() {
     assert!(!place.store_folder().join("eventlog.db").exists());
 }
 
+/// A file with entries that hold a secret's form is not moved: boom names
+/// each by its number, its act and its field, repeats no part of a value and
+/// makes no store.
+#[test]
+fn entries_that_hold_a_token_stop_the_move() {
+    let place = Place::new();
+    let ledger = Ledger::new(&place);
+    let key = place.key("ada", 1);
+    let registered = Act::Registered {
+        person: "ada".to_owned(),
+        key: boom::sign::key_line(&place.keys.public_key(Path::new(&key))),
+        owner: true,
+    };
+    ledger.append(&place, &old(ada(), registered), Some(&key), &[]);
+    let holding = proposal(
+        "money-has-currency",
+        &format!("Every amount names {}.", token()),
+        None,
+    );
+    ledger.append(&place, &old(agent(), holding), None, &[]);
+    let act = proposal(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        None,
+    );
+    let version = match &act {
+        Act::Proposed { claim, .. } => claim.version.clone(),
+        _ => unreachable!(),
+    };
+    ledger.append(&place, &old(agent(), act), None, &[]);
+    let rejected = Act::Rejected {
+        versions: vec![boom::entry::Named {
+            name: "refund-within-payment".to_owned(),
+            version,
+        }],
+        reason: format!("It names {}.", token()),
+        round: None,
+    };
+    ledger.append(&place, &old(ada(), rejected), Some(&key), &[]);
+
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    refused_naming(
+        &outcome,
+        &[
+            "entry 2, proposed: ",
+            "statement`",
+            "entry 4, rejected: ",
+            "`/reason`",
+        ],
+        &token(),
+    );
+    assert!(!outcome.stderr.contains("entry 1,"), "{outcome:?}");
+    assert!(!outcome.stderr.contains("entry 3,"), "{outcome:?}");
+    assert!(!place.store_folder().exists());
+}
+
+/// An old ledger moves with a path in a statement, a body that holds a long
+/// mixed run, and each act on a key, each entry as the file holds it.
+#[test]
+fn an_old_ledger_with_each_act_on_a_key() {
+    let place = Place::new();
+    let ledger = Ledger::new(&place);
+    let key = place.key("ada", 1);
+    let second = place.key("ada-second", 2);
+    let line = |key: &str| boom::sign::key_line(&place.keys.public_key(Path::new(key)));
+    let registered = Act::Registered {
+        person: "ada".to_owned(),
+        key: line(&key),
+        owner: true,
+    };
+    ledger.append(&place, &old(ada(), registered), Some(&key), &[]);
+    let body = format!("# Money\n\nIt gives {}.\n", run_of_40());
+    let act = proposal(
+        "money-has-currency",
+        "Every amount of /Users/ada/work/shop names its currency.",
+        Some(&body),
+    );
+    ledger.append(&place, &old(agent(), act), None, &[body.as_bytes()]);
+    for act in [
+        Act::KeyAdded {
+            person: "ada".to_owned(),
+            key: line(&second),
+        },
+        Act::KeyRemoved {
+            person: "ada".to_owned(),
+            key: line(&second),
+        },
+    ] {
+        ledger.append(&place, &old(ada(), act), Some(&key), &[]);
+    }
+    let held: Vec<(String, Option<String>)> = {
+        let mut statement = ledger
+            .conn
+            .prepare("SELECT signed, signature FROM log ORDER BY seq")
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let moved: Vec<(String, Option<String>)> = place
+        .log()
+        .iter()
+        .map(|entry| {
+            (
+                entry["signed"].as_str().unwrap().to_owned(),
+                entry["signature"].as_str().map(str::to_owned),
+            )
+        })
+        .collect();
+    assert_eq!(moved, held);
+    assert_eq!(
+        place.event_names(),
+        [
+            "v1.Registered",
+            "v1.Proposed",
+            "v2.KeyAdded",
+            "v2.KeyRemoved"
+        ]
+    );
+    let version = place.show("money-has-currency")["versions"][0]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        place.show(&format!("money-has-currency@{version}"))["body"],
+        body
+    );
+}
+
 /// An entry changed in the file stops the move, exit 3, before any
 /// store is made.
 #[test]
@@ -647,6 +782,37 @@ fn an_entry_that_would_count_differently() {
         "{outcome:?}"
     );
     // It judged before it made the store: the store holds no event.
+    assert!(!place.store_folder().join("eventlog.db").exists());
+}
+
+/// A file with an entry of a rule set that boom does not know is not
+/// moved, though entries follow it, and the store holds no event: its
+/// tables would stop before that entry.
+#[test]
+fn an_entry_of_a_later_rule_set() {
+    let place = Place::new();
+    let (ledger, _, _) = three(&place);
+    let later = boom::judge::RULES + 1;
+    let refund = proposal(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        None,
+    );
+    let newer = Entry {
+        rules: later,
+        ..old(agent(), refund)
+    };
+    ledger.append(&place, &newer, None, &[]);
+    let cents = proposal("amounts-in-cents", "Every amount is kept in cents.", None);
+    ledger.append(&place, &old(agent(), cents), None, &[]);
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains(&format!("holds entry 4 of rule set {later}")),
+        "{outcome:?}"
+    );
     assert!(!place.store_folder().join("eventlog.db").exists());
 }
 

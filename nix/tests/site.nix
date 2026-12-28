@@ -1,11 +1,10 @@
 # nix:test: the site holds what the spec site-pages says of it. It is the
 # component site of timber's policy, .config/timber.toml, whose one output,
 # boom-site.tar.gz, site:archive builds
-# (a-site-is-a-component-that-timber-publishes-and-applies). Each gate of
+# (a-site-is-a-component-that-timber-publishes-and-applies). Main's gate in
 # sluice's policy, .config/sluice.toml, builds that archive on linux-x64
 # on the pool, and timber accepts a version on the pool's verdict of it
-# (a-bolts-merge-builds-the-same-files-as-a-merge-into-main;
-# a-publish-with-verdicts-asks-the-build-seam-for-nothing). Its
+# (a-publish-with-verdicts-asks-the-build-seam-for-nothing). Its
 # installation live follows beta and deploys it under proto's setup
 # through timber's cloudflare_workers to the Worker that site/wrangler.jsonc
 # names, at boom.boomdrive.dev, the name astro.config.mjs builds it for
@@ -85,7 +84,7 @@ let
     ++ t.expect (lib.elem "  archive:" tasks) "site/moon.yml has no task archive"
     ++ t.expect (lib.elem "    outputs: ['archive/boom-site.tar.gz']" tasks) "site/moon.yml's task archive does not output archive/boom-site.tar.gz";
 
-  # A line for each break of the site-pages requirement `Each gate builds
+  # A line for each break of the site-pages requirement `Main's gate builds
   # the site's archive on the pool` in `gates`, sluice's policy, and
   # `policy`, timber's.
   gates =
@@ -96,24 +95,24 @@ let
         let
           rule = (gates.branches or { }).${at} or { };
         in
-        t.expect (lib.elem archive (
-          rule.require or [ ]
-        )) "[branches.\"${at}\"] require is ${json (rule.require or null)}, without ${archive}"
-        ++
-          t.expect (((rule.systems_for or { }).${archive} or null) == [ "linux-x64" ])
-            "[branches.\"${at}\".systems_for] ${archive} is ${
-              json ((rule.systems_for or { }).${archive} or null)
-            }, not [\"linux-x64\"]"
+        t.expect (((rule.systems_for or { }).${archive} or null) == [ "linux-x64" ])
+          "[branches.\"${at}\".systems_for] ${archive} is ${
+            json ((rule.systems_for or { }).${archive} or null)
+          }, not [\"linux-x64\"]"
         ++ t.expect (lib.elem "forge" (
           rule.trust or [ ]
         )) "[branches.\"${at}\"] trust is ${json (rule.trust or null)}, without forge";
+      main = (gates.branches or { }).main or { };
       pool = (gates.pools or { }).forge or { };
       signer = (policy.signers or { }).forge or { };
       verdict = builtins.filter (r: (r.kind or null) == "verdict" && (r.check or null) == archive) (
         (policy.acceptance or { }).require or [ ]
       );
     in
-    branch "main"
+    t.expect (lib.elem archive (
+      main.require or [ ]
+    )) "[branches.\"main\"] require is ${json (main.require or null)}, without ${archive}"
+    ++ branch "main"
     ++ branch "bolt/*"
     ++ t.expect (
       (pool.runners or { }) ? "linux-x64"
@@ -121,9 +120,9 @@ let
     ++ t.expect (
       (signer.workflow or null) == forge
     ) "[signers.forge] workflow is ${json (signer.workflow or null)}, not ${forge}"
-    ++ t.expect (
-      (signer.checks or null) == [ archive ]
-    ) "[signers.forge] checks is ${json (signer.checks or null)}, not [\"${archive}\"]"
+    ++ t.expect (lib.elem archive (
+      signer.checks or [ ]
+    )) "[signers.forge] checks is ${json (signer.checks or null)}, without ${archive}"
     ++
       t.expect (lib.any (r: r.signers or [ ] == [ "forge" ]) verdict)
         "[acceptance] requires no verdict of ${archive} by forge: ${
@@ -181,7 +180,7 @@ in
 {
   "The site is a component of timber's policy" = component timber moon;
 
-  "Each gate builds the site's archive on the pool" = gates sluice timber;
+  "Main's gate builds the site's archive on the pool" = gates sluice timber;
 
   "The site's Worker follows beta" = worker timber wrangler astro;
 
@@ -207,16 +206,16 @@ in
       { build.outputs."boom.tar.gz".task = "boom:dist"; }
   ) moon) "where [build.outputs] names boom.tar.gz";
 
-  "A bolt's gate with no archive" = t.named [ "[branches.\"bolt/*\"]" "require" ] (gates (
+  "Main's gate with no archive" = t.named [ "[branches.\"main\"]" "require" ] (gates (
     lib.recursiveUpdate
       sluice
       {
-        branches."bolt/*".require = [
+        branches.main.require = [
           "#check-static"
           "#check-fast"
         ];
       }
-  ) timber) "where a bolt's gate does not require site:archive";
+  ) timber) "where main's gate does not require site:archive";
 
   "An archive built on deneb" = t.named [ "[branches.\"main\".systems_for]" ] (gates (
     lib.recursiveUpdate

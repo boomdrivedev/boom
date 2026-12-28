@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
+use weir_instance::{Checkers, Refused};
 
 use crate::claim::Proposal;
 use crate::events::{v1, v2, v5, v6, v7};
@@ -1745,41 +1746,116 @@ pub const EVENT_NAMES: [&str; 21] = {
     names
 };
 
-/// The events of the published versions that boom holds whole and does
-/// not read, each with why: the store materializes each, and the judge
-/// counts each for nothing. boom reads only the newest form of a person's
-/// answer to an intent's version, and keeps no reader of version 6's
-/// (a-person-accepts-rejects-or-splits-an-intents-version).
-pub const UNREAD: [(&str, &str); 2] = [
-    (
-        v6::IntentAnswered::NAME,
-        "an answer to an intent's version is a v7.IntentAnswered, which accepts, rejects or splits it",
-    ),
-    (
-        v7::RepositorySet::NAME,
-        "boom writes and reads a repository's settings as a v1.RepositorySet",
-    ),
-];
+/// What the judge does with an event of the log, by the event's name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Class {
+    /// The judge reads it: its leaf, its judgment and its rows.
+    Read,
+    /// The judge does not read it, and its schema marks it skippable: its
+    /// leaf alone.
+    Skip,
+    /// The judge does not read it, and nothing marks it skippable: the
+    /// tables stop before it, and nothing is written.
+    Stop,
+}
 
-/// Each event of the Rust that weir writes from boom's store schema that
-/// carries nothing for the judge, by its generated name: the events of
-/// [`UNREAD`]. Each event of boom's store schema is in this list or in
-/// [`EVENT_NAMES`], and a test holds the two, together, to the schema's
-/// names, each once, so an event that a new version adds is never passed
-/// over unread
-/// (a-reader-names-each-event-by-its-stores-generated-definition,
-/// a-gate-check-fails-what-it-cannot-read). The judge has no reading of
-/// an event of this list, so an entry of one counts for nothing, saying
-/// why [`UNREAD`] gives.
-pub const CARRIES_NOTHING: [&str; 2] = {
-    let mut names = [""; 2];
-    let mut at = 0;
-    while at < UNREAD.len() {
-        names[at] = UNREAD[at].0;
-        at += 1;
+impl Class {
+    /// Its word: `read`, `skip` or `stop`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Class::Read => "read",
+            Class::Skip => "skip",
+            Class::Stop => "stop",
+        }
     }
-    names
-};
+}
+
+/// The class of the event `name`, by the events that the judge reads and
+/// those that the pinned set marks skippable. An event that the pinned set
+/// lacks stops the tables, since boom cannot see a mark of it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn class_of(name: &str) -> Class {
+    class_among(name, &EVENT_NAMES, crate::events::SKIPPABLE)
+}
+
+/// The class of the event `name` where the judge reads the events `read`
+/// and the set marks the events `skippable`.
+pub fn class_among(name: &str, read: &[&str], skippable: &[&str]) -> Class {
+    if read.contains(&name) {
+        Class::Read
+    } else if skippable.contains(&name) {
+        Class::Skip
+    } else {
+        Class::Stop
+    }
+}
+
+/// The permission of an event that a host reports, which is each event
+/// that boom commits.
+pub const HOST_REPORT: &str = "boomdrive.host.report";
+
+/// The permission that the event `name` asks, from `x-permission` of its
+/// file in the pinned set: none where the set holds no such event.
+pub fn permission_of(name: &str) -> Option<&'static str> {
+    static PERMISSIONS: std::sync::LazyLock<BTreeMap<String, String>> =
+        std::sync::LazyLock::new(|| {
+            SCHEMAS
+                .iter()
+                .flat_map(|version| {
+                    version.files.iter().filter_map(|(name, text)| {
+                        let permission = parse(text)["x-permission"].as_str()?.to_owned();
+                        Some((format!("v{}.{name}", version.number), permission))
+                    })
+                })
+                .collect()
+        });
+    PERMISSIONS.get(name).map(String::as_str)
+}
+
+/// The rule set that the signed part `signed` names, where it is later
+/// than `known`, the newest rule set of a judge. It is read from the JSON
+/// alone, since an entry of a later rule set may hold fields that this
+/// boom's form of an entry lacks.
+pub fn later_rule_set(signed: &str, known: u32) -> Option<u64> {
+    #[derive(Deserialize)]
+    struct Named {
+        rules: Option<serde_json::Value>,
+    }
+    serde_json::from_str::<Named>(signed)
+        .ok()?
+        .rules?
+        .as_u64()
+        .filter(|rules| *rules > u64::from(known))
+}
+
+/// Holds the event `name`, whose entry's signed part is `signed`, to what
+/// boom commits: refused, naming it, where the pinned set lacks it, where
+/// the judge does not read it or does not know its entry's rule set, which
+/// would stop boom's own tables, and where its permission is not
+/// [`HOST_REPORT`], which the store's object in the cloud refuses from a
+/// host, holding each later event of the drive on the machine
+/// (a-members-accept-and-reject-are-events-of-version-2-and-boom-writes-version-1).
+pub fn may_commit(name: &str, signed: &str) -> Result<(), String> {
+    let Some(permission) = permission_of(name) else {
+        return Err(format!("its event {name} is none of boom's schema"));
+    };
+    if class_of(name) != Class::Read {
+        return Err(format!(
+            "boom does not commit the event {name}, which it does not read"
+        ));
+    }
+    if permission != HOST_REPORT {
+        return Err(format!(
+            "boom does not commit the event {name}, whose permission is {permission}: boom commits an event of {HOST_REPORT} alone"
+        ));
+    }
+    if let Some(rules) = later_rule_set(signed, crate::judge::RULES) {
+        return Err(format!(
+            "boom does not commit the event {name} of rule set {rules}, which this boom does not know: a newer boom judges it"
+        ));
+    }
+    Ok(())
+}
 
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
@@ -1802,14 +1878,15 @@ impl Blob {
 }
 
 /// Each version of boom's store schema as the Rust that weir writes from
-/// `schema/` holds it: its number, the text of its `shared.schema.json`
+/// the pinned set holds it: its number, the text of its `shared.schema.json`
 /// and the text of each event's file, by the event's `<Name>`. The judge
 /// keeps no list of the schema's files or versions of its own, and a test
 /// holds these to the generated `VERSIONS`
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-const SCHEMAS: [weir_instance::Version<'static>; 5] = [
+const SCHEMAS: [weir_instance::Version<'static>; 6] = [
     crate::events::v1::SCHEMA,
     crate::events::v2::SCHEMA,
+    crate::events::v3::SCHEMA,
     crate::events::v5::SCHEMA,
     crate::events::v6::SCHEMA,
     crate::events::v7::SCHEMA,
@@ -1836,32 +1913,6 @@ fn parse(text: &str) -> serde_json::Value {
     serde_json::from_str(text).expect("the crate's schema reads")
 }
 
-/// A validator for each event of each version, by its name, built once.
-fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
-    static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
-        std::sync::OnceLock::new();
-    VALIDATORS.get_or_init(|| {
-        let registry = registry();
-        SCHEMAS
-            .iter()
-            .flat_map(|version| {
-                version
-                    .files
-                    .iter()
-                    .map(move |(name, text)| (version.number, *name, *text))
-            })
-            .map(|(version, name, text)| {
-                let validator = jsonschema::options()
-                    .with_registry(&registry)
-                    .with_base_uri(format!("json-schema:///v{version}/{name}.schema.json"))
-                    .build(&parse(text))
-                    .expect("the crate's schema builds");
-                (format!("v{version}.{name}"), validator)
-            })
-            .collect()
-    })
-}
-
 /// The most bytes that a body holds: 256 KiB
 /// (booms-event-holds-the-signed-part-as-written-and-its-new-blobs).
 pub const LARGEST_BODY: usize = 262_144;
@@ -1879,33 +1930,44 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 }
 
 /// Holds the arguments `args` of the event `name` to its file of boom's
-/// store schema, as JSON Schema gives it: refused, saying where and by
-/// which keyword, where the event is none of the schema's or does not
-/// hold to it.
-pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
-    if let Some((_, why)) = UNREAD.iter().find(|(unread, _)| *unread == name) {
-        return Err(format!("its event {name} is none that boom reads: {why}"));
-    }
-    let Some(validator) = validators().get(name) else {
-        return Err(format!("its event {name} is none of boom's schema"));
+/// store schema, by the checker of its name that `checkers` hold: refused,
+/// saying where and by which keyword, where the event is none of the
+/// schema's or does not hold to it. An open store gives its own checkers,
+/// and [`crate::checkers::own`] gives those of a reader that has none.
+pub fn held_to_schema(
+    name: &str,
+    args: &serde_json::Value,
+    checkers: &dyn Checkers,
+) -> Result<(), String> {
+    let refused = match checkers
+        .checker(name)
+        .and_then(|checker| checker.check(args))
+    {
+        Ok(()) => return Ok(()),
+        Err(refused) => refused,
     };
-    let mut places: Vec<String> = validator
-        .iter_errors(args)
-        .map(|error| {
-            let at = error.instance_path().as_str();
-            let at = if at.is_empty() { "its root" } else { at };
-            format!("{at} fails `{}`", error.kind().keyword())
-        })
-        .collect();
-    if places.is_empty() {
-        return Ok(());
+    match refused {
+        Refused::Unknown { .. } => Err(format!("its event {name} is none of boom's schema")),
+        Refused::Failed { failures, .. } => {
+            let mut places: Vec<String> = failures
+                .iter()
+                .map(|failure| {
+                    let at = match failure.at.as_str() {
+                        "" => "its root",
+                        at => at,
+                    };
+                    format!("{at} fails `{}`", failure.keyword)
+                })
+                .collect();
+            // A judgment keeps these words, so their order never changes.
+            places.sort();
+            Err(format!(
+                "its event {name} does not hold to its schema: {}",
+                places.join(", ")
+            ))
+        }
+        other => Err(other.to_string()),
     }
-    places.sort();
-    places.dedup();
-    Err(format!(
-        "its event {name} does not hold to its schema: {}",
-        places.join(", ")
-    ))
 }
 
 /// The definition in its version's `shared.schema.json` of the signed
@@ -2134,19 +2196,23 @@ impl Event {
 
     /// The event as LiveStore commits it, through the Rust that weir
     /// writes from the schema: refused, saying why, where it does not
-    /// hold to its schema.
-    pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
+    /// hold to its schema, by the checkers that `checkers` hold.
+    pub fn input(&self, checkers: &dyn Checkers) -> Result<livestore_schema::EventInput, String> {
         let args = self.args();
-        held_to_schema(&self.name, &args)?;
+        held_to_schema(&self.name, &args, checkers)?;
         (reading_of(&self.name)?.input)(args)
     }
 
     /// Reads the event `name` back from its arguments `args`, held to its
-    /// schema, through the Rust that weir writes from it: refused, saying
-    /// why, where the event is not one of the schema's, or does not hold
-    /// to it.
-    pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        held_to_schema(name, args)?;
+    /// schema by the checkers that `checkers` hold, through the Rust that
+    /// weir writes from it: refused, saying why, where the event is not one
+    /// of the schema's, or does not hold to it.
+    pub fn read(
+        name: &str,
+        args: &serde_json::Value,
+        checkers: &dyn Checkers,
+    ) -> Result<Event, String> {
+        held_to_schema(name, args, checkers)?;
         (reading_of(name)?.read)(args)?;
         let field = |name: &str| args.get(name).cloned().unwrap_or_default();
         let signed = field("signed").as_str().unwrap_or_default().to_owned();
@@ -2839,28 +2905,128 @@ mod tests {
     fn the_judges_versions_are_the_generated_versions() {
         let numbers: Vec<u32> = SCHEMAS.iter().map(|version| version.number).collect();
         assert_eq!(numbers, crate::events::VERSIONS);
-        let mut keys: Vec<&str> = validators().keys().map(String::as_str).collect();
+        let mut keys: Vec<String> = SCHEMAS
+            .iter()
+            .flat_map(|version| {
+                let number = version.number;
+                let files = version.files.iter();
+                files.map(move |(name, _)| format!("v{number}.{name}"))
+            })
+            .collect();
         keys.sort_unstable();
         let mut names = crate::events::NAMES.to_vec();
         names.sort_unstable();
         assert_eq!(keys, names);
     }
 
-    /// Each event of the Rust that weir writes is one that the judge reads
-    /// or one that carries nothing for it, each once
+    /// Each event of the Rust that weir writes has one class, and the
+    /// events that stop the tables are these three, so an event that a
+    /// later set adds fails here until someone decides its reading
     /// (a-reader-names-each-event-by-its-stores-generated-definition,
     /// a-gate-check-fails-what-it-cannot-read).
     #[test]
-    fn each_event_of_booms_store_is_read_or_carries_nothing() {
-        let mut classed: Vec<&str> = EVENT_NAMES
-            .iter()
-            .chain(CARRIES_NOTHING.iter())
-            .copied()
-            .collect();
+    fn the_events_that_stop_the_tables() {
+        let of = |class: Class| -> Vec<&str> {
+            crate::events::NAMES
+                .iter()
+                .copied()
+                .filter(|name| class_of(name) == class)
+                .collect()
+        };
+        assert_eq!(
+            of(Class::Stop),
+            [
+                crate::events::v3::Recorded::NAME,
+                v6::IntentAnswered::NAME,
+                v7::RepositorySet::NAME,
+            ]
+        );
+        assert!(of(Class::Skip).is_empty());
+        let mut read = EVENT_NAMES.to_vec();
+        read.sort_unstable();
+        let mut classed = of(Class::Read);
         classed.sort_unstable();
-        let mut names = crate::events::NAMES.to_vec();
-        names.sort_unstable();
-        assert_eq!(classed, names);
+        assert_eq!(classed, read);
+    }
+
+    #[test]
+    fn an_event_that_a_set_marks_skippable() {
+        let class = |name| class_among(name, &["v1.Proposed", "v1.Sent"], &["v9.Seen", "v1.Sent"]);
+        assert_eq!(class("v9.Seen"), Class::Skip);
+        assert_eq!(class("v1.Proposed"), Class::Read);
+        // The judge reads an event that it can, whatever its mark.
+        assert_eq!(class("v1.Sent"), Class::Read);
+        assert_eq!(class("v9.Other"), Class::Stop);
+    }
+
+    #[test]
+    fn an_event_that_the_pinned_set_lacks() {
+        assert_eq!(class_of("v99.Example"), Class::Stop);
+        assert_eq!(permission_of("v99.Example"), None);
+        assert!(may_commit("v99.Example", "{}")
+            .unwrap_err()
+            .contains("v99.Example"));
+    }
+
+    /// The rule set of a signed part, where it is later than the judge's:
+    /// a whole number alone names one, whatever else the part holds.
+    #[test]
+    fn a_later_rule_set() {
+        for (signed, later) in [
+            (r#"{"rules":11}"#, Some(11)),
+            (r#"{"rules":5000000000}"#, Some(5_000_000_000)),
+            (
+                r#"{"format":"boom-entry/1","act":"unheard_of","rules":11,"more":{}}"#,
+                Some(11),
+            ),
+            (r#"{"rules":10}"#, None),
+            (r#"{"rules":0}"#, None),
+            (r#"{"rules":null}"#, None),
+            (r#"{"rules":-11}"#, None),
+            (r#"{"rules":"11"}"#, None),
+            (r#"{"claim":{"rules":11}}"#, None),
+            ("{}", None),
+            ("rules 11", None),
+        ] {
+            assert_eq!(later_rule_set(signed, 10), later, "{signed}");
+        }
+    }
+
+    /// boom commits no entry of a rule set later than its own, which would
+    /// stop its own tables.
+    #[test]
+    fn an_entry_of_a_later_rule_set_that_boom_does_not_commit() {
+        let of = |rules: u32| format!(r#"{{"rules":{rules}}}"#);
+        assert_eq!(may_commit("v1.Proposed", &of(crate::judge::RULES)), Ok(()));
+        let later = crate::judge::RULES + 1;
+        let why = may_commit("v1.Proposed", &of(later)).unwrap_err();
+        assert!(why.contains(&format!("rule set {later}")), "{why}");
+    }
+
+    /// boom commits each event that it reads and a host reports, and no
+    /// other of the set.
+    #[test]
+    fn the_events_that_boom_commits() {
+        for name in crate::events::NAMES {
+            let members = [v2::Accepted::NAME, v2::Rejected::NAME].contains(name);
+            assert_eq!(
+                permission_of(name),
+                Some(if members {
+                    "boomdrive.record.accept"
+                } else {
+                    HOST_REPORT
+                }),
+                "{name}"
+            );
+            match may_commit(name, "{}") {
+                Ok(()) => assert!(!members && class_of(name) == Class::Read, "{name}"),
+                Err(why) => {
+                    assert!(members || class_of(name) == Class::Stop, "{name}");
+                    assert!(why.contains(name), "{why}");
+                    assert_eq!(why.contains("boomdrive.record.accept"), members, "{why}");
+                }
+            }
+        }
     }
 
     /// Each act's events: boom writes an accept and a reject as version

@@ -180,12 +180,16 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
     ),
 ];
 
-/// The arguments of a served command no tool takes, with why: no key
-/// reaches the server, so no call signs.
-pub(crate) const LEFT_OUT: &[(&str, &str)] = &[(
-    "key",
-    "a person signs with their key in their own terminal, and boom mcp signs nothing",
-)];
+/// The arguments no tool takes, with why: no key reaches the server, so no
+/// call signs, and no call says who a person is
+/// (who-signed-is-read-from-the-key).
+pub(crate) const LEFT_OUT: &[(&str, &str)] = &[
+    (
+        "key",
+        "a person signs with their key in their own terminal, and boom mcp signs nothing",
+    ),
+    ("person", "the key that signs an act says who signs it"),
+];
 
 /// The command line's global arguments, which no tool takes
 /// (boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign).
@@ -210,7 +214,8 @@ or rejects, in their own terminal, signing with their security key: \
 boom accept <name>@<version> --key <key>, or boom reject \
 <name>@<version> --reason <why> --key <key>. Only a person writes a note \
 on a paragraph of a version of any claim, its statement or a paragraph of \
-its body, on the page that boom page serves or with boom note; a new \
+its body, on the page that boom page serves or with boom note, and the \
+key that signs the note says who writes it; a new \
 version of the claim answers each open note, with propose and its \
 answers. Only a person sends their notes, in one act once they finish \
 reading, with Send on the page that boom page serves or with boom \
@@ -483,6 +488,9 @@ fn type_words(value: &Value) -> &'static str {
 
 /// Runs `tool`'s command with the arguments `raw`, once they hold to its schema,
 /// through the command line's own parser and code, giving it [`NoKeys`].
+/// Where the command answered from tables that an event stopped, the
+/// result gives the stop's words as a second text item, whether the
+/// command answered or refused: an agent reads no standard error.
 fn call(tool: &Tool, raw: &Value, store: Option<&Path>, env: &Env) -> Value {
     let given = match checked(tool, raw) {
         Ok(given) => given,
@@ -491,13 +499,18 @@ fn call(tool: &Tool, raw: &Value, store: Option<&Path>, env: &Env) -> Value {
             return result(refused.stdout.trim(), true);
         }
     };
-    let outcome = crate::cli::run_with_input(
+    let (outcome, stopped) = crate::cli::run_told(
         words(tool, &given, store),
         &NoKeys,
         env,
         &mut std::io::empty(),
+        false,
     );
-    result(outcome.stdout.trim(), outcome.code != 0)
+    let mut answered = result(outcome.stdout.trim(), outcome.code != 0);
+    if let (Some(stopped), Some(content)) = (stopped, answered["content"].as_array_mut()) {
+        content.push(json!({"type": "text", "text": format!("boom: {}", stopped.words())}));
+    }
+    answered
 }
 
 /// Why no tool is named `name`, with why where boom leaves its command

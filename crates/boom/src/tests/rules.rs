@@ -243,15 +243,16 @@ fn an_entry_boom_writes_names_the_rule_set_it_was_written_under() {
     }
 }
 
+/// An entry of a rule set later than boom's has no judgment, counted or
+/// not: the tables stop before it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
 #[test]
-fn an_entry_of_a_rule_set_this_boom_does_not_hold_is_refused() {
+fn an_entry_of_a_rule_set_this_boom_does_not_hold_has_no_judgment() {
     let (place, _) = with_a_narrative();
-    let (proposed, _) = two_level_narrative("boom-across-repositories", RULES + 1);
-    place.append_by_hand(&proposed, None);
-    let entry = place.log().pop().unwrap();
-    assert_eq!(entry["counted"], false, "{entry}");
-    let reason = entry["reason"].as_str().unwrap();
-    assert!(reason.contains("a newer boom judges it"), "{reason}");
+    let before = place.log();
+    place.stopped_by_rule_set(RULES + 1);
+    assert_eq!(place.log(), before);
+    assert_eq!(place.event_names().len(), before.len() + 2);
 }
 
 /// The bytes of a small PNG, made in code.

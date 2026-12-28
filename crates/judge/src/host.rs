@@ -6,7 +6,8 @@
 //! after a position, the page of a version of any claim, with its notes,
 //! the design book, each level of the store with the invariants, the
 //! decisions, the assumptions and the terms that bind it, the signed part
-//! of a person's accept, send back or drop of a batch that waits with the
+//! of a person's accept, send back or drop of a batch that waits, and of
+//! their act on an intent, each with the
 //! bytes that its signature signs, and the authors of the versions that a
 //! person's accept or reject names, each given as JSON; and the reads of
 //! the tables through a function of the host's, which takes a statement's
@@ -22,9 +23,9 @@ use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::act::{self, Asked, Ending};
+use crate::act::{self, Asked, AskedOfIntent, Ending, IntentMove, Made, WrittenOfIntent};
 use crate::batch::{self, Batch, Closed};
-use crate::db::{Db, Row, SqlStatement, SqlValue};
+use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
 use crate::sends::{self, Send, SentNote};
@@ -125,6 +126,38 @@ pub fn statements(statements: &[SqlStatement]) -> String {
 pub fn materialize(event: &str, db: &dyn Db) -> Result<String, Failure> {
     let event = self::event(event).map_err(Failure::Refused)?;
     Ok(statements(&ledger::materialize(&event, db)?))
+}
+
+/// The stop that the event that `event` gives makes, where the tables hold
+/// each event before it, as a JSON object of its `number`, its `event`,
+/// its name, its `rules`, the entry's rule set where that is what the
+/// judge does not know, else null, and `words`, what a reader says of the
+/// tables; none where the judge reads or skips the event. Refused where
+/// the text is no event. A host asks it of the event after the last that
+/// `tree` holds, and marks its tables stale where it gives one
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn stopped(event: &str) -> Result<Option<String>, Failure> {
+    let event = self::event(event).map_err(Failure::Refused)?;
+    Ok(
+        ledger::stop_at(event.number, &event.name, &event.args).map(|stop| {
+            json!({
+                "number": stop.number,
+                "event": stop.event,
+                "rules": stop.rules,
+                "words": stop.words(),
+            })
+            .to_string()
+        }),
+    )
+}
+
+/// What the judge does with an event `name`: `read`, `skip` or `stop`, by
+/// its name alone. An event that it reads stops the tables too where its
+/// entry is of a rule set later than the judge's, which [`stopped`] tells
+/// from the whole event. A host names the stop in each act that it asks for
+/// ([`act`]).
+pub fn reading(name: &str) -> &'static str {
+    crate::entry::class_of(name).word()
 }
 
 /// Each row of the table `table` read through `db`, in the order of
@@ -274,6 +307,35 @@ struct ActFields {
     reason: Option<String>,
 }
 
+/// The fields that an act on an intent takes, in the order a refusal looks
+/// for them; `into` may be left out.
+const INTENT_ACT_FIELDS: [&str; 6] = ["act", "intent", "version", "person", "at", "fixed"];
+
+/// An act on an intent as `act` reads it, its numbers read apart
+/// ([`whole`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentActFields {
+    act: String,
+    intent: String,
+    version: String,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(rename = "fixed")]
+    _fixed: Value,
+    #[serde(default)]
+    into: Vec<MadeFields>,
+}
+
+/// An intent that a split makes, as `act` reads it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MadeFields {
+    name: String,
+    subject: String,
+}
+
 /// `value` as a whole number from 0 to 2^53 - 1, where it is one.
 fn whole(value: &Value) -> Option<u64> {
     let number = value.as_f64()?;
@@ -297,73 +359,176 @@ fn ending_of(word: &str) -> Result<Ending, String> {
     }
 }
 
+/// The act on an intent that `word`, the word of its command, names, a
+/// split into `into`; refused where another act names intents to make.
+fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
+    let named = match word {
+        "accept" => IntentMove::Accept,
+        "reject" => IntentMove::Reject,
+        "split" => return Ok(IntentMove::Split(into)),
+        "done" => IntentMove::Done,
+        "reopen" => IntentMove::Reopen,
+        "cancel" => IntentMove::Cancel,
+        other => {
+            return Err(format!(
+            "an act on an intent is accept, reject, split, done, reopen or cancel: {other} is not"
+        ))
+        }
+    };
+    if into.is_empty() {
+        Ok(named)
+    } else {
+        Err(format!(
+            "only a split names the intents it makes: this act is {word}"
+        ))
+    }
+}
+
+/// The numbers `at` and `fixed` of an act's `fields`, refused where one is
+/// not a whole number of 0 or more.
+fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
+    let at = whole(&fields["at"]).ok_or_else(|| {
+        format!(
+            "at is a time in seconds, a whole number of 0 or more: {} is not",
+            fields["at"]
+        )
+    })?;
+    let fixed = whole(&fields["fixed"]).ok_or_else(|| {
+        format!(
+            "fixed is the number of an entry, a whole number of 0 or more: {} is not",
+            fields["fixed"]
+        )
+    })?;
+    Ok((at, fixed))
+}
+
 /// The signed part of the act that `text` asks for, read through `db`,
 /// with the bytes that a signature signs over it, as JSON text of
 /// `signed`, the signed part as written, and `signed_data`, the base64url
 /// of the bytes with no padding, the challenge of a passkey's signature
 /// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
-/// `text` is a JSON object of `act`, `accept`, `send_back` or `drop`,
-/// `claim` and `version` of the batch's head, `person`, `at`, the time in
-/// seconds, `fixed`, the newest event that the host's store had fixed,
-/// and `reason`, which may be left out. Refused, saying why, where the
-/// text is not JSON, is not an object, lacks a field, names another act,
+/// `text` is a JSON object of `person`, `at`, the time in seconds,
+/// `fixed`, the newest event that the host's store had fixed, and the act.
+/// An act on a batch gives `act`, `accept`, `send_back` or `drop`, `claim`
+/// and `version` of the batch's head, and `reason`, which may be left out.
+/// An act on an intent gives `intent`, its name, in place of `claim`:
+/// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
+/// `version`, the version that waits for an answer and the intent's words
+/// for the other three, and, for a split, `into`, the two intents that it
+/// makes, each its `name` and its `subject`. Either may give `stopped`, the
+/// event that stopped the host's tables as [`stopped`] gives it, its
+/// `number`, its `event` and its `rules`, or null: the judge reads the
+/// tables and no log, so only the host knows it, and it gives no bytes to
+/// sign where one is named. Refused, saying why, where the text is not
+/// JSON, is not an object, lacks a field, names another act,
 /// gives a time or an entry that is not a whole number from 0 to
 /// 2^53 - 1, holds a field of another form or one that it does not read,
-/// or gives a reason with an accept, and with the judge's words where the
-/// judge refuses the act ([`act::written`]).
+/// gives a reason with an accept or `into` with an act that is no split,
+/// or repeats an act that the log holds from the person, and with the
+/// judge's words where the judge refuses the act ([`act::written`],
+/// [`act::written_of_intent`]).
 pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
-    let refused = |why: String| Failure::Refused(why);
     let value: Value = serde_json::from_str(text)
-        .map_err(|error| refused(format!("the act is not JSON: {error}")))?;
+        .map_err(|error| Failure::Refused(format!("the act is not JSON: {error}")))?;
     let Value::Object(fields) = &value else {
-        return Err(refused(format!("the act is not a JSON object: {value}")));
+        return Err(Failure::Refused(format!(
+            "the act is not a JSON object: {value}"
+        )));
     };
-    if let Some(missing) = ACT_FIELDS
-        .iter()
-        .find(|field| !fields.contains_key(**field))
-    {
-        return Err(refused(format!("the act has no {missing}")));
+    let mut fields = fields.clone();
+    if let Some(stopped) = fields.remove("stopped") {
+        let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
+            Failure::Refused(format!(
+                "stopped is null, or the number and the event that stopped the tables: {stopped} is not"
+            ))
+        })?;
+        if let Some(stopped) = stopped {
+            return Err(Failure::not_run(stopped.words()));
+        }
     }
-    // An act of another form is refused with the other fields' forms.
-    if let Some(word) = fields["act"].as_str() {
-        ending_of(word).map_err(refused)?;
-    }
-    let at = whole(&fields["at"]).ok_or_else(|| {
-        refused(format!(
-            "at is a time in seconds, a whole number of 0 or more: {} is not",
-            fields["at"]
-        ))
-    })?;
-    let fixed = whole(&fields["fixed"]).ok_or_else(|| {
-        refused(format!(
-            "fixed is the number of an entry, a whole number of 0 or more: {} is not",
-            fields["fixed"]
-        ))
-    })?;
-    let read: ActFields = serde_json::from_value(value)
-        .map_err(|error| refused(format!("the act is not as boom reads it: {error}")))?;
-    let ending = ending_of(&read.act).map_err(refused)?;
-    let reason = read.reason.unwrap_or_default();
-    if ending == Ending::Accept && !reason.is_empty() {
-        return Err(refused("an accept gives no reason".to_owned()));
-    }
-    let written = act::written(
-        db,
-        &Asked {
-            ending,
-            claim: read.claim,
-            version: read.version,
-            person: read.person,
-            at,
-            fixed,
-            reason,
-        },
-    )?;
+    let fields = &fields;
+    let (signed, signed_data) = if fields.contains_key("intent") {
+        let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
+        match act::written_of_intent(db, &asked)? {
+            WrittenOfIntent::ToSign(written) => (written.signed, written.signed_data),
+            WrittenOfIntent::Repeats { seq, .. } => return Err(act::repeated(seq)),
+        }
+    } else {
+        let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
+        let written = act::written(db, &asked)?;
+        (written.signed, written.signed_data)
+    };
     Ok(json!({
-        "signed": written.signed,
-        "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
+        "signed": signed,
+        "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
     })
     .to_string())
+}
+
+/// Refuses `fields` where they lack one of `needed`, naming the first.
+fn holds_each(fields: &Map<String, Value>, needed: &[&str]) -> Result<(), String> {
+    match needed.iter().find(|field| !fields.contains_key(**field)) {
+        Some(missing) => Err(format!("the act has no {missing}")),
+        None => Ok(()),
+    }
+}
+
+/// `fields` as `T` reads them.
+fn as_read<T: serde::de::DeserializeOwned>(fields: &Map<String, Value>) -> Result<T, String> {
+    serde_json::from_value(Value::Object(fields.clone()))
+        .map_err(|error| format!("the act is not as boom reads it: {error}"))
+}
+
+/// The act on a batch that `fields` ask for.
+fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
+    holds_each(fields, &ACT_FIELDS)?;
+    // An act of another form is refused with the other fields' forms.
+    if let Some(word) = fields["act"].as_str() {
+        ending_of(word)?;
+    }
+    let (at, fixed) = at_and_fixed(fields)?;
+    let read: ActFields = as_read(fields)?;
+    let ending = ending_of(&read.act)?;
+    let reason = read.reason.unwrap_or_default();
+    if ending == Ending::Accept && !reason.is_empty() {
+        return Err("an accept gives no reason".to_owned());
+    }
+    Ok(Asked {
+        ending,
+        claim: read.claim,
+        version: read.version,
+        person: read.person,
+        at,
+        fixed,
+        reason,
+    })
+}
+
+/// The act on an intent that `fields` ask for.
+fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String> {
+    holds_each(fields, &INTENT_ACT_FIELDS)?;
+    // An act of another form is refused with the other fields' forms.
+    if let Some(word) = fields["act"].as_str() {
+        move_of(word, Vec::new())?;
+    }
+    let (at, fixed) = at_and_fixed(fields)?;
+    let read: IntentActFields = as_read(fields)?;
+    let into = read
+        .into
+        .into_iter()
+        .map(|made| Made {
+            name: made.name,
+            subject: made.subject,
+        })
+        .collect();
+    Ok(AskedOfIntent {
+        act: move_of(&read.act, into)?,
+        intent: read.intent,
+        version: read.version,
+        person: read.person,
+        at,
+        fixed,
+    })
 }
 
 /// The authors of the person's accept or reject whose signed part, as
@@ -452,6 +617,81 @@ mod tests {
             .unwrap()
             .starts_with("create table if not exists \"claims\""));
         assert_eq!(tables.as_array().unwrap().len(), TABLES.len());
+    }
+
+    /// The tables name those of the batches, each with its columns and
+    /// its key, by which a page knows that the materializer writes them.
+    #[test]
+    fn the_tables_name_the_batches() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        let named: Vec<(&str, Vec<&str>, &Value)> = tables
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|table| table["name"].as_str().unwrap().contains("batch"))
+            .map(|table| {
+                let columns = table["columns"].as_array().unwrap();
+                (
+                    table["name"].as_str().unwrap(),
+                    columns
+                        .iter()
+                        .map(|column| column["name"].as_str().unwrap())
+                        .collect(),
+                    &table["primaryKey"],
+                )
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [
+                (
+                    "waiting_batches",
+                    vec![
+                        "batch",
+                        "shape",
+                        "since",
+                        "claim",
+                        "version",
+                        "kind",
+                        "title",
+                        "counts",
+                        "proposer",
+                        "repositories",
+                        "refused"
+                    ],
+                    &json!(["batch", "shape"]),
+                ),
+                (
+                    "waiting_batch_versions",
+                    vec![
+                        "batch",
+                        "shape",
+                        "claim",
+                        "version",
+                        "position",
+                        "kind",
+                        "status",
+                        "proposed_in",
+                        "refused",
+                        "supersedes"
+                    ],
+                    &json!(["batch", "shape", "claim", "version"]),
+                ),
+                (
+                    "waiting_batch_notes",
+                    vec!["batch", "shape", "note", "claim", "entry", "shown"],
+                    &json!(["batch", "shape", "note"]),
+                ),
+                (
+                    "closed_batches",
+                    vec![
+                        "number", "position", "shape", "claim", "version", "kind", "title", "act",
+                        "person", "at", "reason"
+                    ],
+                    &json!(["number", "position"]),
+                ),
+            ]
+        );
     }
 
     /// The table `versions` gives, among the statements that create it,

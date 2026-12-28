@@ -33,28 +33,28 @@ How boom's site, its pages, is published and served: as the component `site` of 
 - **WHEN** the case reads, each in place of the tree's policy, one whose `boom-site.tar.gz` is built by `site:build`, and one whose `[build.outputs]` names `boom.tar.gz`
 - **THEN** it reports a line for each, naming the task and `site:build`, or `[build.outputs]` and `boom.tar.gz`
 
-### Requirement: Each gate builds the site's archive on the pool
+### Requirement: Main's gate builds the site's archive on the pool
 
-The gate of `main` and of each bolt in `.config/sluice.toml` SHALL require `site:archive` on `linux-x64` alone, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`. So a bolt's version carries the same files as main's (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+The gate of `main` in `.config/sluice.toml` SHALL require `site:archive`. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name `linux-x64` alone for `site:archive`, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`.
 
 #### Scenario: The gates as they land
 
 - **WHEN** `nix:test` reads `.config/sluice.toml`
-- **THEN** `main` and `bolt/*` each require `site:archive` on `linux-x64` and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
+- **THEN** `main` requires `site:archive`, `main` and `bolt/*` each name `linux-x64` for it and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
 
 #### Scenario: A gate that does not build the archive on the pool
 
-- **WHEN** the case reads, each in place of the tree's policy, one whose bolts' gate does not require `site:archive`, and one whose main builds it on `macos-arm64`
+- **WHEN** the case reads, each in place of the tree's policy, one whose `main` does not require `site:archive`, and one whose main builds it on `macos-arm64`
 - **THEN** it reports a line for each, naming the branch and `require` or `systems_for`
 
 ### Requirement: timber accepts the site on the pool's verdict
 
-timber's policy SHALL list the signer `forge` as the workflow `sluice.yml` on `main`, claiming the verdict of `site:archive` alone, and its `[acceptance]` SHALL require that verdict of `forge`. So timber's publish takes the archive from the cache entry that the pool's checks job pushed, and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+timber's policy SHALL list the signer `forge` as the workflow `sluice.yml` on `main`, claiming the verdict of `site:archive` beside those of the program's archives, and its `[acceptance]` SHALL require that verdict of `forge`. So timber's publish takes the archive from the cache entry that the pool's checks job pushed, and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
 
 #### Scenario: The signer as it lands
 
 - **WHEN** `nix:test` reads `.config/timber.toml`
-- **THEN** `[signers.forge]` lists the workflow `sluice.yml` on `refs/heads/main` with the check `site:archive` alone, `[acceptance]` requires its verdict of `forge`, and the case reports nothing
+- **THEN** `[signers.forge]` lists the workflow `sluice.yml` on `refs/heads/main` with the check `site:archive`, `[acceptance]` requires its verdict of `forge`, and the case reports nothing
 
 #### Scenario: No verdict of the archive
 
