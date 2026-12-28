@@ -72,6 +72,16 @@ claims that hold.
   number gives the maximum 9007199254740991, the largest integer that
   JavaScript holds exactly, so the cloud and the page read each number
   as boom does.
+- **The book's pages as rows.** The materializer writes each level of the
+  store and the page of each version of every claim as rows, for a reader
+  that runs no judge, such as the cloud's page. `levels` gives each level
+  and `level_claims` the versions that bind it. `page_paragraphs` gives
+  each paragraph of a version with its HTML, and not its words.
+  `page_claims` gives the claims that a narrative includes, and
+  `page_notes` each note, with whether it is open. An event writes only
+  the rows of these tables, and of `book`, that it changes. No command
+  and no page of `boom page` reads the five tables: each computes its
+  answer from the others.
 - **Example ledgers for each reader.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
@@ -990,6 +1000,18 @@ devenv shell -- moon run :#check-fast   # the gate's second layer: every check i
 devenv shell -- check-openspec          # the gate's check of the specs and the open changes
 devenv shell -- site-build              # the site, through moon
 devenv shell -- prose                   # the prose, through Vale, for its writers
+```
+
+Two tasks measure the tables, and no check runs them. `boom:made-up-log`
+writes a made-up log of a whole drive, one event on each line in the form
+of an example's `events`, to a file in the worktree. `boom:measure-book`
+times a store's tables built anew, of a made-up log or of a copy of a
+store's `eventlog.db`, and prints the megabytes of the whole store and
+after each table of the book's pages is dropped:
+
+```sh
+sluice exec main -- moon run boom:made-up-log -- 10000 target/made-up.log
+sluice exec main -- moon run boom:measure-book -- 10000
 ```
 
 ## License

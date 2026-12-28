@@ -13,7 +13,9 @@
 //! closed as rows too, and the levels and the page of each version of
 //! every claim, `levels`, `level_claims`, `page_paragraphs`, `page_claims`
 //! and `page_notes`, for a reader that runs no judge: boom's commands
-//! and `boom page` compute them, and read none of those rows.
+//! and `boom page` compute them, and read none of those rows. A
+//! paragraph's row has its HTML and not its words, and an event writes
+//! only the rows of `book` that it changes.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its

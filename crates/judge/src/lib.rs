@@ -6,7 +6,9 @@
 //! batches that wait on a person and those that each act closed, computed
 //! from the tables, which the materializer also writes as rows for a
 //! reader that runs no judge, as it writes the levels and the page of each
-//! version of every claim
+//! version of every claim, a paragraph without its words, which no command
+//! of boom's and no page of `boom page` reads, and of the design book the
+//! rows that an event changes
 //! (a-stores-materializers-write-what-a-view-reads), a person's
 //! notes not yet sent and the sends after a reader's position
 //! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the

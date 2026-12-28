@@ -99,7 +99,13 @@ writes the batches that wait, judged for no person, and the batches that
 an act closed as rows of `waiting_batches`, `waiting_batch_versions`,
 `waiting_batch_notes` and `closed_batches`, for a reader that runs no
 judge, such as the cloud's page; boom's commands and `boom page` compute
-each batch and read none of these rows. It gives a version of
+each batch and read none of these rows. For the same reader the
+materializer writes each level of the store as rows of `levels` and
+`level_claims`, and the page of each version of every claim as rows of
+`page_paragraphs`, `page_claims` and `page_notes`: a paragraph's row has
+its HTML and not its words, and no command and no page of `boom page`
+reads the five. An event writes only the rows of `book` that it changes
+(`a-stores-materializers-write-what-a-view-reads`). The judge gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a

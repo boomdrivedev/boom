@@ -11,7 +11,8 @@
 //! materializer writes the levels as rows too, `levels` and
 //! `level_claims`, for a reader that runs no judge
 //! (a-stores-materializers-write-what-a-view-reads); [`levels_of`]
-//! computes them, and reads none of those rows.
+//! computes them, and no command and no page of `boom page` reads those
+//! rows.
 
 use std::collections::{BTreeMap, BTreeSet};
 
