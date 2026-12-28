@@ -29,6 +29,7 @@ Each check runs as written from the root of the repository, one at a time. A for
 - [x] 4.3 `crates/boom/src/tests/context_map.rs`: `an_event_that_changes_no_part_of_the_map` proves "Events that change no part of the map" from the statements of each event, and "A store with no context". Check: `sluice exec main -- moon run boom:test-files -- --lib tests::context_map::an_event_that_changes_no_part_of_the_map`
 - [x] 4.4 `crates/boom/src/tests/context_map.rs`: `one_context_among_others` proves "One context among others", counting the rows of the map's tables that the statements of each accept insert, update and delete, with two contexts and with twenty. Check: `sluice exec main -- moon run boom:test-files -- --lib tests::context_map::one_context_among_others`
 - [x] 4.5 `crates/boom/src/tests/context_map.rs`: `the_same_claims_in_another_order` folds two logs of the same claims, accepted in two orders, and proves "The same claims in another order" for each table of the map. Check: `sluice exec main -- moon run boom:test-files -- --lib tests::context_map::the_same_claims_in_another_order`
+- [x] 4.6 `crates/boom-program/Cargo.toml` and `Cargo.lock`: `boom-program` takes `boom-judge` as a dev-dependency, so its end-to-end tests compile `crates/boom/src/tests/support.rs`, whose `held_to_the_map` calls `tables::repository_names` of the judge. Check: `sluice exec main -- moon run program:lint`
 
 ## 5. The store's tables and the examples
 
