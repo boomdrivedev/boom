@@ -379,9 +379,8 @@ invariant, a decision, an assumption, a term, a context, a narrative or
 an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
 them, from 1. The note is an act of the person's, signed by their key:
-the one that `--key` names, else the key of Boom's settings. With one
-person registered, the note is that person's; otherwise `--person`
-names the person.
+the one that `--key` names, else the key of Boom's settings. The note is
+of the person who holds that key, so `--person` is not needed.
 
 `--selected` gives the words of the paragraph that the note is about, as
 the paragraph writes them. Boom keeps them with the whole words of the

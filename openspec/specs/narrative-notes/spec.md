@@ -12,7 +12,7 @@ note is the signal that goes back to the author of the narrative
 
 ### Requirement: A person writes a note on a paragraph
 
-`boom note <name>@<version> --paragraph <n> "<words>"` SHALL append one entry with the act `noted`. The entry SHALL hold the name of the claim, the version, the paragraph number, the fingerprint of the paragraph and the words. Its actor SHALL be the person, by name, and the person's key SHALL sign it: `--key`, else the key of Boom's settings. Boom SHALL take the person from `--person <name>`, or else the one person that the store registers.
+`boom note <name>@<version> --paragraph <n> "<words>"` SHALL append one entry with the act `noted`. The entry SHALL hold the name of the claim, the version, the paragraph number, the fingerprint of the paragraph and the words. Its actor SHALL be the person, by name, and the person's key SHALL sign it: `--key`, else the key of Boom's settings. Boom SHALL take the person from `--person <name>`, or else the person who holds the key that signs.
 
 #### Scenario: A note written
 
@@ -31,8 +31,13 @@ note is the signal that goes back to the author of the narrative
 
 #### Scenario: Two persons and no --person
 
-- **WHEN** the store registers ada and bo, and `boom note` runs with no `--person`
-- **THEN** boom exits 2 and says that `--person` names the person, and boom appends nothing
+- **WHEN** the store registers ada and bo, and `boom note` runs with `--key <bo's key>` and no `--person`
+- **THEN** boom exits 0, and the log gets one `noted` entry whose actor is `bo`, signed by bo's key
+
+#### Scenario: A key that no person holds
+
+- **WHEN** the store registers ada and bo, and `boom note` runs with a key that the store registers to no one
+- **THEN** boom exits 2 and says that the key is not registered in this store, and boom appends nothing
 
 #### Scenario: No key
 

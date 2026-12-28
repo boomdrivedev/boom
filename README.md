@@ -757,8 +757,8 @@ boom log
 An agent in a session runs `boom page <name> --no-open` in the
 background and gives the person the URL that boom prints. boom stops
 the page after 60 minutes with no request, or after the minutes that
-`--idle` names. With one person registered, a note is that person's;
-otherwise `--person <name>` names the person.
+`--idle` names. A note is of the person who holds the key that signs it,
+the key of Boom's settings.
 
 `boom query` writes its words to standard output alone, so a harness
 can put them in an agent's context as they are. A person or a script
