@@ -1,52 +1,43 @@
 # Verify
 
-The work falls short at `6c5030a9`: the mend of `program:lint` is in the
-place's files and in no commit, and task 4.6 is open. The change is not
-archived. Everything else holds against the change, judged by reading the
-code, the tests and the documents. No test ran: by the person's word, tests
-run on the Mac Studio, on the bolt's newest head. The runs under "Owed"
-have not happened, and this report claims no result for them.
-
-## What fails
-
-`crates/boom/src/tests/support.rs`, line 1659, calls
-`boom_judge::tables::repository_names`. The end-to-end tests of
-`boom-program` compile that file, and at `6c5030a9`
-`crates/boom-program/Cargo.toml` names no `boom-judge`, so the crate's tests
-do not compile and `program:lint`, which the gate requires, cannot pass. The
-merge queue found that failure, as the message of `6c5030a9` says.
-
-Three files hold the mend, uncommitted: `crates/boom-program/Cargo.toml` and
-`Cargo.lock`, which add `boom-judge` as a dev-dependency, and `tasks.md`,
-which adds task 4.6 with no tick. With them in place `program:lint` passes.
-What is left is to tick 4.6 and commit the three.
+The work holds against the change at `69ddfcd2`. The checks that the bolt
+requires pass, each task is done and OpenSpec takes the change. No test ran
+in this stage: by the person's word, tests run on the Mac Studio, on the
+bolt's newest head. The requirements are judged by reading the code, the
+tests and the documents, and the runs under "Owed" have not happened.
 
 ## The checks
 
-`sluice exec bolt/boom-maps-contexts-and-their-relationships`, the whole
-gate, was not run, for the same reason as the tests. So the gate gave no
-verdict. These checks, which run no test, ran alone, on `6c5030a9` with the
-three uncommitted files:
+`sluice exec bolt/boom-maps-contexts-and-their-relationships` ran one time,
+on `69ddfcd2`, and passed: 11 tasks, 10 results recorded for that head. The
+bolt requires `#check-static` and `#check-openspec`, which run no Rust or
+WebAssembly test.
 
 | Check | Outcome |
 |---|---|
+| `boom:format`, `boom:lint` | pass |
 | `program:format`, `program:lint` | pass |
 | `judge:format`, `judge:lint` | pass |
-| `boom:format`, `boom:lint` | pass |
+| `nix:lint`, `nix:typecheck` | pass |
 | `root:format` | passes, 352 files, 0 changed |
 | `root:schemas` | passes |
-| `check-openspec` | passes: 39 specs and 5 open changes, each valid and each archiving to valid specs |
+| `root:openspec` | passes: 39 specs and 5 open changes, each valid and each archiving to valid specs |
+
+`program:lint` compiles the end-to-end tests of `boom-program` with
+`crates/boom/src/tests/support.rs`, which calls the judge's
+`tables::repository_names`. It passes with `boom-judge` as a dev-dependency
+of the crate (task 4.6).
 
 ## OpenSpec
 
 - `openspec validate booms-judge-gives-the-map-of-every-context-and-its-relationships --strict`:
   valid.
-- `openspec instructions apply --json`: 22 of 23 tasks done; 4.6 is left. A
-  tick that names a test run is not evidence here that the test passes.
+- `openspec instructions apply --json`: `all_done`, 23 of 23 tasks. A tick
+  that names a test run is not evidence here that the test passes.
 
 ## The requirements
 
-Each scenario has a test that asserts it, read and not run. Those of
+Each scenario has a test that asserts it, read and not run in this stage. Those of
 `context-map` are in `crates/boom/src/tests/context_map.rs` but where the
 table names another file.
 
@@ -76,8 +67,6 @@ relationship that wait.
 
 ## Owed
 
-- The whole tests, on the Mac Studio, on the bolt's newest head: the
-  suites of `boom`, `program` and `judge`, with the WebAssembly module's,
-  and each test that `tasks.md` names.
-- The gate's verdict on the branch, `#check-static`, `#check-fast` and
-  `#check-openspec`.
+- The whole tests, on the Mac Studio, on the bolt's newest head: the suites
+  of `boom`, `program` and `judge`, with the WebAssembly module's, and each
+  test that `tasks.md` names.
