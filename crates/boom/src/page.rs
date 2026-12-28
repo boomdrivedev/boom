@@ -184,7 +184,8 @@ pub fn write_note(
     signer: &dyn crate::sign::Signer,
     env: &Env,
 ) -> Result<Written, Failure> {
-    let mut state = store.state_for(&Scope::names([name]))?;
+    let scope = Scope::names([name]);
+    let mut state = store.state_for(&scope)?;
     let person = person_of(&state, person)?;
     let read = store.reading(&person)?;
     store::held_to(&mut state, &person, &read);
@@ -273,6 +274,8 @@ pub fn write_note(
             })
         }
     }
+    let (_, entry) = crate::cli::read_by_its_person(store, &scope, state, entry)?;
+    let signed = entry.signed_part();
     let signature = store.sign(signer, signed.as_bytes())?;
     let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {

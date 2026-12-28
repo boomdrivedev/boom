@@ -171,6 +171,18 @@ impl Default for Wait {
     }
 }
 
+/// How long a person's act waits for `boom host` to push what it is on,
+/// where the cloud does not hold that yet: 5 seconds, unless a test names
+/// another time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PushWait(pub Duration);
+
+impl Default for PushWait {
+    fn default() -> PushWait {
+        PushWait(Duration::from_secs(5))
+    }
+}
+
 /// Where a drive's store is: the folder of boom's stores, which
 /// `--store` names, and the drive; with the accounts folder, whose
 /// accounts' `host.toml` files name the drives that sync, and what starts
@@ -189,6 +201,8 @@ pub struct Location {
     /// How long a command waits for the store while another process
     /// holds it.
     pub wait: Wait,
+    /// How long a person's act waits for the push of what it is on.
+    pub push_wait: PushWait,
     /// The events that the store opens offering.
     pub speaks: Speaks,
     /// Who the command is, as its `hello` to `boom host` or to the holder
@@ -206,6 +220,7 @@ impl Location {
             accounts: None,
             start: Starter::default(),
             wait: Wait::default(),
+            push_wait: PushWait::default(),
             speaks: Speaks::default(),
             identity: crate::host::Identity::own(),
         }
@@ -440,6 +455,7 @@ pub fn resolve(
         accounts: crate::host::accounts_folder(env.xdg_config_home.as_deref(), home),
         start: env.start_host,
         wait: env.store_wait,
+        push_wait: env.push_wait,
         speaks: env.store_speaks,
         identity: env.identity.clone(),
     })
@@ -1430,8 +1446,10 @@ impl Store {
     /// commit at the base it read: it judges each entry against the state
     /// the tables and the entries before it hold, as the materializers
     /// will, and commits the event of each that counts. A refusal of any
-    /// commits nothing; a repeat adds nothing. Answers what each wrote, in
-    /// order, and the state after them.
+    /// commits nothing; a repeat adds nothing. It refuses too a person's
+    /// act on what they had not read ([`boom_judge::act::had_read`]), as
+    /// where another person moved the intent while the key waited. Answers
+    /// what each wrote, in order, and the state after them.
     pub fn append_all(&mut self, entries: &[Append<'_>]) -> Result<(Vec<Written>, State), Failure> {
         let parsed = entries
             .iter()
@@ -1471,7 +1489,9 @@ impl Store {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
             match judge::judge(&state, entry, append.signed, Proof::of(append.signature)) {
-                Verdict::Counts => {}
+                Verdict::Counts => {
+                    boom_judge::act::had_read(&state, entry).map_err(Failure::Refused)?;
+                }
                 Verdict::Refused(why) => return Err(Failure::Refused(why)),
                 Verdict::Repeats(repeated) => {
                     written.push(Written::Repeats(repeated));

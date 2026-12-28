@@ -2025,6 +2025,20 @@ fn check_key_free(state: &State, key: &PublicKey) -> Result<(), String> {
     }
 }
 
+/// Whether `proposal`, which has the version of `held`, a version of
+/// `claim`, holds other words: a version is 48 bits of its content's hash,
+/// so two texts can have one. A claim read short holds no more of a version
+/// than its statement, its scenarios, its body and its base.
+fn other_words(claim: &Claim, held: &Proposal, proposal: &Proposal) -> bool {
+    if claim.whole {
+        return held != proposal;
+    }
+    held.statement != proposal.statement
+        || held.scenarios != proposal.scenarios
+        || held.body != proposal.body
+        || held.base != proposal.base
+}
+
 fn check_proposal(
     state: &State,
     proposal: &Proposal,
@@ -2040,6 +2054,12 @@ fn check_proposal(
         let version = held
             .version(&proposal.version)
             .expect("the claim holds the version");
+        if other_words(held, &version.proposal, proposal) {
+            return Err(format!(
+                "the log holds {name}@{} with other words, by entry {}: this proposal does not repeat it",
+                proposal.version, version.proposed_in
+            ));
+        }
         if same_binding(&version.repositories, &version.contexts, attach) {
             return Ok(Verdict::Repeats(version.proposed_in));
         }
@@ -3196,6 +3216,61 @@ fn naming(name: &str, version: &str, why: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two invariants of one name, one version and two statements: a version
+    /// is 48 bits of its content's hash, and these two share them.
+    fn one_version_of_two_statements() -> [Proposal; 2] {
+        [
+            "Every amount names its currency, case 4488863.",
+            "Every amount names its currency, case 28870815.",
+        ]
+        .map(|statement| {
+            Proposal::new(
+                Kind::Invariant,
+                "money-has-currency",
+                statement,
+                Vec::new(),
+                None,
+                None,
+                None,
+            )
+        })
+    }
+
+    /// A proposal whose version the log holds with other words is refused by
+    /// its name, and the same words again repeat it.
+    #[test]
+    fn a_proposal_whose_version_the_log_holds_with_other_words() {
+        let [first, other] = one_version_of_two_statements();
+        assert_eq!(first.version, other.version);
+        let mut state = State::default();
+        let proposed = |claim: &Proposal| Entry {
+            at: 1_763_424_600,
+            rules: RULES,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(claim.clone()),
+                imported: None,
+                attach: None,
+            },
+        };
+        let entry = proposed(&first);
+        apply(&mut state, 2, &entry.signed_part(), &entry);
+        let judged = |entry: &Entry, state: &State| {
+            judge(state, entry, &entry.signed_part(), Proof::Unsigned)
+        };
+        assert_eq!(judged(&entry, &state), Verdict::Repeats(2));
+        assert_eq!(
+            judged(&proposed(&other), &state),
+            Verdict::Refused(format!(
+                "the log holds money-has-currency@{} with other words, by entry 2: this proposal does not repeat it",
+                other.version
+            ))
+        );
+    }
 
     /// A state whose claims each stand, `(kind, name, repositories)`,
     /// and one whose only version is proposed.

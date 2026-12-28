@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
-use crate::act::{self, IntentMove};
+use crate::act::{self, IntentMove, WrittenOfIntent};
 use crate::claim::{History, Kind, Origin, Proposal};
 use crate::db::{Db, Stopped};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
@@ -53,6 +53,9 @@ pub struct Env {
     pub start_host: store::Starter,
     /// How long a command waits for a store that another process holds.
     pub store_wait: store::Wait,
+    /// How long a person's act waits for `boom host` to push what it is
+    /// on.
+    pub push_wait: store::PushWait,
     /// The versions of boom's store that a command opens it speaking.
     pub store_speaks: store::Speaks,
     /// The clock.
@@ -101,6 +104,7 @@ impl Env {
             boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
+            push_wait: store::PushWait::default(),
             store_speaks: store::Speaks::default(),
             clock: Clock::System,
             wait_poll: WAIT_POLL,
@@ -2200,6 +2204,77 @@ fn write(
     })
 }
 
+/// What boom says of a person's act on a proposal that the cloud does not
+/// hold yet.
+const NOT_IN_THE_CLOUD: &str = "This proposal is not in the cloud yet.";
+
+/// How long an act that waits for a push sleeps between two looks at the
+/// store.
+const PUSH_POLL: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// What `attempt` gives once the store's orderer has fixed what a person's
+/// act is on, so that how far the person had read covers it
+/// ([`act::had_read`]): it tries again while the act is refused for that,
+/// as while `boom host` pushes the proposal, for `wait` at most. The
+/// refusal then says that the proposal is not in the cloud, or, of an
+/// intent that another person moved, the judge's words. `attempt` reads
+/// the newest fixed event before it reads the tables, so that an entry at
+/// or before that event keeps its number and its words
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
+fn once_pushed<T>(
+    wait: store::PushWait,
+    mut attempt: impl FnMut() -> Result<T, Failure>,
+) -> Result<T, Failure> {
+    let until = std::time::Instant::now() + wait.0;
+    loop {
+        match attempt() {
+            Err(Failure::Refused(why))
+                if why.contains(act::UNREAD_VERSION) || why.contains(act::UNREAD_MOVE) =>
+            {
+                if std::time::Instant::now() >= until {
+                    return Err(Failure::refused(if why.contains(act::UNREAD_VERSION) {
+                        NOT_IN_THE_CLOUD.to_owned()
+                    } else {
+                        why
+                    }));
+                }
+                std::thread::sleep(PUSH_POLL);
+            }
+            done => return done,
+        }
+    }
+}
+
+/// Waits until the person of `entry`, their act that names how far they had
+/// read, had read what it is on ([`once_pushed`]), and gives the state that
+/// `scope` names and `entry` read again; `state` and `entry` as they are
+/// where the person had read it already.
+pub(crate) fn read_by_its_person(
+    store: &mut Store,
+    scope: &Scope,
+    state: State,
+    entry: Entry,
+) -> Result<(State, Entry), Failure> {
+    if act::had_read(&state, &entry).is_ok() {
+        return Ok((state, entry));
+    }
+    let wait = store.location().push_wait;
+    once_pushed(wait, || {
+        let mut entry = entry.clone();
+        let read = match &entry.actor {
+            Actor::Person(person) => Some((person.clone(), store.reading(person)?)),
+            Actor::Agent { .. } => None,
+        };
+        let mut state = store.state_for(scope)?;
+        if let Some((person, read)) = read {
+            store::held_to(&mut state, &person, &read);
+            entry.read = Some(read);
+        }
+        act::had_read(&state, &entry).map_err(Failure::Refused)?;
+        Ok((state, entry))
+    })
+}
+
 /// [`write`], where `build` gives with the entry the words that the
 /// signer tells the person once the judge takes the entry and before the
 /// key signs it.
@@ -2215,15 +2290,28 @@ fn write_told(
     if signer.is_some() {
         read_now(store, &mut state, &mut entry)?;
     }
-    let signed = entry.signed_part();
-    let proof = signer.map_or(Proof::Unsigned, |signer| {
-        Proof::ToBeSigned(signer.public_key())
-    });
-    match judge::judge(&state, &entry, &signed, proof) {
+    let judged = |state: &State, entry: &Entry| {
+        let proof = signer.map_or(Proof::Unsigned, |signer| {
+            Proof::ToBeSigned(signer.public_key())
+        });
+        judge::judge(state, entry, &entry.signed_part(), proof)
+    };
+    match judged(&state, &entry) {
         Verdict::Counts => {}
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
     }
+    if signer.is_some() && act::had_read(&state, &entry).is_err() {
+        // The cloud may have ordered other entries before the proposal, so
+        // the judge judges the act again where it now stands.
+        (state, entry) = read_by_its_person(store, scope, state, entry)?;
+        match judged(&state, &entry) {
+            Verdict::Counts => {}
+            Verdict::Refused(why) => return Err(Failure::Refused(why)),
+            Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
+        }
+    }
+    let signed = entry.signed_part();
     // A body larger than a body holds is refused before a key signs.
     store::bodies_fit(&entry, blobs)?;
     let signature = match signer {
@@ -2901,8 +2989,9 @@ fn intent_propose(
             },
         };
         let told = format!(
-            "This version of the intent {}@{} is your accept: {}\n",
-            intent.name, intent.version, intent.subject
+            "This version of the intent {} is your accept.\n{}",
+            intent_words(&intent),
+            body_words(body.as_deref())
         );
         Ok((
             Entry {
@@ -2998,29 +3087,84 @@ fn intents_made(act: &Act) -> &[crate::entry::IntentVersion] {
     }
 }
 
-/// What a person's act on the intent `name@version` does, in the words
-/// that their signer tells them before their key signs, with the intents
-/// `made` that a split makes.
+/// `text` as a terminal shows it to a person before their key signs it:
+/// each control character, and each character that changes the order or the
+/// look of the words around it and shows nothing itself, as its escape,
+/// `\u{1b}`, so no words hide others.
+fn escaped(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    for c in text.chars() {
+        let hides = matches!(
+            c,
+            '\u{ad}'
+                | '\u{61c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        );
+        if c.is_control() || hides {
+            shown.extend(c.escape_unicode());
+        } else {
+            shown.push(c);
+        }
+    }
+    shown
+}
+
+/// A version of an intent in the words that a person reads before their key
+/// signs: `<name>@<version>: <subject>`.
+fn intent_words(intent: &crate::entry::IntentVersion) -> String {
+    format!(
+        "{}@{}: {}",
+        escaped(&intent.name),
+        intent.version,
+        escaped(&intent.subject)
+    )
+}
+
+/// The body of a version of an intent, where it has one, in the words that
+/// a person reads before their key signs: each line set in two spaces.
+fn body_words(body: Option<&[u8]>) -> String {
+    let Some(body) = body else {
+        return String::new();
+    };
+    String::from_utf8_lossy(body)
+        .lines()
+        .map(|line| format!("  {}\n", escaped(line)))
+        .collect()
+}
+
+/// What a person's act on an intent does, in the words that their signer
+/// tells them before their key signs: the version `words` that it names,
+/// its subject and its `body`, and the intents `made` that a split makes,
+/// each with its subject.
 fn intent_told(
     act: &IntentMove,
-    name: &str,
-    version: &str,
+    words: &crate::entry::IntentVersion,
+    body: Option<&[u8]>,
     made: &[crate::entry::IntentVersion],
 ) -> String {
-    match act {
-        IntentMove::Accept => format!("This act accepts the intent {name}@{version}.\n"),
-        IntentMove::Reject => format!("This act rejects the intent {name}@{version}.\n"),
-        IntentMove::Split(_) => format!(
-            "This act splits the intent {name}@{version} into {}.\n",
-            made.iter()
-                .map(|made| format!("{}@{}", made.name, made.version))
-                .collect::<Vec<_>>()
-                .join(" and ")
-        ),
-        IntentMove::Done => format!("This act marks the intent {name}@{version} done.\n"),
-        IntentMove::Reopen => format!("This act reopens the intent {name}@{version}.\n"),
-        IntentMove::Cancel => format!("This act cancels the intent {name}@{version}.\n"),
+    let does = match act {
+        IntentMove::Accept => "accepts",
+        IntentMove::Reject => "rejects",
+        IntentMove::Split(_) => "splits",
+        IntentMove::Done => "marks done",
+        IntentMove::Reopen => "reopens",
+        IntentMove::Cancel => "cancels",
+    };
+    let mut told = format!(
+        "This act {does} the intent {}\n{}",
+        intent_words(words),
+        body_words(body)
+    );
+    if !made.is_empty() {
+        told.push_str("It makes these intents:\n");
+        for made in made {
+            told.push_str(&format!("  {}\n", intent_words(made)));
+        }
     }
+    told
 }
 
 /// A person's answer to a version of an intent that waits, `boom intent
@@ -3030,10 +3174,12 @@ fn intent_told(
 /// or the key of Boom's settings
 /// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
 /// a-person-accepts-rejects-or-splits-an-intents-version;
-/// an-intent-is-proposed-in-progress-done-or-canceled). Where the append
-/// is refused because the person signed another act meanwhile, it asks the
-/// judge again, read up to the event that the store had fixed now, and
-/// the key signs again
+/// an-intent-is-proposed-in-progress-done-or-canceled). The person reads
+/// the words that they sign first. Where the cloud does not hold them yet,
+/// it waits for the push ([`once_pushed`]). Where the append is refused
+/// because the person signed another act meanwhile, it asks the judge
+/// again and the key signs again, read up to the same event: that is what
+/// the person had read when boom told them the act
 /// (a-signed-act-links-only-what-is-fixed-when-it-is-signed).
 fn intent_act(
     path: &Location,
@@ -3066,17 +3212,28 @@ fn intent_act(
         at: env.clock.now(),
         fixed: store.fixed()?,
     };
+    let wait = path.push_wait;
+    let mut given = once_pushed(wait, || {
+        asked.fixed = store.fixed()?;
+        store.read(|db| act::written_of_intent(db, &asked))
+    })?;
     let mut again = false;
-    let (entry, written, state) = loop {
-        let act = store.read(|db| act::written_of_intent(db, &asked))?;
-        if let Some(seq) = act.repeats {
-            break (act.entry, Written::Repeats(seq), store.state_for(&scope)?);
-        }
+    let (act, seq, state) = loop {
+        let act = match given {
+            WrittenOfIntent::Repeats { seq, act } => break (act, seq, store.state_for(&scope)?),
+            WrittenOfIntent::ToSign(act) => act,
+        };
         if !again {
+            let body = act
+                .words
+                .body
+                .as_deref()
+                .map(|body| store.read(|db| store::blob(db, body)))
+                .transpose()?;
             signer.tell(&intent_told(
                 &asked.act,
-                &name,
-                &version,
+                &act.words,
+                body.as_deref(),
                 intents_made(&act.entry.act),
             ));
         }
@@ -3084,22 +3241,22 @@ fn intent_act(
         match store.append(&act.signed, Some(&signature), &[]) {
             Err(Failure::Refused(why)) if !again && why.contains("signers_last_act") => {
                 again = true;
-                asked.fixed = store.fixed()?;
+                given = store.read(|db| act::written_of_intent(db, &asked))?;
             }
             appended => {
                 let (written, state) = appended?;
-                break (act.entry, written, state);
+                break (act.entry.act, written.seq(), state);
             }
         }
     };
     Ok(intent_act_answer(
         path,
-        entry.act.name(),
-        written.seq(),
+        act.name(),
+        seq,
         &state,
         &name,
         &version,
-        intents_made(&entry.act),
+        intents_made(&act),
     ))
 }
 
@@ -4633,13 +4790,17 @@ pub(crate) fn accept_versions(
     let state = if waiting.is_empty() {
         store.state_for(&scope)?
     } else {
-        let told = accept_told(&state, &waiting);
         let entry = Entry {
             at: now,
             rules: crate::judge::RULES,
             read: Some(read.clone()),
             actor: Actor::Person(person.clone()),
             act: Act::Accepted { versions: waiting },
+        };
+        let (state, entry) = read_by_its_person(store, &scope, state, entry)?;
+        let told = match &entry.act {
+            Act::Accepted { versions } => accept_told(&state, versions),
+            _ => String::new(),
         };
         let signed = entry.signed_part();
         if let Verdict::Refused(why) = judge::judge(
@@ -5049,14 +5210,20 @@ pub fn reject_versions(
 /// written, and appends it. Where the append is refused because the
 /// person signed another act meanwhile, it asks the judge again, read up
 /// to the event that the store had fixed now, and the key signs again
-/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). The page's
-/// Accept, Send back and Drop write through it.
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). Where the
+/// cloud does not hold a version that it takes yet, it waits for the push
+/// ([`once_pushed`]). The page's Accept, Send back and Drop write through
+/// it.
 pub fn write_act(
     store: &mut Store,
     signer: &dyn Signer,
     asked: &act::Asked,
 ) -> Result<(Written, State), Failure> {
-    let written = store.read(|db| act::written(db, asked))?;
+    let mut asked = asked.clone();
+    let written = once_pushed(store.location().push_wait, || {
+        asked.fixed = store.fixed()?;
+        store.read(|db| act::written(db, &asked))
+    })?;
     let told = match (asked.ending, &written.entry.act) {
         (act::Ending::Accept, Act::Accepted { versions }) => {
             let state = store.state_for(&Scope::names(
@@ -8123,4 +8290,67 @@ fn terms_found(
         }
     }
     Ok(Some(report))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    fn unread(how: &str) -> Failure {
+        Failure::refused(format!("an-intent@000000000000 {how}: entry 3"))
+    }
+
+    /// An act that waits for a push goes on once the push has come, and any
+    /// other failure ends the wait at once.
+    #[test]
+    fn an_act_goes_on_once_its_proposal_is_pushed() {
+        let wait = store::PushWait(Duration::from_secs(30));
+        let mut tries = 0;
+        let given = once_pushed(wait, || {
+            tries += 1;
+            if tries < 3 {
+                Err(unread(act::UNREAD_VERSION))
+            } else {
+                Ok(tries)
+            }
+        });
+        assert!(matches!(given, Ok(3)));
+        let mut tries = 0;
+        let refused: Result<(), Failure> = once_pushed(wait, || {
+            tries += 1;
+            Err(Failure::refused("no person bo is registered"))
+        });
+        assert!(matches!(refused, Err(Failure::Refused(why)) if why.contains("no person bo")));
+        assert_eq!(tries, 1);
+    }
+
+    /// Once the wait has passed, the refusal says that the proposal is not
+    /// in the cloud, and that of an intent that another person moved keeps
+    /// the judge's words.
+    #[test]
+    fn an_act_whose_proposal_is_not_pushed_in_time() {
+        let wait = store::PushWait(Duration::ZERO);
+        let refused = |how: &str| {
+            let given: Result<(), Failure> = once_pushed(wait, || Err(unread(how)));
+            match given {
+                Err(Failure::Refused(why)) => why,
+                other => panic!("the act is refused: {other:?}"),
+            }
+        };
+        assert_eq!(
+            refused(act::UNREAD_VERSION),
+            "This proposal is not in the cloud yet."
+        );
+        assert!(refused(act::UNREAD_MOVE).contains(act::UNREAD_MOVE));
+    }
+
+    #[test]
+    fn words_that_hide_words_are_escaped() {
+        assert_eq!(
+            escaped("Pay\u{1b}[2K\r\u{9b}\u{202e}\u{200b} \u{e9}\u{4e2d}"),
+            "Pay\\u{1b}[2K\\u{d}\\u{9b}\\u{202e}\\u{200b} \u{e9}\u{4e2d}"
+        );
+    }
 }

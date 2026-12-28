@@ -15,8 +15,10 @@ use std::sync::Mutex;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use boom::db::{Db, Row, SqlValue, Stopped};
 use boom::sign::{Key, Keys, SignError, Signer};
 use boom::Failure;
+use boom_judge::act::{self, AskedOfIntent, Ending, IntentMove};
 use serde_json::{json, Value};
 use ssh_key::PublicKey;
 
@@ -36,6 +38,7 @@ const RETURNS: &str = "returns-within-a-month";
 struct Untouched {
     public_key: PublicKey,
     asked: Mutex<Vec<(String, Vec<u8>)>>,
+    told: Mutex<String>,
 }
 
 impl Untouched {
@@ -68,7 +71,9 @@ impl Signer for UntouchedSigner<'_> {
         })
     }
 
-    fn tell(&self, _words: &str) {}
+    fn tell(&self, words: &str) {
+        self.0.told.lock().unwrap().push_str(words);
+    }
 }
 
 impl Keys for Untouched {
@@ -120,6 +125,7 @@ fn intents() -> (Value, Place, Untouched) {
     let key = Untouched {
         public_key: PublicKey::from_openssh(registered["key"].as_str().unwrap()).unwrap(),
         asked: Mutex::new(Vec::new()),
+        told: Mutex::new(String::new()),
     };
     (example, place, key)
 }
@@ -413,4 +419,268 @@ fn each_refusal_of_an_act_on_an_intent() {
             other => panic!("the judge refuses {asked}: {other:?}"),
         }
     }
+}
+
+/// What the person reads before their key signs `asked`.
+fn told(place: &mut Place, key: &Untouched, asked: &Value) -> String {
+    let outcome = run(place, key, asked);
+    assert!(
+        outcome.stderr.contains("no one touched the key"),
+        "{asked}: {outcome:?}"
+    );
+    key.message();
+    std::mem::take(&mut *key.told.lock().unwrap())
+}
+
+/// Before their key signs, the person reads the words that they sign: the
+/// version's subject and its body, and for a split each subject that it
+/// makes. A control character, and one that turns the words around it,
+/// shows as its escape.
+#[test]
+fn the_person_reads_the_words_that_they_sign() {
+    let (example, mut place, key) = intents();
+    let first = example["tables"]["intent_versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == RETURNS)
+        .unwrap()["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        told(&mut place, &key, &asked("accept", RETURNS, &first)),
+        format!(
+            "This act accepts the intent {RETURNS}@{first}: A buyer returns an order within a month.\n"
+        )
+    );
+    let body = place.dir.path().join("body.md");
+    std::fs::write(&body, "Pay it back.\n\u{1b}[1AShip it.\n").unwrap();
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        RETURNS,
+        "A buyer keeps \u{1b}[2K\u{202e}an order.",
+        "--amends",
+        &first,
+        "--body",
+        body.to_str().unwrap(),
+        "--provenance",
+        "run-3",
+    ]);
+    let version = proposed["version"].as_str().unwrap();
+    let words = format!(
+        "{RETURNS}@{version}: A buyer keeps \\u{{1b}}[2K\\u{{202e}}an order.\n  Pay it back.\n  \\u{{1b}}[1AShip it.\n"
+    );
+    for (act, does) in [("accept", "accepts"), ("reject", "rejects")] {
+        assert_eq!(
+            told(&mut place, &key, &asked(act, RETURNS, version)),
+            format!("This act {does} the intent {words}")
+        );
+    }
+    let split = split(RETURNS, version, &["one-part", "another-part"]);
+    let read = told(&mut place, &key, &split);
+    let made = |name: &str| {
+        let from = boom::entry::Named {
+            name: RETURNS.to_owned(),
+            version: version.to_owned(),
+        };
+        let made = boom::intent::version(name, None, "A buyer returns an order.", None, Some(from));
+        format!("  {name}@{}: A buyer returns an order.\n", made.version)
+    };
+    assert_eq!(
+        read,
+        format!(
+            "This act splits the intent {words}It makes these intents:\n{}{}",
+            made("one-part"),
+            made("another-part")
+        )
+    );
+}
+
+/// The split that the log holds from ada, again, adds nothing; another
+/// split of the same version is refused, and never answered as that one.
+#[test]
+fn another_split_is_not_the_split_that_the_log_holds() {
+    let (example, mut place, key) = intents();
+    let signed: Value =
+        serde_json::from_str(example["events"][3]["args"]["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["answer"], "split");
+    let (name, version) = (
+        signed["name"].as_str().unwrap(),
+        signed["version"].as_str().unwrap(),
+    );
+    let mut same = asked("split", name, version);
+    same["into"] = signed["into"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|made| json!({"name": made["name"], "subject": made["subject"]}))
+        .collect();
+    let outcome = run(&mut place, &key, &same);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    match judged(&place, &same) {
+        Err(Failure::Refused(why)) => {
+            assert_eq!(why, "the act repeats entry 4, and adds nothing");
+        }
+        other => panic!("the judge gives no act that the log holds: {other:?}"),
+    }
+    let other = split(name, version, &["one-part", "another-part"]);
+    let words = format!("the version {name}@{version} is rejected and waits on no answer");
+    let outcome = run(&mut place, &key, &other);
+    assert_eq!(outcome.code, 2, "{outcome:?}");
+    assert!(outcome.stderr.contains(&words), "{outcome:?}");
+    match judged(&place, &other) {
+        Err(Failure::Refused(why)) => assert_eq!(why, words),
+        other => panic!("the judge refuses another split: {other:?}"),
+    }
+    assert!(key.asked.lock().unwrap().is_empty());
+}
+
+/// The judge refuses each act of the example, on an intent and on a batch,
+/// where the person had read up to entry 6 alone, before each version that
+/// waits or is an intent's words was proposed, but for the card's, which
+/// entry 4 proposed.
+#[test]
+fn an_act_on_a_version_that_its_person_had_not_read() {
+    let (example, place, _) = intents();
+    let mut refused = 0;
+    for act in example["acts"].as_array().unwrap() {
+        let mut asked = act["asked"].clone();
+        if asked["intent"] == CARD {
+            continue;
+        }
+        asked["fixed"] = json!(6);
+        match judged(&place, &asked) {
+            Err(Failure::Refused(why)) => {
+                assert!(why.contains(act::UNREAD_VERSION), "{asked}: {why}");
+                assert!(
+                    why.contains(asked["version"].as_str().unwrap()),
+                    "{asked}: {why}"
+                );
+            }
+            other => panic!("the judge refuses {asked}: {other:?}"),
+        }
+        refused += 1;
+    }
+    assert!(refused > 3, "{refused}");
+}
+
+/// Tables that the event 16 stopped, over the tables that it reads.
+struct Stale<'a>(&'a dyn Db);
+
+/// The event that stops the tables of [`Stale`].
+fn stopping() -> Stopped {
+    Stopped {
+        number: 16,
+        event: "v7.RepositorySet".to_owned(),
+        rules: None,
+    }
+}
+
+impl Db for Stale<'_> {
+    fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
+        self.0.rows(sql, binds)
+    }
+
+    fn stopped(&self) -> Result<Option<Stopped>, Failure> {
+        Ok(Some(stopping()))
+    }
+}
+
+/// Where the tables stopped, the judge gives no bytes to sign, of an act on
+/// an intent or on a batch: by the tables that it reads, and by the event
+/// that a host of the module names.
+#[test]
+fn no_bytes_to_sign_from_stopped_tables() {
+    let (example, place, _) = intents();
+    let words = stopping().words();
+    for act in example["acts"].as_array().unwrap() {
+        let mut asked = act["asked"].clone();
+        asked["stopped"] = Value::Null;
+        judged(&place, &asked).unwrap();
+        asked["stopped"] = json!({"number": 16, "event": "v7.RepositorySet"});
+        match judged(&place, &asked) {
+            Err(Failure::NotRun(why)) => assert_eq!(why, words, "{asked}"),
+            other => panic!("the judge gives no act from stopped tables: {other:?}"),
+        }
+        asked["stopped"] = json!({
+            "number": 16, "event": "v1.Proposed", "rules": 99, "words": "as the judge gives them"
+        });
+        match judged(&place, &asked) {
+            Err(Failure::NotRun(why)) => assert!(why.contains("of rule set 99"), "{why}"),
+            other => panic!("the judge gives no act from stopped tables: {other:?}"),
+        }
+        asked["stopped"] = json!(true);
+        assert!(
+            matches!(judged(&place, &asked), Err(Failure::Refused(why)) if why.starts_with("stopped is null, or"))
+        );
+    }
+    let mut store = place.opened();
+    let of_intent = store.read(|db| {
+        act::written_of_intent(
+            &Stale(db),
+            &AskedOfIntent {
+                act: IntentMove::Accept,
+                intent: RETURNS.to_owned(),
+                version: "1106102d1dbb".to_owned(),
+                person: "ada".to_owned(),
+                at: 1_763_424_000,
+                fixed: 15,
+            },
+        )
+    });
+    assert!(matches!(of_intent, Err(Failure::NotRun(why)) if why == words));
+    let of_batch = store.read(|db| {
+        act::written(
+            &Stale(db),
+            &act::Asked {
+                ending: Ending::Accept,
+                claim: "each-paid-order-ships-in-a-day".to_owned(),
+                version: "11695a46abce".to_owned(),
+                person: "ada".to_owned(),
+                at: 1_763_424_000,
+                fixed: 15,
+                reason: String::new(),
+            },
+        )
+    });
+    assert!(matches!(of_batch, Err(Failure::NotRun(why)) if why == words));
+}
+
+/// In a drive of the cloud whose cloud has taken no event, each act of a
+/// person's on a proposal, an intent's or a claim's, waits for the push,
+/// then says that the proposal is not in the cloud, and asks for no key.
+#[test]
+fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
+    let (example, mut place, key) = intents();
+    super::host::attached(&mut place, &[boom::store::LOCAL]);
+    place.env.push_wait = boom::store::PushWait(std::time::Duration::from_millis(100));
+    let before = example["events"].as_array().unwrap().len();
+    let returns = format!("{RETURNS}@1106102d1dbb");
+    let ships = "each-paid-order-ships-in-a-day@11695a46abce";
+    let commands: [&[&str]; 6] = [
+        &["intent", "accept", &returns],
+        &["intent", "reject", &returns],
+        &["accept", ships],
+        &["reject", ships, "--drop"],
+        &["reject", ships, "--reason", "Not yet."],
+        &["note", ships, "--paragraph", "0", "Say which day."],
+    ];
+    for command in commands {
+        let mut args = command.to_vec();
+        args.extend(["--key", "ada"]);
+        let outcome = place.run_with(&key, &args);
+        assert_eq!(outcome.code, 2, "{command:?}: {outcome:?}");
+        assert!(
+            outcome
+                .stderr
+                .contains("This proposal is not in the cloud yet."),
+            "{command:?}: {outcome:?}"
+        );
+    }
+    assert!(key.asked.lock().unwrap().is_empty());
+    assert!(key.told.lock().unwrap().is_empty());
+    super::support::end_host(&place.store);
+    assert_eq!(place.log().len(), before);
 }
