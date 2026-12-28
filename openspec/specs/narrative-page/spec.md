@@ -130,7 +130,7 @@ The page SHALL give each included claim after the first paragraph whose words na
 
 ### Requirement: A note written on the page
 
-The statement and each paragraph SHALL have a form that sends a note on it. A `POST` of the form SHALL append the entry that `boom note` appends for the person of the page, signed by the key of Boom's settings. Boom SHALL then send the browser to `#p<n>`. The person of the page SHALL be `--person <name>`, else the holder of that key, else the one person registered. With no person or no key, the page SHALL give no form and say why. Boom SHALL refuse a `POST` whose `Origin` is not the page's own.
+The statement and each paragraph SHALL have a form that sends a note on it. A `POST` of the form SHALL append the entry that `boom note` appends for the person of the page, signed by the key of Boom's settings. Boom SHALL then send the browser to `#p<n>`. The page's person SHALL be the holder of that key, else the one person registered, and `boom page` SHALL refuse `--person`. With no such key, it SHALL give no form and say why. Boom SHALL refuse a `POST` whose `Origin` is not the page's own.
 
 #### Scenario: A note sent
 
@@ -147,15 +147,20 @@ The statement and each paragraph SHALL have a form that sends a note on it. A `P
 - **WHEN** a `POST` with the token gives the header `Origin: https://example.com`
 - **THEN** boom answers 403, and appends nothing
 
-#### Scenario: Two persons and no --person
+#### Scenario: Two persons
 
-- **WHEN** the store registers ada and bo, Boom's settings name bo's key, and `boom page <name>` runs with no `--person`
+- **WHEN** the store registers ada and bo, Boom's settings name bo's key, and `boom page <name>` runs
 - **THEN** the page gives its forms, and a note that one sends is bo's
 
-#### Scenario: Two persons, no --person and no key
+#### Scenario: Two persons and no key
 
-- **WHEN** the store registers ada and bo, Boom's settings name no key, and `boom page <name>` runs with no `--person`
-- **THEN** the page gives no form, and names `boom page <name> --person <name>`
+- **WHEN** the store registers ada and bo, Boom's settings name no key, and `boom page <name>` runs
+- **THEN** the page gives no form, and says that Boom's settings name the key that signs a note
+
+#### Scenario: A person named
+
+- **WHEN** `boom page <name> --person ada` runs
+- **THEN** boom exits 2, says in one line that the key of Boom's settings says who writes on the page, and serves nothing
 
 #### Scenario: No key in the settings
 
@@ -679,9 +684,9 @@ Where the page knows its person and that person has notes not yet sent, the bar 
 - **WHEN** the store registers chuck only, Boom's settings name no key, chuck wrote a note on an accepted version with `boom note --key`, and the book is asked for
 - **THEN** the bar gives "1 note not yet sent" and Send
 
-#### Scenario: Two persons and no --person
+#### Scenario: Two persons and no key
 
-- **WHEN** the store registers ada and bo, each wrote a note on an accepted version, Boom's settings name no key, and `boom page` runs with no `--person`
+- **WHEN** the store registers ada and bo, each wrote a note on an accepted version, Boom's settings name no key, and `boom page` runs
 - **THEN** the bar gives no count of notes and no Send
 
 ### Requirement: A send from the page
@@ -710,8 +715,8 @@ A `POST` of `<base>/send` SHALL append the entry that `boom send` appends for th
 
 #### Scenario: A send where the page knows no person
 
-- **WHEN** the store registers ada and bo, Boom's settings name no key, `boom page` runs with no `--person`, and a `POST` of `<base>/send` comes
-- **THEN** boom answers 400, says that `boom page --person <name>` names the person who sends, and appends nothing
+- **WHEN** the store registers ada and bo, Boom's settings name no key, `boom page` runs, and a `POST` of `<base>/send` comes
+- **THEN** boom answers 400, says to set `key` in Boom's settings to the person's security key, and appends nothing
 
 #### Scenario: A send from another site
 

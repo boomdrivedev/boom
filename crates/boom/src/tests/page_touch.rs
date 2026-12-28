@@ -188,7 +188,6 @@ fn page_of(place: &Place, target: Option<&str>, keys: Arc<Untouched>) -> Served 
         port: super::page::PORT,
         open: false,
         idle: 60,
-        person: Some("chuck".to_owned()),
         touch_for: BOUND,
     };
     served_with(place, &place.location(), options, keys)

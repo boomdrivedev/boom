@@ -229,8 +229,9 @@ claims that hold.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
-  proposed, and a person's with `--person`, for the versions that the
-  person proposed. A withdrawn version leaves each list of what waits.
+  proposed, and a person's with `--person`, since no key signs it, for
+  the versions that the person proposed. A withdrawn version leaves
+  each list of what waits.
   `boom search --proposed` lists the versions that wait, each with its
   author and its age.
 - **A claim leaves force when another supersedes it.** `boom supersede
@@ -758,7 +759,7 @@ An agent in a session runs `boom page <name> --no-open` in the
 background and gives the person the URL that boom prints. boom stops
 the page after 60 minutes with no request, or after the minutes that
 `--idle` names. A note is of the person who holds the key that signs it,
-the key of Boom's settings.
+the key of Boom's settings, and no option names the person.
 
 `boom query` writes its words to standard output alone, so a harness
 can put them in an agent's context as they are. A person or a script

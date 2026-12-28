@@ -259,8 +259,9 @@ boom withdraw <name>@<version>... --reason <text> (--provenance <text> | --perso
 The author of a proposed version withdraws it, with a reason and no
 key: an agent the versions that an agent proposed, with
 `--provenance`, and a person the versions that the person proposed,
-with `--person`. A withdrawn version is closed. No one accepts or
-rejects it, and it leaves each list of what waits.
+with `--person`, since no key signs a withdrawal. A withdrawn version is
+closed. No one accepts or rejects it, and it leaves each list of what
+waits.
 `boom search --proposed` lists the versions that wait, each with its
 author and its age.
 
@@ -371,7 +372,7 @@ invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it su
 
 ```text
 boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
-          [--person <name>] [--key <key>]
+          [--key <key>]
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
@@ -380,7 +381,7 @@ an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
 them, from 1. The note is an act of the person's, signed by their key:
 the one that `--key` names, else the key of Boom's settings. The note is
-of the person who holds that key, so `--person` is not needed.
+of the person who holds that key, and `boom note` takes no `--person`.
 
 `--selected` gives the words of the paragraph that the note is about, as
 the paragraph writes them. Boom keeps them with the whole words of the
@@ -431,8 +432,8 @@ names it, and the version that it is on is not proposed, so no round
 waits on it. A note on an accepted, rejected or withdrawn version can
 be sent, and a note on a version that waits goes with the round's send
 back. With one person registered, the send is that person's; otherwise
-`--person` names the person. `boom send` takes no `--key`, since no key
-signs a send. Where no note waits to be sent, Boom appends nothing.
+`--person` names the person, since no key signs a send, and `boom send`
+takes no `--key`. Where no note waits to be sent, Boom appends nothing.
 Send in the bar of `boom page` writes the same act.
 
 ```console

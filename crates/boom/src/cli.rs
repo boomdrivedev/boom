@@ -303,12 +303,11 @@ enum Command {
         /// paragraph writes them, which it holds one time.
         #[arg(long, value_name = "WORDS")]
         selected: Option<String>,
-        /// The person who writes it; by default the person who holds the
-        /// key that signs it.
-        #[arg(long, value_name = "NAME")]
+        /// Refused: the key that signs says who writes the note.
+        #[arg(long, hide = true, value_name = "NAME")]
         person: Option<String>,
-        /// The person's key, which signs the note; by default the key of
-        /// Boom's settings.
+        /// The person's key, which signs the note and says who writes it;
+        /// by default the key of Boom's settings.
         #[arg(long, value_name = "PATH")]
         key: Option<PathBuf>,
         /// Refused: only a person writes a note.
@@ -320,8 +319,8 @@ enum Command {
     /// signature, which changes no claim. With no note to send, it appends
     /// nothing.
     Send {
-        /// The person who sends; by default the one person the store
-        /// registers.
+        /// The person who sends, named here since no key signs a send; by
+        /// default the one person the store registers.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
     },
@@ -367,8 +366,8 @@ enum Command {
         /// The agent's session or run.
         #[arg(long, value_name = "TEXT")]
         provenance: Option<String>,
-        /// A person the store registers, whose entry carries their name
-        /// and no signature.
+        /// A person the store registers, named here since no key signs
+        /// the entry.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
     },
@@ -402,10 +401,8 @@ enum Command {
             value_parser = clap::value_parser!(u64).range(1..)
         )]
         idle: u64,
-        /// The person who writes the notes of the page; by default the
-        /// person who holds the key of Boom's settings, else the one person
-        /// the store registers.
-        #[arg(long, value_name = "NAME")]
+        /// Refused: the key that signs says who writes on the page.
+        #[arg(long, hide = true, value_name = "NAME")]
         person: Option<String>,
         /// How many seconds the page waits for a key's touch before it
         /// lets the signature go: 120, unless a test gives fewer.
@@ -553,7 +550,8 @@ enum Command {
         /// The withdrawing agent's session or run.
         #[arg(long, value_name = "TEXT", conflicts_with = "person")]
         provenance: Option<String>,
-        /// The withdrawing person, who proposed each version.
+        /// The withdrawing person, who proposed each version, named here
+        /// since no key signs a withdrawal.
         #[arg(long, value_name = "NAME")]
         person: Option<String>,
         /// Refused: a withdrawal carries no signature.
@@ -1262,6 +1260,14 @@ where
                 Failure::refused("boom page takes no --json: it serves a page until it stops"),
             );
         }
+        if person.is_some() {
+            return failed(
+                false,
+                Failure::refused(
+                    "the key of Boom's settings says who writes on the page: boom page takes no --person",
+                ),
+            );
+        }
         let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
         let options = crate::page::Options {
             target: target.clone(),
@@ -1269,7 +1275,6 @@ where
             port: *port,
             open: !*no_open,
             idle: *idle,
-            person: person.clone(),
             touch_for: std::time::Duration::from_secs(*touch_for),
         };
         return match path.and_then(|path| crate::page::serve(&path, &options, env)) {
@@ -1944,6 +1949,11 @@ fn execute(
                     "only a person writes a note: boom note takes no --provenance",
                 ));
             }
+            if person.is_some() {
+                return Err(Failure::refused(
+                    "the key that signs a note says who writes it: boom note takes no --person",
+                ));
+            }
             let Some(key) = person_key(key.as_deref(), env)? else {
                 return Err(Failure::refused(
                     "a note is signed by the person's key: name it with --key <key>, or as key in Boom's settings",
@@ -1955,7 +1965,6 @@ fn execute(
                 &target,
                 (paragraph, selected.as_deref()),
                 &words,
-                person.as_deref(),
                 (signer.as_ref(), &key),
                 env,
             )
@@ -4489,14 +4498,13 @@ fn note(
     target: &str,
     (paragraph, selected): (u64, Option<&str>),
     words: &str,
-    person: Option<&str>,
     signed_by: (&dyn Signer, &Key),
     env: &Env,
 ) -> Result<Answer, Failure> {
     let (name, version) = version_target("note", target)?;
     let mut store = Store::open_to_write(path)?;
     let written = crate::page::write_note(
-        &mut store, name, version, paragraph, words, selected, person, signed_by, env,
+        &mut store, name, version, paragraph, words, selected, signed_by, env,
     )?;
     let mut lines = format!(
         "note {} on paragraph {paragraph} of {name}@{version}, by {}, by entry {}\n",
@@ -5388,7 +5396,7 @@ pub struct Sending {
 pub fn send(store: &mut Store, person: Option<&str>, now: u64) -> Result<Sending, Failure> {
     let scope = store.read(crate::store::notes_scope)?;
     let state = store.state_for(&scope)?;
-    let person = crate::page::person_who(&state, person, "sends")?;
+    let person = crate::page::person_who(&state, person)?;
     if state.unsent(&person).is_empty() {
         return Ok(Sending {
             person,

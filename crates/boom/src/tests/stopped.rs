@@ -520,7 +520,7 @@ fn a_page_of_a_stopped_store() {
     place.made_by("ada");
     place.narrative("boom-end-to-end", "Boom, end to end", NARRATIVE, &[]);
     place.stopped_by(ANSWERED);
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     for html in [
         page.page("boom-end-to-end").body,
         page.at("waiting").body,
@@ -552,7 +552,7 @@ fn a_page_that_a_stopped_store_lacks() {
         "v/after-the-stop",
     ];
     {
-        let page = served(&place, &["--person", "ada"]);
+        let page = served(&place, &[]);
         for path in paths {
             let lacks = page.at(path);
             assert_eq!(lacks.status, 404, "{path}: {}", lacks.body);
@@ -560,7 +560,7 @@ fn a_page_that_a_stopped_store_lacks() {
         }
     }
     place.stopped_by(ANSWERED);
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     for path in paths {
         let lacks = page.at(path);
         assert_eq!(lacks.status, 404, "{path}: {}", lacks.body);
@@ -797,7 +797,7 @@ fn a_note_from_a_page_of_a_stopped_store() {
     place.stopped_by(ANSWERED);
     let signatures = place.keys.signatures();
     let rows = place.rows();
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     let target = format!("boom-end-to-end@{version}");
     for (path, body, words) in [
         (
@@ -904,7 +904,7 @@ fn a_page_of_a_store_stopped_by_a_rule_set() {
     place.made_by("ada");
     place.proposed(MONEY, "Every amount names its currency.");
     place.stopped_by_rule_set(LATER);
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     let html = page.at("waiting").body;
     assert!(
         html.contains(&format!("This page is stale: {}.", stale_by_rule_set())),
