@@ -1,22 +1,21 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# The workspace as a whole: what spans the tree, each check one task
-# (one-task-per-check).
+# The checks that span the tree.
 tasks:
-  # Every formatter treefmt.nix configures, writing nothing it would change
-  # and keeping no cache outside the tree. It reads every tracked file: one
-  # that no formatter claims and no exclude names fails it
-  # (each-tracked-file-has-a-formatter). Its
-  # inputs are the tree's files that git does not ignore: moon walks the
-  # root project's globs on disk, not through git, so each entry of
-  # .gitignore is negated here, and an entry added there is added here. A
-  # key naming a file the tree does not hold, such as devenv's
-  # .devenv/bootstrap/, is one sluice refuses
-  # (a-tasks-key-names-only-files-the-commit-holds),
-  # as sluice's, boomdrive's and weir's format tasks leave the same files
-  # out.
+  # treefmt --ci writes each file that it would format, so it runs in a copy of
+  # the tracked files, as they are on the disk, and the task writes no file of
+  # the checkout (a-check-leaves-each-tracked-file-as-it-found-it). The diff is
+  # against a second copy, so it holds no uncommitted change of the checkout.
+  # moon walks the file system for a root task's globs, so each path that
+  # .gitignore names is negated here too, and in terms.
   format:
-    command: 'treefmt --ci'
+    script: |
+      copy=$(mktemp -d) || exit 1
+      trap 'rm -rf "$copy"' EXIT
+      mkdir "$copy/a" "$copy/b" || exit 1
+      git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$copy/a" || exit 1
+      cp -RP "$copy/a/." "$copy/b" || exit 1
+      (cd "$copy/b" && treefmt --ci) || { cd "$copy" && git --no-pager diff --no-index --no-prefix a b; exit 1; }
     inputs:
       - '/**/*'
       - '!/**/.devenv/**'
@@ -28,22 +27,43 @@ tasks:
       - '!/result/**'
       - '!/**/.DS_Store'
       - '!/target/**'
+      - '!/crates/boom-program/dist/**'
       - '!/site/node_modules/**'
       - '!/site/dist/**'
       - '!/site/.astro/**'
+      - '!/site/archive/**'
       - '!/site/shots/**'
       - '/devenv.nix'
       - '/devenv.lock'
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # Each file the change adds or modifies against main, but those under
-  # openspec/changes/archive/, holds no old word of a term that a person
-  # accepted for boom, by boom terms check, the boom the tree builds. It
-  # reads a file for the old words of the accepted terms and for nothing
-  # else: the term tool's check of its own words, which
-  # no-task-reads-markdown allows. It reads the store, outside the tree, so
-  # it never replays, as toolchain does, and names the entry of the store's
-  # log that it read (check-terms.sh).
+  # boom keeps no schema file of a store: each is in the set that
+  # devenv.yaml pins (a-tool-builds-each-schema-only-from-its-pinned-set).
+  schemas:
+    command: 'sh check-schemas.sh'
+    inputs:
+      - '/**/*.json'
+      - '!/**/.devenv/**'
+      - '!/**/.moon/cache/**'
+      - '!/result/**'
+      - '!/target/**'
+      - '!/site/node_modules/**'
+      - '!/site/dist/**'
+      - '!/site/.astro/**'
+      - '!/site/archive/**'
+      - '!/site/shots/**'
+      - '/check-schemas.sh'
+      - '/devenv.nix'
+      - '/devenv.lock'
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # No layer's tag, which a bolt requires too: main alone requires this task,
+  # by its name (each-pin-on-main-is-on-its-dependency-channel).
+  pins:
+    command: 'headwater check'
+    inputs: ['/devenv.yaml', '/devenv.lock', '/.config/headwater.toml']
+    options: {runFromWorkspaceRoot: true}
+  # Reads boom's store, outside the tree, so it never replays.
   terms:
     command: 'sh check-terms.sh --repository boom'
     inputs:
@@ -57,96 +77,32 @@ tasks:
       - '!/result/**'
       - '!/**/.DS_Store'
       - '!/target/**'
+      - '!/crates/boom-program/dist/**'
       - '!/site/node_modules/**'
       - '!/site/dist/**'
       - '!/site/.astro/**'
+      - '!/site/archive/**'
       - '!/site/shots/**'
       - '/devenv.nix'
       - '/devenv.lock'
       - '/check-terms.sh'
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true, cache: false}
-  # rustc, cargo, clippy and rustfmt are the build .prototools pins, with
-  # the target wasm32-unknown-unknown, the wasm-bindgen CLI the release
-  # Cargo.lock locks, wasm-opt the binaryen release devenv.nix takes from
-  # the flake and asserts, and OpenSpec and Vale, which the pages' writers run,
-  # and the plugin's
-  # Claude Code and jq, and the crates' cargo-deny, the releases devenv.nix
-  # pins, on whichever host
-  # runs the gate (tools-at-their-pinned-versions). It reads the tools it
-  # checks from outside the tree, so it never replays.
+  # Reads the tools on PATH, outside the tree, so it never replays.
   toolchain:
     command: 'sh check-toolchain.sh'
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true, cache: false}
-  # Every spec under openspec/specs passes openspec validate --strict, which
-  # fails a warning as an error, by the openspec devenv.nix pins
-  # (tools-at-their-pinned-versions).
-  # It sends no usage statistics and asks for no newer release.
-  specs:
-    command: 'openspec validate --specs --strict --no-interactive'
-    env: {OPENSPEC_TELEMETRY: '0', OPENSPEC_NO_UPDATE_CHECK: '1'}
-    inputs: ['/openspec/specs/**/*', '/openspec/config.yaml', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+  # The specs and each open change, by the program that plugin-openspec gives
+  # (the-open-changes-check-is-one-plugins-check-that-sluice-runs). devenv's
+  # files pin it and openspec.
+  openspec:
+    command: 'check-openspec'
+    inputs: ['/openspec/**/*', '/devenv.nix', '/devenv.yaml', '/devenv.lock']
+    tags: [check-openspec]
     options: {runFromWorkspaceRoot: true}
-  # Every open change under openspec/changes passes the same strict
-  # validation, and archives cleanly: openspec archive applies its deltas,
-  # alone, to a scratch copy of the specs, and each spec it writes passes
-  # openspec validate --strict (check-changes.sh;
-  # each-open-change-is-validated-as-it-would-archive-alone-against-the-trees-specs;
-  # open-changes-archive-cleanly).
-  # The specs are read and rebuilt, so they are inputs too; the archived
-  # changes are not.
-  changes:
-    command: 'sh check-changes.sh'
-    inputs: ['/openspec/changes/**/*', '!/openspec/changes/archive/**/*', '/openspec/specs/**/*', '/openspec/config.yaml', '/check-changes.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # check-changes.sh does what open-changes-archive-cleanly asks of each
-  # open change: its cases, each a scratch tree of its own holding the
-  # changes it names as data, check its exit and its words, so a change to
-  # the script that lets through a change archive refuses, or a requirement
-  # past OpenSpec's 500 characters, fails here (check-changes-cases.sh,
-  # Flume's copied;
-  # each-open-change-is-validated-as-it-would-archive-alone-against-the-trees-specs).
-  # It reads nothing of the tree but the scripts.
-  changes-cases:
-    command: 'sh check-changes-cases.sh'
-    inputs: ['/check-changes.sh', '/check-changes-cases.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # The marketplace at the tree's root, listing the plugin by its folder and
-  # with no version, read by the pinned Claude Code through
-  # plugins/claude.sh
-  # (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
   marketplace:
-    command: 'bash plugins/claude.sh plugin validate --strict .'
-    inputs: ['/.claude-plugin/marketplace.json', '/plugins/claude-code/**/*', '/plugins/claude.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # Every file that carries boom's version gives 0.0.0, the workspace's; the
-  # marketplace names none; every plugin manifest is among the files
-  # set-version.sh writes; and the writer, run on a scratch copy, writes a
-  # release's version into each and changes nothing else, and refuses a
-  # version that is not one and a file with none, writing nothing
-  # (check-versions.sh;
-  # a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
-  # main-names-version-0-0-0). jq is devenv's.
-  versions:
-    command: 'sh check-versions.sh'
-    inputs: ['/Cargo.toml', '/Cargo.lock', '/plugins/claude-code/.claude-plugin/plugin.json', '/.claude-plugin/marketplace.json', '/plugins/*/.claude-plugin/plugin.json', '/set-version.sh', '/check-versions.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # The workflow releases only a landing, reckoned from the newest tag; the
-  # binaries built from the release's tree with nothing given, by cargo,
-  # and run on a runner with no Nix, Linux's against musl; the release
-  # commit and its tag pushed alone (check-release.sh;
-  # a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version;
-  # a-release-tags-a-release-commit-off-main;
-  # boom-release-binaries-need-no-nix). yamlfmt, under format, lays the
-  # workflow out; this reads what a release's steps must be.
-  release:
-    command: 'sh check-release.sh'
-    inputs: ['/.github/workflows/release.yml', '/check-release.sh', '/devenv.nix', '/devenv.lock']
+    command: 'bash plugins/validate.sh .'
+    inputs: ['/.claude-plugin/marketplace.json', '/plugins/claude-code/**/*', '/plugins/validate.sh', '/plugins/claude.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

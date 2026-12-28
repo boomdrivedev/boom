@@ -4,14 +4,17 @@
 //! wait on a person, the batches that each accept or reject closed,
 //! the page of each version of a narrative and of each version of another
 //! claim that a note is on, the notes of its person not yet sent, its
-//! sends, its design book and the acts that end the round on each batch
-//! that waits, as the judge writes them, each with the authors of the
-//! versions that it names.
+//! sends, its design book, each level of its tables with the claims that
+//! bind it, and the acts that end the round on each batch that waits, as
+//! the judge writes them, each with the authors of the versions that it
+//! names, then the acts that each intent's state allows.
 //! Each example's events are brought into a new store as
 //! the sync brings another copy's events, and the rows, batches, pages,
-//! notes, sends, book and acts that boom makes of them are compared with
-//! the example's (boom-publishes-example-ledgers-that-its-tests-replay;
-//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
+//! notes, sends, book, levels and acts that boom makes of them are
+//! compared with the example's
+//! (boom-publishes-example-ledgers-that-its-tests-replay;
+//! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
+//! booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
 //!
 //! The writer, [`write_examples`], runs only by hand, where a person or an
 //! agent changes the examples:
@@ -19,13 +22,14 @@
 //! It writes an example that has no file from its scenario, and for one
 //! whose file stands, it keeps the events and writes the rows, both
 //! lists of batches, the pages, the notes not yet sent, the sends, the
-//! book and the acts again from the replay: events are appended and never changed
+//! book, the levels and the acts again from the replay: events are appended and never changed
 //! (events-are-appended-never-changed).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use livestore::{create_store, make_shutdown_deferred, InMemoryAdapter, StoreOptions};
+use livestore_schema::Event as _;
 use livestore_sync::testing::{
     ClientIdentity, EventFactory, MockSyncBackend, MockSyncBackendOptions, Sequence,
 };
@@ -35,8 +39,7 @@ use serde_json::{json, Value};
 
 use super::support::{PasskeyAssertion, Place};
 
-/// The folder of the examples, `examples/` at the root of the repository,
-/// beside `schema/`.
+/// The folder of the examples, `examples/` at the root of the repository.
 pub fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
 }
@@ -75,8 +78,8 @@ pub type Rows = Vec<Vec<(String, Value)>>;
 /// command; the batches that each accept or reject closed; the page of
 /// each version of a narrative and of each version of another claim that
 /// a note is on; the notes of the `accepter` not yet sent; the sends after
-/// entry 0; the design book; and the acts that end the round on each batch
-/// that waits.
+/// entry 0; the design book; the levels; and the acts that end the round on
+/// each batch that waits, then those that each intent's state allows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
     /// Each table's rows, in the order of its primary key.
@@ -96,9 +99,21 @@ pub struct Made {
     pub sends: Vec<Value>,
     /// The judge's design book, of the view `book`.
     pub book: Value,
+    /// The judge's levels: the whole system, each repository and each
+    /// context, each with the claims that bind it.
+    pub levels: Vec<Value>,
     /// The acts that end the round on each batch that waits, as
-    /// [`acts_of`] gives them.
+    /// [`acts_of`] gives them, then the acts that each intent's state
+    /// allows, as [`acts_of_intents`] gives them.
     pub acts: Vec<Value>,
+    /// The judge's intents, each with its state and its claims, which no
+    /// file holds: the example's tables hold their rows.
+    pub intents: Vec<Value>,
+    /// The judge's acts on an intent after entry 0, which no file holds.
+    pub intent_acts: Vec<Value>,
+    /// The last entry that the judge's acts on an intent name as their
+    /// head.
+    pub intent_head: u64,
 }
 
 /// The image address of an example's pages: each image of a page is
@@ -170,11 +185,7 @@ fn paged_versions(tables: &[(String, Rows)]) -> Vec<(String, String)> {
 /// (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it). A
 /// refusal of one fails, naming the example `name` and the act.
 fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value]) -> Vec<Value> {
-    let (fixed, _) = boom::store::head_entry(db).unwrap();
-    let at = boom::store::signed_at(db, fixed)
-        .unwrap()
-        .map(|signed| boom::entry::Entry::parse(&signed).unwrap().at)
-        .unwrap_or_default();
+    let (fixed, at) = last_of(db);
     let mut acts = Vec::new();
     for batch in waiting {
         let noted = batch["notes"]
@@ -196,10 +207,7 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
                 "fixed": fixed,
                 "reason": reason,
             });
-            let given = boom_judge::host::act(&asked.to_string(), db).unwrap_or_else(|failure| {
-                panic!("the example {name}: the judge refuses the act {asked}: {failure:?}")
-            });
-            let given: Value = serde_json::from_str(&given).expect("an act is JSON");
+            let given = given_act(db, name, &asked);
             let signed = given["signed"].as_str().unwrap_or_default();
             let authors = boom_judge::host::authors(signed, db).unwrap_or_else(|failure| {
                 panic!("the example {name}: the judge gives no authors of {signed}: {failure:?}")
@@ -216,13 +224,89 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
     acts
 }
 
+/// The number of the log's last entry, and its time.
+fn last_of(db: &dyn boom::db::Db) -> (u64, u64) {
+    let (fixed, _) = boom::store::head_entry(db).unwrap();
+    let at = boom::store::signed_at(db, fixed)
+        .unwrap()
+        .map(|signed| boom::entry::Entry::parse(&signed).unwrap().at)
+        .unwrap_or_default();
+    (fixed, at)
+}
+
+/// What the judge gives for the act `asked` through the host's interface,
+/// a refusal of it naming the example `name` and the act.
+fn given_act(db: &dyn boom::db::Db, name: &str, asked: &Value) -> Value {
+    let given = boom_judge::host::act(&asked.to_string(), db).unwrap_or_else(|failure| {
+        panic!("the example {name}: the judge refuses the act {asked}: {failure:?}")
+    });
+    serde_json::from_str(&given).expect("an act is JSON")
+}
+
+/// The acts of `accepter` that the state of each intent of `intents`
+/// allows, in its order, as the judge writes them through the host's
+/// interface: the accept and the reject of its version that waits, and
+/// the split of a proposed intent into two; the mark done and the cancel
+/// of an intent in progress; and the reopen of a done one. Each is at the
+/// time of the log's last entry and read up to its last event, and gives
+/// its `asked`, `signed` and `signed_data`, and no `authors`, which the
+/// judge gives of an act on claims alone.
+fn acts_of_intents(
+    db: &dyn boom::db::Db,
+    name: &str,
+    accepter: &str,
+    intents: &[Value],
+) -> Vec<Value> {
+    let (fixed, at) = last_of(db);
+    let mut acts = Vec::new();
+    for intent in intents {
+        let named = intent["name"].as_str().unwrap();
+        let state = intent["state"].as_str().unwrap();
+        let mut allowed = Vec::new();
+        if !intent["waiting"].is_null() {
+            allowed.extend([("accept", "waiting"), ("reject", "waiting")]);
+            if state == "proposed" {
+                allowed.push(("split", "waiting"));
+            }
+        }
+        match state {
+            "in_progress" => allowed.extend([("done", "words"), ("cancel", "words")]),
+            "done" => allowed.push(("reopen", "words")),
+            _ => {}
+        }
+        for (act, version) in allowed {
+            let mut asked = json!({
+                "act": act,
+                "intent": named,
+                "version": intent[version]["version"],
+                "person": accepter,
+                "at": at,
+                "fixed": fixed,
+            });
+            if act == "split" {
+                asked["into"] = json!([
+                    {"name": format!("{named}-first-part"), "subject": format!("The first part of {named}.")},
+                    {"name": format!("{named}-second-part"), "subject": format!("The second part of {named}.")},
+                ]);
+            }
+            let given = given_act(db, name, &asked);
+            acts.push(json!({
+                "asked": asked,
+                "signed": given["signed"],
+                "signed_data": given["signed_data"],
+            }));
+        }
+    }
+    acts
+}
+
 /// Each table's rows that `db` holds, as objects of their columns, the
 /// batches that wait, judged as `accepter`'s accept, the batches that
 /// each accept or reject closed, the page of each version of a narrative
 /// and of each version of another claim that a note is on, `accepter`'s
-/// notes not yet sent, the sends after entry 0, the design book and the
-/// acts that end the round on each batch that waits, of the example
-/// `name`.
+/// notes not yet sent, the sends after entry 0, the design book, the
+/// levels, the acts that end the round on each batch that waits and the
+/// acts that each intent's state allows, of the example `name`.
 fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
     let tables: Vec<(String, Rows)> = boom::ledger::TABLES
         .iter()
@@ -265,7 +349,12 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         .expect("the sends are a JSON array");
     let book =
         serde_json::from_str(&boom_judge::host::book("", db).unwrap()).expect("the book is JSON");
-    let acts = acts_of(db, name, accepter, &waiting);
+    let levels = serde_json::from_str(&boom_judge::host::levels(db).unwrap())
+        .expect("the levels are a JSON array");
+    let intents = boom::intent::intents(db, &[]).unwrap();
+    let mut acts = acts_of(db, name, accepter, &waiting);
+    acts.extend(acts_of_intents(db, name, accepter, &intents));
+    let after = boom::intent::acts_after(db, 0).unwrap();
     Made {
         tables,
         waiting,
@@ -274,7 +363,15 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         unsent,
         sends,
         book,
+        levels,
         acts,
+        intents,
+        intent_acts: after
+            .acts
+            .iter()
+            .map(boom::intent::IntentAct::json)
+            .collect(),
+        intent_head: after.head,
     }
 }
 
@@ -284,6 +381,20 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
 /// judged as `accepter`'s accept, a refusal of an act naming the example
 /// `name`.
 pub fn replayed(name: &str, events: &[Value], accepter: &str) -> Made {
+    read_from(events, |db| made_of(db, name, accepter))
+}
+
+/// What `read` gives of the tables of the example `name`, its events
+/// brought into a new store as [`replayed`] brings them.
+pub fn read_of<T>(name: &str, read: impl FnOnce(&dyn boom::db::Db) -> T) -> T {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(found, _)| found == name)
+        .unwrap_or_else(|| panic!("examples/ holds no {name}"));
+    read_from(example["events"].as_array().unwrap(), read)
+}
+
+fn read_from<T>(events: &[Value], read: impl FnOnce(&dyn boom::db::Db) -> T) -> T {
     let events: Vec<boom::ledger::Logged> = events
         .iter()
         .map(|event| {
@@ -295,10 +406,13 @@ pub fn replayed(name: &str, events: &[Value], accepter: &str) -> Made {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(synced(name, events, accepter.to_owned()))
+        .block_on(synced(events, read))
 }
 
-async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String) -> Made {
+async fn synced<T>(
+    events: Vec<boom::ledger::Logged>,
+    read: impl FnOnce(&dyn boom::db::Db) -> T,
+) -> T {
     let backend = MockSyncBackend::new(MockSyncBackendOptions::default());
     let adapter = InMemoryAdapter {
         client_id: "examples-replay".to_owned(),
@@ -309,7 +423,11 @@ async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String)
         }),
         ..InMemoryAdapter::default()
     };
-    let mut options = StoreOptions::new(boom::ledger::schema(), adapter.build(), "boom_examples");
+    let mut options = StoreOptions::new(
+        boom::ledger::schema().build(),
+        adapter.build(),
+        "boom_examples",
+    );
     options.shutdown_deferred = Some(make_shutdown_deferred());
     let store = create_store(options).await.unwrap();
     let object: Vec<_> = events
@@ -330,9 +448,23 @@ async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String)
         .collect();
     backend.advance(object).await;
     backend.connect();
-    let count = |sql: &str| store.query_raw(sql, &[]).unwrap().len();
     let mut waited = Duration::ZERO;
-    while count("SELECT number FROM tree") < events.len() {
+    // The store's head follows each event, one that changes no table among
+    // them, and the tree each event before one that stops the tables.
+    let head = format!("e{}", events.len());
+    let judged = events
+        .iter()
+        .take_while(|event| boom::ledger::stop_at(event.number, &event.name, &event.args).is_none())
+        .count();
+    let taken = || {
+        store.sync_status().local_head == head
+            && store
+                .query_raw("SELECT number FROM tree", &[])
+                .unwrap()
+                .len()
+                >= judged
+    };
+    while !taken() {
         assert!(
             waited < Duration::from_secs(30),
             "the store did not take the example's {} events",
@@ -343,16 +475,16 @@ async fn synced(name: &str, events: Vec<boom::ledger::Logged>, accepter: String)
     }
     let made = store
         .sqlite_db_wrapper()
-        .with_conn(|conn| made_of(&boom::db::Sqlite(conn), name, &accepter));
+        .with_conn(|conn| read(&boom::db::Sqlite(conn)));
     store.shutdown(None).await;
     made
 }
 
 /// The first place where the example `name` differs from what boom makes
 /// of its events, naming the example, the table, `waiting`, `closed`,
-/// `pages`, `unsent`, `sends`, `book` or `acts`, and the first row, batch,
-/// page, note, send or act that differs, or the book; none where they are
-/// the same, as JSON values.
+/// `pages`, `unsent`, `sends`, `book`, `levels` or `acts`, and the first
+/// row, batch, page, note, send, level or act that differs, or the book;
+/// none where they are the same, as JSON values.
 pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     let given = example["tables"].as_object().cloned().unwrap_or_default();
     for (table, rows) in &made.tables {
@@ -399,7 +531,19 @@ pub fn difference(name: &str, example: &Value, made: &Made) -> Option<String> {
     if let Some(found) = book_difference(name, example, made) {
         return Some(found);
     }
+    if let Some(found) = levels_difference(name, example, made) {
+        return Some(found);
+    }
     acts_difference(name, example, made)
+}
+
+/// Where the example `name`'s `levels` differ from the levels that the
+/// judge gives, the first level that differs in words, naming the example
+/// and `levels`.
+fn levels_difference(name: &str, example: &Value, made: &Made) -> Option<String> {
+    let written = example["levels"].as_array().cloned().unwrap_or_default();
+    first_differing(&written, &made.levels, "level")
+        .map(|found| format!("the example {name}, levels: {found}"))
 }
 
 /// Where the example `name`'s `acts` differ from the acts that the judge
@@ -478,7 +622,11 @@ fn an_example_replayed() {
             unsent: made.unsent,
             sends: made.sends,
             book: example["book"].clone(),
+            levels: example["levels"].as_array().cloned().unwrap_or_default(),
             acts: made.acts,
+            intents: made.intents,
+            intent_acts: made.intent_acts,
+            intent_head: made.intent_head,
         };
         differences.extend(difference(name, example, &only_tables));
     }
@@ -558,10 +706,11 @@ fn the_book_of_an_example_replayed() {
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
-/// The acts that the native judge writes for each batch that waits after
-/// each example's events, each asked as its `asked` gives it, are the
-/// example's `acts`, each with its `signed`, its `signed_data` and the
-/// judge's `authors` of its `signed`, in its order.
+/// The acts that the native judge writes for each batch that waits, then
+/// for each intent, after each example's events, each asked as its `asked`
+/// gives it, are the example's `acts`, each with its `signed` and its
+/// `signed_data`, and, for an act on a batch, the judge's `authors` of its
+/// `signed`, in its order.
 #[test]
 fn the_acts_of_an_example_replayed() {
     let examples = examples();
@@ -690,10 +839,74 @@ fn an_example_with_no_outline() {
     );
 }
 
+/// The judge's levels after each example's events are the example's
+/// `levels`, in its order.
+#[test]
+fn the_levels_of_an_example_replayed() {
+    let examples = examples();
+    assert!(!examples.is_empty(), "examples/ holds no example");
+    let mut differences = Vec::new();
+    for (name, example) in &examples {
+        let accepter = example["accepter"].as_str().unwrap_or_default();
+        let made = replayed(name, example["events"].as_array().unwrap(), accepter);
+        differences.extend(levels_difference(name, example, &made));
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// A copy of `claims-by-level` whose `levels` gives a claim at a level
+/// that the judge does not place it at differs from what boom makes, and
+/// the difference names the example and `levels`.
+#[test]
+fn levels_that_boom_does_not_make() {
+    let (name, mut example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "claims-by-level")
+        .expect("examples/ holds claims-by-level");
+    let accepter = example["accepter"].as_str().unwrap_or_default().to_owned();
+    let made = replayed(&name, example["events"].as_array().unwrap(), &accepter);
+    assert_eq!(difference(&name, &example, &made), None);
+    let levels = example["levels"].as_array_mut().unwrap();
+    let context = levels
+        .iter()
+        .position(|level| !level["context"].is_null() && level["accepted"] != json!([]))
+        .expect("a context's level with a claim");
+    let claim = levels[context]["accepted"][0].clone();
+    assert_eq!(levels[0]["level"], "system");
+    levels[0]["accepted"].as_array_mut().unwrap().push(claim);
+    let found = difference(&name, &example, &made).expect("the levels differ");
+    assert!(
+        found.starts_with("the example claims-by-level, levels: "),
+        "{found}"
+    );
+}
+
+/// The example `passkeys`, whose tables hold no repository and no
+/// context, gives the one level `system`.
+#[test]
+fn an_example_with_no_repository() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "passkeys")
+        .expect("examples/ holds passkeys");
+    assert_eq!(example["tables"]["repositories"], json!([]));
+    assert!(
+        !example["tables"]["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|claim| claim["kind"] == "context"),
+        "the example passkeys holds a context"
+    );
+    let levels = example["levels"].as_array().unwrap();
+    let ids: Vec<&Value> = levels.iter().map(|level| &level["level"]).collect();
+    assert_eq!(ids, [&json!("system")], "{levels:?}");
+}
+
 /// An example as its file holds it: its description, its accepter, its
 /// events, its tables, each row's columns in the table's order, its
 /// batches that wait, its closed batches, its pages, its notes not yet
-/// sent, its sends, its book and its acts.
+/// sent, its sends, its book, its levels and its acts.
 struct File<'a> {
     description: &'a str,
     accepter: &'a str,
@@ -746,7 +959,7 @@ impl Serialize for Logged<'_> {
 impl Serialize for File<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let events: Vec<Logged<'_>> = self.events.iter().map(Logged).collect();
-        let mut map = serializer.serialize_map(Some(11))?;
+        let mut map = serializer.serialize_map(Some(12))?;
         map.serialize_entry("description", self.description)?;
         map.serialize_entry("accepter", self.accepter)?;
         map.serialize_entry("events", &events)?;
@@ -757,6 +970,7 @@ impl Serialize for File<'_> {
         map.serialize_entry("unsent", &self.made.unsent)?;
         map.serialize_entry("sends", &self.made.sends)?;
         map.serialize_entry("book", &self.made.book)?;
+        map.serialize_entry("levels", &self.made.levels)?;
         map.serialize_entry("acts", &self.made.acts)?;
         map.end()
     }
@@ -792,12 +1006,12 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "older-forms",
-        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, and a signed accept of rule set 7.",
+        description: "Entries as older booms wrote them: versions in the old form with scenarios, an accept of rule set 0 that names its version by name and version, a reject of rule set 1, imported versions with their history, a signed act of rule set 2, a reject of rule set 3, an older boom's event that carries a file in its blobs, a registration of rule set 4, a proposal of rule set 5, a signed accept of rule set 6, a signed accept of rule set 7, a signed accept of rule set 8, and an intent's proposal of rule set 9, which counts for nothing.",
         run: older_forms,
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
         run: refused,
     },
     Scenario {
@@ -831,9 +1045,34 @@ pub fn scenarios() -> Vec<Scenario> {
         run: keys,
     },
     Scenario {
+        name: "claims-by-level",
+        description: "Two repositories registered; an invariant and an assumption of the whole system, a decision of both repositories, a term of one, a context of one repository and a context of both, each with an invariant that binds it, an accepted narrative of the whole system that includes the system's invariant, an open note on the decision, and a proposed invariant that waits.",
+        run: claims_by_level,
+    },
+    Scenario {
         name: "cloud-acts",
         description: "A member's accept, send back and drop as the cloud writes them, each the judge's signed part signed by the member's passkey in a version 2 event, and a person's accept of their own ruling as the cloud writes it, which counts for nothing, so the ruling waits on another person.",
         run: cloud_acts,
+    },
+    Scenario {
+        name: "intents",
+        description: "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept leaves waiting.",
+        run: intents,
+    },
+    Scenario {
+        name: "relationships",
+        description: "Four contexts and three terms accepted, and the relationships between the contexts: an accepted shared kernel of two equals; two accepted relationships of the same two contexts, each upstream of the other with a term of its own, one of them an open host service that also offers a published language; one that waits with a note on it; and one of another program that counts for nothing, since its term crosses already. A later version of a context leaves the two relationships that name it out of date, and an agent's invariant of rule set 11 waits.",
+        run: relationships,
+    },
+    Scenario {
+        name: "stopped",
+        description: "A log whose tables stop: a person registered and an agent's invariant, then a person's answer to an intent in the words of version 6 of the store, which boom does not read, and another invariant after it. Each table and each other part is that of the events before the answer.",
+        run: stopped,
+    },
+    Scenario {
+        name: "stopped-by-rule-set",
+        description: "A log whose tables stop before an entry of a rule set that boom does not know: a person registered and an agent's invariant, then an agent's invariant of rule set 99, and another invariant after it. Each table and each other part is that of the events before the entry of rule set 99.",
+        run: stopped_by_rule_set,
     }]
 }
 
@@ -1295,7 +1534,7 @@ fn kebab(name: &str) -> bool {
 
 /// `examples/` holds one example at least, each entry a file `<name>.json` whose name is kebab case,
 /// each holding `description`, `accepter`, `events`, `tables`, `waiting`,
-/// `closed`, `pages`, `unsent`, `sends`, `book` and `acts`.
+/// `closed`, `pages`, `unsent`, `sends`, `book`, `levels` and `acts`.
 #[test]
 fn the_examples_folder() {
     let mut names = Vec::new();
@@ -1331,6 +1570,7 @@ fn the_examples_folder() {
                 "closed",
                 "description",
                 "events",
+                "levels",
                 "pages",
                 "sends",
                 "tables",
@@ -1350,6 +1590,7 @@ fn the_examples_folder() {
             && example["unsent"].is_array()
             && example["sends"].is_array()
             && example["book"].is_object()
+            && example["levels"].is_array()
             && example["acts"].is_array();
         if !typed {
             wrong.push(format!("{name}.json holds a field of another type"));
@@ -1360,7 +1601,8 @@ fn the_examples_folder() {
 
 /// Each example's numbers run from 1 with no gap, each `parent` is the number before it, each
 /// event holds to its schema, and each signed part to its entry's
-/// definition.
+/// definition; the event of `stopped` that boom does not read holds to its
+/// published file.
 #[test]
 fn the_events_of_each_example() {
     let mut wrong = Vec::new();
@@ -1380,7 +1622,16 @@ fn the_events_of_each_example() {
                     event["parent"]
                 ));
             }
-            if let Err(why) = boom::entry::held_to_schema(event_name, &event["args"]) {
+            // The event that stops the example's tables.
+            if name == "stopped" && event_name == "v6.IntentAnswered" {
+                if let Err(why) = boom::events::check(event_name, &event["args"]) {
+                    wrong.push(format!("{name}: event {number}: {why:?}"));
+                }
+                continue;
+            }
+            if let Err(why) =
+                boom::entry::held_to_schema(event_name, &event["args"], boom::checkers::own())
+            {
                 wrong.push(format!("{name}: event {number}: {why}"));
             }
             let signed = event["args"]["signed"].as_str().unwrap_or_default();
@@ -1589,8 +1840,6 @@ fn narratives(place: &Place) -> &'static str {
             "--selected",
             "one log",
             "Say whose log.",
-            "--person",
-            "chuck",
             "--key",
             &chuck,
         ],
@@ -1785,7 +2034,8 @@ fn persons(person: &str, act: boom::entry::Act, rules: u32) -> boom::entry::Entr
 }
 
 /// The example `older-forms`: entries made by hand as older booms wrote
-/// them, each one that counts.
+/// them, each one that counts but an intent's proposal of rule set 9,
+/// before intents came.
 fn older_forms(place: &Place) -> &'static str {
     use boom::entry::{Act, Blob, Event, Named};
     let ada = place.made();
@@ -1987,6 +2237,211 @@ fn older_forms(place: &Place) -> &'static str {
         ),
         Some(key),
     );
+    // ada's signed accept of rule set 8, from which an owner adds or
+    // removes a key, of an agent's proposal of rule set 8.
+    let symbols = old_proposal(
+        "currency-symbols-follow-the-amount",
+        "A currency's symbol follows its amount.",
+        &[],
+        8,
+    );
+    place.append_by_hand(&symbols, None);
+    place.append_by_hand(
+        &persons(
+            "ada",
+            Act::accepted(
+                "currency-symbols-follow-the-amount",
+                &proposed_version(&symbols),
+            ),
+            8,
+        ),
+        Some(key),
+    );
+    // An agent's proposal of an intent under rule set 9, the rule set
+    // before intents, which counts for nothing.
+    place.append_by_hand(
+        &boom::entry::Entry {
+            at: 1_763_424_300,
+            rules: boom::judge::INTENTS - 1,
+            read: None,
+            actor: boom::entry::Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::IntentProposed {
+                intent: Box::new(boom::intent::version(
+                    "currencies-convert-at-the-days-rate",
+                    None,
+                    "Each amount converts at the day's rate.",
+                    None,
+                    None,
+                )),
+            },
+        },
+        None,
+    );
+    "ada"
+}
+
+/// The example `intents`: an agent proposes `checkout-in-under-a-minute`
+/// and a newer draft of it, which ada splits into two intents, accepting
+/// one and rejecting the other; ada opens `orders-ship-in-a-day` by her
+/// own version, an agent proposes an invariant that names both intents in
+/// progress, and ada marks `orders-ship-in-a-day` done, reopens it and
+/// marks it done again; ada opens `gift-wrap-at-checkout` and cancels it;
+/// an agent proposes `returns-within-a-month`, which waits, and an agent's
+/// unsigned accept of it counts for nothing
+/// (boom-keeps-each-intent;
+/// a-person-accepts-rejects-or-splits-an-intents-version;
+/// a-reader-names-each-event-by-its-stores-generated-definition).
+fn intents(place: &Place) -> &'static str {
+    let ada = place.made();
+    let checkout = "checkout-in-under-a-minute";
+    let first = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            checkout,
+            "Users complete checkout in under a minute.",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    let words = body(
+        place,
+        "checkout.md",
+        "Checkout takes one page, and each payment one tap.\n",
+    );
+    let draft = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            checkout,
+            "Users complete checkout in under a minute, on any device.",
+            "--amends",
+            &first,
+            "--body",
+            &words,
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    ran(
+        place,
+        &[
+            "intent",
+            "split",
+            &format!("{checkout}@{draft}"),
+            "--into",
+            "card-checkout-in-under-a-minute=A card payment completes checkout in under a minute.",
+            "--into",
+            "wallet-checkout-in-under-a-minute=A wallet payment completes checkout in under a minute.",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "intent",
+            "accept",
+            "card-checkout-in-under-a-minute",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "intent",
+            "reject",
+            "wallet-checkout-in-under-a-minute",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "orders-ship-in-a-day",
+            "Each order ships within a day.",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "each-paid-order-ships-in-a-day",
+            "Each paid order ships within a day of its payment.",
+            "--intent",
+            "orders-ship-in-a-day",
+            "--intent",
+            "card-checkout-in-under-a-minute",
+            "--system",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    for act in ["done", "reopen", "done"] {
+        ran(
+            place,
+            &["intent", act, "orders-ship-in-a-day", "--key", &ada],
+        );
+    }
+    ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "gift-wrap-at-checkout",
+            "A buyer wraps a gift at checkout.",
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &["intent", "cancel", "gift-wrap-at-checkout", "--key", &ada],
+    );
+    let waits = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "returns-within-a-month",
+            "A buyer returns an order within a month.",
+            "--provenance",
+            "run-2",
+        ],
+    ));
+    // An agent's accept, with no signature, which only a person gives.
+    let accept = boom::entry::Entry {
+        at: 1_763_424_000,
+        rules: boom::judge::RULES,
+        read: Some(boom::entry::Read {
+            read_up_to: boom::entry::ReadUpTo {
+                number: 1,
+                head: "ab".repeat(32),
+            },
+            signers_last_act: None,
+        }),
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-2".to_owned(),
+        },
+        act: boom::entry::Act::IntentAnswered {
+            name: "returns-within-a-month".to_owned(),
+            version: waits,
+            answer: boom::entry::IntentAnswer::Accept,
+            into: Vec::new(),
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(&accept.signed_part(), None, &[])]);
     "ada"
 }
 
@@ -2151,16 +2606,6 @@ fn refused(place: &Place) -> &'static str {
         ),
         Some(Path::new(&ada)),
     );
-    // A proposal written under a rule set newer than this boom's.
-    place.append_by_hand(
-        &old_proposal(
-            "refunds-name-their-payment",
-            "A refund names its payment.",
-            &[],
-            boom::judge::RULES + 1,
-        ),
-        None,
-    );
     // Another tool's entry that links an entry that the log does not hold.
     place.append_by_hand(
         &Entry {
@@ -2256,6 +2701,159 @@ fn keys(place: &Place) -> &'static str {
     "bo"
 }
 
+/// The example `relationships`: ada accepts the contexts `catalog`,
+/// `checkout`, `core-utils` and `shipping` of `shop` and three terms, and
+/// the relationships between the contexts of each form
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+fn relationships(place: &Place) -> &'static str {
+    use boom::entry::{Act, Actor, Attach, Entry};
+    let ada = place.made();
+    let agreed = |args: &[&str]| -> String {
+        let mut all = args.to_vec();
+        all.extend(["--provenance", "run-1"]);
+        let version = version(&ran(place, &all));
+        place.accepted(args[2], &version, &ada);
+        version
+    };
+    let mut catalog = String::new();
+    for (name, statement) in [
+        ("catalog", "What the shop sells, and at what price."),
+        ("checkout", "What a person buys, and how they pay."),
+        ("core-utils", "What each part of the shop counts with."),
+        ("shipping", "How an order reaches the person."),
+    ] {
+        let glob = format!("shop:src/{name}/**");
+        let version = agreed(&["propose", "context", name, statement, "--path", &glob]);
+        if name == "catalog" {
+            catalog = version;
+        }
+    }
+    for (name, meaning) in [
+        ("price", "What a thing costs."),
+        ("money", "An amount and its currency."),
+        ("order-placed", "A person bought what an order names."),
+    ] {
+        agreed(&["propose", "term", name, meaning, "--repository", "shop"]);
+    }
+    agreed(&[
+        "propose",
+        "relationship",
+        "checkout-and-core-utils-share-money",
+        "Both count money in one way, and change it together.",
+        "--pattern",
+        "shared_kernel",
+        "--between",
+        "core-utils",
+        "--between",
+        "checkout",
+        "--term",
+        "money=core-utils",
+    ]);
+    let price = {
+        agreed(&[
+            "propose",
+            "relationship",
+            "checkout-takes-the-prices-of-catalog",
+            "The catalog gives each price in one published form, and checkout takes it as it is.",
+            "--pattern",
+            "open_host_service",
+            "--upstream",
+            "catalog",
+            "--upstream-role",
+            "published_language",
+            "--downstream",
+            "checkout",
+            "--downstream-role",
+            "conformist",
+            "--term",
+            "price=catalog",
+        ]);
+        place.last_proposal("checkout-takes-the-prices-of-catalog")
+    };
+    agreed(&[
+        "propose",
+        "relationship",
+        "catalog-translates-the-orders",
+        "The catalog counts what is sold, in words of its own.",
+        "--pattern",
+        "anticorruption_layer",
+        "--upstream",
+        "checkout",
+        "--downstream",
+        "catalog",
+        "--term",
+        "order-placed=checkout",
+    ]);
+    // Another program's, which the first of `price` leaves for nothing.
+    let mut again = price;
+    again.name = "checkout-reads-the-prices".to_owned();
+    again.version = again.fingerprint(None);
+    let of_shop = || {
+        Some(Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        })
+    };
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_400,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-2".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(again),
+                imported: None,
+                attach: of_shop(),
+            },
+        },
+        None,
+    );
+    let waits = version(&ran(
+        place,
+        &[
+            "propose",
+            "relationship",
+            "shipping-is-a-customer-of-checkout",
+            "Checkout plans what an order holds with shipping, which needs it to send one.",
+            "--pattern",
+            "customer_supplier",
+            "--upstream",
+            "checkout",
+            "--downstream",
+            "shipping",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.noted(
+        &format!("shipping-is-a-customer-of-checkout@{waits}"),
+        0,
+        "Say who plans it.",
+    );
+    agreed(&[
+        "propose",
+        "context",
+        "catalog",
+        "What the shop sells, and at what price, today.",
+        "--path",
+        "shop:src/catalog/**",
+        "--amends",
+        &catalog,
+    ]);
+    place.append_by_hand(
+        &old_proposal(
+            "each-order-has-one-address",
+            "Each order has one address.",
+            &[],
+            11,
+        ),
+        None,
+    );
+    "ada"
+}
+
 /// The signed part of `person`'s act that ends the round on the batch
 /// headed by `claim@version`, as the judge writes it for the cloud, at
 /// the time of the log's last entry and read up to it.
@@ -2322,8 +2920,6 @@ fn cloud_acts(place: &Place) -> &'static str {
             "--paragraph",
             "2",
             "Say which currencies.",
-            "--person",
-            "bo",
             "--key",
             &bo,
         ],
@@ -2342,7 +2938,7 @@ fn cloud_acts(place: &Place) -> &'static str {
             place
                 .keys
                 .sign_as_passkey(Path::new(&bo), &assertion, written.signed.as_bytes());
-        place.commit_by_hand(&[Event {
+        place.synced_by_hand(&[Event {
             name: event.to_owned(),
             ..Event::of(&written.signed, Some(&signature), &[])
         }]);
@@ -2380,10 +2976,176 @@ fn cloud_acts(place: &Place) -> &'static str {
     let signature = place
         .keys
         .sign_with(Path::new(&ada), "boom", accept.as_bytes());
-    place.commit_by_hand(&[Event {
+    place.synced_by_hand(&[Event {
         name: "v2.Accepted".to_owned(),
         ..Event::of(&accept, Some(&signature), &[])
     }]);
+    "ada"
+}
+
+/// The example `stopped`: an agent proposes `money-has-currency` in ada's
+/// store, and the sync brings an answer to an intent as a
+/// `v6.IntentAnswered`, which boom does not read, and then an agent's
+/// `after-the-stop`, so the tables stop at entry 2
+/// (no-event-stops-a-stores-tables).
+fn stopped(place: &Place) -> &'static str {
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    place.stopped_by("v6.IntentAnswered");
+    "ada"
+}
+
+/// The rule set of the entry that stops the example `stopped-by-rule-set`:
+/// one that no boom knows for long, so the example stays as it is.
+const UNKNOWN_RULE_SET: u32 = 99;
+
+/// The example `stopped-by-rule-set`: an agent proposes
+/// `money-has-currency` in ada's store, and the sync brings an agent's
+/// proposal of rule set 99, which boom does not know, and then an agent's
+/// `after-the-stop`, so the tables stop at entry 2
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+fn stopped_by_rule_set(place: &Place) -> &'static str {
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    place.stopped_by_rule_set(UNKNOWN_RULE_SET);
+    "ada"
+}
+
+/// The body of the narrative of the example `claims-by-level`.
+const SHOP_BODY: &str =
+    "# The shop\n\nThe shop keeps one log of its sales: `a-store-keeps-one-log` says so.\n";
+
+/// The example `claims-by-level`: ada makes the store and registers the
+/// repositories `shop` and `till`; an agent proposes an invariant and an
+/// assumption of the whole system, a decision of both repositories, a
+/// term of `shop`, the context `billing` of `shop` and the context
+/// `ledger` of both, each with an invariant that binds it, and a narrative
+/// of the whole system that includes the system's invariant, which ada
+/// accepts; ada writes a note on the decision that no version answers, and
+/// an invariant of `till` waits
+/// (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
+fn claims_by_level(place: &Place) -> &'static str {
+    let ada = place.made();
+    place.repo_added(&ada, "shop", "https://github.com/example/shop");
+    place.repo_added(&ada, "till", "https://github.com/example/till");
+    let accepted = |name: &str, args: &[&str]| -> String {
+        let mut all = vec!["propose"];
+        all.extend(args);
+        all.extend(["--provenance", "run-1"]);
+        let proposed = version(&ran(place, &all));
+        place.accepted(name, &proposed, &ada);
+        proposed
+    };
+    accepted(
+        "a-store-keeps-one-log",
+        &[
+            "invariant",
+            "a-store-keeps-one-log",
+            "A store keeps one log.",
+            "--system",
+        ],
+    );
+    accepted(
+        "each-sale-has-one-price",
+        &[
+            "assumption",
+            "each-sale-has-one-price",
+            "Each sale has one price.",
+            "--system",
+        ],
+    );
+    let decision = place.decision_body();
+    let prices = accepted(
+        "prices-are-shown-with-tax",
+        &[
+            "decision",
+            "prices-are-shown-with-tax",
+            "Prices are shown with their tax.",
+            "--body",
+            &decision,
+            "--repository",
+            "shop",
+            "--repository",
+            "till",
+        ],
+    );
+    accepted(
+        "basket",
+        &[
+            "term",
+            "basket",
+            "The goods that a customer picks before paying.",
+            "--repository",
+            "shop",
+        ],
+    );
+    accepted(
+        "billing",
+        &[
+            "context",
+            "billing",
+            "Billing issues the invoices.",
+            "--path",
+            "shop:src/billing/**",
+        ],
+    );
+    accepted(
+        "invoices-never-change",
+        &[
+            "invariant",
+            "invoices-never-change",
+            "An invoice never changes once issued.",
+            "--context",
+            "billing",
+        ],
+    );
+    accepted(
+        "ledger",
+        &[
+            "context",
+            "ledger",
+            "The ledger keeps the entries of each sale.",
+            "--path",
+            "shop:src/ledger/**",
+            "--path",
+            "till:src/ledger/**",
+        ],
+    );
+    accepted(
+        "entries-balance",
+        &[
+            "invariant",
+            "entries-balance",
+            "The entries of a sale balance.",
+            "--context",
+            "ledger",
+        ],
+    );
+    let story = version(&place.narrative(
+        "the-shop-end-to-end",
+        "The shop, end to end",
+        SHOP_BODY,
+        &["--system", "--includes", "a-store-keeps-one-log"],
+    ));
+    place.accepted("the-shop-end-to-end", &story, &ada);
+    place.noted(
+        &format!("prices-are-shown-with-tax@{prices}"),
+        0,
+        "Say which tax.",
+    );
+    ran(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "a-till-prints-each-receipt",
+            "A till prints a receipt for each sale.",
+            "--repository",
+            "till",
+            "--provenance",
+            "run-1",
+        ],
+    );
     "ada"
 }
 
@@ -2579,6 +3341,203 @@ fn counted_of(example: &Value) -> std::collections::BTreeSet<u64> {
         .collect()
 }
 
+/// What the examples' levels hold, read level by level.
+#[derive(Default)]
+struct Levels {
+    /// Whether the whole system gives a claim.
+    system: bool,
+    /// Whether a repository's level gives a claim.
+    repository: bool,
+    /// Whether a context's level gives a claim.
+    context: bool,
+    /// Whether a context is a level under two repositories.
+    two_repositories: bool,
+    /// The kinds of the claims that the levels give.
+    kinds: std::collections::BTreeSet<String>,
+    /// Whether one version of a claim is at two levels of an example.
+    two_levels: bool,
+    /// Whether a level gives a proposed version.
+    proposed: bool,
+    /// Whether a claim gives a narrative that includes it.
+    included: bool,
+    /// Whether a claim gives an open note.
+    noted: bool,
+}
+
+impl Levels {
+    /// Reads the `levels` of `example`.
+    fn read(&mut self, example: &Value) {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut repositories_of: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut levels_of: BTreeMap<(String, String), usize> = BTreeMap::new();
+        for level in example["levels"].as_array().into_iter().flatten() {
+            let claims: Vec<&Value> = ["accepted", "proposed"]
+                .iter()
+                .flat_map(|list| level[*list].as_array().into_iter().flatten())
+                .collect();
+            let held = !claims.is_empty();
+            if let Some(context) = level["context"]["name"].as_str() {
+                self.context |= held;
+                repositories_of
+                    .entry(context.to_owned())
+                    .or_default()
+                    .insert(level["repository"].as_str().unwrap_or_default().to_owned());
+            } else if level["repository"].is_string() {
+                self.repository |= held;
+            } else {
+                self.system |= held;
+            }
+            self.proposed |= level["proposed"]
+                .as_array()
+                .is_some_and(|proposed| !proposed.is_empty());
+            for claim in claims {
+                self.kinds
+                    .insert(claim["kind"].as_str().unwrap_or_default().to_owned());
+                self.included |= claim["narratives"]
+                    .as_array()
+                    .is_some_and(|narratives| !narratives.is_empty());
+                self.noted |= claim["open_notes"].as_u64().is_some_and(|open| open > 0);
+                *levels_of
+                    .entry((
+                        claim["claim"].as_str().unwrap_or_default().to_owned(),
+                        claim["version"].as_str().unwrap_or_default().to_owned(),
+                    ))
+                    .or_default() += 1;
+            }
+        }
+        self.two_repositories |= repositories_of.values().any(|of| of.len() > 1);
+        self.two_levels |= levels_of.values().any(|count| *count > 1);
+    }
+
+    /// What no example's levels hold, in words.
+    fn not_held(&self) -> Vec<String> {
+        let mut missing = Vec::new();
+        for (held, words) in [
+            (self.system, "the whole system with a claim"),
+            (self.repository, "a repository with a claim"),
+            (self.context, "a context with a claim"),
+            (self.two_repositories, "a context of two repositories"),
+        ] {
+            if !held {
+                missing.push(words.to_owned());
+            }
+        }
+        for (kind, words) in [
+            ("invariant", "an invariant"),
+            ("decision", "a decision"),
+            ("assumption", "an assumption"),
+            ("term", "a term"),
+        ] {
+            if !self.kinds.contains(kind) {
+                missing.push(format!("{words} at a level"));
+            }
+        }
+        for (held, words) in [
+            (self.two_levels, "a claim at two levels"),
+            (self.proposed, "a proposed version at a level"),
+            (self.included, "a claim that a narrative includes"),
+            (self.noted, "a claim with an open note"),
+        ] {
+            if !held {
+                missing.push(words.to_owned());
+            }
+        }
+        missing
+    }
+}
+
+/// The forms of a relationship that no example holds, in words.
+fn relationships_not_held(examples: &[(String, Value)]) -> Vec<String> {
+    use boom::relationship::{Parties, Relationship};
+    let name_of = |stored: &str| stored.split_once('@').unwrap().0.to_owned();
+    let mut held = [false; 6];
+    for (_, example) in examples {
+        let counted = counted_of(example);
+        let rows = |table: &str| {
+            example["tables"][table]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        };
+        let versions = rows("versions");
+        let status = |name: &str, version: &str| {
+            versions
+                .iter()
+                .find(|row| row["name"] == name && row["version"] == version)
+                .and_then(|row| row["status"].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        // The pair and the terms of each accepted relationship.
+        let mut accepted: Vec<(Vec<String>, Vec<String>)> = Vec::new();
+        for event in example["events"].as_array().into_iter().flatten() {
+            let claim = signed_of(event)["claim"].clone();
+            let Ok(relationship) =
+                serde_json::from_value::<Relationship>(claim["relationship"].clone())
+            else {
+                continue;
+            };
+            let number = event["number"].as_u64().unwrap_or_default();
+            if !counted.contains(&number) {
+                held[5] |= rows("judgments").iter().any(|row| {
+                    row["seq"] == number
+                        && row["reason"]
+                            .as_str()
+                            .is_some_and(|reason| reason.contains("already"))
+                });
+                continue;
+            }
+            let name = claim["name"].as_str().unwrap_or_default();
+            let version = claim["version"].as_str().unwrap_or_default();
+            let status_of = status(name, version);
+            if status_of == "proposed" {
+                held[2] |= rows("notes")
+                    .iter()
+                    .any(|note| note["claim"] == name && note["version"] == version);
+            }
+            if status_of != "accepted" {
+                continue;
+            }
+            match &relationship.parties {
+                Parties::Equals(_) => held[0] = true,
+                Parties::Sides { upstream, .. } => {
+                    held[1] |= upstream.roles.len() == 2 && !relationship.terms.is_empty();
+                }
+            }
+            held[3] |= relationship.contexts().into_iter().any(|stored| {
+                let (context, meant) = stored.split_once('@').unwrap();
+                status(context, meant) == "superseded"
+            });
+            accepted.push((
+                relationship.pair().into_iter().map(str::to_owned).collect(),
+                relationship
+                    .terms
+                    .iter()
+                    .map(|crossing| name_of(&crossing.term))
+                    .collect(),
+            ));
+        }
+        held[4] |= accepted.iter().enumerate().any(|(at, (pair, terms))| {
+            accepted[..at].iter().any(|(other, others)| {
+                pair == other && !terms.is_empty() && !others.is_empty() && terms != others
+            })
+        });
+    }
+    [
+        "a relationship of two equals",
+        "a relationship with two upstream roles and a term that crosses",
+        "a relationship that waits with a note on it",
+        "a relationship whose context is out of date",
+        "two relationships of the same two contexts with a term each",
+        "a relationship whose term crosses already",
+    ]
+    .into_iter()
+    .zip(held)
+    .filter(|(_, held)| !held)
+    .map(|(words, _)| words.to_owned())
+    .collect()
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -2608,7 +3567,31 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut passkey_act = false;
     let mut added_key_act = false;
     let mut removed_key_act = false;
+    let mut levels = Levels::default();
+    let mut intent_states = BTreeSet::new();
+    let mut reopened = false;
+    let mut superseded_intent = false;
+    let mut second_intent = false;
+    let mut uncounted_intent = false;
     for (_, example) in examples {
+        levels.read(example);
+        for row in example["tables"]["intents"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            intent_states.insert(row["state"].as_str().unwrap_or_default().to_owned());
+        }
+        superseded_intent |= example["tables"]["intent_versions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["status"] == "superseded");
+        second_intent |= example["tables"]["claim_intents"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["position"] == 1);
         let counted = counted_of(example);
         let (by_added, by_removed) = keys_acts(example);
         added_key_act |= by_added.iter().any(|number| counted.contains(number));
@@ -2644,6 +3627,17 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                     && signed["claim"]["answers"]
                         .as_array()
                         .is_some_and(|answers| !answers.is_empty());
+            }
+            let number = event["number"].as_u64().unwrap_or_default();
+            if signed["act"]
+                .as_str()
+                .is_some_and(|act| boom::intent::ACTS.contains(&act))
+            {
+                if counted.contains(&number) {
+                    reopened |= event["name"] == "v6.IntentReopened";
+                } else {
+                    uncounted_intent = true;
+                }
             }
             if signed["act"] == "rejected" {
                 sent_back |= signed["round"] == "send_back"
@@ -2695,7 +3689,19 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     let mut missing = Vec::new();
-    for event in boom::entry::EVENT_NAMES {
+    for act in ["accept", "reject", "split", "done", "reopen", "cancel"] {
+        let held = examples.iter().any(|(_, example)| {
+            example["acts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|given| given["asked"]["intent"].is_string() && given["asked"]["act"] == act)
+        });
+        if !held {
+            missing.push(format!("the act {act} on an intent"));
+        }
+    }
+    for &event in boom::entry::EVENT_NAMES.iter() {
         if !events.contains(event) {
             missing.push(format!("the event {event}"));
         }
@@ -2703,6 +3709,30 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     for rules in 0..=u64::from(boom::judge::RULES) {
         if !rule_sets.contains(&rules) {
             missing.push(format!("an entry of rule set {rules}"));
+        }
+    }
+    for state in boom::intent::IntentState::ALL {
+        if !intent_states.contains(state.as_str()) {
+            missing.push(format!("an intent in the state {}", state.as_str()));
+        }
+    }
+    for (held, words) in [
+        (reopened, "a v6.IntentReopened event that counts"),
+        (
+            superseded_intent,
+            "a version of an intent that is superseded",
+        ),
+        (
+            second_intent,
+            "a claim's version that names a second intent",
+        ),
+        (
+            uncounted_intent,
+            "an entry of an intent that counts for nothing",
+        ),
+    ] {
+        if !held {
+            missing.push(words.to_owned());
         }
     }
     if !uncounted {
@@ -2767,6 +3797,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             missing.push(format!("a paragraph of the kind {kind}"));
         }
     }
+    missing.extend(levels.not_held());
+    missing.extend(relationships_not_held(examples));
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -2780,8 +3812,12 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing
 }
 
-/// Together, the examples hold each of the fifteen events, an entry of
-/// each rule set from 0 to 8, a person's act signed by a passkey, a
+/// Together, the examples hold each of the twenty-two events that boom
+/// reads, an entry of each rule set from 0 to 12, an intent in each of its six states, with
+/// a reopen that counts, each of the six acts on an intent as the judge
+/// writes it, a superseded version of an intent, a claim's
+/// version that names two intents and an entry of an intent that counts
+/// for nothing, a person's act signed by a passkey, a
 /// person's act that counts signed by a key that an owner added, a
 /// person's act signed by a key after its removal, which counts for
 /// nothing, an entry that counts for nothing, a row of each
@@ -2792,16 +3828,20 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// note of another version; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
-/// that answers a note; and pages with a paragraph of each of the eight
-/// kinds, a diagram, an image, a claim after its paragraph and a claim
-/// that no paragraph names.
+/// that answers a note; and pages with a paragraph of each of the
+/// eight kinds, a diagram, an image, a claim after its paragraph and a
+/// claim that no paragraph names; and levels that hold the whole system,
+/// a repository and a context, each with a claim, a context of two
+/// repositories, an invariant, a decision, an assumption and a term, a
+/// claim at two levels, a proposed version, a claim that a narrative
+/// includes and a claim with an open note; and a relationship of each form.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 15);
-    assert_eq!(boom::judge::RULES, 8);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 22);
+    assert_eq!(boom::judge::RULES, 12);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -2811,10 +3851,30 @@ fn what_the_examples_hold() {
     );
     for (_, example) in &mut examples {
         if let Some(events) = example["events"].as_array_mut() {
-            events.retain(|event| event["name"] != "v2.Rejected");
+            events.retain(|event| event["name"] != boom::events::v2::Rejected::NAME);
         }
     }
     assert_eq!(not_held(&examples), ["the event v2.Rejected"]);
+}
+
+/// Together, the examples hold a relationship of each form.
+#[test]
+fn relationships_among_the_examples() {
+    assert_eq!(relationships_not_held(&examples()), Vec::<String>::new());
+}
+
+/// With each relationship of two equals taken out of every example, the
+/// check of what the examples hold names a relationship of two equals.
+#[test]
+fn a_form_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events
+                .retain(|event| !signed_of(event)["claim"]["relationship"]["contexts"].is_array());
+        }
+    }
+    assert_eq!(not_held(&examples), ["a relationship of two equals"]);
 }
 
 /// The example `cloud-acts` holds a member's accept, send back that names
@@ -2833,7 +3893,10 @@ fn a_members_acts_among_the_examples() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|event| event["name"] == "v2.Accepted" || event["name"] == "v2.Rejected")
+        .filter(|event| {
+            event["name"] == boom::events::v2::Accepted::NAME
+                || event["name"] == boom::events::v2::Rejected::NAME
+        })
         .map(|event| {
             let signed = signed_of(event);
             let number = event["number"].as_u64().unwrap();
@@ -2983,6 +4046,44 @@ fn a_removed_keys_act_that_no_example_holds() {
     );
 }
 
+/// With each level of a context taken out of every example's `levels`, the
+/// check of what the examples hold names a context with a claim.
+#[test]
+fn a_contexts_level_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(levels) = example["levels"].as_array_mut() {
+            levels.retain(|level| level["context"].is_null());
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"a context with a claim".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each claim kept at the first level that gives it alone, in every
+/// example's `levels`, the check of what the examples hold names a claim at
+/// two levels.
+#[test]
+fn a_claim_at_two_levels_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let mut seen = std::collections::BTreeSet::new();
+        for level in example["levels"].as_array_mut().into_iter().flatten() {
+            for list in ["accepted", "proposed"] {
+                if let Some(claims) = level[list].as_array_mut() {
+                    claims.retain(|claim| {
+                        seen.insert((claim["claim"].to_string(), claim["version"].to_string()))
+                    });
+                }
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a claim at two levels"]);
+}
+
 /// With the rows of the table `notes` taken out of every example, the check of what the
 /// examples hold names the table `notes`.
 #[test]
@@ -3123,5 +4224,240 @@ fn selected_words_that_no_example_holds() {
     assert!(
         missing.contains(&"a note that holds selected words".to_owned()),
         "{missing:?}"
+    );
+}
+
+// The examples hold each state of an intent
+
+/// Whether the event `name` is one of an intent that boom reads: version
+/// 6's, but for its answer, and version 7's answer.
+fn of_an_intent(name: &str) -> bool {
+    (name.starts_with("v6.") || name == "v7.IntentAnswered")
+        && boom::entry::EVENT_NAMES.contains(&name)
+}
+
+/// Together, the examples hold a row of `intents` in each of the six
+/// states, a `v6.IntentReopened` event that counts, an `intent_versions`
+/// row with the status `superseded`, a `claim_intents` row at position 1
+/// and an entry of an intent that counts for nothing.
+#[test]
+fn intents_among_the_examples() {
+    let examples = examples();
+    let rows = |table: &str| -> Vec<Value> {
+        examples
+            .iter()
+            .flat_map(|(_, example)| {
+                example["tables"][table]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .collect()
+    };
+    let states: std::collections::BTreeSet<String> = rows("intents")
+        .iter()
+        .map(|row| row["state"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(
+        states,
+        [
+            "canceled",
+            "done",
+            "in_progress",
+            "proposed",
+            "rejected",
+            "split"
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+    );
+    assert!(rows("intent_versions")
+        .iter()
+        .any(|row| row["status"] == "superseded"));
+    assert!(rows("claim_intents").iter().any(|row| row["position"] == 1));
+    let mut reopened = false;
+    let mut uncounted = false;
+    for (_, example) in &examples {
+        let counted = counted_of(example);
+        for event in example["events"].as_array().into_iter().flatten() {
+            let number = event["number"].as_u64().unwrap();
+            let name = event["name"].as_str().unwrap();
+            reopened |= name == "v6.IntentReopened" && counted.contains(&number);
+            uncounted |= of_an_intent(name) && !counted.contains(&number);
+        }
+    }
+    assert!(reopened, "no example holds a reopen that counts");
+    assert!(
+        uncounted,
+        "no example holds an entry of an intent that counts for nothing"
+    );
+    assert!(not_held(&examples).is_empty());
+}
+
+/// The example `stopped` holds one event that boom does not read, and
+/// `stopped-by-rule-set` one entry of a rule set that boom does not know,
+/// each with an entry before it and one after it; the example's tree ends
+/// at the entry before it, and `judgments` has no row from it on. No other
+/// example holds an event that stops the tables.
+#[test]
+fn the_examples_that_stop() {
+    let unread = |example: &Value| -> Vec<u64> {
+        example["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|event| {
+                let number = event["number"].as_u64().unwrap();
+                boom::ledger::stop_at(number, event["name"].as_str().unwrap(), &event["args"])
+            })
+            .map(|stop| stop.number)
+            .collect()
+    };
+    let mut stops = Vec::new();
+    for (name, example) in examples() {
+        let unread = unread(&example);
+        if unread.is_empty() {
+            continue;
+        }
+        stops.push(name);
+        let [stop] = unread[..] else {
+            panic!("{unread:?}")
+        };
+        let last = example["events"].as_array().unwrap().len() as u64;
+        assert!(1 < stop && stop < last, "{stop} of {last}");
+        let numbers = |table: &str, column: &str| -> Vec<u64> {
+            example["tables"][table]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| row[column].as_u64().unwrap())
+                .collect()
+        };
+        let before: Vec<u64> = (1..stop).collect();
+        assert_eq!(numbers("tree", "number"), before);
+        assert_eq!(numbers("judgments", "seq"), before);
+    }
+    assert_eq!(stops, ["stopped", "stopped-by-rule-set"]);
+}
+
+/// With each row of `intents` in the state `split` taken out of every
+/// example, the check of what the examples hold names the state `split`.
+#[test]
+fn a_state_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(rows) = example["tables"]["intents"].as_array_mut() {
+            rows.retain(|row| row["state"] != "split");
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"an intent in the state split".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// With each `v6.IntentCanceled` event taken out of every example, the
+/// check of what the examples hold names the event `v6.IntentCanceled`.
+#[test]
+fn an_intents_event_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        if let Some(events) = example["events"].as_array_mut() {
+            events.retain(|event| event["name"] != "v6.IntentCanceled");
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing.contains(&"the event v6.IntentCanceled".to_owned()),
+        "{missing:?}"
+    );
+}
+
+/// The example `intents` brought into a new store: each intent that the
+/// judge reads has the state that its row of `intents` gives, and its
+/// claims are the claim versions that the rows of `claim_intents` name
+/// for it.
+#[test]
+fn the_intents_of_the_example() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "intents")
+        .expect("examples/ holds intents");
+    let made = replayed(
+        "intents",
+        example["events"].as_array().unwrap(),
+        example["accepter"].as_str().unwrap(),
+    );
+    let rows = example["tables"]["intents"].as_array().unwrap();
+    assert_eq!(made.intents.len(), rows.len());
+    for intent in &made.intents {
+        let name = intent["name"].as_str().unwrap();
+        let row = rows
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap_or_else(|| panic!("no row of intents names {name}"));
+        assert_eq!(intent["state"], row["state"], "{name}");
+        let claims: Vec<(Value, Value, Value)> = intent["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|claim| {
+                (
+                    claim["claim"].clone(),
+                    claim["version"].clone(),
+                    claim["intent_version"].clone(),
+                )
+            })
+            .collect();
+        let named: Vec<(Value, Value, Value)> = example["tables"]["claim_intents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["intent"] == name)
+            .map(|row| {
+                (
+                    row["name"].clone(),
+                    row["version"].clone(),
+                    row["intent_version"].clone(),
+                )
+            })
+            .collect();
+        assert_eq!(claims, named, "{name}");
+    }
+    assert!(made
+        .intents
+        .iter()
+        .any(|intent| !intent["claims"].as_array().unwrap().is_empty()));
+}
+
+/// The example `intents` brought into a new store: the acts on an intent
+/// after entry 0 are its counted entries of an intent, in their order, and
+/// their head is its last event.
+#[test]
+fn the_intent_acts_of_the_example() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "intents")
+        .expect("examples/ holds intents");
+    let events = example["events"].as_array().unwrap();
+    let made = replayed("intents", events, example["accepter"].as_str().unwrap());
+    let counted = counted_of(&example);
+    let entries: Vec<u64> = events
+        .iter()
+        .filter(|event| of_an_intent(event["name"].as_str().unwrap()))
+        .map(|event| event["number"].as_u64().unwrap())
+        .filter(|number| counted.contains(number))
+        .collect();
+    let acts: Vec<u64> = made
+        .intent_acts
+        .iter()
+        .map(|act| act["entry"].as_u64().unwrap())
+        .collect();
+    assert_eq!(acts, entries);
+    assert_eq!(
+        made.intent_head,
+        events.last().unwrap()["number"].as_u64().unwrap()
     );
 }

@@ -8,8 +8,9 @@ in full.
 
 ## invariant
 
-**For:** something that holds of the work at every moment, which a
-reviewer can check against a change.
+**For:** a rule that every piece of work in its scope keeps. It holds of
+the work at every moment, and a reviewer can check it against a change.
+See "What Boom holds" in [the skill](SKILL.md#what-boom-holds).
 
 **Fields:** a statement. A body is optional, and a rule needs one.
 
@@ -44,8 +45,10 @@ More examples: `a-claim-counts-only-when-its-signer-may-make-it`,
 
 ## decision
 
-**For:** a choice that the system follows, with the reasons written
-when the choice was made.
+**For:** a choice that binds the whole system or a context, or one that
+the person keeps outside OpenSpec, with the reasons written when the
+choice was made. See "What Boom holds" in
+[the skill](SKILL.md#what-boom-holds).
 
 **Fields:** a statement and a body. Boom refuses a decision with no
 body.

@@ -15,9 +15,14 @@ use p256::ecdsa::signature::Verifier as _;
 use sha2::{Digest as _, Sha256};
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
-/// The two key types boom registers, and the names that show a key to a
-/// person, weir-sign's.
-pub use weir_sign::{fingerprint, key_line, TYPES};
+/// The names that show a key to a person, weir-sign's.
+pub use weir_sign::{fingerprint, key_line};
+
+/// The two key types boom registers, the security key types of weir-sign,
+/// whose signatures carry the authenticator's user-presence flag. weir-sign
+/// takes a plain `ssh-ed25519` key too, which signs with no touch, and boom
+/// registers none (a-persons-act-in-boom-is-an-ssh-signature-by-a-security-key).
+pub const TYPES: [&str; 2] = [weir_sign::TYPES[0], weir_sign::TYPES[1]];
 
 /// The namespace every person's signature in boom is made in.
 pub const NAMESPACE: &str = "boom";
@@ -255,9 +260,14 @@ pub fn key_type_refused(found: &str) -> String {
 }
 
 /// Refuses a key of any type but the two security key types, naming its
-/// type and the two boom registers, by weir-sign's check of its type.
+/// type and the two boom registers, by weir-sign's check of its type: a
+/// key that weir-sign says signs with no touch is refused as one of any
+/// other type.
 pub fn check_key_type(key: &PublicKey) -> Result<(), String> {
-    weir_sign::check_key_type(key).map_err(|_| key_type_refused(key.algorithm().as_str()))
+    match weir_sign::check_key_type(key) {
+        Ok(weir_sign::Touch::Yes) => Ok(()),
+        Ok(weir_sign::Touch::No) | Err(_) => Err(key_type_refused(key.algorithm().as_str())),
+    }
 }
 
 /// The public key an armored SSH signature names as its signer, where
@@ -283,6 +293,7 @@ pub fn verify(public_key: &PublicKey, signed: &[u8], signature: &str) -> Result<
         return verify_passkey(public_key, signed, signature);
     }
     weir_sign::verify(NAMESPACE, public_key, signed, signature)
+        .map(|_| ())
         .map_err(|refusal| refusal.to_string())
 }
 

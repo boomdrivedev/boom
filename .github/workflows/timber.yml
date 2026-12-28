@@ -1,0 +1,40 @@
+# Written by `timber init actions`; `--force` writes it again. One line is by
+# hand, `registry`.
+name: timber
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      drive: {required: true}
+      component: {}
+      environment: {}
+      channel: {}
+      after: {}
+      machine: {}
+permissions: {}
+jobs:
+  timber:
+    runs-on: ${{ inputs.machine || 'ubuntu-latest' }}
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    concurrency:
+      group: timber-${{ inputs.environment || inputs.after || (github.event_name == 'delete' && format('refs/heads/{0}', github.event.ref)) || github.ref }}-${{ inputs.channel }}-${{ inputs.component }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      deployments: write
+      id-token: write
+      packages: write
+    steps:
+      - uses: boomdrivedev/timber-action@v1
+        with:
+          # The action requires it until timber learns the registry from the cloud at
+          # sign-in.
+          registry: ${{ vars.TIMBER_REGISTRY }}
+          drive: ${{ vars.TIMBER_DRIVE }}
+          # A GitHub release's credential is the job's own token.
+          credentials: |
+            ${{ secrets.TIMBER_CREDENTIALS }}
+            boom-releases=${{ github.token }}

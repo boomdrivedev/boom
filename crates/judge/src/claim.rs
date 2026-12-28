@@ -3,10 +3,13 @@
 //! that comes in from an import may carry, and the edges a version
 //! stores: its sources, the claims a decision changes, and its origins,
 //! the globs of a context, the claims a narrative includes and the
-//! notes its version answers, and the view of an outline and the
-//! narratives it holds.
+//! notes its version answers, the view of an outline and the
+//! narratives it holds, and how the two contexts of a relationship
+//! relate.
 
 use serde::{Deserialize, Serialize};
+
+use crate::relationship::Relationship;
 
 /// The kind of a claim, fixed with its name at its first proposal. With
 /// the feature `clap`, boom's command line takes it as an argument.
@@ -33,6 +36,9 @@ pub enum Kind {
     /// the narratives it holds, in order; a person judges it, and no one
     /// checks it.
     Outline,
+    /// How two contexts relate, by one pattern of domain-driven design, and
+    /// why (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+    Relationship,
 }
 
 impl Kind {
@@ -46,6 +52,7 @@ impl Kind {
             Kind::Context => "context",
             Kind::Narrative => "narrative",
             Kind::Outline => "outline",
+            Kind::Relationship => "relationship",
         }
     }
 }
@@ -163,6 +170,17 @@ pub struct Proposal {
     /// (boom-supersede-retires-an-accepted-claim).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersedes: Option<Supersession>,
+    /// The intent versions it came from, each `<name>@<version>`, each
+    /// intent one time, in the order given; written only where there is
+    /// one, and only from rule set 10
+    /// (everything-done-for-an-intent-names-it-by-version).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub intents: Vec<String>,
+    /// For a relationship, how its two contexts relate; written only
+    /// there, and only from rule set 12
+    /// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relationship: Option<Relationship>,
 }
 
 /// The accepted version of another claim that a version supersedes, and
@@ -464,7 +482,8 @@ pub fn once<T: PartialEq + Clone>(edges: &[T]) -> Vec<T> {
 /// The content a version is the fingerprint of, in the order it is
 /// written: its history, a term's repository, a term's old words, the
 /// globs of a context and its edges, a narrative's images, the claim it
-/// supersedes last, and
+/// supersedes, the intent versions it came from, and how the two contexts
+/// of a relationship relate last,
 /// each only where present, so a version with none keeps the fingerprint
 /// it had before they were.
 #[derive(Serialize)]
@@ -503,6 +522,10 @@ struct Content<'a> {
     cause: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     supersedes: Option<&'a Supersession>,
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    intents: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relationship: Option<&'a Relationship>,
 }
 
 impl Proposal {
@@ -545,6 +568,8 @@ impl Proposal {
             narratives: Vec::new(),
             cause: None,
             supersedes: None,
+            intents: Vec::new(),
+            relationship: None,
         };
         proposal.version = proposal.fingerprint(None);
         proposal
@@ -590,7 +615,9 @@ impl Proposal {
     /// `repository` and none for a term of the whole system, the old words of a term, the globs of a context, its
     /// edges `source`, `changes`, `origin` and `includes`, the answers
     /// and the images of a narrative, the view and the narratives of an outline, its
-    /// cause, and the claim it supersedes with its reason.
+    /// cause, the claim it supersedes with its reason, the intent
+    /// versions it came from, and how the two contexts of a relationship
+    /// relate.
     pub fn fingerprint(&self, repository: Option<&str>) -> String {
         let content = serde_json::to_string(&Content {
             kind: self.kind,
@@ -613,6 +640,8 @@ impl Proposal {
             narratives: &self.narratives,
             cause: self.cause.as_deref(),
             supersedes: self.supersedes.as_ref(),
+            intents: &self.intents,
+            relationship: self.relationship.as_ref(),
         })
         .expect("a version's content is JSON");
         crate::sha256_hex(content.as_bytes())[..12].to_owned()
@@ -674,6 +703,7 @@ impl Proposal {
         check_images(&self.images)?;
         self.check_outline()?;
         self.check_supersedes()?;
+        self.check_relationship()?;
         let fingerprint = self.fingerprint(repository);
         if self.version != fingerprint {
             return Err(format!(
@@ -936,11 +966,48 @@ impl Proposal {
     }
 }
 
+impl Proposal {
+    /// What only a relationship has: how its two contexts relate, in its
+    /// form. It has no scenarios and no history, and it came from no
+    /// elaboration, since version 8 of the store holds no such origin.
+    fn check_relationship(&self) -> Result<(), String> {
+        let relationship = match (self.kind, &self.relationship) {
+            (Kind::Relationship, Some(relationship)) => relationship,
+            (Kind::Relationship, None) => {
+                return Err(format!(
+                    "a relationship says how its two contexts relate: {} does not",
+                    self.name
+                ))
+            }
+            (_, None) => return Ok(()),
+            (_, Some(_)) => {
+                return Err(format!(
+                    "only a relationship says how two contexts relate: {} is {} {}",
+                    self.name,
+                    article(self.kind),
+                    self.kind.as_str()
+                ))
+            }
+        };
+        if !self.scenarios.is_empty() || self.history.is_some() {
+            return Err("a relationship has no scenarios and no history".to_owned());
+        }
+        if self.elaboration().is_some() {
+            return Err(NO_ELABORATION.to_owned());
+        }
+        relationship.check()
+    }
+}
+
+/// The words of a refusal of a relationship that names an elaboration.
+pub const NO_ELABORATION: &str =
+    "a relationship names no elaboration as its origin: it names a file or a commit";
+
 /// The article of a kind's name, `an invariant` or `a term`.
 pub fn article(kind: Kind) -> &'static str {
     match kind {
         Kind::Invariant | Kind::Assumption | Kind::Outline => "an",
-        Kind::Decision | Kind::Term | Kind::Context | Kind::Narrative => "a",
+        Kind::Decision | Kind::Term | Kind::Context | Kind::Narrative | Kind::Relationship => "a",
     }
 }
 
@@ -1615,5 +1682,211 @@ mod tests {
         );
         let refused = history.check(&[]).unwrap_err();
         assert!(refused.contains("has no base"), "{refused}");
+    }
+
+    /// A version of each kind, as boom proposed it before intents came.
+    fn before_intents() -> Vec<Proposal> {
+        let body = Some("a".repeat(64));
+        let mut narrative = Proposal::new(
+            Kind::Narrative,
+            "money-in-the-ledger",
+            "Money in the ledger",
+            Vec::new(),
+            body.clone(),
+            None,
+            None,
+        );
+        narrative.includes = vec!["money-has-currency@0123456789ab".to_owned()];
+        narrative.version = narrative.fingerprint(None);
+        let mut outline = Proposal::new(
+            Kind::Outline,
+            "the-design-book",
+            "The design book",
+            Vec::new(),
+            None,
+            None,
+            None,
+        );
+        outline.view = Some(BOOK.to_owned());
+        outline.narratives = vec!["money-in-the-ledger@0123456789ab".to_owned()];
+        outline.version = outline.fingerprint(None);
+        vec![
+            Proposal::new(
+                Kind::Invariant,
+                "money-has-currency",
+                "Every amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            ),
+            Proposal::new(
+                Kind::Decision,
+                "amounts-in-cents",
+                "Amounts are kept in cents.",
+                Vec::new(),
+                body,
+                Some("0123456789ab".to_owned()),
+                None,
+            ),
+            Proposal::new(
+                Kind::Assumption,
+                "rates-change-daily",
+                "Exchange rates change once a day.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            ),
+            Proposal::term(
+                "ledger",
+                "The book of every amount.",
+                None,
+                None,
+                Some("boom"),
+                &["journal".to_owned()],
+            ),
+            Proposal::context(
+                "ledger-core",
+                "The core of the ledger.",
+                None,
+                None,
+                &["boom:crates/boom/src/**".to_owned()],
+            ),
+            narrative,
+            outline,
+        ]
+    }
+
+    /// A version that names no intent keeps the fingerprint that boom
+    /// gave it before intents came: each kind's, as boom computed it then,
+    /// and its entry writes no `intents`.
+    #[test]
+    fn a_version_with_no_intent_keeps_its_fingerprint() {
+        let fingerprints: Vec<(&str, String)> = before_intents()
+            .iter()
+            .map(|version| (version.kind.as_str(), version.version.clone()))
+            .collect();
+        assert_eq!(
+            fingerprints,
+            [
+                ("invariant", "c9eb54c4520d".to_owned()),
+                ("decision", "88e82c0ebad1".to_owned()),
+                ("assumption", "f71d96e28511".to_owned()),
+                ("term", "93e260426213".to_owned()),
+                ("context", "b33f57692eec".to_owned()),
+                ("narrative", "ea7540f96104".to_owned()),
+                ("outline", "b9b7fcc368e5".to_owned()),
+            ]
+        );
+        for version in before_intents() {
+            let written = serde_json::to_string(&version).unwrap();
+            assert!(!written.contains("intents"), "{written}");
+        }
+    }
+
+    /// The same words with one more intent give another version: the
+    /// intents are part of its content, and its entry writes them.
+    #[test]
+    fn one_more_intent_gives_another_version() {
+        let mut version = before_intents().remove(0);
+        let before = version.version.clone();
+        version.intents = vec!["orders-ship-in-a-day@0123456789ab".to_owned()];
+        let one = version.fingerprint(None);
+        assert_ne!(one, before);
+        version
+            .intents
+            .push("checkout-in-under-a-minute@ba9876543210".to_owned());
+        let two = version.fingerprint(None);
+        assert_ne!(two, one);
+        assert_ne!(two, before);
+        version.version = two;
+        let written = serde_json::to_string(&version).unwrap();
+        assert!(
+            written.ends_with(
+                r#""intents":["orders-ship-in-a-day@0123456789ab","checkout-in-under-a-minute@ba9876543210"]}"#
+            ),
+            "{written}"
+        );
+        let read: Proposal = serde_json::from_str(&written).unwrap();
+        assert_eq!(read, version);
+    }
+
+    /// A relationship of `catalog`, upstream with `roles`, and `checkout`.
+    fn relating(roles: &[crate::relationship::UpstreamRole]) -> Proposal {
+        use crate::relationship::{DownstreamRole, Parties, Pattern, Relationship, Side};
+        let mut version = Proposal::new(
+            Kind::Relationship,
+            "checkout-conforms-to-catalog",
+            "Checkout charges each price as catalog publishes it.",
+            Vec::new(),
+            None,
+            None,
+            None,
+        );
+        version.relationship = Some(Relationship {
+            pattern: Pattern::Conformist,
+            parties: Parties::Sides {
+                upstream: Side {
+                    context: "catalog@0123456789ab".to_owned(),
+                    roles: roles.to_vec(),
+                },
+                downstream: Side {
+                    context: "checkout@ba9876543210".to_owned(),
+                    roles: vec![DownstreamRole::Conformist],
+                },
+            },
+            terms: Vec::new(),
+        });
+        version.version = version.fingerprint(None);
+        version
+    }
+
+    /// How two contexts relate is part of a version's content, and a
+    /// version of another kind writes none of it.
+    #[test]
+    fn one_more_role_gives_another_version() {
+        use crate::relationship::UpstreamRole;
+        let one = relating(&[]);
+        let two = relating(&[UpstreamRole::PublishedLanguage]);
+        assert_ne!(one.version, two.version);
+        for version in [one, two] {
+            assert_eq!(version.check(&["shop".to_owned()]), Ok(()));
+            let written = serde_json::to_string(&version).unwrap();
+            assert_eq!(serde_json::from_str::<Proposal>(&written).unwrap(), version);
+        }
+        for version in before_intents() {
+            let written = serde_json::to_string(&version).unwrap();
+            assert!(!written.contains("relationship"), "{written}");
+        }
+    }
+
+    /// Only a relationship says how two contexts relate, and each one does.
+    #[test]
+    fn a_relationship_and_its_kind_go_together() {
+        let refused = |change: &dyn Fn(&mut Proposal)| {
+            let mut version = relating(&[]);
+            change(&mut version);
+            version.version = version.fingerprint(None);
+            version.check(&["shop".to_owned()]).unwrap_err()
+        };
+        for (why, words) in [
+            (
+                refused(&|version| version.relationship = None),
+                "a relationship says how its two contexts relate",
+            ),
+            (
+                refused(&|version| version.kind = Kind::Invariant),
+                "only a relationship says how two contexts relate",
+            ),
+            (
+                refused(&|version| {
+                    version.origin = vec![Origin::elaboration_named("shop/checkout").unwrap()];
+                }),
+                "names no elaboration as its origin",
+            ),
+        ] {
+            assert!(why.contains(words), "{words}: {why}");
+        }
     }
 }

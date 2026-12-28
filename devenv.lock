@@ -17,22 +17,6 @@
         "type": "github"
       }
     },
-    "flake-compat": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1767039857,
-        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
-        "owner": "NixOS",
-        "repo": "flake-compat",
-        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "flake-compat",
-        "type": "github"
-      }
-    },
     "flume": {
       "flake": false,
       "locked": {
@@ -50,43 +34,39 @@
         "type": "github"
       }
     },
-    "git-hooks": {
+    "headwater": {
       "inputs": {
-        "flake-compat": "flake-compat",
-        "nixpkgs": [
-          "nixpkgs"
-        ]
+        "nixpkgs": "nixpkgs",
+        "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1790500375,
-        "narHash": "sha256-XN3sDtn8TU9hAc9xqZ+SqRB/HHm2wjxM6aSWYLJU+oo=",
-        "owner": "cachix",
-        "repo": "git-hooks.nix",
-        "rev": "a0e4241b51206fbcbf52fd322eb5f0cd80f153c4",
+        "lastModified": 1798168364,
+        "narHash": "sha256-uFvpr48xU40rCVT0YgHRIsQ2WMtSgMvkR7hcYCGrM5g=",
+        "owner": "boomdrivedev",
+        "repo": "headwater",
+        "rev": "b08ce81a368acb306d2889ca5d53ce7b28d96745",
         "type": "github"
       },
       "original": {
-        "owner": "cachix",
-        "repo": "git-hooks.nix",
+        "owner": "boomdrivedev",
+        "ref": "v0.10.0",
+        "repo": "headwater",
         "type": "github"
       }
     },
     "nixpkgs": {
-      "inputs": {
-        "nixpkgs-src": "nixpkgs-src"
-      },
       "locked": {
-        "lastModified": 1789506231,
-        "narHash": "sha256-vNkJbtmqyBfFhn/HnzQo4ROuoyYWuy/allqTfJb4kMY=",
-        "owner": "cachix",
-        "repo": "devenv-nixpkgs",
-        "rev": "c2f38fe7f9e04d9aadd354d380f2bd40531d9737",
+        "lastModified": 1794890597,
+        "narHash": "sha256-lME2lHoDHAaSHP3/okgiVoJ0icVEvsQH8LeU3We7tcc=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
         "type": "github"
       },
       "original": {
-        "owner": "cachix",
-        "ref": "rolling",
-        "repo": "devenv-nixpkgs",
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },
@@ -107,14 +87,94 @@
         "type": "github"
       }
     },
+    "nixpkgs_2": {
+      "inputs": {
+        "nixpkgs-src": "nixpkgs-src"
+      },
+      "locked": {
+        "lastModified": 1789506231,
+        "narHash": "sha256-vNkJbtmqyBfFhn/HnzQo4ROuoyYWuy/allqTfJb4kMY=",
+        "owner": "cachix",
+        "repo": "devenv-nixpkgs",
+        "rev": "c2f38fe7f9e04d9aadd354d380f2bd40531d9737",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "ref": "rolling",
+        "repo": "devenv-nixpkgs",
+        "type": "github"
+      }
+    },
+    "plugin-openspec": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797954081,
+        "narHash": "sha256-KHOnaUekBA7VJnCX0SQhegYyPZawC5PWbxii0ob0p2o=",
+        "owner": "boomdrivedev",
+        "repo": "plugin-openspec",
+        "rev": "08811af81e77344b3cdb048d20b87f88883f6a35",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boomdrivedev",
+        "ref": "v0.1.0",
+        "repo": "plugin-openspec",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "devenv": "devenv",
         "flume": "flume",
-        "git-hooks": "git-hooks",
-        "nixpkgs": "nixpkgs",
+        "headwater": "headwater",
+        "nixpkgs": "nixpkgs_2",
+        "plugin-openspec": "plugin-openspec",
+        "schemas": "schemas",
         "sluice": "sluice",
         "treefmt-nix": "treefmt-nix"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "headwater",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795082704,
+        "narHash": "sha256-YK+6Nl8oR2Fhh3YO3DhBNCN7TmIGWw3tLhk25kfiWw4=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "85d4adbbd952fcaf89fed3cb4ba540a4770d6e64",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "schemas": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798466631,
+        "narHash": "sha256-hB2ymfrCOS+sg9FhwEN/S9fIVuOFe2iMQDfMAzeNSb8=",
+        "owner": "boomdrivedev",
+        "repo": "schemas",
+        "rev": "520da9352c925a82e326a4b1a15f1f9d0d6e2f88",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boomdrivedev",
+        "repo": "schemas",
+        "rev": "520da9352c925a82e326a4b1a15f1f9d0d6e2f88",
+        "type": "github"
       }
     },
     "sluice": {

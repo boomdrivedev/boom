@@ -1,6 +1,5 @@
 [package]
 name = "boom-judge"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Boom's judge, its reading of entries, its signature check, the store's tables, the materializer and a narrative's page, with no SQLite, runtime or network, for the machine and as WebAssembly."
@@ -36,6 +35,14 @@ weir-instance.workspace = true
 # The check of a security key's signature, in the namespace boom, and the
 # names that show a key to a person.
 weir-sign.workspace = true
+
+# The store's tables in SQLite in memory, for the tests that write rows and
+# read them back: boom's release of rusqlite. A test's dependency alone,
+# so the crate itself takes no SQLite
+# (booms-judge-crate-takes-no-sqlite-runtime-or-network), which
+# check-dependencies.sh reads of its normal dependencies.
+[dev-dependencies]
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
 
 # The WebAssembly module's bindings for a JavaScript host, and the
 # JavaScript backends of the randomness that ssh-key's p256 (getrandom

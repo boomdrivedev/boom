@@ -5,9 +5,10 @@
 # crates/judge/build-wasm.sh, which the
 # module's test builds it with too, so the module that the cloud runs is
 # the one that boom's test replays
-# (booms-flake-gives-booms-webassembly-judge-as-a-package). Its version is
-# the one the flake reads from Cargo.toml's [workspace.package], boom's
-# (a-build-takes-its-version-from-its-tree).
+# (booms-flake-gives-booms-webassembly-judge-as-a-package). It carries the
+# boom package's revision and no version
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision;
+# a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
 {
   lib,
   stdenv,
@@ -18,7 +19,7 @@
   rust,
   src,
   lockFile,
-  version,
+  revision,
 }:
 let
   platform = makeRustPlatform {
@@ -27,8 +28,8 @@ let
   };
 in
 stdenv.mkDerivation {
-  pname = "boom-judge-wasm";
-  inherit version src;
+  name = "boom-judge-wasm";
+  inherit src;
   # Cargo.lock's crates, each git package at the revision the lock names by
   # the hash git-crates.nix holds beside it, vendored so that cargo builds
   # offline (a-tools-flake-takes-each-git-dependency-from-its-lock).
@@ -62,10 +63,14 @@ stdenv.mkDerivation {
   '';
   # The tests run in the devenv shell, through moon.
   doCheck = false;
-  # The wasm-bindgen CLI that it builds with, whose version nix:test reads.
-  passthru.wasmBindgen = wasm-bindgen-cli_0_2_127;
-  # The binaryen that it builds with, whose version nix:test reads.
-  passthru.wasmOpt = binaryen;
+  passthru = {
+    # The wasm-bindgen CLI that it builds with, whose version nix:test reads.
+    wasmBindgen = wasm-bindgen-cli_0_2_127;
+    # The binaryen that it builds with, whose version nix:test reads.
+    wasmOpt = binaryen;
+    # The boom package's revision.
+    inherit revision;
+  };
   meta = {
     description = "boom's judge as a WebAssembly module, with its bindings for a JavaScript host";
     homepage = "https://github.com/boomdrivedev/boom";

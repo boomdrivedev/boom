@@ -1,13 +1,13 @@
 //! `boom hook`: what boom gives the session of an agent, and when. At
-//! session start, the rules in full and the other
-//! claims by name, with a menu. Before the first edit of a file in a
+//! session start, how to read the rules of the
+//! repository, within the limit of the harness. Before the first edit of a file in a
 //! context, a stop with the rules of the context and their bodies. One
 //! line for the person. The record of a session, outside each repository
 //! and outside the store.
 
 use super::hooks_store::{
-    accepted, edit, head, reason, sluice, started, version, FORGE, HOST, HOST_GLOB, ONE_READ,
-    ONE_READ_WORDS, QUEUE, QUEUE_WORDS, RUNS, SLUICE,
+    accepted, edit, head, many_contexts, many_rules, reason, sluice, started, unreadable, version,
+    FORGE, HOST, HOST_GLOB, ONE_READ, ONE_READ_WORDS, QUEUE, QUEUE_WORDS, RUNS, SLUICE,
 };
 use super::support;
 
@@ -18,6 +18,9 @@ use support::{path_arg, Holding, Place, SHORT_WAIT};
 
 const READER: &str = "sluice-reader";
 const SITE: &str = "sluice-site";
+
+/// The line that session start gives after a compaction alone.
+const COMPACTED: &str = "Your conversation was compacted. Read again, with `boom show`, each rule that your plan, your brief or your draft names.\n";
 
 /// `boom hook <event>` on the place's store, with `event` on standard
 /// input and the place's environment.
@@ -47,6 +50,23 @@ fn answer(outcome: &boom::cli::Outcome) -> Value {
     assert_eq!(outcome.stderr, "", "{outcome:?}");
     assert!(outcome.stdout.ends_with('\n'), "{outcome:?}");
     serde_json::from_str(&outcome.stdout).unwrap()
+}
+
+/// The text that a hook of session start gives the agent.
+fn agents_text(answer: &Value) -> String {
+    answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The text that a start of `source` in `folder` gives the agent.
+fn text_at(place: &Place, folder: &std::path::Path, source: &str) -> String {
+    agents_text(&answer(&hook(
+        place,
+        "session-start",
+        &started("s-1", folder, source),
+    )))
 }
 
 /// Asserts the hook exited 0 with both streams empty.
@@ -88,12 +108,14 @@ fn the_store_does_not_change() {
     // Tables of an older shape: each hook answers from the tables built
     // again from the log, and commits nothing. The test reads the log's
     // events itself, so no command of its own builds the tables first.
+    let tables = place.tables_file();
+    let stem = tables.trim_end_matches(".db");
     let current = || {
         place.state_files().iter().any(|path| {
             path.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with(&format!("state{}", boom::ledger::state_hash()))
+                .starts_with(stem)
         })
     };
     let before = place.rows();
@@ -119,51 +141,250 @@ fn the_store_does_not_change() {
 // Session start
 
 #[test]
-fn session_start_gives_the_rules_in_full_and_the_other_claims_by_name() {
+fn the_text_at_a_start() {
     let place = Place::new();
-    let (_, folder) = sluice(&place);
+    let (ada, folder) = sluice(&place);
+    many_rules(&place, &ada, 31);
+    accepted(
+        &place,
+        &ada,
+        &["propose", "term", "link", "A name of an entry.", "--system"],
+    );
     let entry = head(&place);
     let answer = answer(&hook(
         &place,
         "session-start",
         &started("s-1", &folder, "startup"),
     ));
-    let first = format!("Boom: 4 claims for sluice, at entry {entry}");
-    assert_eq!(answer["systemMessage"], first);
+    assert_eq!(
+        answer["systemMessage"],
+        format!("Boom: 36 claims for sluice, at entry {entry}")
+    );
     assert_eq!(
         answer["hookSpecificOutput"]["hookEventName"],
         "SessionStart"
     );
-    let text = answer["hookSpecificOutput"]["additionalContext"]
-        .as_str()
-        .unwrap();
-    let queue = place.show(QUEUE)["accepted"].as_str().unwrap().to_owned();
-    let run_log = place.show("run-log")["accepted"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let expected = format!(
-        "{first}
-Rules, 2. Each one holds for each change in sluice:
-invariant {QUEUE}@{queue}: {QUEUE_WORDS}
-term run-log@{run_log}: The log of a run.
-Decisions, 1, by name:
-decision one-worker-limit-per-tool
-Contexts, 1, by name:
-context sluice-host
+    // Three numbers, and no statement, no rule and no decision.
+    assert_eq!(
+        agents_text(&answer),
+        format!(
+            "Where your instructions open the rules with 'These are the accepted rules that bind work in this repository', you hold them. Otherwise you do not hold them yet. 35 rules bind sluice at entry {entry}: 1 of the whole system, 33 of sluice, 1 of its contexts.
+Before you plan, design or judge work: run `boom rules`, save the text to a file, and read the file whole, in parts where your reader has a limit.
+Before you build: read each rule that your plan or your brief names, with `boom show <name>`.
 More:
-- boom show <name>: a claim in full. A rule gives what breaks it, what does not, and its source.
-- boom query --path sluice:<path>: the claims for a file, with those of its contexts.
 - boom search <words>: the claims whose words hold <words>.
+- boom show <name>: a claim in full, with its version. A rule gives what breaks it and what does not.
+- boom propose <kind> <name> \"<statement>\": propose a claim for a person to accept. Load the skill boom:proposing-claims first.
+Contexts, 1, whose rules come at your first edit of a file in each: sluice-host.
 "
+        )
     );
-    assert_eq!(text, expected);
-    // No body, no claim bound only to a context, no line for a kind with
-    // no claim.
-    assert!(!text.contains("## Context"), "{text}");
-    assert!(!text.contains(ONE_READ), "{text}");
-    assert!(!text.contains("sluices-runs-end"), "{text}");
-    assert!(!text.contains("Assumptions"), "{text}");
+}
+
+#[test]
+fn the_words_by_which_an_agent_knows_that_it_holds_the_rules() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    let text = text_at(&place, &folder, "startup");
+    let quoted = text.split('\'').nth(1).unwrap();
+    let rules = place.run_in(&folder, &["rules"]);
+    assert_eq!(rules.code, 0, "{rules:?}");
+    assert!(quoted.len() > 20, "{text}");
+    assert!(rules.stdout.starts_with(quoted), "{quoted}: {rules:?}");
+}
+
+#[test]
+fn a_repository_with_no_context() {
+    let place = Place::new();
+    let ada = place.made();
+    place.repo_added(&ada, "sluice", SLUICE);
+    let folder = place.repository("sluice", Some(SLUICE));
+    accepted(
+        &place,
+        &ada,
+        &[
+            "propose",
+            "invariant",
+            QUEUE,
+            QUEUE_WORDS,
+            "--repository",
+            "sluice",
+        ],
+    );
+    let text = text_at(&place, &folder, "startup");
+    let entry = head(&place);
+    assert!(
+        text.contains(&format!(
+            "1 rule binds sluice at entry {entry}: 0 of the whole system, 1 of sluice.\n"
+        )),
+        "{text}"
+    );
+    assert!(!text.to_lowercase().contains("context"), "{text}");
+}
+
+#[test]
+fn a_claim_bound_to_a_context_only() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    assert_eq!(
+        place.show(ONE_READ)["kind"],
+        "invariant",
+        "bound to {HOST} alone"
+    );
+    let text = text_at(&place, &folder, "startup");
+    let entry = head(&place);
+    assert!(
+        text.contains(&format!(
+            "3 rules bind sluice at entry {entry}: 0 of the whole system, 2 of sluice, 1 of its contexts.\n"
+        )),
+        "{text}"
+    );
+    assert!(text.contains(&format!("in each: {HOST}.\n")), "{text}");
+}
+
+/// The start and `boom rules` give the same three numbers, each the
+/// number of distinct names that `boom rules` lists there: a rule in two
+/// contexts, which it lists under both, counts one time.
+#[test]
+fn the_same_numbers_as_boom_rules() {
+    let place = Place::new();
+    let (ada, folder) = sluice(&place);
+    many_rules(&place, &ada, 3);
+    for (kind, name, words, bound) in [
+        ("term", "link", "A name of an entry.", &["--system"][..]),
+        (
+            "context",
+            SITE,
+            "The site of sluice.",
+            &["--path", "sluice:site/**"],
+        ),
+        (
+            "invariant",
+            "it-binds-two-contexts",
+            "It binds two contexts.",
+            &["--context", HOST, "--context", SITE],
+        ),
+        (
+            "invariant",
+            "it-binds-both",
+            "It binds sluice and a context.",
+            &["--repository", "sluice", "--context", HOST],
+        ),
+    ] {
+        let mut args = vec!["propose", kind, name, words];
+        args.extend(bound);
+        accepted(&place, &ada, &args);
+    }
+
+    let rules = place.run_in(&folder, &["rules"]);
+    assert_eq!(rules.code, 0, "{rules:?}");
+    let rules = rules.stdout;
+    assert_eq!(
+        rules.matches("it-binds-two-contexts:").count(),
+        2,
+        "{rules}"
+    );
+    // The names under each heading that opens so, each one time.
+    let names = |heading: &str| -> usize {
+        rules
+            .split("\n\n")
+            .filter(|part| part.starts_with(heading))
+            .flat_map(|part| part.lines().skip(1))
+            .map(|line| line.split_once(": ").unwrap().0)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
+    let system = names("The rules of the whole system:");
+    let own = names("The rules of sluice, ");
+    let contexts = names("The rules of the context ");
+    assert_eq!((system, own, contexts), (1, 6, 2), "{rules}");
+
+    assert!(
+        rules.contains(&format!(
+            "\nThe rules of sluice, {own}, beside the {system} of the whole system above and the {contexts} of its contexts below, at entry "
+        )),
+        "{rules}"
+    );
+    let text = text_at(&place, &folder, "startup");
+    assert!(
+        text.contains(&format!(
+            " {} rules bind sluice at entry {}: {system} of the whole system, {own} of sluice, {contexts} of its contexts.\n",
+            system + own + contexts,
+            head(&place)
+        )),
+        "{text}"
+    );
+}
+
+#[test]
+fn many_rules_at_a_start() {
+    let place = Place::new();
+    let ada = place.made();
+    place.repo_added(&ada, "sluice", SLUICE);
+    let folder = place.repository("sluice", Some(SLUICE));
+    many_rules(&place, &ada, 300);
+    let text = text_at(&place, &folder, "startup");
+    assert!(text.chars().count() < 5_000, "{text}");
+    assert!(text.contains("300 rules bind sluice at entry "), "{text}");
+}
+
+/// Asserts the text of a start of `source` where `sluice` has 200
+/// contexts: their number, and no name.
+fn many_contexts_at(source: &str) -> String {
+    let place = Place::new();
+    let ada = place.made();
+    place.repo_added(&ada, "sluice", SLUICE);
+    let folder = place.repository("sluice", Some(SLUICE));
+    let names = many_contexts(&place, &ada, 200);
+    let text = text_at(&place, &folder, source);
+    assert!(text.chars().count() < 5_000, "{text}");
+    assert!(
+        text.contains("This repository has 200 contexts, whose rules come at your first edit of a file in each. `boom rules` lists them.\n"),
+        "{text}"
+    );
+    for name in &names {
+        assert!(!text.contains(name.as_str()), "{name}: {text}");
+    }
+    let rules = place.run_in(&folder, &["rules"]).stdout;
+    for name in &names {
+        assert!(rules.contains(name.as_str()), "{name}: {rules}");
+    }
+    text
+}
+
+#[test]
+fn many_contexts_at_a_startup() {
+    many_contexts_at("startup");
+}
+
+// After a compaction
+
+#[test]
+fn compacted_session_is_told_to_read_its_rules_again() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    let start = text_at(&place, &folder, "startup");
+    assert_eq!(
+        text_at(&place, &folder, "compact"),
+        format!("{start}{COMPACTED}")
+    );
+}
+
+#[test]
+fn compacted_is_said_at_no_other_start() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    let start = text_at(&place, &folder, "startup");
+    assert!(!start.contains("compacted"), "{start}");
+    for source in ["resume", "clear"] {
+        assert_eq!(text_at(&place, &folder, source), start, "{source}");
+    }
+}
+
+#[test]
+fn compacted_session_with_many_contexts() {
+    let text = many_contexts_at("compact");
+    assert!(text.ends_with(COMPACTED), "{text}");
 }
 
 #[test]
@@ -335,6 +556,169 @@ fn a_context_with_no_claim() {
             "sluice:site/**",
         ],
     );
+    silent(&hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, "site/index.md", "x"),
+    ));
+    assert!(!record(&place, "s-1").join(SITE).exists());
+}
+
+/// An agent's proposal of the relationship `name`, the second of `sides`
+/// conforming to the first, with `extra`, giving its version.
+fn relating(place: &Place, name: &str, sides: [&str; 2], extra: &[&str]) -> String {
+    let mut args = vec![
+        "propose",
+        "relationship",
+        name,
+        "The one takes the words of the other as they are.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        sides[0],
+        "--downstream",
+        sides[1],
+        "--provenance",
+        "run-1",
+    ];
+    args.extend(extra);
+    version(&place.json(&args))
+}
+
+/// The store of [`sluice`] with the accepted context `sluice-site`, which
+/// no claim binds, giving ada's key and the folder.
+fn with_site(place: &Place) -> (String, PathBuf) {
+    let (ada, folder) = sluice(place);
+    accepted(
+        place,
+        &ada,
+        &[
+            "propose",
+            "context",
+            SITE,
+            "The site of sluice.",
+            "--path",
+            "sluice:site/**",
+        ],
+    );
+    (ada, folder)
+}
+
+/// A first edit in a context that a rule binds and a relationship names
+/// gets the relationship's line, and then the rule with its body
+/// (session-context's "A context with a relationship and a rule").
+#[test]
+fn relationships_with_a_rule() {
+    let place = Place::new();
+    let (ada, folder) = with_site(&place);
+    let held = relating(&place, "the-host-conforms", [SITE, HOST], &[]);
+    place.accepted("the-host-conforms", &held, &ada);
+    let stopped = answer(&hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, FORGE, "x"),
+    ));
+    assert_eq!(
+        stopped["systemMessage"],
+        "Boom: 1 relationship, 1 rule and 1 decision for sluice-host"
+    );
+    let text = reason(&stopped);
+    let line = text
+        .find(&format!(
+            "relationship the-host-conforms@{held}: sluice-site -> sluice-host: conformist\n"
+        ))
+        .unwrap_or_else(|| panic!("{text}"));
+    let rule = text.find(&format!("invariant {ONE_READ}@")).unwrap();
+    assert!(line < rule, "{text}");
+    assert!(
+        text.contains("a forge read for each client request"),
+        "{text}"
+    );
+}
+
+/// A first edit in a context that no claim binds and a relationship names
+/// is stopped with the relationship's line, and the record of the session
+/// holds the context (session-context's "A context with a relationship
+/// alone").
+#[test]
+fn relationships_alone() {
+    let place = Place::new();
+    let (ada, folder) = with_site(&place);
+    let held = relating(&place, "the-host-conforms", [SITE, HOST], &[]);
+    place.accepted("the-host-conforms", &held, &ada);
+    let site = edit("s-1", &folder, "site/index.md", "x");
+    let stopped = answer(&hook(&place, "pre-tool-use", &site));
+    assert_eq!(
+        stopped["systemMessage"],
+        "Boom: 1 relationship for sluice-site"
+    );
+    let text = reason(&stopped);
+    assert!(
+        text.contains("sluice-site -> sluice-host: conformist"),
+        "{text}"
+    );
+    assert!(
+        text.contains("so that you read the relationships of the context first"),
+        "{text}"
+    );
+    assert!(record(&place, "s-1").join(SITE).is_file());
+    silent(&hook(&place, "pre-tool-use", &site));
+}
+
+/// A first edit gives one line for each of two relationships of the same
+/// two contexts, by name (session-context's "Two relationships of the same
+/// two contexts").
+#[test]
+fn relationships_of_the_same_two_contexts() {
+    let place = Place::new();
+    let (ada, folder) = with_site(&place);
+    accepted(
+        &place,
+        &ada,
+        &[
+            "propose",
+            "term",
+            "page-view",
+            "One read of a page.",
+            "--repository",
+            "sluice",
+        ],
+    );
+    let first = relating(
+        &place,
+        "the-host-conforms",
+        [SITE, HOST],
+        &["--term", "page-view=sluice-site"],
+    );
+    place.accepted("the-host-conforms", &first, &ada);
+    let second = relating(
+        &place,
+        "a-site-conforms",
+        [HOST, SITE],
+        &["--term", "run-log=sluice-host"],
+    );
+    place.accepted("a-site-conforms", &second, &ada);
+    let text = reason(&answer(&hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, "site/index.md", "x"),
+    )));
+    assert!(
+        text.contains(&format!(
+            "relationship a-site-conforms@{second}: sluice-host -> sluice-site: conformist; run-log crosses, sluice-host defines it\n\
+             relationship the-host-conforms@{first}: sluice-site -> sluice-host: conformist; page-view crosses, sluice-site defines it\n"
+        )),
+        "{text}"
+    );
+}
+
+/// An edit in a context that only a waiting relationship names passes in
+/// silence (session-context's "A relationship that waits").
+#[test]
+fn relationships_that_wait() {
+    let place = Place::new();
+    let (_, folder) = with_site(&place);
+    relating(&place, "the-host-conforms", [SITE, HOST], &[]);
     silent(&hook(
         &place,
         "pre-tool-use",
@@ -602,18 +986,6 @@ fn a_file_in_no_registered_repository() {
 
 // A hook names what it cannot read
 
-/// The store's tables are not a database, so the store does not open.
-fn unreadable(place: &Place) {
-    place.tables_deleted();
-    std::fs::write(
-        place
-            .store_folder()
-            .join(format!("state{}.db", boom::ledger::state_hash())),
-        b"not a database, of any SQLite",
-    )
-    .unwrap();
-}
-
 #[test]
 fn a_store_that_cannot_be_read() {
     let place = Place::new();
@@ -632,7 +1004,7 @@ fn a_store_that_cannot_be_read() {
 
 /// Asserts that session start answered as where it cannot read the store:
 /// exit 0, one line for the person that names the store, and for the
-/// agent the cause and `boom query`. It gives the cause.
+/// agent the cause and `boom rules`. It gives the cause.
 fn no_claims_given(place: &Place, outcome: &boom::cli::Outcome) -> String {
     let answer = answer(outcome);
     let line = answer["systemMessage"].as_str().unwrap();
@@ -652,8 +1024,42 @@ fn no_claims_given(place: &Place, outcome: &boom::cli::Outcome) -> String {
         .as_str()
         .unwrap();
     assert!(text.contains(cause.trim_end_matches('.')), "{text}");
-    assert!(text.contains("`boom query`"), "{text}");
+    assert!(
+        text.contains("`boom rules` gives the rules of this repository."),
+        "{text}"
+    );
     cause.to_owned()
+}
+
+#[test]
+fn a_store_that_cannot_be_read_after_a_compaction() {
+    let place = Place::new();
+    let (_, folder) = sluice(&place);
+    unreadable(&place);
+    let outcome = hook(&place, "session-start", &started("s-1", &folder, "compact"));
+    no_claims_given(&place, &outcome);
+    let text = agents_text(&answer(&outcome));
+    assert!(text.ends_with(&format!("\n{COMPACTED}")), "{text}");
+    let text = text_at(&place, &folder, "startup");
+    assert!(!text.contains("compacted"), "{text}");
+}
+
+#[test]
+fn a_store_that_cannot_be_read_for_a_long_cause() {
+    let cause = "a long cause ".repeat(500);
+    let cause = &cause[..6_000];
+    for compacted in [false, true] {
+        let answer = boom::hook::no_claims_given(cause, compacted);
+        assert_eq!(
+            answer["systemMessage"],
+            format!("Boom: no claims given: {}", cause.trim())
+        );
+        let text = agents_text(&answer);
+        assert!(text.contains(&cause[..1_000]), "{text}");
+        assert!(!text.contains(&cause[..1_001]), "{text}");
+        assert!(text.contains("`boom rules`"), "{text}");
+        assert!(text.chars().count() < 5_000, "{text}");
+    }
 }
 
 #[test]
@@ -675,11 +1081,6 @@ fn a_session_starts_while_a_command_holds_the_store() {
     let mut place = Place::new();
     let (_, folder) = sluice(&place);
     let entry = head(&place);
-    let queue = place.show(QUEUE)["accepted"].as_str().unwrap().to_owned();
-    let run_log = place.show("run-log")["accepted"]
-        .as_str()
-        .unwrap()
-        .to_owned();
     place.env.store_wait = SHORT_WAIT;
     let holding = Holding::with(&place, |location| {
         boom::store::Store::open(location).unwrap()
@@ -691,15 +1092,11 @@ fn a_session_starts_while_a_command_holds_the_store() {
         answer["systemMessage"],
         format!("Boom: 4 claims for sluice, at entry {entry}")
     );
-    let text = answer["hookSpecificOutput"]["additionalContext"]
-        .as_str()
-        .unwrap();
-    for rule in [
-        format!("invariant {QUEUE}@{queue}: {QUEUE_WORDS}\n"),
-        format!("term run-log@{run_log}: The log of a run.\n"),
-    ] {
-        assert!(text.contains(&rule), "{rule}: {text}");
-    }
+    let text = agents_text(&answer);
+    assert!(
+        text.contains(&format!("3 rules bind sluice at entry {entry}: ")),
+        "{text}"
+    );
 }
 
 /// A process that answers no read holds the store past the wait, as
@@ -771,11 +1168,11 @@ fn session_start_gives_no_narrative() {
     let text = answer["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap();
-    assert!(
-        text.contains("A refund never exceeds the payment."),
-        "{text}"
+    assert!(text.contains("1 rule binds shop at entry "), "{text}");
+    assert_eq!(
+        answer["systemMessage"],
+        format!("Boom: 1 claim for shop, at entry {}", head(&place))
     );
-    assert!(text.starts_with("Boom: 1 claim for shop"), "{text}");
     for absent in ["shop-end-to-end", "narrative", "note", "Say what"] {
         assert!(!text.contains(absent), "{absent}: {text}");
     }
@@ -828,10 +1225,7 @@ fn session_start_gives_no_outline() {
     let text = answer["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap();
-    assert!(
-        text.contains("A refund never exceeds the payment."),
-        "{text}"
-    );
+    assert!(text.contains("1 rule binds shop at entry "), "{text}");
     for absent in ["shop-design-book", "outline", "The design book"] {
         assert!(!text.contains(absent), "{absent}: {text}");
     }

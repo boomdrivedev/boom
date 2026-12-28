@@ -4,6 +4,9 @@ A ledger of what a project has claimed about itself, invariants,
 decisions, assumptions and terms, with every view of it (rules for a scope,
 decision records, a design book, a context map) computed from the
 ledger, and `boom check` reading the work against the claims that hold.
+The program `boom` (`crates/boom-program`) names the tree id of the files
+that it was built from and no commit, so the same files give the same
+build (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`).
 The crate keeps a drive's ledger as the drive's boom store, the
 LiveStore store `boom_<drive>` in `stores/boom_<drive>/` of the folder
 that `--store` names, by default `boom/` under `$XDG_DATA_HOME`, opened
@@ -11,9 +14,19 @@ through `weir-resident`. The drive is `--drive <id>`, else
 `BOOM_DRIVE`, else `local`. Each entry is an event that holds its
 signed part as written, its signature and the blobs it names first, and
 a hash tree of Certificate Transparency over the events proves the log.
-The store's schema, one folder for each version, `schema/v1/` and
-`schema/v2/`, describes the signed part of each event's entry in a
-definition named for its event, `proposed_entry` for `v1.Proposed`.
+The store's schema is `stores/boom/` of the set that
+`boomdrivedev/schemas` publishes, one folder for each version, at the
+commit that `devenv.yaml` pins as the input `schemas`; this repository
+keeps no schema file of a store
+(`a-tool-builds-each-schema-only-from-its-pinned-set`). The devenv shell
+gives the set's folder as `BOOM_PUBLISHED_SCHEMAS`, which boom's tests
+read, and no build of boom does: `weir schema gen
+"$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`
+writes the Rust of the events from it, which a test holds to what weir
+writes. To move the pin, change the commit in `devenv.yaml`, run `devenv
+update schemas` and write the Rust again. The schema describes
+the signed part of each event's entry in a definition named for its
+event, `proposed_entry` for `v1.Proposed`.
 Version 2 holds a key's add and its removal, `v2.KeyAdded` and
 `v2.KeyRemoved`, and a member's accept and reject, `v2.Accepted` and
 `v2.Rejected` under `boomdrive.record.accept`, which the cloud writes,
@@ -21,22 +34,58 @@ and version 1 keeps the tree that the cloud speaks. An accept is a
 `v1.Accepted` or a `v2.Accepted` event, a reject a `v1.Rejected` or a
 `v2.Rejected`, one act judged by the same rules: boom writes a person's
 act on a machine as version 1, which its host reports, and reads both.
-Boom opens each store speaking version 1 alone, `ledger::SPOKEN`, and
-offers version 2 once boomdrive-cloud's pin of boom's store on main
-marks it spoken
-(`a-keys-add-and-removal-are-events-of-version-2-of-booms-store`), so
-weir refuses a key's add or removal until then. `examples/` holds the example ledgers, each a
+Version 5 holds `v5.Proposed`, the version of a claim that names the
+intents it came from, version 6 the five events of an intent, and
+version 7 `v7.IntentAnswered`, a person's accept, reject or split of an
+intent's version, which boom writes in place of version 6's answer,
+and `v7.Proposed` and `v7.RepositorySet`, which boom does not read yet.
+Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
+writes a relationship between two contexts and nothing else, and
+`v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
+judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
+a correlation id, a context's testing tier or planning tier, and a list of
+superseded claims. Boom opens each
+store offering each event of the pinned set, by the list that weir
+generates, so `boom key add` and `boom key remove` commit. boom host and a command
+that holds the store alone commit only an event that the judge reads and
+whose permission is `boomdrive.host.report`. The judge gives each event's
+name a reading: `read`, `skip`, where the set marks an event that it does
+not read skippable, or `stop`, for any other. Six events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.Proposed`,
+`v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
+write one of the six before each host of its drive runs a boom that
+reads it. From an event that stops on, the
+tables are stale: they stay as the entries before it made them, while the
+log and the sync go on. An entry of a rule set later than `judge::RULES`,
+in an event that the judge reads, stops them the same way and is never
+recorded as not counted; `stopped` then names its `rules` too, and the
+WebAssembly module's `stopped` gives a host the stop of an event
+(`each-event-is-critical-unless-its-schema-marks-it-skippable`).
+Each read answers from them, says so on standard error with the entry and
+its event, and gives `stopped` in its JSON, beside `head` where it gives
+that; each hook and
+each page says it too, a page's 404 for a claim that the tables lack
+among them, and each result of `boom mcp` that a stopped store answers
+gives the words as a second text item. Each write is refused, exit 3, before a key is
+asked. `boom wait` exits 3 where the round has not ended before the stop,
+and `boom verify` checks the entries before it and exits 3. A newer boom,
+which reads the event, fills the tables from the whole log and goes on
+(`no-event-stops-a-stores-tables`,
+`a-person-accepts-rejects-or-splits-an-intents-version`). `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
 narrative that its tables hold and of each version of another claim
 that a note is on, `unsent`, the notes of its person not yet sent,
-`sends`, its sends, `book`, the design book of its tables, and `acts`,
+`sends`, its sends, `book`, the design book of its tables, `levels`,
+each level of its tables with the claims that bind it, and `acts`,
 the accept, the send back and the drop of each batch that waits by its
 person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
-names, which boom's tests replay; `cloud-acts` holds a member's acts as
-the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
+names, then its person's acts on each intent that the intent's state
+allows, which boom's tests replay; `cloud-acts` holds a member's acts as
+the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
+`relationships` a relationship of each form.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -44,7 +93,12 @@ from the store's tables the batches that wait on a person, and each
 batch that a person's accept or reject closed, the oldest first, with
 its act, the act's number, the person, the act's time and the reason of
 a reject, a person's notes not yet sent, in the order written, and each
-send after a position, with the log's last entry. It gives a version of
+send after a position, with the log's last entry. The materializer also
+writes the batches that wait, judged for no person, and the batches that
+an act closed as rows of `waiting_batches`, `waiting_batch_versions`,
+`waiting_batch_notes` and `closed_batches`, for a reader that runs no
+judge, such as the cloud's page; boom's commands and `boom page` compute
+each batch and read none of these rows. It gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a
@@ -56,11 +110,17 @@ paragraph there. Each batch that waits gives the notes that its send
 back names, and each note has one form wherever boom shows it. The
 judge gives the design book: the book that the table `book` keeps, or
 the book of another outline, computed from the tables, which `boom
-show <outline>` and `boom page` show. The judge writes the signed part
+show <outline>` and `boom page` show. It gives each level of the store,
+the whole system, each repository and each context, with the
+invariants, decisions, assumptions and terms that bind it, each with
+the narratives of the book that include it and its open notes. The
+judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It gives the authors of a person's accept or reject: the person,
+it. It writes the signed part of a person's accept, reject, split, mark
+done, reopen or cancel of an intent the same way, and `boom intent`
+writes its acts through it. It gives the authors of a person's accept or reject: the person,
 each version that it names with the actor of the entry that proposed
 it, and `by_author`, whether the person proposed one, so the cloud's
 typed method refuses an act by the version's author with no copy of the
@@ -69,18 +129,33 @@ machine and as a WebAssembly module for a JavaScript host from the same
 source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, the closed batches, the notes not
 yet sent, the sends, the page of a claim's version, the design book,
-the signed part of a person's act with the bytes that its signature
+the levels, as `levels`, the signed part of a person's act with the bytes that its signature
 signs beside them and, as `authors`, the authors of a person's act, as
 JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
 `waiting`, its `closed`, its `pages`, its `unsent`, its `sends`, its
-`book` and its `acts`:
+`book`, its `levels` and its `acts`:
 boom's own suite the
 machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake gives the module as the
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
 `wasm`, stripped of its debug data, then wasm-opt.
+An entry keeps the words that a person or an agent wrote as they are,
+paths included, and holds no secret's form: a known token, a private key
+or a long run of mixed characters. `crates/boom/src/fit.rs` is the one
+check of a new entry, before a person's key signs and again at its
+commit, alone and in boom host. It holds the entry's signed part, its
+schema, the text of each body that its event is the first to carry, and
+weir's own check of a commit, and a refusal names the field, or the claim
+and the line, and no part of the value. The signed part of an act on a
+key, `v1.Registered`, `v2.KeyAdded` and `v2.KeyRemoved`, may hold a
+key's long run, and no path. A body that a store holds already is held
+to nothing. The forms are weir's, in its crate `weir-words`, and boom has
+no pattern of its own. `crates/boom/src/ledger.rs` says what each field
+of each event holds, words that somebody wrote or an identifier, and a
+test fails an event of the set with no reading
+(`boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs`).
 An agent proposes, a person accepts or rejects with a security key, and
 from rule set 7 with a passkey too, whose key the store registers as a
 security key and whose signature, in OpenSSH's form
@@ -101,28 +176,74 @@ that a person signs names `read_up_to`, the newest event that the store
 had fixed and the tree's head there, and `signers_last_act`, the act
 hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
-syncs each store whose drive a `host.toml` names; a command asks it
-first on `host.sock`, else opens the store alone, and only a write to a
-drive that a `host.toml` names starts it. A command that holds the store
+syncs each store whose drive an account's `host.toml` names; a command
+asks it first on `host.sock`, else opens the store alone, and only a
+write to a drive that an account's `host.toml` names starts it. Its run
+is weir-resident's, with the folder of boom's stores as its state
+folder: boom host keeps the newest version that has run as it in
+`resident/newest` there, and a `boom host` older than it, or of no
+version where it is there, starts none, says why and exits 3
+(`an-older-client-never-ends-a-newer-resident`). A command of a newer
+version than the `boom host` that answers has it take over, and an older
+command, and one of no version, uses it as it is and never ends it;
+boom host refuses an ask to end from them, and a write from a boom older
+than the newest starts no boom host, says why and commits with the store
+opened alone. A command that holds the store
 alone answers the reads of each other command of its version on
 `reads.sock` in the store's folder, so a read never waits for it, and a
 write waits for the store. A command closes its connection to boom host
-before a person's key signs and opens the store again once it has
-signed, so boom host may end while the person touches the key
+and lets go of a store that it holds alone before a person's key signs,
+and opens the store again once it has signed, so boom host may end and
+other commands write while the person touches the key
 (`a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs`).
+Before that, `Store::sign` looks whether the rules allow the act as the
+store stands and whether the store, as the cloud speaks it, takes its
+event, which it asks `boom host` with `look`. Where either does not, boom
+refuses the act and asks for no touch.
+`boom page` signs each act on a thread of its own, and the form's answer
+waits for it while the page answers on and reloads nothing: the place
+of the act says "Touch your security key" and names the key by its kind
+and fingerprint, and after 120 seconds the page lets the signature go,
+ends the `boom sign` process group that signs, `ssh-keygen` with it,
+writes no act and gives the form again with its words
+(`the-page-asks-for-the-touch-where-the-act-was-made`,
+`the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes`,
+`no-page-loses-what-a-person-has-typed`,
+`an-act-a-page-lets-go-leaves-nothing-running`). A note form has one
+box, and a note from the page is on its whole paragraph: the page
+selects no words
+(`a-note-on-the-page-is-on-a-whole-paragraph`).
 boom host says its work, its
 stores and each change of their sync with the cloud, in lines on its
 standard error that start with their time in UTC, a failure in the same
-words once an hour, and a command that starts it gives it `host.log` in
-the folder of boom's stores, the one before kept as `host.log.1`. On a machine attached to the
-cloud, boom host sends each file that a new entry names to the cloud
-before it commits the entry's event, and sends the files of each event
-that waits to push. It fetches each file that its store lists and the
-machine lacks, and keeps the file only once its bytes match its size
-and fingerprint. A machine with no cloud keeps its files as before.
+words once an hour, and its last line names why it ends, in
+weir-resident's words; a start after a run that left no such line says
+so (`a-resident-writes-why-it-ends`). A command that starts it gives it
+`host.log` in the folder of boom's stores, the one before kept as
+`host.log.1`. For a
+drive that an account's `host.toml` names, boom host sends each file
+that a new entry names to the cloud before it commits the entry's
+event, and sends the files of each event that waits to push. It holds no
+lock during a commit's send, so it answers each other read and commit
+meanwhile, of the same drive too: once the send ends it looks again at
+the stop and at the base right before it writes, and answers that the
+store moved where another commit came first. A commit in hand keeps it
+from ending as idle (`a-call-that-can-wait-never-holds-a-queue`). It fetches
+each file that its store lists and the machine lacks, and keeps the
+file only once its bytes match its size and fingerprint. The files of a
+drive that no account holds, whatever its id, stay on the machine, sent
+and fetched by nothing; the host's own `host.toml`, which lists those
+drives, attaches none.
 `boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
-store, each entry at its number, and leaves the file as it was.
+store, each entry at its number, and leaves the file as it was. It holds
+each entry of the file to the check of a new entry before it makes the
+store, but for the text of an old body, and names each entry that fails
+by its number, its act and its field. It
+refuses a file whose first entry is the first entry of another drive's
+store in the same folder, naming that store, and where a drive has no
+store, boom's words name the folder's stores by drive, with
+`BOOM_DRIVE`, and offer the move only of a file that no store holds.
 It imports a repository's MADR records and rules page once, proposing each in its
 file's own words for a person to accept together, attached to that
 repository. A version binds the repositories its proposal names, or the
@@ -132,7 +253,25 @@ in `BOOM_REPOSITORY`, or matched by its git remote against the
 repositories an owner registers with `boom repo add`, from the store's
 tables, which `boom verify` checks against the tree and a full replay, and
 `boom search` finds the claims that stand by their words, in a
-repository or every repository.
+repository or every repository. Where a table differs from the replay,
+and only once the tree and the head of each signed act hold, `boom
+verify` shuts the store, takes the file of the tables away and opens the
+store again, which builds the tables from the log. It writes nothing to
+the log, and where it stops in the middle the next command that opens
+the store builds them.
+`boom rules` prints each accepted rule that binds a repository, one line
+each with its name and its statement, for an agent to start with: the
+whole system's first, then the repository's, then those of each of its
+contexts, then the decisions and the assumptions by name. The line of
+the repository gives the number of each of the three, each rule one
+time. It cuts nothing, and its bytes change only where a claim that it
+gives changes, comes or leaves
+(`boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with`).
+One JSON object on its standard input, `{"entry": {"of", "kinds"},
+"rules"}`, asks for less: `of` `repository` gives the same text of those
+kinds alone, and `work` gives each rule that `rules` names, whole, a
+superseded or withdrawn one marked on its first line
+(`a-launched-session-starts-with-what-its-stage-its-repository-and-its-work-name`).
 A version that amends a draft supersedes that draft, so a person
 accepts the newest draft of a claim, on the nearest version in its line
 of bases that a person accepted.
@@ -170,12 +309,19 @@ of each context whose accepted globs match it, and `boom show` marks a
 binding out of date. Until someone draws a context, each repository is
 one context.
 The Claude Code plugin gives an agent's session its claims in layers.
-`boom hook session-start` gives the rules of the repository of the
-session in full, the decisions, the assumptions and the contexts by
-name, and a menu; where it cannot read the store, it exits 0 with one
+`boom hook session-start` gives no rule: it says how an agent knows
+whether it holds the rules, how many bind the repository of the session,
+in the three numbers that `boom rules` gives, and how to read them, with
+`boom rules` before it plans and `boom show` before it builds, and names
+the contexts, in under 5,000 characters in every repository
+(`session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit`);
+after a compaction, it also tells the agent to read again each rule that
+its plan, its brief or its draft names
+(`a-session-that-compacts-gets-the-repositorys-rules-again`); where it
+cannot read the store, it names `boom rules` and exits 0 with one
 line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
-file in a context in a session, gives the rules of that context with
-their bodies, and the agent makes the edit again. Each hook shows the
+file in a context in a session, gives the relationships of that context
+and its rules with their bodies, and the agent makes the edit again. Each hook shows the
 person one line. Its skills `using-boom`, `proposing-claims` and
 `writing-narratives` teach an agent to read, propose and explain
 claims, and `boom propose` warns of each plan word, such as `wave` or
@@ -183,6 +329,20 @@ claims, and `boom propose` warns of each plan word, such as `wave` or
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.
+A relationship is a claim of the kind `relationship`, from rule set 12,
+that says how two contexts relate: `--pattern`, one of the seven patterns
+of domain-driven design, with two equals, `--between`, or an `--upstream`
+and a `--downstream` side with their roles, and each term that crosses
+with the context that defines it, `--term <term>=<context>`. It binds the
+repositories of its two contexts, at the versions that it names. Between
+two contexts a term crosses in one relationship alone, which the judge
+holds each proposal to; at an accept, it holds the relationship to two
+accepted contexts, and each of several accepted relationships of a pair to
+its terms (`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind`).
+Rule set 11 is that of the other parts of version 8, which this boom does
+not read. A relationship is no rule and is at no level. The judge writes its
+one line, which `boom show`, `boom query`, `boom search`, `boom page` and
+the first edit in one of its contexts give.
 A term is a word and its meaning in one repository, with the old words
 that it replaces, which only the log keeps: `boom query` gives the term
 and never its old words. `boom terms check` names each old word of an
@@ -191,15 +351,39 @@ accepted term in a file, reading the store and writing nothing;
 and the task `root:terms` on the files that a change adds or modifies. A line
 that names an old word on purpose holds `boom: allow <old word>`.
 `boom mcp` serves an agent's program the commands it may run,
-`propose`, `show`, `log`, `query`, `search` and the imports, as MCP
+`propose`, `show`, `log`, `query`, `rules`, `search` and the imports, as MCP
 tools, and none a person must sign: no tool accepts, rejects or
 registers, and the server holds no key
 (`boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign`).
-boom is released by version: each landing on main with a new version is
-tagged `v<x.y.z>` on a release commit off main that writes the version,
-and boom's flake gives boom and its plugin from that tag at one version
-(`a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version`,
-`a-release-tags-a-release-commit-off-main`).
+Each landing that changes boom is a version that git-cliff names in
+timber's publish, which tags the commit that main landed; no file of the
+tree carries a version, `cliff.toml` is the template of the notes,
+`.config/timber.toml` declares boom to timber as a component of three
+archives of the program, `boom-<system>.tar.gz` for x86_64-linux,
+aarch64-linux and aarch64-darwin, with the paths that version it, the prefix `v` and its bump,
+beside the site, the workflow `timber`, `.github/workflows/timber.yml`,
+which `timber init actions` writes, publishes each landing on main by
+the one step of timber's action, signed as the policy's signer `main`,
+and applies each installation that follows beta: boom's GitHub release
+and the site's Worker at `boom.boomdrive.dev`. `.github/workflows/`
+holds sluice's pool, `sluice.yml` and `sluice-pr.yml`, beside it and
+no other workflow; for each gate the pool builds the site's archive and
+the three archives of the program, each by `crates/boom-program/dist.sh`
+on a machine of GitHub's of its system, and none on a computer of ours.
+boom's GitHub release carries the three, each static on Linux and linked
+with the system's libraries alone on macOS
+(`every-family-tool-has-a-command-line-for-each-system-and-a-site`,
+`the-linux-archives-build-with-zig-from-the-trees-pins`,
+`a-bolts-merge-builds-the-same-files-as-a-merge-into-main`,
+`every-merge-and-each-deploy-runs-one-timber-workflow`,
+`sluice-runs-in-a-workflow-by-its-own-action`,
+`a-site-is-a-component-that-timber-publishes-and-applies`). boom's
+flake gives boom and its plugin at one revision
+(`mains-ci-job-runs-timber-follow-after-its-publish`,
+`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`,
+`no-file-of-a-tree-carries-a-version`,
+`a-version-belongs-to-a-declared-component`,
+`a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision`).
 boom is licensed MIT OR Apache-2.0, of which each user takes one,
 `LICENSE-MIT` and `LICENSE-APACHE`, and its copyright line names MadSwan
 LLC; a contribution comes in under the same licenses with a Developer
@@ -219,8 +403,11 @@ the version's `images`. Rule set 3 lets only a narrative name images.
 No event carries a file: an event carries the body of each version
 that it names first, of 256 KiB or less, and lists each file that it
 names first, an image, a file of an origin or of a change record, by
-its fingerprint and size, and boom keeps the file in `files.sqlite` in
-the store's folder before it commits the event. A person accepts a narrative with
+its fingerprint and size, and boom keeps the file in the drive's own
+`files.sqlite`, `stores/boom_<drive>/files.sqlite`, before it commits
+the event: each drive has its own, a drive that no account holds among
+them, the only home of that drive's files
+(`a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder`). A person accepts a narrative with
 the key, and no one checks it; no hook gives one. `boom page <name>`
 serves its page on `127.0.0.1` under a token, computed from the log for
 each request, where a person reads it and writes a note on its title or
@@ -246,6 +433,25 @@ on selected words. A note's elaboration is the one its version names as
 its origin, and `boom query --elaboration <repository>/<name>` gives the
 open notes of that elaboration. No tool of `boom mcp` writes a note or
 serves a page.
+Boom keeps each intent of a drive apart from the claims, as events of
+version 6, and its answers of version 7, from rule set 10
+(`boom-keeps-each-intent`, `an-intent-is-a-record-of-booms-own`):
+`boom intent propose <name> "<subject>"`, an agent's version with its
+provenance, which waits, or a person's signed with `--key`, which is
+their accept; a person's `boom intent accept`, `reject` and `split`,
+which answer a version that waits
+(`a-person-accepts-rejects-or-splits-an-intents-version`), and `done`,
+`reopen` and `cancel`, each signed with their key, as the judge's
+`intent.rs` holds each to the intent's state
+(`an-intent-is-proposed-in-progress-done-or-canceled`). `boom propose`
+and `boom supersede` take `--intent`, and a version that names its
+intents is a `v5.Proposed`. `boom intents` lists the intents with their
+state and claims, `boom intent show` gives one, and `boom intent acts
+--after <entry>` gives the acts on intents after a reader's position,
+with the log's last entry, and writes nothing. The tables `intents`,
+`intent_versions` and `claim_intents` hold them. `boom mcp` serves
+`intent_propose`, `intents` and `intent_show`, and no person's act on
+an intent.
 A person ends a round on a waiting batch in one of three acts, each in
 one entry that their key signs one time: accept, send back with the open
 notes, or drop
@@ -320,12 +526,22 @@ one thing, reconcile them into one design with one owner the others call
 or cite, and say so in the design. Never fix one tool alone when the
 cause is that the tools differ.
 
-**Specs.** `openspec/specs/` changes only through an OpenSpec change: a
-proposal, a delta spec, and tasks, validated with
-`openspec validate --strict` and archived with `openspec archive`, so
-the spec reconciles. This holds for a fix or a chore too. Where the
-work changes a requirement, it carries that change in the same branch.
-Never edit a spec file directly.
+**Specs.** A change, new behavior designed as one, alters
+`openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
+and tasks, validated with `sluice exec main -- openspec validate --strict`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`) and
+archived with `openspec archive`, so the spec reconciles. Where the change
+alters a requirement, it carries that delta in the same branch. A fix
+or a chore that changes what a spec states edits that spec's text in
+the same commit as the fix. It writes no OpenSpec change: no proposal,
+no design, no tasks and no archive
+(`every-change-comes-from-an-approved-plan`). The spec that it edits
+still passes `sluice exec main -- openspec validate --strict`
+(`the-gate-validates-specs-strictly`,
+`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). The person, 2026-12-18, after a
+timber fix wrote a whole OpenSpec change for a version-rule fix: "It
+just seems ridiculous to write an OpenSpec change for what amounts to
+one tiny config version fix".
 
 ## Rules and decisions
 
@@ -338,45 +554,111 @@ claim by its words. Only an accepted version binds work.
 
 A design or a commit that relies on a claim names it. One that departs
 from a claim names it and says why. Propose each new rule or decision
-to Boom as a claim, with `boom propose`, naming its provenance. A change
+that guides other work in its scope (the whole system, a context or
+this repository) to Boom as a claim, with `boom propose`, naming its
+provenance; what one change builds stays in its OpenSpec change
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+The skill `boom:proposing-claims` says what Boom holds. A change
 to a rule or a decision is a new version of the claim that covers it,
 which amends the version that it replaces. The claim stays proposed
 until a person accepts it in Boom.
 
+## Builds are the scarce thing
+
+An edit runs only the checks of its own part. That is a goal of this
+repository, as much as a passing gate.
+
+- Moon reuses a result when no input of the task changed, and every
+  worktree of a clone shares those results. So a task names as inputs
+  only the files that it reads, and a slow test or lint that names
+  nearly every crate is a fault to mend, not a fact to live with. Here
+  each crate has its own project, whose `lint` and `test` check that crate
+  alone and name as inputs, of the other crates, only those it builds on.
+- Before you add a crate, a dependency between crates, or an input: ask
+  which slow checks each later edit will then run. Put logic where few
+  others depend on it.
+- See what an edit costs: `sluice exec main -- moon run <project>:<task>
+  --summary`. A check of more than 30 seconds that ran though your edit
+  can't change its answer goes into your report, with its input that is
+  too wide.
+- Run a build in the background and go on working.
+
+When to run tests:
+
+- Not after each edit. Finish a piece that can work, then test it once.
+- Before you end, run the quick checks of each project you changed, and
+  of no other: its format, its lint and its type check, and the tests of
+  what you changed, each as `sluice exec <branch> -- moon run
+  <project>:<task>`. A formatter runs by itself. The merge queue runs
+  every check that the merge requires, so never run `sluice exec
+  <branch>` with no command after it, unless your task is to verify a
+  change.
+- After a failure, run the failed test alone until it passes.
+- Then submit.
+- Start tests through Moon, not `cargo test`: a run past Moon reuses
+  nothing and saves nothing. One test while you debug is the exception.
+
+On a branch that lands on a bolt, write the test and run none: the bolt's
+whole tests run on another computer before it goes to main.
+
 ## Checks
 
 Every tool runs through the shell, one command at a time:
-`devenv shell -- <command>`. moon runs the checks, tagged by layer
-(`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`
-alone of every branch, for the projects a candidate affects: no test,
-and no cargo, nix or site build, runs in a gate (the user, 2026-12-03).
-The layer `check-fast` is for agents and people to run by hand:
+`devenv shell -- <command>`, and each build, check or test through
+sluice, `sluice exec main -- <command>`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). moon runs the checks, tagged by layer
+(`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`,
+`#check-fast` and `#check-openspec` of every branch, for the projects a candidate affects
+(the person, 2026-12-18: "Agents shouldn't be running by hand. They need
+to be part of the merge sluice gate and then they could run by hand
+using `sluice exec`"). No slow tier is in any gate (the user,
+2026-12-03: "we do not want the slow tests running anywhere"):
 
 | tag | what | who requires it |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: the crate's rustfmt, clippy and cargo check, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy and cargo check for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt | main and `bolt/*` |
-| `check-fast` | the crate's format (rustfmt), lint (clippy -D warnings, its crates' licenses), type check and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, Biome, its dependencies and their licenses), type check for both targets and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), toolchain, terms (the old words of the accepted terms in the files a change touches), specs, open changes, each validated as it would archive, and that check's cases, versions, release workflow and marketplace | no gate |
+| `check-static` | each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the engine's and the program's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt and `root:schemas`, which fails a schema file of a store in the tree and a JSON file that does not parse | main and `bolt/*` |
+| `check-fast` | the engine's and the program's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), `root:schemas`, toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
+| `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
+
+`root:pins` is off until `boomdrivedev/schemas` has a branch `stable`: its
+line in main's `require` and `network = true`, both in
+`.config/sluice.toml`, are commented out, and the test of both is ignored.
+Until then no gate holds the pin to a branch, and the gate reaches
+`localhost` alone. Once `stable` is there and the three are on again, main
+alone requires `root:pins`, which has no layer's tag. It runs
+`headwater check`, which asks GitHub whether the branch `stable` of
+`boomdrivedev/schemas`, as `.config/headwater.toml` names it, ever held
+the commit that `devenv.lock` pins. The gate of every branch then reaches
+the network for it, since sluice sets the network for the whole gate. A
+bolt may pin a set that `stable` never held, and it then waits to land on
+main until `stable` holds that set
+(`each-pin-on-main-is-on-its-dependency-channel`).
 
 Run checks through sluice, so the agents on this host take turns under
-its bound. Run the tasks of each project that you changed, the tests
-among them, since no gate runs a test:
-`sluice exec main -- moon run <project>:<task>`. Then submit. The queue
-runs the gate one time for each submission. Do not run
-`sluice exec main` without a command before you submit. The projects are those `.moon/workspace.yml` lists:
-`boom` (`crates/boom`), `judge` (`crates/judge`, which `boom`
-depends on), `claude-code` (`plugins/claude-code`), `nix`
+its bound, each check as "When to run tests" says. The queue runs the
+gate one time for each submission. The projects are those `.moon/workspace.yml` lists:
+`boom` (`crates/boom`, the engine), `program` (`crates/boom-program`, the
+program `boom` and the end-to-end tests that run it), `judge`
+(`crates/judge`, which `boom` depends on), `claude-code` (`plugins/claude-code`), `nix`
 (`nix/`, with `flake.nix` at the root), `site` (`site/`, its own
 `README.md`) and `root`. A quick, narrow call, `cargo check` or one
-unit test, is fine to run directly. A project's `test` always runs its
-whole suite and takes no argument after `--`; some of the crate's tests,
-or some of the plugin's test files, run by its `test-files`, which is
-never cached, as `moon run boom:test-files -- --test end_to_end hooks::`
-or `moon run claude-code:test-files -- tests/write.sh`.
-`devenv shell -- moon run :#check-static` runs
-what the gate requires, and `devenv shell -- moon run :#check-fast` the fast
-layer. `devenv shell -- prose` runs Vale over the pages and the README
-for their writers; no task or workflow runs it, and none reads a
-Markdown file for its words (`no-task-reads-markdown`).
+unit test, goes through sluice too, as `sluice exec main -- cargo check`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). A
+project's `test` always runs its whole suite and takes no argument after
+`--`; some of the crate's tests, or some of the plugin's test files, run
+by its `test-files`, which is never cached, as
+`sluice exec main -- moon run program:test-files -- hooks::`
+or `sluice exec main -- moon run claude-code:test-files -- tests/write.sh`
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
+`sluice exec main -- moon run :#check-static` runs the gate's first
+layer alone, `sluice exec main -- moon run :#check-fast` its second and
+`sluice exec main -- check-openspec` its check of the specs
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
+`sluice exec main -- prose` runs Vale over the pages and the README
+for their writers
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`); no task
+or workflow runs it, and none reads a Markdown file for its words
+(`no-task-reads-markdown`).
 
 ## Commits
 

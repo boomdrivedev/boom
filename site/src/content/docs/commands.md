@@ -18,6 +18,19 @@ for a person; the examples below lay it out over several lines to read.
 A command exits 0 when it did what it was asked, 1 when `boom check`
 finds a claim violated or unclear, and 2 when it refuses.
 
+A store's tables are stale from the first event in its log that this
+`boom` does not read. They stop before that event, and the log and its
+sync go on. A read then answers from the entries before it, with its usual
+exit code. It names the event on standard error, and its JSON gives
+`stopped`, that entry's `number` and `event`, which is null on any other
+store. The tables stop the same way before an entry of a rule set that
+this `boom` does not know, and `stopped` then gives its `rules` too. A
+tool of `boom mcp` gives the same words after its JSON. A write exits 3
+before it asks for a key. `boom
+wait` exits 3 where the round did not end before that event. `boom verify`
+checks the entries before the event and exits 3. A newer `boom` that reads
+the event fills the tables from the whole log and goes on.
+
 | Command | What it does |
 |---|---|
 | [`boom propose`](#boom-propose) | Proposes a claim, or a narrative, context, relationship or term. |
@@ -32,8 +45,19 @@ finds a claim violated or unclear, and 2 when it refuses.
 | [`boom key add`](#boom-key-add) | Adds a security key to a registered person. An owner's, signed with their key. |
 | [`boom key remove`](#boom-key-remove) | Removes a key from a person who holds another, by its public key file or its fingerprint. An owner's, signed with their key. |
 | [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
+| [`boom intent propose`](#boom-intent-propose) | Proposes a version of an intent: an agent's, which waits, or a person's, signed, which is their accept. |
+| [`boom intent accept`](#boom-intent-accept) | Accepts a version of an intent that waits: it is the intent's words. A person's, signed with their key. |
+| [`boom intent reject`](#boom-intent-reject) | Rejects a version of an intent that waits. A person's, signed with their key. |
+| [`boom intent split`](#boom-intent-split) | Splits a proposed intent's version that waits into two intents. A person's, signed with their key. |
+| [`boom intent done`](#boom-intent-done) | Marks an intent in progress done. A person's, signed with their key. |
+| [`boom intent reopen`](#boom-intent-reopen) | Reopens a done intent. A person's, signed with their key. |
+| [`boom intent cancel`](#boom-intent-cancel) | Cancels an intent in progress. A person's, signed with their key. |
+| [`boom intents`](#boom-intents) | Lists the intents apart from the claims, each with its state, its words and its claims. |
+| [`boom intent show`](#boom-intent-show) | Gives one intent with each of its versions and each act on it. |
+| [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last entry. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
+| [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
 | [`boom sync`](#boom-sync) | Writes each repository's slice, rules and ADRs, on one pull request. |
@@ -73,6 +97,52 @@ recorded in shop-ledger at 2f6d9b1
   "commit": "2f6d9b1"
 }
 ```
+
+A relationship says how two contexts relate, and its statement says why:
+
+```text
+boom propose relationship <name> <statement> --pattern <pattern>
+             (--between <context> --between <context> |
+              --upstream <context> --downstream <context>
+              [--upstream-role <role>]... [--downstream-role <role>]...)
+             [--term <term>=<context>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--pattern` takes `partnership` or `shared_kernel`, which join two
+equals, each named with `--between`. It also takes `customer_supplier`,
+`conformist`, `anticorruption_layer`, `open_host_service` or
+`published_language`, which put `--upstream` before `--downstream`: the
+changes of the upstream context reach the downstream one.
+`--upstream-role` takes `supplier`, `open_host_service` or
+`published_language`, and `--downstream-role` takes `customer`,
+`conformist` or `anticorruption_layer`. Boom adds the role that the
+pattern names, and a downstream side has one role at least. `--term`
+names a term that crosses, and the context that defines it.
+
+A relationship binds the repositories of its two contexts. Between two
+contexts a term crosses in one relationship alone. Where a person accepts
+more than one relationship of the same two contexts, each names its
+terms. A person accepts a relationship only between accepted contexts,
+accepted before it or in the same accept.
+
+```console
+$ boom propose relationship checkout-takes-the-prices-of-catalog \
+    "The catalog gives each price in one published form." \
+    --pattern open_host_service --upstream catalog \
+    --upstream-role published_language --downstream checkout \
+    --downstream-role conformist --term price=catalog --provenance run-1
+```
+
+`boom show` gives it in one line, after its statement:
+
+```text
+catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it
+```
+
+`boom show <context>` gives each accepted relationship of the context,
+one line each, and so does the stop of a session's first edit in that
+context.
 
 ## `boom accept`
 
@@ -186,7 +256,7 @@ tool that runs the work waits with it, not the agent.
 | Exit | What ended |
 |---|---|
 | 0 | the round, in an accept |
-| 3 | the round, in a send back; or, at its first read, a run that cannot run, whose answer is `boom-not-run/1` |
+| 3 | the round, in a send back; or a run that cannot run, at its first read or where the store's tables stop before the round ends, whose answer is `boom-not-run/1` |
 | 4 | the round, in a drop, a reject that says neither, or a withdrawal |
 | 5 | the time of `--timeout`, while the round goes on |
 
@@ -235,8 +305,9 @@ boom withdraw <name>@<version>... --reason <text> (--provenance <text> | --perso
 The author of a proposed version withdraws it, with a reason and no
 key: an agent the versions that an agent proposed, with
 `--provenance`, and a person the versions that the person proposed,
-with `--person`. A withdrawn version is closed. No one accepts or
-rejects it, and it leaves each list of what waits.
+with `--person`, since no key signs a withdrawal. A withdrawn version is
+closed. No one accepts or rejects it, and it leaves each list of what
+waits.
 `boom search --proposed` lists the versions that wait, each with its
 author and its age.
 
@@ -347,17 +418,16 @@ invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it su
 
 ```text
 boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
-          [--person <name>] [--key <key>]
+          [--key <key>]
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
-invariant, a decision, an assumption, a term, a context, a narrative or
-an outline. Paragraph 0 is the statement. The paragraphs of the body
+invariant, a decision, an assumption, a term, a context, a relationship,
+a narrative or an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
 them, from 1. The note is an act of the person's, signed by their key:
-the one that `--key` names, else the key of Boom's settings. With one
-person registered, the note is that person's; otherwise `--person`
-names the person.
+the one that `--key` names, else the key of Boom's settings. The note is
+of the person who holds that key, and `boom note` takes no `--person`.
 
 `--selected` gives the words of the paragraph that the note is about, as
 the paragraph writes them. Boom keeps them with the whole words of the
@@ -408,8 +478,8 @@ names it, and the version that it is on is not proposed, so no round
 waits on it. A note on an accepted, rejected or withdrawn version can
 be sent, and a note on a version that waits goes with the round's send
 back. With one person registered, the send is that person's; otherwise
-`--person` names the person. `boom send` takes no `--key`, since no key
-signs a send. Where no note waits to be sent, Boom appends nothing.
+`--person` names the person, since no key signs a send, and `boom send`
+takes no `--key`. Where no note waits to be sent, Boom appends nothing.
 Send in the bar of `boom page` writes the same act.
 
 ```console
@@ -590,6 +660,292 @@ With `--json`, the answer is `boom-keys/1`:
 }
 ```
 
+## `boom intent propose`
+
+```text
+boom intent propose <name> <subject> [--amends <version>] [--body <file>]
+                    (--provenance <text> | --key <key>)
+```
+
+An intent is a record of Boom's own, apart from the claims: a name for
+life, kebab case, of a name space of its own, and versions, each a
+subject of one line and a body that Boom keeps by its fingerprint. Its
+version is the fingerprint of its name, its base, its subject, its body
+and the version it was split from. An agent proposes a version with its
+`--provenance` and no key, and it waits on a person's answer; an agent's
+first version makes the intent `proposed`. A person proposes one with
+`--key`, and their version is their accept: it is the intent's words, and a
+`proposed` intent is `in_progress`. A new version names with `--amends`
+the intent's newest version, and replaces a version that waits, which is
+`superseded`. Boom refuses a version that amends another, a first
+version of a name that an intent holds, and a version of an intent that
+is `rejected` or `split`. The same version again appends nothing.
+
+```console
+$ boom intent propose checkout-in-under-a-minute "Users complete checkout in under a minute." --provenance run-1
+intent_proposed checkout-in-under-a-minute@7c41d0e2a9b3: the version is proposed and the intent is proposed, by entry 4
+a person accepts with: boom intent accept checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>
+```
+
+With `--json`, the answer is `boom-intent-act/1`, as each act on an
+intent answers:
+
+```json
+{
+  "format": "boom-intent-act/1",
+  "store": "/home/ada/.local/share/boom",
+  "act": "intent_proposed",
+  "entry": 4,
+  "intent": "checkout-in-under-a-minute",
+  "version": "7c41d0e2a9b3",
+  "status": "proposed",
+  "state": "proposed",
+  "accept": "boom intent accept checkout-in-under-a-minute@7c41d0e2a9b3 --key <key>"
+}
+```
+
+`boom propose` and `boom supersede` take `--intent <name>` or
+`--intent <name>@<version>`, any number of times: the intent versions
+that the claim came from. A name stores the intent's words, or its
+newest version where none is accepted. A version that names its
+intents is a `v5.Proposed`, and `boom show <name>@<version>` gives each
+intent with its subject and its state now.
+
+## `boom intent accept`
+
+```text
+boom intent accept <name>[@<version>] [--key <key>]
+```
+
+A person accepts a version of an intent that waits, signed with their
+key: the key of `--key`, else the key of Boom's settings. A person
+answers an intent's version with the words that answer a version of a
+claim: accept, reject or split. Boom writes the answer as a
+`v7.IntentAnswered` event, whose `answer` is `accept`, `reject` or
+`split`, and reads no `v6.IntentAnswered`, whose answer is `yes`,
+`drop` or `split`. The
+version is `accepted` and the intent's words, and a `proposed` intent is
+`in_progress`. `<name>` alone names the version that waits. Boom refuses
+an answer to a version that does not wait, naming its status. The same
+answer of the same person again appends nothing and answers as the first
+did.
+
+Before the key signs, Boom gives the words that the person signs, on
+standard error: the version's subject and its body, and for a split the
+two subjects. A control character shows as its escape, `\u{1b}`. This
+holds for each act on an intent.
+
+A person acts on what they had read. In a drive of the cloud, an act on a
+version that the cloud does not hold waits 5 seconds at most for its push,
+then exits 2 with `This proposal is not in the cloud yet.` So do
+`boom accept`, `boom reject` and `boom note`. A mark done, a reopen or a
+cancel is refused where another person moved the intent since.
+
+```console
+$ boom intent accept checkout-in-under-a-minute
+intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is accepted and the intent is in progress, by entry 6
+```
+
+With `--json`, the answer is `boom-intent-act/1`, its `act`
+`intent_answered`, its `status` `accepted`, its `state` `in_progress`
+and its `accept` null.
+
+## `boom intent reject`
+
+```text
+boom intent reject <name>[@<version>] [--key <key>]
+```
+
+A person rejects a version of an intent that waits, signed with their
+key. The version is `rejected`, and an intent with no accepted version
+is `rejected`; an intent in progress keeps its words.
+
+```console
+$ boom intent reject orders-ship-in-a-day
+intent_answered orders-ship-in-a-day@3b8e1f0c6a27: the version is rejected and the intent is in progress, by entry 8
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent split`
+
+```text
+boom intent split <name>@<version> --into <name>=<subject> --into <name>=<subject> [--key <key>]
+```
+
+A person splits the version that waits of a `proposed` intent into two
+intents, in one answer signed with their key. The version is `rejected`
+and the intent `split`; each of the two is a first version with no body
+that names the version it was split from, and waits on an accept, a
+reject or a split, from any person, the one who split too. Boom reads each
+`--into` at its first `=`, and refuses a split of an intent that is not
+`proposed`, `--into` given other than two times, two of one name, and a
+name that an intent holds. The same split again appends nothing, and
+another split of a version that one answered is refused.
+
+```console
+$ boom intent split checkout-in-under-a-minute@7c41d0e2a9b3 \
+    --into "card-checkout-in-under-a-minute=A card payment completes checkout in under a minute." \
+    --into "wallet-checkout-in-under-a-minute=A wallet payment completes checkout in under a minute."
+intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is rejected and the intent is split, by entry 6
+card-checkout-in-under-a-minute@3e8a1f5c7d20 is proposed, split from checkout-in-under-a-minute@7c41d0e2a9b3: A card payment completes checkout in under a minute.
+wallet-checkout-in-under-a-minute@9b6d2c4e1a73 is proposed, split from checkout-in-under-a-minute@7c41d0e2a9b3: A wallet payment completes checkout in under a minute.
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent done`
+
+```text
+boom intent done <name>[@<version>] [--key <key>]
+```
+
+A person marks an intent `in_progress` done, signed with their key,
+naming its words, the version that they read: `<name>` alone names
+them. Boom refuses an intent in another state, naming it, and a version
+that is not the intent's words, naming its words. The same mark done of
+the same person again appends nothing.
+
+```console
+$ boom intent done orders-ship-in-a-day
+intent_marked_done orders-ship-in-a-day@51f7d3e8a2c6: the version is accepted and the intent is done, by entry 9
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent reopen`
+
+```text
+boom intent reopen <name>[@<version>] [--key <key>]
+```
+
+A person reopens a `done` intent, signed with their key, naming its
+words: it is `in_progress` again. Boom refuses an intent that is not
+done.
+
+```console
+$ boom intent reopen orders-ship-in-a-day
+intent_reopened orders-ship-in-a-day@51f7d3e8a2c6: the version is accepted and the intent is in progress, by entry 10
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intent cancel`
+
+```text
+boom intent cancel <name>[@<version>] [--key <key>]
+```
+
+A person cancels an intent `in_progress`, signed with their key, naming
+its words. Boom refuses an intent in another state.
+
+```console
+$ boom intent cancel gift-wrap-at-checkout
+intent_canceled gift-wrap-at-checkout@a541548cc582: the version is accepted and the intent is canceled, by entry 12
+```
+
+With `--json`, the answer is `boom-intent-act/1`.
+
+## `boom intents`
+
+```text
+boom intents [--state <state>]...
+```
+
+Lists the intents apart from the claims, in the order of their first
+versions, each with its state, its words, the version that waits, the
+version it was split from and its claims: each claim version that names
+a version of it, with its kind, its status and the intent version that
+it names. `--state` keeps only the intents in the states it names,
+`proposed`, `in_progress`, `done`, `canceled`, `rejected` or `split`. It
+writes nothing.
+
+```console
+$ boom intents
+orders-ship-in-a-day, done
+  words: 51f7d3e8a2c6: Each order ships within a day.
+  claim: invariant each-paid-order-ships-in-a-day@6d2a9c41e7b5, proposed, from orders-ship-in-a-day@51f7d3e8a2c6
+returns-within-a-month, proposed
+  waits: e4a09b6c3f18: A buyer returns an order within a month.
+```
+
+With `--json`, the answer is `boom-intents/1`:
+
+```json
+{
+  "format": "boom-intents/1",
+  "store": "/home/ada/.local/share/boom",
+  "stopped": null,
+  "intents": [
+    {"name": "orders-ship-in-a-day", "state": "done",
+     "words": {"version": "51f7d3e8a2c6", "subject": "Each order ships within a day."},
+     "waiting": null, "split_from": null,
+     "claims": [{"claim": "each-paid-order-ships-in-a-day", "kind": "invariant",
+                 "version": "6d2a9c41e7b5", "status": "proposed",
+                 "intent_version": "51f7d3e8a2c6"}]}
+  ]
+}
+```
+
+## `boom intent show`
+
+```text
+boom intent show <name>
+```
+
+Gives one intent as `boom intents` lists it, with each of its versions,
+its base, subject, body, the version it was split from, proposer, entry,
+status and answer, and each act on it, as `boom intent acts` gives it.
+Boom refuses a name that no intent holds. With `--json`, the answer is
+`boom-intent/1`, with `state`, `versions`, `acts`, `claims` and
+`stopped`.
+
+```console
+$ boom intent show checkout-in-under-a-minute
+checkout-in-under-a-minute, in progress
+  words: 7c41d0e2a9b3: Users complete checkout in under a minute.
+version 7c41d0e2a9b3 accepted, proposed in entry 4; ada answered accept in entry 6
+  Users complete checkout in under a minute.
+entry 4: intent_proposed checkout-in-under-a-minute@7c41d0e2a9b3 by an agent (run-1)
+entry 6: intent_answered checkout-in-under-a-minute@7c41d0e2a9b3 accept by ada
+```
+
+## `boom intent acts`
+
+```text
+boom intent acts [--after <entry>]
+```
+
+A reader, such as the tool that runs the work, reads the acts on an
+intent after its own position, the number of the last entry that it
+read: 0 by default, for every act. Boom gives each counted act after it,
+the oldest first, with its entry, its act, its person or its agent's
+provenance, its time, the intent version that it names, its answer and
+the versions a split makes, and `head`, the log's last entry, which the
+reader saves as its next position. Boom keeps nothing of any reader and
+writes nothing. A position after the log's last entry is refused.
+
+```console
+$ boom intent acts --after 6
+entry 9: intent_marked_done orders-ship-in-a-day@51f7d3e8a2c6 by ada
+head: 10
+```
+
+With `--json`, the answer is `boom-intent-acts/1`:
+
+```json
+{
+  "format": "boom-intent-acts/1",
+  "after": 6,
+  "head": 10,
+  "acts": [
+    {"entry": 9, "act": "intent_marked_done", "person": "ada", "provenance": null,
+     "at": 1765184400, "intent": "orders-ship-in-a-day", "version": "51f7d3e8a2c6",
+     "answer": null, "into": []}
+  ]
+}
+```
+
 ## `boom show`
 
 ```text
@@ -614,7 +970,7 @@ $ boom show one-way@4d5e6f7a8b9c --paragraphs
 With `--json`, the answer is `boom-show/3`. A version gives
 `paragraphs`, each with its `number`, `fingerprint`, `kind` and
 `words`, and `notes`, each with its `claim` and its `selected` words, or
-null.
+null. Each answer gives `stopped`.
 
 ## `boom query`
 
@@ -647,6 +1003,69 @@ $ boom query --status proposed --json
 }
 ```
 
+## `boom rules`
+
+```text
+boom rules [--repository <name>]
+```
+
+Prints each accepted rule that binds a repository, one line each, with
+its name and what it says, as a text to start an agent with. Three fixed
+lines come first. The rules of the whole system follow, then those of
+the repository, then the invariants of each of its contexts, then the
+decisions and the assumptions by name. It cuts nothing. The line of the
+repository gives how many rules it has, how many the whole system has
+and how many its contexts have, where they have one. A rule of two
+contexts comes under both, and counts one time. The text stays the same
+until a claim that it gives changes, and that line names the entry of
+the log that last changed it. With no `--repository`, it answers for the
+repository of the working folder.
+
+```console
+$ boom rules --repository shop
+These are the accepted rules that bind work in this repository. You hold them all from here on.
+A line is a rule's name and what it says. Before you rely on a rule or cite it, read it whole with `boom show <name>`: it gives the version, what breaks the rule and what does not.
+A rule that you break or leave out is named, with why.
+
+The rules of the whole system:
+money-has-currency: Every amount names its currency.
+
+The rules of shop, 1, beside the 1 of the whole system above and the 1 of its contexts below, at entry 31 of the log:
+refund-within-payment: A refund never exceeds its payment.
+
+The rules of the context shop-billing:
+invoices-final: An issued invoice is never edited; a correction is a credit note.
+
+The decisions, by name:
+amounts-in-cents
+```
+
+With `--json`, the answer is `boom-rules/1`. It gives `repository`,
+`entry`, `system`, `rules`, `contexts`, `decisions` and `assumptions`, in
+the order of the text, and `stopped`. A rule has its `name`, its `kind` and its
+`statement`, a context its `name` and its `rules`, and the last two hold
+names.
+
+What starts an agent can ask for less, with one JSON object on standard
+input. `of` is `repository` or `work`, and `kinds` holds one or more of
+`invariant`, `term`, `decision` and `assumption`. Boom refuses any other
+word, and names those that it takes. With `repository`, the answer is the
+text above, of those kinds alone, and a fourth line names them:
+
+```console
+$ echo '{"entry": {"of": "repository", "kinds": ["invariant"]}}' | boom rules
+```
+
+With `work`, the answer is each rule that `rules` names, whole, with its
+version, its scenarios and its body, of those kinds. It needs no
+repository. The first line of a rule that is superseded or withdrawn says
+so, and names the version that is accepted. A rule of another kind comes
+last, by its name alone. With `--json`, the answer is `boom-work-rules/1`.
+
+```console
+$ echo '{"entry": {"of": "work", "kinds": ["invariant"]}, "rules": ["refund-within-payment@5e8c210"]}' | boom rules
+```
+
 ## `boom check`
 
 ```text
@@ -658,7 +1077,7 @@ Reads a change, the working tree against `--base` (`main` when left
 out) or a diff file, against the standing claims in the repository's
 slice, `.boom/slice.rec`. It prints one line per claim it touched:
 `holds`, `violated` or `unclear`, with a few words. A person answers an
-unclear claim for this change with `--answer`. [boom check](/boom/check/)
+unclear claim for this change with `--answer`. [boom check](/check/)
 says how it decides.
 
 ```console
@@ -779,7 +1198,7 @@ Serves the same commands as MCP tools over standard input and output,
 for an agent's harness to start. Each tool takes its command's arguments
 and returns its `--json` object. Accepting and rejecting are a person's;
 whether `boom mcp` offers them at all is part of the [open question of
-who accepts](/boom/roadmap/#open-questions).
+who accepts](/roadmap/#open-questions).
 
 ```console
 $ boom mcp

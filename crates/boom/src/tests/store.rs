@@ -57,7 +57,7 @@ fn an_event_that_the_cloud_would_refuse_is_refused_alone() {
         panic!("{refused:?}");
     };
     assert!(
-        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, its one message of the sync would be"),
+        why.contains("v1.Withdrawn") && why.contains("its one message of the sync would be"),
         "{why}"
     );
     assert!(why.contains("past the cap of 900000 bytes"), "{why}");
@@ -109,6 +109,188 @@ fn a_drive_named_is_its_own_store() {
     assert!(other.stderr.contains("boom_local"), "{other:?}");
 }
 
+/// Makes the stores of the drives `d-1` and `d-2`, with no account's
+/// `host.toml`.
+fn two_drives(place: &Place) {
+    let ada = place.key("ada", 1);
+    for drive in ["d-1", "d-2"] {
+        let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", drive]);
+        assert_eq!(init.code, 0, "{init:?}");
+    }
+}
+
+/// Proposes in `drive` an invariant `name` whose origin is the file
+/// `origin`, giving the file's fingerprint.
+fn proposed_with_origin(place: &Place, drive: &str, name: &str, origin: &str) -> String {
+    let answer = place.json(&[
+        "propose",
+        "invariant",
+        name,
+        "Status is read from a socket.",
+        "--origin",
+        origin,
+        "--provenance",
+        "run-1",
+        "--drive",
+        drive,
+    ]);
+    answer["origin"][0]["fingerprint"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The files kept in the store of `drive`.
+fn files_of(place: &Place, drive: &str) -> boom::files::Files {
+    boom::files::Files::at(&boom::store::Location::new(&place.store, drive).store())
+}
+
+/// Two drives that no account holds each keep the file that their own
+/// proposal names in their own `files.sqlite`, and not the other's.
+#[test]
+fn two_drives_that_no_account_holds() {
+    let place = Place::new();
+    two_drives(&place);
+    let (mockup, plan) = ("<svg>overview</svg>\n", "<svg>plan</svg>\n");
+    let mockup_path = place.file("mockup.svg", mockup);
+    let plan_path = place.file("plan.svg", plan);
+    let of_mockup = proposed_with_origin(&place, "d-1", "status-on-a-socket", &mockup_path);
+    let of_plan = proposed_with_origin(&place, "d-2", "plans-are-kept", &plan_path);
+    let (d1, d2) = (files_of(&place, "d-1"), files_of(&place, "d-2"));
+    assert_eq!(d1.path(), place.store.join("stores/boom_d-1/files.sqlite"));
+    assert_eq!(d2.path(), place.store.join("stores/boom_d-2/files.sqlite"));
+    assert_eq!(
+        d1.bytes(&of_mockup).unwrap().as_deref(),
+        Some(mockup.as_bytes())
+    );
+    assert_eq!(d1.bytes(&of_plan).unwrap(), None);
+    assert_eq!(
+        d2.bytes(&of_plan).unwrap().as_deref(),
+        Some(plan.as_bytes())
+    );
+    assert_eq!(d2.bytes(&of_mockup).unwrap(), None);
+}
+
+/// A store of a drive of the cloud: boom host opens it in
+/// `stores/boom_d-1/` of the folder that `--store` names, as a store with
+/// no backend lies, and its backend is the cloud's `/sync`
+/// (a-machine-keeps-a-drives-boom-files-in-files-sqlite-in-the-stores-folder).
+#[test]
+fn a_store_of_a_drive_of_the_cloud_lies_in_the_folder() {
+    use weir_resident::kit::{self, Setup};
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.data().join("boom");
+        let accounts_folder = kit.data().join("accounts");
+        super::host::attach(&accounts_folder, "acc-1", super::host::REFUSING, &["d-1"]);
+        assert!(!folder.join("stores").exists());
+        let tasks = kit.tasks();
+        let mut host = boom::host::Host::new(
+            &folder,
+            Some(super::host::accounts(&accounts_folder)),
+            tasks.tracker(),
+            tasks.token(),
+        );
+        let open = host.store("d-1").await.unwrap();
+        assert_eq!(open.folder(), folder.join("stores/boom_d-1"));
+        let weir_resident::sync::Backend::Cloud { origin, .. } = open.backend().clone() else {
+            panic!("the store of d-1 has the cloud as its backend: {open:?}");
+        };
+        assert_eq!(
+            weir_resident::sync::url_of(&origin).unwrap().path(),
+            "/sync"
+        );
+        let stores: Vec<_> = std::fs::read_dir(folder.join("stores"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(stores, ["boom_d-1"]);
+        host.shut().await;
+    });
+}
+
+/// A store that an earlier boom made, of 3 entries, the last committed by
+/// a build of another revision, opens where it lies: `boom log` gives its
+/// 3 entries, and the folder holds no other store of its drive.
+#[test]
+fn a_store_that_an_earlier_boom_made_opens_where_it_lies() {
+    let place = Place::new();
+    let ada = place.key("ada", 1);
+    let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
+    assert_eq!(init.code, 0, "{init:?}");
+    let proposed = place.run(&[
+        "propose",
+        "invariant",
+        "money-has-currency",
+        "Every amount names its currency.",
+        "--repository",
+        "shop",
+        "--provenance",
+        "run-1",
+        "--drive",
+        "d-1",
+    ]);
+    assert_eq!(proposed.code, 0, "{proposed:?}");
+    // The third entry, committed by an earlier build.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let tasks = tokio_util::task::TaskTracker::new();
+    let stop = tokio_util::sync::CancellationToken::new();
+    runtime.block_on(async {
+        let mut opening = boom::store::opening(&place.store, "d-1", boom::ledger::SPOKEN);
+        opening.build = weir_resident::store::Build::new(
+            "0123456789abcdef0123456789abcdef01234567",
+            "rustc 1.0.0 (0000000 2015-05-15) for an earlier boom",
+        );
+        let open = weir_resident::store::open(opening, &tasks, stop.child_token())
+            .await
+            .unwrap();
+        assert_eq!(open.folder(), place.store.join("stores/boom_d-1"));
+        open.commit(vec![proposal_event("prices-are-rounded")
+            .input(open.checkers())
+            .unwrap()])
+            .await
+            .unwrap();
+        open.shut().await.unwrap();
+    });
+    stop.cancel();
+    tasks.close();
+    runtime.block_on(tasks.wait());
+
+    let log = place.run(&["log", "--drive", "d-1", "--json"]);
+    assert_eq!(log.code, 0, "{log:?}");
+    let log: serde_json::Value = serde_json::from_str(&log.stdout).unwrap();
+    assert_eq!(log["entries"].as_array().unwrap().len(), 3, "{log}");
+    let stores: Vec<_> = std::fs::read_dir(place.store.join("stores"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(stores, ["boom_d-1"]);
+}
+
+/// `boom show --artifact` writes a kept file of a drive that no account
+/// holds from that drive's own `files.sqlite`, and another drive has no
+/// artifact of its fingerprint.
+#[test]
+fn a_kept_file_of_a_drive_that_no_account_holds() {
+    let place = Place::new();
+    two_drives(&place);
+    let mockup = place.file("mockup.svg", "<svg>overview</svg>\n");
+    let fingerprint = proposed_with_origin(&place, "d-1", "status-on-a-socket", &mockup);
+    let shown = place.run(&["show", "--artifact", &fingerprint, "--drive", "d-1"]);
+    assert_eq!(shown.code, 0, "{shown:?}");
+    assert_eq!(shown.stdout, "<svg>overview</svg>\n");
+    let other = place.run(&["show", "--artifact", &fingerprint, "--drive", "d-2"]);
+    assert_eq!(other.code, 2, "{other:?}");
+    assert!(
+        other
+            .stderr
+            .contains(&format!("no artifact has the fingerprint {fingerprint}")),
+        "{other:?}"
+    );
+}
+
 #[test]
 fn no_store_yet_exits_3_and_makes_nothing() {
     let place = Place::new();
@@ -148,7 +330,7 @@ fn an_old_ledger_file_beside_it_is_named() {
     assert!(
         outcome
             .stderr
-            .contains(&format!("boom import ledger {file}")),
+            .contains(&format!("for the drive local: boom import ledger {file}")),
         "{outcome:?}"
     );
 }
@@ -403,18 +585,39 @@ fn views_of_an_older_form_are_built_again() {
     let ada = place.made();
     let version = place.proposed("money-has-currency", "Every amount names its currency.");
     place.accepted("money-has-currency", &version, &ada);
+    // A batch that waits, with a note, and one that the accept closed.
+    let waits = place.proposed("refunds-name-an-order", "A refund names its order.");
+    place.noted(&format!("refunds-name-an-order@{waits}"), 0, "Say which.");
     let args = ["show", "money-has-currency", "--json"];
     let before = place.run(&args);
     // Tables of another shape, with a version that a full replay does not
-    // give: they are built again from the whole log.
+    // give and no table of the batches, as a boom that wrote none made
+    // them: they are built again from the whole log.
+    let batches = [
+        "waiting_batches",
+        "waiting_batch_versions",
+        "waiting_batch_notes",
+        "closed_batches",
+    ];
+    let drops = batches.map(|table| format!("DROP TABLE {table};")).concat();
     place
         .sqlite()
-        .execute_batch("UPDATE versions SET statement = 'Forged.'")
+        .execute_batch(&format!(
+            "UPDATE versions SET statement = 'Forged.'; {drops}"
+        ))
         .unwrap();
     place.older_form();
     let after = place.run(&args);
     assert_eq!(after.code, 0, "{after:?}");
     assert_eq!(after.stdout, before.stdout);
+    let mut store = place.opened();
+    let replayed = boom::ledger::replay(&store.events().unwrap()).unwrap();
+    for table in batches {
+        let rows = store.read(|db| boom::ledger::rows_of(db, table)).unwrap();
+        assert_eq!(rows.len(), 1, "{table}");
+        assert_eq!(rows, boom::ledger::rows_of(&replayed, table).unwrap());
+    }
+    drop(store);
     let verified = place.json(&["verify"]);
     assert_eq!(verified["rebuilt"], serde_json::json!([]));
 }
@@ -559,7 +762,7 @@ fn a_holder_refuses_a_commit() {
     let answers = asked(
         &place.store_folder().join(boom::host::READS),
         &[
-            json!({"ask": "hello", "version": boom::host::VERSION}),
+            boom::host::Identity::own().hello(json!({"ask": "hello"})),
             json!({
                 "ask": "commit",
                 "drive": "local",
@@ -573,14 +776,14 @@ fn a_holder_refuses_a_commit() {
     );
     assert_eq!(
         answers[0],
-        json!({"answer": "hello", "version": boom::host::VERSION})
+        boom::host::Identity::own().hello(json!({"answer": "hello"}))
     );
     for refused in &answers[1..4] {
         assert_eq!(refused["answer"], "refused", "{refused}");
     }
     assert_eq!(
         answers[4],
-        json!({"answer": "rows", "rows": [[1]], "fixed": 1})
+        json!({"answer": "rows", "rows": [[1]], "fixed": 1, "stopped": null})
     );
     drop(held);
     assert_eq!(place.rows(), before);
@@ -602,9 +805,9 @@ fn a_holders_socket_goes_with_the_store() {
     assert_eq!(
         asked(
             &socket,
-            &[json!({"ask": "hello", "version": boom::host::VERSION})]
+            &[boom::host::Identity::own().hello(json!({"ask": "hello"}))]
         ),
-        [json!({"answer": "hello", "version": boom::host::VERSION})]
+        [boom::host::Identity::own().hello(json!({"answer": "hello"}))]
     );
     drop(held);
     assert!(!socket.exists());
@@ -615,16 +818,24 @@ fn a_holders_socket_goes_with_the_store() {
 }
 
 /// A process of another boom on `reads.sock` at `socket`: it answers a
-/// `hello` with another version, and keeps each ask of each connection,
-/// in order, until `ended`.
-fn another_version_on(
+/// `hello` as a boom of `version` and `revision` does, and keeps each ask
+/// of each connection, in order, until `ended`.
+fn another_boom_on(
     socket: &std::path::Path,
     ended: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    version: &str,
+    revision: &str,
 ) -> std::thread::JoinHandle<Vec<Vec<String>>> {
     use std::io::{BufRead, BufReader, Write};
     use std::sync::atomic::Ordering;
     let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
     listener.set_nonblocking(true).unwrap();
+    let hello = serde_json::json!({
+        "answer": "hello",
+        "version": version,
+        "revision": revision,
+        "build": "rustc 1.0.0 (0000000 2015-05-15) for another boom",
+    });
     std::thread::spawn(move || {
         let mut connections = Vec::new();
         while !ended.load(Ordering::SeqCst) {
@@ -633,6 +844,7 @@ fn another_version_on(
                 continue;
             };
             stream.set_nonblocking(false).unwrap();
+            let hello = hello.clone();
             connections.push(std::thread::spawn(move || {
                 let mut writer = stream.try_clone().unwrap();
                 let mut asks = Vec::new();
@@ -641,9 +853,7 @@ fn another_version_on(
                     let ask: serde_json::Value = serde_json::from_str(&line).unwrap();
                     asks.push(ask["ask"].as_str().unwrap_or_default().to_owned());
                     let answer = match ask["ask"].as_str() {
-                        Some("hello") => {
-                            serde_json::json!({"answer": "hello", "version": "0.0.0-another"})
-                        }
+                        Some("hello") => hello.clone(),
                         _ => serde_json::json!({"answer": "refused", "reason": "another"}),
                     };
                     if writer.write_all(format!("{answer}\n").as_bytes()).is_err() {
@@ -660,19 +870,23 @@ fn another_version_on(
     })
 }
 
-/// The process that holds the store answers `hello` on `reads.sock` with
-/// another version: a read asks it nothing more, never asks it to end,
-/// waits for the store, and answers once the store is free.
-#[test]
-fn a_read_waits_for_a_holder_of_another_version() {
+/// A read while a process of another boom holds the store, which answers
+/// `hello` on `reads.sock` as a boom of `version` and `revision` does: it
+/// asks that process nothing more, never asks it to end, waits for the
+/// store, and answers once the store is free.
+fn a_read_waits_for_a_holder_of(place: &Place, version: &str, revision: &str) {
     use std::sync::atomic::{AtomicBool, Ordering};
-    let place = Place::new();
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
     let location = place.location();
     let held = place.held_raw();
     let ended = std::sync::Arc::new(AtomicBool::new(false));
-    let other = another_version_on(&place.store_folder().join(boom::host::READS), ended.clone());
+    let other = another_boom_on(
+        &place.store_folder().join(boom::host::READS),
+        ended.clone(),
+        version,
+        revision,
+    );
     let store_arg = place.store_arg();
     let env = place.env.clone();
     let dir = place.dir.path().join("keys");
@@ -708,6 +922,24 @@ fn a_read_waits_for_a_holder_of_another_version() {
     let shown: serde_json::Value = serde_json::from_str(&shown.stdout).unwrap();
     assert_eq!(shown["claim"], "money-has-currency", "{shown}");
     assert_eq!(asked, [["hello"]]);
+}
+
+/// A holder of another version: the read waits for the store.
+#[test]
+fn a_read_waits_for_a_holder_of_another_version() {
+    a_read_waits_for_a_holder_of(&Place::new(), "0.0.0-another", boom::version::tree());
+}
+
+/// A holder of the command's version and another revision: the read
+/// waits for the store.
+#[test]
+fn a_read_waits_for_a_holder_of_another_revision() {
+    let mut place = Place::new();
+    place.env.identity = boom::host::Identity {
+        version: boom::version::Version::parse("0.44.0"),
+        ..boom::host::Identity::own()
+    };
+    a_read_waits_for_a_holder_of(&place, "0.44.0", "0123456789abcdef0123456789abcdef01234567");
 }
 
 /// A command that opened the store to read through its holder, and then

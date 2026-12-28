@@ -25,7 +25,13 @@ fn cloud(connected: bool, waiting: usize, failure: Option<(&str, i64)>) -> SyncH
             at: at(1_796_881_980) + time::Duration::seconds(second),
         }),
         token_refusal: None,
+        facts_refusal: None,
         push_refusal: None,
+        caught_up: false,
+        heads: Default::default(),
+        last_answer: None,
+        head_refusal: None,
+        proof: None,
     })
 }
 
@@ -107,11 +113,17 @@ fn the_log_says_a_refused_push() {
         waiting: 1,
         last_error: None,
         token_refusal: None,
+        facts_refusal: None,
         push_refusal: Some(PushRefusal {
             event: "v1.Proposed".into(),
             reason: "v1.Proposed lists a file that the cloud does not hold".into(),
             since: at(1_796_879_078),
         }),
+        caught_up: false,
+        heads: Default::default(),
+        last_answer: None,
+        head_refusal: None,
+        proof: None,
     });
     let lines = heard.sync("d-1", &refused, now);
     assert!(
@@ -122,6 +134,29 @@ fn the_log_says_a_refused_push() {
         heard.sync("d-1", &cloud(true, 0, None), now),
         ["the cloud took the events of the drive d-1 that it refused"]
     );
+}
+
+/// The log says a stop of a store's tables once, with the drive, the
+/// entry and the event, whatever the sync brings after it, and says it
+/// again only where the tables went on and stopped again.
+#[test]
+fn the_log_says_a_stop_once() {
+    let stop = |number| {
+        Some(boom::db::Stopped {
+            number,
+            event: "v6.IntentAnswered".to_owned(),
+            rules: None,
+        })
+    };
+    let mut heard = Heard::default();
+    assert_eq!(heard.stop("d-1", None), None);
+    let line = heard.stop("d-1", stop(3)).unwrap();
+    assert!(line.starts_with("the store of the drive d-1: "), "{line}");
+    assert!(line.contains("entry 3, v6.IntentAnswered"), "{line}");
+    assert_eq!(heard.stop("d-1", stop(3)), None);
+    assert!(heard.stop("d-2", stop(3)).is_some());
+    assert_eq!(heard.stop("d-1", None), None);
+    assert!(heard.stop("d-1", stop(9)).unwrap().contains("entry 9"));
 }
 
 /// The log that a command gives the boom host it starts: `host.log`, the

@@ -101,9 +101,9 @@ change is checked against `refund-within-payment` at the merge.
 
 An agent proposes and never accepts. In the design, an accept is a
 person's alone; how boom tells a person's accept from an agent's is one
-of its [open questions](/boom/roadmap/#open-questions).
+of its [open questions](/roadmap/#open-questions).
 
 ## Next
 
-[A change breaks a claim](/boom/guides/a-change-breaks-a-claim/): what
+[A change breaks a claim](/guides/a-change-breaks-a-claim/): what
 happens when code moves away from a claim that stands.

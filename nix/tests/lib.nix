@@ -1,7 +1,9 @@
 # What every case reads: flake.nix imported as an attribute set, and its
 # outputs called with the lock's inputs and `self` as this tree, as
-# flake-compat calls them
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version);
+# flake-compat calls them, or as a tree that also carries a revision, whose
+# packages carry it and no version
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision;
+# a-build-names-its-revision-and-takes-nothing-from-outside-its-tree);
 # and Cargo.lock's git crates, the trees of their sources where the devenv
 # shell fetched them, and sluice's check of their hashes against those
 # trees (a-tools-flake-takes-each-git-dependency-from-its-lock).
@@ -15,13 +17,25 @@
 let
   inherit ((import ../inputs.nix { inherit paths; })) inputs;
   flake = import ../../flake.nix;
-  outputs = flake.outputs (inputs // { inherit self; });
-  # The tree by its path, never copied: the checks write nothing.
-  self = outputs // {
-    outPath = toString ../..;
-    inherit inputs outputs;
-    _type = "flake";
-  };
+  # The flake as `self`, carrying `attrs` too, such as `rev` or `dirtyRev`,
+  # and its outputs called with the lock's inputs and that `self`.
+  selfAt =
+    attrs:
+    let
+      outputs = flake.outputs (inputs // { inherit self; });
+      # The tree by its path, never copied: the checks write nothing.
+      self =
+        outputs
+        // {
+          outPath = toString ../..;
+          inherit inputs outputs;
+          _type = "flake";
+        }
+        // attrs;
+    in
+    self;
+  self = selfAt { };
+  inherit (self) outputs;
 
   # A minimal nix-darwin system of aarch64-darwin, and the modules
   # `modules`.
@@ -54,6 +68,18 @@ let
       ]
       ++ modules;
     };
+
+  # Whether `line` names `word`, standing on its own.
+  names =
+    word: line:
+    builtins.match ".*(^|[^A-Za-z0-9_-])${inputs.nixpkgs.lib.escapeRegex word}([^A-Za-z0-9_-]|$).*" line
+    != null;
+  named =
+    words: found: what:
+    if builtins.any (line: builtins.all (word: names word line) words) found then
+      [ ]
+    else
+      [ "no finding names ${builtins.concatStringsSep " and " words} ${what}" ];
 in
 {
   inherit
@@ -88,8 +114,16 @@ in
     "boom-judge-wasm"
   ];
 
+  # The flake's outputs called with a `self` that also carries `attrs`.
+  outputsAt = attrs: (selfAt attrs).outputs;
+
   # A failure where `holds` is false, as a list of what fails.
   expect = holds: what: if holds then [ ] else [ what ];
+
+  # A failure, where no line of `found` names each word of `words`, each
+  # standing on its own: a word's letters, digits, `_` and `-` never run
+  # on into it. A case that plants a break holds its findings to it so.
+  inherit named;
 
   # A nix-darwin system of aarch64-darwin with the flake's module and Boom
   # on, and the module `given`.

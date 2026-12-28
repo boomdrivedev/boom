@@ -8,7 +8,10 @@
 //! entry by the rules of its rule set, and gives the statements that
 //! change the tables, so an entry that fails boom's checks counts for
 //! nothing, its judgment kept with why. It adds each event's leaf to the
-//! tree, whatever its entry holds, so the tree proves the whole log.
+//! tree, whatever its entry holds, so the tree proves the whole log. It
+//! writes the batches that wait on a person and the batches that an act
+//! closed as rows too, for a reader that runs no judge: boom's commands
+//! compute them, and read none of those rows.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its
@@ -17,12 +20,12 @@
 
 use std::sync::LazyLock;
 
-use livestore_schema::{Column, Event as _, SqlStatement, Table};
+use livestore_schema::{Column, SqlStatement, Table};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::db::{Db, Writes};
-use crate::events::{v1, v2};
+use crate::db::{Db, Stopped, Writes};
+use crate::entry::{class_of, later_rule_set, Class};
 use crate::Failure;
 
 fn text(name: &str) -> Column {
@@ -34,7 +37,9 @@ fn int(name: &str) -> Column {
 }
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
-/// words of the claims that stand, what waits on a person, and the tree.
+/// words of the claims that stand, what waits on a person, the batches
+/// that wait and the batches that an act closed, the intents, and the
+/// tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -70,7 +75,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("repositories"))
             .column(text("contexts"))
             .column(text("imported").nullable())
-            .column(text("proposal")),
+            .column(text("proposal"))
+            // The judge reads a claim's versions in the order proposed,
+            // and this index gives them so, with no sort.
+            .index("versions_claim", &["name", "term", "proposed_in"]),
         Table::new("repositories")
             .column(text("name").primary_key())
             .column(text("remote"))
@@ -201,6 +209,105 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("author"))
             .column(int("proposed_in"))
             .index("waiting_proposed_in", &["proposed_in"]),
+        // Each batch that waits on a person, judged as the accept of no
+        // person, for a reader that runs no judge: its head as
+        // `<claim>@<version>`, its shape, the entry of the oldest
+        // proposed version it takes, its head's claim, version, kind,
+        // statement, author and repositories, its counts in words, and
+        // why no person's accept of it would count, where none would. One
+        // claim can head two batches, a narrative's and a revision's, so
+        // its shape is in the key.
+        Table::new("waiting_batches")
+            .column(text("batch").primary_key())
+            .column(text("shape").primary_key())
+            .column(int("since"))
+            .column(text("claim"))
+            .column(text("version"))
+            .column(text("kind"))
+            .column(text("title"))
+            .column(text("counts"))
+            .column(text("proposer"))
+            .column(text("repositories"))
+            .column(text("refused").nullable()),
+        // Each version that a batch takes, with its status: its head at
+        // the position 0, then a narrative's includes by their place and
+        // a revision's versions by the entry that proposed them. While
+        // the version waits, why no person's accept of it alone would
+        // count, and the claim that it supersedes.
+        Table::new("waiting_batch_versions")
+            .column(text("batch").primary_key())
+            .column(text("shape").primary_key())
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("position"))
+            .column(text("kind"))
+            .column(text("status"))
+            .column(int("proposed_in"))
+            .column(text("refused").nullable())
+            .column(text("supersedes").nullable())
+            .index("waiting_batch_versions_claim", &["claim"])
+            .index("waiting_batch_versions_supersedes", &["supersedes"]),
+        // Each note that a send back of a batch names: its claim, the
+        // entry that holds it and the note in its one form, as JSON.
+        Table::new("waiting_batch_notes")
+            .column(text("batch").primary_key())
+            .column(text("shape").primary_key())
+            .column(text("note").primary_key())
+            .column(text("claim"))
+            .column(int("entry"))
+            .column(text("shown")),
+        // Each batch that a person's accept or reject closed, by the
+        // act's number and the batch's place among those of the act: the
+        // shape in which it waited, its head, the act, the person, the
+        // act's time and the reason of a reject. No later event changes
+        // it.
+        Table::new("closed_batches")
+            .column(int("number").primary_key())
+            .column(int("position").primary_key())
+            .column(text("shape"))
+            .column(text("claim"))
+            .column(text("version"))
+            .column(text("kind"))
+            .column(text("title"))
+            .column(text("act"))
+            .column(text("person").nullable())
+            .column(int("at"))
+            .column(text("reason").nullable()),
+        // Each intent of the drive, apart from the claims, with its state,
+        // its words, the entry of its first version and the entry of its
+        // last change of state (an-intent-is-a-record-of-booms-own).
+        Table::new("intents")
+            .column(text("name").primary_key())
+            .column(text("state"))
+            .column(text("words").nullable())
+            .column(int("first_in"))
+            .column(int("changed_in")),
+        // Each counted version of an intent: its base, its subject, its
+        // body's fingerprint, the version it was split from, who proposed
+        // it, its entry, its status and the answer that a person gave it.
+        Table::new("intent_versions")
+            .column(text("name").primary_key())
+            .column(text("version").primary_key())
+            .column(text("base").nullable())
+            .column(text("subject"))
+            .column(text("body").nullable())
+            .column(text("split_from").nullable())
+            .column(text("proposer"))
+            .column(int("proposed_in"))
+            .column(text("status"))
+            .column(text("answer").nullable())
+            .column(text("answered_by").nullable())
+            .column(int("answered_in").nullable()),
+        // Each intent version that a version of a claim names, in its
+        // order (everything-done-for-an-intent-names-it-by-version).
+        Table::new("claim_intents")
+            .column(text("name").primary_key())
+            .column(text("term"))
+            .column(text("version").primary_key())
+            .column(int("position").primary_key())
+            .column(text("intent"))
+            .column(text("intent_version"))
+            .index("claim_intents_intent", &["intent"]),
         Table::new("tree")
             .column(int("number").primary_key())
             .column(text("leaf"))
@@ -256,11 +363,64 @@ impl Logged {
 
 /// The statements that materialize `event`, read against `db`, the
 /// tables before it: its leaf and the tree's head at it, then its entry
-/// judged and, where it counts, the rows it changes.
+/// judged and, where it counts, the rows it changes. An event that the
+/// judge skips gives its leaf alone. One that stops the tables, as
+/// [`stop_at`] gives it, gives nothing, and neither does any event after
+/// it: the tree then lacks the row of the event before, so every table
+/// stays as it was before the stop, with no flag kept
+/// (no-event-stops-a-stores-tables).
 pub fn materialize(event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
+    materialize_knowing(crate::judge::RULES, event, db)
+}
+
+/// The statements that materialize `event` by a judge whose newest rule
+/// set is `known`.
+fn materialize_knowing(
+    known: u32,
+    event: &Logged,
+    db: &dyn Db,
+) -> Result<Vec<SqlStatement>, Failure> {
+    let class = match stop_knowing(known, event.number, &event.name, &event.args) {
+        Some(_) => Class::Stop,
+        None => class_of(&event.name),
+    };
+    materialize_as(class, event, db)
+}
+
+/// The stop that the event `number`, of the name `name` and the arguments
+/// `args`, makes where the tables hold each event before it: one that the
+/// judge neither reads nor skips, or whose entry is of a rule set later
+/// than the judge's. None where the judge reads or skips it. The judge
+/// never records such an entry as not counted, since a newer boom may
+/// count it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn stop_at(number: u64, name: &str, args: &Value) -> Option<Stopped> {
+    stop_knowing(crate::judge::RULES, number, name, args)
+}
+
+fn stop_knowing(known: u32, number: u64, name: &str, args: &Value) -> Option<Stopped> {
+    let rules = match class_of(name) {
+        Class::Skip => return None,
+        Class::Stop => None,
+        Class::Read => Some(later_rule_set(args.get("signed")?.as_str()?, known)?),
+    };
+    Some(Stopped {
+        number,
+        event: name.to_owned(),
+        rules,
+    })
+}
+
+/// The statements that materialize `event`, whose class is `class`.
+fn materialize_as(class: Class, event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
+    if class == Class::Stop || crate::tables::head_entry(db)?.0 + 1 != event.number {
+        return Ok(Vec::new());
+    }
     let mut writes = Writes::default();
     grow_tree(event, db, &mut writes)?;
-    crate::tables::materialize_entry(event, db, &mut writes)?;
+    if class == Class::Read {
+        crate::tables::materialize_entry(event, db, &mut writes)?;
+    }
     Ok(writes.0)
 }
 
@@ -325,23 +485,229 @@ pub fn rows_of(db: &dyn Db, table: &str) -> Result<Vec<Value>, Failure> {
         .collect())
 }
 
-/// Each typed event of the schema, for the tests to name.
-pub fn names() -> [&'static str; 15] {
-    [
-        v1::Registered::NAME,
-        v2::KeyAdded::NAME,
-        v2::KeyRemoved::NAME,
-        v1::Proposed::NAME,
-        v1::Accepted::NAME,
-        v2::Accepted::NAME,
-        v1::RepositorySet::NAME,
-        v1::Rejected::NAME,
-        v2::Rejected::NAME,
-        v1::Withdrawn::NAME,
-        v1::Noted::NAME,
-        v1::Sent::NAME,
-        v1::Approved::NAME,
-        v1::Recorded::NAME,
-        v1::Appended::NAME,
-    ]
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::memory::Memory;
+
+    /// An event `name` at `number`. Its arguments hold to no schema, so
+    /// the judge records an entry of one that it reads as not counted.
+    fn event(number: u64, name: &str) -> Logged {
+        Logged {
+            number,
+            parent: number - 1,
+            name: name.to_owned(),
+            client: "client".to_owned(),
+            session: "session".to_owned(),
+            args: serde_json::json!({ "signed": format!("entry {number}") }),
+        }
+    }
+
+    /// Runs `event`, of the class `class`, on `db`; whether it gave a
+    /// statement.
+    fn run(db: &Memory, class: Class, event: &Logged) -> bool {
+        let statements = materialize_as(class, event, db).unwrap();
+        db.run(&statements);
+        !statements.is_empty()
+    }
+
+    fn all(db: &Memory) -> Vec<(&'static str, Vec<Value>)> {
+        table_names()
+            .into_iter()
+            .map(|table| (table, rows_of(db, table).unwrap()))
+            .collect()
+    }
+
+    fn numbers(db: &Memory, table: &str, column: &str) -> Vec<u64> {
+        db.rows(
+            &format!("SELECT {column} FROM {table} ORDER BY {column}"),
+            &[],
+        )
+        .unwrap()
+        .into_iter()
+        .map(|row| row.get(0).unwrap())
+        .collect()
+    }
+
+    #[test]
+    fn an_event_that_stops_the_tables_and_each_after_it_give_nothing() {
+        for stops in ["v6.IntentAnswered", "v99.Example"] {
+            let db = Memory::new();
+            db.run(&materialize(&event(1, "v1.Proposed"), &db).unwrap());
+            let before = all(&db);
+            assert_eq!(numbers(&db, "tree", "number"), [1]);
+            for later in [event(2, stops), event(3, "v1.Proposed"), event(4, stops)] {
+                assert_eq!(materialize(&later, &db).unwrap(), [], "{}", later.number);
+            }
+            assert_eq!(all(&db), before);
+        }
+    }
+
+    #[test]
+    fn a_skipped_event_between_two_entries_leaves_its_leaf_alone() {
+        let db = Memory::new();
+        assert!(run(&db, Class::Read, &event(1, "v1.Proposed")));
+        let before = all(&db);
+        assert!(run(&db, Class::Skip, &event(2, "v9.Seen")));
+        for ((table, now), (_, then)) in all(&db).into_iter().zip(before) {
+            assert_eq!(now == then, !table.starts_with("tree"), "{table}");
+        }
+        assert!(run(&db, Class::Read, &event(3, "v1.Proposed")));
+        assert_eq!(numbers(&db, "tree", "number"), [1, 2, 3]);
+        assert_eq!(numbers(&db, "judgments", "seq"), [1, 3]);
+    }
+
+    /// One log under two builds: the tables of one that does not read
+    /// entry 2 stop before it, and one that reads it fills them from the
+    /// whole log, from the stop on as from the first event.
+    #[test]
+    fn a_build_that_reads_the_event_fills_the_tables_of_one_that_stopped() {
+        let log = [
+            event(1, "v1.Proposed"),
+            event(2, "v6.IntentAnswered"),
+            event(3, "v1.Proposed"),
+        ];
+        let filled = |db: &Memory, answered: Class| {
+            for event in &log {
+                let class = match event.number {
+                    2 => answered,
+                    _ => class_of(&event.name),
+                };
+                run(db, class, event);
+            }
+        };
+        let stopped = Memory::new();
+        filled(&stopped, Class::Stop);
+        assert_eq!(numbers(&stopped, "tree", "number"), [1]);
+        assert_eq!(numbers(&stopped, "judgments", "seq"), [1]);
+
+        let whole = Memory::new();
+        filled(&whole, Class::Read);
+        assert_eq!(numbers(&whole, "tree", "number"), [1, 2, 3]);
+        assert_eq!(numbers(&whole, "judgments", "seq"), [1, 2, 3]);
+
+        filled(&stopped, Class::Read);
+        assert_eq!(all(&stopped), all(&whole));
+    }
+
+    /// An agent's proposal of `name` under the rule set `rules`, as the
+    /// event `number`.
+    fn proposal(number: u64, name: &str, rules: u32) -> Logged {
+        let entry = crate::entry::Entry {
+            at: 1_763_424_000 + number,
+            rules,
+            read: None,
+            actor: crate::entry::Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: crate::entry::Act::Proposed {
+                claim: Box::new(crate::claim::Proposal::new(
+                    crate::claim::Kind::Invariant,
+                    name,
+                    "Every amount names its currency.",
+                    Vec::new(),
+                    None,
+                    None,
+                    None,
+                )),
+                imported: None,
+                attach: None,
+            },
+        };
+        let made = crate::entry::Event::of(&entry.signed_part(), None, &[]);
+        Logged {
+            args: made.args(),
+            ..event(number, &made.name)
+        }
+    }
+
+    /// One log under two judges, with an entry of the newest rule set in
+    /// its middle and good entries around it: a judge that knows only the
+    /// rule set before stops before that entry and judges none after it,
+    /// and one that knows it counts every entry, from the stop on as from
+    /// the first event.
+    #[test]
+    fn a_judge_that_does_not_know_an_entrys_rule_set_stops_before_it() {
+        let newest = crate::judge::RULES;
+        let log = [
+            proposal(1, "first-claim", newest - 1),
+            proposal(2, "second-claim", newest),
+            proposal(3, "third-claim", newest - 1),
+        ];
+        let filled = |db: &Memory, known: u32, log: &[Logged]| {
+            for event in log {
+                db.run(&materialize_knowing(known, event, db).unwrap());
+            }
+        };
+        let names = |db: &Memory| -> Vec<String> {
+            db.rows("SELECT name FROM claims ORDER BY name", &[])
+                .unwrap()
+                .into_iter()
+                .map(|row| row.get(0).unwrap())
+                .collect()
+        };
+        let before = Memory::new();
+        filled(&before, newest - 1, &log[..1]);
+        assert_eq!(names(&before), ["first-claim"]);
+
+        let older = Memory::new();
+        filled(&older, newest - 1, &log);
+        assert_eq!(all(&older), all(&before));
+        assert_eq!(
+            stop_knowing(newest - 1, 2, &log[1].name, &log[1].args),
+            Some(Stopped {
+                number: 2,
+                event: "v1.Proposed".to_owned(),
+                rules: Some(u64::from(newest)),
+            })
+        );
+
+        let whole = Memory::new();
+        filled(&whole, newest, &log);
+        assert_eq!(
+            names(&whole),
+            ["first-claim", "second-claim", "third-claim"]
+        );
+        assert!(whole
+            .rows("SELECT seq FROM judgments WHERE counted = 0", &[])
+            .unwrap()
+            .is_empty());
+
+        filled(&older, newest, &log);
+        assert_eq!(all(&older), all(&whole));
+    }
+
+    /// An entry of a later rule set stops the tables whatever form it has,
+    /// since a later rule set may bring fields that this judge lacks.
+    #[test]
+    fn an_entry_of_a_later_rule_set_in_a_form_that_the_judge_lacks() {
+        let db = Memory::new();
+        db.run(&materialize(&proposal(1, "first-claim", 1), &db).unwrap());
+        let before = all(&db);
+        let later = crate::judge::RULES + 1;
+        let mut unknown = proposal(2, "second-claim", later);
+        let signed = unknown.args["signed"].as_str().unwrap();
+        unknown.args["signed"] = signed.replacen('{', r#"{"brought":[1],"#, 1).into();
+        assert_eq!(materialize(&unknown, &db).unwrap(), []);
+        assert_eq!(all(&db), before);
+        let stop = stop_at(2, &unknown.name, &unknown.args).unwrap();
+        assert_eq!(stop.rules, Some(u64::from(later)));
+        let words = stop.words();
+        assert!(
+            words.contains(&format!("entry 2, v1.Proposed, of rule set {later}")),
+            "{words}"
+        );
+        assert!(words.contains("a newer boom judges it"), "{words}");
+    }
+
+    #[test]
+    fn an_event_that_is_not_the_next_gives_nothing() {
+        let db = Memory::new();
+        assert!(!run(&db, Class::Read, &event(2, "v1.Proposed")));
+        assert!(!run(&db, Class::Skip, &event(2, "v9.Seen")));
+        assert!(run(&db, Class::Read, &event(1, "v1.Proposed")));
+        assert!(!run(&db, Class::Read, &event(1, "v1.Proposed")));
+        assert!(!run(&db, Class::Read, &event(3, "v1.Proposed")));
+        assert_eq!(numbers(&db, "tree", "number"), [1]);
+    }
 }

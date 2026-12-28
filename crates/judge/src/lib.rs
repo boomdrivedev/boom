@@ -3,7 +3,10 @@
 //! tables, the materializer, which gives the statements that change the
 //! tables for each event, reading the tables before it through its host
 //! (booms-judge-is-one-crate-that-the-page-runs-as-webassembly), the
-//! batches that wait on a person, computed from the tables, a person's
+//! batches that wait on a person and those that each act closed, computed
+//! from the tables, which the materializer also writes as rows for a
+//! reader that runs no judge
+//! (a-stores-materializers-write-what-a-view-reads), a person's
 //! notes not yet sent and the sends after a reader's position
 //! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the
 //! page of a version of any claim, each paragraph's HTML with the claims
@@ -11,6 +14,10 @@
 //! design book, with each note of a page and each open note of a waiting
 //! batch in one form
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch),
+//! each level of the store, the whole system, each repository and each
+//! context, with the invariants, the decisions, the assumptions and the
+//! terms that bind it
+//! (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it),
 //! and the signed part of a person's accept, send back or drop of a batch
 //! that waits, with the bytes that their signature signs over it
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
@@ -21,22 +28,28 @@
 
 pub mod act;
 pub mod batch;
+mod batch_rows;
+pub mod checkers;
 pub mod claim;
 pub mod context;
 pub mod db;
 pub mod entry;
-// The events as `weir schema gen` writes them from `schema/`, which boom's
-// tests hold to what weir writes byte for byte: rustfmt leaves them as
-// written, as treefmt does.
+// The events as `weir schema gen` writes them from the pinned set, which
+// boom's tests hold to what weir writes byte for byte: rustfmt leaves
+// them as written, as treefmt does.
 #[rustfmt::skip]
 pub mod events;
 pub mod host;
 pub mod html;
+pub mod intent;
 pub mod judge;
 pub mod ledger;
+#[cfg(test)]
+mod memory;
 pub mod narrative;
 pub mod notes;
 pub mod page;
+pub mod relationship;
 pub mod repository;
 pub mod round;
 pub mod sends;

@@ -2,12 +2,14 @@
 
 ## Purpose
 What boom gives the session of an agent, and when. At session start,
-the agent gets the rules in full and the other claims by name, with a
-menu. Before its first edit of a file in a context, it gets the rules of
+and again after a compaction, the agent gets how to read the rules of
+its repository, in a text within the limit of its harness. Before its
+first edit of a file in a context, it gets the rules of
 that context with their details. Each hook shows the person one line.
 Boom keeps the record of a session outside each repository and outside
 the store
-(`session-start-gives-rules-in-full-decisions-as-titles-and-a-menu`,
+(`session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit`,
+`a-session-that-compacts-gets-the-repositorys-rules-again`,
 `the-first-edit-in-a-context-gives-its-rules`,
 `a-rules-details-come-on-demand-and-at-the-edit`,
 `each-hook-shows-the-person-one-line`).
@@ -30,45 +32,16 @@ the store
 
 ### Requirement: Session start answers for the repository of the session
 
-`boom hook session-start` SHALL find the repository of the session as `boom query --if-declared` finds it, with the `cwd` of the event as the working folder. It SHALL use the claims that `boom query` gives for that repository. It SHALL give them as text in `hookSpecificOutput.additionalContext`.
+`boom hook session-start` SHALL find the repository of the session as `boom query --if-declared` finds it, with the `cwd` of the event as the working folder. It SHALL count the claims that `boom query` gives for that repository, less each narrative and each outline. It SHALL count the rules that `boom rules` lists for that repository, each one time, with those of its contexts. It SHALL give its text in `hookSpecificOutput.additionalContext`.
 
 #### Scenario: A claim bound to a context only
 
 - **WHEN** an invariant is accepted bound only to the context `sluice-host`, which is accepted with a glob in `sluice`
-- **THEN** the text does not give the invariant, and gives `context sluice-host` under the count of contexts
-
-### Requirement: Session start gives the rules in full and the other claims by name
-
-The text SHALL start with the line `Boom: <count> claims for <repository>, at entry <number>`. It SHALL give each invariant, then each term, as `<kind> <name>@<version>: <statement>`. It SHALL give the decisions, the assumptions and the contexts, each kind as a count and a line `<kind> <name>` for each claim. It SHALL end with a menu that names `boom show`, `boom query --path` and `boom search`. It SHALL NOT give a scenario or a body.
-
-#### Scenario: Rules in full, decisions by name
-
-- **WHEN** a session starts in a worktree of `sluice`, where 32 invariants and 7 decisions are accepted for `sluice`
-- **THEN** the text gives each invariant with its statement, a count of 7 decisions, and each decision by name with no statement
-
-#### Scenario: A term is a rule
-
-- **WHEN** the term `refund` is accepted for `shop`, and a session starts in a worktree of `shop`
-- **THEN** the line of `refund` gives its meaning, after the lines of the invariants
-
-#### Scenario: No body at session start
-
-- **WHEN** an accepted invariant of `sluice` has a body and two scenarios
-- **THEN** the text gives its statement on one line, and no line of its body or its scenarios
-
-#### Scenario: No line for a kind with no claim
-
-- **WHEN** no assumption and no context is accepted for `sluice`
-- **THEN** the text gives no line for assumptions and no line for contexts
-
-#### Scenario: The menu
-
-- **WHEN** a session starts in a worktree of `sluice`
-- **THEN** the last lines of the text name `boom show <name>`, `boom query --path sluice:<path>` and `boom search <words>`
+- **THEN** the text counts the invariant among the rules of the contexts of `sluice`, and names `sluice-host` among the contexts
 
 ### Requirement: Each hook shows the person one line
 
-Each hook that gives the agent claims SHALL also give `systemMessage` of one line. At session start, the line SHALL be `Boom: <count> claims for <repository>, at entry <number>`. At the edit, the line SHALL be `Boom: <n> rules for <context>`, with the count of decisions and assumptions where the context has them. Where session start cannot read the store, the line SHALL be `Boom: no claims given: <cause>`. Any other hook that gives no claim SHALL give no `systemMessage`.
+Session start, and each hook that gives claims, SHALL give `systemMessage` of one line. At session start, it SHALL be `Boom: <count> claims for <repository>, at entry <number>`. At the edit, it SHALL be `Boom: <n> rules for <context>`, with the count of its decisions and assumptions, if any. Where the tables stopped, either line SHALL end by saying so. Where session start cannot read the store, it SHALL be `Boom: no claims given: <cause>`. Any other hook that gives no claim SHALL give none.
 
 #### Scenario: The line at session start
 
@@ -96,7 +69,7 @@ For a `Write`, an `Edit` or a `MultiEdit`, `boom hook pre-tool-use` SHALL find t
 
 ### Requirement: The rules of a context come before the first edit in it
 
-A context of the file is new when the record of the session does not hold it and an accepted claim binds it. For each new context, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, each rule of the context with its body as `boom show` gives it, and its decisions and assumptions by name. The reason SHALL tell the agent to make the edit again. The hook SHALL put each of these contexts into the record.
+A context of the file is new when the session's record does not hold it and an accepted claim binds it or an accepted relationship names it. For each, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, the line of each accepted relationship of it, each of its rules with its body as `boom show` gives it, and its decisions and assumptions by name. It SHALL tell the agent to make the edit again. The hook SHALL put each such context into the record.
 
 #### Scenario: The first edit in a context
 
@@ -120,13 +93,33 @@ A context of the file is new when the record of the session does not hold it and
 
 #### Scenario: A context with no claim
 
-- **WHEN** a session edits a file in the accepted context `sluice-site`, and no accepted claim binds `sluice-site`
+- **WHEN** a session edits a file in the accepted context `sluice-site`, no accepted claim binds `sluice-site`, and no accepted relationship names it
 - **THEN** the hook exits 0 with nothing on standard output, and the record of the session does not hold `sluice-site`
 
 #### Scenario: A file in two contexts
 
 - **WHEN** a file falls in `sluice-host` and `sluice-reader`, and the record of the session holds `sluice-host`
 - **THEN** the reason gives the rules of `sluice-reader` only
+
+#### Scenario: A context with a relationship and a rule
+
+- **WHEN** a session edits a file of `checkout` for the first time, one rule binds `checkout`, and an accepted relationship puts `catalog` upstream of it
+- **THEN** the reason gives the relationship's name, version and line, and then the rule with its body
+
+#### Scenario: A context with a relationship alone
+
+- **WHEN** a session edits a file of `checkout` for the first time, no accepted claim binds `checkout`, and an accepted relationship names it
+- **THEN** the hook stops the edit, the reason gives the relationship's line, and the record of the session holds `checkout`
+
+#### Scenario: Two relationships of the same two contexts
+
+- **WHEN** a session edits a file of `checkout` for the first time, and two accepted relationships join `catalog` and `checkout`, each with a term
+- **THEN** the reason gives one line for each, by name
+
+#### Scenario: A relationship that waits
+
+- **WHEN** a session edits a file of `checkout`, no accepted claim binds it, and the only relationship that names it waits
+- **THEN** the hook exits 0 with nothing on standard output
 
 ### Requirement: The record of a session
 
@@ -195,7 +188,7 @@ Where boom finds no store, or no repository of the session or of the file, each 
 
 ### Requirement: A hook names what it cannot read
 
-Where `BOOM_REPOSITORY` names a repository that the store does not register, `boom hook session-start` SHALL exit 2 and name it on standard error. Where boom cannot read the store, `boom hook pre-tool-use` SHALL exit 3 and name the cause on standard error. `boom hook session-start` SHALL then exit 0, and give the cause and `boom query` in `additionalContext`.
+Where `BOOM_REPOSITORY` names a repository that the store does not register, `boom hook session-start` SHALL exit 2 and name it on standard error. Where boom cannot read the store, `boom hook pre-tool-use` SHALL exit 3 and name the cause on standard error. `boom hook session-start` SHALL then exit 0, and give the cause and `boom rules` in `additionalContext`.
 
 #### Scenario: A name not registered
 
@@ -210,18 +203,106 @@ Where `BOOM_REPOSITORY` names a repository that the store does not register, `bo
 #### Scenario: A session starts on a store that cannot be read
 
 - **WHEN** the drive's store does not open, as where its tables are not a database, and a session starts
-- **THEN** `boom hook session-start` exits 0, its `systemMessage` names the store, and its `additionalContext` gives the cause and names `boom query`
+- **THEN** `boom hook session-start` exits 0, its `systemMessage` names the store, and its `additionalContext` gives the cause and says that `boom rules` gives the rules of the repository
 
-### Requirement: Session start gives the rules while another process holds the store
+### Requirement: Session start answers while another process holds the store
 
 Where another boom command of its version holds the drive's store alone, `boom hook session-start` SHALL read the store through that command, and give what it gives where no process holds the store. Where a process that answers no read holds the store for longer than the wait, it SHALL exit 0 as where it cannot read the store.
 
 #### Scenario: A session starts while a command holds the store
 
 - **WHEN** another boom command holds the drive's store alone, and a session starts in a worktree of `sluice`
-- **THEN** the hook exits 0, its `systemMessage` is `Boom: <count> claims for sluice, at entry <number>`, and its text gives each rule of `sluice`
+- **THEN** the hook exits 0, its `systemMessage` is `Boom: <count> claims for sluice, at entry <number>`, and its text says how many rules bind the repository
 
 #### Scenario: A session starts while the store is held past the wait
 
 - **WHEN** a process that answers no read holds the drive's store for longer than the wait, and a session starts in a worktree of `sluice`
-- **THEN** the hook exits 0, and its `additionalContext` gives the cause and names `boom query`
+- **THEN** the hook exits 0, and its `additionalContext` gives the cause and names `boom rules`
+
+### Requirement: Session start tells an agent how to read the rules
+
+The text SHALL say, in this order:
+
+1. how the agent knows whether it holds the rules, how many bind the repository, and at which entry
+2. before it plans, designs or judges: save the text of `boom rules` to a file, and read it whole
+3. before it builds: read each rule that its plan or brief names, with `boom show`
+4. how to search, show and propose
+5. the contexts by name, whose rules come at the first edit
+
+It SHALL give no claim's statement, and name no rule, decision or assumption.
+
+#### Scenario: The text at a start
+
+- **WHEN** a session starts in a worktree of `sluice`, where 1 term is accepted for the whole system, 32 invariants, 1 term and 7 decisions for `sluice`, and 1 invariant for the context `sluice-host` alone, at entry 221
+- **THEN** the text opens with `Where your instructions open the rules with 'These are the accepted rules that bind work in this repository', you hold them. Otherwise you do not hold them yet.` It goes on with `35 rules bind sluice at entry 221: 1 of the whole system, 33 of sluice, 1 of its contexts.` It names `boom rules`, `boom show <name>`, `boom search <words>`, `boom propose` and `sluice-host` in that order, and gives no statement of a claim
+
+#### Scenario: The words by which an agent knows that it holds the rules
+
+- **WHEN** a session starts in a worktree of `sluice`, and `boom rules` runs there
+- **THEN** the words that the start's text quotes are the first words of the text of `boom rules`
+
+#### Scenario: A repository with no context
+
+- **WHEN** no context is accepted for `sluice`, and a session starts there
+- **THEN** the text gives no line for contexts
+
+### Requirement: Session start gives the numbers of boom rules
+
+The text SHALL give how many rules bind the repository, then how many of them are of the whole system, of the repository and of its contexts: the numbers that `boom rules` gives in its line of the repository. A rule is an invariant or a term, and each SHALL count one time. Where no rule binds only contexts of the repository, the text SHALL leave the third number out.
+
+#### Scenario: The same numbers as boom rules
+
+- **WHEN** `sluice` has two contexts, one invariant binds both and no repository, and a session starts in a worktree of `sluice`
+- **THEN** the three numbers of the text are the numbers of distinct names that `boom rules` lists for the whole system, for `sluice` and for its contexts, and the numbers in its line of `sluice`. The invariant counts one time
+
+#### Scenario: No rule of a context
+
+- **WHEN** one invariant is accepted for `sluice`, no context is accepted for it, and a session starts there at entry 5
+- **THEN** the text gives `1 rule binds sluice at entry 5: 0 of the whole system, 1 of sluice.`
+
+### Requirement: The text of session start fits the harness
+
+The text that `boom hook session-start` gives the agent SHALL have fewer than 5,000 characters in every repository, whatever `source` is. Where the names of the contexts would pass that, the text SHALL give their number and `boom rules`, which lists them, in place of the names. Where boom cannot read the store, the text SHALL give the first 1,000 characters of the cause at most.
+
+#### Scenario: Many rules
+
+- **WHEN** 300 invariants of 150 characters are accepted for `sluice`, and a session starts there
+- **THEN** the text has fewer than 5,000 characters, and says that 300 rules bind the repository
+
+#### Scenario: Many contexts
+
+- **WHEN** 200 contexts with names of 30 characters are accepted for `sluice`, and a session starts there with `source` `compact`
+- **THEN** the text has fewer than 5,000 characters, says that `sluice` has 200 contexts and that `boom rules` lists them, and names none of them
+
+### Requirement: A compacted session is told to read its rules again
+
+Where `source` is `compact`, the text of session start SHALL have one line more: ``Your conversation was compacted. Read again, with `boom show`, each rule that your plan, your brief or your draft names.`` It SHALL have the line where boom cannot read the store too. For any other `source`, the text SHALL NOT have the line.
+
+#### Scenario: After a compaction
+
+- **WHEN** Claude Code compacts a session in a worktree of `sluice`, and `boom hook session-start` runs with `source` `compact`
+- **THEN** the text is the text of a start with that line after it
+
+#### Scenario: Any other start
+
+- **WHEN** `boom hook session-start` runs with `source` `startup`, `resume` and `clear`
+- **THEN** each text is the same, and none says that the conversation was compacted
+
+#### Scenario: After a compaction, on a store that cannot be read
+
+- **WHEN** the tables of the drive's store are not a database, and `boom hook session-start` runs with `source` `compact`
+- **THEN** the hook exits 0, and its text gives the cause, names `boom rules` and has that line
+
+### Requirement: Each hook says that the tables are stale
+
+Where the store's tables stopped before an event that boom does not read, `boom hook session-start` and `boom hook pre-tool-use` SHALL exit and answer as they do on any store, from the tables as they stand, and each answer SHALL say in its `systemMessage` and its `additionalContext` or reason that they are stale, naming the entry and its event.
+
+#### Scenario: A session starts on a stopped store
+
+- **WHEN** the store stopped at entry 3, and a session starts in a worktree of `sluice`
+- **THEN** `boom hook session-start` exits 0, its `systemMessage` and its `additionalContext` name entry 3 and its event, and the text says how to read the rules as at any start
+
+#### Scenario: The first edit in a context on a stopped store
+
+- **WHEN** the store stopped at entry 3, and a session first edits a file of a context
+- **THEN** `boom hook pre-tool-use` stops the edit with the rules of the context, and its reason names entry 3 and its event

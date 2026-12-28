@@ -106,6 +106,35 @@ Except a withdrawal, a send, and a note of rule set 0 or 1, an entry whose actor
 - **WHEN** chuck, registered, sends a note with `boom send`, and Boom's settings name no key
 - **THEN** the `sent` entry names chuck and carries no signature, and it counts
 
+### Requirement: An act that cannot be written asks for no touch
+
+Before a person's key signs an act, on the command line or on the page, boom SHALL look whether the rules allow its entry as the store stands, and whether the store, as the cloud speaks it, takes its event. Where either does not, boom SHALL refuse at once with the words of the commit's refusal, ask no key and append nothing. For an event, it SHALL also say what to do. What changes after the look SHALL be judged at the commit.
+
+#### Scenario: An event that the store does not take
+
+- **WHEN** the store does not offer the events of a key's add, a key's removal, a registration, an accept, a reject, a note or an intent's accept, and ada runs that act with ada's key
+- **THEN** boom exits 2, names the event and says what to do, ada's key is asked for no touch, and nothing is appended
+
+#### Scenario: An event that the store takes
+
+- **WHEN** the store offers the event of the act, and ada runs it with ada's key
+- **THEN** ada's key is asked for one touch, and the act's entry counts
+
+#### Scenario: An act that the rules refuse
+
+- **WHEN** bo, who is no owner, adds a key to bo with bo's key
+- **THEN** boom exits 2, bo's key is asked for no touch, and nothing is appended
+
+#### Scenario: An act of the page
+
+- **WHEN** the store does not offer `v1.Accepted`, and chuck accepts a batch on `boom page`
+- **THEN** the page answers 400, naming the event and what to do, chuck's key is asked for no touch, and nothing is appended
+
+#### Scenario: The first owner of a store
+
+- **WHEN** the store would not take `v1.Registered`, and ada runs `boom init --person ada --key <ada's key>`
+- **THEN** boom exits 2, ada's key is asked for no touch, and no store is made
+
 ### Requirement: A signature covers the act, not its place in the log
 
 An entry's signed part SHALL be the entry without its number, its leaf and its signature, so the signature holds wherever the entry is ordered. `boom log --json` SHALL give each signed entry's signed part and signature, so a reader can verify it with `ssh-keygen -Y verify` and no boom.
@@ -361,7 +390,7 @@ Boom SHALL refuse a settings file that it cannot read. It SHALL refuse a file wi
 
 ### Requirement: A person's act signs with the key of the settings
 
-`boom accept`, `boom reject`, `boom approve`, `boom register`, `boom key add`, `boom key remove`, `boom repo add`, `boom repo set` and `boom note` SHALL sign with the key of Boom's settings where no `--key` is given. `boom propose` and `boom accept --waiting` SHALL take only `--key`.
+`boom accept`, `boom reject`, `boom approve`, `boom register`, `boom key add`, `boom key remove`, `boom repo add`, `boom repo set`, `boom note`, `boom intent accept`, `boom intent reject`, `boom intent split`, `boom intent done`, `boom intent reopen` and `boom intent cancel` SHALL sign with the key of Boom's settings where no `--key` is given. `boom propose`, `boom intent propose` and `boom accept --waiting` SHALL take only `--key`.
 
 #### Scenario: An accept with no --key
 
@@ -377,6 +406,16 @@ Boom SHALL refuse a settings file that it cannot read. It SHALL refuse a file wi
 
 - **WHEN** the settings name ada's key, and ada runs `boom key add bo <bo's passkey's public key>` with no `--key`
 - **THEN** it exits 0, ada's key signs one time, and the `key_added` entry names ada
+
+#### Scenario: An accept of an intent with no --key
+
+- **WHEN** the settings name ada's key, an agent's version of an intent waits, and ada runs `boom intent accept <name>@<version>` with no `--key`
+- **THEN** it exits 0, ada's key signs one time, and the `intent_answered` entry names ada
+
+#### Scenario: An intent proposed with no --key
+
+- **WHEN** the settings name ada's key, and `boom intent propose <name> "<subject>"` runs with neither `--key` nor `--provenance`
+- **THEN** it exits 2, says that an agent's proposal names its provenance, and no key signs
 
 ### Requirement: The passphrase program of the settings
 
@@ -414,6 +453,15 @@ Under rule set 2, each signed entry's signed part SHALL name `read_up_to`: the n
 
 - **WHEN** another program commits a signed accept whose `read_up_to` names entry 2 with a head that is not the tree head at entry 2
 - **THEN** the accept counts for nothing, and `boom log --json` names `read_up_to`
+
+### Requirement: A person acts on what they had read
+
+Boom SHALL write no signed accept, reject, note or act on an intent whose version was proposed after the entry that the act names as `read_up_to`. In a drive of the cloud, the command SHALL first wait for its own push, 5 seconds at most, and SHALL then exit 2 with `This proposal is not in the cloud yet.`, asking no key and appending nothing. An act on a version that stood in the log at that entry SHALL be written with the cloud out of reach.
+
+#### Scenario: A proposal that the cloud does not hold
+
+- **WHEN** the host cannot reach the cloud, a claim's version and an intent's version wait that it has not pushed, and ada runs `boom accept`, `boom reject`, `boom note`, `boom intent accept` and `boom intent reject` on them
+- **THEN** each exits 2 and says `This proposal is not in the cloud yet.`, no key is asked to sign, and the log is as it was
 
 ### Requirement: A signed act names its signer's last signed act
 
@@ -554,7 +602,7 @@ A person SHALL hold the key that registered them and each key that an owner adde
 
 ### Requirement: An owner adds a key to a person
 
-`boom key add <person> <public-key-file> --key <key>` SHALL append a `key_added` entry that adds the key to the person, signed by a key that an owner holds. Boom SHALL append it, as `v2.KeyAdded`, only to a store that speaks version 2. Boom SHALL refuse an add not signed by an owner, to a person that the store does not register, or of a key that another person holds, and SHALL append nothing then. An add of a key that the person holds SHALL append nothing.
+`boom key add <person> <public-key-file> --key <key>` SHALL append a `key_added` entry that adds the key to the person, signed by a key that an owner holds. Boom SHALL append it, as `v2.KeyAdded`, only to a store that offers that event. Boom SHALL refuse an add not signed by an owner, to a person that the store does not register, or of a key that another person holds, and SHALL append nothing then. An add of a key that the person holds SHALL append nothing.
 
 #### Scenario: A passkey's key added
 
@@ -583,12 +631,12 @@ A person SHALL hold the key that registered them and each key that an owner adde
 
 #### Scenario: A key added to a store that speaks version 1 alone
 
-- **WHEN** the store speaks version 1 alone, and ada runs `boom key add bo <bo's passkey's public key> --key <ada's key>`
-- **THEN** boom refuses, naming version 2, and nothing is appended
+- **WHEN** the store offers the events of version 1 alone, and ada runs `boom key add bo <bo's passkey's public key> --key <ada's key>`
+- **THEN** boom refuses, naming `v2.KeyAdded`, asks ada's key for no touch, and nothing is appended
 
 ### Requirement: An owner removes a person's key
 
-`boom key remove <person> <key> --key <key>`, the key named by its public key file or its fingerprint `SHA256:<base64>`, SHALL append a `key_removed` entry, signed by a key that an owner holds. Boom SHALL append it, as `v2.KeyRemoved`, only to a store that speaks version 2. Boom SHALL refuse a removal not signed by an owner, of a key that the person never held, or of the person's last key, and SHALL append nothing then. A removal of a key removed from that person before SHALL append nothing.
+`boom key remove <person> <key> --key <key>`, the key named by its public key file or its fingerprint `SHA256:<base64>`, SHALL append a `key_removed` entry, signed by a key that an owner holds. Boom SHALL append it, as `v2.KeyRemoved`, only to a store that offers that event. Boom SHALL refuse a removal not signed by an owner, of a key that the person never held, or of the person's last key, and SHALL append nothing then. A removal of a key removed from that person before SHALL append nothing.
 
 #### Scenario: A security key removed by its fingerprint
 
@@ -622,8 +670,8 @@ A person SHALL hold the key that registered them and each key that an owner adde
 
 #### Scenario: A key removed from a store that speaks version 1 alone
 
-- **WHEN** the store speaks version 1 alone, bo holds two keys, and ada runs `boom key remove bo <bo's security key> --key <ada's key>`
-- **THEN** boom refuses, naming version 2, and nothing is appended
+- **WHEN** the store offers the events of version 1 alone, bo holds two keys, and ada runs `boom key remove bo <bo's security key> --key <ada's key>`
+- **THEN** boom refuses, naming `v2.KeyRemoved`, asks ada's key for no touch, and nothing is appended
 
 ### Requirement: A person's act counts by a key held at its place
 

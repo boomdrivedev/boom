@@ -4,18 +4,20 @@
 //! Every read goes through [`Db`]: SQL that reads, with its binds, and
 //! the rows it gives, each its values in the order of the statement's
 //! columns. The store's tables are read the same way wherever they are:
-//! through the store's leader where a command holds the store alone,
+//! through weir-resident's read of them where a command holds the store alone,
 //! through `boom host` where it answers, through a materializer's query
 //! inside a commit, and through a connection of its own in memory, for
 //! a replay. A materializer never writes: it gives the statements that
 //! change the tables, which [`Writes`] gathers.
 
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
 use rusqlite::types::ValueRef;
 use serde_json::Value;
 
-pub use boom_judge::db::{Bind, Db, FromValue, Row, SqlStatement, SqlValue, Writes};
+pub use boom_judge::db::{Bind, Db, FromValue, Row, SqlStatement, SqlValue, Stopped, Writes};
 
 use crate::Failure;
 
@@ -118,4 +120,39 @@ pub fn row_of_object(row: Value) -> Row {
         Value::Array(values) => Row(values),
         other => Row(vec![other]),
     }
+}
+
+/// `sql`, a statement that reads the store's tables, as weir-resident's read
+/// of them takes it: refused where SQLite says that it writes, or that it
+/// gives no rows, for that read runs any statement. It is prepared on a
+/// database in memory that has the same tables, and never run there.
+///
+/// That read gives each row by the names of its columns, so where two have
+/// one name, the statement is read through a table that names each apart.
+pub fn that_reads(sql: &str) -> Result<Cow<'_, str>, Failure> {
+    static TABLES: Mutex<Option<Sqlite>> = Mutex::new(None);
+    let mut held = TABLES.lock().unwrap_or_else(PoisonError::into_inner);
+    let tables = match &mut *held {
+        Some(tables) => tables,
+        none => none.insert(crate::ledger::in_memory()?),
+    };
+    let statement = tables
+        .prepare(sql)
+        .map_err(|error| Failure::refused(format!("no such statement reads: {error}")))?;
+    if !statement.readonly() || statement.column_count() == 0 {
+        return Err(Failure::refused(
+            "a read takes a statement that reads, and this one writes",
+        ));
+    }
+    let names = statement.column_names();
+    let apart: BTreeSet<&str> = names.iter().copied().collect();
+    if apart.len() == names.len() {
+        return Ok(Cow::Borrowed(sql));
+    }
+    let columns: Vec<String> = (0..names.len()).map(|at| format!("c{at}")).collect();
+    Ok(Cow::Owned(format!(
+        "WITH boom_rows({}) AS (\n{}\n) SELECT * FROM boom_rows",
+        columns.join(", "),
+        sql.trim_end().trim_end_matches(';')
+    )))
 }

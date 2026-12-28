@@ -36,6 +36,20 @@ signature still verifies.
 - **WHEN** the drive's store holds the first 2 entries of a three-entry ledger file, and `boom import ledger <file>` runs
 - **THEN** boom commits entry 3 alone, and exits 0
 
+### Requirement: A ledger moves into one drive's store
+
+Where the store of another drive of the same folder holds the file's entries, its first entry with the act hash of the file's first entry, `boom import ledger` SHALL refuse, exit 2, name that store and its drive, and commit nothing. Where such a store does not read, boom SHALL exit 3 naming it, and commit nothing. Boom SHALL read only the first entry of each store to tell.
+
+#### Scenario: A ledger that another drive's store holds
+
+- **WHEN** a ledger file was moved into the store of the drive A, and `boom import ledger <file> --drive B` runs
+- **THEN** boom exits 2, names the store of the drive A and `BOOM_DRIVE=A`, and makes no store for the drive B
+
+#### Scenario: A store that does not read
+
+- **WHEN** a ledger file was moved into the store of the drive A, another process holds that store and answers no read, and `boom import ledger <file> --drive B` runs
+- **THEN** boom exits 3, names the store of the drive A, and makes no store for the drive B
+
 ### Requirement: Each moved entry counts as it did
 
 Before it commits any event, boom SHALL judge the moved entries as the store will judge them. Where an entry would count in the store and not in the file, or count in the file and not in the store, boom SHALL name each such entry, exit 3 and commit nothing.
@@ -67,3 +81,17 @@ Boom SHALL check the whole chain of the ledger file before it moves it. Where th
 
 - **WHEN** a ledger file holds a blob that no entry names, and it is moved
 - **THEN** no event carries that blob, and the answer says that 1 blob that no entry names was left
+
+### Requirement: Each entry is checked before the first batch
+
+`boom import ledger` SHALL hold each entry of the ledger file to the checks that the store makes of an event at its commit before it commits any. Where one fails, boom SHALL name each such entry by its number, its act and the field that fails, give no part of a value, exit 2, and commit nothing. It SHALL NOT hold the text of an old body to the check of a new body.
+
+#### Scenario: Two entries that hold a token
+
+- **WHEN** a ledger file of four entries holds an issuer's token in the statement of entry 2 and in the reason of entry 4, and `boom import ledger <file>` runs
+- **THEN** boom exits 2, names entry 2 with `proposed` and `statement` and entry 4 with `rejected` and `reason`, gives no part of a token, and makes no store
+
+#### Scenario: An old ledger with each act on a key
+
+- **WHEN** a ledger file holds a registration, a key's add and a key's removal, a proposal whose statement names a path, and a body that holds a run of 40 mixed characters, and it is moved
+- **THEN** boom exits 0, and `boom log --json` gives each entry with the file's signed part and signature

@@ -201,9 +201,11 @@ fn shown(conn: &dyn Db, seq: u64) -> Result<Shown, Failure> {
             change.covers.clone(),
         ),
         act => {
+            // An act on an intent names its intent version, and no claim.
             let targets: Vec<String> = act
                 .targets()
-                .iter()
+                .into_iter()
+                .chain(act.intent_target())
                 .map(|(name, version)| format!("{name}@{version}"))
                 .collect();
             (

@@ -171,7 +171,7 @@ $ boom query src/billing/invoice.rs
 
 ## Next
 
-- [An agent proposes, you accept](/boom/guides/an-agent-proposes/): the
+- [An agent proposes, you accept](/guides/an-agent-proposes/): the
   agent writes claims while it plans.
-- [A change breaks a claim](/boom/guides/a-change-breaks-a-claim/):
+- [A change breaks a claim](/guides/a-change-breaks-a-claim/):
   `boom check` at the merge.

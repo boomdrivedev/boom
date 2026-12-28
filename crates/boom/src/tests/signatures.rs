@@ -312,11 +312,11 @@ fn a_new_entry_names_its_rule_set() {
     let place = support::Place::new();
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
-    assert_eq!(boom::judge::RULES, 8);
+    assert_eq!(boom::judge::RULES, 12);
     for entry in place.log() {
-        assert_eq!(entry["rules"], 8, "{entry}");
+        assert_eq!(entry["rules"], 12, "{entry}");
         let signed = entry["signed"].as_str().unwrap();
-        let rules = signed.find("\"rules\":8,").unwrap();
+        let rules = signed.find("\"rules\":12,").unwrap();
         assert!(rules < signed.find("\"actor\"").unwrap(), "{signed}");
     }
 }
@@ -325,33 +325,13 @@ fn a_new_entry_names_its_rule_set() {
 fn a_rule_set_that_this_boom_does_not_hold() {
     let place = support::Place::new();
     place.made();
-    let entry = boom::entry::Entry {
-        at: 1_763_424_600,
-        rules: 9,
-        read: None,
-        actor: boom::entry::Actor::Agent {
-            provenance: "a-newer-boom".to_owned(),
-        },
-        act: boom::entry::Act::Proposed {
-            claim: Box::new(boom::claim::Proposal::new(
-                boom::claim::Kind::Invariant,
-                "money-has-currency",
-                "Every amount names its currency.",
-                Vec::new(),
-                None,
-                None,
-                None,
-            )),
-            imported: None,
-            attach: None,
-        },
-    };
-    place.append_by_hand(&entry, None);
-    let logged = place.log().pop().unwrap();
-    assert_eq!(logged["counted"], false);
-    assert_eq!(logged["rules"], 9);
-    let reason = logged["reason"].as_str().unwrap();
-    assert!(reason.contains("a newer boom judges it"), "{reason}");
+    place.stopped_by_rule_set(13);
+    let answer = place.json(&["log"]);
+    assert_eq!(answer["entries"].as_array().unwrap().len(), 1, "{answer}");
+    assert_eq!(
+        answer["stopped"],
+        serde_json::json!({"number": 2, "event": "v1.Proposed", "rules": 13})
+    );
 }
 
 #[test]

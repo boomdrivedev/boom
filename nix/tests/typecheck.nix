@@ -1,7 +1,7 @@
 # nix:typecheck: everything the flake gives evaluates, each system's boom,
 # boom-claude-plugin and boom-judge-wasm to a derivation, and each module in a system of its
 # platform
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version);
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision);
 # and each git crate the packages fetch is fetched at the revision
 # Cargo.lock names by its tree's hash, by sluice's check
 # (a-tools-flake-takes-each-git-dependency-from-its-lock).

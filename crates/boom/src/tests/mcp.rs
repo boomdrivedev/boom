@@ -24,7 +24,7 @@ fn initialized() {
     assert_eq!(first["result"]["serverInfo"]["name"], "boom");
     assert_eq!(
         first["result"]["serverInfo"]["version"],
-        env!("CARGO_PKG_VERSION")
+        boom::version::word()
     );
     assert_eq!(answers[1]["id"], 2);
     assert_eq!(answers[1]["result"], json!({}));
@@ -130,11 +130,15 @@ fn the_tools_listed() {
         [
             "import_adr",
             "import_rules",
+            "intent_propose",
+            "intent_show",
+            "intents",
             "lineage",
             "log",
             "propose",
             "query",
             "record_change",
+            "rules",
             "search",
             "show"
         ]
@@ -200,7 +204,15 @@ fn a_tools_arguments_are_its_commands() {
                 "answers",
                 "view",
                 "narratives",
-                "cause"
+                "cause",
+                "intents",
+                "pattern",
+                "between",
+                "upstream",
+                "downstream",
+                "upstream_roles",
+                "downstream_roles",
+                "terms"
             ]),
             names(&["kind", "name", "statement"])
         )
@@ -214,6 +226,11 @@ fn a_tools_arguments_are_its_commands() {
         "includes",
         "answers",
         "narratives",
+        "intents",
+        "between",
+        "upstream_roles",
+        "downstream_roles",
+        "terms",
     ] {
         assert_eq!(properties_of(propose)[edge]["type"], "array", "{edge}");
         assert_eq!(
@@ -232,7 +249,8 @@ fn a_tools_arguments_are_its_commands() {
             "term",
             "context",
             "narrative",
-            "outline"
+            "outline",
+            "relationship"
         ])
     );
     assert_eq!(properties["replaces"]["type"], "array");
@@ -275,6 +293,10 @@ fn a_tools_arguments_are_its_commands() {
         query["inputSchema"]["properties"]["if_declared"]["type"],
         "boolean"
     );
+    assert_eq!(
+        arguments(tool(&tools, "rules")),
+        (names(&["repository"]), vec![])
+    );
     let search = tool(&tools, "search");
     assert_eq!(
         arguments(search),
@@ -298,11 +320,36 @@ fn a_tools_arguments_are_its_commands() {
             "{name}"
         );
     }
+    assert_eq!(
+        arguments(tool(&tools, "intent_propose")),
+        (
+            names(&["name", "subject", "amends", "body", "provenance"]),
+            names(&["name", "subject"])
+        )
+    );
+    let intents = tool(&tools, "intents");
+    assert_eq!(arguments(intents), (names(&["state"]), vec![]));
+    assert_eq!(properties_of(intents)["state"]["type"], "array");
+    assert_eq!(properties_of(intents)["state"]["items"]["type"], "string");
+    assert_eq!(
+        arguments(tool(&tools, "intent_show")),
+        (names(&["name"]), names(&["name"]))
+    );
     for tool in &tools {
         let name = tool["name"].as_str().unwrap();
         assert_eq!(
             tool["annotations"]["readOnlyHint"],
-            ["show", "log", "lineage", "query", "search"].contains(&name),
+            [
+                "show",
+                "log",
+                "lineage",
+                "query",
+                "rules",
+                "search",
+                "intents",
+                "intent_show"
+            ]
+            .contains(&name),
             "{name}"
         );
     }
@@ -392,6 +439,22 @@ fn the_commands_own_answer() {
     assert_eq!(command.code, 0, "{command:?}");
     assert_eq!(result["content"][0]["text"], command.stdout.trim());
     assert_eq!(text(&result)["claims"][0]["name"], "money-has-currency");
+}
+
+#[test]
+fn the_rules_through_their_tool() {
+    let place = Place::new();
+    let ada = place.made();
+    let mut proposal = a_proposal();
+    proposal["repositories"] = json!(["shop"]);
+    let proposed = text(&place.call("propose", proposal));
+    let name = proposed["claim"].as_str().unwrap();
+    place.accepted(name, proposed["version"].as_str().unwrap(), &ada);
+    let result = place.call("rules", json!({"repository": "shop"}));
+    assert_eq!(result["isError"], false, "{result}");
+    let command = place.run(&["rules", "--repository", "shop", "--json"]);
+    assert_eq!(result["content"][0]["text"], command.stdout.trim());
+    assert_eq!(text(&result)["rules"][0]["name"], name);
 }
 
 #[test]
@@ -575,6 +638,22 @@ fn a_key_given_to_propose() {
     let reason = refusal(&place.call("propose", arguments));
     assert!(reason.contains("argument key"), "{reason}");
     assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    assert_eq!(place.log(), before);
+}
+
+/// No tool takes a person's name, and says that the key gives it.
+#[test]
+fn a_person_given_to_propose() {
+    let place = Place::new();
+    place.made();
+    let before = place.log();
+    let mut arguments = a_proposal();
+    arguments["person"] = json!("ada");
+    let reason = refusal(&place.call("propose", arguments));
+    assert!(
+        reason.contains("takes no argument person: the key that signs an act says who signs it"),
+        "{reason}"
+    );
     assert_eq!(place.log(), before);
 }
 
@@ -822,6 +901,10 @@ fn the_instructions_name_the_note() {
     );
     assert!(instructions.contains("boom page"), "{instructions}");
     assert!(instructions.contains("boom note"), "{instructions}");
+    assert!(
+        instructions.contains("the key that signs the note says who writes it"),
+        "{instructions}"
+    );
 }
 
 #[test]
@@ -855,6 +938,33 @@ fn an_outline_proposed_through_its_tool() {
     assert_eq!(signed["claim"]["kind"], "outline");
     let held = signed["claim"]["narratives"][0].as_str().unwrap();
     assert!(held.starts_with("boom-end-to-end@"), "{held}");
+}
+
+#[test]
+fn a_relationship_proposed_through_its_tool() {
+    let place = Place::new();
+    super::relationships::two_contexts(&place);
+    let result = place.call(
+        "propose",
+        json!({
+            "kind": "relationship",
+            "name": "checkout-conforms-to-catalog",
+            "statement": "Checkout takes the words of the catalog as they are.",
+            "pattern": "conformist",
+            "upstream": "catalog",
+            "downstream": "checkout",
+            "provenance": "run-1",
+        }),
+    );
+    assert_eq!(result["isError"], false, "{result}");
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["act"], "proposed");
+    let claim = &place.last_signed()["claim"];
+    assert_eq!(claim["kind"], "relationship");
+    for (side, name) in [("upstream", "catalog@"), ("downstream", "checkout@")] {
+        let context = claim["relationship"][side]["context"].as_str().unwrap();
+        assert!(context.starts_with(name), "{context}");
+    }
 }
 
 #[test]
@@ -943,4 +1053,178 @@ fn a_keys_add_asked_of_the_server() {
         "{message}"
     );
     assert_eq!(place.log(), before);
+}
+
+// The intents through the server
+
+/// Each command of boom is served or named absent, and the person's acts
+/// on an intent and `intent acts` are named absent: a call of each is
+/// refused by name, saying why.
+#[test]
+fn each_command_served_or_absent() {
+    let place = Place::new();
+    place.made();
+    for words in [
+        "terms check",
+        "approve",
+        "append",
+        "host",
+        "import ledger",
+        "intent accept",
+        "intent reject",
+        "intent split",
+        "intent done",
+        "intent reopen",
+        "intent cancel",
+        "intent acts",
+    ] {
+        assert!(
+            crate::mcp::ABSENT
+                .iter()
+                .any(|(absent, _)| *absent == words),
+            "{words} is not named absent"
+        );
+        assert!(!crate::mcp::SERVED.contains(&words), "{words} is served");
+    }
+    for words in ["intent propose", "intents", "intent show"] {
+        assert!(crate::mcp::SERVED.contains(&words), "{words} is not served");
+    }
+    let listed = tools(&place);
+    for name in [
+        "intent_accept",
+        "intent_reject",
+        "intent_split",
+        "intent_done",
+        "intent_reopen",
+        "intent_cancel",
+        "intent_acts",
+    ] {
+        assert!(listed.iter().all(|tool| tool["name"] != name), "{name}");
+        let answers = place.mcp(&[
+            initialize(1),
+            request(2, "tools/call", json!({"name": name, "arguments": {}})),
+        ]);
+        assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+        let message = answers[1]["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(&format!("no tool is named {name}")),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn an_intent_proposed_through_its_tool() {
+    let place = Place::new();
+    place.made();
+    let before = place.log().len();
+    let arguments = json!({
+        "name": "checkout-in-under-a-minute",
+        "subject": "Users complete checkout in under a minute.",
+        "provenance": "run-1",
+    });
+    let result = place.call("intent_propose", arguments);
+    assert_eq!(result["isError"], false, "{result}");
+    let answer = text(&result);
+    assert_eq!(answer["format"], "boom-intent-act/1");
+    assert_eq!(answer["intent"], "checkout-in-under-a-minute");
+    let log = place.log();
+    assert_eq!(log.len(), before + 1);
+    let entry = log.last().unwrap();
+    assert_eq!(entry["act"], "intent_proposed");
+    assert_eq!(entry["actor"]["agent"]["provenance"], "run-1");
+}
+
+#[test]
+fn a_claim_proposed_from_an_intent_through_its_tool() {
+    let place = Place::new();
+    let ada = place.made();
+    let intent = place.json(&[
+        "intent",
+        "propose",
+        "orders-ship-in-a-day",
+        "Each order ships within a day.",
+        "--key",
+        &ada,
+    ]);
+    let result = place.call(
+        "propose",
+        json!({
+            "kind": "invariant",
+            "name": "each-order-ships-in-a-day",
+            "statement": "Each order ships within a day of its payment.",
+            "intents": ["orders-ship-in-a-day"],
+            "provenance": "run-1",
+        }),
+    );
+    assert_eq!(result["isError"], false, "{result}");
+    let entry = place.log().pop().unwrap();
+    let signed: Value = serde_json::from_str(entry["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        signed["claim"]["intents"],
+        json!([format!(
+            "orders-ship-in-a-day@{}",
+            intent["version"].as_str().unwrap()
+        )])
+    );
+}
+
+#[test]
+fn an_intents_accept_asked_of_the_server() {
+    let place = Place::new();
+    place.made();
+    let intent = place.json(&[
+        "intent",
+        "propose",
+        "checkout-in-under-a-minute",
+        "Users complete checkout in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    let before = place.log();
+    let answers = place.mcp(&[
+        initialize(1),
+        request(
+            2,
+            "tools/call",
+            json!({"name": "intent_accept", "arguments": {
+                "target": format!(
+                    "checkout-in-under-a-minute@{}",
+                    intent["version"].as_str().unwrap()
+                ),
+            }}),
+        ),
+    ]);
+    assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+    let message = answers[1]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("intent_accept"), "{message}");
+    assert!(
+        message.contains("an answer to an intent") && message.contains("a person's act"),
+        "{message}"
+    );
+    assert!(message.contains("signed with their key"), "{message}");
+    assert_eq!(place.log(), before);
+    let shown = place.json(&["intent", "show", "checkout-in-under-a-minute"]);
+    assert_eq!(shown["state"], "proposed");
+}
+
+#[test]
+fn the_intent_acts_asked_of_the_server() {
+    let place = Place::new();
+    place.made();
+    let answers = place.mcp(&[
+        initialize(1),
+        request(
+            2,
+            "tools/call",
+            json!({"name": "intent_acts", "arguments": {"after": "0"}}),
+        ),
+    ]);
+    assert_eq!(answers[1]["error"]["code"], -32602, "{answers:?}");
+    let message = answers[1]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("intent_acts"), "{message}");
+    assert!(
+        message.contains("the tool that runs the work reads the acts after its own position"),
+        "{message}"
+    );
 }

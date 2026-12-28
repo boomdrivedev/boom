@@ -11,12 +11,12 @@ nothing, so an agent or another tool can call boom and read its answer
 
 ### Requirement: The commands
 
-Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `terms check`, `note`, `withdraw`, `wait`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each command SHALL be a thin command line over the library's engine.
+Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `rules`, `terms check`, `note`, `withdraw`, `wait`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each SHALL be a thin command line over the library's engine.
 
 #### Scenario: The version
 
-- **WHEN** `boom --version` runs
-- **THEN** boom prints `boom` and the version of the crate, and exits 0
+- **WHEN** `boom --version` runs with no `boom.version` beside the binary
+- **THEN** boom prints `boom tree <tree>, built by <compiler> for <target>`, names no version, and exits 0
 
 #### Scenario: The log of a new store
 
@@ -82,6 +82,11 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 
 - **WHEN** `boom note <invariant>@<version> --paragraph 0 --selected "status" "<words>" --store <path> --json` runs on a store that registers one person
 - **THEN** standard output is one JSON object whose `format` is `boom-note/2`, with the name of the note, `claim` the invariant's name, `paragraph` 0 and `selected`, and boom exits 0
+
+#### Scenario: The rules answered as JSON
+
+- **WHEN** `boom rules --repository shop --store <path> --json` runs on a store with an accepted invariant of `shop`
+- **THEN** standard output is one JSON object whose `format` is `boom-rules/1`, and boom exits 0
 
 ### Requirement: Exit codes
 
@@ -200,3 +205,27 @@ Besides the commands that the command line lists, Boom SHALL offer `key add`, wh
 
 - **WHEN** `boom key show --store <path> --json` runs on a store that registers one person
 - **THEN** standard output is one JSON object whose `format` is `boom-keys/1`, with the person and their key under `persons`, and boom exits 0
+
+### Requirement: The commands of an intent
+
+Besides the commands that the command line lists, Boom SHALL offer `intent propose`, `intent accept`, `intent reject`, `intent split`, `intent done`, `intent reopen` and `intent cancel`, which write an intent's version or an act on one, `intent show`, which gives one intent, `intent acts`, which reads the intent acts after a position, and `intents`, which lists the intents. Each SHALL take `--json`, and each SHALL be a thin command line over the library's engine.
+
+#### Scenario: An intent's version answered as JSON
+
+- **WHEN** `boom intent propose checkout-in-under-a-minute "<subject>" --provenance run-1 --store <path> --json` runs
+- **THEN** standard output is one JSON object whose format is `boom-intent-act/1`, with the version under `version`, and boom exits 0
+
+#### Scenario: The intents answered as JSON
+
+- **WHEN** `boom intents --store <path> --json` runs
+- **THEN** standard output is one JSON object whose format is `boom-intents/1`, with `intents`, and boom exits 0
+
+#### Scenario: One intent answered as JSON
+
+- **WHEN** `boom intent show checkout-in-under-a-minute --store <path> --json` runs on a store that holds that intent
+- **THEN** standard output is one JSON object whose format is `boom-intent/1`, with `state`, `versions`, `acts` and `claims`, and boom exits 0
+
+#### Scenario: The intent acts answered as JSON
+
+- **WHEN** `boom intent acts --after 0 --store <path> --json` runs
+- **THEN** standard output is one JSON object whose format is `boom-intent-acts/1`, with `acts` and `head`, and boom exits 0

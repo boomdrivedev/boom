@@ -60,14 +60,7 @@ fn cloud_event(name: &str, signed: &str, signature: &str) -> boom::entry::Event 
 
 /// The name of the store's last event, as its event log holds it.
 fn last_event(place: &Place) -> String {
-    place
-        .eventlog()
-        .query_row(
-            "SELECT name FROM eventlog ORDER BY seqNumGlobal DESC LIMIT 1",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+    place.event_names().pop().unwrap()
 }
 
 /// A store that ada owns, where bo holds a passkey, giving ada's key
@@ -93,8 +86,6 @@ fn narrative_with_bos_note(place: &Place, bo: &str) -> (String, String) {
         "--paragraph",
         "2",
         "Name the claim.",
-        "--person",
-        "bo",
         "--key",
         bo,
     ])["note"]
@@ -111,7 +102,7 @@ fn a_members_accept_as_the_cloud_writes_it() {
     let money = place.proposed(MONEY, "Every amount names its currency.");
     let written = written(&place, Ending::Accept, MONEY, &money, "bo");
     let signature = passkey_signed(&place, &bo, &written.signed);
-    place.commit_by_hand(&[cloud_event("v2.Accepted", &written.signed, &signature)]);
+    place.synced_by_hand(&[cloud_event("v2.Accepted", &written.signed, &signature)]);
     assert_eq!(last_event(&place), "v2.Accepted");
     let entry = place.log().pop().unwrap();
     assert_eq!(entry["act"], "accepted");
@@ -130,7 +121,7 @@ fn a_members_send_back_as_the_cloud_writes_it() {
     assert_eq!(signed["round"], "send_back");
     assert_eq!(signed["notes"], serde_json::json!([note]));
     let signature = passkey_signed(&place, &bo, &written.signed);
-    place.commit_by_hand(&[cloud_event("v2.Rejected", &written.signed, &signature)]);
+    place.synced_by_hand(&[cloud_event("v2.Rejected", &written.signed, &signature)]);
     assert_eq!(last_event(&place), "v2.Rejected");
     let entry = place.log().pop().unwrap();
     assert_eq!(entry["act"], "rejected");
@@ -182,7 +173,7 @@ fn a_members_accept_of_their_own_proposal() {
     let signature = place
         .keys
         .sign_with(Path::new(&ada), "boom", accept.as_bytes());
-    place.commit_by_hand(&[cloud_event("v2.Accepted", &accept, &signature)]);
+    place.synced_by_hand(&[cloud_event("v2.Accepted", &accept, &signature)]);
     assert_eq!(last_event(&place), "v2.Accepted");
     let entry = place.log().pop().unwrap();
     assert_eq!(entry["act"], "accepted");
@@ -205,7 +196,7 @@ fn a_version_2_reject_with_a_field_that_it_does_not_hold() {
     signed["by"] = Value::String("the cloud".to_owned());
     let signed = signed.to_string();
     let signature = passkey_signed(&place, &bo, &signed);
-    place.commit_by_hand(&[cloud_event("v2.Rejected", &signed, &signature)]);
+    place.synced_by_hand(&[cloud_event("v2.Rejected", &signed, &signature)]);
     let entry = place.log().pop().unwrap();
     assert_eq!(entry["counted"], false, "{entry}");
     let reason = entry["reason"].as_str().unwrap();
@@ -220,38 +211,13 @@ fn a_version_2_reject_with_a_field_that_it_does_not_hold() {
     assert_eq!(place.status(MONEY, &money), "proposed");
 }
 
-/// Where the store speaks version 1 alone, as every build of boom opens
-/// it until the cloud's pin on main marks version 2 spoken, a member's
-/// accept as a `v2.Accepted` event is refused at its commit, naming
-/// version 2, and the store holds the same events
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks).
-#[test]
-fn a_members_act_where_the_store_speaks_version_1_alone() {
-    let mut place = Place::new();
-    let (_, bo) = bo_with_a_passkey(&place);
-    let money = place.proposed(MONEY, "Every amount names its currency.");
-    let written = written(&place, Ending::Accept, MONEY, &money, "bo");
-    let signature = passkey_signed(&place, &bo, &written.signed);
-    place.env.store_speaks = boom::store::Speaks::default();
-    assert_eq!(place.location().speaks.0.versions, [1]);
-    let before = place.log();
-    let refused = place
-        .opened()
-        .commit_events(&[cloud_event("v2.Accepted", &written.signed, &signature)])
-        .unwrap_err();
-    let (boom::Failure::Refused(why) | boom::Failure::NotRun(why)) = &refused;
-    assert!(why.contains("version 2"), "{refused:?}");
-    assert_eq!(place.log(), before);
-    assert_eq!(place.status(MONEY, &money), "proposed");
-}
-
 /// chuck's accept with `boom accept` is a `v1.Accepted` event, which
-/// chuck's host reports, though the store speaks versions 1 and 2.
+/// chuck's host reports, though the store offers version 2's.
 #[test]
-fn an_accept_on_a_machine_where_the_store_speaks_version_2() {
+fn an_accept_on_a_machine_where_the_store_offers_version_2() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
-    assert_eq!(place.location().speaks.0.versions, [1, 2]);
+    assert!(place.location().speaks.0.names.contains(&"v2.Accepted"));
     let money = place.proposed(MONEY, "Every amount names its currency.");
     let events = place.opened().last().unwrap();
     place.accepted(MONEY, &money, &chuck);
@@ -267,7 +233,7 @@ fn an_accept_on_a_machine_where_the_store_speaks_version_2() {
 fn a_send_back_on_a_machine_where_the_store_speaks_version_2() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
-    assert_eq!(place.location().speaks.0.versions, [1, 2]);
+    assert!(place.location().speaks.0.names.contains(&"v2.Rejected"));
     place.proposed(STATUS, "A record never holds its status.");
     let story = place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS])["version"]
         .as_str()

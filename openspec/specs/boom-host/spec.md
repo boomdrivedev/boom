@@ -10,7 +10,7 @@ when it starts and ends.
 
 ### Requirement: boom host leads boom's stores
 
-`boom host` SHALL open the boom store of each drive that an ask names, through `weir-resident`, and hold it while it runs. Where a `host.toml` of the host names the drive, the store SHALL sync with the drive's object; otherwise it SHALL have no backend. One `boom host` SHALL run for each folder that `--store` names: a second SHALL exit 3 and say that one runs.
+`boom host` SHALL open the boom store of each drive that an ask names, through `weir-resident`, and hold it while it runs. Where an account's `host.toml` names the drive, the store SHALL sync with the drive's object. The store of a drive that no account holds, whatever its id, one that the host's own `host.toml` lists among them, and that of the drive `local` SHALL have no backend. One `boom host` SHALL run for each folder that `--store` names: a second SHALL exit 3 and say that one runs.
 
 #### Scenario: A second boom host
 
@@ -19,8 +19,18 @@ when it starts and ends.
 
 #### Scenario: A drive that host.toml names
 
-- **WHEN** `boom host` opens the store of a drive that a `host.toml` of the host names
+- **WHEN** `boom host` opens the store of a drive that an account's `host.toml` names
 - **THEN** the store's backend is the cloud's `/sync` at that file's `cloud_origin`
+
+#### Scenario: A drive that no account holds
+
+- **WHEN** an account's `host.toml` names the drive `d-1` alone, and `boom host` opens the store of the drive `d-2`
+- **THEN** the store of `d-2` has no backend and opens no connection, and its folder is `stores/boom_d-2/`
+
+#### Scenario: A drive of the host's own host.toml
+
+- **WHEN** the host's own `host.toml`, at the top of flume's configuration folder, names the drive `d-2` and a `cloud_origin`, no account's `host.toml` names `d-2`, and `boom host` opens its store
+- **THEN** the store of `d-2` has no backend and opens no connection
 
 #### Scenario: The drive local
 
@@ -29,30 +39,74 @@ when it starts and ends.
 
 ### Requirement: A command asks boom host where it answers
 
-Each command SHALL first ask `boom host` on the socket `host.sock` in the folder that `--store` names. The asks and answers SHALL be JSON lines, a `hello` with boom's version first. Where `boom host` answers, the command SHALL read the store's tables and commit its events through it. Where its version is not the command's, the command SHALL ask it to end, and go on as where none answers.
+Each command SHALL first ask `boom host` on the socket `host.sock` in the folder that `--store` names. The asks and answers SHALL be JSON lines, a `hello` first, each naming boom's version, empty where there is none, its revision, the tree id of the files that it was built from, and its build. Where `boom host` answers, the command SHALL read the store's tables and commit its events through it, unless the command is newer and has it take over.
 
 #### Scenario: A read through boom host
 
 - **WHEN** `boom host` runs and holds the store, and `boom query --repository shop --json` runs
 - **THEN** the query answers from the store's tables through `boom host`, and does not open the store
 
+#### Scenario: The hello
+
+- **WHEN** a command of the version `0.44.0` asks a `hello` of `boom host`
+- **THEN** the ask names `0.44.0`, the command's revision and its build, and the answer names the version, the revision and the build of `boom host`
+
+#### Scenario: The hello of a prerelease
+
+- **WHEN** a command of the version `0.45.3-pre.2` asks a `hello` of a `boom host` of the version `0.45.3-pre.2`
+- **THEN** the ask and the answer each name `0.45.3-pre.2`
+
 #### Scenario: A boom host of another version
 
-- **WHEN** a `boom host` of another version answers, and `boom propose` runs
-- **THEN** that `boom host` ends, and the proposal is committed to the store
+- **WHEN** a `boom host` of the version `0.43.0` answers, and a boom of the version `0.44.0` runs `boom propose`
+- **THEN** that `boom host` is asked to take over and ends, and the proposal is committed to the store
+
+#### Scenario: A newer boom host
+
+- **WHEN** a `boom host` of the version `0.44.0` answers, and a boom of the version `0.43.0` runs `boom propose`
+- **THEN** `boom host` is not asked to end or to take over and runs on, and the proposal is committed through it
+
+#### Scenario: A command of no version
+
+- **WHEN** a `boom host` of the version `0.43.0`, or of no version, answers, and a boom of no version runs `boom propose`
+- **THEN** `boom host` is not asked to end or to take over and runs on, and the proposal is committed through it
 
 ### Requirement: A commit through boom host holds at the base it read
 
-`boom host` SHALL commit a command's events only where the store's last event is still the one that the command read before it judged them. Otherwise it SHALL answer that the store moved, and commit nothing. The command SHALL then read and judge again, up to 32 times, and exit 3 after the last.
+`boom host` SHALL commit a command's events only where the store's last event, right before the write and after each send, is still the one that the command read before it judged them. Otherwise it SHALL answer that the store moved, and commit nothing. The command SHALL then read and judge again, up to 32 times, and exit 3 after the last.
 
 #### Scenario: Two proposals at once
 
 - **WHEN** `boom host` runs, and two processes each propose a different claim at the same moment
 - **THEN** both exit 0, and the log holds both entries, one after the other, each counted
 
+#### Scenario: A store that moves during a send
+
+- **WHEN** a commit through `boom host` waits on the send of its file, and another commit to the same drive lands meanwhile
+- **THEN** `boom host` answers the first that the store moved, with the number of the last event, and the log holds the second commit's event alone
+
+#### Scenario: A store that stops during a send
+
+- **WHEN** a commit through `boom host` waits on the send of its file, and an event that stops the tables lands meanwhile
+- **THEN** `boom host` refuses the commit, naming that event, and commits nothing of it
+
+### Requirement: boom host says whether a store takes an act
+
+`boom host` SHALL answer the ask `look`, which gives a drive and events, with whether the drive's store takes each event at a commit, as the cloud speaks the store. It SHALL commit nothing. Where the store does not take one, it SHALL refuse with the words of the commit's refusal and what to do. A command that reads through `boom host` SHALL ask it before a person's key signs. Where a `boom host` does not know the ask, the command SHALL hold the events to what its own boom offers.
+
+#### Scenario: A boom host whose store does not take the event
+
+- **WHEN** a `boom host` leads the store and does not offer `v2.KeyAdded`, and a command whose boom offers it runs `boom key add`
+- **THEN** the command exits 2 with the words of `boom host`, no key is asked for a touch, and nothing is appended
+
+#### Scenario: A boom host that does not know the look
+
+- **WHEN** a `boom host` of a boom before the ask `look` answers a command's `look` with a refusal of an ask that it does not know
+- **THEN** the command goes on, holding the events to what its own boom offers
+
 ### Requirement: A command opens the store alone where no boom host answers
 
-Where no `boom host` answers, a command SHALL open the drive's store itself, with no backend, for its own length, and shut it before it exits. Where another process holds the store, a command SHALL ask it if it is `boom host`. A read SHALL then ask it on `reads.sock`, and read through it where it answers with boom's version. Otherwise a command SHALL wait for the store, and after 30 seconds exit 3 and name the store.
+Where no `boom host` answers, a command SHALL open the drive's store itself, with no backend, for its own length, and shut it before it exits. Where another process holds the store, a command SHALL ask it if it is `boom host`. A read SHALL then ask it on `reads.sock`, and read through it where it answers with the command's own version and revision. Otherwise a command SHALL wait for the store, and after 30 seconds exit 3 and name the store.
 
 #### Scenario: A read with no boom host
 
@@ -71,16 +125,21 @@ Where no `boom host` answers, a command SHALL open the drive's store itself, wit
 
 ### Requirement: Only a write to a drive that host.toml names starts boom host
 
-Where no `boom host` answers, a command that writes to a drive that a `host.toml` of the host names SHALL start `boom host`, and commit through it. A read SHALL start none. A write to another drive SHALL start none.
+Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host`. A read SHALL start none. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
 
 #### Scenario: A write to a drive of the cloud
 
-- **WHEN** no `boom host` runs, a `host.toml` names the drive `<id>`, and `boom propose --drive <id>` runs
+- **WHEN** no `boom host` runs, an account's `host.toml` names the drive `<id>`, and `boom propose --drive <id>` runs
 - **THEN** boom starts `boom host`, which holds the store of `<id>`, and the proposal is committed through it
+
+#### Scenario: A write from a boom older than the newest boom host
+
+- **WHEN** no `boom host` runs, `resident/newest` names `0.45.0`, an account's `host.toml` names the drive `<id>`, and a boom of the version `0.44.0`, or of no version, runs `boom propose --drive <id>`
+- **THEN** it starts no `boom host`, says on its standard error that it starts none, naming `0.45.0` and `resident/newest`, and the proposal is committed to the store of `<id>` opened alone
 
 #### Scenario: A read starts none
 
-- **WHEN** no `boom host` runs, a `host.toml` names the drive `<id>`, and `boom query --drive <id> --repository shop` runs
+- **WHEN** no `boom host` runs, an account's `host.toml` names the drive `<id>`, and `boom query --drive <id> --repository shop` runs
 - **THEN** no `boom host` runs after it
 
 #### Scenario: A write to the drive local
@@ -88,14 +147,19 @@ Where no `boom host` answers, a command that writes to a drive that a `host.toml
 - **WHEN** no `boom host` runs, and `boom propose` runs for the drive `local`
 - **THEN** the proposal is committed with the store opened alone, and no `boom host` runs after it
 
+#### Scenario: A write to a drive that no account holds
+
+- **WHEN** no `boom host` runs, an account's `host.toml` names the drive `d-1` alone, and `boom propose --drive d-2` runs
+- **THEN** the proposal is committed to the store of `d-2` opened alone, and no `boom host` runs after it
+
 ### Requirement: boom host ends when idle
 
-`boom host` SHALL end once no ask has come for 10 minutes and none of its stores holds an event that waits to sync. It SHALL end when a command asks it to end, and when it is stopped. It SHALL shut each store before it exits.
+`boom host` SHALL end once no ask has come for 10 minutes and none of its stores holds an event that waits to sync. It SHALL end when a command's ask to end or to take over passes, and when it is stopped. It SHALL shut each store before it exits.
 
 #### Scenario: Idle
 
 - **WHEN** `boom host` holds the store of the drive `local` and no ask comes for 10 minutes
-- **THEN** it shuts the store and exits 0, and the store is free
+- **THEN** it shuts the store and exits 0, the store is free, and the last line of its log is `ends: idle for 600s` after its time and `boom host: `
 
 #### Scenario: Events that wait to sync
 
@@ -104,21 +168,21 @@ Where no `boom host` answers, a command that writes to a drive that a `host.toml
 
 ### Requirement: boom host sends a commit's files before it commits
 
-Where a `host.toml` of the host names the drive, `boom host` SHALL, before it commits a command's events, ask the cloud for an upload of each file that the events list, on a sync token of the drive's boom store, with at most 64 files in one ask. It SHALL put each file that the cloud does not hold by its upload's URL, with the upload's headers and the bytes that `files.sqlite` keeps, and then commit the events.
+Where the drive's store syncs, `boom host` SHALL, before it commits a command's events, ask the cloud for an upload of each file that the events list, on a sync token of the drive's boom store, with at most 64 files in one ask. It SHALL put each file that the cloud does not hold by its upload's URL, with the upload's headers and the bytes that `files.sqlite` keeps, and then commit the events.
 
 #### Scenario: A file that the cloud does not hold
 
-- **WHEN** a `host.toml` names the drive `<id>` at a cloud that answers, and `boom propose --drive <id>` proposes a narrative with an image that the cloud does not hold
+- **WHEN** an account's `host.toml` names the drive `<id>` at a cloud that answers, and `boom propose --drive <id>` proposes a narrative with an image that the cloud does not hold
 - **THEN** the cloud gets the image's bytes at its upload's URL, with its size and its SHA-256 in the upload's headers, the event is committed after the put, and boom exits 0
 
 #### Scenario: A file that the cloud holds
 
-- **WHEN** a `host.toml` names the drive `<id>`, and a commit through `boom host` lists a file that the cloud answers as held
+- **WHEN** an account's `host.toml` names the drive `<id>`, and a commit through `boom host` lists a file that the cloud answers as held
 - **THEN** `boom host` puts nothing, and commits the events
 
 #### Scenario: More files than one ask
 
-- **WHEN** a `host.toml` names the drive `<id>`, and a commit through `boom host` lists 65 files
+- **WHEN** an account's `host.toml` names the drive `<id>`, and a commit through `boom host` lists 65 files
 - **THEN** `boom host` asks for the uploads of 64 files and then of 1, and puts each that the cloud does not hold
 
 #### Scenario: A drive with no cloud
@@ -250,7 +314,7 @@ Where the cloud refuses the ask for a sync token of a drive's store, for a send 
 
 ### Requirement: A command that holds the store alone answers its reads
 
-While a command holds a drive's store alone, it SHALL answer on `reads.sock` in the store's folder as `boom host` answers: a `hello` with boom's version, and each `read` from the store's tables. It SHALL refuse every other ask. It SHALL remove the socket before it lets the store go. A command SHALL NOT read through a holder of another version, and SHALL ask it nothing more.
+While a command holds a drive's store alone, it SHALL answer on `reads.sock` in the store's folder as `boom host` answers: a `hello` with boom's version, its revision and its build, and each `read` from the store's tables. It SHALL refuse every other ask. It SHALL remove the socket before it lets the store go. A command SHALL NOT read through a holder of another version or another revision, and SHALL ask it nothing more.
 
 #### Scenario: A holder refuses a commit
 
@@ -267,13 +331,18 @@ While a command holds a drive's store alone, it SHALL answer on `reads.sock` in 
 - **WHEN** the process that holds the store answers on `reads.sock` with a `hello` of another version, and `boom show <name> --json` runs
 - **THEN** boom asks that process nothing more, waits for the store, and answers once the store is free
 
+#### Scenario: A holder of another revision
+
+- **WHEN** the process that holds the store answers on `reads.sock` with a `hello` of the command's version and another revision, and `boom show <name> --json` runs
+- **THEN** boom asks that process nothing more, waits for the store, and answers once the store is free
+
 ### Requirement: A command holds no connection to boom host while a person's key signs
 
-Before a person's key signs an act, a command SHALL close its connection to `boom host`, or to the command that holds the store alone. Once the key has signed, the command SHALL open the store again as a write opens it, and commit the act at the base that it then reads. A command that holds the store alone SHALL hold it while the key signs.
+Before a person's key signs an act, a command SHALL close its connection to `boom host`, or to the command that holds the store alone, and SHALL let go of a store that it holds alone where no other opening of its thread shares it. Once the key has signed, the command SHALL open the store again as a write opens it, and commit the act at the base that it then reads.
 
 #### Scenario: A command of another version ends boom host while the key signs
 
-- **WHEN** `boom accept` reads through `boom host`, and a command of another version asks `boom host` to end while the person's key signs
+- **WHEN** `boom accept` reads through `boom host`, and a command of a newer version asks `boom host` to end while the person's key signs
 - **THEN** `boom host` ends while the key signs, the accept exits 0, and its entry counts
 
 #### Scenario: boom host ends idle while the key signs
@@ -285,3 +354,180 @@ Before a person's key signs an act, a command SHALL close its connection to `boo
 
 - **WHEN** `boom note` or `boom reject` reads through `boom host`, and `boom host` ends while the person's key signs
 - **THEN** the act exits 0, and its entry counts
+
+#### Scenario: A command that holds the store alone lets it go while the key signs
+
+- **WHEN** `boom accept` holds the store alone, with no `boom host`, and another command proposes a claim while the person's key signs
+- **THEN** the proposal exits 0 and its entry counts, and the accept exits 0 and its entry counts after it
+
+### Requirement: The files of a drive that no account holds stay on the machine
+
+For a drive that no account holds, whatever its id, `boom host` SHALL send no file of the drive and fetch none, and SHALL make no call to the cloud for it. It SHALL commit the drive's events with no wait on the cloud, each file that they list kept in the drive's own `files.sqlite`.
+
+#### Scenario: A commit to a drive that no account holds
+
+- **WHEN** an account's `host.toml` names the drive `d-1` alone at a cloud that answers, and a commit through `boom host` lists a file for the drive `d-2`
+- **THEN** `boom host` makes no call to the cloud, commits the events, and `stores/boom_d-2/files.sqlite` keeps the file
+
+#### Scenario: A drive that no account holds fetches nothing
+
+- **WHEN** an account's `host.toml` names the drive `d-1` alone at a cloud that holds a file, and `boom host` holds the store of the drive `d-2`, whose table `files` lists that file and whose `files.sqlite` does not keep it
+- **THEN** `boom host` makes no call to the cloud, and `stores/boom_d-2/files.sqlite` keeps nothing under the file's fingerprint
+
+#### Scenario: A commit to a drive of the host's own host.toml
+
+- **WHEN** the host's own `host.toml` names the drive `d-2` and the origin of a cloud that answers, no account's `host.toml` names `d-2`, and a commit through `boom host` lists a file for `d-2`
+- **THEN** `boom host` makes no call to the cloud, and commits the events
+
+### Requirement: Each store lies in the folder that --store names
+
+boom SHALL open the store of each drive in `stores/boom_<drive>/` of the folder that `--store` names, whatever its backend, and a store that an earlier boom made there SHALL open where it lies, with each of its events.
+
+#### Scenario: A store of a drive of the cloud
+
+- **WHEN** an account's `host.toml` names the drive `d-1`, the folder's `stores/` holds no store of `d-1`, and `boom host` opens the store of `d-1`
+- **THEN** the store's folder is `stores/boom_d-1/` of the folder that `--store` names, and its backend is the cloud's `/sync`
+
+#### Scenario: A store that an earlier boom made
+
+- **WHEN** `stores/boom_d-1/` of the folder holds a store of 3 entries, and `boom log --drive d-1 --json` runs
+- **THEN** it gives the 3 entries, and the folder holds no other store of `d-1`
+
+### Requirement: boom host keeps the newest version that has run
+
+`boom host` SHALL raise the record of the newest version that has run as `boom host`, `resident/newest` in the folder that `--store` names, to its own version when it starts, and never lower it. A `boom host` older than the record, or of no version where a record is there, SHALL start none: it SHALL write why to its log, say it, naming the newer version and the record's file, and exit 3.
+
+#### Scenario: The record rises
+
+- **WHEN** a `boom host` of the version `0.44.0` runs and ends, and then one of the version `0.45.0` starts in the same folder
+- **THEN** `resident/newest` names `0.45.0`
+
+#### Scenario: An older boom host starts none
+
+- **WHEN** `resident/newest` names `0.45.0`, and a `boom host` of the version `0.44.0` starts
+- **THEN** it exits 3, says that `0.44.0` is older than `0.45.0` and names `resident/newest`, binds no socket, and the record still names `0.45.0`
+
+#### Scenario: A boom host of no version
+
+- **WHEN** `resident/newest` names `0.45.0`, and a `boom host` of no version starts
+- **THEN** it exits 3, says that it gives no version and is older than `0.45.0`, and binds no socket
+
+#### Scenario: A boom host of no version where no record is there
+
+- **WHEN** the folder holds no `resident/newest`, and a `boom host` of no version starts
+- **THEN** it runs, and the folder holds no `resident/newest`
+
+#### Scenario: A record that a person removes
+
+- **WHEN** `resident/newest` names `0.45.0`, a person removes it, and a `boom host` of the version `0.44.0` starts
+- **THEN** it runs, and `resident/newest` names `0.44.0`
+
+### Requirement: A newer command has boom host take over, and an older one uses it as it is
+
+Where `boom host` answers with a version older than the command's, and the command is not older than the newest version that has run, the command SHALL ask it one time to take over, and go on as where none answers once it has ended. A command older than `boom host`, or of no version, SHALL use it as it is, and ask it nothing that ends it.
+
+#### Scenario: A bolt's prerelease
+
+- **WHEN** a `boom host` of the version `0.45.2` answers, and a boom of the version `0.45.3-pre.2` runs `boom propose`
+- **THEN** that `boom host` is asked to take over and ends, and the proposal is committed to the store
+
+#### Scenario: A boom host of no version
+
+- **WHEN** the folder holds no `resident/newest`, a `boom host` of no version answers, and a boom of the version `0.44.0` runs `boom propose`
+- **THEN** that `boom host` is asked to take over and ends, and the proposal is committed to the store
+
+#### Scenario: A boom host of the same version and another revision
+
+- **WHEN** a `boom host` of the version `0.44.0` and another revision answers, and a boom of the version `0.44.0` runs `boom propose`
+- **THEN** `boom host` is not asked to end or to take over and runs on, and the proposal is committed through it
+
+### Requirement: boom host refuses an ask to end from an older command
+
+`boom host` SHALL refuse an ask to end from a command older than the newest version that has run as it, or of no version, and an ask to take over from a command that is not newer than that version, answering why, and SHALL run on. An ask that names no version SHALL be judged by the version that the `hello` of its connection named.
+
+#### Scenario: An older command asks boom host to end
+
+- **WHEN** a `boom host` of the version `0.45.0` runs, and a command of the version `0.44.0` asks it to end
+- **THEN** the answer refuses, naming `0.44.0` and `0.45.0`, and `boom host` runs on
+
+#### Scenario: A command of no version asks boom host to end
+
+- **WHEN** a `boom host` of the version `0.45.0`, or of no version, runs, and a command of no version asks it to end
+- **THEN** the answer refuses, saying that a command of no version ends no `boom host`, and `boom host` runs on
+
+#### Scenario: An ask to end that names no version
+
+- **WHEN** a `boom host` of the version `0.45.0` runs, and a command whose `hello` named `0.44.0` asks it to end with an ask that names no version
+- **THEN** the answer refuses, naming `0.44.0` and `0.45.0`, and `boom host` runs on
+
+#### Scenario: A take-over by a command of the same version
+
+- **WHEN** a `boom host` of the version `0.45.0` runs, and a command of the version `0.45.0` asks it to take over
+- **THEN** the answer refuses, saying that `0.45.0` is not newer than `0.45.0`, and `boom host` runs on
+
+#### Scenario: An older boom's verify
+
+- **WHEN** a `boom host` of the version `0.45.0` holds the store, and `boom verify` of the version `0.44.0` runs
+- **THEN** it exits 3 with the words of `boom host`'s refusal, and `boom host` runs on
+
+### Requirement: boom host writes why it ends
+
+Before it exits, `boom host` SHALL write one line to its log naming why it ends: idle for its limit, a take-over with the version that takes over, a command's ask to end with its version and process id, a signal, or an error with its words. A `boom host` that starts where the last run left no such line SHALL write that the last run ended with no line, with its version, its process id and its start.
+
+#### Scenario: A take-over
+
+- **WHEN** a `boom host` of the version `0.44.0` runs, and a command of the version `0.45.0` has it take over
+- **THEN** the last line of its log is `ends: 0.45.0 takes over` after its time and `boom host: `
+
+#### Scenario: A command's ask to end
+
+- **WHEN** a `boom host` of the version `0.45.0` runs, and `boom verify` of the version `0.45.0` asks it to end
+- **THEN** the last line of its log is `ends: asked to end by 0.45.0, pid <pid>` after its time and `boom host: `, `<pid>` the process id of `boom verify`
+
+#### Scenario: A signal
+
+- **WHEN** `boom host` runs and is sent `SIGTERM`
+- **THEN** it exits 0, and the last line of its log is `ends: signal SIGTERM` after its time and `boom host: `
+
+#### Scenario: A run that left no line
+
+- **WHEN** a `boom host` of the version `0.45.0` is killed with `SIGKILL`, and a command starts another in the same folder
+- **THEN** the log of the second says that the last run, of `0.45.0`, with the first one's process id and its start, ended with no line
+
+### Requirement: boom host leads a stopped store
+
+Where the tables of a store that `boom host` leads stopped, it SHALL go on with the store's sync, SHALL give with each read the event that stopped them, and SHALL refuse each commit, naming that event. It SHALL write one line to its standard error when a store stops, which names the drive, the entry and the event.
+
+#### Scenario: A read of a stopped store through boom host
+
+- **WHEN** `boom host` leads a store that stopped at entry 3, and `boom query --json` runs
+- **THEN** the answer gives `stopped` with entry 3 and its event, as a command that opens the store itself gives it
+
+#### Scenario: A commit to a stopped store through boom host
+
+- **WHEN** `boom host` leads a store that stopped at entry 3, and a program asks it to commit a `v1.Proposed` event
+- **THEN** `boom host` refuses, naming entry 3 and its event, and the log holds the same events as before
+
+#### Scenario: One line for one stop
+
+- **WHEN** a store stopped at entry 3, and the sync brings three events more
+- **THEN** `boom host` has written one line of the stop, which names the drive, entry 3 and its event, and the log holds the three events
+
+### Requirement: A file's send holds up no other ask
+
+While `boom host` sends the files of a commit to the cloud, it SHALL answer each other ask, a read or a commit, of the same drive and of each other drive, with no wait for the send. It SHALL count the commit as an ask in hand, so it does not end as idle before it has answered the commit.
+
+#### Scenario: A read during a slow send
+
+- **WHEN** a commit to the drive A waits on a cloud that does not answer, and a command reads the drive A and another reads the drive B
+- **THEN** both reads are answered before the send ends
+
+#### Scenario: A commit during a slow send
+
+- **WHEN** a commit to the drive A waits on a cloud that does not answer, and a commit that lists no file comes for the drive A and one for the drive B
+- **THEN** both are committed and answered before the send ends
+
+#### Scenario: A send longer than the idle time
+
+- **WHEN** a commit waits on a send for longer than the time after which `boom host` ends as idle, and no other ask comes
+- **THEN** `boom host` answers the commit before it ends

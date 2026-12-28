@@ -4,11 +4,12 @@ description: Where boom stands, what its design has settled, what it leans towar
 ---
 
 boom is designed and not built. Its rules and decisions are claims in
-Boom, and its repository holds a binary that prints its version:
+Boom, and its repository holds a program that names the files it was
+built from and the build that made it:
 
 ```console
 $ boom --version
-boom 0.0.0
+boom tree <tree>, built by <compiler> for <target>
 ```
 
 The design is still being worked on, and has no build plan yet. This
@@ -54,9 +55,9 @@ page sorts it by how settled each part is.
 
 ## Proposed
 
-- The records and events on [How it's used](/boom/how-its-used/), and
+- The records and events on [How it's used](/how-its-used/), and
   verdicts beside them.
-- The three layers of [boom check](/boom/check/), and prose claims that
+- The three layers of [boom check](/check/), and prose claims that
   become rules as they are checked.
 - `boom render` writing mdBook source, `boom sync` keeping one pull
   request in each repository, and `boom import adr`.
@@ -72,7 +73,7 @@ page sorts it by how settled each part is.
 
 1. **How the ledger is laid out on disk**: one file per record or one
    log of events, the exact fields of each record, and how events are
-   laid out. [Configuration](/boom/configuration/) shows one sketch.
+   laid out. [Configuration](/configuration/) shows one sketch.
 2. **Who accepts.** Agents propose and people accept, and an agent may
    propose a supersession but never accept one. How boom tells a
    person's accept from an agent's, and who among people may accept

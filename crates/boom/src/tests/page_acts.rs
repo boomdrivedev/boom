@@ -83,7 +83,7 @@ fn three_acts_under_a_narrative_batch() {
     let ours = batch(&html, &format!("narrative-{NAME}"));
     assert!(
         ours.contains(&format!(
-            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\">",
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\" data-at=\"narrative-{NAME}\">",
             page.token
         )),
         "{ours}"
@@ -95,6 +95,10 @@ fn three_acts_under_a_narrative_batch() {
         "{ours}"
     );
     assert!(ours.contains("<textarea name=\"reason\">"), "{ours}");
+    assert!(
+        ours.contains("Your security key will ask for a touch."),
+        "{ours}"
+    );
     for button in [
         "<button name=\"act\" value=\"accept\">Accept</button>",
         "<button name=\"act\" value=\"send-back\">Send back, 2 open notes</button>",
@@ -102,7 +106,17 @@ fn three_acts_under_a_narrative_batch() {
     ] {
         assert!(ours.contains(button), "{button}: {ours}");
     }
-    assert!(!html.contains("<script"), "{html}");
+    // The page script holds the view while the key waits, with the box
+    // that it shows at the form.
+    assert_eq!(html.matches("<script").count(), 1, "{html}");
+    assert!(
+        html.contains(&format!(
+            "<script src=\"/{}/page.js\"></script>",
+            page.token
+        )),
+        "{html}"
+    );
+    assert!(html.contains("<template class=\"asking\">"), "{html}");
 }
 
 /// The narrative's next version, amending `base` with `extra` and the
@@ -173,7 +187,7 @@ fn send_back_from_the_page() {
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
-        Some(format!("/{}/waiting", page.token).as_str())
+        Some(format!("/{}/waiting#narrative-{NAME}", page.token).as_str())
     );
     let signed = last_signed(&place);
     assert_eq!(signed["act"], "rejected");
@@ -204,7 +218,7 @@ fn accept_from_the_page() {
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
-        Some(format!("/{}/waiting", page.token).as_str())
+        Some(format!("/{}/waiting#ruling-{MONEY}", page.token).as_str())
     );
     let signed = last_signed(&place);
     assert_eq!(signed["act"], "accepted");
@@ -398,7 +412,7 @@ fn the_acts_on_a_narratives_page() {
     let html = to_accept(&page.page(&format!("{NAME}@{story}")).body);
     assert!(
         html.contains(&format!(
-            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\">",
+            "<form class=\"round\" method=\"post\" action=\"/{}/waiting/act\" data-at=\"narrative-{NAME}\">",
             page.token
         )),
         "{html}"

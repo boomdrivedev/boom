@@ -1,16 +1,19 @@
 # The site
 
-boom's site at https://agentplot.github.io/boom, an
+boom's site at https://boom.boomdrive.dev, an
 [Astro](https://astro.build) site with
-[Starlight](https://starlight.astro.build), published by
-`.github/workflows/pages.yml` on every push to `main` that touches it.
+[Starlight](https://starlight.astro.build). It is the component `site`
+of timber's policy: each gate builds its archive, `moon run
+site:archive`, on sluice's pool, and timber deploys each version that
+beta takes to its Worker, `boom-site`, which `wrangler.jsonc` names
+(`.config/timber.toml`).
 boom is designed and not built, and every page says so.
 
 ```sh
 devenv shell -- site-build         # moon run site:build: dist/, every internal link checked
 devenv shell -- prose              # Vale over the pages and the README, for their writers
 devenv shell -- moon run site:test # the diagrams, and the README's copy of the hero
-cd site && bun run dev             # http://localhost:4321/boom/
+cd site && bun run dev             # http://localhost:4321/
 devenv shell -- site-shots <dir>   # screenshots: every page, both widths, both themes, and diagram frames
 ```
 

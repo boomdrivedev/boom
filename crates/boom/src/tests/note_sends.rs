@@ -110,8 +110,6 @@ fn a_note_of_another_person() {
         "--paragraph",
         "0",
         WHICH,
-        "--person",
-        "ada",
         "--key",
         &ada,
     ]));
@@ -399,8 +397,6 @@ fn another_persons_note_is_not_sent() {
         "--paragraph",
         "0",
         WHICH,
-        "--person",
-        "ada",
         "--key",
         &ada,
     ]);
@@ -567,15 +563,13 @@ fn each_refusal_of_boom_sends_input() {
     let bo = place.registered(&ada, "bo", 2);
     let v1 = place.proposed(STATUS, RECORD);
     place.accepted(STATUS, &v1, &ada);
-    for (person, key) in [("ada", &ada), ("bo", &bo)] {
+    for key in [&ada, &bo] {
         place.json(&[
             "note",
             &format!("{STATUS}@{v1}"),
             "--paragraph",
             "0",
             WHICH,
-            "--person",
-            person,
             "--key",
             key,
         ]);

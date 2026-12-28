@@ -2,29 +2,34 @@
 
 ## Purpose
 boom's Claude Code plugin: what it holds, where Claude Code finds it,
-and the hook that starts every agent session in a declared repository
-with the claims that stand for it, calling boom only by its command
-line (record 0009, point 2; record 0010).
+and the hook that starts every agent session in a registered repository
+with how to read its rules, within the harness's limit, calling boom
+only by its command line (record 0009, point 2; record 0010).
 
 ## Requirements
 
 ### Requirement: The plugin and its marketplace
 
-boom SHALL ship a Claude Code plugin named `boom`, at boom's version, listed in a marketplace named `boom` at the tree's root by its folder and with no version. The plugin and the marketplace SHALL each pass the pinned Claude Code's strict validation.
+boom SHALL ship a Claude Code plugin named `boom`, whose manifest names no version, listed in a marketplace named `boom` at the tree's root by its folder and with no version. The plugin and the marketplace SHALL each pass the pinned Claude Code's strict validation of a copy whose manifest names a version, as the manifest of a package does.
 
 #### Scenario: The plugin validated
 
-- **WHEN** the pinned Claude Code validates the plugin's folder strictly
+- **WHEN** the pinned Claude Code validates strictly a copy of the plugin's folder whose manifest names a version
 - **THEN** it passes
 
 #### Scenario: The marketplace validated
 
-- **WHEN** the pinned Claude Code validates the tree's root strictly
+- **WHEN** the pinned Claude Code validates strictly a copy of the marketplace and the plugin's folder whose manifest names a version
 - **THEN** it passes, the marketplace listing the plugin `boom`
 
-### Requirement: A session starts with its repository's claims
+#### Scenario: The manifest names no version
 
-The `SessionStart` hook of the plugin SHALL run `boom hook session-start` by the command line of boom from `PATH`. It SHALL pass the event of Claude Code on standard input, and pass on the standard output of boom as it is. So a session in a registered repository, with delivery at session start on, starts with the claims of `session-context` in layers. The person SHALL see the line `Boom: <count> claims for <repository>, at entry <number>`.
+- **WHEN** the plugin's manifest in the tree is read
+- **THEN** it holds no `version`, and the marketplace's entry for `boom` holds none
+
+### Requirement: A session starts with how to read its repository's rules
+
+The `SessionStart` hook of the plugin SHALL have no matcher, and SHALL run `boom hook session-start` by the command line of boom from `PATH`. It SHALL pass the event on standard input, and pass on the output of boom as it is. So a session in a registered repository, with delivery at session start on, starts with the text of `session-context`. The person SHALL see the line `Boom: <count> claims for <repository>, at entry <number>`.
 
 #### Scenario: The hook runs boom
 
@@ -34,7 +39,12 @@ The `SessionStart` hook of the plugin SHALL run `boom hook session-start` by the
 #### Scenario: A session in a registered repository
 
 - **WHEN** the hook's command runs, with the boom the tree builds, in a worktree whose remote the store registers for `sluice`, where 36 claims stand for `sluice`
-- **THEN** its standard output is one JSON object. Its `systemMessage` is `Boom: 36 claims for sluice, at entry <number>`, and its `hookSpecificOutput.additionalContext` starts with the same line
+- **THEN** its standard output is one JSON object. Its `systemMessage` is `Boom: 36 claims for sluice, at entry <number>`, and its `hookSpecificOutput.additionalContext` opens with `Where your instructions open the rules with`
+
+#### Scenario: Each source of a start
+
+- **WHEN** the plugin's `hooks.json` is read
+- **THEN** its one `SessionStart` hook names no matcher, so Claude Code runs it at a startup, a resume, a clear and a compaction
 
 ### Requirement: Silent where no repository is declared
 
@@ -90,7 +100,7 @@ The plugin SHALL have one `PreToolUse` hook for `Write`, `Edit` and `MultiEdit`.
 
 ### Requirement: The plugin teaches an agent to use Boom
 
-The plugin SHALL hold three skills, each a folder of `skills/` with its `SKILL.md`: `using-boom`, `proposing-claims` and `writing-narratives`. `proposing-claims` SHALL also hold `kinds.md`. The pinned Claude Code's strict validation of the plugin SHALL pass with the skills. No task SHALL read the words of a skill.
+The plugin SHALL hold three skills, each a folder of `skills/` with its `SKILL.md`: `using-boom`, `proposing-claims` and `writing-narratives`. `proposing-claims` SHALL also hold `kinds.md`, and SHALL say what Boom holds and what stays in a change's OpenSpec design, for every agent of the family that proposes a claim. The pinned Claude Code's strict validation of the plugin SHALL pass with the skills. No task SHALL read the words of a skill.
 
 #### Scenario: The skills validated
 

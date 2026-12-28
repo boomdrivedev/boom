@@ -1,8 +1,10 @@
-# The application tools, installed by proto and activated by the devenv
-# shell: moon itself, and the Rust toolchain the crate's checks run with
-# (.moon/toolchains.yml reads the pin). The system tools, proto among
-# them, are devenv.nix's.
 moon = "2.6.1"
-# 1.99.1 is the least release that builds LiveStore's Rust client, which
-# boom's store runs on through weir-resident.
+# The least release that builds LiveStore's Rust client.
 rust = "1.99.1"
+# The release devenv.nix asserts of nixpkgs' bun: the pool and timber.yml's job
+# take this one, and the shell takes that one.
+bun = "1.4.2"
+# They build boom's archives (crates/boom-program/dist.sh), at the releases
+# that timber's, weir's and headwater's are built with.
+zig = "0.17.1"
+"cargo:cargo-zigbuild" = "0.24.1"

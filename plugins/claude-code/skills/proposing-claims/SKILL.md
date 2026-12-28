@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers what Boom holds, each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
@@ -10,16 +10,84 @@ what the system is and does, and why. A person reads it, and accepts it
 or rejects it with a key. Write each claim so that the person can accept
 it as it is.
 
+## What Boom holds
+
+Boom holds mostly invariants
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+An invariant is a rule that makes each repository's OpenSpec designs come
+out as the person wants. An agent that designs a change reads the
+invariants, and its design keeps them. An invariant stays true after the
+change that found it is archived.
+
+Boom holds a decision only in two cases:
+
+- The decision binds the whole system or a context. A context can span
+  repositories.
+- The person wants the decision outside OpenSpec.
+
+What one change builds and decides goes into that change's OpenSpec
+design. It never goes into a decision record of its own. A claim that
+repeats a requirement of a spec belongs to OpenSpec, even when it reads
+as a rule.
+
+One question tests each claim: would an agent that does a different
+change in this scope make a mistake without it? When the answer is no,
+the finding is not a claim.
+
+The best claim records the lesson of a mistake. Its body names the
+mistake that the claim prevents.
+
+A term and a narrative keep their place. A term goes to Boom where many
+changes of its repository use it. A narrative goes to Boom where it
+explains a design that guides other work.
+
+These never become a claim, because OpenSpec holds each of them:
+
+- a function, an encoding, a key name or a cache key;
+- a test layout;
+- the fields of an event, the version number of a store or the columns
+  of a table;
+- an algorithm;
+- the flags and words of a command;
+- the name and layout of a file;
+- how one change built its feature.
+
 ## Before you propose
 
-1. Run `boom search <subject>` and `boom search --all <subject>`. When a
+An invariant is the smallest true thing that explains many cases.
+
+Before you propose one, read the rules around it. Ask what they have in
+common, and why each one is there. Write the one sentence from which
+they follow.
+
+Then test it. Give the sentence alone to an agent. Does it make the
+right call in each old case, and in one that no rule names? If it does
+not, the sentence is a slogan. Make it say more.
+
+If the sentence holds, propose it, and retire the rules that follow from
+it. Keep an old rule only for what does not follow.
+
+Tell a truth from a choice. A truth holds whatever tool we use. A choice
+could have gone another way. Write a choice as a decision, with why.
+
+A good round ends with fewer rules than it began with.
+
+Take these steps for each finding:
+
+1. Decide which of three the finding is: an invariant that guides other
+   work in its scope, a decision of the whole system or a context, or a
+   decision that the person wants outside OpenSpec (above). A finding
+   that is none of the three goes into the change's OpenSpec design. Do
+   not propose it. A term, a context, an assumption and a narrative keep
+   the place that the section above and [the kinds](kinds.md) give them.
+2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
-2. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
+3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
    its fields, and examples from a store.
-3. Choose the narrowest level that the claim binds (below).
-4. Write the statement and the body in Plain (below).
-5. Find the claims that it rests on, and where it came from (below).
-6. Put it in a batch with the others of its cause (below).
+4. Bind the claim wherever its sentence holds (below).
+5. Write the statement and the body in Plain (below).
+6. Find the claims that it rests on, and where it came from (below).
+7. Put it in a batch with the others of its cause (below).
 
 ## The kinds, in short
 
@@ -58,6 +126,23 @@ Change the words, or keep a word on purpose, such as a quote of a
 person. A line that holds `boom: allow <word>` gives no warning for that
 word.
 
+`boom propose` refuses a statement, a body or a provenance that holds
+what looks like a secret: a token, a private key, or a run of 32 or more
+capitals, small letters and digits. The refusal names the claim and the
+line of the body, or the field of the entry. No line allows one. Shorten
+an example of a token, a key or a signature, and put an ellipsis in place
+of the rest: `ghp_0a1B…`. A fingerprint with its label, `sha256:<hex>`,
+passes, and so does a path. Where the words hold a real secret, take it
+out and replace the secret where it is in use.
+
+## Name no client
+
+A public design names no client, no client's machine and no private
+person (`public-design-names-no-client`). Boom checks no text for one,
+so you hold the rule yourself: read each text of a version for a name
+before you propose it. Write the role in the place of the name: a
+client, a box, a member or a principal.
+
 ## Write in Plain
 
 Plain is ASD-STE100, Simplified Technical English, as this store uses
@@ -77,7 +162,7 @@ it:
 - No word that a reader must guess: "it", "this" and "that" name a thing
   in the same sentence or the sentence before.
 
-## Bind the narrowest level
+## Bind the claim wherever its sentence holds
 
 A version binds one of these:
 
@@ -87,10 +172,10 @@ A version binds one of these:
 | A repository | `--repository <name>`, any number of times | The claim holds for each named repository |
 | The whole system | `--system` | The claim holds for every repository |
 
-Choose the narrowest level where the claim is true. A claim about one
-tool binds that tool's repository, not the whole system. With no flag, a
-first version binds the repository of the session, and an amendment
-binds what its base binds.
+Bind the claim wherever its sentence holds. A claim that holds only for
+one tool binds that tool's repository, not the whole system. With no
+flag, a first version binds the repository of the session, and an
+amendment binds what its base binds.
 
 ## Link the claim
 
@@ -100,10 +185,17 @@ binds what its base binds.
 | `--changes <claim>` | A claim that a decision changes | A decision that changes a rule. Its body says Before and Now in plain words |
 | `--origin <file>` | A file, or `git:<repository>@<commit>:<path>` | The exploration, mockup or session output that the claim came from |
 | `--cause <claim>` | The claim whose change forced this version | Each version of a revision |
+| `--intent <intent>` | An intent version that the claim came from | Each intent version that the elaboration served |
 | `--provenance <text>` | Your session | Your place, your session id, and the person's words with their date |
 
 A name stores the accepted version of a claim, or its newest version
 when none is accepted. Name `<name>@<version>` to link another version.
+
+A claim of an elaboration names each intent version that it served with
+`--intent`, any number of times. A name stores the intent's words, or
+its newest version where none is accepted. `boom intents` gives each
+intent with its state. The intents are part of the version's content,
+so a new version names only the intents that you give it.
 
 The provenance carries the person's words: `the user, 2026-11-24: "<the
 words>"`. A ruling's statement is the person's approved sentence.

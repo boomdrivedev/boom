@@ -139,3 +139,147 @@ fn the_tables_lost_from_a_log_unchanged() {
     assert_eq!(verified["format"], "boom-verify/2");
     assert_eq!(place.status("money-has-currency", &version), "accepted");
 }
+
+/// The batches' rows are for a reader that runs no judge: a row that
+/// another program changed changes no answer of boom, and boom verify
+/// builds it again.
+#[test]
+fn no_command_reads_the_batches_rows() {
+    let place = Place::new();
+    place.made();
+    let statement = "Every amount names its currency.";
+    place.proposed("money-has-currency", statement);
+    let title = || -> String {
+        place
+            .sqlite()
+            .query_row("SELECT title FROM waiting_batches", [], |row| row.get(0))
+            .unwrap()
+    };
+    let before = place.json(&["accept", "--waiting"]);
+    assert_eq!(before["batches"][0]["title"], statement);
+    place
+        .sqlite()
+        .execute("UPDATE waiting_batches SET title = 'Forged.'", [])
+        .unwrap();
+    assert_eq!(title(), "Forged.");
+    assert_eq!(place.json(&["accept", "--waiting"]), before);
+    let answer = place.json(&["verify"]);
+    assert_eq!(answer["rebuilt"], json!(["waiting_batches"]));
+    assert_eq!(title(), statement);
+}
+
+/// Each event of the place's log, each column of it that boom reads, as the
+/// file holds it.
+fn log_as_held(place: &Place) -> Vec<(i64, i64, [String; 4])> {
+    let log = place.eventlog();
+    let mut statement = log
+        .prepare(
+            "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+             FROM eventlog ORDER BY seqNumGlobal",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                [row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?],
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// Each table's rows of the place's store, as its file holds them.
+fn tables(place: &Place) -> Vec<(String, Vec<serde_json::Value>)> {
+    let db = place.sqlite();
+    boom::ledger::TABLES
+        .iter()
+        .map(|table| {
+            let rows = boom::ledger::rows_of(&db, &table.name).unwrap();
+            (table.name.clone(), rows)
+        })
+        .collect()
+}
+
+/// A store with an accepted claim and one that waits, whose table of
+/// versions another program then edits.
+fn edited(place: &Place) {
+    let ada = place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    place.accepted("money-has-currency", &version, &ada);
+    place.proposed(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+    );
+    place
+        .sqlite()
+        .execute(
+            "UPDATE versions SET statement = 'Forged.' WHERE name = 'money-has-currency'",
+            [],
+        )
+        .unwrap();
+}
+
+/// `boom verify` that ends once it took the tables away and before it opened
+/// the store loses nothing: the next command builds them from the log.
+#[test]
+fn a_verify_that_stops_in_the_middle_loses_nothing() {
+    let place = Place::new();
+    edited(&place);
+    let log = log_as_held(&place);
+    let mut store = place.opened();
+    let ended = store
+        .verify_then(|| Err(boom::Failure::not_run("the test ends it here")))
+        .unwrap_err();
+    assert!(
+        matches!(&ended, boom::Failure::NotRun(why) if why == "the test ends it here"),
+        "{ended:?}"
+    );
+    drop(store);
+    assert!(place.state_files().is_empty(), "{:?}", place.state_files());
+
+    let query = place.json(&["query", "--repository", "shop"]);
+    let claims = query["claims"].as_array().unwrap();
+    assert_eq!(claims.len(), 1, "{query}");
+    assert_eq!(claims[0]["name"], "money-has-currency", "{query}");
+    assert_eq!(claims[0]["statement"], "Every amount names its currency.");
+    assert_eq!(log_as_held(&place), log);
+    assert_eq!(place.json(&["verify"])["rebuilt"], json!([]));
+}
+
+/// Where the log does not hold, `boom verify` takes no table away, though
+/// one differs.
+#[test]
+fn a_changed_entry_leaves_the_tables_as_they_were() {
+    let place = Place::new();
+    edited(&place);
+    place.alter_event(2, "its currency", "any currency");
+    let (before, files) = (tables(&place), place.state_files());
+    let outcome = place.run(&["verify"]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome.stderr.contains("is altered: entry 2 "),
+        "{outcome:?}"
+    );
+    assert_eq!(tables(&place), before);
+    assert_eq!(place.state_files(), files);
+}
+
+#[test]
+fn the_log_is_the_same_after_the_tables_are_built_again() {
+    let place = Place::new();
+    edited(&place);
+    let log = log_as_held(&place);
+    assert_eq!(place.json(&["verify"])["rebuilt"], json!(["versions"]));
+    assert_eq!(log_as_held(&place), log);
+    let replayed = boom::ledger::replay(&place.opened().events().unwrap()).unwrap();
+    for (table, rows) in tables(&place) {
+        assert_eq!(
+            rows,
+            boom::ledger::rows_of(&replayed, &table).unwrap(),
+            "{table}"
+        );
+    }
+}

@@ -1,27 +1,32 @@
 //! `boom hook`: the answers to the events of Claude Code, which give an
 //! agent its claims in layers.
 //!
-//! At session start, the agent gets the rules in full, the other claims
-//! by name, and a menu. Before the first edit of a file in a context, the
-//! hook stops the edit and gives the rules of that context with their
-//! bodies. The agent then makes the edit again. Each hook that gives
-//! claims also gives the person one line.
+//! At session start, the agent gets how to read the rules of its
+//! repository, with `boom rules`, in a text that its harness shows whole,
+//! and no rule. Before the first edit of a file in a context, the hook
+//! stops the edit and gives the rules of that context with their bodies.
+//! The agent then makes the edit again. Each hook that gives claims also
+//! gives the person one line.
 //!
-//! The text of each layer comes from three functions: [`session_layer`],
-//! [`edit_layer`] and [`menu`]. Each takes the claims and gives text, so
-//! another writer of the same layers calls the same functions.
+//! The text of each layer comes from two functions: [`session_layer`] and
+//! [`edit_layer`]. Each takes the claims and gives text, so another writer
+//! of the same layers calls the same functions.
 //!
 //! A hook reads the store and writes nothing into it. Boom keeps the
 //! contexts that a session got in the record of the session, outside
 //! each repository and outside the store.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
 use crate::claim::Kind;
 use crate::cli::Env;
+use crate::db::Stopped;
 use crate::judge::{Claim, State, Version};
+use crate::relationship::Relationship;
+use crate::rules::{Counts, OPENING};
 use crate::store::{self, Wanted};
 use crate::{context, repository, terms, Failure};
 
@@ -30,6 +35,19 @@ pub type Given<'a> = (&'a Claim, &'a Version);
 
 /// The days after which boom deletes a record that no hook changed.
 pub const RECORD_DAYS: u64 = 30;
+
+/// The text of session start has fewer characters than this in every
+/// repository
+/// (session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit).
+pub const SESSION_LIMIT: usize = 5_000;
+
+/// The most characters of a cause that the text of session start gives,
+/// so that text is within [`SESSION_LIMIT`] too.
+const CAUSE_LIMIT: usize = 1_000;
+
+/// The last line of session start after a compaction
+/// (a-session-that-compacts-gets-the-repositorys-rules-again).
+const COMPACTED: &str = "Your conversation was compacted. Read again, with `boom show`, each rule that your plan, your brief or your draft names.\n";
 
 /// `n` with the word for one or for many.
 fn count(n: usize, one: &str, many: &str) -> String {
@@ -70,19 +88,28 @@ fn rule_line((claim, version): Given<'_>) -> String {
     )
 }
 
-/// The lines of the decisions, the assumptions and, where `contexts` is
-/// true, the contexts of `claims`: for each kind with one claim at least,
-/// its count, then each claim by name.
-fn by_name(claims: &[Given<'_>], contexts: bool) -> String {
+/// The lines of `body`, each set in under the line of its rule.
+pub(crate) fn set_in(body: &str) -> String {
+    body.trim_end()
+        .lines()
+        .map(|line| {
+            if line.trim().is_empty() {
+                "\n".to_owned()
+            } else {
+                format!("  {line}\n")
+            }
+        })
+        .collect()
+}
+
+/// The lines of the decisions and the assumptions of `claims`: for each
+/// kind with one claim at least, its count, then each claim by name.
+fn by_name(claims: &[Given<'_>]) -> String {
     let mut text = String::new();
-    let mut kinds = vec![
+    for (kind, heading) in [
         (Kind::Decision, "Decisions"),
         (Kind::Assumption, "Assumptions"),
-    ];
-    if contexts {
-        kinds.push((Kind::Context, "Contexts"));
-    }
-    for (kind, heading) in kinds {
+    ] {
         let named = of_kind(claims, kind);
         if named.is_empty() {
             continue;
@@ -95,44 +122,79 @@ fn by_name(claims: &[Given<'_>], contexts: bool) -> String {
     text
 }
 
-/// The session layer of `repository`
-/// (session-start-gives-rules-in-full-decisions-as-titles-and-a-menu): the
-/// first line, each rule on one line with its statement, then the
-/// decisions, the assumptions and the contexts by name. It gives no
-/// scenario and no body, and no line for a kind with no claim.
-pub fn session_layer(repository: &str, entry: u64, claims: &[Given<'_>]) -> String {
-    let mut text = format!(
-        "Boom: {} for {repository}, at entry {entry}\n",
-        count(claims.len(), "claim", "claims")
+/// The session layer: how the agent knows whether it holds the rules, and
+/// how it reads them before it plans and before it builds
+/// (session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit).
+/// `claims` are those of `repository`, the repository of the session, and
+/// `counts` its rules at `entry`, the numbers that `boom rules` gives. It
+/// says that the tables are stale where the event `stopped` stopped them,
+/// gives no claim's statement, and names the contexts alone, or gives
+/// their number where the names would take the text to [`SESSION_LIMIT`]. Nothing else of it grows with the store.
+pub fn session_layer(
+    entry: u64,
+    repository: &str,
+    counts: &Counts,
+    claims: &[Given<'_>],
+    compacted: bool,
+    stopped: Option<&Stopped>,
+) -> String {
+    let stale = stopped.map_or_else(String::new, |stopped| {
+        format!("Tell the person: {}.\n", stopped.words())
+    });
+    let bind = match counts.all() {
+        1 => "1 rule binds".to_owned(),
+        n => format!("{n} rules bind"),
+    };
+    let of_contexts = match counts.contexts {
+        0 => String::new(),
+        n => format!(", {n} of its contexts"),
+    };
+    let numbers = format!(
+        "{bind} {repository} at entry {entry}: {} of the whole system, {} of {repository}{of_contexts}.",
+        counts.system, counts.repository,
     );
-    let rules = rules(claims);
-    if !rules.is_empty() {
-        text.push_str(&format!(
-            "Rules, {}. Each one holds for each change in {repository}:\n",
-            rules.len()
-        ));
-        for rule in rules {
-            text.push_str(&rule_line(rule));
-        }
+    let text = |contexts: &str| {
+        format!(
+            "Where your instructions open the rules with '{OPENING}', you hold them. \
+             Otherwise you do not hold them yet. {numbers}\n\
+             Before you plan, design or judge work: run `boom rules`, save the text to a file, and read the file whole, in parts where your reader has a limit.\n\
+             Before you build: read each rule that your plan or your brief names, with `boom show <name>`.\n\
+             More:\n\
+             - boom search <words>: the claims whose words hold <words>.\n\
+             - boom show <name>: a claim in full, with its version. A rule gives what breaks it and what does not.\n\
+             - boom propose <kind> <name> \"<statement>\": propose a claim for a person to accept. Load the skill boom:proposing-claims first.\n\
+             {contexts}{stale}{}",
+            if compacted { COMPACTED } else { "" }
+        )
+    };
+    let contexts: Vec<&str> = of_kind(claims, Kind::Context)
+        .iter()
+        .map(|(claim, _)| claim.name.as_str())
+        .collect();
+    if contexts.is_empty() {
+        return text("");
     }
-    text.push_str(&by_name(claims, true));
-    text
+    let named = text(&format!(
+        "Contexts, {}, whose rules come at your first edit of a file in each: {}.\n",
+        contexts.len(),
+        contexts.join(", ")
+    ));
+    if named.chars().count() < SESSION_LIMIT {
+        return named;
+    }
+    text(&format!(
+        "This repository has {}, whose rules come at your first edit of a file in each. `boom rules` lists them.\n",
+        count(contexts.len(), "context", "contexts")
+    ))
 }
 
-/// The menu of `repository`: how an agent gets more than a layer gives.
-pub fn menu(repository: &str) -> String {
-    format!(
-        "More:\n\
-         - boom show <name>: a claim in full. A rule gives what breaks it, what does not, and its source.\n\
-         - boom query --path {repository}:<path>: the claims for a file, with those of its contexts.\n\
-         - boom search <words>: the claims whose words hold <words>.\n"
-    )
-}
-
-/// The counts of the claims that a context gives at the edit: its rules,
-/// then its decisions and its assumptions, where it has them.
-pub fn edit_counts(claims: &[Given<'_>]) -> String {
+/// The counts of what a context gives at the edit: its `relationships`,
+/// its rules, then its decisions and its assumptions, where it has them.
+pub fn edit_counts(relationships: usize, claims: &[Given<'_>]) -> String {
     let mut parts = Vec::new();
+    if relationships > 0 {
+        parts.push(count(relationships, "relationship", "relationships"));
+    }
     let rules = rules(claims).len();
     if rules > 0 {
         parts.push(count(rules, "rule", "rules"));
@@ -149,15 +211,20 @@ pub fn edit_counts(claims: &[Given<'_>]) -> String {
     repository::words(&parts)
 }
 
+/// A relationship, its accepted version, and how it relates its contexts.
+type Related<'a> = (&'a Claim, &'a Version, &'a Relationship);
+
 /// The edit layer of `context`, which comes before the first edit in it
 /// (the-first-edit-in-a-context-gives-its-rules): the context with its
-/// globs, each rule with its body as `boom show` gives it, then the
+/// globs, the line of each accepted relationship that names it, each rule
+/// with its body as `boom show` gives it, then the
 /// decisions and the assumptions by name. `body` gives the text of the
 /// body of a version.
 /// Boom reads no heading in a body, so a body in another form comes
 /// whole.
 pub fn edit_layer(
     (context, version): Given<'_>,
+    relationships: &[Related<'_>],
     claims: &[Given<'_>],
     mut body: impl FnMut(&Version) -> Result<Option<String>, Failure>,
 ) -> Result<String, Failure> {
@@ -168,23 +235,26 @@ pub fn edit_layer(
         version.proposal.statement,
         version.proposal.paths.join(", ")
     );
+    for (claim, version, relationship) in relationships {
+        text.push_str(&format!(
+            "{} {}@{}: {}\n",
+            claim.kind.as_str(),
+            claim.name,
+            version.proposal.version,
+            relationship.line()
+        ));
+    }
     let rules = rules(claims);
     if !rules.is_empty() {
         text.push_str(&format!("Rules, {}:\n", rules.len()));
         for rule in rules {
             text.push_str(&rule_line(rule));
             if let Some(body) = body(rule.1)? {
-                for line in body.trim_end().lines() {
-                    if line.trim().is_empty() {
-                        text.push('\n');
-                    } else {
-                        text.push_str(&format!("  {line}\n"));
-                    }
-                }
+                text.push_str(&set_in(&body));
             }
         }
     }
-    text.push_str(&by_name(claims, false));
+    text.push_str(&by_name(claims));
     Ok(text)
 }
 
@@ -343,25 +413,11 @@ fn record_of(env: &Env, event: &Value) -> Option<Record> {
     Record::of(&sessions(env)?, field(event, "session_id")?)
 }
 
-/// Refuses a name from `BOOM_REPOSITORY` that is not kebab case, before
-/// any store is opened, so the person sees what to fix.
-fn check_launcher(env: &Env) -> Result<(), Failure> {
-    if let Some(launched) = env.boom_repository.as_deref() {
-        repository::check_name(launched).map_err(|why| {
-            Failure::refused(format!(
-                "{} names {launched:?}: {why}",
-                repository::LAUNCHER
-            ))
-        })?;
-    }
-    Ok(())
-}
-
 /// `boom hook session-start`: the answer to a
 /// `SessionStart` event, or none. It deletes the record of the session
 /// where `source` is `clear` or `compact`, and each record that no hook
-/// changed in 30 days. It gives the session layer and the menu of the
-/// repository of the session, found from the `cwd` of the event. Where it
+/// changed in 30 days. It gives the session layer of the repository of
+/// the session, found from the `cwd` of the event. Where it
 /// cannot read the store, it answers with the cause, and exits 0
 /// (boom-hook-session-start-never-fails-because-of-the-store).
 pub fn session_start(
@@ -369,7 +425,8 @@ pub fn session_start(
     env: &Env,
     event: &Value,
 ) -> Result<Option<Value>, Failure> {
-    check_launcher(env)?;
+    repository::check_launcher(env.boom_repository.as_deref())?;
+    let compacted = field(event, "source") == Some("compact");
     if let Some(sessions) = sessions(env) {
         if matches!(field(event, "source"), Some("clear" | "compact")) {
             if let Some(record) = record_of(env, event) {
@@ -385,7 +442,7 @@ pub fn session_start(
     let cwd = field(event, "cwd")
         .map(PathBuf::from)
         .or_else(|| env.cwd.clone());
-    let given = store::read_only(&path, Wanted::Accepted, |_, read| {
+    let given = store::read_only(&path, Wanted::Accepted, |db, read| {
         let Some(repository) = repository::find(
             None,
             env.boom_repository.as_deref(),
@@ -399,20 +456,44 @@ pub fn session_start(
             return Ok(None);
         }
         // A narrative and an outline are read by a person and never given
-        // as a rule: session start gives no line for one.
+        // as a rule, and a relationship comes at the first edit in one of
+        // its contexts: session start gives no line for one.
         let claims: Vec<Given<'_>> = read
             .state
             .standing_for(Some(&repository), &[])
             .into_iter()
-            .filter(|(claim, _)| !matches!(claim.kind, Kind::Narrative | Kind::Outline))
+            .filter(|(claim, _)| {
+                !matches!(
+                    claim.kind,
+                    Kind::Narrative | Kind::Outline | Kind::Relationship
+                )
+            })
             .collect();
         if claims.is_empty() {
             return Ok(None);
         }
-        let text = session_layer(&repository, read.head.0, &claims) + &menu(&repository);
-        let line = text.lines().next().unwrap_or_default().to_owned();
+        let contexts = store::contexts_in(db, &repository)?;
+        let counts = Counts::of(
+            read.state.standing_for(Some(&repository), &contexts),
+            &repository,
+        );
+        let text = session_layer(
+            read.head.0,
+            &repository,
+            &counts,
+            &claims,
+            compacted,
+            read.stopped.as_ref(),
+        );
         Ok(Some(json!({
-            "systemMessage": line,
+            "systemMessage": format!(
+                "Boom: {} for {repository}, at entry {}{}",
+                count(claims.len(), "claim", "claims"),
+                read.head.0,
+                read.stopped
+                    .as_ref()
+                    .map_or_else(String::new, |stopped| format!("; {}", stopped.words()))
+            ),
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
                 "additionalContext": text,
@@ -420,23 +501,26 @@ pub fn session_start(
         })))
     });
     match given {
-        Err(Failure::NotRun(cause)) => Ok(Some(no_claims_given(&cause))),
+        Err(Failure::NotRun(cause)) => Ok(Some(no_claims_given(&cause, compacted))),
         given => given,
     }
 }
 
 /// The answer of session start where boom cannot read the store: the
 /// person's one line with the cause (each-hook-shows-the-person-one-line),
-/// and the agent's text with the cause and where it gets its claims.
-fn no_claims_given(cause: &str) -> Value {
+/// and the agent's text with the first characters of the cause, where it
+/// gets the rules and, after a compaction, that it reads its own again.
+pub(crate) fn no_claims_given(cause: &str, compacted: bool) -> Value {
     let cause = cause.trim().replace("\r\n", " ").replace(['\n', '\r'], " ");
-    let sentence = cause.trim_end_matches('.');
+    let sentence: String = cause.chars().take(CAUSE_LIMIT).collect();
+    let sentence = sentence.trim_end_matches('.');
+    let again = if compacted { COMPACTED } else { "" };
     json!({
         "systemMessage": format!("Boom: no claims given: {cause}"),
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
             "additionalContext": format!(
-                "Boom gave no claims at this session's start: {sentence}. `boom query` gives the claims of this repository."
+                "Boom gave no claims at this session's start: {sentence}. `boom rules` gives the rules of this repository.\n{again}"
             ),
         },
     })
@@ -451,18 +535,29 @@ fn delivered(registered: &[crate::judge::Repository], repository: &str) -> bool 
 }
 
 /// The path of `file` from the root of its worktree, with `/` between
-/// its parts; none where boom finds no root above it.
-pub fn path_in_worktree(file: &Path) -> Option<String> {
-    let root = repository::root(&terms::folder_of(file)?)?;
-    let inside = file.strip_prefix(&root).ok()?;
-    let parts: Option<Vec<&str>> = inside
-        .components()
-        .map(|part| match part {
+/// its parts; none where git finds no worktree that holds it.
+pub fn path_in_worktree(file: &Path) -> Result<Option<String>, Failure> {
+    let Some(folder) = terms::folder_of(file) else {
+        return Ok(None);
+    };
+    let Some(prefix) = repository::in_worktree(&folder)? else {
+        return Ok(None);
+    };
+    let absolute = std::path::absolute(file)
+        .map_err(|why| Failure::NotRun(format!("{}: {why}", file.display())))?;
+    let Ok(inside) = absolute.strip_prefix(&folder) else {
+        return Ok(None);
+    };
+    let parts: Option<Vec<&str>> = std::iter::once(Some(prefix.as_str()))
+        .filter(|prefix| *prefix != Some(""))
+        .chain(inside.components().map(|part| match part {
             std::path::Component::Normal(part) => part.to_str(),
             _ => None,
-        })
+        }))
         .collect();
-    Some(parts?.join("/")).filter(|path| !path.is_empty())
+    Ok(parts
+        .map(|parts| parts.join("/"))
+        .filter(|path| !path.is_empty()))
 }
 
 /// A context that the edit gives: its name, the counts of its claims,
@@ -478,7 +573,7 @@ struct Gives {
 /// checks the text that the tool writes for old words, as
 /// `boom terms check --hook` does. Then it finds the contexts of the
 /// file that the record of the session does not hold and that an
-/// accepted claim binds. It stops the edit one time, with the old words
+/// accepted claim binds or an accepted relationship names. It stops the edit one time, with the old words
 /// first and then the rules, and puts each context that it gives into
 /// the record.
 pub fn pre_tool_use(
@@ -489,7 +584,7 @@ pub fn pre_tool_use(
     let Some((file, texts)) = terms::written(event)? else {
         return Ok(None);
     };
-    check_launcher(env)?;
+    repository::check_launcher(env.boom_repository.as_deref())?;
     let path = path?;
     if !path.exists() {
         return Ok(None);
@@ -504,7 +599,7 @@ pub fn pre_tool_use(
         else {
             return Ok(None);
         };
-        let inside = path_in_worktree(&file);
+        let inside = path_in_worktree(&file)?;
         let shown = file.display().to_string();
 
         // The old words of the text that the tool writes.
@@ -533,24 +628,16 @@ pub fn pre_tool_use(
                 let Some(given) = context_of(&read.state, &name) else {
                     continue;
                 };
-                if claims.is_empty() {
+                let relationships = read.state.relationships_of(&name);
+                if claims.is_empty() && relationships.is_empty() {
                     continue;
                 }
-                let layer = edit_layer(given, &claims, |version| {
-                    version
-                        .proposal
-                        .body
-                        .as_deref()
-                        .map(|fingerprint| {
-                            String::from_utf8(store::blob(conn, fingerprint)?).map_err(|_| {
-                                Failure::not_run(format!("the blob {fingerprint} is not text"))
-                            })
-                        })
-                        .transpose()
+                let layer = edit_layer(given, &relationships, &claims, |version| {
+                    store::body_text(conn, version.proposal.body.as_deref())
                 })?;
                 gives.push(Gives {
                     name,
-                    counts: edit_counts(&claims),
+                    counts: edit_counts(relationships.len(), &claims),
                     layer,
                 });
             }
@@ -587,10 +674,18 @@ pub fn pre_tool_use(
                 gives[0].counts.clone()
             } else {
                 let mut all: Vec<Given<'_>> = Vec::new();
+                // A relationship of two of the contexts is one.
+                let mut related: BTreeSet<&str> = BTreeSet::new();
                 for one in &gives {
                     all.extend(bound(&read.state, &one.name));
+                    related.extend(
+                        read.state
+                            .relationships_of(&one.name)
+                            .iter()
+                            .map(|(claim, ..)| claim.name.as_str()),
+                    );
                 }
-                edit_counts(&all)
+                edit_counts(related.len(), &all)
             };
             message.push(format!("{counts} for {named}"));
             if !reason.is_empty() {
@@ -601,17 +696,29 @@ pub fn pre_tool_use(
             } else {
                 (format!("the contexts {named}"), "the contexts")
             };
+            let (what, these) = if gives
+                .iter()
+                .all(|one| bound(&read.state, &one.name).is_empty())
+            {
+                ("the relationships", "keeps to them")
+            } else {
+                ("the rules", "holds these rules")
+            };
             reason.push_str(&format!(
                 "Boom: {counts} for {named}, at entry {}\n\
                  This is the first edit in this session of a file in {context_words}. \
-                 Boom stopped it so that you read the rules of {rules_words} first. \
-                 Make the edit again, so that it holds these rules.\n",
+                 Boom stopped it so that you read {what} of {rules_words} first. \
+                 Make the edit again, so that it {these}.\n",
                 read.head.0
             ));
             for one in &gives {
                 reason.push_str(&one.layer);
             }
             reason.push_str("More: boom show <name> gives a claim in full.\n");
+        }
+        if let Some(stopped) = &read.stopped {
+            message.push(stopped.words());
+            reason.push_str(&format!("\nTell the person: {}.\n", stopped.words()));
         }
         Ok(Some(json!({
             "systemMessage": format!("Boom: {}", message.join(", and ")),

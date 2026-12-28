@@ -1,0 +1,140 @@
+# The texts that a running boom reads as a version, and the texts that it
+# reads as none: each case's `text`, and whether it is a `version`. A
+# version is a SemVer version with no build metadata, a prerelease among
+# them, as weir-resident reads a tool's version
+# (a-tool-reads-its-version-from-the-package-that-installed-it).
+# nix/tests/packages.nix holds the flake's withVersion to each case, and
+# version::tests::the_flakes_cases_are_what_boom_reads holds weir-resident's
+# reading of `boom.version` to the same cases, so withVersion takes exactly
+# the texts that boom reads as a version.
+
+# Releases.
+[[cases]]
+text = "0.0.0"
+version = true
+
+[[cases]]
+text = "0.45.3"
+version = true
+
+[[cases]]
+text = "98.76.54"
+version = true
+
+[[cases]]
+text = "1.20.300"
+version = true
+
+# A release number of 19 digits, the most that fits the u64 that SemVer's
+# reading takes.
+[[cases]]
+text = "9999999999999999999.0.0"
+version = true
+
+# Prereleases, a bolt's among them
+# (a-bolts-version-is-the-coming-version-the-bolts-name-and-a-count).
+[[cases]]
+text = "0.45.3-pre.2"
+version = true
+
+[[cases]]
+text = "0.45.3-pre.10"
+version = true
+
+[[cases]]
+text = "0.31.0-bolt.flume-reads-its-store.2"
+version = true
+
+[[cases]]
+text = "1.0.0-alpha.beta.1"
+version = true
+
+[[cases]]
+text = "1.2.3-0"
+version = true
+
+[[cases]]
+text = "1.2.3-0a"
+version = true
+
+[[cases]]
+text = "1.2.3-RC-1"
+version = true
+
+# No version.
+[[cases]]
+text = ""
+version = false
+
+[[cases]]
+text = "0.88"
+version = false
+
+[[cases]]
+text = "1"
+version = false
+
+[[cases]]
+text = "1.2.3.4"
+version = false
+
+[[cases]]
+text = "v0.45.3"
+version = false
+
+[[cases]]
+text = "0.45.3+build.1"
+version = false
+
+[[cases]]
+text = "0.45.3-pre.2+build.1"
+version = false
+
+[[cases]]
+text = "01.2.3"
+version = false
+
+[[cases]]
+text = "1.02.3"
+version = false
+
+[[cases]]
+text = "1.2.03"
+version = false
+
+[[cases]]
+text = "1.2.3-01"
+version = false
+
+[[cases]]
+text = "1.2.3-"
+version = false
+
+[[cases]]
+text = "1.2.3-pre..1"
+version = false
+
+[[cases]]
+text = "1.2.3-pre."
+version = false
+
+[[cases]]
+text = "1.2.3-pre_1"
+version = false
+
+[[cases]]
+text = " 1.2.3"
+version = false
+
+[[cases]]
+text = "1.2.3 "
+version = false
+
+[[cases]]
+text = "a.b.c"
+version = false
+
+# A release number past the u64 that SemVer's reading takes.
+[[cases]]
+text = "18446744073709551616.0.0"
+version = false

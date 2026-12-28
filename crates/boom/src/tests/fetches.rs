@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use boom::host::{self, Committed, Host};
 use serde_json::json;
+use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
@@ -57,13 +58,12 @@ async fn pulled_into(
 ) {
     let beside = files_at(folder, drive);
     beside.keep(files.iter().map(Vec::as_slice)).unwrap();
-    let mut alone = Host::new(folder, None, tasks, stop);
-    let committed = alone
-        .commit(drive, base, vec![listing(name, files)])
+    let alone = Mutex::new(Host::new(folder, None, tasks, stop));
+    let committed = host::commit(&alone, drive, base, vec![listing(name, files)])
         .await
         .unwrap();
     assert_eq!(committed, Committed::Committed(base + 1));
-    alone.shut().await;
+    alone.lock().await.shut().await;
     let conn = rusqlite::Connection::open(beside.path()).unwrap();
     for bytes in files {
         conn.execute(
@@ -101,7 +101,7 @@ async fn committed_through_the_socket(
     let (folder, drive) = (machine.folder(), drive.to_owned());
     let (name, args) = listing(name, files);
     tokio::task::spawn_blocking(move || {
-        host::Client::connect(&host::socket(&folder))
+        host::Client::connect(&host::socket(&folder), &boom::host::Identity::own())
             .expect("boom host answers")
             .commit_raw(&drive, base, vec![json!({"name": name, "args": args})])
             .unwrap()
@@ -112,7 +112,8 @@ async fn committed_through_the_socket(
 
 /// boom host fetches each file that the store lists and the machine lacks,
 /// asks for no file that the machine keeps or has fetched, asks for 64
-/// files at a time, and fetches nothing for a drive with no cloud.
+/// files at a time, and fetches nothing for a drive with no cloud, a
+/// drive that no account holds among them.
 mod lacking {
     use super::*;
 
@@ -155,15 +156,16 @@ mod lacking {
         cloud.object(&boom::sha256_hex(&listed), &listed);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
-            let mut host = machine.host(BRIEF);
-            host.commit(
+            let host = Mutex::new(machine.host(BRIEF));
+            host::commit(
+                &host,
                 "d-1",
                 0,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
             .unwrap();
-            let (serving, stop) = served(&machine, host);
+            let (serving, stop) = served(&machine, host.into_inner());
             // Three times the wait between fetches, at a look each second.
             tokio::time::sleep(BRIEF.between * 3).await;
             assert!(
@@ -276,6 +278,35 @@ mod lacking {
             machine.end().await;
         });
         assert!(!kept(&machine, "local", &listed));
+        assert_eq!(cloud.token_asks(), 0);
+        assert!(cloud.download_asks().is_empty());
+        assert!(cloud.gets().is_empty());
+    }
+
+    /// Where boom host holds the store of the drive `d-2`, which no
+    /// account holds, on a host whose account's `host.toml` names `d-1` at
+    /// a cloud that holds a file that `d-2`'s table `files` lists and its
+    /// `files.sqlite` does not keep, it makes no call to the cloud, and
+    /// keeps nothing under the file's fingerprint.
+    #[test]
+    fn a_drive_that_no_account_holds_fetches_nothing() {
+        let cloud = Cloud::start();
+        let machine = Machine::attached_to(&cloud);
+        let listed = file(1);
+        let fingerprint = boom::sha256_hex(&listed);
+        cloud.object(&fingerprint, &listed);
+        runtime().block_on(async {
+            pulled(&machine, "d-2", 0, "a-claim", std::slice::from_ref(&listed)).await;
+            let mut host = machine.host(BRIEF);
+            host.store("d-2").await.unwrap();
+            let (serving, stop) = served(&machine, host);
+            // Three times the wait between fetches, at a look each second.
+            tokio::time::sleep(BRIEF.between * 3).await;
+            stop.cancel();
+            serving.await.unwrap().unwrap();
+            machine.end().await;
+        });
+        assert_eq!(files_of(&machine, "d-2").bytes(&fingerprint).unwrap(), None);
         assert_eq!(cloud.token_asks(), 0);
         assert!(cloud.download_asks().is_empty());
         assert!(cloud.gets().is_empty());
@@ -547,7 +578,8 @@ mod apart {
             std::thread::spawn(move || host::run_with_waits(&folder, Some(attached), BRIEF));
         host::answers(&place.store).unwrap();
         let mut client =
-            host::Client::connect(&host::socket(&place.store)).expect("boom host answers");
+            host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own())
+                .expect("boom host answers");
         // The read opens the store, and the next look starts its fetch.
         client.read("d-1", "SELECT 1", &[]).unwrap();
         let until = Instant::now() + Duration::from_secs(10);
@@ -573,7 +605,9 @@ mod apart {
 
         assert_eq!(cloud.gets().len(), 1, "the fetch still waits");
         assert!(!kept_at(&place.store, "d-1", &image));
-        client.end(&place.store);
+        client
+            .end(&place.store, &crate::tests::support::ender())
+            .unwrap();
         serving.join().unwrap().unwrap();
     }
 
@@ -701,22 +735,22 @@ mod refused_token {
                 std::slice::from_ref(&lacking),
             )
             .await;
-            let mut host = machine.host(HOLDING);
-            opened(&mut host, &cloud).await;
+            let host = Mutex::new(machine.host(HOLDING));
+            opened(&mut *host.lock().await, &cloud).await;
             let before = cloud.token_asks();
             let refused = tokio::time::Instant::now();
-            let committed = host
-                .commit(
-                    "d-1",
-                    1,
-                    vec![listing("another-claim", std::slice::from_ref(&sent))],
-                )
-                .await
-                .unwrap();
+            let committed = host::commit(
+                &host,
+                "d-1",
+                1,
+                vec![listing("another-claim", std::slice::from_ref(&sent))],
+            )
+            .await
+            .unwrap();
             assert_eq!(committed, Committed::Committed(2));
             assert_eq!(cloud.token_asks(), before + 1, "the send asked once");
             cloud.tokens(Tokens::Given);
-            let (serving, stop) = served(&machine, host);
+            let (serving, stop) = served(&machine, host.into_inner());
             held_until_the_hold_has_passed(&cloud, refused).await;
             assert!(soon(Duration::from_secs(5), || kept(&machine, "d-1", &lacking)).await);
             stop.cancel();

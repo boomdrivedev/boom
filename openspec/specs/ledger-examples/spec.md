@@ -7,12 +7,12 @@ The example ledgers that Boom publishes for each reader of its store: a ledger's
 
 ### Requirement: Boom publishes its examples beside its schema
 
-Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends`, `book` and `acts`.
+Boom SHALL publish its examples in `examples/` of its repository, one file `<name>.json` for each example, its name in kebab case. Each file SHALL hold one JSON object with `description`, the example in one sentence; `accepter`, the person whose accept its batches are judged as; and `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends`, `book`, `levels` and `acts`.
 
 #### Scenario: The examples' folder
 
 - **WHEN** boom's tests read `examples/`
-- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends`, `book` and `acts`
+- **THEN** it holds one example at least, each entry is a file `<name>.json` whose name is kebab case, and each file holds `description`, `accepter`, `events`, `tables`, `waiting`, `closed`, `pages`, `unsent`, `sends`, `book`, `levels` and `acts`
 
 ### Requirement: An example's events are a log's, in order
 
@@ -48,12 +48,12 @@ An example's `waiting` SHALL list the batches that wait on a person after its ev
 
 ### Requirement: The examples hold each event, rule set, table and shape of batch
 
-Together, Boom's examples SHALL hold each event of boom's store schema, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
+Together, Boom's examples SHALL hold each event that boom reads, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
 
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each of the fifteen events, an entry of each rule set from 0 to 8, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 12, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -204,7 +204,7 @@ Together, Boom's examples SHALL hold a person's act that counts, signed by a key
 
 ### Requirement: An example's acts end the round on each batch that waits
 
-An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the example's last event at the time of its last entry: `asked`, the act as the module's `act` takes it, `signed` and `signed_data` as the judge gives them, and `authors`, the judge's authors of `signed`.
+An example's `acts` SHALL give, for each batch of its `waiting` in order, the accept of its `accepter` where the batch's `refused` is null, then the send back, with the reason `Not now.` where the batch gives no note, then the drop with the reason `Not now.`, each read up to the last entry that the example's tables hold, at the time of that entry: `asked`, the act as the module's `act` takes it, `signed` and `signed_data` as the judge gives them, and `authors`, the judge's authors of `signed`.
 
 #### Scenario: The acts of an example replayed
 
@@ -221,6 +221,15 @@ An example's `acts` SHALL give, for each batch of its `waiting` in order, the ac
 - **WHEN** boom's tests read the example `lineage`, whose `waiting` is empty
 - **THEN** its `acts` is empty
 
+### Requirement: An example's acts move each intent that its state allows
+
+After the acts on its batches, an example's `acts` SHALL give, for each intent of the example's tables in order, the acts of its `accepter` that the intent's state allows: the accept and the reject of a version that waits, and the split of a `proposed` intent into two; the mark done and the cancel of an intent `in_progress`; and the reopen of a `done` one. Each SHALL give `asked`, `signed` and `signed_data`, and no `authors`.
+
+#### Scenario: The acts of an example's intents
+
+- **WHEN** boom's test replays the example `intents` and asks the judge for the acts that each intent's state allows
+- **THEN** they are the example's `acts` on an intent, in its order, one at least of each of accept, reject, split, done, reopen and cancel
+
 ### Requirement: The examples hold a member's acts as the cloud writes them
 
 Boom's example `cloud-acts` SHALL hold a member's accept, send back that names a note and drop, as `v2.Accepted` and `v2.Rejected` events signed by the member's passkey, which count; an accept as `v2.Accepted` by the version's own author, which counts for nothing; and a batch that waits on its `accepter`'s own proposal, whose acts give `by_author` true.
@@ -234,3 +243,98 @@ Boom's example `cloud-acts` SHALL hold a member's accept, send back that names a
 
 - **WHEN** boom's tests read the example `cloud-acts`, whose `accepter` proposed a ruling that waits
 - **THEN** its `acts` gives the send back and the drop of that ruling's batch, and no accept of it, and each gives `authors` with `by_author` true
+
+### Requirement: An example's levels are the levels of its tables
+
+An example's `levels` SHALL give the levels of its tables after its events, each with the claims that bind it, in the form in which boom's judge gives the levels. An example whose tables hold no repository and no context SHALL give the whole system alone.
+
+#### Scenario: The levels of an example replayed
+
+- **WHEN** boom's test replays an example
+- **THEN** the judge's levels are the example's `levels`
+
+#### Scenario: Levels that boom does not make
+
+- **WHEN** boom's test compares a replay with a copy of the example `claims-by-level` whose `levels` gives a claim at a level that the judge does not place it at
+- **THEN** the comparison fails, naming the example and `levels`
+
+#### Scenario: An example with no repository
+
+- **WHEN** boom's tests read the example `passkeys`, whose tables hold no repository and no context
+- **THEN** its `levels` gives one level, `system`
+
+### Requirement: The examples hold each placing of a claim
+
+Together, the levels of Boom's examples SHALL hold the whole system, a repository and a context, each with a claim; a context of two repositories; a claim of each kind that a level gives, invariant, decision, assumption and term; a claim at two levels; a proposed version; a claim that a narrative includes; and a claim with an open note.
+
+#### Scenario: What the examples' levels hold
+
+- **WHEN** boom's tests read every example
+- **THEN** their levels hold the whole system, a repository and a context, each with a claim, a context of two repositories, an invariant, a decision, an assumption and a term, a claim at two levels, a proposed version, a claim that a narrative includes and a claim with an open note
+
+#### Scenario: A context's level that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each level of a context taken out of its `levels`
+- **THEN** it fails, naming a context with a claim
+
+#### Scenario: A claim at two levels that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each claim kept at the first level that gives it alone
+- **THEN** it fails, naming a claim at two levels
+
+### Requirement: The examples hold each state of an intent
+
+Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_progress`, `done`, `canceled`, `rejected` and `split`, a person's own first version, an agent's version that a newer version supersedes, a reopen, a claim's version that names two intents, and an act on an intent that counts for nothing.
+
+#### Scenario: Intents among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a row of `intents` in each of the six states, a `v6.IntentReopened` event that counts, an `intent_versions` row with the status `superseded`, a `claim_intents` row at position 1, and an entry of an intent that counts for nothing
+
+#### Scenario: A state that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each row of `intents` in the state `split` taken out
+- **THEN** it fails, naming the state `split`
+
+#### Scenario: An intent's event that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each `v6.IntentCanceled` event taken out
+- **THEN** it fails, naming the event `v6.IntentCanceled`
+
+### Requirement: An example's tables stop before an entry that boom cannot judge
+
+Boom's examples SHALL hold an example `stopped`, whose events hold one that boom does not read with an entry before it and an entry after it. Its tables, its batches and each other part SHALL be those of the events before the stop. An example `stopped-by-rule-set` SHALL hold the same of an entry of a rule set that boom does not know, in an event that boom reads. No other example SHALL hold an event that stops the tables.
+
+#### Scenario: The example that stops
+
+- **WHEN** boom's test and the WebAssembly test each replay the example `stopped`
+- **THEN** each gives the example's rows of each table, its `tree` ends at the entry before the event that boom does not read, and `judgments` has no row for that event or a later one
+
+#### Scenario: The example that a rule set stops
+
+- **WHEN** boom's test and the WebAssembly test each replay the example `stopped-by-rule-set`, whose entry 3 is of rule set 99
+- **THEN** each gives the example's rows of each table, its `tree` ends at entry 2, and `judgments` has no row for entry 3 or a later one
+
+#### Scenario: No other example stops
+
+- **WHEN** boom's tests read each example but `stopped` and `stopped-by-rule-set`
+- **THEN** boom reads each of its events and knows the rule set of each of its entries
+
+### Requirement: The examples hold a relationship of each form
+
+Together, Boom's examples SHALL hold an accepted relationship of two equals, an accepted one with an upstream and a downstream side, two upstream roles and a term that crosses, one that waits with a note on it, one whose context is out of date, two of the same two contexts with a term each, and one that counts for nothing since its term crosses already. Both builds of the judge SHALL make each example's tables and pages from its events.
+
+#### Scenario: Relationships among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find each of these
+
+#### Scenario: A form that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each relationship of two equals taken out
+- **THEN** it fails, naming a relationship of two equals
+
+#### Scenario: The relationships by the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays the example `relationships`
+- **THEN** the module makes the example's tables, and gives its `waiting` and its `pages`, with the `line` of the relationship that a note is on

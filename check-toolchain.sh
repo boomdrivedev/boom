@@ -8,10 +8,11 @@
 # and Vale, which the pages' writers run and no task does
 # (booms-tasks-read-no-markdown-and-its-writers-keep-what-a-page-says),
 # the releases devenv.nix pins; and the plugin's tools, Claude Code and jq, the
-# flake's, nix and statix, and the crates' cargo-deny, the versions
-# devenv.nix pins and asserts. A tool found outside its pin, a runner's rustup
-# default say, fails here rather than holding the tree to another
-# version's rules.
+# flake's, nix and statix, the crates' cargo-deny, headwater's gh, and the site's bun, which
+# .prototools pins too for the pool and timber's job, the versions
+# devenv.nix pins and asserts. A tool
+# found outside its pin, a runner's rustup default say, fails here rather
+# than holding the tree to another version's rules.
 set -eu
 
 fail() {
@@ -102,8 +103,21 @@ release jq "$(asserted jq)" jq --version
 # the version devenv.nix asserts of nixpkgs' build.
 release cargo-deny "$(asserted cargo-deny)" cargo deny --version
 
+# gh, through which headwater asks GitHub in root:pins, the version
+# devenv.nix asserts of nixpkgs' build.
+release gh "$(asserted gh)" gh --version
+
+# bun, which runs the site's checks and wrote site/bun.lock, the version
+# devenv.nix asserts of nixpkgs' build, which .prototools pins too: proto
+# installs that pin on the pool that builds the site's archive and in
+# timber.yml's job that deploys it, so the two pins name one release.
+bun_pin=$(sed -n 's/^bun *= *"\(.*\)"$/\1/p' .prototools)
+[ -n "$bun_pin" ] || fail ".prototools pins no bun"
+[ "$bun_pin" = "$(asserted bun)" ] || fail ".prototools pins bun $bun_pin, devenv.nix asserts $(asserted bun)"
+release bun "$(asserted bun)" bun --version
+
 # The flake's checks' tools
-# (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version):
+# (a-boom-version-is-a-tag-on-the-commit-main-landed-and-its-flake-gives-boom-and-its-plugin-at-one-revision):
 # the nix nix:typecheck and nix:test evaluate with, by its path, and
 # statix, which nix:lint runs. statix answers no --version, so the one on PATH is held to its pin by the name
 # of the store path it runs from, which nixpkgs names by its version.

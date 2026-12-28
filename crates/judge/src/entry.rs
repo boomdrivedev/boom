@@ -10,9 +10,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
+use weir_instance::{Checkers, Refused};
 
-use crate::claim::Proposal;
+use crate::claim::{Kind, Proposal};
+use crate::events::{v1, v2, v5, v6, v7, v8};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -113,6 +116,62 @@ pub struct Selected {
     pub before: String,
     /// The words of the paragraph after them, 32 characters or fewer.
     pub after: String,
+}
+
+/// A version of an intent: its name for life, its version, the version
+/// it amends, its subject, the fingerprint of its body, and, for a first
+/// version that a split made, the intent version it was split from
+/// (an-intent-is-a-record-of-booms-own;
+/// an-intent-has-versions-and-work-keeps-the-version-it-started-with).
+/// A first version writes `base` null, a version with no body writes
+/// `body` null, and only a split's intent writes `split_from`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct IntentVersion {
+    /// The intent's name, kebab case, its own for life.
+    pub name: String,
+    /// The version: the fingerprint of the rest
+    /// ([`crate::intent::fingerprint`]).
+    pub version: String,
+    /// The version it amends; none for a first version.
+    #[serde(default)]
+    pub base: Option<String>,
+    /// The intent in one line.
+    pub subject: String,
+    /// The fingerprint of its body, where it has one.
+    #[serde(default)]
+    pub body: Option<String>,
+    /// For a first version that a split made, the intent version it was
+    /// split from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_from: Option<Named>,
+}
+
+/// A person's answer to a version of an intent that waits: an accept, a
+/// reject, or a split into two intents, the words that answer a version
+/// of a claim (a-person-accepts-rejects-or-splits-an-intents-version;
+/// an-intent-is-proposed-in-progress-done-or-canceled;
+/// a-split-intent-reads-split).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum IntentAnswer {
+    /// The version is accepted and is the intent's words.
+    Accept,
+    /// The version is rejected.
+    Reject,
+    /// The intent is split into the two intents that the answer holds.
+    Split,
+}
+
+impl IntentAnswer {
+    /// The answer as an entry writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            IntentAnswer::Accept => "accept",
+            IntentAnswer::Reject => "reject",
+            IntentAnswer::Split => "split",
+        }
+    }
 }
 
 /// What an entry does.
@@ -253,6 +312,52 @@ pub enum Act {
         /// `git:<repository>@<commit>:<path>`, out of the version.
         origin: Option<String>,
     },
+    /// A version of an intent proposed, from rule set 10: an agent's,
+    /// with no signature, which waits on a person's answer, or a person's,
+    /// signed, which is their accept (boom-keeps-each-intent).
+    IntentProposed {
+        /// The version, boxed so the act is no larger than the others by
+        /// much.
+        intent: Box<IntentVersion>,
+    },
+    /// A person's signed answer to a version of an intent that waits,
+    /// from rule set 10: an accept, a reject, or a split into the two
+    /// intents of `into`.
+    IntentAnswered {
+        /// The intent's name.
+        name: String,
+        /// The version it answers.
+        version: String,
+        /// The answer.
+        answer: IntentAnswer,
+        /// For a split, the two first versions that replace the intent, in
+        /// the order given; none for an accept or a reject.
+        into: Vec<IntentVersion>,
+    },
+    /// A person's signed mark done of an intent in progress, naming its
+    /// words, from rule set 10.
+    IntentMarkedDone {
+        /// The intent's name.
+        name: String,
+        /// The version it acts on: the intent's words.
+        version: String,
+    },
+    /// A person's signed reopen of a done intent, naming its words, from
+    /// rule set 10.
+    IntentReopened {
+        /// The intent's name.
+        name: String,
+        /// The version it acts on: the intent's words.
+        version: String,
+    },
+    /// A person's signed cancel of an intent in progress, naming its
+    /// words, from rule set 10.
+    IntentCanceled {
+        /// The intent's name.
+        name: String,
+        /// The version it acts on: the intent's words.
+        version: String,
+    },
     /// An entry of a type that another tool owns, `<tool>.<type>`, which
     /// boom judges by its form, its actor and its links alone
     /// (boom-takes-an-entry-of-another-tools-type-and-judges-only-its-form-and-links).
@@ -283,13 +388,33 @@ impl Act {
             Act::Repository { .. } => "repository",
             Act::Noted { .. } => "noted",
             Act::Sent { .. } => "sent",
+            Act::IntentProposed { .. } => "intent_proposed",
+            Act::IntentAnswered { .. } => "intent_answered",
+            Act::IntentMarkedDone { .. } => "intent_marked_done",
+            Act::IntentReopened { .. } => "intent_reopened",
+            Act::IntentCanceled { .. } => "intent_canceled",
+        }
+    }
+
+    /// The intent version that an act on an intent names, as its name
+    /// and its version: a proposal's version, and an answer's, a mark
+    /// done's, a reopen's or a cancel's; none for any other act.
+    pub fn intent_target(&self) -> Option<(&str, &str)> {
+        match self {
+            Act::IntentProposed { intent } => Some((&intent.name, &intent.version)),
+            Act::IntentAnswered { name, version, .. }
+            | Act::IntentMarkedDone { name, version }
+            | Act::IntentReopened { name, version }
+            | Act::IntentCanceled { name, version } => Some((name, version)),
+            _ => None,
         }
     }
 
     /// The versions the act names, each as its claim's name and its
     /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration, a key's add or
-    /// removal, or a send, which names notes.
+    /// withdrawal's each, and none for a registration, a key's add
+    /// or removal, a send, which names notes, or an act on an intent, which
+    /// names an intent ([`Act::intent_target`]).
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
@@ -299,7 +424,12 @@ impl Act {
             | Act::Other { .. }
             | Act::Approved { .. }
             | Act::Recorded { .. }
-            | Act::Sent { .. } => Vec::new(),
+            | Act::Sent { .. }
+            | Act::IntentProposed { .. }
+            | Act::IntentAnswered { .. }
+            | Act::IntentMarkedDone { .. }
+            | Act::IntentReopened { .. }
+            | Act::IntentCanceled { .. } => Vec::new(),
             Act::Proposed { claim, .. } => vec![(&claim.name, &claim.version)],
             Act::Accepted { versions }
             | Act::Rejected { versions, .. }
@@ -838,6 +968,77 @@ struct WithdrawnPart {
     reason: String,
 }
 
+/// A version of an intent proposed: the version, after the fields of
+/// each signed act.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentProposedPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    intent: Box<IntentVersion>,
+}
+
+/// A person's answer to a version of an intent: the version, the answer
+/// and, for a split alone, `into`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentAnsweredPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    name: String,
+    version: String,
+    answer: IntentAnswer,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    into: Option<Vec<IntentVersion>>,
+}
+
+/// A person's mark done, reopen or cancel of an intent: the version it
+/// acts on, after the fields of each signed act.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntentActPart {
+    format: String,
+    act: String,
+    at: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rules: u32,
+    actor: Actor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_up_to: Option<ReadUpTo>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    signers_last_act: Option<Option<String>>,
+    name: String,
+    version: String,
+}
+
 /// The versions of an accept or a reject: `name` and `version` for one,
 /// `versions` for several, never both and never one in `versions`.
 fn one_or_several(
@@ -1059,6 +1260,47 @@ impl Entry {
                 change: change.clone(),
                 origin: origin.clone(),
             }),
+            Act::IntentProposed { intent } => serde_json::to_string(&IntentProposedPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
+                intent: intent.clone(),
+            }),
+            Act::IntentAnswered {
+                name,
+                version,
+                answer,
+                into,
+            } => serde_json::to_string(&IntentAnsweredPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
+                name: name.clone(),
+                version: version.clone(),
+                answer: *answer,
+                into: Some(into.clone()).filter(|into| !into.is_empty()),
+            }),
+            Act::IntentMarkedDone { name, version }
+            | Act::IntentReopened { name, version }
+            | Act::IntentCanceled { name, version } => serde_json::to_string(&IntentActPart {
+                format,
+                act,
+                at,
+                rules,
+                actor,
+                read_up_to: read_up_to.clone(),
+                signers_last_act: signers_last_act.clone(),
+                name: name.clone(),
+                version: version.clone(),
+            }),
             Act::Other { links, content, .. } => serde_json::to_string(&OtherPart {
                 format,
                 act,
@@ -1118,6 +1360,10 @@ impl Entry {
                 })
             }
             Some("proposed") => {
+                let not_held = not_held_of(&value);
+                if !not_held.is_empty() {
+                    return Err(not_held.join("; "));
+                }
                 let part: ProposedPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
                     at: part.at,
@@ -1240,6 +1486,54 @@ impl Entry {
                     },
                 })
             }
+            Some("intent_proposed") => {
+                let part: IntentProposedPart = serde_json::from_str(signed).map_err(form)?;
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: Act::IntentProposed {
+                        intent: part.intent,
+                    },
+                })
+            }
+            Some("intent_answered") => {
+                let part: IntentAnsweredPart = serde_json::from_str(signed).map_err(form)?;
+                if part.into.as_ref().is_some_and(Vec::is_empty) {
+                    return Err(
+                        "its form: an answer names `into` only with the two intents of a split"
+                            .to_owned(),
+                    );
+                }
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: Act::IntentAnswered {
+                        name: part.name,
+                        version: part.version,
+                        answer: part.answer,
+                        into: part.into.unwrap_or_default(),
+                    },
+                })
+            }
+            Some(act @ ("intent_marked_done" | "intent_reopened" | "intent_canceled")) => {
+                let part: IntentActPart = serde_json::from_str(signed).map_err(form)?;
+                let (name, version) = (part.name, part.version);
+                Ok(Entry {
+                    at: part.at,
+                    rules: part.rules,
+                    actor: part.actor,
+                    read: read_of(part.read_up_to, part.signers_last_act)?,
+                    act: match act {
+                        "intent_marked_done" => Act::IntentMarkedDone { name, version },
+                        "intent_reopened" => Act::IntentReopened { name, version },
+                        _ => Act::IntentCanceled { name, version },
+                    },
+                })
+            }
             Some(other) if other.contains('.') => {
                 let part: OtherPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
@@ -1255,7 +1549,7 @@ impl Entry {
                 })
             }
             Some(other) => Err(format!(
-                "its act is {other}, none of registered, key_added, key_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved and recorded, nor another tool's <tool>.<type>"
+                "its act is {other}, none of registered, key_added, key_removed, proposed, accepted, rejected, withdrawn, repository, noted, sent, approved, recorded, intent_proposed, intent_answered, intent_marked_done, intent_reopened and intent_canceled, nor another tool's <tool>.<type>"
             )),
             None => Err("it names no act".to_owned()),
         }
@@ -1288,75 +1582,316 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
+/// Each part of the proposal `value` that a published version of the
+/// store's schema holds and this boom does not, in words: the form that
+/// version 5 gives a relationship, an example, a correlation, a context's
+/// tiers and a list of superseded claims. Passed over in silence, each
+/// would say less here than its author wrote.
+fn not_held_of(value: &serde_json::Value) -> Vec<String> {
+    let Some(claim) = value.get("claim") else {
+        return Vec::new();
+    };
+    let mut parts = Vec::new();
+    match claim.get("kind").and_then(serde_json::Value::as_str) {
+        Some("relationship") if claim.get("relationship").is_none() => parts.push(format!(
+            "a relationship is a {}, whose claim holds `relationship`: this one holds none",
+            v8::Proposed::NAME
+        )),
+        Some("example") => {
+            parts.push("it proposes an example, and this boom holds no example".to_owned());
+        }
+        _ => {}
+    }
+    if value.get("correlation").is_some() {
+        parts.push("it holds a correlation, and this boom reads no correlation id".to_owned());
+    }
+    for (field, words) in [
+        ("testing_tier", "testing tier"),
+        ("planning_tier", "planning tier"),
+    ] {
+        if claim.get(field).is_some() {
+            parts.push(format!(
+                "its claim holds a {words}, and this boom reads no {words}"
+            ));
+        }
+    }
+    if claim
+        .get("supersedes")
+        .is_some_and(serde_json::Value::is_array)
+    {
+        parts.push(
+            "its claim holds a list of superseded claims, and this boom reads no list of superseded claims"
+                .to_owned(),
+        );
+    }
+    parts
+}
+
 /// The name of the event that boom writes for each act, `v<N>.<Name>`,
 /// by the act's name as an entry writes it; another tool's act is
 /// `v1.Appended`. A key's add and its removal are events of version 2,
-/// which version 1 does not hold; each other act's event is of version 1
-/// (a-tools-store-schema-is-spoken-once-the-clouds-pin-on-main-marks-it).
-/// boom writes a person's accept and reject as version 1, which their
-/// host reports; the cloud writes a member's as version 2, which
-/// [`events_of`] names too.
+/// which version 1 does not hold; each act on an intent is its event of
+/// version 6 (boom-keeps-each-intent), and a person's answer to an
+/// intent's version is version 7's
+/// (a-person-accepts-rejects-or-splits-an-intents-version); each other
+/// act's event is of version 1. A proposal is `v1.Proposed` here, and
+/// [`Event::of`] writes a relationship as a `v8.Proposed` and any other
+/// whose claim names its intents as a `v5.Proposed`. boom writes a person's accept and reject as version 1,
+/// which their host reports; the cloud writes a member's as version 2,
+/// which [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
     match act {
-        "registered" => "v1.Registered",
-        "key_added" => "v2.KeyAdded",
-        "key_removed" => "v2.KeyRemoved",
-        "proposed" => "v1.Proposed",
-        "accepted" => "v1.Accepted",
-        "repository" => "v1.RepositorySet",
-        "rejected" => "v1.Rejected",
-        "withdrawn" => "v1.Withdrawn",
-        "noted" => "v1.Noted",
-        "sent" => "v1.Sent",
-        "approved" => "v1.Approved",
-        "recorded" => "v1.Recorded",
-        _ => "v1.Appended",
+        "registered" => v1::Registered::NAME,
+        "key_added" => v2::KeyAdded::NAME,
+        "key_removed" => v2::KeyRemoved::NAME,
+        "proposed" => v1::Proposed::NAME,
+        "accepted" => v1::Accepted::NAME,
+        "repository" => v1::RepositorySet::NAME,
+        "rejected" => v1::Rejected::NAME,
+        "withdrawn" => v1::Withdrawn::NAME,
+        "noted" => v1::Noted::NAME,
+        "sent" => v1::Sent::NAME,
+        "approved" => v1::Approved::NAME,
+        "recorded" => v1::Recorded::NAME,
+        "intent_proposed" => v6::IntentProposed::NAME,
+        "intent_answered" => v7::IntentAnswered::NAME,
+        "intent_marked_done" => v6::IntentMarkedDone::NAME,
+        "intent_reopened" => v6::IntentReopened::NAME,
+        "intent_canceled" => v6::IntentCanceled::NAME,
+        _ => v1::Appended::NAME,
     }
 }
 
 /// The events that an entry of the act `act` may be, the one that boom
 /// writes first: an accept is `v1.Accepted` or `v2.Accepted`, a reject
-/// `v1.Rejected` or `v2.Rejected`, one act in two events, and each other
-/// act is the one event of [`event_name`]. Version 2's accept and reject
+/// `v1.Rejected` or `v2.Rejected`, one act in two events, a proposal
+/// `v1.Proposed`, `v5.Proposed` or `v8.Proposed`, and each other act is
+/// the one event of [`event_name`]. Version 2's accept and reject
 /// are a member's act that the cloud writes under the member's own
 /// permission
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
 pub fn events_of(act: &str) -> &'static [&'static str] {
     match act {
-        "accepted" => &["v1.Accepted", "v2.Accepted"],
-        "rejected" => &["v1.Rejected", "v2.Rejected"],
-        "registered" => &["v1.Registered"],
-        "key_added" => &["v2.KeyAdded"],
-        "key_removed" => &["v2.KeyRemoved"],
-        "proposed" => &["v1.Proposed"],
-        "repository" => &["v1.RepositorySet"],
-        "withdrawn" => &["v1.Withdrawn"],
-        "noted" => &["v1.Noted"],
-        "sent" => &["v1.Sent"],
-        "approved" => &["v1.Approved"],
-        "recorded" => &["v1.Recorded"],
-        _ => &["v1.Appended"],
+        "accepted" => &[v1::Accepted::NAME, v2::Accepted::NAME],
+        "rejected" => &[v1::Rejected::NAME, v2::Rejected::NAME],
+        "registered" => &[v1::Registered::NAME],
+        "key_added" => &[v2::KeyAdded::NAME],
+        "key_removed" => &[v2::KeyRemoved::NAME],
+        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME, v8::Proposed::NAME],
+        "repository" => &[v1::RepositorySet::NAME],
+        "withdrawn" => &[v1::Withdrawn::NAME],
+        "noted" => &[v1::Noted::NAME],
+        "sent" => &[v1::Sent::NAME],
+        "approved" => &[v1::Approved::NAME],
+        "recorded" => &[v1::Recorded::NAME],
+        "intent_proposed" => &[v6::IntentProposed::NAME],
+        "intent_answered" => &[v7::IntentAnswered::NAME],
+        "intent_marked_done" => &[v6::IntentMarkedDone::NAME],
+        "intent_reopened" => &[v6::IntentReopened::NAME],
+        "intent_canceled" => &[v6::IntentCanceled::NAME],
+        _ => &[v1::Appended::NAME],
     }
 }
 
-/// The name of each event of boom's store, in the order of the acts.
-pub const EVENT_NAMES: [&str; 15] = [
-    "v1.Registered",
-    "v2.KeyAdded",
-    "v2.KeyRemoved",
-    "v1.Proposed",
-    "v1.Accepted",
-    "v2.Accepted",
-    "v1.RepositorySet",
-    "v1.Rejected",
-    "v2.Rejected",
-    "v1.Withdrawn",
-    "v1.Noted",
-    "v1.Sent",
-    "v1.Approved",
-    "v1.Recorded",
-    "v1.Appended",
+/// LiveStore's input of an event of the generated type `E`, from its
+/// arguments `args`: refused, saying why, where they do not hold to `E`.
+fn typed<E: livestore_schema::Event>(
+    args: serde_json::Value,
+) -> Result<livestore_schema::EventInput, String> {
+    serde_json::from_value::<E>(args)
+        .map(Into::into)
+        .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
+}
+
+/// Holds the arguments `args` of an event to the generated type `E`:
+/// refused, saying why, where they do not hold to it.
+fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
+    serde_json::from_value::<E>(args.clone())
+        .map(|_| ())
+        .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
+}
+
+/// How the judge reads an event of boom's store, from the event's type
+/// that weir writes from the schema: its name, LiveStore's input of it
+/// and its arguments held to its type
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+#[derive(Clone, Copy)]
+struct Reading {
+    /// The event's name, `v<N>.<Name>`, as the generated type gives it.
+    name: &'static str,
+    /// LiveStore's input of the event, from its arguments.
+    input: fn(serde_json::Value) -> Result<livestore_schema::EventInput, String>,
+    /// The event's arguments held to its generated type.
+    read: fn(&serde_json::Value) -> Result<(), String>,
+}
+
+/// The reading of the event of the generated type `E`.
+const fn reading<E: livestore_schema::Event>() -> Reading {
+    Reading {
+        name: E::NAME,
+        input: typed::<E>,
+        read: held::<E>,
+    }
+}
+
+/// Each event that the judge reads, in the order of the acts.
+const READINGS: [Reading; 22] = [
+    reading::<v1::Registered>(),
+    reading::<v2::KeyAdded>(),
+    reading::<v2::KeyRemoved>(),
+    reading::<v1::Proposed>(),
+    reading::<v5::Proposed>(),
+    reading::<v8::Proposed>(),
+    reading::<v1::Accepted>(),
+    reading::<v2::Accepted>(),
+    reading::<v1::RepositorySet>(),
+    reading::<v1::Rejected>(),
+    reading::<v2::Rejected>(),
+    reading::<v1::Withdrawn>(),
+    reading::<v1::Noted>(),
+    reading::<v1::Sent>(),
+    reading::<v1::Approved>(),
+    reading::<v1::Recorded>(),
+    reading::<v6::IntentProposed>(),
+    reading::<v7::IntentAnswered>(),
+    reading::<v6::IntentMarkedDone>(),
+    reading::<v6::IntentReopened>(),
+    reading::<v6::IntentCanceled>(),
+    reading::<v1::Appended>(),
 ];
+
+/// The reading of the event `name`: refused, saying so, where the judge
+/// does not read it.
+fn reading_of(name: &str) -> Result<Reading, String> {
+    READINGS
+        .iter()
+        .find(|reading| reading.name == name)
+        .copied()
+        .ok_or_else(|| format!("boom's judge does not read its event {name}"))
+}
+
+/// The name of each event of boom's store that the judge reads, in the
+/// order of the acts.
+pub const EVENT_NAMES: [&str; 22] = {
+    let mut names = [""; 22];
+    let mut at = 0;
+    while at < READINGS.len() {
+        names[at] = READINGS[at].name;
+        at += 1;
+    }
+    names
+};
+
+/// What the judge does with an event of the log, by the event's name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Class {
+    /// The judge reads it: its leaf, its judgment and its rows.
+    Read,
+    /// The judge does not read it, and its schema marks it skippable: its
+    /// leaf alone.
+    Skip,
+    /// The judge does not read it, and nothing marks it skippable: the
+    /// tables stop before it, and nothing is written.
+    Stop,
+}
+
+impl Class {
+    /// Its word: `read`, `skip` or `stop`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Class::Read => "read",
+            Class::Skip => "skip",
+            Class::Stop => "stop",
+        }
+    }
+}
+
+/// The class of the event `name`, by the events that the judge reads and
+/// those that the pinned set marks skippable. An event that the pinned set
+/// lacks stops the tables, since boom cannot see a mark of it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn class_of(name: &str) -> Class {
+    class_among(name, &EVENT_NAMES, crate::events::SKIPPABLE)
+}
+
+/// The class of the event `name` where the judge reads the events `read`
+/// and the set marks the events `skippable`.
+pub fn class_among(name: &str, read: &[&str], skippable: &[&str]) -> Class {
+    if read.contains(&name) {
+        Class::Read
+    } else if skippable.contains(&name) {
+        Class::Skip
+    } else {
+        Class::Stop
+    }
+}
+
+/// The permission of an event that a host reports, which is each event
+/// that boom commits.
+pub const HOST_REPORT: &str = "boomdrive.host.report";
+
+/// The permission that the event `name` asks, from `x-permission` of its
+/// file in the pinned set: none where the set holds no such event.
+pub fn permission_of(name: &str) -> Option<&'static str> {
+    static PERMISSIONS: std::sync::LazyLock<BTreeMap<String, String>> =
+        std::sync::LazyLock::new(|| {
+            SCHEMAS
+                .iter()
+                .flat_map(|version| {
+                    version.files.iter().filter_map(|(name, text)| {
+                        let permission = parse(text)["x-permission"].as_str()?.to_owned();
+                        Some((format!("v{}.{name}", version.number), permission))
+                    })
+                })
+                .collect()
+        });
+    PERMISSIONS.get(name).map(String::as_str)
+}
+
+/// The rule set that the signed part `signed` names, where it is later
+/// than `known`, the newest rule set of a judge. It is read from the JSON
+/// alone, since an entry of a later rule set may hold fields that this
+/// boom's form of an entry lacks.
+pub fn later_rule_set(signed: &str, known: u32) -> Option<u64> {
+    #[derive(Deserialize)]
+    struct Named {
+        rules: Option<serde_json::Value>,
+    }
+    serde_json::from_str::<Named>(signed)
+        .ok()?
+        .rules?
+        .as_u64()
+        .filter(|rules| *rules > u64::from(known))
+}
+
+/// Holds the event `name`, whose entry's signed part is `signed`, to what
+/// boom commits: refused, naming it, where the pinned set lacks it, where
+/// the judge does not read it or does not know its entry's rule set, which
+/// would stop boom's own tables, and where its permission is not
+/// [`HOST_REPORT`], which the store's object in the cloud refuses from a
+/// host, holding each later event of the drive on the machine
+/// (a-members-accept-and-reject-are-events-of-version-2-and-boom-writes-version-1).
+pub fn may_commit(name: &str, signed: &str) -> Result<(), String> {
+    let Some(permission) = permission_of(name) else {
+        return Err(format!("its event {name} is none of boom's schema"));
+    };
+    if class_of(name) != Class::Read {
+        return Err(format!(
+            "boom does not commit the event {name}, which it does not read"
+        ));
+    }
+    if permission != HOST_REPORT {
+        return Err(format!(
+            "boom does not commit the event {name}, whose permission is {permission}: boom commits an event of {HOST_REPORT} alone"
+        ));
+    }
+    if let Some(rules) = later_rule_set(signed, crate::judge::RULES) {
+        return Err(format!(
+            "boom does not commit the event {name} of rule set {rules}, which this boom does not know: a newer boom judges it"
+        ));
+    }
+    Ok(())
+}
 
 /// A blob that an event carries: its fingerprint, the SHA-256 of its
 /// bytes, and its bytes.
@@ -1378,92 +1913,33 @@ impl Blob {
     }
 }
 
-/// Version 1 of the store's schema as the crate holds it: each event's
-/// file by the event's name, and the definitions they share.
-const SCHEMA_V1: &[(&str, &str)] = &[
-    (
-        "Registered",
-        include_str!("../../../schema/v1/Registered.schema.json"),
-    ),
-    (
-        "Proposed",
-        include_str!("../../../schema/v1/Proposed.schema.json"),
-    ),
-    (
-        "Accepted",
-        include_str!("../../../schema/v1/Accepted.schema.json"),
-    ),
-    (
-        "RepositorySet",
-        include_str!("../../../schema/v1/RepositorySet.schema.json"),
-    ),
-    (
-        "Rejected",
-        include_str!("../../../schema/v1/Rejected.schema.json"),
-    ),
-    (
-        "Withdrawn",
-        include_str!("../../../schema/v1/Withdrawn.schema.json"),
-    ),
-    (
-        "Noted",
-        include_str!("../../../schema/v1/Noted.schema.json"),
-    ),
-    ("Sent", include_str!("../../../schema/v1/Sent.schema.json")),
-    (
-        "Approved",
-        include_str!("../../../schema/v1/Approved.schema.json"),
-    ),
-    (
-        "Recorded",
-        include_str!("../../../schema/v1/Recorded.schema.json"),
-    ),
-    (
-        "Appended",
-        include_str!("../../../schema/v1/Appended.schema.json"),
-    ),
+/// Each version of boom's store schema as the Rust that weir writes from
+/// the pinned set holds it: its number, the text of its `shared.schema.json`
+/// and the text of each event's file, by the event's `<Name>`. The judge
+/// keeps no list of the schema's files or versions of its own, and a test
+/// holds these to the generated `VERSIONS`
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+const SCHEMAS: [weir_instance::Version<'static>; 7] = [
+    crate::events::v1::SCHEMA,
+    crate::events::v2::SCHEMA,
+    crate::events::v3::SCHEMA,
+    crate::events::v5::SCHEMA,
+    crate::events::v6::SCHEMA,
+    crate::events::v7::SCHEMA,
+    crate::events::v8::SCHEMA,
 ];
-const SHARED_V1: &str = include_str!("../../../schema/v1/shared.schema.json");
-
-/// Version 2 of the store's schema as the crate holds it: the events of a
-/// key's add and its removal, and of a member's accept and reject, and
-/// the definitions they share.
-const SCHEMA_V2: &[(&str, &str)] = &[
-    (
-        "KeyAdded",
-        include_str!("../../../schema/v2/KeyAdded.schema.json"),
-    ),
-    (
-        "KeyRemoved",
-        include_str!("../../../schema/v2/KeyRemoved.schema.json"),
-    ),
-    (
-        "Accepted",
-        include_str!("../../../schema/v2/Accepted.schema.json"),
-    ),
-    (
-        "Rejected",
-        include_str!("../../../schema/v2/Rejected.schema.json"),
-    ),
-];
-const SHARED_V2: &str = include_str!("../../../schema/v2/shared.schema.json");
-
-/// A version's events' files, each by its event's name.
-type Files = &'static [(&'static str, &'static str)];
-
-/// Each version of the store's schema as the crate holds it: its number,
-/// its events' files and its shared definitions.
-const VERSIONS: &[(u32, Files, &str)] = &[(1, SCHEMA_V1, SHARED_V1), (2, SCHEMA_V2, SHARED_V2)];
 
 /// The registry of each version's shared definitions, each at
 /// `json-schema:///v<N>/shared.schema.json`.
 fn registry() -> jsonschema::Registry<'static> {
     jsonschema::Registry::new()
-        .extend(VERSIONS.iter().map(|(version, _, shared)| {
-            (
-                format!("json-schema:///v{version}/shared.schema.json"),
-                parse(shared),
-            )
+        .extend(SCHEMAS.iter().filter_map(|version| {
+            version.shared.map(|shared| {
+                (
+                    format!("json-schema:///v{}/shared.schema.json", version.number),
+                    parse(shared),
+                )
+            })
         }))
         .and_then(|registry| registry.prepare())
         .expect("the crate's schema resolves")
@@ -1472,31 +1948,6 @@ fn registry() -> jsonschema::Registry<'static> {
 /// A file of the crate's schema, read as JSON.
 fn parse(text: &str) -> serde_json::Value {
     serde_json::from_str(text).expect("the crate's schema reads")
-}
-
-/// A validator for each event of each version, by its name, built once.
-fn validators() -> &'static BTreeMap<String, jsonschema::Validator> {
-    static VALIDATORS: std::sync::OnceLock<BTreeMap<String, jsonschema::Validator>> =
-        std::sync::OnceLock::new();
-    VALIDATORS.get_or_init(|| {
-        let registry = registry();
-        VERSIONS
-            .iter()
-            .flat_map(|(version, events, _)| {
-                events
-                    .iter()
-                    .map(move |(name, text)| (*version, *name, *text))
-            })
-            .map(|(version, name, text)| {
-                let validator = jsonschema::options()
-                    .with_registry(&registry)
-                    .with_base_uri(format!("json-schema:///v{version}/{name}.schema.json"))
-                    .build(&parse(text))
-                    .expect("the crate's schema builds");
-                (format!("v{version}.{name}"), validator)
-            })
-            .collect()
-    })
 }
 
 /// The most bytes that a body holds: 256 KiB
@@ -1516,53 +1967,70 @@ pub fn body_fits(bytes: &[u8]) -> Result<(), String> {
 }
 
 /// Holds the arguments `args` of the event `name` to its file of boom's
-/// store schema, as JSON Schema gives it: refused, saying where and by
-/// which keyword, where the event is none of the schema's or does not
-/// hold to it.
-pub fn held_to_schema(name: &str, args: &serde_json::Value) -> Result<(), String> {
-    let Some(validator) = validators().get(name) else {
-        return Err(format!("its event {name} is none of boom's schema"));
+/// store schema, by the checker of its name that `checkers` hold: refused,
+/// saying where and by which keyword, where the event is none of the
+/// schema's or does not hold to it. An open store gives its own checkers,
+/// and [`crate::checkers::own`] gives those of a reader that has none.
+pub fn held_to_schema(
+    name: &str,
+    args: &serde_json::Value,
+    checkers: &dyn Checkers,
+) -> Result<(), String> {
+    let refused = match checkers
+        .checker(name)
+        .and_then(|checker| checker.check(args))
+    {
+        Ok(()) => return Ok(()),
+        Err(refused) => refused,
     };
-    let mut places: Vec<String> = validator
-        .iter_errors(args)
-        .map(|error| {
-            let at = error.instance_path().as_str();
-            let at = if at.is_empty() { "its root" } else { at };
-            format!("{at} fails `{}`", error.kind().keyword())
-        })
-        .collect();
-    if places.is_empty() {
-        return Ok(());
+    match refused {
+        Refused::Unknown { .. } => Err(format!("its event {name} is none of boom's schema")),
+        Refused::Failed { failures, .. } => {
+            let mut places: Vec<String> = failures
+                .iter()
+                .map(|failure| {
+                    let at = match failure.at.as_str() {
+                        "" => "its root",
+                        at => at,
+                    };
+                    format!("{at} fails `{}`", failure.keyword)
+                })
+                .collect();
+            // A judgment keeps these words, so their order never changes.
+            places.sort();
+            Err(format!(
+                "its event {name} does not hold to its schema: {}",
+                places.join(", ")
+            ))
+        }
+        other => Err(other.to_string()),
     }
-    places.sort();
-    places.dedup();
-    Err(format!(
-        "its event {name} does not hold to its schema: {}",
-        places.join(", ")
-    ))
 }
 
 /// The definition in its version's `shared.schema.json` of the signed
-/// part of the event `name`'s entry, named for the event:
-/// `proposed_entry` for `v1.Proposed`, `key_added_entry` for
-/// `v2.KeyAdded`.
+/// part of the event `name`'s entry, named for the event: the `<Name>` of
+/// `v<N>.<Name>` in snake case, with `_entry`, `proposed_entry` for
+/// `v1.Proposed`, `key_added_entry` for `v2.KeyAdded`. None for an event
+/// that the judge does not read.
 pub fn definition_of(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "v1.Registered" => "registered_entry",
-        "v2.KeyAdded" => "key_added_entry",
-        "v2.KeyRemoved" => "key_removed_entry",
-        "v1.Proposed" => "proposed_entry",
-        "v1.Accepted" | "v2.Accepted" => "accepted_entry",
-        "v1.RepositorySet" => "repository_set_entry",
-        "v1.Rejected" | "v2.Rejected" => "rejected_entry",
-        "v1.Withdrawn" => "withdrawn_entry",
-        "v1.Noted" => "noted_entry",
-        "v1.Sent" => "sent_entry",
-        "v1.Approved" => "approved_entry",
-        "v1.Recorded" => "recorded_entry",
-        "v1.Appended" => "appended_entry",
-        _ => return None,
-    })
+    static DEFINITIONS: std::sync::LazyLock<BTreeMap<&'static str, String>> =
+        std::sync::LazyLock::new(|| {
+            EVENT_NAMES
+                .iter()
+                .map(|event| {
+                    let named = event.split_once('.').map_or(*event, |(_, named)| named);
+                    let mut snake = String::new();
+                    for (at, letter) in named.chars().enumerate() {
+                        if letter.is_ascii_uppercase() && at > 0 {
+                            snake.push('_');
+                        }
+                        snake.push(letter.to_ascii_lowercase());
+                    }
+                    (*event, format!("{snake}_entry"))
+                })
+                .collect()
+        });
+    DEFINITIONS.get(name).map(String::as_str)
 }
 
 /// A validator for the entry of each event, by the event's name, built
@@ -1693,10 +2161,28 @@ impl Event {
     /// carries, each once, listing no file: [`Event::listing`] gives its
     /// files.
     pub fn of(signed: &str, signature: Option<&str>, blobs: &[Blob]) -> Event {
-        let act = serde_json::from_str::<serde_json::Value>(signed)
-            .ok()
+        let value = serde_json::from_str::<serde_json::Value>(signed).ok();
+        let act = value
+            .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
+        // A relationship is a `v8.Proposed`, any other version that names
+        // its intents a `v5.Proposed`, and one that names none a
+        // `v1.Proposed`.
+        let claim = value.as_ref().and_then(|value| value.get("claim"));
+        let relates = claim
+            .and_then(|claim| claim.get("kind")?.as_str())
+            .is_some_and(|kind| kind == Kind::Relationship.as_str());
+        let names_intents = claim
+            .and_then(|claim| claim.get("intents")?.as_array())
+            .is_some_and(|intents| !intents.is_empty());
+        let name = if act == "proposed" && relates {
+            v8::Proposed::NAME
+        } else if act == "proposed" && names_intents {
+            v5::Proposed::NAME
+        } else {
+            event_name(&act)
+        };
         let mut carried: Vec<Blob> = Vec::new();
         for blob in blobs {
             if !carried
@@ -1707,7 +2193,7 @@ impl Event {
             }
         }
         Event {
-            name: event_name(&act).to_owned(),
+            name: name.to_owned(),
             signed: signed.to_owned(),
             signature: signature.map(str::to_owned),
             blobs: carried,
@@ -1753,72 +2239,24 @@ impl Event {
 
     /// The event as LiveStore commits it, through the Rust that weir
     /// writes from the schema: refused, saying why, where it does not
-    /// hold to its schema.
-    pub fn input(&self) -> Result<livestore_schema::EventInput, String> {
-        use crate::events::{v1, v2};
+    /// hold to its schema, by the checkers that `checkers` hold.
+    pub fn input(&self, checkers: &dyn Checkers) -> Result<livestore_schema::EventInput, String> {
         let args = self.args();
-        held_to_schema(&self.name, &args)?;
-        fn typed<E: livestore_schema::Event>(
-            args: serde_json::Value,
-        ) -> Result<livestore_schema::EventInput, String> {
-            serde_json::from_value::<E>(args)
-                .map(Into::into)
-                .map_err(|error| {
-                    format!("its event {} does not hold to its schema: {error}", E::NAME)
-                })
-        }
-        match self.name.as_str() {
-            "v1.Registered" => typed::<v1::Registered>(args),
-            "v2.KeyAdded" => typed::<v2::KeyAdded>(args),
-            "v2.KeyRemoved" => typed::<v2::KeyRemoved>(args),
-            "v1.Proposed" => typed::<v1::Proposed>(args),
-            "v1.Accepted" => typed::<v1::Accepted>(args),
-            "v2.Accepted" => typed::<v2::Accepted>(args),
-            "v1.RepositorySet" => typed::<v1::RepositorySet>(args),
-            "v1.Rejected" => typed::<v1::Rejected>(args),
-            "v2.Rejected" => typed::<v2::Rejected>(args),
-            "v1.Withdrawn" => typed::<v1::Withdrawn>(args),
-            "v1.Noted" => typed::<v1::Noted>(args),
-            "v1.Sent" => typed::<v1::Sent>(args),
-            "v1.Approved" => typed::<v1::Approved>(args),
-            "v1.Recorded" => typed::<v1::Recorded>(args),
-            "v1.Appended" => typed::<v1::Appended>(args),
-            other => Err(format!("its event {other} is none of boom's schema")),
-        }
+        held_to_schema(&self.name, &args, checkers)?;
+        (reading_of(&self.name)?.input)(args)
     }
 
     /// Reads the event `name` back from its arguments `args`, held to its
-    /// schema, through the Rust that weir writes from it: refused, saying
-    /// why, where the event is not one of the schema's, or does not hold
-    /// to it.
-    pub fn read(name: &str, args: &serde_json::Value) -> Result<Event, String> {
-        use crate::events::{v1, v2};
-        fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
-            serde_json::from_value::<E>(args.clone())
-                .map(|_| ())
-                .map_err(|error| {
-                    format!("its event {} does not hold to its schema: {error}", E::NAME)
-                })
-        }
-        held_to_schema(name, args)?;
-        match name {
-            "v1.Registered" => held::<v1::Registered>(args),
-            "v2.KeyAdded" => held::<v2::KeyAdded>(args),
-            "v2.KeyRemoved" => held::<v2::KeyRemoved>(args),
-            "v1.Proposed" => held::<v1::Proposed>(args),
-            "v1.Accepted" => held::<v1::Accepted>(args),
-            "v2.Accepted" => held::<v2::Accepted>(args),
-            "v1.RepositorySet" => held::<v1::RepositorySet>(args),
-            "v1.Rejected" => held::<v1::Rejected>(args),
-            "v2.Rejected" => held::<v2::Rejected>(args),
-            "v1.Withdrawn" => held::<v1::Withdrawn>(args),
-            "v1.Noted" => held::<v1::Noted>(args),
-            "v1.Sent" => held::<v1::Sent>(args),
-            "v1.Approved" => held::<v1::Approved>(args),
-            "v1.Recorded" => held::<v1::Recorded>(args),
-            "v1.Appended" => held::<v1::Appended>(args),
-            other => Err(format!("its event {other} is none of boom's schema")),
-        }?;
+    /// schema by the checkers that `checkers` hold, through the Rust that
+    /// weir writes from it: refused, saying why, where the event is not one
+    /// of the schema's, or does not hold to it.
+    pub fn read(
+        name: &str,
+        args: &serde_json::Value,
+        checkers: &dyn Checkers,
+    ) -> Result<Event, String> {
+        held_to_schema(name, args, checkers)?;
+        (reading_of(name)?.read)(args)?;
         let field = |name: &str| args.get(name).cloned().unwrap_or_default();
         let signed = field("signed").as_str().unwrap_or_default().to_owned();
         let signature = field("signature").as_str().map(str::to_owned);
@@ -1865,7 +2303,8 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, each blob it carries hashes to
+    /// name is one of the entry's act's, a relationship a `v8.Proposed`, a
+    /// version that names its intents no `v1.Proposed`, each blob it carries hashes to
     /// its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
     /// file it lists is one its entry names, listed once. An event that
@@ -1879,6 +2318,27 @@ impl Event {
                 entry.act.name(),
                 named.join(" or ")
             ));
+        }
+        if let Act::Proposed { claim, .. } = &entry.act {
+            if self.name != v8::Proposed::NAME && claim.kind == Kind::Relationship {
+                return Err(format!(
+                    "it is a {} of a relationship: a relationship is a {}",
+                    self.name,
+                    v8::Proposed::NAME
+                ));
+            }
+            if self.name == v8::Proposed::NAME && claim.supersedes.is_some() {
+                return Err(format!(
+                    "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
+                    self.name
+                ));
+            }
+            if self.name == v1::Proposed::NAME && !claim.intents.is_empty() {
+                return Err(
+                    "it is a v1.Proposed whose claim names intents: a version that names its intents is a v5.Proposed"
+                        .to_owned(),
+                );
+            }
         }
         for blob in &self.blobs {
             if crate::sha256_hex(&blob.bytes) != blob.fingerprint {
@@ -1943,11 +2403,22 @@ impl Entry {
         named
     }
 
-    /// The fingerprint of the body that the entry names, a proposal's,
-    /// where it names one.
+    /// The fingerprint of each body that the entry names: a proposal's, a
+    /// version of an intent's, or each of a split's intents', where it
+    /// names one.
     pub fn bodies_named(&self) -> Vec<String> {
         match &self.act {
             Act::Proposed { claim, .. } => claim.body.iter().cloned().collect(),
+            Act::IntentProposed { intent } => intent.body.iter().cloned().collect(),
+            Act::IntentAnswered { into, .. } => {
+                let mut named: Vec<String> = Vec::new();
+                for body in into.iter().filter_map(|intent| intent.body.as_ref()) {
+                    if !named.contains(body) {
+                        named.push(body.clone());
+                    }
+                }
+                named
+            }
             _ => Vec::new(),
         }
     }
@@ -1991,7 +2462,6 @@ impl Entry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::claim::Kind;
 
     fn registration() -> Entry {
         Entry {
@@ -2483,35 +2953,185 @@ mod tests {
         }
     }
 
+    /// The judge holds each event to the files of each version that the
+    /// Rust that weir writes holds, and to no other version
+    /// (a-reader-names-each-event-by-its-stores-generated-definition).
+    #[test]
+    fn the_judges_versions_are_the_generated_versions() {
+        let numbers: Vec<u32> = SCHEMAS.iter().map(|version| version.number).collect();
+        assert_eq!(numbers, crate::events::VERSIONS);
+        let mut keys: Vec<String> = SCHEMAS
+            .iter()
+            .flat_map(|version| {
+                let number = version.number;
+                let files = version.files.iter();
+                files.map(move |(name, _)| format!("v{number}.{name}"))
+            })
+            .collect();
+        keys.sort_unstable();
+        let mut names = crate::events::NAMES.to_vec();
+        names.sort_unstable();
+        assert_eq!(keys, names);
+    }
+
+    /// Each event of the Rust that weir writes has one class, and the
+    /// events that stop the tables are these five, so an event that a
+    /// later set adds fails here until someone decides its reading
+    /// (a-reader-names-each-event-by-its-stores-generated-definition,
+    /// a-gate-check-fails-what-it-cannot-read).
+    #[test]
+    fn the_events_that_stop_the_tables() {
+        let of = |class: Class| -> Vec<&str> {
+            crate::events::NAMES
+                .iter()
+                .copied()
+                .filter(|name| class_of(name) == class)
+                .collect()
+        };
+        assert_eq!(
+            of(Class::Stop),
+            [
+                crate::events::v3::Recorded::NAME,
+                v6::IntentAnswered::NAME,
+                v7::Proposed::NAME,
+                v7::RepositorySet::NAME,
+                v8::Deprecated::NAME,
+                v8::RepositorySet::NAME,
+            ]
+        );
+        assert!(of(Class::Skip).is_empty());
+        let mut read = EVENT_NAMES.to_vec();
+        read.sort_unstable();
+        let mut classed = of(Class::Read);
+        classed.sort_unstable();
+        assert_eq!(classed, read);
+    }
+
+    #[test]
+    fn an_event_that_a_set_marks_skippable() {
+        let class = |name| class_among(name, &["v1.Proposed", "v1.Sent"], &["v9.Seen", "v1.Sent"]);
+        assert_eq!(class("v9.Seen"), Class::Skip);
+        assert_eq!(class("v1.Proposed"), Class::Read);
+        // The judge reads an event that it can, whatever its mark.
+        assert_eq!(class("v1.Sent"), Class::Read);
+        assert_eq!(class("v9.Other"), Class::Stop);
+    }
+
+    #[test]
+    fn an_event_that_the_pinned_set_lacks() {
+        assert_eq!(class_of("v99.Example"), Class::Stop);
+        assert_eq!(permission_of("v99.Example"), None);
+        assert!(may_commit("v99.Example", "{}")
+            .unwrap_err()
+            .contains("v99.Example"));
+    }
+
+    /// The rule set of a signed part, where it is later than the judge's:
+    /// a whole number alone names one, whatever else the part holds.
+    #[test]
+    fn a_later_rule_set() {
+        for (signed, later) in [
+            (r#"{"rules":11}"#, Some(11)),
+            (r#"{"rules":5000000000}"#, Some(5_000_000_000)),
+            (
+                r#"{"format":"boom-entry/1","act":"unheard_of","rules":11,"more":{}}"#,
+                Some(11),
+            ),
+            (r#"{"rules":10}"#, None),
+            (r#"{"rules":0}"#, None),
+            (r#"{"rules":null}"#, None),
+            (r#"{"rules":-11}"#, None),
+            (r#"{"rules":"11"}"#, None),
+            (r#"{"claim":{"rules":11}}"#, None),
+            ("{}", None),
+            ("rules 11", None),
+        ] {
+            assert_eq!(later_rule_set(signed, 10), later, "{signed}");
+        }
+    }
+
+    /// boom commits no entry of a rule set later than its own, which would
+    /// stop its own tables.
+    #[test]
+    fn an_entry_of_a_later_rule_set_that_boom_does_not_commit() {
+        let of = |rules: u32| format!(r#"{{"rules":{rules}}}"#);
+        assert_eq!(may_commit("v1.Proposed", &of(crate::judge::RULES)), Ok(()));
+        let later = crate::judge::RULES + 1;
+        let why = may_commit("v1.Proposed", &of(later)).unwrap_err();
+        assert!(why.contains(&format!("rule set {later}")), "{why}");
+    }
+
+    /// boom commits each event that it reads and a host reports, and no
+    /// other of the set.
+    #[test]
+    fn the_events_that_boom_commits() {
+        for name in crate::events::NAMES {
+            let members = [v2::Accepted::NAME, v2::Rejected::NAME].contains(name);
+            assert_eq!(
+                permission_of(name),
+                Some(if members {
+                    "boomdrive.record.accept"
+                } else {
+                    HOST_REPORT
+                }),
+                "{name}"
+            );
+            match may_commit(name, "{}") {
+                Ok(()) => assert!(!members && class_of(name) == Class::Read, "{name}"),
+                Err(why) => {
+                    assert!(members || class_of(name) == Class::Stop, "{name}");
+                    assert!(why.contains(name), "{why}");
+                    assert_eq!(why.contains("boomdrive.record.accept"), members, "{why}");
+                }
+            }
+        }
+    }
+
     /// Each act's events: boom writes an accept and a reject as version
     /// 1, the cloud writes a member's as version 2, and an entry of
     /// either counts as its act, while an event of another act's name
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 15);
+        assert_eq!(EVENT_NAMES.len(), 22);
         for (act, written, events, definition) in [
             (
                 "accepted",
                 "v1.Accepted",
-                ["v1.Accepted", "v2.Accepted"],
+                &["v1.Accepted", "v2.Accepted"][..],
                 "accepted_entry",
             ),
             (
                 "rejected",
                 "v1.Rejected",
-                ["v1.Rejected", "v2.Rejected"],
+                &["v1.Rejected", "v2.Rejected"],
                 "rejected_entry",
+            ),
+            (
+                "proposed",
+                "v1.Proposed",
+                &["v1.Proposed", "v5.Proposed", "v8.Proposed"],
+                "proposed_entry",
             ),
         ] {
             assert_eq!(event_name(act), written);
             assert_eq!(events_of(act), events);
             for event in events {
-                assert!(EVENT_NAMES.contains(&event), "{event}");
+                assert!(EVENT_NAMES.contains(event), "{event}");
                 assert_eq!(definition_of(event), Some(definition));
             }
         }
-        for act in ["registered", "key_added", "proposed", "noted", "sent"] {
+        for act in [
+            "registered",
+            "key_added",
+            "noted",
+            "sent",
+            "intent_proposed",
+            "intent_answered",
+            "intent_marked_done",
+            "intent_reopened",
+            "intent_canceled",
+        ] {
             assert_eq!(events_of(act), [event_name(act)]);
         }
         assert_eq!(events_of("sluice.landed"), ["v1.Appended"]);
@@ -2739,5 +3359,306 @@ mod tests {
         );
         assert!(!signed.contains("imported"), "{signed}");
         assert_eq!(Entry::parse(&signed), Ok(proposal()));
+    }
+
+    /// An act on an intent by `actor`, of rule set 10, a person's naming
+    /// how far they had read.
+    fn on_an_intent(person: bool, act: Act) -> Entry {
+        Entry {
+            at: 1_763_424_600,
+            rules: 10,
+            read: person.then(|| Read {
+                read_up_to: ReadUpTo {
+                    number: 4,
+                    head: "ab".repeat(32),
+                },
+                signers_last_act: None,
+            }),
+            actor: if person {
+                Actor::Person("ada".to_owned())
+            } else {
+                Actor::Agent {
+                    provenance: "run-1".to_owned(),
+                }
+            },
+            act,
+        }
+    }
+
+    /// Each act on an intent writes its signed part in the order of its
+    /// event's entry, holds to the definition of that entry, is its act's
+    /// event, of version 7 for an answer and of version 6 for each other
+    /// act, and reads back as it was; a split holds its two intents in
+    /// `into`, each naming the version it was split from, and an accept
+    /// names no `into`.
+    #[test]
+    fn each_act_on_an_intent_reads_back_from_its_signed_part() {
+        let first = crate::intent::version(
+            "checkout-in-under-a-minute",
+            None,
+            "Users complete checkout in under a minute.",
+            Some("c".repeat(64)),
+            None,
+        );
+        let from = Named {
+            name: first.name.clone(),
+            version: first.version.clone(),
+        };
+        let into = vec![
+            crate::intent::version(
+                "card-checkout-in-under-a-minute",
+                None,
+                "A card payment completes checkout in under a minute.",
+                None,
+                Some(from.clone()),
+            ),
+            crate::intent::version(
+                "wallet-checkout-in-under-a-minute",
+                None,
+                "A wallet payment completes checkout in under a minute.",
+                None,
+                Some(from.clone()),
+            ),
+        ];
+        let named = || (first.name.clone(), first.version.clone());
+        let entries = [
+            (
+                on_an_intent(
+                    false,
+                    Act::IntentProposed {
+                        intent: Box::new(first.clone()),
+                    },
+                ),
+                "v6.IntentProposed",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentAnswered {
+                        name: named().0,
+                        version: named().1,
+                        answer: IntentAnswer::Accept,
+                        into: Vec::new(),
+                    },
+                ),
+                "v7.IntentAnswered",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentAnswered {
+                        name: named().0,
+                        version: named().1,
+                        answer: IntentAnswer::Split,
+                        into: into.clone(),
+                    },
+                ),
+                "v7.IntentAnswered",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentMarkedDone {
+                        name: named().0,
+                        version: named().1,
+                    },
+                ),
+                "v6.IntentMarkedDone",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentReopened {
+                        name: named().0,
+                        version: named().1,
+                    },
+                ),
+                "v6.IntentReopened",
+            ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentCanceled {
+                        name: named().0,
+                        version: named().1,
+                    },
+                ),
+                "v6.IntentCanceled",
+            ),
+        ];
+        for (entry, event) in &entries {
+            let signed = entry.signed_part();
+            assert_eq!(Entry::parse(&signed).as_ref(), Ok(entry), "{signed}");
+            assert_eq!(event_name(entry.act.name()), *event);
+            assert_eq!(Event::of(&signed, None, &[]).name, *event);
+            assert_eq!(held_to_definition(event, &signed), Ok(()), "{signed}");
+            assert_eq!(
+                entry.act.intent_target(),
+                Some((first.name.as_str(), first.version.as_str()))
+            );
+            assert!(entry.act.targets().is_empty());
+        }
+        assert_eq!(
+            entries[0].0.signed_part(),
+            format!(
+                r#"{{"format":"boom-entry/1","act":"intent_proposed","at":1763424600,"rules":10,"actor":{{"agent":{{"provenance":"run-1"}}}},"intent":{{"name":"checkout-in-under-a-minute","version":"{}","base":null,"subject":"Users complete checkout in under a minute.","body":"{}"}}}}"#,
+                first.version,
+                "c".repeat(64)
+            )
+        );
+        assert_eq!(entries[0].0.bodies_named(), ["c".repeat(64)]);
+        let accept = entries[1].0.signed_part();
+        assert!(
+            accept.ends_with(&format!(
+                r#""signers_last_act":null,"name":"checkout-in-under-a-minute","version":"{}","answer":"accept"}}"#,
+                first.version
+            )),
+            "{accept}"
+        );
+        let split = entries[2].0.signed_part();
+        assert!(
+            split.ends_with(&format!(
+                r#""answer":"split","into":[{{"name":"card-checkout-in-under-a-minute","version":"{}","base":null,"subject":"A card payment completes checkout in under a minute.","body":null,"split_from":{{"name":"checkout-in-under-a-minute","version":"{v}"}}}},{{"name":"wallet-checkout-in-under-a-minute","version":"{}","base":null,"subject":"A wallet payment completes checkout in under a minute.","body":null,"split_from":{{"name":"checkout-in-under-a-minute","version":"{v}"}}}}]}}"#,
+                into[0].version,
+                into[1].version,
+                v = first.version
+            )),
+            "{split}"
+        );
+        let Act::IntentAnswered { into: read, .. } = Entry::parse(&split).unwrap().act else {
+            panic!("a split reads as an answer");
+        };
+        assert_eq!(read, into);
+        let done = entries[3].0.signed_part();
+        assert!(
+            done.ends_with(&format!(
+                r#""name":"checkout-in-under-a-minute","version":"{}"}}"#,
+                first.version
+            )),
+            "{done}"
+        );
+    }
+
+    /// A version of a claim that names its intents is a `v5.Proposed`, and
+    /// one that names none a `v1.Proposed`; a `v1.Proposed` whose claim
+    /// names intents does not hold, and a relationship in version 5's form
+    /// says which event a relationship is.
+    #[test]
+    fn a_version_that_names_its_intents_is_a_v5_proposed() {
+        let mut named = proposal();
+        named.rules = 10;
+        let Act::Proposed { claim, .. } = &mut named.act else {
+            panic!("a proposal");
+        };
+        claim.intents = vec!["orders-ship-in-a-day@0123456789ab".to_owned()];
+        claim.version = claim.fingerprint(None);
+        let signed = named.signed_part();
+        let event = Event::of(&signed, None, &[]);
+        assert_eq!(event.name, "v5.Proposed");
+        assert_eq!(event.check(&named), Ok(()));
+        assert_eq!(held_to_definition("v5.Proposed", &signed), Ok(()));
+        assert_eq!(
+            Event::of(&proposal().signed_part(), None, &[]).name,
+            "v1.Proposed"
+        );
+        let in_version_1 = Event {
+            name: "v1.Proposed".to_owned(),
+            ..event
+        };
+        assert_eq!(
+            in_version_1.check(&named),
+            Err("it is a v1.Proposed whose claim names intents: a version that names its intents is a v5.Proposed".to_owned())
+        );
+        let relationship = signed.replace(r#""kind":"invariant""#, r#""kind":"relationship""#);
+        assert_eq!(
+            Entry::parse(&relationship),
+            Err("a relationship is a v8.Proposed, whose claim holds `relationship`: this one holds none".to_owned())
+        );
+    }
+
+    /// A relationship is a `v8.Proposed`, with its intents or none, and an
+    /// event of version 1 or 5 of one does not hold.
+    #[test]
+    fn a_relationship_is_a_v8_proposed() {
+        let mut entry = attached(Some(Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        }));
+        let Act::Proposed { claim, .. } = &mut entry.act else {
+            panic!("a proposal");
+        };
+        claim.kind = Kind::Relationship;
+        claim.scenarios = Vec::new();
+        claim.relationship = Some(
+            serde_json::from_str(
+                r#"{"pattern":"shared_kernel","contexts":["checkout@bbbbbbbbbbbb","core-utils@cccccccccccc"]}"#,
+            )
+            .unwrap(),
+        );
+        for intents in [
+            Vec::new(),
+            vec!["orders-ship-in-a-day@0123456789ab".to_owned()],
+        ] {
+            let mut entry = entry.clone();
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            claim.intents = intents;
+            claim.version = claim.fingerprint(None);
+            let signed = entry.signed_part();
+            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
+            let event = Event::of(&signed, None, &[]);
+            assert_eq!(event.name, "v8.Proposed");
+            assert_eq!(event.check(&entry), Ok(()));
+            assert_eq!(held_to_definition("v8.Proposed", &signed), Ok(()));
+            for name in ["v1.Proposed", "v5.Proposed"] {
+                let other = Event {
+                    name: name.to_owned(),
+                    ..event.clone()
+                };
+                assert_eq!(
+                    other.check(&entry),
+                    Err(format!(
+                        "it is a {name} of a relationship: a relationship is a v8.Proposed"
+                    ))
+                );
+            }
+        }
+    }
+
+    /// What version 8 holds and this boom does not is refused by its name.
+    #[test]
+    fn a_part_of_version_8_that_boom_does_not_read() {
+        let signed = proposal().signed_part();
+        for (from, to, words) in [
+            (
+                r#""kind":"invariant""#,
+                r#""kind":"example""#,
+                "this boom holds no example",
+            ),
+            (
+                r#""claim":{"#,
+                r#""correlation":"8c1f","claim":{"#,
+                "this boom reads no correlation id",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"testing_tier":"critical","#,
+                "this boom reads no testing tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"planning_tier":"manual","#,
+                "this boom reads no planning tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
+                "this boom reads no list of superseded claims",
+            ),
+        ] {
+            let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
+            assert!(why.contains(words), "{words}: {why}");
+        }
     }
 }

@@ -124,7 +124,7 @@ pub fn book_outline(state: &State) -> Option<&Claim> {
 
 /// Where a narrative sits in the book.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-enum Level {
+enum BookLevel {
     /// The whole system.
     System,
     /// A context of two repositories or more, in Part I.
@@ -137,15 +137,15 @@ enum Level {
 
 /// The level of `version`: the first repository it binds, else the first
 /// context with its repositories, else the whole system.
-fn level(state: &State, version: &Version) -> Level {
+fn level(state: &State, version: &Version) -> BookLevel {
     if let Some(repository) = version.repositories.first() {
-        return Level::Repository(repository.clone());
+        return BookLevel::Repository(repository.clone());
     }
     let Some(context) = crate::context::names(&version.contexts)
         .first()
         .map(|name| (*name).to_owned())
     else {
-        return Level::System;
+        return BookLevel::System;
     };
     let repositories: Vec<String> = state
         .named(&context)
@@ -154,8 +154,8 @@ fn level(state: &State, version: &Version) -> Level {
         .map(|version| version.repositories.clone())
         .unwrap_or_default();
     match repositories.as_slice() {
-        [one] => Level::RepositorySection(one.clone(), context),
-        _ => Level::SystemSection(context),
+        [one] => BookLevel::RepositorySection(one.clone(), context),
+        _ => BookLevel::SystemSection(context),
     }
 }
 
@@ -194,7 +194,7 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
                 .collect()
         })
         .unwrap_or_default();
-    let mut placed: BTreeMap<Level, Vec<(Option<usize>, Entry)>> = BTreeMap::new();
+    let mut placed: BTreeMap<BookLevel, Vec<(Option<usize>, Entry)>> = BTreeMap::new();
     for claim in state
         .claims
         .values()
@@ -226,8 +226,8 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
     }
     // Inside a level, the narratives the outline holds in its order, then
     // the others by name.
-    let mut first: BTreeMap<Level, Option<usize>> = BTreeMap::new();
-    let mut levels: BTreeMap<Level, Vec<Entry>> = BTreeMap::new();
+    let mut first: BTreeMap<BookLevel, Option<usize>> = BTreeMap::new();
+    let mut levels: BTreeMap<BookLevel, Vec<Entry>> = BTreeMap::new();
     for (level, mut entries) in placed {
         entries.sort_by_key(|(at, entry)| group_key(*at, &entry.narrative));
         first.insert(level.clone(), entries.iter().find_map(|(at, _)| *at));
@@ -243,8 +243,8 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
     for (level, narratives) in levels {
         let at = first.get(&level).copied().flatten();
         match level {
-            Level::System => system.narratives = narratives,
-            Level::SystemSection(context) => {
+            BookLevel::System => system.narratives = narratives,
+            BookLevel::SystemSection(context) => {
                 system_sections.push((
                     at,
                     Section {
@@ -253,14 +253,14 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
                     },
                 ));
             }
-            Level::Repository(repository) => {
+            BookLevel::Repository(repository) => {
                 let (chapter_at, chapter) = chapters
                     .entry(repository.clone())
                     .or_insert_with(|| (None, empty_chapter(&repository)));
                 *chapter_at = earliest(*chapter_at, at);
                 chapter.narratives = narratives;
             }
-            Level::RepositorySection(repository, context) => {
+            BookLevel::RepositorySection(repository, context) => {
                 let (chapter_at, chapter) = chapters
                     .entry(repository.clone())
                     .or_insert_with(|| (None, empty_chapter(&repository)));
@@ -783,6 +783,195 @@ pub fn claim_levels<'a>(
         }
     }
     levels
+}
+
+// The levels of the store, each with the claims that bind it, in one form
+// for `boom page`, the machine and the WebAssembly module
+// (booms-judge-crate-gives-each-level-with-the-claims-that-bind-it).
+
+/// The kinds of the claims that a level gives.
+pub const LEVEL_KINDS: [Kind; 4] = [
+    Kind::Invariant,
+    Kind::Decision,
+    Kind::Assumption,
+    Kind::Term,
+];
+
+/// The context of a context's level, at its shown version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LevelContext {
+    /// The context's name.
+    pub name: String,
+    /// Its accepted version, or its newest where none is accepted.
+    pub version: String,
+    /// That version's status.
+    pub status: &'static str,
+    /// That version's statement.
+    pub statement: String,
+    /// The globs of its accepted version, each `<repository>:<pattern>`
+    /// as written; none where no version is accepted.
+    pub globs: Vec<String>,
+}
+
+/// A version of a claim that binds a level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LevelClaim {
+    /// The claim's name.
+    pub claim: String,
+    /// Its kind.
+    pub kind: Kind,
+    /// The version.
+    pub version: String,
+    /// That version's statement.
+    pub statement: String,
+    /// The narratives of the design book whose version there includes a
+    /// version of the claim, by name.
+    pub narratives: Vec<String>,
+    /// The count of the notes on any version of the claim that no version
+    /// answers.
+    pub open_notes: usize,
+}
+
+/// A level of the store: the whole system, a repository, or a context
+/// under a repository of its globs, with the accepted and the proposed
+/// versions of each invariant, decision, assumption and term that bind
+/// it, each in the order of the claims' names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Level {
+    /// The level.
+    pub level: ClaimLevel,
+    /// The context of a context's level; none for another.
+    pub context: Option<LevelContext>,
+    /// The accepted versions that bind it.
+    pub accepted: Vec<LevelClaim>,
+    /// The proposed versions that bind it.
+    pub proposed: Vec<LevelClaim>,
+}
+
+impl LevelContext {
+    /// The context as JSON: its `name`, `version`, `status`, `statement`
+    /// and `globs`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "name": self.name,
+            "version": self.version,
+            "status": self.status,
+            "statement": self.statement,
+            "globs": self.globs,
+        })
+    }
+}
+
+impl LevelClaim {
+    /// The claim as JSON: its `claim`, `kind`, `version`, `statement`,
+    /// `narratives` and `open_notes`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "claim": self.claim,
+            "kind": self.kind.as_str(),
+            "version": self.version,
+            "statement": self.statement,
+            "narratives": self.narratives,
+            "open_notes": self.open_notes,
+        })
+    }
+}
+
+impl Level {
+    /// The level as JSON: its `level`, `system`, `<repository>` or
+    /// `<repository>/<context>`, its `repository` or null, its `context`
+    /// or null, then `accepted` and `proposed`.
+    pub fn json(&self) -> serde_json::Value {
+        let claims = |list: &[LevelClaim]| list.iter().map(LevelClaim::json).collect::<Vec<_>>();
+        serde_json::json!({
+            "level": self.level.id(),
+            "repository": self.level.repository(),
+            "context": self.context.as_ref().map(LevelContext::json),
+            "accepted": claims(&self.accepted),
+            "proposed": claims(&self.proposed),
+        })
+    }
+}
+
+/// The levels of `state`, as [`claim_levels`] places the invariants, the
+/// decisions, the assumptions and the terms with the repositories
+/// `repositories`, each claim with the narratives of `book` that include
+/// it and the count of its open notes. `state` holds the claims of those
+/// kinds, the contexts and the narratives with their versions, and every
+/// note.
+pub fn levels(state: &State, repositories: &[String], book: &Book) -> Vec<Level> {
+    // The narratives of the book that include each claim, by the claim's
+    // name, from each narrative's version there.
+    let mut including: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for entry in book.order() {
+        let Some(version) = state
+            .holding(&entry.narrative, &entry.version)
+            .filter(|claim| claim.kind == Kind::Narrative)
+            .and_then(|claim| claim.version(&entry.version))
+        else {
+            continue;
+        };
+        for included in &version.proposal.includes {
+            let name = included
+                .split_once('@')
+                .map_or(included.as_str(), |(name, _)| name);
+            let narratives = including.entry(name).or_default();
+            if !narratives.contains(&entry.narrative) {
+                narratives.push(entry.narrative.clone());
+            }
+        }
+    }
+    for narratives in including.values_mut() {
+        narratives.sort();
+    }
+    let level_claim = |(claim, version): &Held<'_>| LevelClaim {
+        claim: claim.name.clone(),
+        kind: claim.kind,
+        version: version.proposal.version.clone(),
+        statement: version.proposal.statement.clone(),
+        narratives: including
+            .get(claim.name.as_str())
+            .cloned()
+            .unwrap_or_default(),
+        open_notes: state.open_notes(&claim.name).len(),
+    };
+    claim_levels(state, &LEVEL_KINDS, repositories)
+        .into_iter()
+        .map(|level| {
+            let context = match &level.level {
+                ClaimLevel::Context(_, name) => state
+                    .named(name)
+                    .into_iter()
+                    .find(|claim| claim.kind == Kind::Context)
+                    .and_then(|claim| shown(claim).map(|version| (claim, version)))
+                    .map(|(claim, version)| LevelContext {
+                        name: claim.name.clone(),
+                        version: version.proposal.version.clone(),
+                        status: version.status.as_str(),
+                        statement: version.proposal.statement.clone(),
+                        globs: level.globs.clone(),
+                    }),
+                _ => None,
+            };
+            Level {
+                context,
+                accepted: level.accepted.iter().map(level_claim).collect(),
+                proposed: level.proposed.iter().map(level_claim).collect(),
+                level: level.level,
+            }
+        })
+        .collect()
+}
+
+/// The levels of the tables of `db`, read at the time of the call: the
+/// claims that [`tables::levels_state`] reads, the repositories that the
+/// table `repositories` registers, and the design book that the table
+/// `book` keeps.
+pub fn levels_of(db: &dyn Db) -> Result<Vec<Level>, Failure> {
+    let state = tables::levels_state(db)?;
+    let repositories = tables::repository_names(db)?;
+    let book = kept(db)?;
+    Ok(levels(&state, &repositories, &book))
 }
 
 /// A version that names a claim with `--source` or `--changes`.

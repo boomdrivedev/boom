@@ -7,12 +7,16 @@ use support::Place;
 
 #[test]
 fn the_version() {
-    let outcome = Place::new().run_bare(&["--version"]);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(
-        outcome.stdout.trim_end(),
-        format!("boom {}", env!("CARGO_PKG_VERSION"))
+    let line = format!(
+        "boom tree {}, built by {}\n",
+        boom::version::tree(),
+        boom::version::build()
     );
+    for flag in ["--version", "-V"] {
+        let outcome = Place::new().run_bare(&[flag]);
+        assert_eq!(outcome.code, 0, "{outcome:?}");
+        assert_eq!(outcome.stdout, line, "{flag}");
+    }
 }
 
 #[test]
@@ -301,7 +305,7 @@ fn the_commands() {
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
         "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
-        "import", "repo", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
+        "import", "repo", "rules", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -328,6 +332,21 @@ fn the_commands() {
     place.refused(&["page", "--json"], "boom page takes no --json");
     place.refused(&["host", "--json"], "boom host takes no --json");
     place.refused(&["host", "--drive", "d-1"], "boom host takes no --drive");
+}
+
+#[test]
+fn the_rules_answered_as_json() {
+    let place = Place::new();
+    let ada = place.made();
+    let mut args = PROPOSAL.to_vec();
+    args.extend(["--repository", "shop"]);
+    let version = place.json(&args)["version"].as_str().unwrap().to_owned();
+    place.accepted("money-has-currency", &version, &ada);
+    let outcome = place.run(&["rules", "--repository", "shop", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-rules/1");
 }
 
 /// Each command names the store's folder and its drive: each command
@@ -543,4 +562,67 @@ fn the_keys_answered_as_json() {
     assert_eq!(persons.len(), 1, "{answer}");
     assert_eq!(persons[0]["person"], "ada");
     assert_eq!(persons[0]["keys"][0]["key"], boom::sign::key_line(&key));
+}
+
+// The commands of an intent
+
+#[test]
+fn an_intents_version_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let answer = one_json_object(
+        &place,
+        &[
+            "intent",
+            "propose",
+            "checkout-in-under-a-minute",
+            "Users complete checkout in under a minute.",
+            "--provenance",
+            "run-1",
+            "--json",
+        ],
+    );
+    assert_eq!(answer["format"], "boom-intent-act/1");
+    assert_eq!(answer["version"].as_str().unwrap().len(), 12);
+}
+
+#[test]
+fn the_intents_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let answer = one_json_object(&place, &["intents", "--json"]);
+    assert_eq!(answer["format"], "boom-intents/1");
+    assert!(answer["intents"].is_array(), "{answer}");
+}
+
+#[test]
+fn one_intent_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    place.json(&[
+        "intent",
+        "propose",
+        "checkout-in-under-a-minute",
+        "Users complete checkout in under a minute.",
+        "--provenance",
+        "run-1",
+    ]);
+    let answer = one_json_object(
+        &place,
+        &["intent", "show", "checkout-in-under-a-minute", "--json"],
+    );
+    assert_eq!(answer["format"], "boom-intent/1");
+    for field in ["state", "versions", "acts", "claims"] {
+        assert!(!answer[field].is_null(), "{field}: {answer}");
+    }
+}
+
+#[test]
+fn the_intent_acts_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let answer = one_json_object(&place, &["intent", "acts", "--after", "0", "--json"]);
+    assert_eq!(answer["format"], "boom-intent-acts/1");
+    assert!(answer["acts"].is_array(), "{answer}");
+    assert_eq!(answer["head"], 1);
 }

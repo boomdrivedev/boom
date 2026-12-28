@@ -3,9 +3,12 @@
 //! one drive
 //! (boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
 //!
-//! The move opens the file only to read it, checks its chain, and judges
-//! its entries in memory as the store will judge them, refusing where one
-//! would count differently. It then commits the entries in order, in
+//! The move opens the file only to read it, checks its chain, holds each
+//! entry to the check that a commit makes of a new one, but for the text of
+//! an old body, refusing the whole file and naming each entry that fails, and
+//! judges its entries in memory as the store will judge them, refusing where one
+//! would count differently, or where one is of a rule set that this boom
+//! does not know. It then commits the entries in order, in
 //! batches of 256, each the event of its act with its signed part and its
 //! signature as the file stores them, the bodies that it names first and
 //! the list of the files that it names first, after the entries of the
@@ -15,10 +18,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use crate::db::Db;
 use crate::entry::{self, Blob, Entry, Event, File};
+use crate::fit::{self, Bodies};
 use crate::ledger::{self, Logged};
 use crate::store::{self, Location, Store};
 use crate::Failure;
@@ -127,6 +131,51 @@ fn read(conn: &Connection, path: &Path) -> Result<(Vec<Kept>, Blobs), Failure> {
     Ok((entries, blobs))
 }
 
+/// The act hash of the first entry of the ledger file at `path`, reading
+/// that entry alone: none where the file holds no entry.
+pub fn first_act(path: &Path) -> Result<Option<String>, Failure> {
+    let conn = open_to_read(path)?;
+    conn.query_row("SELECT signed FROM log WHERE seq = 1", [], |row| {
+        row.get::<_, String>(0)
+    })
+    .optional()
+    .map(|signed| signed.map(|signed| entry::act_hash(&signed)))
+    .map_err(|error| {
+        Failure::not_run(format!(
+            "{} is not a ledger file of boom: {error}",
+            path.display()
+        ))
+    })
+}
+
+/// Refuses a move into the drive's store where the store of another
+/// drive of the folder holds the file's entries, by its first entry: a
+/// ledger moves into one drive's store
+/// (boom-import-ledger-moves-an-old-ledger-whole-into-one-drives-store).
+/// Not run where one of those stores does not read, so no move makes a
+/// second copy.
+fn held_elsewhere(file: &Path, location: &Location, entries: &[Kept]) -> Result<(), Failure> {
+    let Some(first) = entries.first() else {
+        return Ok(());
+    };
+    let unread = |why: String| {
+        Failure::not_run(format!(
+            "{why}, so boom cannot tell whether it holds the entries of {}",
+            file.display()
+        ))
+    };
+    match location.holder(&entry::act_hash(&first.signed)) {
+        Ok(None) => Ok(()),
+        Ok(Some(holder)) => Err(Failure::refused(format!(
+            "the store of the drive {drive} at {store} holds the entries of {file}: a ledger moves into one drive's store, and BOOM_DRIVE={drive} reads that one",
+            drive = holder.drive,
+            store = holder.store().display(),
+            file = file.display()
+        ))),
+        Err(Failure::Refused(why) | Failure::NotRun(why)) => Err(unread(why)),
+    }
+}
+
 /// Checks each entry's `prev` against the hash of the one before it, and
 /// its `hash` against its words: not run, naming the first entry where
 /// either fails, so a file whose chain does not hold moves nothing.
@@ -202,6 +251,23 @@ fn events_of(
     (events, listed, unnamed)
 }
 
+/// Holds each entry of the file to a rule set that this boom knows: not
+/// run, naming the first of a later one, before which the store's tables
+/// would stop
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+fn check_rule_sets(file: &Path, entries: &[Kept]) -> Result<(), Failure> {
+    let later = entries.iter().find_map(|kept| {
+        entry::later_rule_set(&kept.signed, crate::judge::RULES).map(|rules| (kept.seq, rules))
+    });
+    match later {
+        Some((seq, rules)) => Err(Failure::not_run(format!(
+            "the ledger file {} holds entry {seq} of rule set {rules}, which this boom does not know: a newer boom moves it",
+            file.display()
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// How the file judges each entry, by the judge's replay of its entries
 /// with the bodies of its narratives: whether it counts, and why not.
 fn judged_in_the_file(
@@ -259,15 +325,49 @@ fn judged_in_the_store(events: &[Event]) -> Result<Vec<(bool, Option<String>)>, 
         .collect()
 }
 
+/// Refuses the ledger file `file` where an event of `events`, one for each of
+/// `entries`, does not pass the check of a new entry, naming each such entry
+/// by its number, its act and what fails, and no part of a value.
+fn each_fits(file: &Path, entries: &[Kept], events: &[Event]) -> Result<(), Failure> {
+    let unfit: Vec<String> = entries
+        .iter()
+        .zip(events)
+        .filter_map(|(kept, event)| {
+            let why = fit::check(event, Bodies::Moved, crate::checkers::own()).err()?;
+            // An act is words like any other, so one that holds a secret is
+            // not said.
+            let act = serde_json::from_str::<serde_json::Value>(&kept.signed)
+                .ok()
+                .and_then(|entry| entry["act"].as_str().map(str::to_owned))
+                .filter(|act| fit::holds_no_secret(act))
+                .unwrap_or_else(|| "its act not given".to_owned());
+            Some(format!("entry {}, {act}: {why}", kept.seq))
+        })
+        .collect();
+    if unfit.is_empty() {
+        return Ok(());
+    }
+    Err(Failure::refused(format!(
+        "the ledger file {} holds entries that the store does not take, and nothing was moved: {}",
+        file.display(),
+        unfit.join("; ")
+    )))
+}
+
 /// Moves the ledger file at `file` into the store at `location`, which
 /// holds no entry, or only the file's first entries, each at its number
-/// with the same act hash.
+/// with the same act hash. Each entry of the file is held first to the check
+/// of a new entry, but for the bodies, which are old
+/// ([`Bodies::Moved`]), so a ledger moves whole or not at all.
 pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
     let conn = open_to_read(file)?;
     let (entries, blobs) = read(&conn, file)?;
     drop(conn);
     check_chain(file, &entries)?;
+    check_rule_sets(file, &entries)?;
+    held_elsewhere(file, location, &entries)?;
     let (events, listed, unnamed) = events_of(&entries, &blobs);
+    each_fits(file, &entries, &events)?;
     let before = judged_in_the_file(&entries, &blobs);
     let after = judged_in_the_store(&events)?;
     let differ: Vec<String> = entries

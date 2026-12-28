@@ -57,16 +57,27 @@ in
     # OpenSpec's marker of the harness its skills were written for, one
     # word written by `openspec init`, which only OpenSpec reads.
     ".agents/skills/.openspec-target"
+    # The pool's two workflows, kept as `sluice init actions` writes them:
+    # yamlfmt moves the comments that open and close the room for the
+    # repository's own steps, and sluice then reads the workflow as one it
+    # does not write.
+    ".github/workflows/sluice.yml"
+    ".github/workflows/sluice-pr.yml"
+    # The answers of program:dist-cases, which it compares byte for byte with
+    # what crates/boom-program/dist.sh answers over each case.
+    "crates/boom-program/dist-cases/*/said.txt"
     # Build outputs and caches.
     "target/**"
+    "crates/boom-program/dist/**"
     ".devenv/**"
     ".moon/cache/**"
     "site/node_modules/**"
     "site/dist/**"
     "site/.astro/**"
+    "site/archive/**"
     "site/shots/**"
-    # boom's events, in its judge, written by `weir schema gen` from
-    # schema/ in weir's own layout, which boom:test holds to what weir
+    # boom's events, in its judge, written by `weir schema gen` from the
+    # pinned set in weir's own layout, which boom:test holds to what weir
     # writes byte for byte; rustfmt would lay them out otherwise.
     "crates/judge/src/events/**"
     # The design models, in Allium: Allium has no formatter;
@@ -97,8 +108,8 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, boom's store schema and its example ledgers, the crate's page
-  # script and browser test, and the judge's test of its WebAssembly
+  # JSON, boom's example ledgers, the crate's page
+  # script, its browser test and that test's key, and the judge's test of its WebAssembly
   # module, by the settings biome.json holds, the ones site:format,
   # claude-code:format, boom:format, judge:format and their lint tasks
   # check by, so the two never differ. Biome is the package devenv.nix
@@ -123,10 +134,11 @@ in
       "site/*.mjs"
       "site/*.css"
       "site/*.json"
-      "schema/*.json"
+      "site/*.jsonc"
       "examples/*.json"
       "crates/boom/*.js"
       "crates/boom/*.cjs"
+      "crates/boom/*.mjs"
       "crates/judge/*.mjs"
     ];
   };

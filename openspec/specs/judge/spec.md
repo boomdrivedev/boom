@@ -20,8 +20,8 @@ Boom's judge, its reading of entries, its signature check, the store's tables, t
 
 #### Scenario: Both builds type-check
 
-- **WHEN** `judge:typecheck` runs
-- **THEN** it checks `boom-judge` for the machine and for `wasm32-unknown-unknown`, and both checks pass
+- **WHEN** `judge:lint` runs
+- **THEN** Clippy, which is the crate's type check, checks `boom-judge` for the machine and for `wasm32-unknown-unknown`, and both checks pass
 
 #### Scenario: The module's exports
 
@@ -79,20 +79,6 @@ Each example of `examples/` SHALL give the example's rows of each table in both 
 
 - **WHEN** the WebAssembly test compares a replay with an example whose table `claims` gives a row with a `standing` that the judge does not make
 - **THEN** the comparison fails, naming the example, the table `claims` and the row
-
-### Requirement: The flake gives the WebAssembly module as a package
-
-boom's flake SHALL give, for each system that it gives, the package `boom-judge-wasm`: the WebAssembly module of `boom-judge` and its bindings for a JavaScript host, built from the flake's own tree at the `boom` package's version. Its build SHALL run the script that `judge:test` builds the module with, its wasm-bindgen CLI SHALL be the version that `Cargo.lock` locks, and its wasm-opt the binaryen release that `devenv.nix` asserts.
-
-#### Scenario: Every system's module evaluates
-
-- **WHEN** `nix:typecheck` evaluates the flake with no store
-- **THEN** the package `boom-judge-wasm` of each system that the flake gives evaluates to a derivation
-
-#### Scenario: The module at boom's version, by the crate's script
-
-- **WHEN** `nix:test` evaluates the flake's `boom-judge-wasm` for each system
-- **THEN** its version is that system's `boom` package's, its build runs the script that `judge:test` builds the module with, its wasm-bindgen CLI is the version that `Cargo.lock` locks for the crate wasm-bindgen, and its wasm-opt is the binaryen release that `devenv.nix` asserts
 
 ### Requirement: The toolchain pins the WebAssembly target and its bindings
 
@@ -490,6 +476,34 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 - **WHEN** boom's test asks the judge for chuck's drop of a revision that waits, with the reason `Not now.`
 - **THEN** the signed part names the act `rejected`, `round` `drop`, the reason `Not now.`, each proposed version of the revision and no note
 
+### Requirement: The judge writes the signed part of a person's act on an intent
+
+`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered.
+
+#### Scenario: An act that the log holds already
+
+- **WHEN** ada marked `orders-ship-in-a-day` done, and boom's test asks the judge for the same mark done of ada's
+- **THEN** the judge gives no signed part, and names the entry that the act repeats
+
+#### Scenario: Another split of a version that a split answered
+
+- **WHEN** ada split `checkout-in-under-a-minute@<v>` into two intents, and boom's test asks the judge for ada's split of the same version into two other intents
+- **THEN** the judge refuses it, saying that the version is `rejected` and waits on no answer
+
+### Requirement: The commands of an intent write their acts through the judge
+
+`boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel` SHALL write their acts through the judge's function, so one act has one signed part, and one refusal, at a terminal and on a page.
+
+#### Scenario: The judge's bytes are the command's
+
+- **WHEN** boom's test brings the example `intents` into a store, runs the command of each of its acts on an intent with a key that keeps the bytes it is asked to sign and signs none, and asks the judge for the same act from the same store
+- **THEN** for each of the six acts, the judge's `signed` is the key's bytes, byte for byte, and its `signed_data` is the bytes that a signature signs over them
+
+#### Scenario: An act that the state of an intent does not allow
+
+- **WHEN** boom's test asks the judge, and the command, for each case of its table: an accept of an intent or a version that the store does not hold, a reject and a split of an accepted version, a split into a name that an intent holds and into one name twice, a mark done of a proposed intent, a reopen of a canceled one, a cancel of a done one, and a mark done of words that are not the intent's
+- **THEN** each refuses it with the same words, and no key is asked to sign
+
 ### Requirement: The signed part names what its signer had read
 
 The signed part that the judge writes for a person's act SHALL name `read_up_to`, the number of the newest event that the host's store had fixed, which its caller gives, with the tree's head there, and `signers_last_act`, the act hash of the person's last signed act that the tables hold, or null where they hold none.
@@ -503,6 +517,34 @@ The signed part that the judge writes for a person's act SHALL name `read_up_to`
 
 - **WHEN** the same test asks the judge for the same accept, read up to entry 3
 - **THEN** the signed part names `read_up_to` with the number 3 and the tree's head at entry 3
+
+### Requirement: The judge writes no act on what its signer had not read
+
+The judge SHALL give no signed part of an act on a version, a claim's, a batch's or an intent's, that was proposed after the entry that the act names as `read_up_to`, naming the version and both entries. It SHALL give none of a mark done, a reopen or a cancel of an intent that another person moved after that entry, naming the person and both entries. This SHALL hold an act where it is written alone: an entry that the log holds SHALL count as it did.
+
+#### Scenario: An act on a version proposed after the entry read
+
+- **WHEN** boom's test asks the judge for each act of the example `intents` on a version that an entry after 6 proposed, read up to entry 6
+- **THEN** the judge refuses each, saying that the version was proposed after the last entry that its signer had read
+
+#### Scenario: A reopen of an earlier life of an intent
+
+- **WHEN** ada marked an intent done in entry 4, bo reopened it in entry 5 and marked it done in entry 6, and ada's reopen is asked for, read up to entry 4
+- **THEN** the judge refuses it, saying that bo moved the intent by entry 6 and that ada had read up to entry 4
+
+### Requirement: The judge gives nothing to sign from stopped tables
+
+Where an event stopped the tables, the judge SHALL give no signed part and no bytes to sign, saying that the tables are stale and naming the event. The module's `act` SHALL take the event as `stopped`, the object that the module's `stopped` gives of it, or null, since the host alone knows it.
+
+#### Scenario: An act from stopped tables
+
+- **WHEN** the WebAssembly test asks the module for each act of the example `intents`, with `stopped` `{"number": 16, "event": "v7.RepositorySet"}`
+- **THEN** each call throws, and its message says that the tables stop before entry 16
+
+#### Scenario: An act from tables that a rule set stopped
+
+- **WHEN** the WebAssembly test asks the module for an act of the example `intents`, with the `stopped` that the module gives of the example `stopped-by-rule-set`
+- **THEN** the call throws the `words` of that `stopped`
 
 ### Requirement: The judge's signed part counts once its person signs it
 
@@ -565,18 +607,32 @@ The WebAssembly module SHALL export `act`, which takes the act asked as JSON tex
 - **WHEN** the WebAssembly test replays the example `claims` into SQLite in memory and asks the module for the accept of its first batch that waits
 - **THEN** `signed_data` decodes from base64url to bytes that begin with `SSHSIG` and end with the SHA-512 of `signed`
 
+### Requirement: The module takes a person's act on an intent
+
+The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept`, `reject`, `split`, `done`, `reopen` or `cancel`), `intent`, the intent's name in place of `claim`, `version`, `person`, `at`, `fixed` and, for a split, `into`, the two intents that it makes, each its `name` and its `subject`. It SHALL give `signed` and `signed_data` as for an act on a batch.
+
+#### Scenario: The acts on an intent from the module
+
+- **WHEN** the WebAssembly test replays the example `intents` and asks the module for each of its acts on an intent
+- **THEN** the module gives each act's `signed` and `signed_data` as the example holds them
+
 ### Requirement: The module refuses an act that it does not read
 
-The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, or gives a reason with an accept, and with the judge's words where the judge refuses the act.
+The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, gives a reason with an accept, gives `into` with an act on an intent that is no split, or repeats an act that the log holds, and with the judge's words where the judge refuses the act.
 
 #### Scenario: Each refusal of an act
 
 - **WHEN** the WebAssembly test gives the module's `act`, after the example `narratives`, each case of its table, one case for each kind of refusal: text that is not JSON, not an object, the lack of each field, a field of another form, another act, a time and an entry that are not whole numbers, a reason with an accept, a batch that waits no more, the accept of a refused batch, an unregistered person and an entry with no head
 - **THEN** each call throws, and its message is the case's snapshot, which says why
 
+#### Scenario: Each refusal of an act on an intent
+
+- **WHEN** the WebAssembly test gives the module's `act`, after the example `intents`, each case of its table: an act with no `intent`, another act, `into` with an accept, a split with no `into`, a `reason`, and a mark done of a proposed intent
+- **THEN** each call throws, and its message is the case's snapshot, which says why
+
 ### Requirement: Each build gives each example's acts
 
-Each build of `boom-judge` SHALL give, for each act of an example's `acts`, asked as its `asked` gives it, the example's `signed` and `signed_data`, and, for that `signed`, the example's `authors`.
+Each build of `boom-judge` SHALL give, for each act of an example's `acts`, asked as its `asked` gives it, the example's `signed` and `signed_data`, and, for the `signed` of an act on a batch, the example's `authors`.
 
 #### Scenario: An example's acts by the native judge
 
@@ -644,3 +700,356 @@ The WebAssembly module SHALL export `authors`, which takes the signed part of a 
 
 - **WHEN** the WebAssembly test gives the module's `authors`, after the example `claims`, each case of its table, one case for each kind of refusal: text that is not an entry, a note's signed part, a signed part whose actor is an agent and an accept of a version that the tables do not hold
 - **THEN** each call throws, and its message is the case's snapshot, which says why
+
+### Requirement: The judge gives each level with the claims that bind it
+
+`boom-judge` SHALL give the levels of the store's tables alone: the whole system, then each repository that an owner registered or that a version or a context names, by name, each followed by each context of that repository, by name. Each level SHALL give the accepted and the proposed versions of each invariant, decision, assumption and term that bind it, and no claim of another kind.
+
+#### Scenario: Three levels
+
+- **WHEN** boom's test registers `shop`, and ada accepts the invariant `a-store-keeps-one-log` with no repository, the decision `money-is-an-integer` of `shop`, the context `billing` with the glob `shop:src/billing/**`, and the invariant `invoices-never-change` with `--context billing`, and the test reads the judge's levels
+- **THEN** the levels are `system`, `shop` and `shop/billing`, in that order; `system` gives `a-store-keeps-one-log`, `shop` gives `money-is-an-integer`, and `shop/billing` gives `invoices-never-change`, and no other level gives it
+
+#### Scenario: A registered repository with no claim
+
+- **WHEN** an owner registers the repository `till`, no version and no context names it, and boom's test reads the judge's levels
+- **THEN** the levels give `till`, with no accepted and no proposed version
+
+#### Scenario: A proposed version apart
+
+- **WHEN** ada accepts the invariant `amounts-in-cents` of `shop`, an agent proposes its next version, and boom's test reads the judge's levels
+- **THEN** the level `shop` gives the accepted version in `accepted` and the next version in `proposed`
+
+#### Scenario: No claim of another kind
+
+- **WHEN** a store holds a narrative, an outline and a context, each accepted, and boom's test reads the judge's levels
+- **THEN** no level gives the narrative, the outline or the context among its claims, and the context is a level of its own
+
+#### Scenario: An example's levels by the native judge
+
+- **WHEN** boom's test brings each example's events into a new store and reads the judge's levels
+- **THEN** the levels are the example's `levels`
+
+### Requirement: The judge places a version at each level that it binds
+
+The judge SHALL place a version at each repository that it names, and at each context that it names, under each repository of that context. It SHALL place a version that names no repository and no context, or names only contexts of no repository, at the whole system. A context's repositories SHALL be those of its accepted version, or of its newest version where none is accepted.
+
+#### Scenario: A claim that binds two repositories
+
+- **WHEN** ada accepts the decision `prices-are-shown-with-tax` of `shop` and `till`, and boom's test reads the judge's levels
+- **THEN** the levels `shop` and `till` each give the decision, and `system` does not
+
+#### Scenario: A context of two repositories
+
+- **WHEN** ada accepts the context `ledger` with the globs `shop:src/ledger/**` and `till:src/ledger/**`, and the invariant `entries-balance` with `--context ledger`, and boom's test reads the judge's levels
+- **THEN** the levels `shop/ledger` and `till/ledger` each give `entries-balance`, and neither `shop` nor `till` gives it
+
+#### Scenario: A version of a repository and a context
+
+- **WHEN** ada accepts the invariant `refunds-name-their-payment` with `--repository shop` and `--context billing`, and boom's test reads the judge's levels
+- **THEN** the levels `shop` and `shop/billing` each give it
+
+### Requirement: A level as JSON
+
+The judge SHALL give a level as JSON: `level`, which is `system`, `<repository>` or `<repository>/<context>`; `repository`, or null; `context`, with its `name`, its shown `version`, its `status`, its `statement` and the `globs` of its accepted version, or null; and `accepted` and `proposed`, each a list of claims in the order of the claims' names. Each claim SHALL give `claim`, `kind`, `version`, `statement`, `narratives` and `open_notes`.
+
+#### Scenario: The whole system as JSON
+
+- **WHEN** boom's test reads the judge's levels as JSON on a store that holds the invariant `a-store-keeps-one-log` of the whole system
+- **THEN** the first level gives `level` `system`, `repository` null and `context` null, and its `accepted` gives `a-store-keeps-one-log` with its `kind` `invariant`, its version and its statement
+
+#### Scenario: A context's level as JSON
+
+- **WHEN** ada accepts the context `billing` of `shop`, whose statement is `Billing issues the invoices.` and whose glob is `shop:src/billing/**`, and boom's test reads the judge's levels as JSON
+- **THEN** the level `shop/billing` gives `repository` `shop`, and `context` gives the name `billing`, its version, the status `accepted`, its statement and the globs `["shop:src/billing/**"]`
+
+### Requirement: A level's claim gives the narratives that include it and its open notes
+
+Each claim of a level SHALL give `narratives`: by name, each narrative of the design book whose version there includes a version of the claim. It SHALL give `open_notes`: the count of the notes on any version of the claim that no version answers.
+
+#### Scenario: A claim that a narrative includes
+
+- **WHEN** ada accepts the narrative `boom-end-to-end`, which includes `a-store-keeps-one-log`, and the invariant `persons-sign-their-acts`, which no narrative includes, and boom's test reads the judge's levels
+- **THEN** `a-store-keeps-one-log` gives `narratives` `["boom-end-to-end"]`, and `persons-sign-their-acts` gives `narratives` `[]`
+
+#### Scenario: A claim's open notes
+
+- **WHEN** ada writes a note on the statement of the accepted decision `money-is-an-integer`, and no version answers it, and boom's test reads the judge's levels
+- **THEN** the decision gives `open_notes` 1, and once ada accepts a next version that answers the note, it gives `open_notes` 0
+
+### Requirement: The WebAssembly module gives the levels
+
+The WebAssembly module SHALL export `levels`, which reads the tables through the host's function and gives the judge's levels as JSON text, in the form of an example's `levels`. It SHALL throw an `Error` that says why where the host's read throws.
+
+#### Scenario: An example's levels by the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays each example into SQLite in memory and asks the module for its levels
+- **THEN** the module gives the example's `levels`
+
+#### Scenario: Levels that the WebAssembly judge does not make
+
+- **WHEN** the WebAssembly test compares a replay with an example whose `levels` gives a claim an `open_notes` that the judge does not give
+- **THEN** the comparison fails, naming the example and `levels`
+
+#### Scenario: A read that fails
+
+- **WHEN** boom's judge's test gives the host's levels a read that fails with the words `no such table: claims`
+- **THEN** the judge does not run, and its words hold `no such table: claims`
+
+### Requirement: The flake gives the WebAssembly module at boom's revision
+
+boom's flake SHALL give, for each system that it gives, the package `boom-judge-wasm`: the WebAssembly module of `boom-judge` and its bindings for a JavaScript host, built from the flake's own tree at the `boom` package's revision, and giving no `version`. Its build SHALL run the script that `judge:test` builds the module with, its wasm-bindgen CLI SHALL be the version that `Cargo.lock` locks, and its wasm-opt the binaryen release that `devenv.nix` asserts.
+
+#### Scenario: Every system's module evaluates
+
+- **WHEN** `nix:typecheck` evaluates the flake with no store
+- **THEN** the package `boom-judge-wasm` of each system that the flake gives evaluates to a derivation
+
+#### Scenario: The module at boom's revision, by the crate's script
+
+- **WHEN** `nix:test` evaluates the flake's `boom-judge-wasm` for each system
+- **THEN** it gives no `version`, its `revision` is that system's `boom` package's, its build runs the script that `judge:test` builds the module with, its wasm-bindgen CLI is the version that `Cargo.lock` locks for the crate wasm-bindgen, and its wasm-opt is the binaryen release that `devenv.nix` asserts
+
+### Requirement: The judge holds each act on an intent to its state
+
+`boom-judge` SHALL judge each entry of an intent against the intent's state in the store's tables, by the rules that the capability `intents` gives, and SHALL count for nothing an entry that breaks one, saying which. The judge SHALL write the tables `intents`, `intent_versions` and `claim_intents` from each counted entry, in both builds.
+
+#### Scenario: An example's intents by the native judge
+
+- **WHEN** boom's test brings the events of the example `intents` into a new store
+- **THEN** the rows of `intents`, `intent_versions` and `claim_intents` are the example's rows of those tables
+
+#### Scenario: An example's intents by the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays the example `intents` into SQLite in memory
+- **THEN** the rows of `intents`, `intent_versions` and `claim_intents` are the example's rows of those tables
+
+### Requirement: The judge computes each intent with its state and its claims
+
+`boom-judge` SHALL compute from the store's tables alone each intent in the order of its first version, with its state, its words, the version that waits, each of its versions, and each claim version that names a version of it, with its kind and its status, in the one form that `boom intents` and `boom intent show` give.
+
+#### Scenario: The intents of the example
+
+- **WHEN** boom's test brings the events of the example `intents` into a new store and reads its intents
+- **THEN** each intent has the state that its row of `intents` gives, and its claims are the claim versions that the rows of `claim_intents` name for it
+
+### Requirement: The judge computes the intent acts after a position
+
+`boom-judge` SHALL compute each counted entry of an intent after a given entry from the store's tables alone, the oldest first, each with its number, its act, its actor, its time, the intent version it names, its answer and the versions a split makes, and the number of the last entry that the tables hold.
+
+#### Scenario: The acts of the example after entry 0
+
+- **WHEN** boom's test brings the events of the example `intents` into a new store and reads the intent acts after entry 0
+- **THEN** the acts are the example's counted entries of an intent, in their order, and the last entry is the example's last event
+
+### Requirement: The judge reads in full only the claims an event judges
+
+For each event, the materializer and a write's judge before it commits SHALL read each version, with its `proposer` and its `proposal`, of each claim that the event's act proposes, accepts, rejects, withdraws or notes on, of each claim that those versions supersede, of each claim that a note it names is on, and of each outline it reads. Each other claim that the event names SHALL come from its versions' other columns alone, with none of its notes, supersessions or bodies read.
+
+#### Scenario: A proposal that cites a claim
+
+- **WHEN** boom's test folds, through a read that keeps what it hands the judge, a log in which fifty proposals each cite with `--source` a claim of twenty versions, whose proposers and proposals hold a marker that no other column of `versions` holds
+- **THEN** no row that a read of those fifty events hands the judge holds the marker
+
+#### Scenario: A cited claim costs two reads
+
+- **WHEN** boom's test folds a proposal that cites one claim, and the same proposal that cites none, each onto the same tables
+- **THEN** the first fold makes the reads of the second and two more: the cited claim's row and its versions
+
+#### Scenario: The reads and the bytes of a fold
+
+- **WHEN** boom's test folds those fifty proposals once onto a cited claim of one version and once onto a cited claim of twenty, each version's proposer and proposal together over 1,000 bytes
+- **THEN** both folds make as many reads, and the second hands the judge fewer than 300 more bytes, each row counted as its JSON, for each event and each further version
+
+#### Scenario: An author's accept of a version of a cited claim
+
+- **WHEN** boom's test folds that log, then a person's proposal of a new version of the cited claim, then that person's accept of it
+- **THEN** the accept counts for nothing, since no one accepts their own proposal, and the claim's rows in `versions` are those of the twenty versions and the proposal, each with its proposer and its proposal
+
+#### Scenario: A generated log folds to what the judge replays
+
+- **WHEN** boom's test generates logs of proposals that cite other claims, accepts and rejects by the versions' authors and by others, withdrawals, supersessions, narratives with notes and an outline, and brings each into a store
+- **THEN** the store's tables hold the state that the judge's replay of the log in memory builds, which reads no table, and each table is the one that a replay of the log's events makes
+
+### Requirement: The book's read takes in full only the claims it needs
+
+Where an event changes the design book, the judge SHALL read each outline, and each narrative and context that a note is on, with its versions' proposers and proposals, and each other narrative and context from its versions' other columns alone. The book that it writes SHALL be the book that a read of every claim in full gives.
+
+#### Scenario: A note on a narrative among others
+
+- **WHEN** boom's test folds a note on one narrative of a log that holds twenty other narratives, which no note is on and whose proposers and proposals hold a marker that no other column of `versions` holds
+- **THEN** no row that a read of the note's event hands the judge holds the marker, and the table `book` holds the rows of the book that the judge computes from every narrative, context and outline read in full
+
+### Requirement: The table versions is indexed by claim in the order proposed
+
+The store's table `versions` SHALL have an index on `name`, `term` and `proposed_in`, and the judge's read of a claim's versions in the order proposed SHALL search that index and sort nothing. The index SHALL change no row of any table.
+
+#### Scenario: The plan of the read of a claim's versions
+
+- **WHEN** boom's test asks SQLite for the plan of the judge's read of a claim's versions, by name and term in the order proposed, on the store's tables
+- **THEN** the plan searches `versions` with the index on `name`, `term` and `proposed_in`, and uses no temporary B-tree
+
+#### Scenario: The index among the module's tables
+
+- **WHEN** the judge's test reads the store's tables as the WebAssembly module gives them
+- **THEN** the table `versions` gives the statement that creates its index on `name`, `term` and `proposed_in`
+
+### Requirement: The materializer gives nothing from a stop on
+
+For an event whose reading is stop or whose entry is of a rule set that the judge does not know, and for each event after it, the judge's materializer SHALL give no statement, in the native build and in the WebAssembly module alike. It SHALL tell this from the tables alone.
+
+#### Scenario: The statements from a stop on
+
+- **WHEN** the WebAssembly test gives the module's materializer the events of the example `stopped`, and those of `stopped-by-rule-set`, in order, running each event's statements before the next
+- **THEN** the event that stops the tables and each later event give an empty JSON array, and each earlier event gives statements
+
+### Requirement: The module names an event's reading
+
+The WebAssembly module SHALL export `reading`, which takes the name of an event and gives `read`, `skip` or `stop`, as the native judge gives it, by the name alone.
+
+#### Scenario: The readings that the module gives
+
+- **WHEN** the WebAssembly test asks the module for the reading of `v1.Proposed`, of `v6.IntentAnswered` and of `v99.Example`
+- **THEN** the module gives `read`, `stop` and `stop`
+
+### Requirement: The module gives the stop that an event makes
+
+The WebAssembly module SHALL export `stopped`, which a host asks of the event after the last that `tree` holds. Where that event stops the tables, it SHALL give `number`, `event`, `rules`, the entry's rule set where the judge does not know it, else `null`, and `words`, what a reader says of the tables. For an event that the judge reads or skips, it SHALL give `undefined`.
+
+#### Scenario: The stops of the examples
+
+- **WHEN** the WebAssembly test asks the module for the stop of each event of `stopped` and of `stopped-by-rule-set`
+- **THEN** the first stop of each names entry 3, `v6.IntentAnswered` with `rules` `null` in the one and `v1.Proposed` with `rules` 99 in the other, and its `words` say that a newer boom reads or judges it
+
+### Requirement: The materializer writes each batch that waits as rows
+
+After each event, `waiting_batches` SHALL hold one row for each batch that waits on a person, `waiting_batch_versions` one row for each version that its accept takes, and `waiting_batch_notes` one row for each note that its send back names. Read by `since`, `batch` and `shape`, with the versions by `position` and the notes by `entry`, the rows SHALL give each field of an example's `waiting`, in its order.
+
+#### Scenario: A narrative with its claims
+
+- **WHEN** boom's test folds the proposals of two claims and then of a narrative that includes both
+- **THEN** `waiting_batches` holds one row, of the shape `narrative`, and `waiting_batch_versions` holds the narrative at position 0 and the two claims after it in the order that it includes them
+
+#### Scenario: A narrative that is withdrawn
+
+- **WHEN** the author then withdraws the narrative
+- **THEN** `waiting_batches` holds a row of the shape `ruling` for each of the two claims, and none for the narrative
+
+#### Scenario: The last version of a revision is decided
+
+- **WHEN** a person accepted a cause, two versions that name it wait, and the person accepts one and then the other
+- **THEN** after the first accept the batch's row counts one new version and one already accepted, and after the second no row of the three tables names the batch
+
+#### Scenario: A claim of several repositories
+
+- **WHEN** boom's test folds the proposal of an invariant that binds `shop` and `billing`
+- **THEN** its row's `repositories` gives both, in the order that the judge gives them
+
+### Requirement: The rows of a waiting batch are judged for no person
+
+The materializer SHALL judge each waiting batch as the accept of no person, and give in `refused` the judge's words where no person's accept would count, else null. A batch that a given person may not accept SHALL keep its rows, with nothing in them of that person.
+
+#### Scenario: The person's own proposal
+
+- **WHEN** ada proposes an invariant, boom's test reads its row, and then asks the judge for the batches judged as ada's accept
+- **THEN** the row stands with `refused` null, and the judge's batch gives the words that no one accepts their own proposal
+
+#### Scenario: A batch that no one may accept
+
+- **WHEN** a waiting narrative includes a version that a person then rejects
+- **THEN** the narrative's row stands, and its `refused` gives the words that name the rejected version
+
+#### Scenario: A version whose superseded claim moved on
+
+- **WHEN** a waiting version supersedes the accepted version of another claim, and a person accepts a newer version of that other claim
+- **THEN** the waiting version's row gives in `refused` that the version that it supersedes is no longer accepted
+
+### Requirement: The materializer writes each batch that an act closed as rows
+
+At each counted accept or reject of a person, the materializer SHALL write one row in `closed_batches` for each batch that the act closed, by the act's `number` and the batch's `position` in it, with each field of an example's `closed`. It SHALL read only the claims that the act names and the causes of their versions. No later event SHALL change such a row.
+
+#### Scenario: A narrative accepted with its claims
+
+- **WHEN** a person accepts a narrative that includes two proposed versions
+- **THEN** `closed_batches` holds one row at the accept's number, of the shape `narrative`, with `act` `accepted`, the person, the act's time and `reason` null
+
+#### Scenario: A round sent back and a round dropped
+
+- **WHEN** a person sends back one ruling with a note and drops another
+- **THEN** `closed_batches` holds one row for each at its reject's number, with `act` `rejected`
+
+#### Scenario: A later act changes no closed row
+
+- **WHEN** a person then accepts a version that supersedes one that an earlier accept closed
+- **THEN** the earlier accept's rows are as they were
+
+#### Scenario: A withdrawal and a newer draft
+
+- **WHEN** an author withdraws a version, and a newer draft takes the place of another
+- **THEN** `closed_batches` gains no row
+
+### Requirement: A record writes again only the batches that hold a claim that it names
+
+An event SHALL write rows only of the batches that hold, or hold a version that supersedes, a claim that it names or puts out of force, before or after it, and of the versions that such a batch sets free. In a batch that stands before and after it, it SHALL write the batch's row and the rows of those versions and their claims' notes alone. An event that changes no claim and writes no note SHALL write no row of a batch.
+
+#### Scenario: One batch among others
+
+- **WHEN** twenty batches wait, and boom's test folds a person's reject of a version that one of them holds, keeping each statement that the judge gives
+- **THEN** each statement on a batch's table names that batch, or a version that it set free
+
+#### Scenario: A cause with many versions
+
+- **WHEN** boom's test folds one more version that names a cause, once where 20 accepted versions and one waiting version name the cause, and once where 200 and one do
+- **THEN** both folds make as many reads, hand the judge as many rows and give as many statements, those of the log's tree aside
+
+#### Scenario: An event that names no claim
+
+- **WHEN** boom's test folds the registration of a repository and an entry of another tool's type
+- **THEN** no statement names a table of the batches
+
+### Requirement: The rows of the batches are what the judge answers
+
+After every event of any log, the batches that the rows give SHALL be the batches that the judge computes from the tables: the batches that wait judged for no person, and the batches that each accept or reject closed, each in the same order. This SHALL hold in both builds.
+
+#### Scenario: A log with each ending
+
+- **WHEN** boom's test folds a log with an accept, a reject, a send back, a drop, a withdrawal, a newer draft of a waiting claim, a version that supersedes another claim, and a claim of several repositories
+- **THEN** after each event the batches read from the rows are the judge's `waiting`, for no person, and its `closed`
+
+#### Scenario: Generated logs
+
+- **WHEN** boom's test folds the logs that its generator makes, with narratives, causes, notes, accepts, rejects, withdrawals and supersessions
+- **THEN** after each event the batches read from the rows are the judge's
+
+#### Scenario: The rows of the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays each example into SQLite in memory, reads the batches from the rows by SQL alone, and asks the module for `waiting`, for no person, and `closed`
+- **THEN** the rows give the module's batches, in its order
+
+### Requirement: A record writes again only the versions that it changed
+
+An event SHALL write a version's rows in `edges`, `paths`, `bindings` and `claim_intents` only when it proposes the version. It SHALL write a row of `versions` only for a version that it proposes, or whose status, decision or reason it changes. Each table's rows SHALL be those that writing every version of the claim again gives.
+
+#### Scenario: One more version of a claim
+
+- **WHEN** boom's test folds a new version of a claim of twenty versions, and of a claim of two, each amending the accepted version with the same edges
+- **THEN** both folds give as many statements, those of the log's tree aside
+
+#### Scenario: Each table after a generated log
+
+- **WHEN** boom's test folds the logs that its generator makes
+- **THEN** each table is the one that the judge's replay in memory, which reads no table, gives
+
+### Requirement: The module's tables say that it writes the batches
+
+The tables that the WebAssembly module gives SHALL name `waiting_batches`, `waiting_batch_versions`, `waiting_batch_notes` and `closed_batches`, each with its columns and its primary key, exactly where the module's materializer writes the batches as rows. A host SHALL need no other sign, and an empty `waiting_batches` SHALL mean that no batch waits.
+
+#### Scenario: The tables among the module's
+
+- **WHEN** the judge's test reads the store's tables as the WebAssembly module gives them
+- **THEN** they name the four tables, each with its columns and its key
+
+#### Scenario: Nothing waits
+
+- **WHEN** boom's test folds a proposal and a person's accept of it
+- **THEN** `waiting_batches` holds no row, and `closed_batches` holds one

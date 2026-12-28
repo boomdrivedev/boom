@@ -3,12 +3,14 @@
 //! table's rows, the batches that wait on a person, each with its open
 //! notes, the batches that each accept or reject closed, a person's notes
 //! not yet sent, the sends after a position, the page of a version of any
-//! claim, with its notes, the design book, the signed part of a person's
-//! accept, send back or drop of a batch that waits with the bytes that its
-//! signature signs, and the author of each version that a person's accept
-//! or reject names, each the code that the machine runs, in JSON text
+//! claim, with its notes, the design book, each level of the store with
+//! the claims that bind it, the signed part of a person's accept, send
+//! back or drop of a batch that waits, and of their act on an intent, each
+//! with the bytes that its signature signs, and the author of each version that a person's accept or reject
+//! names, each the code that the machine runs, in JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
 //! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch,
+//! booms-judge-crate-gives-each-level-with-the-claims-that-bind-it,
 //! booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch,
 //! a-boom-record-is-accepted-only-by-a-member-who-may-accept-it). Each
 //! export that reads the tables takes the host's `read`, a function of a
@@ -35,6 +37,27 @@ pub fn tables() -> String {
 #[wasm_bindgen]
 pub fn materialize(event: &str, read: &Function) -> Result<String, JsError> {
     host::materialize(event, &reads(read)).map_err(thrown)
+}
+
+/// The stop that `event`, the JSON text of an event as the log holds it,
+/// makes where the tables hold each event before it, as JSON text of `{
+/// number, event, rules, words }`, and undefined where it makes none. A
+/// host asks it of the event after the last that `tree` holds, and marks
+/// its tables stale with `words` where it gives one. Throws an `Error`
+/// that says why where the text is no event.
+#[wasm_bindgen]
+pub fn stopped(event: &str) -> Result<Option<String>, JsError> {
+    host::stopped(event).map_err(thrown)
+}
+
+/// What the judge does with an event `name`, by its name alone: `read`
+/// where it reads it, `skip` where it passes over it, and `stop` where the
+/// tables stop before it. An event that it reads stops the tables too
+/// where its entry is of a rule set that the judge does not know, which
+/// `stopped` tells.
+#[wasm_bindgen]
+pub fn reading(name: &str) -> String {
+    host::reading(name).to_owned()
 }
 
 /// Each row of `table`, in the order of its primary key, as JSON text of
@@ -116,12 +139,31 @@ pub fn book(outline: &str, read: &Function) -> Result<String, JsError> {
     host::book(outline, &reads(read)).map_err(thrown)
 }
 
-/// The signed part of a person's act on a batch that waits, read through
-/// `read`: `asked` is JSON text of `act`, `accept`, `send_back` or `drop`,
-/// `claim` and `version` of the batch's head as `waiting` gives them,
-/// `person`, `at`, the time in seconds, `fixed`, the number of the newest
-/// event that the host's store had fixed, and `reason`, which may be left
-/// out. Gives JSON text of `signed`, the signed part as the person's key
+/// Each level of the store, the whole system, then each repository by
+/// name, each followed by its contexts by name, each with the accepted and
+/// the proposed versions of the invariants, the decisions, the
+/// assumptions and the terms that bind it, as JSON text in the form of an
+/// example's `levels`, read through `read`. Throws an `Error` that says
+/// why where `read` throws or gives no rows.
+#[wasm_bindgen]
+pub fn levels(read: &Function) -> Result<String, JsError> {
+    host::levels(&reads(read)).map_err(thrown)
+}
+
+/// The signed part of a person's act on a batch that waits, or on an
+/// intent, read through `read`. For a batch, `asked` is JSON text of
+/// `act`, `accept`, `send_back` or `drop`, `claim` and `version` of the
+/// batch's head as `waiting` gives them, `person`, `at`, the time in
+/// seconds, `fixed`, the number of the newest event that the host's store
+/// had fixed, and `reason`, which may be left out. For an intent, it gives
+/// `intent`, the intent's name, in place of `claim`, no `reason`, and as
+/// `act` `accept`, `reject` or `split` of the `version` that waits, or
+/// `done`, `reopen` or `cancel` of the `version` that is the intent's
+/// words; a split gives `into`, the two intents that it makes, each its
+/// `name` and `subject`. Either gives `stopped`, the object that the
+/// function `stopped` gave of the event that stopped the host's tables,
+/// where one did, and the judge then gives nothing to sign. Gives JSON
+/// text of `signed`, the signed part as the person's key
 /// signs it, and `signed_data`, the base64url with no padding of the
 /// bytes that a signature signs over it, the challenge of a passkey's
 /// signature. Throws an `Error` that says why where it does not read
