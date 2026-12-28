@@ -69,7 +69,7 @@ For a `Write`, an `Edit` or a `MultiEdit`, `boom hook pre-tool-use` SHALL find t
 
 ### Requirement: The rules of a context come before the first edit in it
 
-A context of the file is new when the record of the session does not hold it and an accepted claim binds it. For each new context, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, each rule of the context with its body as `boom show` gives it, and its decisions and assumptions by name. The reason SHALL tell the agent to make the edit again. The hook SHALL put each of these contexts into the record.
+A context of the file is new when the session's record does not hold it and an accepted claim binds it or an accepted relationship names it. For each, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, the line of each accepted relationship of it, each of its rules with its body as `boom show` gives it, and its decisions and assumptions by name. It SHALL tell the agent to make the edit again. The hook SHALL put each such context into the record.
 
 #### Scenario: The first edit in a context
 
@@ -93,13 +93,33 @@ A context of the file is new when the record of the session does not hold it and
 
 #### Scenario: A context with no claim
 
-- **WHEN** a session edits a file in the accepted context `sluice-site`, and no accepted claim binds `sluice-site`
+- **WHEN** a session edits a file in the accepted context `sluice-site`, no accepted claim binds `sluice-site`, and no accepted relationship names it
 - **THEN** the hook exits 0 with nothing on standard output, and the record of the session does not hold `sluice-site`
 
 #### Scenario: A file in two contexts
 
 - **WHEN** a file falls in `sluice-host` and `sluice-reader`, and the record of the session holds `sluice-host`
 - **THEN** the reason gives the rules of `sluice-reader` only
+
+#### Scenario: A context with a relationship and a rule
+
+- **WHEN** a session edits a file of `checkout` for the first time, one rule binds `checkout`, and an accepted relationship puts `catalog` upstream of it
+- **THEN** the reason gives the relationship's name, version and line, and then the rule with its body
+
+#### Scenario: A context with a relationship alone
+
+- **WHEN** a session edits a file of `checkout` for the first time, no accepted claim binds `checkout`, and an accepted relationship names it
+- **THEN** the hook stops the edit, the reason gives the relationship's line, and the record of the session holds `checkout`
+
+#### Scenario: Two relationships of the same two contexts
+
+- **WHEN** a session edits a file of `checkout` for the first time, and two accepted relationships join `catalog` and `checkout`, each with a term
+- **THEN** the reason gives one line for each, by name
+
+#### Scenario: A relationship that waits
+
+- **WHEN** a session edits a file of `checkout`, no accepted claim binds it, and the only relationship that names it waits
+- **THEN** the hook exits 0 with nothing on standard output
 
 ### Requirement: The record of a session
 

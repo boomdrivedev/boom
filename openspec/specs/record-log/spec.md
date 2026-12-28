@@ -153,12 +153,12 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 #### Scenario: A new entry names its rule set
 
 - **WHEN** a store is made and an agent proposes a claim
-- **THEN** `boom log --json` gives `rules` 10 for each entry, and each signed part holds `"rules":10` before `actor`
+- **THEN** `boom log --json` gives `rules` 12 for each entry, and each signed part holds `"rules":12` before `actor`
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** the sync brings an entry of rule set 11 to a store of one entry
-- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 11}`, and its standard error says that a newer boom judges entry 2
+- **WHEN** the sync brings an entry of rule set 13 to a store of one entry
+- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 13}`, and its standard error says that a newer boom judges entry 2
 
 ### Requirement: An entry is judged by the rules it was written under
 
@@ -283,3 +283,12 @@ Boom SHALL count an entry of an intent, and a `proposed` entry whose claim names
 
 - **WHEN** `boom log --json` runs on that store
 - **THEN** the accept gives `target` `checkout-in-under-a-minute@<version>`
+
+### Requirement: Rule set 12 brings the relationship between two contexts
+
+Boom SHALL count a `proposed` entry of the kind `relationship` only from rule set 12. Such an entry of an earlier rule set SHALL count for nothing, and boom SHALL say that a relationship comes with rule set 12. Boom SHALL judge each other entry of rule set 11 by the rules of rule set 10.
+
+#### Scenario: A relationship of rule set 10
+
+- **WHEN** another program commits a `v8.Proposed` event of the kind `relationship` of rule set 10
+- **THEN** the entry counts for nothing, and `boom log --json` says that a relationship comes with rule set 12

@@ -147,7 +147,7 @@ Boom SHALL ask git which repository holds the working folder and which remotes i
 
 ### Requirement: Answered in one JSON object, or in words an agent reads
 
-With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head`, `stopped` and `claims`. `head` SHALL hold the `number` and `hash` of the last entry that the tables hold. `claims` SHALL hold the invariants, decisions, assumptions, terms and contexts, in that order, each kind by name. In words, it SHALL write a first line with the repository, the number of claims and the entry, then each claim, to standard output. It SHALL append nothing. The same log SHALL give the same answer.
+With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head`, `stopped` and `claims`. `head` SHALL hold the `number` and `hash` of the tables' last entry. `claims` SHALL hold the invariants, decisions, assumptions, terms, contexts and relationships, in that order, each kind by name. In words, it SHALL write to standard output one line with the repository, the number of claims and the entry, then each claim. It SHALL append nothing. The same log SHALL give the same answer.
 
 #### Scenario: Answered as JSON
 
@@ -173,6 +173,11 @@ With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head
 
 - **WHEN** `boom query --repository shop` runs where the term `refund` and the context `shop-billing` are accepted for `shop`
 - **THEN** the line of the context comes after the line of the term, and gives `context`, `shop-billing@<version>` and its statement
+
+#### Scenario: Relationships after the contexts
+
+- **WHEN** `boom query --repository shop` runs where the contexts `catalog` and `checkout` and a relationship between them are accepted
+- **THEN** the line of the relationship comes after the lines of the contexts, and gives `relationship`, `<name>@<version>` and its statement
 
 ### Requirement: Nothing where nothing is declared, when asked
 
