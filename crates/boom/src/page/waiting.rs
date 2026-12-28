@@ -24,6 +24,10 @@ use crate::Failure;
 /// `POST` to.
 pub const ACT: &str = "waiting/act";
 
+/// The field of a batch's form that names a note that the form gives the
+/// person, once for each.
+pub const NOTE: &str = "note";
+
 /// The form the person picks batches with: its `id`, which each box
 /// names.
 const PICK: &str = "pick";
@@ -90,11 +94,53 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
     Ok(html)
 }
 
+/// The notes that a send back of `batch` names, as the judge's batch gives
+/// them, for the batch's form: each with its claim and version, its
+/// paragraph, its person and its words, and the field that names it to the
+/// page, which signs no send back with a note that the form did not give
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one); nothing where
+/// the batch has none.
+fn notes_html(batch: &Batch) -> String {
+    if batch.notes.is_empty() {
+        return String::new();
+    }
+    let mut html =
+        String::from("<p class=\"cmdl\">A send back carries:</p>\n<ul class=\"edges carried\">\n");
+    for shown in &batch.notes {
+        let note = &shown.note;
+        let _ = write!(
+            html,
+            "<li><input type=\"hidden\" name=\"{NOTE}\" value=\"{}\"><code>{}@{}</code> ¶{} · {}",
+            escape(&note.name),
+            escape(&note.claim),
+            escape(&note.version),
+            note.paragraph,
+            escape(&note.person),
+        );
+        if let Some(selected) = &note.selected {
+            let _ = write!(
+                html,
+                "<p class=\"quote\">…{}<mark>{}</mark>{}…</p>",
+                escape(&selected.before),
+                escape(&selected.words),
+                escape(&selected.after)
+            );
+        }
+        let _ = writeln!(
+            html,
+            "<br>{}</li>",
+            escape(&note.words).replace('\n', "<br>")
+        );
+    }
+    html.push_str("</ul>\n");
+    html
+}
+
 /// The acts that end the round on `batch`: where `context` signs with
 /// the key of Boom's settings, a form that sends `POST` to the page with
 /// Accept, where Boom takes the batch, Send back with the count of the
-/// notes that the judge's batch gives, and Drop, and the page that it is
-/// on, after the box of an act on the batch whose key waits, or that was
+/// notes that the judge's batch gives, and Drop, each of those notes above
+/// the buttons ([`notes_html`]), and the page that it is on, after the box of an act on the batch whose key waits, or that was
 /// not written, its reason holding the words that the person had given it
 /// where the page keeps them (no-page-loses-what-a-person-has-typed);
 /// otherwise the commands
@@ -114,8 +160,9 @@ pub fn acts_html(batch: &Batch, context: &Context) -> String {
             };
             let at = anchor(batch);
             format!(
-                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\" data-at=\"{batch}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\">{reason}</textarea></label>\n{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n<span class=\"hint touch\">Your security key will ask for a touch.</span>\n</form>\n",
+                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\" data-at=\"{batch}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\">{reason}</textarea></label>\n{carried}{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n<span class=\"hint touch\">Your security key will ask for a touch.</span>\n</form>\n",
                 asking = context.asking_at(&at),
+                carried = notes_html(batch),
                 base = context.base,
                 batch = escape(&at),
                 back = escape(&context.back),

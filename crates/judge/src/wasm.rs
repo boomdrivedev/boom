@@ -6,8 +6,9 @@
 //! claim, with its notes, the design book, each level of the store with
 //! the claims that bind it, the signed part of a person's accept, send
 //! back or drop of a batch that waits, and of their act on an intent, each
-//! with the bytes that its signature signs, and the author of each version that a person's accept or reject
-//! names, each the code that the machine runs, in JSON text
+//! with the bytes that its signature signs, the signed part of a person's
+//! note, which no key signs, and the author of each version that a person's
+//! accept or reject names, each the code that the machine runs, in JSON text
 //! (booms-webassembly-judge-speaks-json-text-to-a-javascript-host,
 //! booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch,
 //! booms-judge-crate-gives-each-level-with-the-claims-that-bind-it,
@@ -172,6 +173,22 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn act(asked: &str, read: &Function) -> Result<String, JsError> {
     host::act(asked, &reads(read)).map_err(thrown)
+}
+
+/// The signed part of a person's note on a paragraph of a version of any
+/// claim, read through `read`: `asked` is JSON text of `claim`, `version`,
+/// `paragraph`, its number, 0 for the statement, `words`, `person`, `at`,
+/// the time in seconds, `selected`, the words selected in the paragraph,
+/// which may be left out, and `stopped`, as `act` takes it. Gives JSON text
+/// of `note`, the note's name, and `signed`, the signed part, which the host
+/// appends as it is with no signature: no key signs a note, so it gives no
+/// bytes to sign (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+/// Throws an `Error` that says why where it does not read `asked`, where the
+/// log holds the note already, naming its entry, where the judge refuses the
+/// note, or where `read` throws or gives no rows.
+#[wasm_bindgen]
+pub fn note(asked: &str, read: &Function) -> Result<String, JsError> {
+    host::note(asked, &reads(read)).map_err(thrown)
 }
 
 /// The authors of a person's accept or reject, read through `read`:

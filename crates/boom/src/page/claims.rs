@@ -966,10 +966,6 @@ pub fn claim_page(
         level: None,
         q: String::new(),
     };
-    // The box that the page script shows at a note form that it sends.
-    if note_writer(context).is_some() {
-        main.push_str(&context.asking_template());
-    }
     let path = format!("{base}{}", CLAIMS.path);
     let page = Shell {
         title: &shown.proposal.statement,
@@ -979,7 +975,7 @@ pub fn claim_page(
         side: Some(levels_side(Of::Claims, &levels, &path, "", &filters)),
         query: "",
         waiting: super::waiting_count(conn)?,
-        // It holds the page while a note's key waits
+        // It keeps the open note forms as a note is sent
         // (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
         script: true,
         unsent: context.unsent,

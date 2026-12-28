@@ -9,9 +9,9 @@
 //! verifies by the key registered to that person before it, with
 //! presence (for the store's first entry, the key it registers); for an
 //! agent's, an act that is `proposed` or `withdrawn`, and a provenance;
-//! then the act's own rules. A person's withdrawal and send alone carry
-//! the person's name and no signature, and a note of rule set 0 or 1; from
-//! rule set 2 a note is signed.
+//! then the act's own rules. A person's withdrawal, send and note alone
+//! carry the person's name and no signature; a note of rule sets 2 to 10
+//! is signed.
 //!
 //! An entry is judged by the rules it was written under, never by a rule
 //! that came into force after it: each entry names its rule set, and a
@@ -30,7 +30,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 10;
+pub const RULES: u32 = 11;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -38,8 +38,8 @@ const ONE_LEVEL: u32 = 1;
 
 /// The rule set from which a signed act names how far its signer had
 /// read and its signer's last signed act
-/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed), and a note
-/// is signed.
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed), and, until
+/// [`UNSIGNED_NOTES`], a note is signed.
 pub const READS: u32 = 2;
 
 /// The rule set from which a narrative's version names images, and only
@@ -97,6 +97,14 @@ pub const KEYS: u32 = 8;
 /// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, each
 /// counts for nothing. Rule set 9 adds no rule over rule set 8.
 pub const INTENTS: u32 = 10;
+
+/// The rule set from which a person's note carries the person's name and no
+/// signature, as a send does: the end of the round takes the one touch
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It is a new
+/// rule for an act that entries have already, so it is a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under): a note of rule
+/// sets 2 to 10 counts only with the person's signature.
+pub const UNSIGNED_NOTES: u32 = 11;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -1292,7 +1300,7 @@ fn check_person(
     proof: Proof<'_>,
 ) -> Result<(), String> {
     let unsigned = match &entry.act {
-        Act::Noted { .. } if entry.rules < READS => Some("a note"),
+        Act::Noted { .. } if entry.rules < READS || entry.rules >= UNSIGNED_NOTES => Some("a note"),
         Act::Noted { .. } if matches!(proof, Proof::Unsigned) => {
             return Err("a note is signed by the person's key".to_owned());
         }
@@ -1309,8 +1317,8 @@ fn check_person(
     };
     if let Some(act) = unsigned {
         // A withdrawal binds nothing: it is the person's name and no
-        // signature, as a note of rule set 0 or 1 is. So is another
-        // tool's entry of a person.
+        // signature, as a send and a note are. So is another tool's entry
+        // of a person.
         if !state.persons.contains_key(name) {
             return Err(format!("no person {name} is registered"));
         }

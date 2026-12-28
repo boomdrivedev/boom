@@ -12,6 +12,9 @@
 //! an-act-a-page-lets-go-leaves-nothing-running). Each act signs through
 //! `Store::sign`, as a command does
 //! (a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs).
+//! A note takes no key, so it has no thread and no wait: its place says here
+//! only why it was not written, and which forms the person had open
+//! (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
 
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -117,7 +120,8 @@ pub struct Place {
     pub action: String,
     /// The form's fields, which Try again sends again.
     pub fields: Vec<(String, String)>,
-    /// The key that signs, as the person knows it.
+    /// The key that signs, as the person knows it; empty for a note, which
+    /// no key signs.
     pub key: KeyWords,
     /// The other forms that the person had written in, which the page of
     /// the answer draws again with their words.
@@ -144,7 +148,7 @@ impl Place {
     }
 }
 
-/// What the page shows of an act that its key signs.
+/// What the page shows of an act or a note made on it.
 #[derive(Debug, Clone, Default)]
 pub struct Asking {
     /// The element of the page that its box is shown at, as
@@ -157,18 +161,33 @@ pub struct Asking {
     pub filled: Vec<Filled>,
 }
 
+/// Why an act was not written.
+#[derive(Debug, Clone)]
+pub enum Unwritten {
+    /// It was refused or not run.
+    Failed(Failure),
+    /// The send back would name a note that its form did not give the
+    /// person: no key was asked.
+    NotesChanged,
+}
+
+impl From<Failure> for Unwritten {
+    fn from(failure: Failure) -> Self {
+        Unwritten::Failed(failure)
+    }
+}
+
 /// How an act ended, once its form is answered.
 #[derive(Debug)]
 pub enum Ended {
     /// It was written.
     Written,
     /// It was refused or not run before its key waited on the person,
-    /// with why: the form's answer says it. A note that was refused is
-    /// [`Ended::Told`].
+    /// with why: the form's answer says it.
     Before(Failure),
     /// It was let go at its bound, its key's program failed, or it failed
-    /// once the key had signed, or it is a note that was refused before its
-    /// key waited: its place says so, once, with its form again.
+    /// once the key had signed, or it is a send back whose notes changed:
+    /// its place says so, once, with its form again.
     Told,
     /// The key waits on the person for another act already.
     Busy,
@@ -178,13 +197,13 @@ pub enum Ended {
 struct Job {
     place: Place,
     touch: Touch,
-    ended: Mutex<Option<Result<(), Failure>>>,
+    ended: Mutex<Option<Result<(), Unwritten>>>,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Job {
     /// How it ended, where it has.
-    fn ended(&self) -> Option<Result<(), Failure>> {
+    fn ended(&self) -> Option<Result<(), Unwritten>> {
         lock(&self.ended).clone()
     }
 
@@ -224,13 +243,23 @@ impl Job {
     }
 }
 
-/// The page's act whose key signs, what the next page that it was made on
-/// shows once of the last act, and the count of the threads that still
-/// sign.
+/// What the next load of a page shows once of an act or a note made on it.
+struct Told {
+    /// The page, its path under the base.
+    page: String,
+    /// Whether it is of a note, whose words another act's news never
+    /// takes away.
+    note: bool,
+    asking: Asking,
+}
+
+/// The page's act whose key signs, what the next load of each page shows
+/// once of the last act and of each note made there, and the count of the
+/// threads that still sign.
 #[derive(Default)]
 pub struct Signing {
     current: Mutex<Option<Arc<Job>>>,
-    told: Mutex<Option<(String, Asking)>>,
+    told: Mutex<Vec<Told>>,
     running: Arc<AtomicUsize>,
 }
 
@@ -256,7 +285,7 @@ impl Signing {
         base: &str,
         place: Place,
         bound: Duration,
-        work: impl FnOnce(&Touch) -> Result<(), Failure> + Send + 'static,
+        work: impl FnOnce(&Touch) -> Result<(), Unwritten> + Send + 'static,
     ) -> Ended {
         let mut current = lock(&self.current);
         if current
@@ -266,7 +295,8 @@ impl Signing {
             return Ended::Busy;
         }
         // What the page kept to show of the last act is no more its news.
-        *lock(&self.told) = None;
+        // A note that was not written stays until its page says so.
+        lock(&self.told).retain(|told| told.note);
         let job = Arc::new(Job {
             place,
             touch: Touch::new(Some(bound)),
@@ -320,32 +350,34 @@ impl Signing {
             }
         }
         let place = &job.place;
-        let (outcome, html, again) = match (job.touch.phase(), ended) {
-            (Phase::Abandoned, _) => (
-                Ended::Told,
-                timed_out(base, place, &job.touch),
-                true,
-            ),
-            (_, Some(Ok(()))) => (Ended::Written, String::new(), false),
-            // A note refused before its key waits, as for a secret in its
-            // words, gives its form again, with what the person typed.
-            (Phase::Before, Some(Err(Failure::Refused(why)))) if place.is_note() => {
-                (Ended::Told, not_written(base, place, &why), true)
+        let failed = match (job.touch.phase(), ended) {
+            (Phase::Abandoned, _) => timed_out(base, place, &job.touch),
+            (_, Some(Ok(()))) => {
+                self.tell(place, String::new(), None);
+                return Ended::Written;
             }
-            (Phase::Before, Some(Err(failure))) => {
+            // The batch's own form, as it now stands, takes the reason, and
+            // no Try again sends the notes of the form before it.
+            (_, Some(Err(Unwritten::NotesChanged))) => {
+                let form = Filled {
+                    at: place.at.clone(),
+                    words: place.field("reason"),
+                    again: false,
+                };
+                self.tell(place, notes_changed(place), Some(form));
+                return Ended::Told;
+            }
+            (Phase::Before, Some(Err(Unwritten::Failed(failure)))) => {
                 return Ended::Before(failure);
             }
-            (Phase::Waiting(_), Some(Err(Failure::Refused(why) | Failure::NotRun(why)))) => {
-                (Ended::Told, unsigned(base, place, &why), true)
+            (
+                Phase::Waiting(_),
+                Some(Err(Unwritten::Failed(Failure::Refused(why) | Failure::NotRun(why)))),
+            ) => unsigned(base, place, &why),
+            (_, Some(Err(Unwritten::Failed(Failure::Refused(why) | Failure::NotRun(why))))) => {
+                not_written(base, place, &why)
             }
-            (_, Some(Err(Failure::Refused(why) | Failure::NotRun(why)))) => (
-                Ended::Told,
-                not_written(base, place, &why),
-                true,
-            ),
-            (_, None) => (
-                Ended::Told,
-                ended_box(
+            (_, None) => ended_box(
                     base,
                     place,
                     &format!(
@@ -353,53 +385,65 @@ impl Signing {
                         place.act
                     ),
                 ),
-                true,
-            ),
         };
-        self.tell(place, html, again);
-        outcome
+        self.tell(place, failed, None);
+        Ended::Told
     }
 
-    /// Keeps, for the next load of `place`'s page, that the act made there
-    /// was not written, and `why`, with its form again: for an act refused
-    /// before a thread signs it.
+    /// Keeps, for the next load of `place`'s page, that the act or the note
+    /// made there was not written, and `why`, with its form again, a note's
+    /// open with its words: for a note, and for an act refused before a
+    /// thread signs it.
     pub fn refused(&self, base: &str, place: &Place, why: &str) {
-        self.tell(place, not_written(base, place, why), true);
+        let form = place.is_note().then(|| Filled {
+            at: place.at.clone(),
+            words: place.field("words"),
+            again: true,
+        });
+        self.tell(place, not_written(base, place, why), form);
+    }
+
+    /// Keeps, for the next load of `place`'s page, the forms that the person
+    /// had open when they sent the note written there.
+    pub fn noted(&self, place: &Place) {
+        self.tell(place, String::new(), None);
     }
 
     /// Keeps `html` for the next load of `place`'s page, with the forms
-    /// that the page kept, and the form of the act again where `again`
-    /// says so.
-    fn tell(&self, place: &Place, html: String, again: bool) {
+    /// that the page kept, and `form`, that of the act or the note, with
+    /// its words, in place of what it kept of the same place before.
+    fn tell(&self, place: &Place, html: String, form: Option<Filled>) {
         let mut filled = place.kept.clone();
-        if again && place.is_note() {
-            filled.push(Filled {
+        filled.extend(form);
+        let mut told = lock(&self.told);
+        told.retain(|told| told.page != place.page || told.asking.at != place.at);
+        if html.is_empty() && filled.is_empty() {
+            return;
+        }
+        if told.len() >= KEPT {
+            told.remove(0);
+        }
+        told.push(Told {
+            page: place.page.clone(),
+            note: place.is_note(),
+            asking: Asking {
                 at: place.at.clone(),
-                words: place.field("words"),
-                again: true,
-            });
-        }
-        if !html.is_empty() || !filled.is_empty() {
-            *lock(&self.told) = Some((
-                place.page.clone(),
-                Asking {
-                    at: place.at.clone(),
-                    html,
-                    filled,
-                },
-            ));
-        }
+                html,
+                filled,
+            },
+        });
     }
 
-    /// What the page at `page`, its path under `base`, shows of the acts
-    /// made on it at `now`: the words that ask for the touch while a key
-    /// waits there; else, once, how the last act made there ended where
-    /// it was not written, and the note forms drawn open again; nothing
-    /// for a page where no act was made.
-    pub fn shown(&self, page: &str, now: Instant) -> Option<Asking> {
+    /// What the page at `page`, its path under `base`, shows at `now` of
+    /// the acts and the notes made on it: the words that ask for the touch
+    /// while a key waits there; and, once, how the last act made there and
+    /// each note ended where it was not written, and the forms drawn again
+    /// with their words; nothing for a page where nothing was made.
+    pub fn shown(&self, page: &str, now: Instant) -> Vec<Asking> {
+        let mut shown = Vec::new();
         if let Some(job) = lock(&self.current).as_ref() {
             if job.place.page == page && !job.over(now) {
-                return Some(Asking {
+                shown.push(Asking {
                     at: job.place.at.clone(),
                     html: asking(job.place.act, &job.place.key, job.touch.bound()),
                     filled: Vec::new(),
@@ -407,10 +451,11 @@ impl Signing {
             }
         }
         let mut told = lock(&self.told);
-        if told.as_ref().is_some_and(|(at, _)| at == page) {
-            return told.take().map(|(_, asking)| asking);
-        }
-        None
+        let (here, elsewhere): (Vec<Told>, Vec<Told>) =
+            told.drain(..).partition(|told| told.page == page);
+        *told = elsewhere;
+        shown.extend(here.into_iter().map(|told| told.asking));
+        shown
     }
 
     /// How many threads still sign an act of the page: one whose signature
@@ -493,8 +538,17 @@ fn unsigned(base: &str, place: &Place, why: &str) -> String {
     )
 }
 
-/// The box that says that the act made at `place` was not written, and
-/// `why`.
+/// The box of a send back that would name a note that its form did not
+/// give: the batch's form under it gives each note as it now stands.
+fn notes_changed(place: &Place) -> String {
+    format!(
+        "<div class=\"box asking ended\" role=\"alert\"><p><strong>The batch's open notes changed.</strong> No {} was written, and no key was asked. The form below gives the notes as they now stand: read them, then send it back again.</p></div>\n",
+        place.act
+    )
+}
+
+/// The box that says that the act or the note made at `place` was not
+/// written, and `why`.
 fn not_written(base: &str, place: &Place, why: &str) -> String {
     ended_box(
         base,

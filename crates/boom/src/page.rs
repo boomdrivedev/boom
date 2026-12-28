@@ -25,8 +25,8 @@ use boom_judge::html::{markdown, DIAGRAM};
 
 use crate::claim::Kind;
 use crate::cli::Env;
-use crate::entry::{Act, Actor, Entry};
-use crate::judge::{self, Claim, Proof, State, Verdict, Version};
+use crate::entry::Actor;
+use crate::judge::{self, Claim, State, Version};
 use crate::narrative::{self, Paragraph};
 use crate::notes::Shown;
 use crate::settings::{self, Signing};
@@ -136,9 +136,14 @@ pub struct Written {
     pub entry: u64,
 }
 
-/// The person who sends, an act that no key signs: `given`, registered, or
-/// the one person the store registers.
-pub(crate) fn person_who(state: &State, given: Option<&str>) -> Result<String, Failure> {
+/// The person of an act that no key signs, a note or a send: `given`,
+/// registered, or the one person the store registers. `does` is what they
+/// do, `writes` or `sends`, for the words of a refusal.
+pub(crate) fn person_who(
+    state: &State,
+    given: Option<&str>,
+    does: &str,
+) -> Result<String, Failure> {
     match given {
         Some(name) if state.persons.contains_key(name) => Ok(name.to_owned()),
         Some(name) => Err(Failure::refused(format!(
@@ -147,128 +152,32 @@ pub(crate) fn person_who(state: &State, given: Option<&str>) -> Result<String, F
         None => match state.persons.keys().collect::<Vec<_>>().as_slice() {
             [one] => Ok((*one).clone()),
             all => Err(Failure::refused(format!(
-                "the store registers {} persons: --person names the person who sends",
+                "the store registers {} persons: --person names the person who {does}",
                 all.len()
             ))),
         },
     }
 }
 
-/// Writes a person's note on paragraph `paragraph` of `name@version`, a
-/// version of any claim, its statement as paragraph 0, the entry that
-/// `boom note` and the page append, signed by `signer`, the key `key`,
-/// with the person present. The note is of the person who holds the key
-/// (who-signed-is-read-from-the-key). Where `selected` gives words, the
-/// note holds them, found in the paragraph's words
-/// (a-note-is-on-a-paragraph-of-any-claims-version).
-#[allow(clippy::too_many_arguments)]
-pub fn write_note(
-    store: &mut Store,
-    name: &str,
-    version: &str,
-    paragraph: u64,
-    words: &str,
-    selected: Option<&str>,
-    (signer, key): (&dyn crate::sign::Signer, &crate::sign::Key),
-    env: &Env,
-) -> Result<Written, Failure> {
-    let scope = Scope::names([name]);
-    let mut state = store.state_for(&scope)?;
-    let person = crate::cli::person_of(&state, signer, key)?;
-    let read = store.reading(&person)?;
-    store::held_to(&mut state, &person, &read);
-    let Some(found) = state
-        .holding(name, version)
-        .and_then(|claim| claim.version(version))
-    else {
-        return Err(Failure::refused(if state.named(name).is_empty() {
-            format!("the store holds no version {name}@{version}: no claim has the name {name}")
-        } else {
-            format!("the store holds no version {name}@{version}: the claim {name} has no version {version}")
-        }));
+/// Writes the note `asked` of a person on a paragraph of a version of any
+/// claim, its statement as paragraph 0: the entry that `boom note` and the
+/// page append, as boom's judge prepares it, with the person's name and no
+/// signature (a-note-takes-no-touch-and-the-end-of-a-round-takes-one,
+/// a-note-is-on-a-paragraph-of-any-claims-version). It waits for no key and
+/// no push. A note that the log holds already appends nothing, and gives
+/// the entry that holds it.
+pub fn write_note(store: &mut Store, asked: &crate::act::AskedOfNote) -> Result<Written, Failure> {
+    let prepared = store.read(|db| crate::act::noted(db, asked))?;
+    let entry = match prepared.repeats {
+        Some(seq) => seq,
+        None => store.append(&prepared.signed, None, &[])?.0.seq(),
     };
-    let (fingerprint, paragraph_words) = if paragraph == 0 {
-        let statement = &found.proposal.statement;
-        (
-            narrative::statement_fingerprint(statement),
-            narrative::one_space(statement),
-        )
-    } else {
-        let held: &[narrative::Held] = match &found.proposal.body {
-            None => &[],
-            Some(body) => state.paragraphs.get(body).ok_or_else(|| {
-                Failure::not_run(format!(
-                    "the store does not hold the body of {name}@{version}"
-                ))
-            })?,
-        };
-        let Some(held) = usize::try_from(paragraph - 1)
-            .ok()
-            .and_then(|at| held.get(at))
-        else {
-            return Err(Failure::refused(format!(
-                "{name}@{version} has {}: it has no paragraph {paragraph}",
-                judge::version_paragraphs_words(held.len())
-            )));
-        };
-        (held.fingerprint.clone(), held.words.clone())
-    };
-    let words = words.replace("\r\n", "\n");
-    if words.trim().is_empty() {
-        return Err(Failure::refused("a note holds words: this one is empty"));
-    }
-    let selected = selected
-        .map(|given| {
-            narrative::select(&paragraph_words, given).map_err(|why| {
-                Failure::refused(format!("paragraph {paragraph} of {name}@{version} {why}"))
-            })
-        })
-        .transpose()?;
-    let entry = Entry {
-        at: env.clock.now(),
-        rules: crate::judge::RULES,
-        read: Some(read),
-        actor: Actor::Person(person.clone()),
-        act: Act::Noted {
-            name: name.to_owned(),
-            version: version.to_owned(),
-            paragraph,
-            fingerprint: fingerprint.clone(),
-            words: words.clone(),
-            selected: selected.clone(),
-        },
-    };
-    let signed = entry.signed_part();
-    let note = narrative::note_name(name, version, paragraph, &words, &person, selected.as_ref());
-    let written = Written {
-        note,
-        person,
-        fingerprint,
-        selected,
-        entry: 0,
-    };
-    match judge::judge(
-        &state,
-        &entry,
-        &signed,
-        Proof::ToBeSigned(signer.public_key()),
-    ) {
-        Verdict::Counts => {}
-        Verdict::Refused(why) => return Err(Failure::Refused(why)),
-        Verdict::Repeats(seq) => {
-            return Ok(Written {
-                entry: seq,
-                ..written
-            })
-        }
-    }
-    let (_, entry) = crate::cli::read_by_its_person(store, &scope, state, entry)?;
-    let signed = entry.signed_part();
-    let signature = store.sign(signer, "", &signed, &[])?;
-    let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
-        entry: appended.seq(),
-        ..written
+        note: prepared.note,
+        person: asked.person.clone(),
+        fingerprint: prepared.fingerprint,
+        selected: prepared.selected,
+        entry,
     })
 }
 
@@ -278,27 +187,27 @@ pub fn write_note(
 const NO_ACT_KEY: &str =
     "Boom's settings name the key that signs an act: set key in them to the person's security key";
 
-/// Why the page gives no form where Boom's settings name no key.
-const NO_KEY: &str =
-    "Boom's settings name the key that signs a note: set key in them to the person's security key";
+/// Why the page gives no note form where it knows no person.
+const NO_WRITER: &str =
+    "Boom does not know who writes here until Boom's settings name the person's key";
 
-/// Why the page gives no note form, as a hint, where it gives none:
-/// Boom's settings name no key that the store registers; else nothing.
+/// Why the page gives no note form, as a hint, where it gives none: it
+/// knows no person; else nothing.
 fn no_form_hint(context: &Context) -> String {
     if note_writer(context).is_some() {
         return String::new();
     }
     let why = match &context.settings {
-        Some(file) => format!("{NO_KEY}, {}", file.display()),
-        None => NO_KEY.to_owned(),
+        Some(file) => format!("{NO_WRITER}: set key in {}", file.display()),
+        None => NO_WRITER.to_owned(),
     };
     format!("<p class=\"hint\">{}</p>\n", escape(&why))
 }
 
-/// The person who writes the page's notes: the one who holds the key of
-/// Boom's settings, which signs them (who-signed-is-read-from-the-key).
+/// The person who writes the page's notes, which no key signs: the page's
+/// person.
 fn note_writer(context: &Context) -> Option<&str> {
-    context.signing.person()
+    context.person.as_deref()
 }
 
 /// Where the page's paths start and who writes its notes.
@@ -306,9 +215,10 @@ fn note_writer(context: &Context) -> Option<&str> {
 pub struct Context {
     /// The start of each path, `/<token>`.
     pub base: String,
-    /// The person whose notes the bar counts and sends: the holder of the
-    /// key of Boom's settings, else the one person the store registers;
-    /// none where boom knows none, and the bar then gives no Send.
+    /// The person who writes the page's notes, and whose notes the bar
+    /// counts and sends: the holder of the key of Boom's settings, else the
+    /// one person the store registers; none where boom knows none, and the
+    /// page then gives no note form and the bar no Send.
     pub person: Option<String>,
     /// How the commands of the page name the person's key, read from
     /// Boom's settings for each request.
@@ -325,9 +235,10 @@ pub struct Context {
     /// the browser back to.
     pub back: String,
     /// What the page shows at the place of an act made on it that the
-    /// person's key signs: the words that ask for the touch, or how it
-    /// ended where nothing was written, and the note forms drawn open.
-    pub asking: Option<touch::Asking>,
+    /// person's key signs, and of a note made on it: the words that ask
+    /// for the touch, or how it ended where nothing was written, and the
+    /// forms drawn again with their words.
+    pub asking: Vec<touch::Asking>,
     /// The key of Boom's settings as the person knows it, where the
     /// settings name one.
     pub key: Option<touch::KeyWords>,
@@ -336,13 +247,14 @@ pub struct Context {
 }
 
 impl Context {
-    /// The box of the act made at `at`, an element of the page, where
-    /// the page shows one there; else nothing.
-    fn asking_at(&self, at: &str) -> &str {
+    /// The box of the act or the note made at `at`, an element of the
+    /// page, where the page shows one there; else nothing.
+    fn asking_at(&self, at: &str) -> String {
         self.asking
-            .as_ref()
+            .iter()
             .filter(|asking| asking.at == at)
-            .map_or("", |asking| asking.html.as_str())
+            .map(|asking| asking.html.as_str())
+            .collect()
     }
 
     /// The form at `at` drawn again with the words that the person had
@@ -350,20 +262,22 @@ impl Context {
     /// a batch's form, `<shape>-<name>`, with its reason.
     fn filled_at(&self, at: &str) -> Option<&touch::Filled> {
         self.asking
-            .as_ref()
-            .and_then(|asking| asking.filled.iter().rev().find(|filled| filled.at == at))
+            .iter()
+            .rev()
+            .flat_map(|asking| asking.filled.iter().rev())
+            .find(|filled| filled.at == at)
     }
 
-    /// The `<template>` of the box that the page script shows at a form
-    /// that it sends, while the key waits: none where the page signs no
-    /// act.
+    /// The `<template>` of the box that the page script shows at the form
+    /// of an act that it sends, while the key waits: none where the page
+    /// signs no act.
     fn asking_template(&self) -> String {
         self.key
             .as_ref()
             .map(|key| {
                 format!(
                     "<template class=\"asking\">{}</template>\n",
-                    touch::asking("note", key, self.touch_for).trim_end()
+                    touch::asking("act", key, self.touch_for).trim_end()
                 )
             })
             .unwrap_or_default()
@@ -964,11 +878,12 @@ pub fn narrative_page(
                 escape(&waiting::anchor(batch)),
                 waiting::acts_html(batch, context)
             );
+            // The box that the page script shows at the acts' form, which
+            // the page gives where Boom's settings name the key.
+            if matches!(context.signing, Signing::Settings { .. }) {
+                main.push_str(&context.asking_template());
+            }
         }
-    }
-    // The box that the page script shows at a form that it sends.
-    if note_writer(context).is_some() {
-        main.push_str(&context.asking_template());
     }
     let (_, book) = book_of(conn, None)?;
     main.push_str(&neighbors(&book, name, base));
@@ -1236,11 +1151,11 @@ fn note_box(shown: &Shown, paragraph: Option<&str>) -> String {
 /// The form that sends `person`'s note on paragraph `n` to `action`:
 /// one box, the note, with its label, on the whole paragraph
 /// (a-note-on-the-page-is-on-a-whole-paragraph,
-/// each-field-says-what-it-takes-in-the-persons-words); beside its
-/// button, that the key will ask for a touch. It follows the box of a
-/// note made there whose key waits, or that was not written, and is drawn
-/// open with the words that the person had given it, where the page
-/// keeps them (no-page-loses-what-a-person-has-typed).
+/// each-field-says-what-it-takes-in-the-persons-words), which no key signs
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It follows the
+/// box of a note made there that was not written, and is drawn open with
+/// the words that the person had given it, where the page keeps them
+/// (no-page-loses-what-a-person-has-typed).
 fn note_form(action: &str, n: u64, person: &str, context: &Context) -> String {
     let at = format!("p{n}");
     let (open, words, button) = match context.filled_at(&at) {
@@ -1257,11 +1172,11 @@ fn note_form(action: &str, n: u64, person: &str, context: &Context) -> String {
     };
     format!(
         "{asking}<details class=\"write\"{open}><summary title=\"Write a note on ¶{n} as {person}\"></summary>\
-         <form method=\"post\" action=\"{action}\" data-at=\"{at}\" data-act=\"note\">\
+         <form method=\"post\" action=\"{action}\" data-at=\"{at}\">\
          <input type=\"hidden\" name=\"paragraph\" value=\"{n}\">\
          <label for=\"note-{n}\">Your note on ¶{n}</label>\
          <textarea id=\"note-{n}\" name=\"words\" required>{words}</textarea>\
-         <button type=\"submit\">{button}</button> <span class=\"hint touch\">Your security key will ask for a touch.</span>\
+         <button type=\"submit\">{button}</button>\
          </form></details>",
         asking = context.asking_at(&at),
         action = escape(action),
@@ -1824,7 +1739,7 @@ impl Page {
                 unsent: 0,
                 stopped: None,
                 back: String::new(),
-                asking: None,
+                asking: Vec::new(),
                 key: None,
                 touch_for: None,
             },
@@ -2058,7 +1973,7 @@ impl Server {
             person: signing
                 .person()
                 .map(str::to_owned)
-                .or_else(|| person_who(&state, None).ok()),
+                .or_else(|| person_who(&state, None, "writes").ok()),
             signing,
             ..self.context.clone()
         })
@@ -2112,7 +2027,11 @@ impl Server {
     /// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch),
     /// and signed by the key of Boom's settings
     /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings)
-    /// on a thread of its own ([`Server::signed`]). It sends the browser
+    /// on a thread of its own ([`Server::signed`]). A send back that would
+    /// name a note that no field `note` of the form gives asks no key, and
+    /// the batch's place says that its notes changed: the person signs for
+    /// no words that they did not see
+    /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It sends the browser
     /// to the batch on the page that the form is on, `<base><back>#<batch>`,
     /// `<base>/waiting#<batch>` where the form gives no page.
     fn act(&self, body: &[u8]) -> Reply {
@@ -2147,6 +2066,12 @@ impl Server {
                 .to_owned(),
         };
         let back = back_of(&fields).unwrap_or(WAITING.path).to_owned();
+        // The notes that the form gave the person, each by its name.
+        let given: Vec<String> = fields
+            .iter()
+            .filter(|(name, _)| name == waiting::NOTE)
+            .map(|(_, note)| note.clone())
+            .collect();
         let place = touch::Place {
             page: back.clone(),
             at: wanted.clone(),
@@ -2159,6 +2084,7 @@ impl Server {
                 ("back", back.as_str()),
             ]
             .into_iter()
+            .chain(given.iter().map(|note| (waiting::NOTE, note.as_str())))
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect(),
             key: self.key_known(&key),
@@ -2179,16 +2105,15 @@ impl Server {
                 Ok((found, person))
             })?;
             let Some(batch) = found else {
-                return Err(Failure::refused(format!(
-                    "the batch {wanted} waits no more"
-                )));
+                return Err(Failure::refused(format!("the batch {wanted} waits no more")).into());
             };
             let signer = keys.bounded(&key, touch)?;
             let Some(person) = person else {
                 return Err(Failure::refused(format!(
                     "the key {} is not registered in this store",
                     key.path.display()
-                )));
+                ))
+                .into());
             };
             let asked = crate::act::Asked {
                 ending,
@@ -2199,12 +2124,16 @@ impl Server {
                 fixed: store.fixed()?,
                 reason,
             };
-            crate::cli::write_act(&mut store, signer.as_ref(), &asked).map(|_| ())
+            let seen = |notes: &[judge::Note]| notes.iter().all(|note| given.contains(&note.name));
+            match crate::cli::write_act_seen(&mut store, signer.as_ref(), &asked, seen)? {
+                Some(_) => Ok(()),
+                None => Err(touch::Unwritten::NotesChanged),
+            }
         };
         if let Some(told) = self.stopped(&place) {
             return told;
         }
-        self.signed(place, "The act was not written", work)
+        self.signed(place, work)
     }
 
     /// The answer to an act made at `place` where the store's tables
@@ -2217,44 +2146,44 @@ impl Server {
             .ok()??;
         self.signing
             .refused(&self.context.base, place, &stopped.words());
-        Some(Reply {
+        Some(self.back_to(place))
+    }
+
+    /// 303 to `place`, which shows what was written there, or says once why
+    /// it was not.
+    fn back_to(&self, place: &touch::Place) -> Reply {
+        Reply {
             status: 303,
             location: Some(place.url(&self.context.base)),
             ..Reply::page(String::new())
-        })
+        }
     }
 
     /// Signs `work`, an act made at `place`, on a thread of its own, its
     /// key's wait bound to the server's bound, and answers once it has
     /// ended: 303 to the place, which shows the act written, or says once
-    /// that it timed out or that its key's program failed, with its form
-    /// again, as it does for a note that was refused before its key waited;
-    /// 400 for each other refusal and 500 for a failure before the key
-    /// waited, each with `not_written` and why; and 409 where the key
-    /// waits on the person for another act already
+    /// that it timed out, that its key's program failed or that the batch's
+    /// open notes changed, with its form again; 400 for a refusal and 500
+    /// for a failure before the key waited, each with why; and 409 where
+    /// the key waits on the person for another act already
     /// (the-page-asks-for-the-touch-where-the-act-was-made,
     /// no-page-loses-what-a-person-has-typed).
     fn signed(
         &self,
         place: touch::Place,
-        not_written: &str,
-        work: impl FnOnce(&crate::sign::Touch) -> Result<(), Failure> + Send + 'static,
+        work: impl FnOnce(&crate::sign::Touch) -> Result<(), touch::Unwritten> + Send + 'static,
     ) -> Reply {
-        let to = place.url(&self.context.base);
+        let back = self.back_to(&place);
         match self
             .signing
             .run(&self.context.base, place, self.touch_for, work)
         {
-            touch::Ended::Written | touch::Ended::Told => Reply {
-                status: 303,
-                location: Some(to),
-                ..Reply::page(String::new())
-            },
+            touch::Ended::Written | touch::Ended::Told => back,
             touch::Ended::Before(Failure::Refused(why)) => {
-                Reply::words(400, &format!("{not_written}: {why}"))
+                Reply::words(400, &format!("The act was not written: {why}"))
             }
             touch::Ended::Before(Failure::NotRun(why)) => {
-                Reply::words(500, &format!("{not_written}: {why}"))
+                Reply::words(500, &format!("The act was not written: {why}"))
             }
             touch::Ended::Busy => Reply::words(
                 409,
@@ -2329,21 +2258,15 @@ impl Server {
     }
 
     /// The note that a form of the page sends on `target`,
-    /// `<name>@<version>`, signed by the key of Boom's settings on a
-    /// thread of its own ([`Server::signed`]); it sends the browser back
-    /// to the paragraph on the page that the form is on,
+    /// `<name>@<version>`, written as the page's person's while it answers,
+    /// with no key asked, also while the key of an act waits
+    /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one); it sends
+    /// the browser back to the paragraph on the page that the form is on,
     /// `<base>/<page>/<target>#p<n>`, `n` a narrative's page and `claims`
-    /// a claim's.
+    /// a claim's. Where the note is not written, the paragraph says why
+    /// once, with its form open and the person's words in it
+    /// (no-page-loses-what-a-person-has-typed).
     fn note(&self, target: &str, page: &str, body: &[u8]) -> Reply {
-        // The key of Boom's settings signs the note, the person present.
-        let key = match settings::key(&self.env) {
-            Ok(Some(key)) => key,
-            Ok(None) => return Reply::words(403, NO_KEY),
-            Err(Failure::Refused(why) | Failure::NotRun(why)) => return Reply::words(403, &why),
-        };
-        if let Err(Failure::Refused(why) | Failure::NotRun(why)) = self.keys.signer(&key) {
-            return Reply::words(403, &format!("The note was not written: {why}"));
-        }
         let Some((name, version)) = target.split_once('@') else {
             return Reply::words(404, "A note is on a version, <name>@<version>.");
         };
@@ -2372,31 +2295,40 @@ impl Server {
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
             .collect(),
-            key: self.key_known(&key),
+            // No key signs a note.
+            key: touch::KeyWords::default(),
             kept: touch::kept(&fields),
-        };
-        let (path, env, keys) = (self.path.clone(), self.env.clone(), Arc::clone(&self.keys));
-        let (name, version) = (name.to_owned(), version.to_owned());
-        let work = move |touch: &crate::sign::Touch| {
-            let signer = keys.bounded(&key, touch)?;
-            let mut store = Store::open(&path)?;
-            store.waits_with(touch.clone());
-            write_note(
-                &mut store,
-                &name,
-                &version,
-                paragraph,
-                &words,
-                None,
-                (signer.as_ref(), &key),
-                &env,
-            )
-            .map(|_| ())
         };
         if let Some(told) = self.stopped(&place) {
             return told;
         }
-        self.signed(place, "The note was not written", work)
+        let written = Store::open(&self.path).and_then(|mut store| {
+            let Some(person) = store.read(|conn| self.now(conn))?.person else {
+                return Ok(None);
+            };
+            write_note(
+                &mut store,
+                &crate::act::AskedOfNote {
+                    claim: name.to_owned(),
+                    version: version.to_owned(),
+                    paragraph,
+                    words,
+                    selected: None,
+                    person,
+                    at: self.env.clock.now(),
+                },
+            )
+            .map(Some)
+        });
+        match written {
+            Ok(Some(_)) => self.signing.noted(&place),
+            // The page gives no form where it knows no person.
+            Ok(None) => return Reply::words(403, NO_WRITER),
+            Err(Failure::Refused(why) | Failure::NotRun(why)) => {
+                self.signing.refused(&self.context.base, &place, &why);
+            }
+        }
+        self.back_to(&place)
     }
 }
 
