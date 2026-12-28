@@ -1763,7 +1763,8 @@ impl Store {
         // two reads moves it past the base, and nothing is judged on a state
         // that the base does not hold.
         let base = head_entry(&db)?.0;
-        let mut state = load_state_for(&db, &Scope::of(parsed))?;
+        let signed = entries.iter().map(|append| append.signed);
+        let mut state = load_state_for(&db, &Scope::of(parsed.iter().zip(signed)))?;
         let mut seq = base;
         let mut written = Vec::with_capacity(entries.len());
         let mut events: Vec<Event> = Vec::new();

@@ -55,6 +55,13 @@ impl Ledger {
     /// chained to the entry before it; its signed part.
     fn append(&self, place: &Place, entry: &Entry, key: Option<&str>, blobs: &[&[u8]]) -> String {
         let signed = entry.signed_part();
+        self.append_signed(place, &signed, key, blobs);
+        signed
+    }
+
+    /// [`Ledger::append`] of the entry whose signed part is `signed`, as
+    /// written.
+    fn append_signed(&self, place: &Place, signed: &str, key: Option<&str>, blobs: &[&[u8]]) {
         let signature = key.map(|key| {
             place
                 .keys
@@ -68,7 +75,7 @@ impl Ledger {
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .unwrap_or((0, boom::entry::GENESIS.to_owned()));
-        let hash = boom::entry::hash(&prev, &signed, signature.as_deref());
+        let hash = boom::entry::hash(&prev, signed, signature.as_deref());
         self.conn
             .execute(
                 "INSERT INTO log (seq, prev, hash, signed, signature) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -78,7 +85,6 @@ impl Ledger {
         for bytes in blobs {
             self.blob(bytes);
         }
-        signed
     }
 
     fn blob(&self, bytes: &[u8]) {
@@ -630,6 +636,40 @@ fn entries_that_hold_a_token_stop_the_move() {
     );
     assert!(!outcome.stderr.contains("entry 1,"), "{outcome:?}");
     assert!(!outcome.stderr.contains("entry 3,"), "{outcome:?}");
+    assert!(!place.store_folder().exists());
+}
+
+/// A file whose entry 2 is a proposal with a field that boom does not know
+/// is not moved: boom names the entry, its act and the field's place,
+/// repeats no part of its value and makes no store.
+#[test]
+fn an_entry_with_a_field_that_boom_does_not_know_stops_the_move() {
+    let place = Place::new();
+    let ledger = Ledger::new(&place);
+    let key = place.key("ada", 1);
+    let registered = Act::Registered {
+        person: "ada".to_owned(),
+        key: boom::sign::key_line(&place.keys.public_key(Path::new(&key))),
+        owner: true,
+    };
+    ledger.append(&place, &old(ada(), registered), Some(&key), &[]);
+    let act = proposal(
+        "money-has-currency",
+        "Every amount names its currency.",
+        None,
+    );
+    let written = old(agent(), act).signed_part();
+    let signed = written.replace(r#""claim":{"#, r#""colour":"ultramarine","claim":{"#);
+    assert_ne!(signed, written);
+    ledger.append_signed(&place, &signed, None, &[]);
+
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    refused_naming(
+        &outcome,
+        &["entry 2, proposed: ", "/signed: /colour"],
+        "ultramarine",
+    );
+    assert!(!outcome.stderr.contains("entry 1,"), "{outcome:?}");
     assert!(!place.store_folder().exists());
 }
 
