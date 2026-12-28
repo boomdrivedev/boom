@@ -86,8 +86,6 @@ fn narrative_with_bos_note(place: &Place, bo: &str) -> (String, String) {
         "--paragraph",
         "2",
         "Name the claim.",
-        "--person",
-        "bo",
         "--key",
         bo,
     ])["note"]

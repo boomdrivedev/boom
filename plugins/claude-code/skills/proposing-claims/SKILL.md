@@ -126,6 +126,15 @@ Change the words, or keep a word on purpose, such as a quote of a
 person. A line that holds `boom: allow <word>` gives no warning for that
 word.
 
+`boom propose` refuses a statement, a body or a provenance that holds
+what looks like a secret: a token, a private key, or a run of 32 or more
+capitals, small letters and digits. The refusal names the claim and the
+line of the body, or the field of the entry. No line allows one. Shorten
+an example of a token, a key or a signature, and put an ellipsis in place
+of the rest: `ghp_0a1B…`. A fingerprint with its label, `sha256:<hex>`,
+passes, and so does a path. Where the words hold a real secret, take it
+out and replace the secret where it is in use.
+
 ## Name no client
 
 A public design names no client, no client's machine and no private

@@ -73,7 +73,8 @@ person to read. `boom page` with no name serves the design book. These
 pages are for the person. You read a narrative with `boom show`.
 
 Where Boom says that its tables are stale, the store's log holds an entry
-that this version of Boom does not read. The claims that you get are those
+that this version of Boom does not read, or whose rule set it does not
+know. The claims that you get are those
 of the entries before it. Tell the person the entry and its event that
 Boom named, and that a newer Boom reads it. Stop your writes to Boom until
 then: Boom refuses each one. Do not run a refused write again.
@@ -122,7 +123,9 @@ written in the person's name:
   it rejects. A drop names no note.
 - `boom note`: a person writes a note on one paragraph of a version of
   any claim, its statement or a paragraph of its body, and may give the
-  words that the note is about with `--selected`.
+  words that the note is about with `--selected`. The key that signs the
+  note says who writes it: `boom note` and `boom page` take no
+  `--person`.
 - `boom send`, and Send in the bar of `boom page`: a person sends every
   note of theirs not yet sent, once they finish reading, in one entry in
   their name with no key. You never send a person's notes, though no

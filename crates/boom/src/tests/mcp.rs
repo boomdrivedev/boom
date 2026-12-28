@@ -629,6 +629,22 @@ fn a_key_given_to_propose() {
     assert_eq!(place.log(), before);
 }
 
+/// No tool takes a person's name, and says that the key gives it.
+#[test]
+fn a_person_given_to_propose() {
+    let place = Place::new();
+    place.made();
+    let before = place.log();
+    let mut arguments = a_proposal();
+    arguments["person"] = json!("ada");
+    let reason = refusal(&place.call("propose", arguments));
+    assert!(
+        reason.contains("takes no argument person: the key that signs an act says who signs it"),
+        "{reason}"
+    );
+    assert_eq!(place.log(), before);
+}
+
 #[test]
 fn an_accept_asked_of_the_server() {
     let place = Place::new();
@@ -873,6 +889,10 @@ fn the_instructions_name_the_note() {
     );
     assert!(instructions.contains("boom page"), "{instructions}");
     assert!(instructions.contains("boom note"), "{instructions}");
+    assert!(
+        instructions.contains("the key that signs the note says who writes it"),
+        "{instructions}"
+    );
 }
 
 #[test]

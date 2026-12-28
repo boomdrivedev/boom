@@ -49,7 +49,11 @@ stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
 may write one of the three before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
-log and the sync go on.
+log and the sync go on. An entry of a rule set later than `judge::RULES`,
+in an event that the judge reads, stops them the same way and is never
+recorded as not counted; `stopped` then names its `rules` too, and the
+WebAssembly module's `stopped` gives a host the stop of an event
+(`each-event-is-critical-unless-its-schema-marks-it-skippable`).
 Each read answers from them, says so on standard error with the entry and
 its event, and gives `stopped` in its JSON, beside `head` where it gives
 that; each hook and
@@ -71,7 +75,8 @@ each level of its tables with the claims that bind it, and `acts`,
 the accept, the send back and the drop of each batch that waits by its
 person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
-names, which boom's tests replay; `cloud-acts` holds a member's acts as
+names, then its person's acts on each intent that the intent's state
+allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
@@ -105,7 +110,9 @@ judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It gives the authors of a person's accept or reject: the person,
+it. It writes the signed part of a person's accept, reject, split, mark
+done, reopen or cancel of an intent the same way, and `boom intent`
+writes its acts through it. It gives the authors of a person's accept or reject: the person,
 each version that it names with the actor of the entry that proposed
 it, and `by_author`, whether the person proposed one, so the cloud's
 typed method refuses an act by the version's author with no copy of the
@@ -126,6 +133,21 @@ machine's, and `judge:test` the module, in bun's SQLite in memory. boom's flake 
 package `boom-judge-wasm`, built for size by `crates/judge/build-wasm.sh`,
 the script that the module's test builds it with: cargo's profile
 `wasm`, stripped of its debug data, then wasm-opt.
+An entry keeps the words that a person or an agent wrote as they are,
+paths included, and holds no secret's form: a known token, a private key
+or a long run of mixed characters. `crates/boom/src/fit.rs` is the one
+check of a new entry, before a person's key signs and again at its
+commit, alone and in boom host. It holds the entry's signed part, its
+schema, the text of each body that its event is the first to carry, and
+weir's own check of a commit, and a refusal names the field, or the claim
+and the line, and no part of the value. The signed part of an act on a
+key, `v1.Registered`, `v2.KeyAdded` and `v2.KeyRemoved`, may hold a
+key's long run, and no path. A body that a store holds already is held
+to nothing. The forms are weir's, in its crate `weir-words`, and boom has
+no pattern of its own. `crates/boom/src/ledger.rs` says what each field
+of each event holds, words that somebody wrote or an identifier, and a
+test fails an event of the set with no reading
+(`boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs`).
 An agent proposes, a person accepts or rejects with a security key, and
 from rule set 7 with a passkey too, whose key the store registers as a
 security key and whose signature, in OpenSSH's form
@@ -166,6 +188,10 @@ and lets go of a store that it holds alone before a person's key signs,
 and opens the store again once it has signed, so boom host may end and
 other commands write while the person touches the key
 (`a-command-holds-no-connection-to-boom-host-while-a-persons-key-signs`).
+Before that, `Store::sign` looks whether the rules allow the act as the
+store stands and whether the store, as the cloud speaks it, takes its
+event, which it asks `boom host` with `look`. Where either does not, boom
+refuses the act and asks for no touch.
 `boom page` signs each act on a thread of its own, and the form's answer
 waits for it while the page answers on and reloads nothing: the place
 of the act says "Touch your security key" and names the key by its kind
@@ -189,7 +215,12 @@ so (`a-resident-writes-why-it-ends`). A command that starts it gives it
 `host.log.1`. For a
 drive that an account's `host.toml` names, boom host sends each file
 that a new entry names to the cloud before it commits the entry's
-event, and sends the files of each event that waits to push. It fetches
+event, and sends the files of each event that waits to push. It holds no
+lock during a commit's send, so it answers each other read and commit
+meanwhile, of the same drive too: once the send ends it looks again at
+the stop and at the base right before it writes, and answers that the
+store moved where another commit came first. A commit in hand keeps it
+from ending as idle (`a-call-that-can-wait-never-holds-a-queue`). It fetches
 each file that its store lists and the machine lacks, and keeps the
 file only once its bytes match its size and fingerprint. The files of a
 drive that no account holds, whatever its id, stay on the machine, sent
@@ -197,7 +228,10 @@ and fetched by nothing; the host's own `host.toml`, which lists those
 drives, attaches none.
 `boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
-store, each entry at its number, and leaves the file as it was. It
+store, each entry at its number, and leaves the file as it was. It holds
+each entry of the file to the check of a new entry before it makes the
+store, but for the text of an old body, and names each entry that fails
+by its number, its act and its field. It
 refuses a file whose first entry is the first entry of another drive's
 store in the same folder, naming that store, and where a drive has no
 store, boom's words name the folder's stores by drive, with
@@ -211,7 +245,12 @@ in `BOOM_REPOSITORY`, or matched by its git remote against the
 repositories an owner registers with `boom repo add`, from the store's
 tables, which `boom verify` checks against the tree and a full replay, and
 `boom search` finds the claims that stand by their words, in a
-repository or every repository.
+repository or every repository. Where a table differs from the replay,
+and only once the tree and the head of each signed act hold, `boom
+verify` shuts the store, takes the file of the tables away and opens the
+store again, which builds the tables from the log. It writes nothing to
+the log, and where it stops in the middle the next command that opens
+the store builds them.
 `boom rules` prints each accepted rule that binds a repository, one line
 each with its name and its statement, for an agent to start with: the
 whole system's first, then the repository's, then those of each of its
@@ -220,6 +259,11 @@ the repository gives the number of each of the three, each rule one
 time. It cuts nothing, and its bytes change only where a claim that it
 gives changes, comes or leaves
 (`boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with`).
+One JSON object on its standard input, `{"entry": {"of", "kinds"},
+"rules"}`, asks for less: `of` `repository` gives the same text of those
+kinds alone, and `work` gives each rule that `rules` names, whole, a
+superseded or withdrawn one marked on its first line
+(`a-launched-session-starts-with-what-its-stage-its-repository-and-its-work-name`).
 A version that amends a draft supersedes that draft, so a person
 accepts the newest draft of a claim, on the nearest version in its line
 of bases that a person accepted.
@@ -520,14 +564,20 @@ repository, as much as a passing gate.
 When to run tests:
 
 - Not after each edit. Finish a piece that can work, then test it once.
-- Commit the piece, then run `sluice exec <branch>`, the branch your
-  work lands on, and change nothing until it ends. It asks Moon for what
-  your change affects, saves each pass, and the merge reuses it. A
-  `moon run` by hand saves nothing, and the merge runs it again.
+- Before you end, run the quick checks of each project you changed, and
+  of no other: its format, its lint and its type check, and the tests of
+  what you changed, each as `sluice exec <branch> -- moon run
+  <project>:<task>`. A formatter runs by itself. The merge queue runs
+  every check that the merge requires, so never run `sluice exec
+  <branch>` with no command after it, unless your task is to verify a
+  change.
 - After a failure, run the failed test alone until it passes.
 - Then submit.
 - Start tests through Moon, not `cargo test`: a run past Moon reuses
   nothing and saves nothing. One test while you debug is the exception.
+
+On a branch that lands on a bolt, write the test and run none: the bolt's
+whole tests run on another computer before it goes to main.
 
 ## Checks
 
@@ -563,10 +613,8 @@ main until `stable` holds that set
 (`each-pin-on-main-is-on-its-dependency-channel`).
 
 Run checks through sluice, so the agents on this host take turns under
-its bound. Run the gate's layers before a submit with `sluice exec main`,
-and one check with `sluice exec main -- moon run <project>:<task>`. Then
-submit. The queue runs the gate one time for each submission. The
-projects are those `.moon/workspace.yml` lists:
+its bound, each check as "When to run tests" says. The queue runs the
+gate one time for each submission. The projects are those `.moon/workspace.yml` lists:
 `boom` (`crates/boom`, the engine), `program` (`crates/boom-program`, the
 program `boom` and the end-to-end tests that run it), `judge`
 (`crates/judge`, which `boom` depends on), `claude-code` (`plugins/claude-code`), `nix`

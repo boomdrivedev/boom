@@ -466,6 +466,7 @@ impl Place {
             boom_drive: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
+            push_wait: boom::store::PushWait::default(),
             store_speaks: boom::store::Speaks::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
@@ -505,7 +506,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, keys, &self.env)
+        boom::cli::run_with_input(all, keys, &self.env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store, signing with the test's keys.
@@ -702,7 +703,12 @@ impl Place {
     /// store's materializers alone.
     pub fn synced_by_hand(&self, events: &[boom::entry::Event]) {
         self.opened()
-            .commit_inputs(events.iter().map(|event| event.input().unwrap()).collect())
+            .commit_inputs(
+                events
+                    .iter()
+                    .map(|event| event.input(boom::checkers::own()).unwrap())
+                    .collect(),
+            )
             .unwrap();
     }
 
@@ -724,6 +730,16 @@ impl Place {
     /// agent's proposal of `after-the-stop`.
     pub fn stopped_by(&self, event: &str) {
         self.brought(&[(event, unread_args()), proposal_after_the_stop()]);
+    }
+
+    /// Brings an agent's proposal of `of-a-later-rule-set` under the rule
+    /// set `rules`, one that boom does not know and which stops the tables,
+    /// and then an agent's proposal of `after-the-stop`.
+    pub fn stopped_by_rule_set(&self, rules: u32) {
+        self.brought(&[
+            proposal_of("of-a-later-rule-set", rules),
+            proposal_after_the_stop(),
+        ]);
     }
 
     /// Commits `inputs` as they are, whatever they hold, as an older boom
@@ -893,15 +909,28 @@ const NAMES_OF_VERSION_1: &[&str] = {
 /// the cloud speaks only at version 1 opens.
 pub const SPEAKS_1: boom::store::Speaks = boom::store::Speaks(weir_resident::check::Spoken {
     names: NAMES_OF_VERSION_1,
-    check: boom::events::check,
+    checker: boom::events::checker,
     makers: &[],
 });
+
+/// The checker of an event `v1.Any` whose schema takes every value, for the
+/// event `name`.
+fn takes_everything(_name: &str) -> Result<weir_instance::Checker, weir_instance::Refused> {
+    weir_instance::checker(
+        &[weir_instance::Version {
+            number: 1,
+            files: &[("Any", "{}")],
+            shared: None,
+        }],
+        "v1.Any",
+    )
+}
 
 /// boom's store as an older boom's weir spoke it, which checked no event
 /// of a commit.
 const UNCHECKED: weir_resident::check::Spoken = weir_resident::check::Spoken {
     names: NAMES_OF_VERSION_1,
-    check: |_, _| Ok(()),
+    checker: takes_everything,
     makers: &[],
 };
 
@@ -919,7 +948,7 @@ fn taking(
             >::synced(name));
         }
     }
-    weir_resident::store::Opening::new(
+    let mut opening = weir_resident::store::Opening::new(
         &weir_resident::store::Folders {
             data: location.folder.clone(),
             state: location.folder.clone(),
@@ -929,14 +958,16 @@ fn taking(
         schema,
         spoken,
         weir_resident::store::Build::new(boom::version::tree(), boom::version::build()),
-    )
+    );
+    opening.fields = boom::ledger::fields();
+    opening
 }
 
 /// boom's store as a newer boom offers it, whose sync brings events that
 /// this boom does not read.
 const BROUGHT: weir_resident::check::Spoken = weir_resident::check::Spoken {
     names: &["v1.Proposed", "v6.IntentAnswered", "v99.Example"],
-    check: |_, _| Ok(()),
+    checker: takes_everything,
     makers: &[],
 };
 
@@ -965,9 +996,15 @@ pub fn unread_args() -> serde_json::Value {
 
 /// An agent's proposal of `after-the-stop`, as the sync brings it.
 pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
+    proposal_of("after-the-stop", boom::judge::RULES)
+}
+
+/// An agent's proposal of the invariant `name` under the rule set `rules`,
+/// as the sync brings it.
+pub fn proposal_of(name: &str, rules: u32) -> (&'static str, serde_json::Value) {
     let entry = boom::entry::Entry {
         at: 1_763_424_120,
-        rules: boom::judge::RULES,
+        rules,
         read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-9".to_owned(),
@@ -975,7 +1012,7 @@ pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
         act: boom::entry::Act::Proposed {
             claim: Box::new(boom::claim::Proposal::new(
                 boom::claim::Kind::Invariant,
-                "after-the-stop",
+                name,
                 "A refund never exceeds the payment.",
                 Vec::new(),
                 None,
@@ -1177,6 +1214,14 @@ pub fn accept_entry(person: &str, name: &str, version: &str) -> boom::entry::Ent
 /// The remote of the repository `shop` in the tests.
 pub const SHOP_REMOTE: &str = "git@github.com:example/shop.git";
 
+/// Makes `at` a git folder with no commit and no configuration.
+pub fn git_folder(at: &Path) {
+    for part in ["objects", "refs"] {
+        std::fs::create_dir_all(at.join(part)).unwrap();
+    }
+    std::fs::write(at.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
 impl Place {
     /// Makes the empty folder `name` in the place, giving its path.
     pub fn empty_folder(&self, name: &str) -> PathBuf {
@@ -1194,10 +1239,11 @@ impl Place {
 
     /// Makes a repository's folder `name` in the place, holding a `.git`
     /// folder whose configuration names `remote` as its `origin`, where
-    /// it is given, giving its path.
+    /// it is given, giving its path. The folder holds what git asks of a
+    /// repository, and no commit.
     pub fn repository(&self, name: &str, remote: Option<&str>) -> PathBuf {
         let folder = self.empty_folder(name);
-        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        git_folder(&folder.join(".git"));
         let mut config = String::from("[core]\n\tbare = false\n");
         if let Some(remote) = remote {
             config.push_str(&format!("[remote \"origin\"]\n\turl = {remote}\n"));
@@ -1222,7 +1268,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` on the place's store with `cwd` its working folder.
@@ -1232,7 +1278,7 @@ impl Place {
         let store = self.store_arg();
         let mut all: Vec<&str> = args.to_vec();
         all.extend(["--store", &store]);
-        boom::cli::run(all, &self.keys, &env)
+        boom::cli::run_with_input(all, &self.keys, &env, &mut std::io::empty())
     }
 
     /// Runs `args` with `--json` and `cwd` its working folder, asserting

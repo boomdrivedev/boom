@@ -2,8 +2,6 @@
 //! made by its materializers, each the judge's, opened in weir-resident's
 //! kit and held to what the judge replays from the same entries.
 
-use std::sync::PoisonError;
-
 use boom::entry::{Act, Entry, Event, Round};
 use boom::ledger::{self, Logged};
 use boom::store;
@@ -113,37 +111,38 @@ impl Held {
 /// Brings `events` into a store of their own, and gives what it holds.
 fn in_a_store(events: Vec<(String, Value)>) -> Held {
     kit::run(Setup::default(), |kit| async move {
-        let store = kit.store(ledger::schema(), ledger::SPOKEN).await;
+        let store = kit
+            .store_with(ledger::schema(), ledger::SPOKEN, ledger::fields())
+            .await;
         let inputs = events
             .iter()
             .map(|(name, args)| ledger::raw(name, args.clone()).unwrap())
             .collect();
         store.commit(inputs).await.unwrap();
-        let leader = store.leader().unwrap();
-        let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
-        let conn = boom::db::Sqlite(db.state_conn());
-        let mut statement = db
-            .eventlog_conn()
-            .prepare(
+        let logged: Vec<Logged> = store
+            .log()
+            .unwrap()
+            .rows(
                 "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, \
                  sessionId FROM eventlog ORDER BY seqNumGlobal",
+                &[],
             )
-            .unwrap();
-        let logged: Vec<Logged> = statement
-            .query_map([], |row| {
-                Ok(Logged {
-                    number: row.get::<_, i64>(0)? as u64,
-                    parent: row.get::<_, i64>(1)? as u64,
-                    name: row.get(2)?,
-                    args: serde_json::from_str(&row.get::<_, String>(3)?).unwrap(),
-                    client: row.get(4)?,
-                    session: row.get(5)?,
-                })
-            })
             .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        Held::of(&conn, logged)
+            .into_iter()
+            .map(|row| {
+                let row = boom::db::row_of_object(Value::Object(row));
+                Logged {
+                    number: row.get(0).unwrap(),
+                    parent: row.get(1).unwrap(),
+                    name: row.get(2).unwrap(),
+                    args: serde_json::from_str(&row.get::<String>(3).unwrap()).unwrap(),
+                    client: row.get(4).unwrap(),
+                    session: row.get(5).unwrap(),
+                }
+            })
+            .collect();
+        let tables = boom::store::Leading::of(&store).unwrap();
+        Held::of(&tables, logged)
     })
 }
 
@@ -161,7 +160,9 @@ pub(super) fn held_to_the_judges_replay(held: Held) {
     // events carry.
     let read: Vec<boom::entry::Event> = logged
         .iter()
-        .map(|event| boom::entry::Event::read(&event.name, &event.args).unwrap())
+        .map(|event| {
+            boom::entry::Event::read(&event.name, &event.args, boom::checkers::own()).unwrap()
+        })
         .collect();
     let bodies: std::collections::BTreeMap<String, Vec<u8>> = read
         .iter()
@@ -563,15 +564,13 @@ fn generated(seed: u64) -> Place {
                     let named = format!("{}@{}", target.name, target.version);
                     let paragraph = (1 + numbers.below(3)).to_string();
                     let words = format!("A note that the generator wrote at {act}.");
-                    let (person, key) = persons[numbers.below(2)];
+                    let (_, key) = persons[numbers.below(2)];
                     tried(&[
                         "note",
                         &named,
                         "--paragraph",
                         &paragraph,
                         &words,
-                        "--person",
-                        person,
                         "--key",
                         key,
                     ]);

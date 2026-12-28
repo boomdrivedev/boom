@@ -304,7 +304,7 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
         );
         write_act(writes, seq, signed, None, false, None, signature);
     };
-    let read = match Event::read(&event.name, &event.args) {
+    let read = match Event::read(&event.name, &event.args, crate::checkers::own()) {
         Ok(read) => read,
         Err(why) => {
             let signed = Event::signed_of(&event.args);

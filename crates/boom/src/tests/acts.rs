@@ -419,8 +419,6 @@ fn a_passkey_signs_the_judges_send_back() {
         "--paragraph",
         "2",
         "Name the claim.",
-        "--person",
-        "bo",
         "--key",
         &bo,
     ]);

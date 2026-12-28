@@ -203,8 +203,6 @@ fn two_notes_on_one_paragraph() {
             "--paragraph",
             "2",
             &format!("{person} asks which log."),
-            "--person",
-            person,
             "--key",
             key,
         ]);

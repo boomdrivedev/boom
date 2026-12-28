@@ -86,6 +86,20 @@ fn rule_line((claim, version): Given<'_>) -> String {
     )
 }
 
+/// The lines of `body`, each set in under the line of its rule.
+pub(crate) fn set_in(body: &str) -> String {
+    body.trim_end()
+        .lines()
+        .map(|line| {
+            if line.trim().is_empty() {
+                "\n".to_owned()
+            } else {
+                format!("  {line}\n")
+            }
+        })
+        .collect()
+}
+
 /// The lines of the decisions and the assumptions of `claims`: for each
 /// kind with one claim at least, its count, then each claim by name.
 fn by_name(claims: &[Given<'_>]) -> String {
@@ -217,13 +231,7 @@ pub fn edit_layer(
         for rule in rules {
             text.push_str(&rule_line(rule));
             if let Some(body) = body(rule.1)? {
-                for line in body.trim_end().lines() {
-                    if line.trim().is_empty() {
-                        text.push('\n');
-                    } else {
-                        text.push_str(&format!("  {line}\n"));
-                    }
-                }
+                text.push_str(&set_in(&body));
             }
         }
     }
@@ -502,18 +510,29 @@ fn delivered(registered: &[crate::judge::Repository], repository: &str) -> bool 
 }
 
 /// The path of `file` from the root of its worktree, with `/` between
-/// its parts; none where boom finds no root above it.
-pub fn path_in_worktree(file: &Path) -> Option<String> {
-    let root = repository::root(&terms::folder_of(file)?)?;
-    let inside = file.strip_prefix(&root).ok()?;
-    let parts: Option<Vec<&str>> = inside
-        .components()
-        .map(|part| match part {
+/// its parts; none where git finds no worktree that holds it.
+pub fn path_in_worktree(file: &Path) -> Result<Option<String>, Failure> {
+    let Some(folder) = terms::folder_of(file) else {
+        return Ok(None);
+    };
+    let Some(prefix) = repository::in_worktree(&folder)? else {
+        return Ok(None);
+    };
+    let absolute = std::path::absolute(file)
+        .map_err(|why| Failure::NotRun(format!("{}: {why}", file.display())))?;
+    let Ok(inside) = absolute.strip_prefix(&folder) else {
+        return Ok(None);
+    };
+    let parts: Option<Vec<&str>> = std::iter::once(Some(prefix.as_str()))
+        .filter(|prefix| *prefix != Some(""))
+        .chain(inside.components().map(|part| match part {
             std::path::Component::Normal(part) => part.to_str(),
             _ => None,
-        })
+        }))
         .collect();
-    Some(parts?.join("/")).filter(|path| !path.is_empty())
+    Ok(parts
+        .map(|parts| parts.join("/"))
+        .filter(|path| !path.is_empty()))
 }
 
 /// A context that the edit gives: its name, the counts of its claims,
@@ -555,7 +574,7 @@ pub fn pre_tool_use(
         else {
             return Ok(None);
         };
-        let inside = path_in_worktree(&file);
+        let inside = path_in_worktree(&file)?;
         let shown = file.display().to_string();
 
         // The old words of the text that the tool writes.
@@ -588,16 +607,7 @@ pub fn pre_tool_use(
                     continue;
                 }
                 let layer = edit_layer(given, &claims, |version| {
-                    version
-                        .proposal
-                        .body
-                        .as_deref()
-                        .map(|fingerprint| {
-                            String::from_utf8(store::blob(conn, fingerprint)?).map_err(|_| {
-                                Failure::not_run(format!("the blob {fingerprint} is not text"))
-                            })
-                        })
-                        .transpose()
+                    store::body_text(conn, version.proposal.body.as_deref())
                 })?;
                 gives.push(Gives {
                     name,

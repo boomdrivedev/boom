@@ -147,7 +147,7 @@ fn no_key_in_the_settings() {
 }
 
 #[test]
-fn two_persons_and_no_person() {
+fn two_persons_and_the_key_of_the_settings() {
     let place = Place::new();
     let ada = place.made();
     let bo = place.registered(&ada, "bo", 2);
@@ -160,8 +160,6 @@ fn two_persons_and_no_person() {
             "--paragraph",
             "0",
             &format!("Say which record, {person}."),
-            "--person",
-            person,
             "--key",
             key,
         ]);
@@ -169,8 +167,9 @@ fn two_persons_and_no_person() {
     }
     let page = served(&place, &[]);
     counts_none(&page.at(""));
-    let bos = served(&place, &["--person", "bo"]);
-    counts(&bos, &bos.at(""), "1 note not yet sent", "/");
+    // The key of Boom's settings says whose page it is.
+    place.settings_key(&bo);
+    counts(&page, &page.at(""), "1 note not yet sent", "/");
 }
 
 // A send from the page
@@ -278,7 +277,7 @@ fn a_send_where_the_page_knows_no_person() {
     let response = page.sent("/");
     assert_eq!(response.status, 400, "{}", response.body);
     assert!(
-        response.body.contains("boom page --person &lt;name&gt;"),
+        response.body.contains("set key in Boom"),
         "{}",
         response.body
     );

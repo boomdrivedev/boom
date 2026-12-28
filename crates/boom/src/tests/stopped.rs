@@ -1,7 +1,9 @@
-//! A store whose log holds an event that boom does not read: its tables
-//! stop before it and stay as they were, a read answers from them and
-//! says that they are stale, and each write is refused before a key is
-//! asked (no-event-stops-a-stores-tables).
+//! A store whose log holds an event that boom does not read, or an entry
+//! of a rule set that boom does not know: its tables stop before it and
+//! stay as they were, a read answers from them and says that they are
+//! stale, and each write is refused before a key is asked
+//! (no-event-stops-a-stores-tables,
+//! each-event-is-critical-unless-its-schema-marks-it-skippable).
 
 use super::hooks_store::{edit, reason, sluice, started, FORGE};
 use super::host::Serving;
@@ -518,7 +520,7 @@ fn a_page_of_a_stopped_store() {
     place.made_by("ada");
     place.narrative("boom-end-to-end", "Boom, end to end", NARRATIVE, &[]);
     place.stopped_by(ANSWERED);
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     for html in [
         page.page("boom-end-to-end").body,
         page.at("waiting").body,
@@ -550,7 +552,7 @@ fn a_page_that_a_stopped_store_lacks() {
         "v/after-the-stop",
     ];
     {
-        let page = served(&place, &["--person", "ada"]);
+        let page = served(&place, &[]);
         for path in paths {
             let lacks = page.at(path);
             assert_eq!(lacks.status, 404, "{path}: {}", lacks.body);
@@ -558,7 +560,7 @@ fn a_page_that_a_stopped_store_lacks() {
         }
     }
     place.stopped_by(ANSWERED);
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     for path in paths {
         let lacks = page.at(path);
         assert_eq!(lacks.status, 404, "{path}: {}", lacks.body);
@@ -795,7 +797,7 @@ fn a_note_from_a_page_of_a_stopped_store() {
     place.stopped_by(ANSWERED);
     let signatures = place.keys.signatures();
     let rows = place.rows();
-    let page = served(&place, &["--person", "ada"]);
+    let page = served(&place, &[]);
     let target = format!("boom-end-to-end@{version}");
     for (path, body, words) in [
         (
@@ -819,5 +821,171 @@ fn a_note_from_a_page_of_a_stopped_store() {
         assert!(html.contains(words), "{path}: {html}");
     }
     assert_eq!(place.keys.signatures(), signatures, "a key was asked");
+    assert_eq!(place.rows(), rows);
+}
+
+// An entry of a rule set that boom does not know
+
+/// A rule set later than boom's.
+const LATER: u32 = boom::judge::RULES + 1;
+
+/// What boom says of the tables that stop before entry 3, a `v1.Proposed`
+/// of the rule set [`LATER`].
+fn stale_by_rule_set() -> String {
+    format!("the tables are stale: they stop before entry 3, v1.Proposed, of rule set {LATER}, which this boom does not know; a newer boom judges it")
+}
+
+/// The stop before that entry, as an answer gives it.
+fn stop_by_rule_set() -> Value {
+    json!({"number": 3, "event": "v1.Proposed", "rules": LATER})
+}
+
+/// The tables stand as of the entry before the one of a later rule set,
+/// with no judgment of it or of the good entry after it, and the log holds
+/// all four.
+#[test]
+fn the_tables_stay_as_before_an_entry_of_a_later_rule_set() {
+    let place = Place::new();
+    place.made();
+    place.proposed(MONEY, "Every amount names its currency.");
+    let before = tables(&place);
+    place.stopped_by_rule_set(LATER);
+    assert_eq!(tables(&place), before);
+    assert_eq!(place.run(&["log"]).code, 0);
+    assert_eq!(tables(&place), before);
+    assert_eq!(
+        place.event_names(),
+        ["v1.Registered", "v1.Proposed", "v1.Proposed", "v1.Proposed"]
+    );
+}
+
+/// Each read, in words and in JSON, alone and through `boom host`, says
+/// that the tables stopped, before which entry, of which rule set, and
+/// that a newer boom judges it.
+#[test]
+fn a_read_of_a_store_stopped_by_a_rule_set() {
+    let place = Place::new();
+    place.made();
+    place.proposed(MONEY, "Every amount names its currency.");
+    place.stopped_by_rule_set(LATER);
+    let says = |args: &[&str]| {
+        let outcome = place.run(args);
+        assert_eq!(outcome.code, 0, "{args:?}: {outcome:?}");
+        let words = stale_by_rule_set();
+        assert_eq!(outcome.stderr.matches(&words).count(), 1, "{outcome:?}");
+        outcome
+    };
+    let reads = [
+        &["log"][..],
+        &["query", "--repository", "shop"],
+        &["rules", "--repository", "shop"],
+        &["search", "--proposed", "--all"],
+        &["show", MONEY],
+        &["intents"],
+    ];
+    let read = || {
+        for args in reads {
+            says(args);
+            let json = says(&[args, &["--json"]].concat());
+            assert_eq!(answered(&json)["stopped"], stop_by_rule_set(), "{args:?}");
+        }
+    };
+    read();
+    let serving = Serving::of(&place.store, None);
+    read();
+    drop(serving);
+}
+
+/// `boom page` says it on the page of what waits, which gives no batch of
+/// an entry from the stop on.
+#[test]
+fn a_page_of_a_store_stopped_by_a_rule_set() {
+    let place = Place::new();
+    place.made_by("ada");
+    place.proposed(MONEY, "Every amount names its currency.");
+    place.stopped_by_rule_set(LATER);
+    let page = served(&place, &[]);
+    let html = page.at("waiting").body;
+    assert!(
+        html.contains(&format!("This page is stale: {}.", stale_by_rule_set())),
+        "{html}"
+    );
+    assert!(html.contains(MONEY), "{html}");
+    assert!(!html.contains("after-the-stop"), "{html}");
+}
+
+/// A write exits 3 with the stop's words, and `boom verify` checks the
+/// entries before the stop, names the rule set and exits 3.
+#[test]
+fn a_write_and_a_verify_of_a_store_stopped_by_a_rule_set() {
+    let place = Place::new();
+    let ada = place.made();
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    place.stopped_by_rule_set(LATER);
+    let signatures = place.keys.signatures();
+    let accept = place.run(&["accept", &format!("{MONEY}@{money}"), "--key", &ada]);
+    assert_eq!(accept.code, 3, "{accept:?}");
+    assert!(accept.stderr.contains(&stale_by_rule_set()), "{accept:?}");
+    assert_eq!(place.keys.signatures(), signatures, "a key was asked");
+    assert_eq!(place.event_names().len(), 4);
+    let verify = place.run(&["verify"]);
+    assert_eq!(verify.code, 3, "{verify:?}");
+    assert!(
+        verify.stdout.contains(&format!(
+            "The entries from 3, v1.Proposed, on are not checked: this boom does not know its rule set {LATER}."
+        )),
+        "{verify:?}"
+    );
+}
+
+/// Once the entry's rule set is one that boom knows, the tables, made
+/// again from the log, hold every entry, each counted. The entry takes
+/// here boom's own rule set: the judge's tests read one log, unchanged, by
+/// a judge that knows a rule set and by one that does not.
+#[test]
+fn the_tables_fill_whole_once_the_rule_set_is_known() {
+    let place = Place::new();
+    place.made();
+    place.proposed(MONEY, "Every amount names its currency.");
+    place.stopped_by_rule_set(LATER);
+    place.alter_event(
+        3,
+        &format!(r#"\"rules\":{LATER}"#),
+        &format!(r#"\"rules\":{}"#, boom::judge::RULES),
+    );
+    place.tables_deleted();
+    let log = place.json(&["log"]);
+    assert_eq!(log["stopped"], Value::Null, "{log}");
+    let entries = log["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 4, "{log}");
+    assert!(
+        entries.iter().all(|entry| entry["counted"] == true),
+        "{log}"
+    );
+    for name in ["of-a-later-rule-set", "after-the-stop"] {
+        assert_eq!(place.json(&["show", name])["claim"], name);
+    }
+}
+
+/// `boom host` commits no entry of a rule set that boom does not know,
+/// which would stop the store's tables.
+#[test]
+fn boom_host_refuses_an_entry_of_a_later_rule_set() {
+    let place = Place::new();
+    place.made();
+    let rows = place.rows();
+    let serving = Serving::of(&place.store, None);
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &host::Identity::own()).unwrap();
+    let (name, args) = support::proposal_of("of-a-later-rule-set", LATER);
+    let refused = client
+        .commit_raw("local", 1, vec![json!({"name": name, "args": args})])
+        .unwrap_err();
+    assert!(
+        format!("{refused:?}").contains(&format!("rule set {LATER}")),
+        "{refused:?}"
+    );
+    drop(client);
+    drop(serving);
     assert_eq!(place.rows(), rows);
 }

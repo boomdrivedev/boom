@@ -56,9 +56,12 @@ claims that hold.
   an event that this boom does not read, such as a `v6.IntentAnswered`
   or a `v7.RepositorySet`, its tables are stale from there: they stop
   before that event and stay as the entries before it made them, while
-  the log and the sync go on. Each read answers from them and says so on
-  standard error, naming the entry and its event, with `stopped` in its
-  JSON. Each result of `boom mcp` gives those words after
+  the log and the sync go on. They stop the same way before an entry of
+  a rule set later than this boom knows, which it never records as not
+  counted, and boom then names the rule set too, as `rules` in
+  `stopped`. Each read answers from them and says so on standard error,
+  naming the entry and its event, with `stopped` in its JSON. Each
+  result of `boom mcp` gives those words after
   its command's JSON, and `boom page` gives them on each page, one that
   it lacks among them. Each write is refused, exit 3, before a key is
   asked. `boom wait` exits 3 where the round has not ended before that
@@ -82,9 +85,11 @@ claims that hold.
   whole system, each repository and each context, with the claims that
   bind it. `acts` gives the acts that end the round on each
   batch that waits: the accept of its person where Boom takes it, the
-  send back and the drop. Each act gives what was asked, the signed
+  send back and the drop. It gives too the acts on each intent that the
+  intent's state allows. Each act gives what was asked, the signed
   part that boom's judge writes, the bytes that a signature signs
-  over it, and the authors of the versions that it names. The example
+  over it, and, for an act on a batch, the authors of the versions that
+  it names. The example
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
   `intents` holds each act on an intent and each of its states. Each image of a page keeps the address that its body
@@ -224,8 +229,9 @@ claims that hold.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
-  proposed, and a person's with `--person`, for the versions that the
-  person proposed. A withdrawn version leaves each list of what waits.
+  proposed, and a person's with `--person`, since no key signs it, for
+  the versions that the person proposed. A withdrawn version leaves
+  each list of what waits.
   `boom search --proposed` lists the versions that wait, each with its
   author and its age.
 - **A claim leaves force when another supersedes it.** `boom supersede
@@ -309,9 +315,10 @@ claims that hold.
   level gives the context with its statement and its paths. The crate
   writes the
   signed part of a person's accept, send back or drop of a batch that
-  waits, from the tables alone, and the bytes that a signature signs over
-  it, which a passkey signs as its challenge. `boom page` writes its
-  acts through it, so the machine and a page sign one signed part for
+  waits, and of their accept, reject, split, mark done, reopen or cancel
+  of an intent, from the tables alone, and the bytes that a signature
+  signs over it, which a passkey signs as its challenge. `boom page` and
+  `boom intent` write their acts through it, so the machine and a page sign one signed part for
   one act. It gives the authors of a person's accept or reject: the
   person, each version that it names with the actor of the entry that
   proposed it, and whether the person proposed one of them, so the
@@ -419,8 +426,10 @@ claims that hold.
   names. Else it takes the one `BOOM_REPOSITORY` names, which a launcher
   such as flume sets. Else it takes the registered repository whose
   remote matches a remote of the git repository that holds the working
-  folder. No file in a repository names it: boom reads no
-  `.config/boom.toml`.
+  folder. boom asks git for that repository, so a bare clone and a
+  worktree of one answer as any other clone, and so does the folder
+  `<name>` that holds a host's one bare clone, `<name>.git`. No file in a repository
+  names it: boom reads no `.config/boom.toml`.
 - **An owner registers each repository.** `boom repo add <name> --remote
   <url> --key <key>` registers a repository and its remote, as an act
   that the owner signs in the log. `boom repo set` changes its remote or
@@ -448,7 +457,9 @@ claims that hold.
   rule one time. It cuts nothing, and gives no body: `boom show <name>`
   gives a rule whole. Its bytes stay the same until a claim that it
   gives changes, comes or leaves, and it names the entry that last did
-  so. With `--json` it answers `boom-rules/1`.
+  so. With `--json` it answers `boom-rules/1`. One JSON object on
+  standard input asks for some kinds of that text alone, or for each
+  rule that a piece of work names, whole.
 - **An agent finds claims by their words.** `boom search` gives the
   claims that stand whose words hold every word searched. A word may
   fall in a claim's name, statement, scenarios, body, legacy id or
@@ -747,8 +758,8 @@ boom log
 An agent in a session runs `boom page <name> --no-open` in the
 background and gives the person the URL that boom prints. boom stops
 the page after 60 minutes with no request, or after the minutes that
-`--idle` names. With one person registered, a note is that person's;
-otherwise `--person <name>` names the person.
+`--idle` names. A note is of the person who holds the key that signs it,
+the key of Boom's settings, and no option names the person.
 
 `boom query` writes its words to standard output alone, so a harness
 can put them in an agent's context as they are. A person or a script
@@ -838,8 +849,9 @@ publish at each push to main, by the one step of timber's action,
 takes on GitHub. A landing makes a version where it changes
 what boom's flake builds, or the plugin or the marketplace that a host
 takes at the tag, as `.config/timber.toml` declares. No file of the
-tree carries a version: `boom --version` names the tree of the files that
-boom was built from and the build that made it.
+tree carries a version: `boom --version` names the version that
+`boom.version` beside boom holds, where it holds one, then the tree of the
+files that boom was built from and the build that made it.
 
 Each release on GitHub after `v0.49.0` holds the program for each system,
 which needs no Nix and no other library: `boom-x86_64-linux.tar.gz`,
@@ -939,8 +951,8 @@ tag.
 |---|---|
 | `crates/boom` | the engine, a library, with the commands of `boom`: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
-| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels and the acts that end the round on each batch that waits, which boom's tests replay |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `check-schemas.sh` | the schemas task, `root:schemas`: no JSON file of the tree is a schema file of a store |

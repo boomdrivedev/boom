@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use boom::host::{self, Committed, Host};
 use serde_json::json;
+use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
@@ -57,13 +58,12 @@ async fn pulled_into(
 ) {
     let beside = files_at(folder, drive);
     beside.keep(files.iter().map(Vec::as_slice)).unwrap();
-    let mut alone = Host::new(folder, None, tasks, stop);
-    let committed = alone
-        .commit(drive, base, vec![listing(name, files)])
+    let alone = Mutex::new(Host::new(folder, None, tasks, stop));
+    let committed = host::commit(&alone, drive, base, vec![listing(name, files)])
         .await
         .unwrap();
     assert_eq!(committed, Committed::Committed(base + 1));
-    alone.shut().await;
+    alone.lock().await.shut().await;
     let conn = rusqlite::Connection::open(beside.path()).unwrap();
     for bytes in files {
         conn.execute(
@@ -156,15 +156,16 @@ mod lacking {
         cloud.object(&boom::sha256_hex(&listed), &listed);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
-            let mut host = machine.host(BRIEF);
-            host.commit(
+            let host = Mutex::new(machine.host(BRIEF));
+            host::commit(
+                &host,
                 "d-1",
                 0,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
             .unwrap();
-            let (serving, stop) = served(&machine, host);
+            let (serving, stop) = served(&machine, host.into_inner());
             // Three times the wait between fetches, at a look each second.
             tokio::time::sleep(BRIEF.between * 3).await;
             assert!(
@@ -734,22 +735,22 @@ mod refused_token {
                 std::slice::from_ref(&lacking),
             )
             .await;
-            let mut host = machine.host(HOLDING);
-            opened(&mut host, &cloud).await;
+            let host = Mutex::new(machine.host(HOLDING));
+            opened(&mut *host.lock().await, &cloud).await;
             let before = cloud.token_asks();
             let refused = tokio::time::Instant::now();
-            let committed = host
-                .commit(
-                    "d-1",
-                    1,
-                    vec![listing("another-claim", std::slice::from_ref(&sent))],
-                )
-                .await
-                .unwrap();
+            let committed = host::commit(
+                &host,
+                "d-1",
+                1,
+                vec![listing("another-claim", std::slice::from_ref(&sent))],
+            )
+            .await
+            .unwrap();
             assert_eq!(committed, Committed::Committed(2));
             assert_eq!(cloud.token_asks(), before + 1, "the send asked once");
             cloud.tokens(Tokens::Given);
-            let (serving, stop) = served(&machine, host);
+            let (serving, stop) = served(&machine, host.into_inner());
             held_until_the_hold_has_passed(&cloud, refused).await;
             assert!(soon(Duration::from_secs(5), || kept(&machine, "d-1", &lacking)).await);
             stop.cancel();

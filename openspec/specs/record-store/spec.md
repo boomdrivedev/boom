@@ -228,6 +228,25 @@ Where the log holds an event whose reading is stop, boom SHALL make no row from 
 - **WHEN** a build of boom that reads the event at which another build stopped opens the store
 - **THEN** it fills the tables from the whole log, and the store is stopped no more
 
+### Requirement: The tables stop before an entry of a rule set that boom does not know
+
+The tables SHALL stop before an entry whose rule set is later than the newest that boom knows, whatever other fields it holds, as before an event that boom does not read. Boom SHALL give no judgment of it or of any entry after it. Each requirement of a stopped store SHALL hold, and where boom names the event that stopped the tables, it SHALL name the entry's rule set too and say that a newer boom judges it.
+
+#### Scenario: An entry of a later rule set between good entries
+
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 11 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 11}`, and the store's log holds four events
+
+#### Scenario: One log under two judges
+
+- **WHEN** a judge that knows rule set 9 at most and a judge that knows rule set 10 each materialize one log of three entries, of rule sets 9, 10 and 9
+- **THEN** the tables of the first stand as at entry 1, the second counts all three entries, and the first store's tables, filled on by the second judge, are the second's
+
+#### Scenario: A ledger file with an entry of a later rule set
+
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 11
+- **THEN** it exits 3, naming entry 4 and rule set 11, and commits nothing
+
 ### Requirement: A skipped event leaves its leaf alone
 
 From an event whose reading is skip, boom SHALL write its leaf in the tree and no other row, and SHALL go on to the next event. The process that materializes it SHALL say once on its standard error that it passed over the event, with its number and its name.
@@ -239,7 +258,7 @@ From an event whose reading is skip, boom SHALL write its leaf in the tree and n
 
 ### Requirement: A read of a stopped store says that its tables are stale
 
-A command that reads a store whose tables stopped SHALL answer from the tables as they stand, with the exit code that it would give, and SHALL say on its standard error that they are stale, naming the number and the name of the event that stopped them and that a newer boom reads it. With `--json`, each answer that gives the log's `head`, and each of `boom show`, `boom rules`, `boom intents`, `boom intent show` and `boom lineage`, SHALL give `stopped`, `null` or that event's `number` and `event`.
+A command that reads a store whose tables stopped SHALL answer from them with its usual exit code, and SHALL say on its standard error that they are stale, the number and name of the event that stopped them, and that a newer boom reads it. With `--json`, each answer that gives the log's `head`, and each of `boom show`, `boom rules`, `boom intents`, `boom intent show` and `boom lineage`, SHALL give `stopped`: `null`, or that event's `number`, `event` and, where its rule set stopped them, `rules`.
 
 #### Scenario: A query of a stopped store
 
@@ -316,3 +335,22 @@ The store SHALL hold the tables of the batches, `waiting_batches`, `waiting_batc
 
 - **WHEN** a store's tables were made by a boom that had no table of the batches, and a command of this boom reads the store
 - **THEN** the tables are built again from the whole log, and the batches' rows are those that a full replay gives
+
+### Requirement: boom verify takes the tables away only once the log holds
+
+`boom verify` SHALL build tables again only where one differs from the replay, only after the tree and the head of each signed act hold, and while it holds the store alone. It SHALL write nothing to the log. Where `boom verify` stops after it took the tables away, the next command that opens the store SHALL build them from the log.
+
+#### Scenario: A stop in the middle
+
+- **WHEN** `boom verify` ends after it took the tables away and before it built them, and `boom query --json` runs
+- **THEN** it exits 0 with the claims as they stood, and the log holds the same events, byte for byte
+
+#### Scenario: Tables lost and an entry changed
+
+- **WHEN** a table differs, the signed part of an older entry is changed in the store's log, and `boom verify` runs
+- **THEN** it exits 3 naming the entry, and the tables are as they were
+
+#### Scenario: The log after the tables are built again
+
+- **WHEN** a table was edited by another program, and `boom verify` builds the tables again
+- **THEN** the log holds the same events, byte for byte, and each table equals the replay

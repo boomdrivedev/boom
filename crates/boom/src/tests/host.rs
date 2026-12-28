@@ -626,7 +626,7 @@ fn start_in_thread(folder: &Path, accounts_folder: Option<&Path>) -> Result<(), 
 
 /// Attaches the place's host for `drives`, in the accounts folder of its
 /// configuration, and starts `boom host` on a thread of the test.
-fn attached(place: &mut Place, drives: &[&str]) {
+pub(super) fn attached(place: &mut Place, drives: &[&str]) {
     let accounts_folder = place
         .env
         .xdg_config_home
@@ -812,22 +812,27 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
-        let mut host = Host::new(
+        let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
-        );
-        let committed = host
-            .commit("d-1", 0, vec![proposal("a-claim")])
+        ));
+        let committed = host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
             .await
             .unwrap();
         assert_eq!(committed, host::Committed::Committed(1));
-        assert!(host.waits_to_sync());
+        assert!(host.lock().await.waits_to_sync());
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
         let run = super::support::run_in(&folder);
-        let served = tokio::spawn(host::serve(host, run, listener, host::IDLE, stop.clone()));
+        let served = tokio::spawn(host::serve(
+            host.into_inner(),
+            run,
+            listener,
+            host::IDLE,
+            stop.clone(),
+        ));
         tokio::time::sleep(host::IDLE * 2).await;
         assert!(
             !served.is_finished(),
@@ -849,23 +854,23 @@ fn boom_host_ends_once_the_event_syncs() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
-        let mut host = Host::new(
+        let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
-        );
-        host.commit("d-1", 0, vec![proposal("a-claim")])
+        ));
+        host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
             .await
             .unwrap();
-        assert!(host.waits_to_sync());
+        assert!(host.lock().await.waits_to_sync());
         let taken = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let synced = taken.clone();
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
         let run = super::support::run_in(&folder);
         let served = tokio::spawn(host::serve_while(
-            host,
+            host.into_inner(),
             run,
             listener,
             host::IDLE,
@@ -1000,13 +1005,71 @@ fn boom_host_refuses_an_event_that_the_cloud_would_refuse() {
         panic!("{refused:?}");
     };
     assert!(
-        why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, its one message of the sync would be"),
+        why.contains("v1.Withdrawn") && why.contains("its one message of the sync would be"),
         "{why}"
     );
     assert!(why.contains("past the cap of 900000 bytes"), "{why}");
     drop(client);
     drop(serving);
     assert_eq!(place.rows(), rows);
+}
+
+/// `boom host` refuses a read whose statement writes, whether or not it gives
+/// rows, and the tables stay.
+#[test]
+fn a_statement_that_writes_is_refused() {
+    let place = Place::new();
+    place.three_entries();
+    let tables = |place: &Place| -> Vec<Vec<serde_json::Value>> {
+        let db = place.sqlite();
+        boom::ledger::table_names()
+            .into_iter()
+            .map(|table| boom::ledger::rows_of(&db, table).unwrap())
+            .collect()
+    };
+    let before = tables(&place);
+    let serving = Serving::of(&place.store, None);
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    for statement in [
+        "UPDATE versions SET statement = 'Forged.'",
+        "UPDATE versions SET statement = 'Forged.' RETURNING name",
+        "INSERT INTO versions DEFAULT VALUES RETURNING name",
+    ] {
+        let refused = client.read("local", statement, &[]).unwrap_err();
+        assert!(
+            matches!(&refused, boom::Failure::Refused(why) if why.contains("this one writes")),
+            "{statement}: {refused:?}"
+        );
+    }
+    drop(client);
+    drop(serving);
+    assert_eq!(tables(&place), before);
+}
+
+/// A read whose columns share a name gives each of them, in its place.
+#[test]
+fn a_read_with_two_columns_of_one_name() {
+    let place = Place::new();
+    place.three_entries();
+    let serving = Serving::of(&place.store, None);
+    let mut client =
+        host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).unwrap();
+    let answered = client
+        .read(
+            "local",
+            "SELECT a.seq, b.seq FROM acts a JOIN acts b ON b.seq = a.seq + 1 ORDER BY a.seq",
+            &[],
+        )
+        .unwrap();
+    let pairs: Vec<(u64, u64)> = answered
+        .rows
+        .iter()
+        .map(|row| (row.get(0).unwrap(), row.get(1).unwrap()))
+        .collect();
+    assert_eq!(pairs, [(1, 2), (2, 3)]);
+    drop(client);
+    drop(serving);
 }
 
 /// A `boom host` of the place's folder that answers each read from the

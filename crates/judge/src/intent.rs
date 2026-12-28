@@ -155,6 +155,26 @@ impl Intent {
             .max_by_key(|held| held.proposed_in)
     }
 
+    /// The person whose act last changed its state: a mark done, a reopen
+    /// or a cancel, an answer, or a version of their own; none where an
+    /// agent's first version did.
+    pub fn changed_by(&self) -> Option<&str> {
+        if let Some(last) = &self.last {
+            if last.seq == self.changed_in {
+                return Some(&last.person);
+            }
+        }
+        self.versions.iter().find_map(|held| {
+            if held.answered_in == Some(self.changed_in) {
+                held.answered_by.as_deref()
+            } else if held.proposed_in == self.changed_in {
+                person_of(&held.proposer)
+            } else {
+                None
+            }
+        })
+    }
+
     /// The version that waits on a person's answer, where one does: at
     /// most one, since a new version supersedes the one it amends.
     pub fn waiting(&self) -> Option<&Held> {
@@ -451,7 +471,9 @@ pub fn check(state: &State, entry: &Entry) -> Result<Verdict, String> {
 
 /// A version of an intent: a first version of a name that no intent
 /// holds, or a version that amends the intent's head, of an intent that
-/// is not rejected or split. The same version again repeats it.
+/// is not rejected or split. The same version again repeats it, and one
+/// that the log holds with other words is refused: a version is 48 bits of
+/// its content's hash, so two texts can have one.
 fn check_proposed(state: &State, proposed: &IntentVersion) -> Result<Verdict, String> {
     let name = &proposed.name;
     let Some(intent) = state.intents.get(name) else {
@@ -463,6 +485,12 @@ fn check_proposed(state: &State, proposed: &IntentVersion) -> Result<Verdict, St
         };
     };
     if let Some(held) = intent.version(&proposed.version) {
+        if held.intent != *proposed {
+            return Err(format!(
+                "the log holds {name}@{} with other words, by entry {}: this proposal does not repeat it",
+                proposed.version, held.proposed_in
+            ));
+        }
         return Ok(Verdict::Repeats(held.proposed_in));
     }
     if matches!(intent.state, IntentState::Rejected | IntentState::Split) {
@@ -487,7 +515,8 @@ fn check_proposed(state: &State, proposed: &IntentVersion) -> Result<Verdict, St
 
 /// A person's answer to a version that waits: an accept, a reject, or a split
 /// of a proposed intent into two new names. The same answer of the same
-/// person on the same version repeats it.
+/// person on the same version repeats it, and a split only where the log
+/// holds each intent that it makes, at that version with those words.
 fn check_answered(
     state: &State,
     name: &str,
@@ -504,7 +533,14 @@ fn check_answered(
         .version(version)
         .ok_or_else(|| format!("the intent {name} holds no version {version}"))?;
     if held.status != Status::Proposed {
-        if held.answer == Some(answer) && held.answered_by.as_deref() == Some(person) {
+        let made = into.iter().all(|made| {
+            state
+                .intents
+                .get(&made.name)
+                .and_then(|intent| intent.version(&made.version))
+                .is_some_and(|held| held.intent == *made)
+        });
+        if held.answer == Some(answer) && held.answered_by.as_deref() == Some(person) && made {
             return Ok(Verdict::Repeats(held.answered_in.unwrap_or_default()));
         }
         return Err(format!(
@@ -1183,15 +1219,25 @@ mod tests {
         }
 
         fn moved(&mut self, act: &str, name: &str, version: &str) -> Result<Verdict, String> {
-            let (name, version) = (name.to_owned(), version.to_owned());
-            self.act(
-                Some("ada"),
-                match act {
-                    "done" => Act::IntentMarkedDone { name, version },
-                    "reopen" => Act::IntentReopened { name, version },
-                    _ => Act::IntentCanceled { name, version },
-                },
-            )
+            self.moved_by("ada", act, name, version)
+        }
+
+        fn moved_by(
+            &mut self,
+            person: &str,
+            act: &str,
+            name: &str,
+            version: &str,
+        ) -> Result<Verdict, String> {
+            self.act(Some(person), move_of(act, name, version))
+        }
+
+        /// Whether `person` had read what `act` is on, read up to the entry
+        /// `read`.
+        fn had_read(&self, person: &str, act: Act, read: u64) -> Result<(), String> {
+            let mut entry = self.entry(Some(person), act);
+            entry.read.as_mut().unwrap().read_up_to.number = read;
+            crate::act::had_read(&self.state, &entry)
         }
 
         fn intent(&self, name: &str) -> &Intent {
@@ -1205,6 +1251,16 @@ mod tests {
         /// An intent in progress, opened by ada's own version.
         fn opened(&mut self, name: &str) -> String {
             self.proposed(Some("ada"), name, None, "Each order ships within a day.")
+        }
+    }
+
+    /// The mark done, reopen or cancel of `name` by its words `version`.
+    fn move_of(act: &str, name: &str, version: &str) -> Act {
+        let (name, version) = (name.to_owned(), version.to_owned());
+        match act {
+            "done" => Act::IntentMarkedDone { name, version },
+            "reopen" => Act::IntentReopened { name, version },
+            _ => Act::IntentCanceled { name, version },
         }
     }
 
@@ -1456,7 +1512,142 @@ mod tests {
         assert_eq!(log.moved("done", CHECKOUT, &v), Ok(Verdict::Repeats(5)));
     }
 
+    /// A split repeats an earlier one only where the log holds each intent
+    /// that it makes with its words.
+    #[test]
+    fn a_split_repeats_only_the_split_that_the_log_holds() {
+        let mut log = Log::new();
+        let v = log.proposed(
+            None,
+            CHECKOUT,
+            None,
+            "Users complete checkout in under a minute.",
+        );
+        let card = ("card-checkout", "A card payment is quick.");
+        let wallet = ("wallet-checkout", "A wallet payment is quick.");
+        assert_eq!(
+            log.split(CHECKOUT, &v, &[card, wallet]),
+            Ok(Verdict::Counts)
+        );
+        assert_eq!(
+            log.split(CHECKOUT, &v, &[card, wallet]),
+            Ok(Verdict::Repeats(4))
+        );
+        for other in [
+            [card, ("phone-checkout", "A phone payment is quick.")],
+            [card, ("wallet-checkout", "A wallet payment is slow.")],
+        ] {
+            assert_eq!(
+                refused(log.split(CHECKOUT, &v, &other)),
+                format!("the version {CHECKOUT}@{v} is rejected and waits on no answer")
+            );
+        }
+    }
+
+    // What a person had read
+
+    /// ada's reopen of the done that she read, kept while bo reopened the
+    /// intent and marked it done again, is an act on an earlier life of it;
+    /// so are a mark done and a cancel. Her own later act is no such move.
+    #[test]
+    fn a_move_of_an_earlier_life_of_the_intent() {
+        let mut log = Log::new();
+        let v = log.opened(ORDERS);
+        log.moved("done", ORDERS, &v).unwrap();
+        assert_eq!(
+            log.had_read("ada", move_of("reopen", ORDERS, &v), 4),
+            Ok(())
+        );
+        log.moved_by("bo", "reopen", ORDERS, &v).unwrap();
+        for act in ["done", "cancel"] {
+            let why = log
+                .had_read("ada", move_of(act, ORDERS, &v), 4)
+                .unwrap_err();
+            assert_eq!(
+                why,
+                format!(
+                    "the intent {ORDERS} {}: bo moved it by entry 5, and ada had read up to entry 4",
+                    crate::act::UNREAD_MOVE
+                )
+            );
+            assert_eq!(log.had_read("ada", move_of(act, ORDERS, &v), 5), Ok(()));
+            assert_eq!(log.had_read("bo", move_of(act, ORDERS, &v), 4), Ok(()));
+        }
+        log.moved_by("bo", "done", ORDERS, &v).unwrap();
+        let why = log
+            .had_read("ada", move_of("reopen", ORDERS, &v), 4)
+            .unwrap_err();
+        assert!(why.contains("bo moved it by entry 6"), "{why}");
+        assert_eq!(
+            log.had_read("ada", move_of("reopen", ORDERS, &v), 6),
+            Ok(())
+        );
+    }
+
+    /// The person whose act last changed an intent's state, for each act
+    /// that changes one.
+    #[test]
+    fn the_person_whose_act_last_changed_the_state() {
+        let mut log = Log::new();
+        let waits = log.proposed(None, CHECKOUT, None, "Checkout is quick.");
+        assert_eq!(log.intent(CHECKOUT).changed_by(), None);
+        log.answer(Some("bo"), CHECKOUT, &waits, IntentAnswer::Accept)
+            .unwrap();
+        assert_eq!(log.intent(CHECKOUT).changed_by(), Some("bo"));
+        let own = log.opened(ORDERS);
+        assert_eq!(log.intent(ORDERS).changed_by(), Some("ada"));
+        log.moved_by("bo", "cancel", ORDERS, &own).unwrap();
+        assert_eq!(log.intent(ORDERS).changed_by(), Some("bo"));
+    }
+
+    /// An act names a version that stood in the log where its person had
+    /// read it: an answer and a move by an entry before the version's are
+    /// refused, and by the version's own entry held.
+    #[test]
+    fn an_act_on_a_version_that_its_person_had_not_read() {
+        let mut log = Log::new();
+        let waits = log.proposed(None, CHECKOUT, None, "Checkout is quick.");
+        let own = log.opened(ORDERS);
+        let accept = Act::IntentAnswered {
+            name: CHECKOUT.to_owned(),
+            version: waits.clone(),
+            answer: IntentAnswer::Accept,
+            into: Vec::new(),
+        };
+        assert_eq!(
+            log.had_read("ada", accept.clone(), 2).unwrap_err(),
+            format!(
+                "{CHECKOUT}@{waits} {}: entry 3 proposed it, and ada had read up to entry 2",
+                crate::act::UNREAD_VERSION
+            )
+        );
+        assert_eq!(log.had_read("ada", accept, 3), Ok(()));
+        let done = move_of("done", ORDERS, &own);
+        assert!(log.had_read("ada", done.clone(), 3).is_err());
+        assert_eq!(log.had_read("ada", done, 4), Ok(()));
+    }
+
     // Each refusal
+
+    /// Two subjects of one version, which is 48 bits of its content's hash:
+    /// the second is refused by its name, and never repeats the first.
+    #[test]
+    fn a_proposal_whose_version_the_log_holds_with_other_words() {
+        let mut log = Log::new();
+        let first = "Users complete checkout in under a minute, case 8612997.";
+        let other = "Users complete checkout in under a minute, case 31092353.";
+        let v = log.proposed(None, CHECKOUT, None, first);
+        let (same, verdict) = log.propose(None, CHECKOUT, None, other);
+        assert_eq!(same, v);
+        assert_eq!(
+            refused(verdict),
+            format!("the log holds {CHECKOUT}@{v} with other words, by entry 3: this proposal does not repeat it")
+        );
+        assert_eq!(
+            log.propose(None, CHECKOUT, None, first).1,
+            Ok(Verdict::Repeats(3))
+        );
+    }
 
     #[test]
     fn a_first_version_of_a_name_that_an_intent_holds() {

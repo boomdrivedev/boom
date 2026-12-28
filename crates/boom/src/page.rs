@@ -115,8 +115,6 @@ pub struct Options {
     pub open: bool,
     /// How many minutes boom serves with no request.
     pub idle: u64,
-    /// The person of the page, `--person`.
-    pub person: Option<String>,
     /// How long the page waits for a key's touch before it lets the
     /// signature go: [`crate::sign::TOUCH_FOR`], unless a test gives less.
     pub touch_for: Duration,
@@ -138,19 +136,9 @@ pub struct Written {
     pub entry: u64,
 }
 
-/// The person who writes a note: `given`, registered, or the one person
-/// the store registers.
-fn person_of(state: &State, given: Option<&str>) -> Result<String, Failure> {
-    person_who(state, given, "writes the note")
-}
-
-/// The person who `does` an act with no key, as a note or a send names
-/// them: `given`, registered, or the one person the store registers.
-pub(crate) fn person_who(
-    state: &State,
-    given: Option<&str>,
-    does: &str,
-) -> Result<String, Failure> {
+/// The person who sends, an act that no key signs: `given`, registered, or
+/// the one person the store registers.
+pub(crate) fn person_who(state: &State, given: Option<&str>) -> Result<String, Failure> {
     match given {
         Some(name) if state.persons.contains_key(name) => Ok(name.to_owned()),
         Some(name) => Err(Failure::refused(format!(
@@ -159,7 +147,7 @@ pub(crate) fn person_who(
         None => match state.persons.keys().collect::<Vec<_>>().as_slice() {
             [one] => Ok((*one).clone()),
             all => Err(Failure::refused(format!(
-                "the store registers {} persons: --person names the person who {does}",
+                "the store registers {} persons: --person names the person who sends",
                 all.len()
             ))),
         },
@@ -168,9 +156,10 @@ pub(crate) fn person_who(
 
 /// Writes a person's note on paragraph `paragraph` of `name@version`, a
 /// version of any claim, its statement as paragraph 0, the entry that
-/// `boom note` and the page append, signed by `signer`, the person's key,
-/// with the person present. Where `selected` gives words, the note holds
-/// them, found in the paragraph's words
+/// `boom note` and the page append, signed by `signer`, the key `key`,
+/// with the person present. The note is of the person who holds the key
+/// (who-signed-is-read-from-the-key). Where `selected` gives words, the
+/// note holds them, found in the paragraph's words
 /// (a-note-is-on-a-paragraph-of-any-claims-version).
 #[allow(clippy::too_many_arguments)]
 pub fn write_note(
@@ -180,12 +169,12 @@ pub fn write_note(
     paragraph: u64,
     words: &str,
     selected: Option<&str>,
-    person: Option<&str>,
-    signer: &dyn crate::sign::Signer,
+    (signer, key): (&dyn crate::sign::Signer, &crate::sign::Key),
     env: &Env,
 ) -> Result<Written, Failure> {
-    let mut state = store.state_for(&Scope::names([name]))?;
-    let person = person_of(&state, person)?;
+    let scope = Scope::names([name]);
+    let mut state = store.state_for(&scope)?;
+    let person = crate::cli::person_of(&state, signer, key)?;
     let read = store.reading(&person)?;
     store::held_to(&mut state, &person, &read);
     let Some(found) = state
@@ -273,7 +262,9 @@ pub fn write_note(
             })
         }
     }
-    let signature = store.sign(signer, signed.as_bytes())?;
+    let (_, entry) = crate::cli::read_by_its_person(store, &scope, state, entry)?;
+    let signed = entry.signed_part();
+    let signature = store.sign(signer, "", &signed, &[])?;
     let (appended, _) = store.append(&signed, Some(&signature), &[])?;
     Ok(Written {
         entry: appended.seq(),
@@ -291,49 +282,23 @@ const NO_ACT_KEY: &str =
 const NO_KEY: &str =
     "Boom's settings name the key that signs a note: set key in them to the person's security key";
 
-/// Whether the key of Boom's settings signs the notes of the page's
-/// person: the store registers it to them.
-fn signs(context: &Context) -> bool {
-    matches!(
-        (&context.signing, &context.person),
-        (Signing::Settings { person: keyed }, Some(person)) if keyed == person
-    )
-}
-
-/// Why the page gives no form to its person: Boom's settings name no key
-/// that the store registers, or one of another person's.
-fn no_key_words(context: &Context) -> String {
-    match (&context.signing, &context.person) {
-        (Signing::Settings { person: keyed }, Some(person)) if keyed != person => format!(
-            "The key of Boom's settings is {keyed}'s, and a note of {person} is signed by {person}'s key"
-        ),
-        _ => match &context.settings {
-            Some(file) => format!("{NO_KEY}, {}", file.display()),
-            None => NO_KEY.to_owned(),
-        },
+/// Why the page gives no note form, as a hint, where it gives none:
+/// Boom's settings name no key that the store registers; else nothing.
+fn no_form_hint(context: &Context) -> String {
+    if note_writer(context).is_some() {
+        return String::new();
     }
+    let why = match &context.settings {
+        Some(file) => format!("{NO_KEY}, {}", file.display()),
+        None => NO_KEY.to_owned(),
+    };
+    format!("<p class=\"hint\">{}</p>\n", escape(&why))
 }
 
-/// Why the page gives no note form, as a hint, where it gives none: it
-/// knows no person, or Boom's settings name no key of theirs; else
-/// nothing.
-fn no_form_hint(context: &Context, name: &str) -> String {
-    if context.person.is_none() {
-        format!(
-            "<p class=\"hint\">To write a note, start the page with the person who writes it: <code>boom page {} --person &lt;name&gt;</code></p>\n",
-            escape(name)
-        )
-    } else if !signs(context) {
-        format!("<p class=\"hint\">{}</p>\n", escape(&no_key_words(context)))
-    } else {
-        String::new()
-    }
-}
-
-/// The person who writes the page's notes, where its key of Boom's
-/// settings signs them.
+/// The person who writes the page's notes: the one who holds the key of
+/// Boom's settings, which signs them (who-signed-is-read-from-the-key).
 fn note_writer(context: &Context) -> Option<&str> {
-    context.person.as_deref().filter(|_| signs(context))
+    context.signing.person()
 }
 
 /// Where the page's paths start and who writes its notes.
@@ -341,8 +306,9 @@ fn note_writer(context: &Context) -> Option<&str> {
 pub struct Context {
     /// The start of each path, `/<token>`.
     pub base: String,
-    /// The person of the page; none where boom knows none, and the page
-    /// then gives no form.
+    /// The person whose notes the bar counts and sends: the holder of the
+    /// key of Boom's settings, else the one person the store registers;
+    /// none where boom knows none, and the bar then gives no Send.
     pub person: Option<String>,
     /// How the commands of the page name the person's key, read from
     /// Boom's settings for each request.
@@ -893,7 +859,7 @@ pub fn narrative_page(
         .collect();
     main.push_str(&links.join(" · "));
     main.push_str("</p>\n");
-    main.push_str(&no_form_hint(context, name));
+    main.push_str(&no_form_hint(context));
 
     main.push_str("<article>\n");
     // The statement, paragraph 0, is the page's title.
@@ -1758,19 +1724,17 @@ impl Reply {
 }
 
 /// What one run of `boom page` serves, checked before it binds a port:
-/// the words of its line, the path of its first page and the person of
-/// its notes.
+/// the words of its line and the path of its first page.
 pub struct Page {
     path: crate::store::Location,
     shown: String,
     first: String,
-    person: Option<String>,
     env: Env,
 }
 
 impl Page {
     /// Checks what `options` asks `boom page` to serve from the store at
-    /// `path`: the narrative or the outline, and the person.
+    /// `path`: the narrative or the outline.
     pub fn checked(
         path: &crate::store::Location,
         options: &Options,
@@ -1823,10 +1787,6 @@ impl Page {
             }
             (None, None) => "the design book".to_owned(),
         };
-        let person = match options.person.as_deref() {
-            Some(given) => Some(person_of(&state, Some(given))?),
-            None => person_of(&state, None).ok(),
-        };
         let first = match (&options.target, &options.view) {
             (Some(target), _) => format!("/n/{target}"),
             (None, Some(view)) => format!("/v/{view}"),
@@ -1836,7 +1796,6 @@ impl Page {
             path: path.to_owned(),
             shown,
             first,
-            person,
             env: env.clone(),
         })
     }
@@ -1859,7 +1818,7 @@ impl Page {
             first: format!("{base}{}", self.first),
             context: Context {
                 base,
-                person: self.person,
+                person: None,
                 signing: Signing::Given,
                 settings: settings::path(&self.env),
                 unsent: 0,
@@ -2089,11 +2048,18 @@ impl Server {
     }
 
     /// The page's context for one request: how its commands name the
-    /// key, from Boom's settings as they are now.
+    /// key, from Boom's settings as they are now, and its person, whom that
+    /// key says; a store of one person needs no key to say it
+    /// (who-signed-is-read-from-the-key).
     fn now(&self, conn: &dyn Db) -> Result<Context, Failure> {
         let state = store::load_state_for(conn, &Scope::default())?;
+        let signing = settings::signing(&self.env, &state);
         Ok(Context {
-            signing: settings::signing(&self.env, &state),
+            person: signing
+                .person()
+                .map(str::to_owned)
+                .or_else(|| person_who(&state, None).ok()),
+            signing,
             ..self.context.clone()
         })
     }
@@ -2262,7 +2228,8 @@ impl Server {
     /// key's wait bound to the server's bound, and answers once it has
     /// ended: 303 to the place, which shows the act written, or says once
     /// that it timed out or that its key's program failed, with its form
-    /// again; 400 for a refusal and 500 for a failure before the key
+    /// again, as it does for a note that was refused before its key waited;
+    /// 400 for each other refusal and 500 for a failure before the key
     /// waited, each with `not_written` and why; and 409 where the key
     /// waits on the person for another act already
     /// (the-page-asks-for-the-touch-where-the-act-was-made,
@@ -2336,16 +2303,16 @@ impl Server {
     /// and the form's `back`, or to the book where `back` is not a path of
     /// the page (the-person-sends-the-notes-written-outside-a-round-in-one-act).
     fn send(&self, body: &[u8]) -> Reply {
-        let Some(person) = self.context.person.as_deref() else {
-            return Reply::words(
-                400,
-                "boom knows no person of this page: boom page --person <name> names the person who sends",
-            );
-        };
         let fields = form(&String::from_utf8_lossy(body));
         let back = back_of(&fields).unwrap_or(BOOK.path);
-        let sent = Store::open(&self.path)
-            .and_then(|mut store| crate::cli::send(&mut store, Some(person), self.env.clock.now()));
+        let sent = Store::open(&self.path).and_then(|mut store| {
+            let Some(person) = store.read(|conn| self.now(conn))?.person else {
+                return Err(Failure::refused(
+                    "boom knows no person of this page: set key in Boom's settings to the person's security key",
+                ));
+            };
+            crate::cli::send(&mut store, Some(&person), self.env.clock.now())
+        });
         match sent {
             Ok(_) => Reply {
                 status: 303,
@@ -2368,12 +2335,6 @@ impl Server {
     /// `<base>/<page>/<target>#p<n>`, `n` a narrative's page and `claims`
     /// a claim's.
     fn note(&self, target: &str, page: &str, body: &[u8]) -> Reply {
-        let Some(person) = self.context.person.clone() else {
-            return Reply::words(
-                403,
-                "boom knows no person of this page: start it with --person <name>",
-            );
-        };
         // The key of Boom's settings signs the note, the person present.
         let key = match settings::key(&self.env) {
             Ok(Some(key)) => key,
@@ -2427,8 +2388,7 @@ impl Server {
                 paragraph,
                 &words,
                 None,
-                Some(&person),
-                signer.as_ref(),
+                (signer.as_ref(), &key),
                 &env,
             )
             .map(|_| ())
