@@ -425,6 +425,15 @@ Under rule set 2, each signed entry's signed part SHALL name `read_up_to`: the n
 - **WHEN** another program commits a signed accept whose `read_up_to` names entry 2 with a head that is not the tree head at entry 2
 - **THEN** the accept counts for nothing, and `boom log --json` names `read_up_to`
 
+### Requirement: A person acts on what they had read
+
+Boom SHALL write no signed accept, reject, note or act on an intent whose version was proposed after the entry that the act names as `read_up_to`. In a drive of the cloud, the command SHALL first wait for its own push, 5 seconds at most, and SHALL then exit 2 with `This proposal is not in the cloud yet.`, asking no key and appending nothing. An act on a version that stood in the log at that entry SHALL be written with the cloud out of reach.
+
+#### Scenario: A proposal that the cloud does not hold
+
+- **WHEN** the host cannot reach the cloud, a claim's version and an intent's version wait that it has not pushed, and ada runs `boom accept`, `boom reject`, `boom note`, `boom intent accept` and `boom intent reject` on them
+- **THEN** each exits 2 and says `This proposal is not in the cloud yet.`, no key is asked to sign, and the log is as it was
+
 ### Requirement: A signed act names its signer's last signed act
 
 Under rule set 2, each signed entry's signed part SHALL name `signers_last_act`: the act hash of the newest entry before it that the same person signed, counted or not, or null where the person signed none. An entry whose `signers_last_act` names another act hash SHALL count for nothing.

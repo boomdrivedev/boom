@@ -147,7 +147,10 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// `act` `accept`, `reject` or `split` of the `version` that waits, or
 /// `done`, `reopen` or `cancel` of the `version` that is the intent's
 /// words; a split gives `into`, the two intents that it makes, each its
-/// `name` and `subject`. Gives JSON text of `signed`, the signed part as the person's key
+/// `name` and `subject`. Either gives `stopped`, the `number` and the
+/// `event` of the event that stopped the host's tables, where `reading`
+/// said `stop` of one, and the judge then gives nothing to sign. Gives JSON
+/// text of `signed`, the signed part as the person's key
 /// signs it, and `signed_data`, the base64url with no padding of the
 /// bytes that a signature signs over it, the challenge of a passkey's
 /// signature. Throws an `Error` that says why where it does not read

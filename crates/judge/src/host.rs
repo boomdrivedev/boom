@@ -23,9 +23,9 @@ use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::act::{self, Asked, AskedOfIntent, Ending, IntentMove, Made};
+use crate::act::{self, Asked, AskedOfIntent, Ending, IntentMove, Made, WrittenOfIntent};
 use crate::batch::{self, Batch, Closed};
-use crate::db::{Db, Row, SqlStatement, SqlValue};
+use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
 use crate::sends::{self, Send, SentNote};
@@ -131,7 +131,7 @@ pub fn materialize(event: &str, db: &dyn Db) -> Result<String, Failure> {
 /// What the judge does with an event `name`: `read`, `skip` or `stop`.
 /// [`materialize`] gives no statement from the event that stops the tables
 /// on, as it does for no other event, so a host that meets `stop` marks its
-/// tables stale.
+/// tables stale, and names the event in each act that it asks for ([`act`]).
 pub fn reading(name: &str) -> &'static str {
     crate::entry::class_of(name).word()
 }
@@ -391,8 +391,11 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
 /// for the other three, and, for a split, `into`, the two intents that it
-/// makes, each its `name` and its `subject`. Refused, saying why, where the
-/// text is not JSON, is not an object, lacks a field, names another act,
+/// makes, each its `name` and its `subject`. Either may give `stopped`, the
+/// event that stopped the host's tables, its `number` and its `event`, or
+/// null: the judge reads the tables and no log, so only the host knows it
+/// ([`reading`]), and it gives no bytes to sign where one is named.
+/// Refused, saying why, where the text is not JSON, is not an object, lacks a field, names another act,
 /// gives a time or an entry that is not a whole number from 0 to
 /// 2^53 - 1, holds a field of another form or one that it does not read,
 /// gives a reason with an accept or `into` with an act that is no split,
@@ -407,13 +410,24 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
             "the act is not a JSON object: {value}"
         )));
     };
+    let mut fields = fields.clone();
+    if let Some(stopped) = fields.remove("stopped") {
+        let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
+            Failure::Refused(format!(
+                "stopped is null, or the number and the event that stopped the tables: {stopped} is not"
+            ))
+        })?;
+        if let Some(stopped) = stopped {
+            return Err(Failure::not_run(stopped.words()));
+        }
+    }
+    let fields = &fields;
     let (signed, signed_data) = if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
-        let written = act::written_of_intent(db, &asked)?;
-        if let Some(seq) = written.repeats {
-            return Err(act::repeated(seq));
+        match act::written_of_intent(db, &asked)? {
+            WrittenOfIntent::ToSign(written) => (written.signed, written.signed_data),
+            WrittenOfIntent::Repeats { seq, .. } => return Err(act::repeated(seq)),
         }
-        (written.signed, written.signed_data)
     } else {
         let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
         let written = act::written(db, &asked)?;

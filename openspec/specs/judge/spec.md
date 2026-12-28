@@ -485,6 +485,11 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 - **WHEN** ada marked `orders-ship-in-a-day` done, and boom's test asks the judge for the same mark done of ada's
 - **THEN** the judge gives no signed part, and names the entry that the act repeats
 
+#### Scenario: Another split of a version that a split answered
+
+- **WHEN** ada split `checkout-in-under-a-minute@<v>` into two intents, and boom's test asks the judge for ada's split of the same version into two other intents
+- **THEN** the judge refuses it, saying that the version is `rejected` and waits on no answer
+
 ### Requirement: The commands of an intent write their acts through the judge
 
 `boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel` SHALL write their acts through the judge's function, so one act has one signed part, and one refusal, at a terminal and on a page.
@@ -512,6 +517,29 @@ The signed part that the judge writes for a person's act SHALL name `read_up_to`
 
 - **WHEN** the same test asks the judge for the same accept, read up to entry 3
 - **THEN** the signed part names `read_up_to` with the number 3 and the tree's head at entry 3
+
+### Requirement: The judge writes no act on what its signer had not read
+
+The judge SHALL give no signed part of an act on a version, a claim's, a batch's or an intent's, that was proposed after the entry that the act names as `read_up_to`, naming the version and both entries. It SHALL give none of a mark done, a reopen or a cancel of an intent that another person moved after that entry, naming the person and both entries. This SHALL hold an act where it is written alone: an entry that the log holds SHALL count as it did.
+
+#### Scenario: An act on a version proposed after the entry read
+
+- **WHEN** boom's test asks the judge for each act of the example `intents` on a version that an entry after 6 proposed, read up to entry 6
+- **THEN** the judge refuses each, saying that the version was proposed after the last entry that its signer had read
+
+#### Scenario: A reopen of an earlier life of an intent
+
+- **WHEN** ada marked an intent done in entry 4, bo reopened it in entry 5 and marked it done in entry 6, and ada's reopen is asked for, read up to entry 4
+- **THEN** the judge refuses it, saying that bo moved the intent by entry 6 and that ada had read up to entry 4
+
+### Requirement: The judge gives nothing to sign from stopped tables
+
+Where an event stopped the tables, the judge SHALL give no signed part and no bytes to sign, saying that the tables are stale and naming the event. The module's `act` SHALL take the event as `stopped`, its `number` and its `event`, or null, since the host alone knows it.
+
+#### Scenario: An act from stopped tables
+
+- **WHEN** the WebAssembly test asks the module for each act of the example `intents`, with `stopped` `{"number": 16, "event": "v7.RepositorySet"}`
+- **THEN** each call throws, and its message says that the tables stop before entry 16
 
 ### Requirement: The judge's signed part counts once its person signs it
 

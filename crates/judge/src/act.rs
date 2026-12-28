@@ -18,7 +18,7 @@
 use crate::batch::{self, Named};
 use crate::binds;
 use crate::db::Db;
-use crate::entry::{self, Act, Actor, Entry, IntentAnswer, Round};
+use crate::entry::{self, Act, Actor, Entry, IntentAnswer, IntentVersion, Round};
 use crate::intent;
 use crate::judge::{self, Note, Proof, State, Verdict};
 use crate::sign;
@@ -92,9 +92,11 @@ pub struct Written {
 /// of a key that the person holds, before any key signs it. Refused,
 /// saying why, where the store registers no such person, no batch that
 /// waits is headed by that version, Boom refuses the accept of the batch,
-/// the store's tree holds no head at `fixed`, or the judge refuses the
-/// entry.
+/// the store's tree holds no head at `fixed`, the judge refuses the entry,
+/// or the person had not read a version that it takes ([`had_read`]). Not
+/// run where the tables stopped.
 pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
+    goes_on(db)?;
     let person = asked.person.as_str();
     registered(db, person)?;
     let waiting = batch::waiting(db, Some(person))?;
@@ -150,6 +152,7 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
         return Err(repeated(seq));
     }
+    had_read(&state, &entry).map_err(Failure::Refused)?;
     let signed_data = sign::signed_data(signed.as_bytes());
     Ok(Written {
         entry,
@@ -158,6 +161,87 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
         takes: batch.takes.versions,
         notes,
     })
+}
+
+/// Not run where the tables stopped, naming the event that stopped them:
+/// an act is judged against the whole log, and none is signed on a part of
+/// it (no-event-stops-a-stores-tables).
+fn goes_on(db: &dyn Db) -> Result<(), Failure> {
+    match db.stopped()? {
+        Some(stopped) => Err(Failure::not_run(stopped.words())),
+        None => Ok(()),
+    }
+}
+
+/// How the refusal of an act on a version names a version that its signer
+/// had not read ([`had_read`]).
+pub const UNREAD_VERSION: &str = "was proposed after the last entry that its signer had read";
+
+/// How the refusal of a mark done, a reopen or a cancel names an intent
+/// that another person moved since its signer read the log ([`had_read`]).
+pub const UNREAD_MOVE: &str = "was moved after the last entry that its signer had read";
+
+/// Whether the signer of `entry`, a person's act, had read what it acts
+/// on, by the entry that its `read_up_to` names. Refused, saying why:
+///
+/// - an accept, a reject, a note or an answer on a version, or a mark
+///   done, a reopen or a cancel by an intent's words, where the version
+///   was proposed after that entry. The tree's head there says nothing of
+///   the version's words, and a version's name holds 48 bits of them;
+/// - a mark done, a reopen or a cancel of an intent that another person
+///   moved after that entry: it was made for an earlier life of the
+///   intent.
+///
+/// It holds an act where it is written, and is no rule of the judge: an
+/// act that the log holds counts as it did
+/// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). An entry
+/// that names no `read_up_to`, as an agent's, is held to nothing.
+pub fn had_read(state: &State, entry: &Entry) -> Result<(), String> {
+    let (Actor::Person(person), Some(read)) = (&entry.actor, &entry.read) else {
+        return Ok(());
+    };
+    let read = read.read_up_to.number;
+    let held = |name: &str, version: &str, proposed_in: Option<u64>| {
+        match proposed_in {
+        Some(proposed_in) if proposed_in > read => Err(format!(
+            "{name}@{version} {UNREAD_VERSION}: entry {proposed_in} proposed it, and {person} had read up to entry {read}"
+        )),
+        _ => Ok(()),
+    }
+    };
+    let claims = |name: &str, version: &str| {
+        let found = state
+            .holding(name, version)
+            .and_then(|claim| claim.version(version));
+        held(name, version, found.map(|found| found.proposed_in))
+    };
+    match &entry.act {
+        Act::Accepted { versions } | Act::Rejected { versions, .. } => versions
+            .iter()
+            .try_for_each(|named| claims(&named.name, &named.version)),
+        Act::Noted { name, version, .. } => claims(name, version),
+        Act::IntentAnswered { name, version, .. }
+        | Act::IntentMarkedDone { name, version }
+        | Act::IntentReopened { name, version }
+        | Act::IntentCanceled { name, version } => {
+            let Some(intent) = state.intents.get(name) else {
+                return Ok(());
+            };
+            let found = intent.version(version);
+            held(name, version, found.map(|found| found.proposed_in))?;
+            if matches!(entry.act, Act::IntentAnswered { .. }) || intent.changed_in <= read {
+                return Ok(());
+            }
+            match intent.changed_by() {
+                Some(other) if other != person => Err(format!(
+                    "the intent {name} {UNREAD_MOVE}: {other} moved it by entry {}, and {person} had read up to entry {read}",
+                    intent.changed_in
+                )),
+                _ => Ok(()),
+            }
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Refuses a person whom the store does not register.
@@ -283,9 +367,26 @@ pub struct AskedOfIntent {
     pub fixed: u64,
 }
 
-/// A person's act on an intent, as the judge gives it.
+/// A person's act on an intent, as the judge gives it: the act for their
+/// key to sign, or the entry that holds it from them already, with nothing
+/// to sign.
 #[derive(Debug, Clone)]
-pub struct WrittenOfIntent {
+pub enum WrittenOfIntent {
+    /// The act, which their key signs next.
+    ToSign(Box<IntentToSign>),
+    /// The act that the log holds from the person already: no key signs it
+    /// again, so it carries no signed part and no bytes.
+    Repeats {
+        /// The entry that holds it.
+        seq: u64,
+        /// The act.
+        act: Act,
+    },
+}
+
+/// A person's act on an intent that their key signs next.
+#[derive(Debug, Clone)]
+pub struct IntentToSign {
     /// The entry.
     pub entry: Entry,
     /// The entry's signed part, as written.
@@ -293,9 +394,9 @@ pub struct WrittenOfIntent {
     /// The bytes that a person's signature signs over `signed`
     /// ([`sign::signed_data`]).
     pub signed_data: Vec<u8>,
-    /// The entry that holds the act from the person already, where the log
-    /// holds it: no key signs it again.
-    pub repeats: Option<u64>,
+    /// The version that the act names, as the log holds it, for the person
+    /// to read before their key signs.
+    pub words: IntentVersion,
 }
 
 /// The act `asked` of its person on an intent, written from the tables on
@@ -305,8 +406,10 @@ pub struct WrittenOfIntent {
 /// split's intents are each a first version with no body, split from the
 /// version answered (a-split-intent-reads-split). Refused, saying why,
 /// where the store registers no such person, the store's tree holds no
-/// head at `fixed`, or the judge refuses the entry.
+/// head at `fixed`, the judge refuses the entry, or the person had not read
+/// what it acts on ([`had_read`]). Not run where the tables stopped.
 pub fn written_of_intent(db: &dyn Db, asked: &AskedOfIntent) -> Result<WrittenOfIntent, Failure> {
+    goes_on(db)?;
     let person = asked.person.as_str();
     registered(db, person)?;
     let read = read_up_to(db, person, asked.fixed)?;
@@ -361,17 +464,31 @@ pub fn written_of_intent(db: &dyn Db, asked: &AskedOfIntent) -> Result<WrittenOf
         act,
     };
     let signed = entry.signed_part();
-    let repeats = match judged(&state, &entry, &signed, person)? {
-        Verdict::Repeats(seq) => Some(seq),
-        _ => None,
-    };
+    if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
+        return Ok(WrittenOfIntent::Repeats {
+            seq,
+            act: entry.act,
+        });
+    }
+    had_read(&state, &entry).map_err(Failure::Refused)?;
+    let words = state
+        .intents
+        .get(&asked.intent)
+        .and_then(|intent| intent.version(&asked.version))
+        .map(|held| held.intent.clone())
+        .ok_or_else(|| {
+            Failure::refused(format!(
+                "the intent {} holds no version {}",
+                asked.intent, asked.version
+            ))
+        })?;
     let signed_data = sign::signed_data(signed.as_bytes());
-    Ok(WrittenOfIntent {
+    Ok(WrittenOfIntent::ToSign(Box::new(IntentToSign {
         entry,
         signed,
         signed_data,
-        repeats,
-    })
+        words,
+    })))
 }
 
 /// A version that a person's act names, with its author.

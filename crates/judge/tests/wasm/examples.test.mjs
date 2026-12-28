@@ -758,6 +758,20 @@ describe("the WebAssembly judge", () => {
     `);
   });
 
+  test("gives no bytes to sign where its host says that an event stopped the tables", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const db = loaded(example.events);
+    for (const { asked, signed } of example.acts) {
+      const going = JSON.parse(judge.act(JSON.stringify({ ...asked, stopped: null }), reader(db)));
+      expect(going.signed).toBe(signed);
+      const stopped = { number: 16, event: "v7.RepositorySet" };
+      expect(() => judge.act(JSON.stringify({ ...asked, stopped }), reader(db))).toThrow(
+        "the tables are stale: they stop before entry 16, v7.RepositorySet",
+      );
+    }
+    db.close();
+  });
+
   test("gives the authors of an act: its person, each version with its author, and whether the person proposed one", () => {
     const example = examples.find((one) => one.name === "claims");
     const [act] = example.acts;

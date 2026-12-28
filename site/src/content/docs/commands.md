@@ -682,6 +682,17 @@ an answer to a version that does not wait, naming its status. The same
 answer of the same person again appends nothing and answers as the first
 did.
 
+Before the key signs, Boom gives the words that the person signs, on
+standard error: the version's subject and its body, and for a split the
+two subjects. A control character shows as its escape, `\u{1b}`. This
+holds for each act on an intent.
+
+A person acts on what they had read. In a drive of the cloud, an act on a
+version that the cloud does not hold waits 5 seconds at most for its push,
+then exits 2 with `This proposal is not in the cloud yet.` So do
+`boom accept`, `boom reject` and `boom note`. A mark done, a reopen or a
+cancel is refused where another person moved the intent since.
+
 ```console
 $ boom intent accept checkout-in-under-a-minute
 intent_answered checkout-in-under-a-minute@7c41d0e2a9b3: the version is accepted and the intent is in progress, by entry 6
@@ -721,7 +732,8 @@ that names the version it was split from, and waits on an accept, a
 reject or a split, from any person, the one who split too. Boom reads each
 `--into` at its first `=`, and refuses a split of an intent that is not
 `proposed`, `--into` given other than two times, two of one name, and a
-name that an intent holds.
+name that an intent holds. The same split again appends nothing, and
+another split of a version that one answered is refused.
 
 ```console
 $ boom intent split checkout-in-under-a-minute@7c41d0e2a9b3 \
