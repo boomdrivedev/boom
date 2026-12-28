@@ -986,6 +986,26 @@ the order of the text, and `stopped`. A rule has its `name`, its `kind` and its
 `statement`, a context its `name` and its `rules`, and the last two hold
 names.
 
+What starts an agent can ask for less, with one JSON object on standard
+input. `of` is `repository` or `work`, and `kinds` holds one or more of
+`invariant`, `term`, `decision` and `assumption`. Boom refuses any other
+word, and names those that it takes. With `repository`, the answer is the
+text above, of those kinds alone, and a fourth line names them:
+
+```console
+$ echo '{"entry": {"of": "repository", "kinds": ["invariant"]}}' | boom rules
+```
+
+With `work`, the answer is each rule that `rules` names, whole, with its
+version, its scenarios and its body, of those kinds. It needs no
+repository. The first line of a rule that is superseded or withdrawn says
+so, and names the version that is accepted. A rule of another kind comes
+last, by its name alone. With `--json`, the answer is `boom-work-rules/1`.
+
+```console
+$ echo '{"entry": {"of": "work", "kinds": ["invariant"]}, "rules": ["refund-within-payment@5e8c210"]}' | boom rules
+```
+
 ## `boom check`
 
 ```text

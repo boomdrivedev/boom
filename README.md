@@ -451,7 +451,9 @@ claims that hold.
   rule one time. It cuts nothing, and gives no body: `boom show <name>`
   gives a rule whole. Its bytes stay the same until a claim that it
   gives changes, comes or leaves, and it names the entry that last did
-  so. With `--json` it answers `boom-rules/1`.
+  so. With `--json` it answers `boom-rules/1`. One JSON object on
+  standard input asks for some kinds of that text alone, or for each
+  rule that a piece of work names, whole.
 - **An agent finds claims by their words.** `boom search` gives the
   claims that stand whose words hold every word searched. A word may
   fall in a claim's name, statement, scenarios, body, legacy id or

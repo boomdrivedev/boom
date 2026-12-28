@@ -499,6 +499,7 @@ fn call(tool: &Tool, raw: &Value, store: Option<&Path>, env: &Env) -> Value {
         &NoKeys,
         env,
         &mut std::io::empty(),
+        false,
     );
     let mut answered = result(outcome.stdout.trim(), outcome.code != 0);
     if let (Some(stopped), Some(content)) = (stopped, answered["content"].as_array_mut()) {
