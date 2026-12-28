@@ -50,3 +50,4 @@ name that its task gives.
 - [x] 6.3 `site/src/content/docs/commands.md` says the same of `boom note`, with `--person` and no `--key`: `sluice exec main -- moon run site:format site:typecheck` passes
 - [x] 6.4 `plugins/claude-code/skills/using-boom/SKILL.md` says that no key signs a note, and that an agent still never writes one: `sluice exec main -- moon run claude-code:typecheck` passes
 - [x] 6.5 The Rust of the change is formatted, and Clippy takes it: `sluice exec main -- moon run boom:lint program:lint` passes
+- [x] 6.6 The change stands on the bolt's judge that reads past a field it does not know: `crates/boom/src/tests/intent_acts.rs` holds `a_note_on_a_proposal_that_the_cloud_does_not_hold` beside `an_answer_with_a_field_that_boom_does_not_know` and `a_mark_done_with_a_field_that_it_does_not_hold`, and the Rust of both, its tests among it, is formatted and Clippy takes it: `sluice exec main -- moon run judge:lint boom:lint program:lint` passes
