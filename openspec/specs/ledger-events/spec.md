@@ -42,12 +42,22 @@ An event's argument `blobs` SHALL hold each blob that its entry names and that n
 
 ### Requirement: Each event is checked against its schema
 
-Boom SHALL check each event against its file of boom's store schema, as JSON Schema gives it, before it commits the event, alone or through `boom host`, and before it judges an event that it reads. An event that does not hold to its schema SHALL be refused at a commit, and SHALL count for nothing where boom reads it. Boom SHALL name where the event fails and the keyword that refused it.
+Boom SHALL check each event against its file of boom's store schema, as JSON Schema gives it, before it commits the event, alone or through `boom host`, and SHALL refuse one that does not hold to it. Before it judges an event that it reads, boom SHALL check the event without each property that the file does not name, at any depth, and an event that does not hold then SHALL count for nothing. Boom SHALL name where the event fails and the keyword that refused it.
 
 #### Scenario: An argument the schema does not hold
 
 - **WHEN** the store's log holds a `v1.Withdrawn` event with an argument that its schema does not name
-- **THEN** the entry counts for nothing, and `boom log --json` says that the event does not hold to its schema
+- **THEN** the entry counts, the version that it names is `withdrawn`, and `boom verify` exits 0
+
+#### Scenario: A property of a blob that the schema does not hold
+
+- **WHEN** the store's log holds a `v1.Proposed` event whose one blob holds, beside its fingerprint and its bytes, a property that its schema does not name
+- **THEN** the entry counts, and `boom show` gives the body
+
+#### Scenario: An argument the schema does not hold at a commit
+
+- **WHEN** boom is to commit a `v1.Withdrawn` event with an argument that its schema does not name
+- **THEN** it refuses, naming `v1.Withdrawn`, and the store does not change
 
 #### Scenario: An event refused at a commit
 
@@ -176,12 +186,12 @@ Each entry's definition SHALL take each signed part that boom writes or has writ
 
 ### Requirement: A signed part that boom refuses for its form fails its definition
 
-Where boom counts an entry for nothing because its signed part breaks its form, a field that the act does not name, a field that it lacks, a field of another type, a `format` that is not `boom-entry/1` or an act that is not its event's, the signed part SHALL fail the definition of its event's entry too.
+Where boom counts an entry for nothing because its signed part breaks its form, a field that it lacks, a field of another type, a `format` that is not `boom-entry/1` or an act that is not its event's, the signed part SHALL fail the definition of its event's entry too. The definition SHALL stay closed: a signed part with a field that the definition does not name SHALL fail it, though boom judges the entry past that field.
 
 #### Scenario: A field that the entry does not name
 
 - **WHEN** the store's log holds a `v1.Withdrawn` event whose signed part holds a field `colour`
-- **THEN** the entry counts for nothing, and its signed part fails `withdrawn_entry` at its root by the keyword `additionalProperties`
+- **THEN** the entry counts, and its signed part fails `withdrawn_entry` at its root by the keyword `additionalProperties`
 
 #### Scenario: Each refusal of a signed part's form
 
@@ -213,8 +223,8 @@ The signed part of a `key_added` or a `key_removed` entry SHALL hold, beside the
 
 #### Scenario: A key's removal with a field that it does not hold
 
-- **WHEN** another program commits a `v2.KeyRemoved` event whose signed part holds a field `reason`
-- **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `key_removed_entry`
+- **WHEN** the sync brings ada's removal of one of bo's two keys as a `v2.KeyRemoved` event, whose signed part holds a field `reason` that ada's key signed with the rest
+- **THEN** the entry counts, `boom key show` gives bo's other key alone, and the signed part fails `key_removed_entry` by the keyword `additionalProperties`
 
 ### Requirement: A member's act in version 2 is the act of version 1
 
@@ -237,8 +247,8 @@ The signed part of a `key_added` or a `key_removed` entry SHALL hold, beside the
 
 #### Scenario: A version 2 reject with a field that it does not hold
 
-- **WHEN** another program commits a `v2.Rejected` event whose signed part holds a field `by`
-- **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `rejected_entry`
+- **WHEN** the sync brings bo's reject of a ruling as a `v2.Rejected` event, whose signed part holds a field `by` that bo's passkey signed with the rest
+- **THEN** the entry counts, the ruling's version is `rejected`, and the signed part fails `rejected_entry` by the keyword `additionalProperties`
 
 ### Requirement: Boom writes a person's act as version 1
 
@@ -265,8 +275,8 @@ Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.Intent
 
 #### Scenario: A mark done with a field that it does not hold
 
-- **WHEN** another program commits a `v6.IntentMarkedDone` event whose signed part holds a field `reason`
-- **THEN** the entry counts for nothing, and `boom log --json` says that the signed part does not hold to `intent_marked_done_entry`
+- **WHEN** the sync brings ada's mark done of an intent in progress as a `v6.IntentMarkedDone` event, whose signed part holds a field `reason` that ada's key signed with the rest
+- **THEN** the entry counts, the intent is done, and the signed part fails `intent_marked_done_entry` by the keyword `additionalProperties`
 
 ### Requirement: A version that names its intents is a v5.Proposed
 
@@ -524,3 +534,65 @@ Boom SHALL hold only a body that an event is the first to carry to the check of 
 
 - **WHEN** an agent amends that claim with another body that holds the same run
 - **THEN** boom exits 2 naming the claim and the line
+
+### Requirement: A signed part counts by the fields that boom knows
+
+Boom SHALL judge an entry whose signed part holds a field that boom does not know, at any depth, as it judges the same entry without that field. It SHALL verify the signature over the signed part as written, that field among it, and `boom log --json` SHALL give the signed part whole. Boom SHALL keep the `content` of another tool's entry as written.
+
+#### Scenario: A person's accept with a field that boom does not know
+
+- **WHEN** the sync brings bo's accept of a ruling as a `v2.Accepted` event, whose signed part holds a field `seen_on` that bo's passkey signed with the rest
+- **THEN** the entry counts, the ruling's version is `accepted`, and `boom log --json` gives the signed part with `seen_on`, byte for byte
+
+#### Scenario: An answer to an intent with a field that boom does not know
+
+- **WHEN** the sync brings ada's accept of an intent's version that waits as a `v7.IntentAnswered` event, whose signed part holds a field `seen_on` that ada's key signed with the rest
+- **THEN** the entry counts, and the intent is in progress
+
+#### Scenario: A field at each depth of each act
+
+- **WHEN** boom's property test writes entries of each act, and adds a field that boom does not know to each object of each signed part but those within another tool's `content`
+- **THEN** boom reads each one as the entry without the added fields
+
+#### Scenario: A field added after the signature
+
+- **WHEN** the sync brings bo's accept of a ruling, to whose signed part a field `seen_on` was added after bo's passkey signed it
+- **THEN** the entry counts for nothing, `boom log --json` says that its signature does not verify, and the ruling stays `proposed`
+
+#### Scenario: Another tool's entry brought twice
+
+- **WHEN** the sync brings two `v1.Appended` events with one signed part, which holds a field `seen_on` beside its `content`
+- **THEN** the first counts, and the second counts for nothing as a repeat of the first
+
+### Requirement: A field that boom does not know excuses no other fault
+
+An entry whose signed part holds a field that boom does not know SHALL count for nothing wherever the same entry without that field would. A version of a claim, of an intent or of a change record whose fingerprint covers such a field SHALL count for nothing, and boom SHALL say that the version is not the fingerprint of its content.
+
+#### Scenario: A withdrawal that lacks its reason
+
+- **WHEN** the sync brings a `v1.Withdrawn` event whose signed part holds a field `colour` and no `reason`
+- **THEN** the entry counts for nothing, and `boom log --json` names `reason` as missing
+
+#### Scenario: A version whose fingerprint covers the field
+
+- **WHEN** the sync brings a `v1.Proposed` event whose claim holds a field `colour`, and whose version is a fingerprint that is not that of the claim's other fields
+- **THEN** the entry counts for nothing, and `boom log --json` says that the version is not the fingerprint of its content
+
+### Requirement: Boom commits no field that it does not know
+
+Boom SHALL refuse to commit, alone or through `boom host`, an event whose signed part holds a field that the definition of its event's entry does not name, at any depth. Boom SHALL refuse it in the look before a key signs too. The refusal SHALL name the event and the place of each such field, and SHALL give no part of a value. The store SHALL NOT change.
+
+#### Scenario: A program that gives boom host such a field
+
+- **WHEN** another program asks `boom host` to look at, and then to commit, a `v1.Withdrawn` event whose signed part holds a field `colour`
+- **THEN** `boom host` refuses each ask, naming `v1.Withdrawn` and `/colour`, gives no part of the field's value, and the store holds the same events as before
+
+#### Scenario: Such a field with the store held alone
+
+- **WHEN** a command holds the store alone, and is to commit a `v1.Withdrawn` event one of whose `versions` holds a field `colour`
+- **THEN** boom refuses, naming `v1.Withdrawn` and `/versions/0/colour`, and the store holds the same events as before
+
+#### Scenario: Such a field in an old ledger
+
+- **WHEN** entry 2 of a ledger file is a proposal whose signed part holds a field `colour`, and `boom import ledger <file>` runs
+- **THEN** boom exits 2, names entry 2, `proposed` and `/colour`, and makes no store
