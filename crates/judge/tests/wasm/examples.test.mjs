@@ -10,7 +10,7 @@
 // example's accepter not yet sent, of the sends after entry 0, of the
 // design book, of the levels and of the act of each `asked` of the
 // example's acts, with the authors of its signed part, compared with the
-// example's rows, the intents' among them, its `waiting`, its `closed`,
+// example's rows, the intents' and the context map's among them, its `waiting`, its `closed`,
 // its `pages`, its `unsent`, its `sends`, its `book`, its `levels` and its
 // `acts`, and the module's authors of a person's act held to the judge's
 // words

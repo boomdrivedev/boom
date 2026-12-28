@@ -10,8 +10,11 @@
 //! nothing, its judgment kept with why. It adds each event's leaf to the
 //! tree, whatever its entry holds, so the tree proves the whole log. It
 //! writes the batches that wait on a person and the batches that an act
-//! closed as rows too, for a reader that runs no judge: boom's commands
-//! compute them, and read none of those rows.
+//! closed as rows too, and the context map: each repository, each accepted
+//! context and each accepted relationship, with the claims, the terms and
+//! the narratives of each. Those rows are for a reader that runs no judge:
+//! boom's commands compute the batches, draw no map, and read none of
+//! those rows.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its
@@ -38,8 +41,8 @@ fn int(name: &str) -> Column {
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
 /// words of the claims that stand, what waits on a person, the batches
-/// that wait and the batches that an act closed, the intents, and the
-/// tree.
+/// that wait and the batches that an act closed, the context map, the
+/// intents, and the tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -273,6 +276,86 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("person").nullable())
             .column(int("at"))
             .column(text("reason").nullable()),
+        // The context map, for a reader that runs no judge: the accepted
+        // contexts and the accepted relationships between them, which no
+        // command of boom reads. First, each repository that an owner
+        // registered or that a counted version binds, with the number of
+        // claims of each kind whose accepted version binds the repository
+        // itself. A claim that binds only a context of it does not count.
+        Table::new("map_repositories")
+            .column(text("repository").primary_key())
+            .column(int("invariants"))
+            .column(int("decisions"))
+            .column(int("assumptions"))
+            .column(int("terms")),
+        // Each context with an accepted version, one time: that version,
+        // its statement, the repositories that its globs name, as a JSON
+        // list, and the number of claims of each kind whose accepted
+        // version binds the context, at any version of it.
+        Table::new("map_contexts")
+            .column(text("context").primary_key())
+            .column(text("version"))
+            .column(text("statement"))
+            .column(text("repositories"))
+            .column(int("invariants"))
+            .column(int("decisions"))
+            .column(int("assumptions"))
+            .column(int("terms")),
+        // Each relationship with an accepted version: its pattern as an
+        // entry writes it and in words, its one line, its two contexts by
+        // name and the roles of each, as JSON lists. Where `equals` is 0
+        // the first context is upstream and the second relies on it; where
+        // it is 1 the two are equals, by name, and have no role.
+        Table::new("map_relationships")
+            .column(text("relationship").primary_key())
+            .column(text("version"))
+            .column(text("statement"))
+            .column(text("pattern"))
+            .column(text("words"))
+            .column(text("line"))
+            .column(text("first_context"))
+            .column(text("second_context"))
+            .column(int("equals"))
+            .column(text("first_roles"))
+            .column(text("second_roles"))
+            .index("map_relationships_first", &["first_context"])
+            .index("map_relationships_second", &["second_context"]),
+        // Each claim that the accepted version of a relationship names as
+        // a source, in the order named, at the version that it meant, and
+        // whether the accepted version of a narrative includes the claim,
+        // at any version.
+        Table::new("map_claims")
+            .column(text("relationship").primary_key())
+            .column(int("position").primary_key())
+            .column(text("claim"))
+            .column(text("version"))
+            .column(text("kind"))
+            .column(text("statement"))
+            .column(int("in_narrative"))
+            .index("map_claims_claim", &["claim"]),
+        // Each term that crosses the accepted version of a relationship,
+        // in the order named, at the version that it meant, with its
+        // meaning and the name of the context that defines it.
+        Table::new("map_terms")
+            .column(text("relationship").primary_key())
+            .column(int("position").primary_key())
+            .column(text("term"))
+            .column(text("version"))
+            .column(text("statement"))
+            .column(text("context")),
+        // Each accepted narrative that crosses a context or a relationship
+        // of the map, `crossed`, with which of the two it is, `kind`. It
+        // crosses a context that it binds or includes, or where it
+        // includes a relationship of the context or a claim that binds it.
+        // It crosses a relationship that it includes, or where it includes
+        // a source of it.
+        Table::new("map_narratives")
+            .column(text("crossed").primary_key())
+            .column(text("narrative").primary_key())
+            .column(text("kind"))
+            .column(text("version"))
+            .column(text("title"))
+            .index("map_narratives_narrative", &["narrative"]),
         // Each intent of the drive, apart from the claims, with its state,
         // its words, the entry of its first version and the entry of its
         // last change of state (an-intent-is-a-record-of-booms-own).

@@ -694,6 +694,108 @@ mod tests {
         );
     }
 
+    /// The tables name the six of the context map, each with its columns
+    /// and its key, by which a page knows that the materializer writes the
+    /// map.
+    #[test]
+    fn the_tables_name_the_map() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        let named: Vec<(&str, Vec<&str>, &Value)> = tables
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|table| table["name"].as_str().unwrap().starts_with("map_"))
+            .map(|table| {
+                let columns = table["columns"].as_array().unwrap();
+                (
+                    table["name"].as_str().unwrap(),
+                    columns
+                        .iter()
+                        .map(|column| column["name"].as_str().unwrap())
+                        .collect(),
+                    &table["primaryKey"],
+                )
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [
+                (
+                    "map_repositories",
+                    vec![
+                        "repository",
+                        "invariants",
+                        "decisions",
+                        "assumptions",
+                        "terms"
+                    ],
+                    &json!(["repository"]),
+                ),
+                (
+                    "map_contexts",
+                    vec![
+                        "context",
+                        "version",
+                        "statement",
+                        "repositories",
+                        "invariants",
+                        "decisions",
+                        "assumptions",
+                        "terms"
+                    ],
+                    &json!(["context"]),
+                ),
+                (
+                    "map_relationships",
+                    vec![
+                        "relationship",
+                        "version",
+                        "statement",
+                        "pattern",
+                        "words",
+                        "line",
+                        "first_context",
+                        "second_context",
+                        "equals",
+                        "first_roles",
+                        "second_roles"
+                    ],
+                    &json!(["relationship"]),
+                ),
+                (
+                    "map_claims",
+                    vec![
+                        "relationship",
+                        "position",
+                        "claim",
+                        "version",
+                        "kind",
+                        "statement",
+                        "in_narrative"
+                    ],
+                    &json!(["relationship", "position"]),
+                ),
+                (
+                    "map_terms",
+                    vec![
+                        "relationship",
+                        "position",
+                        "term",
+                        "version",
+                        "statement",
+                        "context"
+                    ],
+                    &json!(["relationship", "position"]),
+                ),
+                (
+                    "map_narratives",
+                    vec!["crossed", "narrative", "kind", "version", "title"],
+                    &json!(["crossed", "narrative"]),
+                ),
+            ]
+        );
+    }
+
     /// The table `versions` gives, among the statements that create it,
     /// the one that creates its index on `name`, `term` and
     /// `proposed_in`, which the read of a claim's versions in the order
