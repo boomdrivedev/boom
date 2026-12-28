@@ -39,9 +39,22 @@ pub fn materialize(event: &str, read: &Function) -> Result<String, JsError> {
     host::materialize(event, &reads(read)).map_err(thrown)
 }
 
-/// What the judge does with an event `name`, by its name: `read` where it
-/// reads it, `skip` where it passes over it, and `stop` where the tables
-/// stop before it, so that a host marks its tables stale.
+/// The stop that `event`, the JSON text of an event as the log holds it,
+/// makes where the tables hold each event before it, as JSON text of `{
+/// number, event, rules, words }`, and undefined where it makes none. A
+/// host asks it of the event after the last that `tree` holds, and marks
+/// its tables stale with `words` where it gives one. Throws an `Error`
+/// that says why where the text is no event.
+#[wasm_bindgen]
+pub fn stopped(event: &str) -> Result<Option<String>, JsError> {
+    host::stopped(event).map_err(thrown)
+}
+
+/// What the judge does with an event `name`, by its name alone: `read`
+/// where it reads it, `skip` where it passes over it, and `stop` where the
+/// tables stop before it. An event that it reads stops the tables too
+/// where its entry is of a rule set that the judge does not know, which
+/// `stopped` tells.
 #[wasm_bindgen]
 pub fn reading(name: &str) -> String {
     host::reading(name).to_owned()

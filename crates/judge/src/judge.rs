@@ -821,6 +821,8 @@ pub fn judge(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Ve
 }
 
 fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result<Verdict, String> {
+    // The materializer stops before such an entry of a store's log and
+    // never asks this judge of it ([`crate::ledger::stop_at`]).
     if entry.rules > RULES {
         return Err(format!(
             "it was written under rule set {}, and this boom judges by rule set {RULES} at most: a newer boom judges it",

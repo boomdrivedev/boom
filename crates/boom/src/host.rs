@@ -598,7 +598,8 @@ impl Host {
         let inputs = events
             .into_iter()
             .map(|(name, args)| {
-                crate::entry::may_commit(&name).map_err(Failure::refused)?;
+                crate::entry::may_commit(&name, args["signed"].as_str().unwrap_or_default())
+                    .map_err(Failure::refused)?;
                 crate::entry::held_to_schema(&name, &args).map_err(Failure::refused)?;
                 crate::ledger::raw(&name, args)
                     .ok_or_else(|| Failure::refused(format!("{name} is none of boom's events")))

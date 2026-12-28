@@ -23,8 +23,10 @@ A store's tables are stale from the first event in its log that this
 sync go on. A read then answers from the entries before it, with its usual
 exit code. It names the event on standard error, and its JSON gives
 `stopped`, that entry's `number` and `event`, which is null on any other
-store. A tool of `boom mcp` gives the same words after
-its JSON. A write exits 3 before it asks for a key. `boom
+store. The tables stop the same way before an entry of a rule set that
+this `boom` does not know, and `stopped` then gives its `rules` too. A
+tool of `boom mcp` gives the same words after its JSON. A write exits 3
+before it asks for a key. `boom
 wait` exits 3 where the round did not end before that event. `boom verify`
 checks the entries before the event and exits 3. A newer `boom` that reads
 the event fills the tables from the whole log and goes on.

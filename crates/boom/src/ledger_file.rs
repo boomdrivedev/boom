@@ -5,7 +5,8 @@
 //!
 //! The move opens the file only to read it, checks its chain, and judges
 //! its entries in memory as the store will judge them, refusing where one
-//! would count differently. It then commits the entries in order, in
+//! would count differently, or where one is of a rule set that this boom
+//! does not know. It then commits the entries in order, in
 //! batches of 256, each the event of its act with its signed part and its
 //! signature as the file stores them, the bodies that it names first and
 //! the list of the files that it names first, after the entries of the
@@ -247,6 +248,23 @@ fn events_of(
     (events, listed, unnamed)
 }
 
+/// Holds each entry of the file to a rule set that this boom knows: not
+/// run, naming the first of a later one, before which the store's tables
+/// would stop
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+fn check_rule_sets(file: &Path, entries: &[Kept]) -> Result<(), Failure> {
+    let later = entries.iter().find_map(|kept| {
+        entry::later_rule_set(&kept.signed, crate::judge::RULES).map(|rules| (kept.seq, rules))
+    });
+    match later {
+        Some((seq, rules)) => Err(Failure::not_run(format!(
+            "the ledger file {} holds entry {seq} of rule set {rules}, which this boom does not know: a newer boom moves it",
+            file.display()
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// How the file judges each entry, by the judge's replay of its entries
 /// with the bodies of its narratives: whether it counts, and why not.
 fn judged_in_the_file(
@@ -312,6 +330,7 @@ pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
     let (entries, blobs) = read(&conn, file)?;
     drop(conn);
     check_chain(file, &entries)?;
+    check_rule_sets(file, &entries)?;
     held_elsewhere(file, location, &entries)?;
     let (events, listed, unnamed) = events_of(&entries, &blobs);
     let before = judged_in_the_file(&entries, &blobs);

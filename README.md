@@ -56,9 +56,12 @@ claims that hold.
   an event that this boom does not read, such as a `v6.IntentAnswered`
   or a `v7.RepositorySet`, its tables are stale from there: they stop
   before that event and stay as the entries before it made them, while
-  the log and the sync go on. Each read answers from them and says so on
-  standard error, naming the entry and its event, with `stopped` in its
-  JSON. Each result of `boom mcp` gives those words after
+  the log and the sync go on. They stop the same way before an entry of
+  a rule set later than this boom knows, which it never records as not
+  counted, and boom then names the rule set too, as `rules` in
+  `stopped`. Each read answers from them and says so on standard error,
+  naming the entry and its event, with `stopped` in its JSON. Each
+  result of `boom mcp` gives those words after
   its command's JSON, and `boom page` gives them on each page, one that
   it lacks among them. Each write is refused, exit 3, before a key is
   asked. `boom wait` exits 3 where the round has not ended before that

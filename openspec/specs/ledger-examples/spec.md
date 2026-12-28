@@ -301,16 +301,21 @@ Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_pr
 - **WHEN** the check of what the examples hold reads every example with each `v6.IntentCanceled` event taken out
 - **THEN** it fails, naming the event `v6.IntentCanceled`
 
-### Requirement: An example's tables stop before an event that boom does not read
+### Requirement: An example's tables stop before an entry that boom cannot judge
 
-Boom's examples SHALL hold an example `stopped`, whose events hold one that boom does not read with an entry before it and an entry after it. Its tables, its batches and each other part SHALL be those of the events before the stop. No other example SHALL hold an event that boom does not read.
+Boom's examples SHALL hold an example `stopped`, whose events hold one that boom does not read with an entry before it and an entry after it. Its tables, its batches and each other part SHALL be those of the events before the stop. An example `stopped-by-rule-set` SHALL hold the same of an entry of a rule set that boom does not know, in an event that boom reads. No other example SHALL hold an event that stops the tables.
 
 #### Scenario: The example that stops
 
 - **WHEN** boom's test and the WebAssembly test each replay the example `stopped`
 - **THEN** each gives the example's rows of each table, its `tree` ends at the entry before the event that boom does not read, and `judgments` has no row for that event or a later one
 
+#### Scenario: The example that a rule set stops
+
+- **WHEN** boom's test and the WebAssembly test each replay the example `stopped-by-rule-set`, whose entry 3 is of rule set 99
+- **THEN** each gives the example's rows of each table, its `tree` ends at entry 2, and `judgments` has no row for entry 3 or a later one
+
 #### Scenario: No other example stops
 
-- **WHEN** boom's tests read each example but `stopped`
-- **THEN** boom reads each of its events
+- **WHEN** boom's tests read each example but `stopped` and `stopped-by-rule-set`
+- **THEN** boom reads each of its events and knows the rule set of each of its entries

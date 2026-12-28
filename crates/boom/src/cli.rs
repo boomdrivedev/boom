@@ -7036,8 +7036,12 @@ fn verify(json: bool, path: Result<Location, Failure>) -> Outcome {
         verified.seq, verified.head
     );
     if let Some(stopped) = &verified.stopped {
+        let why = match stopped.rules {
+            None => "does not read it".to_owned(),
+            Some(rules) => format!("does not know its rule set {rules}"),
+        };
         words.push_str(&format!(
-            "The entries from {}, {}, on are not checked: this boom does not read it.\n",
+            "The entries from {}, {}, on are not checked: this boom {why}.\n",
             stopped.number, stopped.event
         ));
     }
