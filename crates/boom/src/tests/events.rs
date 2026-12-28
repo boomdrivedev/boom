@@ -2194,7 +2194,7 @@ fn a_version_whose_fingerprint_covers_a_field_that_boom_does_not_know() {
     assert_eq!(logged["counted"], false, "{logged}");
     let reason = logged["reason"].as_str().unwrap();
     assert!(
-        reason.contains("is the fingerprint of its content"),
+        reason.contains("is not the fingerprint of its content"),
         "{reason}"
     );
 }
