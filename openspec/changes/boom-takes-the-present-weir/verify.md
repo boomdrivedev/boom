@@ -1,21 +1,21 @@
 # Verify
 
-The work holds, as read at `e4b80ce0`. No test ran in this stage: the runs owed are named below.
+The work holds, as read at `c0b2d423`, with `bolt/boom-next` at `9223c84d` merged in. No test ran in this stage: the runs owed are named below.
 
 ## The checks
 
-`sluice exec bolt/boom-next` ran one time on `e4b80ce0` and exited 0: `passed: 11 tasks`, recorded for that head.
+`sluice exec bolt/boom-next` ran one time on `c0b2d423` and exited 0: `passed: 11 tasks (5 replayed)`, recorded for that head.
 
 - Format: `boom`, `judge`, `program`, `root`.
 - Lint: `boom`, `judge`, `program`, `nix`.
 - Type check: `claude-code`, `nix`.
 - `root:openspec`.
 
-None of the 11 is a test. The run read the changes since `0d7d341`, while the bolt stood at `9223c84`.
+None of the 11 is a test.
 
 ## OpenSpec
 
-- `openspec instructions apply --change boom-takes-the-present-weir --json`: 22 tasks, 22 complete, 0 remaining.
+- `openspec instructions apply --change boom-takes-the-present-weir --json`: 23 tasks, 23 complete, 0 remaining.
 - `openspec validate boom-takes-the-present-weir --strict`: the change is valid.
 
 ## Requirements and scenarios
@@ -49,9 +49,12 @@ Each was judged by reading the code and its test. Tests are in `crates/boom/src/
 The code follows the design's decisions:
 
 - `host::commit` drops the host before the send, and looks at the stop and the base again before the write.
-- `Store::sign` calls `fit::check` before it lets go of the store and asks for the key.
+- `Store::sign` calls `Store::look` before it lets go of the store and asks for the key. The look judges the act, then holds its event and each new body to `fit::words`, then to weir's check as the open store speaks its events. So the check of a secret and the bolt's look both stand before the touch. Where `boom host` answers the look, the command makes the check of a secret itself first, so an older `boom host` lets none through.
+- `boom init` makes the same checks through `takes_first`, before its key signs.
 - `verify_then` checks the tree and the signed heads before it takes a table's file away.
 - Each `weir-*` crate is at `959b478c`, and LiveStore is at the revision that Weir's workspace names there.
+
+One wording of design.md differs from the code, and changes no behavior: decision 5 says that the event is checked before the key with a `null` signature. The look gives it an empty signature's frame in its place. Task 7.2 states the look as built.
 
 ## Runs owed
 
@@ -59,7 +62,3 @@ Tests not run: they run on the Mac Studio on the bolt's newest head.
 
 - `boom:test`, `judge:test`, `program:test` and `claude-code:test`.
 - The ignored `each_stored_text_passes_weirs_check` was not run again here. Its counts are those in design.md.
-
-## For the landing
-
-The branch conflicts with `bolt/boom-next` at `9223c84` in `crates/boom/src/cli.rs`, `host.rs`, `page.rs` and `store.rs`. The bolt's `4dfc786b` also changes `Store::sign`: it judges an act before the touch, and adds the ask `look` to boom host. The merge has to keep both checks before the key. This report covers the branch as it stands, and not that merge.
