@@ -143,6 +143,7 @@ fn the_log_says_a_stop_once() {
         Some(boom::db::Stopped {
             number,
             event: "v6.IntentAnswered".to_owned(),
+            rules: None,
         })
     };
     let mut heard = Heard::default();

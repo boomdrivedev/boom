@@ -73,7 +73,8 @@ person to read. `boom page` with no name serves the design book. These
 pages are for the person. You read a narrative with `boom show`.
 
 Where Boom says that its tables are stale, the store's log holds an entry
-that this version of Boom does not read. The claims that you get are those
+that this version of Boom does not read, or whose rule set it does not
+know. The claims that you get are those
 of the entries before it. Tell the person the entry and its event that
 Boom named, and that a newer Boom reads it. Stop your writes to Boom until
 then: Boom refuses each one. Do not run a refused write again.

@@ -650,6 +650,37 @@ fn an_entry_that_would_count_differently() {
     assert!(!place.store_folder().join("eventlog.db").exists());
 }
 
+/// A file with an entry of a rule set that boom does not know is not
+/// moved, though entries follow it, and the store holds no event: its
+/// tables would stop before that entry.
+#[test]
+fn an_entry_of_a_later_rule_set() {
+    let place = Place::new();
+    let (ledger, _, _) = three(&place);
+    let later = boom::judge::RULES + 1;
+    let refund = proposal(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        None,
+    );
+    let newer = Entry {
+        rules: later,
+        ..old(agent(), refund)
+    };
+    ledger.append(&place, &newer, None, &[]);
+    let cents = proposal("amounts-in-cents", "Every amount is kept in cents.", None);
+    ledger.append(&place, &old(agent(), cents), None, &[]);
+    let outcome = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(outcome.code, 3, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains(&format!("holds entry 4 of rule set {later}")),
+        "{outcome:?}"
+    );
+    assert!(!place.store_folder().join("eventlog.db").exists());
+}
+
 // One ledger, one drive's store
 
 /// The drive whose store the ledger beside the stores is moved into.

@@ -128,10 +128,33 @@ pub fn materialize(event: &str, db: &dyn Db) -> Result<String, Failure> {
     Ok(statements(&ledger::materialize(&event, db)?))
 }
 
-/// What the judge does with an event `name`: `read`, `skip` or `stop`.
-/// [`materialize`] gives no statement from the event that stops the tables
-/// on, as it does for no other event, so a host that meets `stop` marks its
-/// tables stale.
+/// The stop that the event that `event` gives makes, where the tables hold
+/// each event before it, as a JSON object of its `number`, its `event`,
+/// its name, its `rules`, the entry's rule set where that is what the
+/// judge does not know, else null, and `words`, what a reader says of the
+/// tables; none where the judge reads or skips the event. Refused where
+/// the text is no event. A host asks it of the event after the last that
+/// `tree` holds, and marks its tables stale where it gives one
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn stopped(event: &str) -> Result<Option<String>, Failure> {
+    let event = self::event(event).map_err(Failure::Refused)?;
+    Ok(
+        ledger::stop_at(event.number, &event.name, &event.args).map(|stop| {
+            json!({
+                "number": stop.number,
+                "event": stop.event,
+                "rules": stop.rules,
+                "words": stop.words(),
+            })
+            .to_string()
+        }),
+    )
+}
+
+/// What the judge does with an event `name`: `read`, `skip` or `stop`, by
+/// its name alone. An event that it reads stops the tables too where its
+/// entry is of a rule set later than the judge's, which [`stopped`] tells
+/// from the whole event.
 pub fn reading(name: &str) -> &'static str {
     crate::entry::class_of(name).word()
 }

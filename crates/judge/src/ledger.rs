@@ -24,8 +24,8 @@ use livestore_schema::{Column, SqlStatement, Table};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::db::{Db, Writes};
-use crate::entry::{class_of, Class};
+use crate::db::{Db, Stopped, Writes};
+use crate::entry::{class_of, later_rule_set, Class};
 use crate::Failure;
 
 fn text(name: &str) -> Column {
@@ -364,12 +364,51 @@ impl Logged {
 /// The statements that materialize `event`, read against `db`, the
 /// tables before it: its leaf and the tree's head at it, then its entry
 /// judged and, where it counts, the rows it changes. An event that the
-/// judge skips gives its leaf alone. One that stops the tables gives
-/// nothing, and neither does any event after it: the tree then lacks the
-/// row of the event before, so every table stays as it was before the
-/// stop, with no flag kept (no-event-stops-a-stores-tables).
+/// judge skips gives its leaf alone. One that stops the tables, as
+/// [`stop_at`] gives it, gives nothing, and neither does any event after
+/// it: the tree then lacks the row of the event before, so every table
+/// stays as it was before the stop, with no flag kept
+/// (no-event-stops-a-stores-tables).
 pub fn materialize(event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
-    materialize_as(class_of(&event.name), event, db)
+    materialize_knowing(crate::judge::RULES, event, db)
+}
+
+/// The statements that materialize `event` by a judge whose newest rule
+/// set is `known`.
+fn materialize_knowing(
+    known: u32,
+    event: &Logged,
+    db: &dyn Db,
+) -> Result<Vec<SqlStatement>, Failure> {
+    let class = match stop_knowing(known, event.number, &event.name, &event.args) {
+        Some(_) => Class::Stop,
+        None => class_of(&event.name),
+    };
+    materialize_as(class, event, db)
+}
+
+/// The stop that the event `number`, of the name `name` and the arguments
+/// `args`, makes where the tables hold each event before it: one that the
+/// judge neither reads nor skips, or whose entry is of a rule set later
+/// than the judge's. None where the judge reads or skips it. The judge
+/// never records such an entry as not counted, since a newer boom may
+/// count it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub fn stop_at(number: u64, name: &str, args: &Value) -> Option<Stopped> {
+    stop_knowing(crate::judge::RULES, number, name, args)
+}
+
+fn stop_knowing(known: u32, number: u64, name: &str, args: &Value) -> Option<Stopped> {
+    let rules = match class_of(name) {
+        Class::Skip => return None,
+        Class::Stop => None,
+        Class::Read => Some(later_rule_set(args.get("signed")?.as_str()?, known)?),
+    };
+    Some(Stopped {
+        number,
+        event: name.to_owned(),
+        rules,
+    })
 }
 
 /// The statements that materialize `event`, whose class is `class`.
@@ -549,6 +588,116 @@ mod tests {
 
         filled(&stopped, Class::Read);
         assert_eq!(all(&stopped), all(&whole));
+    }
+
+    /// An agent's proposal of `name` under the rule set `rules`, as the
+    /// event `number`.
+    fn proposal(number: u64, name: &str, rules: u32) -> Logged {
+        let entry = crate::entry::Entry {
+            at: 1_763_424_000 + number,
+            rules,
+            read: None,
+            actor: crate::entry::Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: crate::entry::Act::Proposed {
+                claim: Box::new(crate::claim::Proposal::new(
+                    crate::claim::Kind::Invariant,
+                    name,
+                    "Every amount names its currency.",
+                    Vec::new(),
+                    None,
+                    None,
+                    None,
+                )),
+                imported: None,
+                attach: None,
+            },
+        };
+        let made = crate::entry::Event::of(&entry.signed_part(), None, &[]);
+        Logged {
+            args: made.args(),
+            ..event(number, &made.name)
+        }
+    }
+
+    /// One log under two judges, with an entry of the newest rule set in
+    /// its middle and good entries around it: a judge that knows only the
+    /// rule set before stops before that entry and judges none after it,
+    /// and one that knows it counts every entry, from the stop on as from
+    /// the first event.
+    #[test]
+    fn a_judge_that_does_not_know_an_entrys_rule_set_stops_before_it() {
+        let newest = crate::judge::RULES;
+        let log = [
+            proposal(1, "first-claim", newest - 1),
+            proposal(2, "second-claim", newest),
+            proposal(3, "third-claim", newest - 1),
+        ];
+        let filled = |db: &Memory, known: u32, log: &[Logged]| {
+            for event in log {
+                db.run(&materialize_knowing(known, event, db).unwrap());
+            }
+        };
+        let names = |db: &Memory| -> Vec<String> {
+            db.rows("SELECT name FROM claims ORDER BY name", &[])
+                .unwrap()
+                .into_iter()
+                .map(|row| row.get(0).unwrap())
+                .collect()
+        };
+        let before = Memory::new();
+        filled(&before, newest - 1, &log[..1]);
+        assert_eq!(names(&before), ["first-claim"]);
+
+        let older = Memory::new();
+        filled(&older, newest - 1, &log);
+        assert_eq!(all(&older), all(&before));
+        assert_eq!(
+            stop_knowing(newest - 1, 2, &log[1].name, &log[1].args),
+            Some(Stopped {
+                number: 2,
+                event: "v1.Proposed".to_owned(),
+                rules: Some(u64::from(newest)),
+            })
+        );
+
+        let whole = Memory::new();
+        filled(&whole, newest, &log);
+        assert_eq!(
+            names(&whole),
+            ["first-claim", "second-claim", "third-claim"]
+        );
+        assert!(whole
+            .rows("SELECT seq FROM judgments WHERE counted = 0", &[])
+            .unwrap()
+            .is_empty());
+
+        filled(&older, newest, &log);
+        assert_eq!(all(&older), all(&whole));
+    }
+
+    /// An entry of a later rule set stops the tables whatever form it has,
+    /// since a later rule set may bring fields that this judge lacks.
+    #[test]
+    fn an_entry_of_a_later_rule_set_in_a_form_that_the_judge_lacks() {
+        let db = Memory::new();
+        db.run(&materialize(&proposal(1, "first-claim", 1), &db).unwrap());
+        let before = all(&db);
+        let later = crate::judge::RULES + 1;
+        let mut unknown = proposal(2, "second-claim", later);
+        let signed = unknown.args["signed"].as_str().unwrap();
+        unknown.args["signed"] = signed.replacen('{', r#"{"brought":[1],"#, 1).into();
+        assert_eq!(materialize(&unknown, &db).unwrap(), []);
+        assert_eq!(all(&db), before);
+        let stop = stop_at(2, &unknown.name, &unknown.args).unwrap();
+        assert_eq!(stop.rules, Some(u64::from(later)));
+        let words = stop.words();
+        assert!(
+            words.contains(&format!("entry 2, v1.Proposed, of rule set {later}")),
+            "{words}"
+        );
+        assert!(words.contains("a newer boom judges it"), "{words}");
     }
 
     #[test]

@@ -14,7 +14,9 @@ use std::collections::BTreeSet;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use boom_judge::entry::{class_of, Class};
-pub use boom_judge::ledger::{materialize, rows_of, state_hash, table_names, Logged, TABLES};
+pub use boom_judge::ledger::{
+    materialize, rows_of, state_hash, stop_at, table_names, Logged, TABLES,
+};
 use livestore_schema::{
     EventDef, MaterializeContext, MaterializeError, Schema, SchemaBuilder, SqlStatement,
 };
@@ -179,7 +181,9 @@ pub const SPOKEN: Spoken = Spoken {
 /// event that the judge reads or skips. Any other event has none, so
 /// LiveStore keeps it in the log and changes no table, and the judge gives
 /// nothing for the events after it: the tables stop before it, and the
-/// store's sync goes on (no-event-stops-a-stores-tables). It is given
+/// store's sync goes on (no-event-stops-a-stores-tables). So they do
+/// before an entry of a rule set later than the judge's, whose
+/// materializer gives nothing ([`stop_at`]). The schema is given
 /// unbuilt, as weir-resident's opening takes it, which adds its table of
 /// the build and builds it
 /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).

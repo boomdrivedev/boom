@@ -574,7 +574,7 @@ impl Alone {
         let inputs = events
             .iter()
             .map(|event| {
-                entry::may_commit(&event.name)?;
+                entry::may_commit(&event.name, &event.signed)?;
                 event.input()
             })
             .collect::<Result<Vec<_>, String>>()
@@ -1057,26 +1057,27 @@ impl Reads<'_> {
 
 /// The event that stopped the tables that `state` holds, by the log that
 /// `log` holds: the event after the last that the tree holds, where the
-/// judge neither reads nor skips it. The caller holds the store's one lock
-/// over both.
+/// judge neither reads nor skips it, or does not know the rule set of its
+/// entry ([`ledger::stop_at`]). The caller holds the store's one lock over
+/// both.
 pub(crate) fn stopped_in(
     state: &rusqlite::Connection,
     log: &rusqlite::Connection,
 ) -> Result<Option<Stopped>, Failure> {
     let last = head_entry(&crate::db::Sqlite(state))?.0;
     let next = crate::db::Sqlite(log).row(
-        "SELECT seqNumGlobal, name FROM eventlog \
+        "SELECT seqNumGlobal, name, argsJson FROM eventlog \
          WHERE seqNumGlobal > ? AND seqNumClient = 0 ORDER BY seqNumGlobal LIMIT 1",
         &binds![last],
     )?;
     let Some(next) = next else {
         return Ok(None);
     };
-    let stopped = Stopped {
-        number: next.get(0)?,
-        event: next.get(1)?,
-    };
-    Ok((entry::class_of(&stopped.event) == entry::Class::Stop).then_some(stopped))
+    let number: u64 = next.get(0)?;
+    let args = serde_json::from_str(&next.get::<String>(2)?).map_err(|error| {
+        Failure::not_run(format!("the store's event {number} does not read: {error}"))
+    })?;
+    Ok(ledger::stop_at(number, &next.get::<String>(1)?, &args))
 }
 
 impl Db for Reads<'_> {

@@ -454,7 +454,7 @@ async fn synced<T>(
     let head = format!("e{}", events.len());
     let judged = events
         .iter()
-        .take_while(|event| boom::entry::class_of(&event.name) != boom::entry::Class::Stop)
+        .take_while(|event| boom::ledger::stop_at(event.number, &event.name, &event.args).is_none())
         .count();
     let taken = || {
         store.sync_status().local_head == head
@@ -1011,7 +1011,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "refused",
-        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, an entry of a rule set newer than boom's, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
+        description: "Entries that count for nothing, each in the form of its event: an accept by a key that the store does not register, a signature that does not verify, an accept of a version that the log does not hold, another tool's entry that links an entry that the log does not hold, an accept of rule set 6 that a person's registered passkey signs, and an owner's add of a key under rule set 7.",
         run: refused,
     },
     Scenario {
@@ -1063,6 +1063,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "stopped",
         description: "A log whose tables stop: a person registered and an agent's invariant, then a person's answer to an intent in the words of version 6 of the store, which boom does not read, and another invariant after it. Each table and each other part is that of the events before the answer.",
         run: stopped,
+    },
+    Scenario {
+        name: "stopped-by-rule-set",
+        description: "A log whose tables stop before an entry of a rule set that boom does not know: a person registered and an agent's invariant, then an agent's invariant of rule set 99, and another invariant after it. Each table and each other part is that of the events before the entry of rule set 99.",
+        run: stopped_by_rule_set,
     }]
 }
 
@@ -2596,16 +2601,6 @@ fn refused(place: &Place) -> &'static str {
         ),
         Some(Path::new(&ada)),
     );
-    // A proposal written under a rule set newer than this boom's.
-    place.append_by_hand(
-        &old_proposal(
-            "refunds-name-their-payment",
-            "A refund names its payment.",
-            &[],
-            boom::judge::RULES + 1,
-        ),
-        None,
-    );
     // Another tool's entry that links an entry that the log does not hold.
     place.append_by_hand(
         &Entry {
@@ -2841,6 +2836,22 @@ fn stopped(place: &Place) -> &'static str {
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
     place.stopped_by("v6.IntentAnswered");
+    "ada"
+}
+
+/// The rule set of the entry that stops the example `stopped-by-rule-set`:
+/// one that no boom knows for long, so the example stays as it is.
+const UNKNOWN_RULE_SET: u32 = 99;
+
+/// The example `stopped-by-rule-set`: an agent proposes
+/// `money-has-currency` in ada's store, and the sync brings an agent's
+/// proposal of rule set 99, which boom does not know, and then an agent's
+/// `after-the-stop`, so the tables stop at entry 2
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+fn stopped_by_rule_set(place: &Place) -> &'static str {
+    place.made();
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    place.stopped_by_rule_set(UNKNOWN_RULE_SET);
     "ada"
 }
 
@@ -4015,19 +4026,23 @@ fn intents_among_the_examples() {
     assert!(not_held(&examples).is_empty());
 }
 
-/// The example `stopped` holds one event that boom does not read, with an
-/// entry before it and one after it; its tree ends at the entry before it,
-/// and `judgments` has no row from it on. No other example holds an event
-/// that boom does not read.
+/// The example `stopped` holds one event that boom does not read, and
+/// `stopped-by-rule-set` one entry of a rule set that boom does not know,
+/// each with an entry before it and one after it; the example's tree ends
+/// at the entry before it, and `judgments` has no row from it on. No other
+/// example holds an event that stops the tables.
 #[test]
-fn the_example_that_stops() {
+fn the_examples_that_stop() {
     let unread = |example: &Value| -> Vec<u64> {
         example["events"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|event| !boom::entry::EVENT_NAMES.contains(&event["name"].as_str().unwrap()))
-            .map(|event| event["number"].as_u64().unwrap())
+            .filter_map(|event| {
+                let number = event["number"].as_u64().unwrap();
+                boom::ledger::stop_at(number, event["name"].as_str().unwrap(), &event["args"])
+            })
+            .map(|stop| stop.number)
             .collect()
     };
     let mut stops = Vec::new();
@@ -4054,7 +4069,7 @@ fn the_example_that_stops() {
         assert_eq!(numbers("tree", "number"), before);
         assert_eq!(numbers("judgments", "seq"), before);
     }
-    assert_eq!(stops, ["stopped"]);
+    assert_eq!(stops, ["stopped", "stopped-by-rule-set"]);
 }
 
 /// With each row of `intents` in the state `split` taken out of every

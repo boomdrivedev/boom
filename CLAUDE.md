@@ -49,7 +49,11 @@ stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
 may write one of the three before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
-log and the sync go on.
+log and the sync go on. An entry of a rule set later than `judge::RULES`,
+in an event that the judge reads, stops them the same way and is never
+recorded as not counted; `stopped` then names its `rules` too, and the
+WebAssembly module's `stopped` gives a host the stop of an event
+(`each-event-is-critical-unless-its-schema-marks-it-skippable`).
 Each read answers from them, says so on standard error with the entry and
 its event, and gives `stopped` in its JSON, beside `head` where it gives
 that; each hook and

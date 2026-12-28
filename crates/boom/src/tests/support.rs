@@ -726,6 +726,16 @@ impl Place {
         self.brought(&[(event, unread_args()), proposal_after_the_stop()]);
     }
 
+    /// Brings an agent's proposal of `of-a-later-rule-set` under the rule
+    /// set `rules`, one that boom does not know and which stops the tables,
+    /// and then an agent's proposal of `after-the-stop`.
+    pub fn stopped_by_rule_set(&self, rules: u32) {
+        self.brought(&[
+            proposal_of("of-a-later-rule-set", rules),
+            proposal_after_the_stop(),
+        ]);
+    }
+
     /// Commits `inputs` as they are, whatever they hold, as an older boom
     /// committed them, whose weir checked no event of a commit: the store
     /// opened by the test with a check that takes every event.
@@ -965,9 +975,15 @@ pub fn unread_args() -> serde_json::Value {
 
 /// An agent's proposal of `after-the-stop`, as the sync brings it.
 pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
+    proposal_of("after-the-stop", boom::judge::RULES)
+}
+
+/// An agent's proposal of the invariant `name` under the rule set `rules`,
+/// as the sync brings it.
+pub fn proposal_of(name: &str, rules: u32) -> (&'static str, serde_json::Value) {
     let entry = boom::entry::Entry {
         at: 1_763_424_120,
-        rules: boom::judge::RULES,
+        rules,
         read: None,
         actor: boom::entry::Actor::Agent {
             provenance: "run-9".to_owned(),
@@ -975,7 +991,7 @@ pub fn proposal_after_the_stop() -> (&'static str, serde_json::Value) {
         act: boom::entry::Act::Proposed {
             claim: Box::new(boom::claim::Proposal::new(
                 boom::claim::Kind::Invariant,
-                "after-the-stop",
+                name,
                 "A refund never exceeds the payment.",
                 Vec::new(),
                 None,

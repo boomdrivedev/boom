@@ -148,7 +148,7 @@ Boom SHALL refuse an entry whose link names an act hash that no counted entry be
 
 ### Requirement: An entry names its rule set
 
-Each entry that boom writes SHALL name its rule set, `rules`, in its signed part, so that a signature covers it. An entry that names no rule set SHALL be of rule set 0. Boom SHALL refuse an entry of a rule set that it does not hold. `boom log --json` SHALL give each entry's `rules`.
+Each entry that boom writes SHALL name its rule set, `rules`, in its signed part, so that a signature covers it. An entry that names no rule set SHALL be of rule set 0. Boom SHALL commit no entry of a rule set later than the newest that it knows, and SHALL never record one that its store's log holds as not counted: the store's tables stop before it. `boom log --json` SHALL give each entry's `rules`.
 
 #### Scenario: A new entry names its rule set
 
@@ -157,8 +157,8 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** an entry of rule set 11 is committed to the store
-- **THEN** it counts for nothing, and `boom log --json` says that a newer boom judges it
+- **WHEN** the sync brings an entry of rule set 11 to a store of one entry
+- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 11}`, and its standard error says that a newer boom judges entry 2
 
 ### Requirement: An entry is judged by the rules it was written under
 
