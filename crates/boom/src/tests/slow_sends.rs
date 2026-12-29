@@ -14,7 +14,6 @@ use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 use super::cloud::Cloud;
-use super::fetches::pulled;
 use super::sends::{file, listing, runtime, served, Machine};
 use super::support;
 
@@ -76,7 +75,7 @@ fn slow() -> (Arc<Cloud>, Arc<Machine>, Receiver<()>, Vec<u8>) {
     let machine = Arc::new(Machine::attached_to(&cloud));
     let listed = file(1);
     machine.keep("d-1", std::slice::from_ref(&listed));
-    runtime().block_on(pulled(&machine, "d-1", 0, "first-claim", &[]));
+    runtime().block_on(machine.begun());
     (cloud, machine, asked, listed)
 }
 

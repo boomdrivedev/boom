@@ -809,16 +809,17 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
+        super::sends::begun_at(&folder, (tasks.tracker(), tasks.token())).await;
         let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
         ));
-        let committed = host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
+        let committed = host::commit(&host, "d-1", 1, vec![proposal("a-claim")])
             .await
             .unwrap();
-        assert_eq!(committed, host::Committed::Committed(1));
+        assert_eq!(committed, host::Committed::Committed(2));
         assert!(host.lock().await.waits_to_sync());
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
@@ -851,13 +852,14 @@ fn boom_host_ends_once_the_event_syncs() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
+        super::sends::begun_at(&folder, (tasks.tracker(), tasks.token())).await;
         let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
         ));
-        host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
+        host::commit(&host, "d-1", 1, vec![proposal("a-claim")])
             .await
             .unwrap();
         assert!(host.lock().await.waits_to_sync());

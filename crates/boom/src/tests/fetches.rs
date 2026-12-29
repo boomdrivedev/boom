@@ -76,13 +76,7 @@ async fn pulled_into(
 }
 
 /// [`pulled_into`] the machine's folder, on its tasks.
-pub(super) async fn pulled(
-    machine: &Machine,
-    drive: &str,
-    base: u64,
-    name: &str,
-    files: &[Vec<u8>],
-) {
+async fn pulled(machine: &Machine, drive: &str, base: u64, name: &str, files: &[Vec<u8>]) {
     pulled_into(
         &machine.folder(),
         (&machine.tasks, &machine.stop),
@@ -162,11 +156,12 @@ mod lacking {
         cloud.object(&boom::sha256_hex(&listed), &listed);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
             host::commit(
                 &host,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
