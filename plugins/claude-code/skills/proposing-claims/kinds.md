@@ -130,8 +130,9 @@ needs its currency, and the decision `money-has-currency` changes.
 
 ## term
 
-**For:** a word and its meaning in one repository, with the old words
-that it replaces. Boom stops a write that holds an old word.
+**For:** a word and its meaning in the one context that defines it, with
+the old words that it replaces. The terms that bind a context are its
+language. Boom stops a write that holds an old word.
 
 **Fields:** the word is the name. The meaning is the statement.
 `--replaces <old word>`, any number of times. A body is optional.
@@ -144,8 +145,22 @@ that it replaces. Boom stops a write that holds an old word.
 - Name each old word that an agent or a person used for the same thing.
 - The body says which plain words stay free, then lists what breaks it,
   what does not, and its source.
-- A term binds one repository. A term with `--system` binds every
-  repository, and the term of a repository stands over it.
+- A term binds the one context that defines it: `--context <name>`. Use
+  `--repository <name>` where no context is drawn for the word, and
+  `--system` where the word means one thing in every repository.
+- One word can have a term in each of two contexts, with a meaning for
+  each. The narrowest term stands for a file: the term of its context,
+  then the term of its repository, then the term of the whole system.
+- An aggregate or an event of a context is a term of it, such as `order`
+  or `order-placed`. It has no mark.
+- A term binds one context, never two. Words that several contexts share
+  bind a context that the team draws for them, such as `core-utils`, and
+  each context that uses the words relates to it.
+- An accepted term of a repository or of the whole system moves to its
+  context by a new version: `boom propose term <word> "<meaning>"
+  --amends <version> --context <name>`. The accept of the move takes the
+  wider term out of force. Boom refuses a move of a draft, a move from
+  one context to another, and a move to a context that has the word.
 - `boom query` gives the term and never its old words. Only the log
   keeps them.
 
@@ -162,33 +177,51 @@ More examples: `owner`, `signer`.
 
 ## context
 
-**For:** a part of the system with its own model and words, which owns
-path globs in one or more repositories. A claim that binds a context
-binds only the files of its globs. Until someone draws a context, each
-repository is one context.
+**For:** a part of the system with its own responsibility, model and
+words, which owns path globs in one or more repositories. A claim that
+binds a context binds only the files of its globs. Until someone draws a
+context, each repository is one context.
 
-**Fields:** a statement and one or more `--path <repository>:<glob>`.
-The glob is relative to the root of the repository.
+**Fields:** a statement, a body, and one or more
+`--path <repository>:<glob>`. The glob is relative to the root of the
+repository. Boom takes a context with no body, and an agent that reads
+it then learns nothing of its neighbours. Write one, for a first version
+and for each new version.
 
 **How to write it:**
 
-- The name is the part, such as `sluice-forge`.
-- The statement says what the part is and what it owns, in one line.
+- The name is the part, such as `checkout`.
+- The statement says what the context is responsible for, in one line, in
+  the words of its language. It does not list its code.
+- The body says two things, each in a list:
+  - `It offers its neighbours:` each thing that another context may use,
+    such as an event, a command or a published form;
+  - `It leaves to them:` each thing near the line that another context is
+    responsible for, with the name of that context.
 - Each glob names the code, the specs and the changes of the part.
-- Draw a context only where its rules differ from the rest of the
-  repository.
+- Draw a context where a responsibility differs from the rest of the
+  repository, or where its rules differ.
+- An accepted context whose statement names only its code takes a new
+  version that says its responsibility.
+- The words of its language are terms that bind it, not lines of its
+  body.
 
-**Example:** `sluice-plugins`
+**Example:** `checkout`
 
 ```text
-The plugins of sluice for Claude Code and for herdr, each one a client of `sluice host`.
-path: sluice:.claude-plugin/**
-path: sluice:plugins/**
-path: sluice:openspec/specs/plugin-*/**
-path: sluice:openspec/changes/*/specs/plugin-*/**
+Checkout takes a cart to a placed order, and keeps each order's total.
+path: shop:src/checkout/**
+path: shop:openspec/specs/checkout-*/**
+
+It offers its neighbours:
+- the event `order-placed`, with the order and its total
+
+It leaves to them:
+- what a thing costs, which `catalog` says
+- the payment and each refund, which `billing` makes
 ```
 
-More examples: `sluice-forge`, `sluice-host-process`.
+An accepted example: `boom show sluice`.
 
 ## narrative and outline
 
