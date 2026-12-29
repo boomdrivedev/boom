@@ -1095,6 +1095,7 @@
         "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
       }
     ],
+    "page_relationships": [],
     "search": [
       {
         "name": "a-store-keeps-one-log",

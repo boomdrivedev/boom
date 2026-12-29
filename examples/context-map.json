@@ -1558,6 +1558,422 @@
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/catalog",
+        "repository": "shop",
+        "context": "catalog",
+        "context_version": "74ecbde1a7aa"
+      },
+      {
+        "level": "shop/checkout",
+        "repository": "shop",
+        "context": "checkout",
+        "context_version": "2a722346c17f"
+      },
+      {
+        "level": "shop/core-utils",
+        "repository": "shop",
+        "context": "core-utils",
+        "context_version": "e2fa1d1fad99"
+      },
+      {
+        "level": "shop/shipping",
+        "repository": "shop",
+        "context": "shipping",
+        "context_version": "555a5026b6a1"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "till",
+        "repository": "till",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "till/catalog",
+        "repository": "till",
+        "context": "catalog",
+        "context_version": "74ecbde1a7aa"
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "a-shop-has-one-currency",
+        "version": "d1e4ddb9321c"
+      },
+      {
+        "level": "shop",
+        "claim": "each-sale-has-a-receipt",
+        "version": "931aa48a517a"
+      },
+      {
+        "level": "shop",
+        "claim": "price",
+        "version": "896812800563"
+      },
+      {
+        "level": "shop",
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "a-person-pays-once",
+        "version": "387b6cb99ece"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "orders-keep-their-price",
+        "version": "c0bf92c2d420"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "a-person-pays-once",
+        "version": "387b6cb99ece",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f57f160a92c6",
+        "html": "<p>A person pays for an order one time.</p>"
+      },
+      {
+        "claim": "a-shop-has-one-currency",
+        "version": "d1e4ddb9321c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "7700df12316c",
+        "html": "<p>A shop has one currency.</p>"
+      },
+      {
+        "claim": "catalog",
+        "version": "74ecbde1a7aa",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3a1ee2f110cb",
+        "html": "<p>What the shop sells, and at what price.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "2a722346c17f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "91af75664a2e",
+        "html": "<p>What a person buys, and how they pay.</p>"
+      },
+      {
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "3e7af7911512",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f2244b5f04fc",
+        "html": "<p>Both count money in one way, and change it together.</p>"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "36b669054bd5",
+        "html": "<p>Checkout asks the catalog for each price.</p>"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "fd31933bdf21",
+        "html": "<p>The shop needs one way.</p>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "d3ad6f781ec8",
+        "html": "<h2>Options</h2>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "3794fc83d1ca",
+        "html": "<ol>\n<li>This way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "d1c0e63ea58c",
+        "html": "<ol start=\"2\">\n<li>Another way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 6,
+        "kind": "heading",
+        "fingerprint": "19668bf8c6b8",
+        "html": "<h2>Outcome</h2>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 7,
+        "kind": "text",
+        "fingerprint": "3fa545914a3f",
+        "html": "<p>This way.</p>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 8,
+        "kind": "heading",
+        "fingerprint": "89452c3c3f04",
+        "html": "<h2>Consequences</h2>\n"
+      },
+      {
+        "claim": "checkout-asks-for-each-price",
+        "version": "38714f02e3d9",
+        "number": 9,
+        "kind": "text",
+        "fingerprint": "6c8c3cbd77f5",
+        "html": "<p>Every part follows it.</p>\n"
+      },
+      {
+        "claim": "checkout-is-a-customer-of-catalog",
+        "version": "30b5f68ea1e5",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "bb24f9f5a9d4",
+        "html": "<p>The catalog plans its prices with checkout, which needs each to sell.</p>"
+      },
+      {
+        "claim": "core-utils",
+        "version": "e2fa1d1fad99",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "847f9b19ea26",
+        "html": "<p>What each part of the shop counts with.</p>"
+      },
+      {
+        "claim": "each-sale-has-a-receipt",
+        "version": "931aa48a517a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b64c4ad4c666",
+        "html": "<p>Each sale has a receipt.</p>"
+      },
+      {
+        "claim": "how-a-price-reaches-an-order",
+        "version": "1c0ad25b3ff7",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "7ac2d2255101",
+        "html": "<p>How a price reaches an order</p>"
+      },
+      {
+        "claim": "how-a-price-reaches-an-order",
+        "version": "1c0ad25b3ff7",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "bed3a1ebe49d",
+        "html": "<p>The catalog gives the price, and the order keeps it.</p>\n"
+      },
+      {
+        "claim": "orders-keep-their-price",
+        "version": "c0bf92c2d420",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "523f588c109e",
+        "html": "<p>An order keeps the price that it was placed at.</p>"
+      },
+      {
+        "claim": "price",
+        "version": "896812800563",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2531bb3fac85",
+        "html": "<p>What a thing costs.</p>"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f4e16a8815ad",
+        "html": "<p>The till prints each receipt.</p>"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "fd31933bdf21",
+        "html": "<p>The shop needs one way.</p>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "d3ad6f781ec8",
+        "html": "<h2>Options</h2>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "3794fc83d1ca",
+        "html": "<ol>\n<li>This way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "d1c0e63ea58c",
+        "html": "<ol start=\"2\">\n<li>Another way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 6,
+        "kind": "heading",
+        "fingerprint": "19668bf8c6b8",
+        "html": "<h2>Outcome</h2>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 7,
+        "kind": "text",
+        "fingerprint": "3fa545914a3f",
+        "html": "<p>This way.</p>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 8,
+        "kind": "heading",
+        "fingerprint": "89452c3c3f04",
+        "html": "<h2>Consequences</h2>\n"
+      },
+      {
+        "claim": "receipts-are-printed",
+        "version": "8bce399a6ef6",
+        "number": 9,
+        "kind": "text",
+        "fingerprint": "6c8c3cbd77f5",
+        "html": "<p>Every part follows it.</p>\n"
+      },
+      {
+        "claim": "shipping",
+        "version": "555a5026b6a1",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b972866efea5",
+        "html": "<p>How an order reaches the person.</p>"
+      },
+      {
+        "claim": "shipping-conforms-to-checkout",
+        "version": "75bb013d6639",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2e606db882c5",
+        "html": "<p>Shipping takes each order as checkout writes it.</p>"
+      },
+      {
+        "claim": "what-the-shop-counts-with",
+        "version": "7a7c088d1a95",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "557eb7a39bc0",
+        "html": "<p>What the shop counts with</p>"
+      },
+      {
+        "claim": "what-the-shop-counts-with",
+        "version": "7a7c088d1a95",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "79d38166891a",
+        "html": "<p>Each part counts money in one way.</p>\n"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "how-a-price-reaches-an-order",
+        "version": "1c0ad25b3ff7",
+        "position": 0,
+        "included": "checkout-is-a-customer-of-catalog",
+        "included_version": "30b5f68ea1e5",
+        "paragraph": null
+      },
+      {
+        "claim": "how-a-price-reaches-an-order",
+        "version": "1c0ad25b3ff7",
+        "position": 1,
+        "included": "orders-keep-their-price",
+        "included_version": "c0bf92c2d420",
+        "paragraph": null
+      }
+    ],
+    "page_notes": [],
+    "page_relationships": [
+      {
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "3e7af7911512",
+        "relationship": "{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"]}",
+        "line": "checkout -- core-utils: shared kernel"
+      },
+      {
+        "claim": "checkout-is-a-customer-of-catalog",
+        "version": "30b5f68ea1e5",
+        "relationship": "{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"catalog@74ecbde1a7aa\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"customer\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@74ecbde1a7aa\"}]}",
+        "line": "catalog -> checkout: customer and supplier; price crosses, catalog defines it"
+      },
+      {
+        "claim": "shipping-conforms-to-checkout",
+        "version": "75bb013d6639",
+        "relationship": "{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"conformist\"]}}",
+        "line": "checkout -> shipping: conformist"
+      }
+    ],
     "search": [
       {
         "name": "a-person-pays-once",

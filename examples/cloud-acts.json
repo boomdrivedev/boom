@@ -560,6 +560,7 @@
         "shown": "{\"note\":\"3adc311328d8\",\"claim\":\"money-in-boom\",\"version\":\"c03247149837\",\"paragraph\":2,\"fingerprint\":\"177518078bfa\",\"selected\":null,\"person\":\"bo\",\"words\":\"Say which currencies.\",\"at\":1763424000,\"entry\":6,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
       }
     ],
+    "page_relationships": [],
     "search": [
       {
         "name": "money-has-currency",

@@ -1134,6 +1134,7 @@
     ],
     "page_claims": [],
     "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "currencies-are-named-by-iso-code",

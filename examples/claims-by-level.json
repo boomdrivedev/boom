@@ -1302,6 +1302,7 @@
         "shown": "{\"note\":\"909c87a1de0f\",\"claim\":\"prices-are-shown-with-tax\",\"version\":\"9e9599ce125d\",\"paragraph\":0,\"fingerprint\":\"22395517260a\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say which tax.\",\"at\":1763424000,\"entry\":22,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
       }
     ],
+    "page_relationships": [],
     "search": [
       {
         "name": "a-store-keeps-one-log",

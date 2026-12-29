@@ -657,6 +657,7 @@
         "shown": "{\"note\":\"56e666baef18\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"ada\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":3,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 2 names it now.\"}}"
       }
     ],
+    "page_relationships": [],
     "search": [
       {
         "name": "boom-end-to-end",

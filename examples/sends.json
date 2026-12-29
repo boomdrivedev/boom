@@ -690,6 +690,7 @@
         "shown": "{\"note\":\"b3e3188aeb82\",\"claim\":\"boom-end-to-end\",\"version\":\"5ca961797ac6\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":7,\"elaboration\":{\"repository\":\"boom\",\"name\":\"notes-reach-the-work\",\"reference\":\"elaboration:boom/notes-reach-the-work\"},\"status\":\"open\",\"answer\":null}"
       }
     ],
+    "page_relationships": [],
     "search": [
       {
         "name": "amounts-in-cents",
