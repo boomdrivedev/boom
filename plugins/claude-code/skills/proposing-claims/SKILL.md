@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term or a context, or when a claim needs a new version. Covers what Boom holds, each kind, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
@@ -41,6 +41,9 @@ A term and a narrative keep their place. A term goes to Boom where many
 changes of its repository use it. A narrative goes to Boom where it
 explains a design that guides other work.
 
+A context and a relationship go to Boom too: they are the context map
+(below).
+
 These never become a claim, because OpenSpec holds each of them:
 
 - a function, an encoding, a key name or a cache key;
@@ -78,8 +81,9 @@ Take these steps for each finding:
    work in its scope, a decision of the whole system or a context, or a
    decision that the person wants outside OpenSpec (above). A finding
    that is none of the three goes into the change's OpenSpec design. Do
-   not propose it. A term, a context, an assumption and a narrative keep
-   the place that the section above and [the kinds](kinds.md) give them.
+   not propose it. A term, a context, a relationship, an assumption and a
+   narrative keep the place that the section above and
+   [the kinds](kinds.md) give them.
 2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
 3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
@@ -97,9 +101,22 @@ Take these steps for each finding:
 | `decision` | A choice made, and why | A statement and a body: context, options, outcome, consequences |
 | `assumption` | Something taken as true about the world, and not checked | A statement. A body with why it is taken as true |
 | `term` | A word and its meaning in the one context that defines it, an aggregate or an event among them, with the old words it replaces | A word as its name, the meaning as its statement, `--context`, `--replaces` |
-| `context` | What a part of the system is responsible for, and the path globs that it owns | A statement of what it is responsible for, a body of what it offers its neighbours and what it leaves to them, and `--path <repository>:<glob>` |
+| `context` | A part of the system with one responsibility and its own words, and the path globs that it owns | A statement of what it is responsible for, a body of what it offers its neighbours and what it leaves to them, and `--path <repository>:<glob>` |
+| `relationship` | How two contexts relate, by one of seven patterns, and why | A statement of why, `--pattern`, and `--between` two times, or `--upstream` and `--downstream` with their roles, and `--term <term>=<context>` |
 | `narrative` | An explanation of a design in its author's words | Load `writing-narratives` |
 | `outline` | The order of the narratives in a view | Load `writing-narratives` |
+
+## A context, a relationship and the map
+
+A context is a part of the system with one responsibility and its own
+words. A relationship says how two contexts relate. Together they are the
+context map, which design work draws and changes
+(`design-work-draws-and-revises-the-context-map`).
+
+Before you propose a context or a relationship, or a new version of one,
+read [the guide to contexts and context maps](context-maps.md). It says
+when to draw a context, which side is upstream, how to choose a pattern,
+and how to draw and change the map in a design.
 
 ## Say what the system is, never the plan
 
@@ -175,9 +192,10 @@ A version binds one of these:
 Bind the claim wherever its sentence holds. A claim that holds only for
 one tool binds that tool's repository, not the whole system. A term binds
 one of the three, one time: one context, one repository or the whole
-system. With no
-flag, a first version binds the repository of the session, and an
-amendment binds what its base binds.
+system. A context binds the repositories of its globs, and a relationship
+binds those of its two contexts, so neither takes a flag of this table.
+With no flag, a first version of another kind binds the repository of the
+session, and an amendment binds what its base binds.
 
 ## Link the claim
 
