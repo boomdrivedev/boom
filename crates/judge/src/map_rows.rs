@@ -375,7 +375,9 @@ fn write_narratives(
 /// Writes the rows of the accepted version of `narrative`, in place of
 /// those that it had. An include finds its claim by the name and the
 /// version that it meant, since two repositories can each have a term of
-/// one name, and then the claim's accepted version, whatever it meant.
+/// one name, and then the claim's accepted version, whatever it meant. The
+/// `+` keeps SQLite from the index of the kinds, by which it walks each
+/// narrative of the store to find the one.
 fn write_narrative(writes: &mut Writes, narrative: &str) {
     writes.exec(
         "DELETE FROM map_narratives WHERE narrative = ?",
@@ -386,7 +388,7 @@ fn write_narrative(writes: &mut Writes, narrative: &str) {
          WITH told (name, version, title) AS (SELECT claims.name, versions.version, versions.statement \
          FROM claims JOIN versions ON versions.name = claims.name \
          AND versions.version = claims.standing \
-         WHERE claims.name = ? AND claims.kind = 'narrative'), \
+         WHERE claims.name = ? AND +claims.kind = 'narrative'), \
          included (name, term, standing) AS (SELECT claims.name, claims.term, claims.standing FROM told \
          JOIN edges ON edges.name = told.name AND edges.version = told.version \
          AND edges.edge = 'includes' \

@@ -1836,7 +1836,9 @@ fn crossing_already(state: &State, scope: &Scope) -> Cited {
 /// Each version that came in from the file `from`, or with the number or
 /// the id `legacy`, among which the judge finds the record that an import
 /// names. SQLite looks for the two in the JSON of `imported`, as
-/// [`to_json`] writes it, over the versions that came in from a file.
+/// [`to_json`] writes it, over the versions that came in from a file: the
+/// `+` keeps it from the primary key's order, by which it walks every
+/// version.
 fn versions_from(
     db: &dyn Db,
     (from, legacy): &(String, Option<String>),
@@ -1848,7 +1850,7 @@ fn versions_from(
     );
     db.rows(
         "SELECT name, version FROM versions WHERE imported > '' \
-         AND (instr(imported, ?) > 0 OR instr(imported, ?) > 0) ORDER BY name, version",
+         AND (instr(imported, ?) > 0 OR instr(imported, ?) > 0) ORDER BY +name, +version",
         &binds![from, legacy],
     )?
     .into_iter()
