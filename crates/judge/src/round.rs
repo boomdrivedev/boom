@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::binds;
-use crate::claim::Origin;
+use crate::claim::{Binding, Origin};
 use crate::db::Db;
 use crate::entry::{Act, Actor, Entry, Named, Round as Ending};
 use crate::judge::{Claim, Note, State};
@@ -332,7 +332,7 @@ fn origin_spans(db: &dyn Db, origin: &Origin) -> Result<Vec<Span>, Failure> {
     )?;
     let mut spans = Vec::new();
     for (name, term, version) in &named {
-        let Some(claim) = state.claims.get(&(name.clone(), term.clone())) else {
+        let Some(claim) = state.claims.get(&(name.clone(), Binding::read(term))) else {
             continue;
         };
         let Some(found) = claim.version(version) else {
