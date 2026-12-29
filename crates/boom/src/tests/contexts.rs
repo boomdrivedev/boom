@@ -416,21 +416,28 @@ fn a_name_that_is_not_a_context() {
 fn a_term_bound_to_a_context() {
     let place = Place::new();
     place.made();
-    context(&place, OVERVIEW, &[OVERVIEW_GLOB], &[]);
-    place.refused(
-        &[
-            "propose",
-            "term",
-            "refund",
-            "Money that goes back to the payer.",
-            "--repository",
-            "sluice",
-            "--context",
-            OVERVIEW,
-            "--provenance",
-            "run-1",
-        ],
-        "a term binds one repository",
+    let overview = context(&place, OVERVIEW, &[OVERVIEW_GLOB], &[]);
+    place.json(&[
+        "propose",
+        "term",
+        "refund",
+        "Money that goes back to the payer.",
+        "--context",
+        OVERVIEW,
+        "--provenance",
+        "run-1",
+    ]);
+    let attach = &place.last_signed()["attach"];
+    assert_eq!(
+        attach["contexts"],
+        json!([format!(
+            "{OVERVIEW}@{}",
+            overview["version"].as_str().unwrap()
+        )])
+    );
+    assert!(
+        attach["repositories"].is_null() || attach["repositories"] == json!([]),
+        "{attach}"
     );
 }
 

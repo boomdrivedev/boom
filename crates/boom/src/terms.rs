@@ -1,8 +1,8 @@
 //! `boom terms check`: the old words of the accepted terms in a file, or
 //! in the text that an agent writes.
 //!
-//! The check reads the accepted terms of the repository of each file
-//! from the store and writes nothing. It reads a file for the old words
+//! The check reads the accepted terms that stand for each file, those of
+//! its contexts, of its repository and of the whole system, from the store and writes nothing. It reads a file for the old words
 //! of those terms and for nothing else. It matches a word as `boom
 //! search` matches one, with SQLite's FTS5 tokenizer, in a table filled
 //! in memory for one check and dropped with it.
@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use crate::claim::Kind;
+use crate::claim::Binding;
 use crate::judge::{Repository, State};
-use crate::{repository, Failure};
+use crate::{context, repository, Failure};
 
 /// The tokenizer of `boom search`: `unicode61` splits at each mark that
 /// is not a letter or a digit and folds case and accents, and `porter`
@@ -39,7 +39,7 @@ const JOINS: [char; 3] = ['-', '_', CASE_JOIN];
 /// The marker that allows an old word on its line.
 pub const MARKER: &str = "boom: allow ";
 
-/// An accepted term of a repository, as the check uses it.
+/// An accepted term, as the check uses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Term {
     /// Its word, as its name.
@@ -48,8 +48,8 @@ pub struct Term {
     pub version: String,
     /// Its meaning.
     pub meaning: String,
-    /// The repository it binds, or none for the whole system.
-    pub repository: Option<String>,
+    /// What it binds: the whole system, one repository or one context.
+    pub binding: Binding,
     /// The old words it replaces.
     pub replaces: Vec<String>,
 }
@@ -67,22 +67,48 @@ pub struct Found {
     pub term: usize,
 }
 
-/// The accepted terms that stand for `repository` in `state`, by name:
-/// its own, and those of the whole system that no term of its own stands
-/// over (a-term-binds-one-repository).
-pub fn accepted(state: &State, repository: &str) -> Vec<Term> {
-    state
-        .standing_for(Some(repository), &[])
-        .into_iter()
-        .filter(|(claim, _)| claim.kind == Kind::Term)
+/// The accepted terms that stand in `state` for a file of `repository`
+/// that falls in `contexts`, by name, the narrowest of each word
+/// ([`State::terms_of_file`]). An old word that is itself an accepted term
+/// of one of those contexts is left out, whatever term replaces it: a
+/// context's own word is right in its own files
+/// (a-term-binds-one-repository).
+pub fn accepted(state: &State, repository: &str, contexts: &[String]) -> Vec<Term> {
+    let standing = state.terms_of_file(repository, contexts);
+    let own: Vec<String> = standing
+        .iter()
+        .filter(|(claim, _)| claim.binding.context().is_some())
+        .map(|(claim, _)| claim.name.replace('-', " "))
+        .collect();
+    standing
+        .iter()
         .map(|(claim, version)| Term {
             name: claim.name.clone(),
             version: version.proposal.version.clone(),
             meaning: version.proposal.statement.clone(),
-            repository: claim.repository.clone(),
-            replaces: version.proposal.replaces.clone(),
+            binding: claim.binding.clone(),
+            replaces: version
+                .proposal
+                .replaces
+                .iter()
+                .filter(|old| !own.contains(&old.replace('-', " ").to_lowercase()))
+                .cloned()
+                .collect(),
         })
         .collect()
+}
+
+/// The names of the contexts that `file` falls in, by its path from the
+/// root of its worktree: none for a file in no worktree.
+pub fn contexts_of(state: &State, repository: &str, file: &Path) -> Result<Vec<String>, Failure> {
+    let Some(inside) = crate::hook::path_in_worktree(file)? else {
+        return Ok(Vec::new());
+    };
+    let contexts = context::falls_in_state(state, repository, &inside)?;
+    Ok(context::names(&contexts)
+        .into_iter()
+        .map(str::to_owned)
+        .collect())
 }
 
 /// The words that name a plan, not the system: a part or a point of
@@ -121,7 +147,7 @@ pub fn plan_words(text: &str) -> Result<Vec<Found>, Failure> {
         name: String::new(),
         version: String::new(),
         meaning: String::new(),
-        repository: None,
+        binding: Binding::System,
         replaces: PLAN_WORDS.iter().map(|&word| word.to_owned()).collect(),
     };
     let mut found = find(text, std::slice::from_ref(&plan))?;
@@ -341,7 +367,8 @@ pub fn found_json(file: &str, found: &Found, terms: &[Term], text: Option<&str>)
         "term": term.name,
         "version": term.version,
         "meaning": term.meaning,
-        "repository": term.repository,
+        "repository": term.binding.repository(),
+        "context": term.binding.context(),
     });
     if let Some(text) = text {
         object["text"] = json!(text);
@@ -364,7 +391,7 @@ pub fn found_words(file: &str, found: &Found, terms: &[Term], text: Option<&str>
     format!(
         "{place}: {written} is replaced by {} in {}: {}\n",
         term.name.replace('-', " "),
-        crate::judge::binding_words(term.repository.as_deref()),
+        term.binding.words(),
         term.meaning
     )
 }
@@ -379,21 +406,21 @@ mod tests {
                 name: "owner".to_owned(),
                 version: "aaaaaaaaaaaa".to_owned(),
                 meaning: "A person who grants roles and registers keys in a store.".to_owned(),
-                repository: Some("boom".to_owned()),
+                binding: Binding::Repository("boom".to_owned()),
                 replaces: vec!["keeper".to_owned(), "warden".to_owned()], // boom: allow keeper
             },
             Term {
                 name: "run-log".to_owned(),
                 version: "bbbbbbbbbbbb".to_owned(),
                 meaning: "The log of a run.".to_owned(),
-                repository: Some("boom".to_owned()),
+                binding: Binding::Repository("boom".to_owned()),
                 replaces: vec!["drive log".to_owned()],
             },
             Term {
                 name: "origin".to_owned(),
                 version: "cccccccccccc".to_owned(),
                 meaning: "The file or the commit that a claim came from.".to_owned(),
-                repository: Some("boom".to_owned()),
+                binding: Binding::Repository("boom".to_owned()),
                 replaces: vec!["came-from".to_owned()], // boom: allow came-from
             },
         ]

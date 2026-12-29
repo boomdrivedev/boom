@@ -610,6 +610,26 @@ mod propose {
     }
 
     #[test]
+    fn a_term_of_the_context_that_defines_it() {
+        let place = Place::new();
+        let ada = two_contexts(&place);
+        term(&place, &ada, "price", "shop");
+        let own = claim(
+            &place,
+            "term",
+            "price",
+            "What the catalog asks for a thing.",
+            &["--context", "catalog"],
+        );
+        place.accepted("price", &own, &ada);
+        proposed(&place, CONFORMS, &["--term", "price=catalog"]);
+        assert_eq!(
+            last_claim(&place)["relationship"]["terms"],
+            json!([{"term": format!("price@{own}"), "context": at(&place, "catalog")}])
+        );
+    }
+
+    #[test]
     fn one_more_role() {
         let place = Place::new();
         two_contexts(&place);
@@ -649,8 +669,14 @@ mod propose {
                 serde_json::from_value(signed["claim"].clone()).unwrap();
             let term_of = (claim.kind == boom::claim::Kind::Term)
                 .then(|| signed["attach"]["repositories"][0].as_str())
-                .flatten();
-            assert_eq!(claim.fingerprint(term_of), claim.version, "{}", claim.name);
+                .flatten()
+                .map(|name| boom::claim::Binding::Repository(name.to_owned()));
+            assert_eq!(
+                claim.fingerprint(term_of.as_ref()),
+                claim.version,
+                "{}",
+                claim.name
+            );
             versions += 1;
         }
         assert!(versions > 5, "{versions}");

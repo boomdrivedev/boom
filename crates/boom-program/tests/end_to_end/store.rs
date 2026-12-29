@@ -119,6 +119,61 @@ fn a_relationship_on_a_store_that_boom_makes() {
     );
 }
 
+/// The program proposes a term of a context on a store that it made, and
+/// `boom query` gives it in the context's language once it is accepted.
+#[test]
+fn a_contexts_language_on_a_store_that_boom_makes() {
+    let _slot = super::slot();
+    let place = Place::new();
+    let ada = place.made();
+    let run = |args: &[&str]| -> serde_json::Value {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_boom"))
+            .args(args)
+            .args(["--json", "--store"])
+            .arg(&place.store)
+            .env_remove("BOOM_DRIVE")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    for args in [
+        [
+            "propose",
+            "context",
+            "checkout",
+            "Checkout takes a cart to a placed order.",
+            "--path",
+            "shop:src/checkout/**",
+        ],
+        [
+            "propose",
+            "term",
+            "cart",
+            "What a person will buy.",
+            "--context",
+            "checkout",
+        ],
+    ] {
+        let mut all = args.to_vec();
+        all.extend(["--provenance", "run-1"]);
+        let answer = run(&all);
+        place.accepted(args[2], answer["version"].as_str().unwrap(), &ada);
+    }
+    let answer = run(&["query", "--repository", "shop"]);
+    let claims = answer["claims"].as_array().unwrap();
+    assert_eq!(claims.len(), 1, "{answer}");
+    assert_eq!(claims[0]["name"], "checkout", "{answer}");
+    let language = claims[0]["language"].as_array().unwrap();
+    assert_eq!(language.len(), 1, "{answer}");
+    assert_eq!(language[0]["name"], "cart", "{answer}");
+    assert_eq!(
+        language[0]["statement"], "What a person will buy.",
+        "{answer}"
+    );
+}
+
 /// A write to a drive of the cloud: boom starts `boom host` as its own
 /// process, the program it runs as, which answers on the folder's socket
 /// until it is asked to end.

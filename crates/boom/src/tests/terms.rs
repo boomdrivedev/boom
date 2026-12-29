@@ -113,7 +113,7 @@ fn a_term_binds_one_repository_or_the_whole_system() {
     let before = place.log().len();
     place.refused(
         &["propose", "term", "owner", OWNER, "--provenance", "run-1"],
-        "a term binds one repository or the whole system",
+        "a term binds one context, one repository or the whole system",
     );
     place.refused(
         &[
@@ -128,7 +128,7 @@ fn a_term_binds_one_repository_or_the_whole_system() {
             "--provenance",
             "run-1",
         ],
-        "a term binds one repository or the whole system",
+        "a term binds one context, one repository or the whole system",
     );
     assert_eq!(place.log().len(), before, "boom appends nothing");
 }
@@ -539,6 +539,7 @@ fn an_old_word_found_as_json() {
             "version": version,
             "meaning": OWNER,
             "repository": "boom",
+            "context": null,
         }])
     );
 }
