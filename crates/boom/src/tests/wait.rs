@@ -263,9 +263,8 @@ fn one_act_on_two_batches_of_one_origin() {
 }
 
 /// One send back of two batches of two origins ends the round of each: each
-/// gives the one act with its own version alone, and with each note that
-/// the act names, each with its claim
-/// (boom-wait-returns-when-the-persons-round-ends).
+/// gives the one act with its own version alone, and with the note on its
+/// own claim alone (boom-wait-returns-when-the-persons-round-ends).
 #[test]
 fn one_act_on_two_batches_of_two_origins() {
     const OTHER: &str = "elaboration:boom/the-other-round";
@@ -286,7 +285,7 @@ fn one_act_on_two_batches_of_two_origins() {
     place.noted(&money, 0, "Say which amounts.");
     place.json(&["reject", &story, &money, "--send-back", "--key", &ada]);
     let entry = place.log().last().unwrap()["number"].clone();
-    for (origin, target) in [(ORIGIN, &story), (OTHER, &money)] {
+    for (origin, target, claim) in [(ORIGIN, &story, NAME), (OTHER, &money, MONEY)] {
         let (code, answer) = wait_json(&place, &["--origin", origin]);
         assert_eq!(code, 3, "{answer}");
         let act = one_act(&answer);
@@ -299,7 +298,7 @@ fn one_act_on_two_batches_of_two_origins() {
             .iter()
             .map(|note| &note["claim"])
             .collect();
-        assert_eq!(claims, [NAME, MONEY]);
+        assert_eq!(claims, [claim]);
     }
 }
 

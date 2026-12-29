@@ -151,8 +151,8 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "the tool that runs the work waits on the person's round with boom wait, and an agent does not wait by itself",
     ),
     (
-        "rounds",
-        "the tool that runs the work reads the rounds of an origin after its own position with boom rounds, and an agent keeps no position",
+        "acts",
+        "the tool that runs the work reads the acts on an origin's versions after its own position with boom acts, and an agent keeps no position",
     ),
     (
         "intent accept",

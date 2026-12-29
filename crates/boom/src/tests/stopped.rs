@@ -159,7 +159,7 @@ fn a_read_of_a_stopped_store_says_that_it_is_stale() {
         &["search", "--proposed", "--all"],
         &["show", MONEY],
         &["sends", "--after", "0"],
-        &["rounds", "--origin", ORIGIN],
+        &["acts", "--origin", ORIGIN],
         &["intents"],
         &["intent", "acts", "--after", "0"],
     ] {
@@ -339,7 +339,7 @@ fn a_position_never_passes_the_stop() {
     stopped_store(&place, ANSWERED);
     for args in [
         &["sends", "--after", "0"][..],
-        &["rounds", "--origin", ORIGIN, "--after", "0"],
+        &["acts", "--origin", ORIGIN, "--after", "0"],
         &["intent", "acts", "--after", "0"],
     ] {
         let answer = place.json(args);
@@ -356,7 +356,7 @@ fn a_position_after_the_stop_is_refused() {
     stopped_store(&place, ANSWERED);
     for args in [
         &["sends", "--after", "3"][..],
-        &["rounds", "--origin", ORIGIN, "--after", "3"],
+        &["acts", "--origin", ORIGIN, "--after", "3"],
         &["intent", "acts", "--after", "3"],
     ] {
         let outcome = place.run(args);

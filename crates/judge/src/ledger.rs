@@ -107,7 +107,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("artifact").nullable())
             .column(text("origin").nullable())
             .index("edges_target", &["target_name"])
-            .index("edges_artifact", &["artifact"]),
+            .index("edges_artifact", &["artifact"])
+            // The versions of one origin, which `boom wait` and `boom acts`
+            // read, with no walk over the edges of every other version.
+            .index("edges_origin", &["origin"]),
         Table::new("paths")
             .column(text("name").primary_key())
             .column(text("term"))

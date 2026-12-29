@@ -296,7 +296,7 @@ Boom SHALL refuse each write to a store whose tables stopped, exit 3 and name th
 
 ### Requirement: A reader's position never passes the stop
 
-Each answer that gives a reader its next position, `boom sends --after`, `boom rounds --after` and `boom intent acts --after` among them, SHALL give the last entry that the tables hold, never a later entry of the log.
+Each answer that gives a reader its next position, `boom sends --after`, `boom acts --after` and `boom intent acts --after` among them, SHALL give the last entry that the tables hold, never a later entry of the log.
 
 #### Scenario: The sends of a stopped store
 

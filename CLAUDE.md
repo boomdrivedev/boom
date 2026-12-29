@@ -538,13 +538,15 @@ on a send back, 4 on a drop, a reject or a withdrawal, and 5 when
 `--timeout` ends first
 (`boom-wait-returns-when-the-persons-round-ends`). It writes nothing,
 the tool that runs the work waits with it, and no tool of `boom mcp`
-waits. `boom rounds --origin <origin> --after <entry>` gives each round of
-an origin that ended after a reader's position, with the entries where it
-began and ended, its end and its acts as `boom wait` gives them, the round
-that goes on, and the log's last entry, which the reader saves as its own
-position. It writes nothing and waits for nothing, and one walk in the
-judge's `round.rs` finds the rounds of both commands
-(`boom-rounds-gives-the-rounds-of-an-origin-after-a-readers-position`).
+waits. `boom acts --origin <origin> --after <entry>` gives each act after a
+reader's position that closed a version of an origin, as soon as it is
+made and in the form that `boom wait` gives it, the versions of the origin
+that wait, and the log's last entry, which the reader saves as its own
+position. It writes nothing and waits for nothing. An act of either
+command names the origin's versions alone and gives the notes on their
+claims alone, and the judge's `round.rs` reads the versions and the acts
+of both
+(`boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position`).
 A narrative binds one level: the whole system, one repository or one
 context. An outline is a claim of the kind `outline` that holds the
 order of a view, `--view book`, with `--narrative`, each at the version

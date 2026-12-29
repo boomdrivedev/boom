@@ -37,7 +37,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom accept`](#boom-accept) | Accepts proposed versions in one sign: a narrative with its claims, a cause with its revision, or what waits. A person's. |
 | [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason; sends them back with their open notes, or drops them. A person's. |
 | [`boom wait`](#boom-wait) | Waits until the person's round on a version, or on each version of an origin, ends, and gives each act with each note. |
-| [`boom rounds`](#boom-rounds) | Gives each round of an origin that ended after a reader's position, the versions that wait now, and the log's last entry. |
+| [`boom acts`](#boom-acts) | Gives each act on an origin's versions after a reader's position, the versions that wait now, and the log's last entry. |
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
 | [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
@@ -315,60 +315,56 @@ $ echo $?
 
 An act is `accepted`, `sent_back`, `dropped`, `rejected`, `withdrawn`,
 or `superseded`, where a newer draft of another origin took the place of
-a version. At the timeout, `ended` is null, `acts` is empty, and
+a version. Where one act answers versions of several origins, Boom gives
+the versions of the round and the notes on their claims. At the timeout, `ended` is null, `acts` is empty, and
 `waiting` names each version that waits.
 
-## `boom rounds`
+## `boom acts`
 
 ```text
-boom rounds --origin <origin> [--after <entry>]
+boom acts --origin <origin> [--after <entry>]
 ```
 
-A reader, such as the tool that runs the work, reads the rounds of an
-origin after its own position, the number of the last entry that it
-read: 0 by default, for every round. Boom gives each round that ended
-after it, the oldest first, with the entry where it began, the entry
-where it ended, its end, and its acts as `boom wait` gives them. Boom
-finds a round as `boom wait --origin` does. Where a round goes on, Boom
-gives the entry where it began and each version that waits. `head` is
-the log's last entry, which the reader saves as its next position, in
-its own storage.
+A reader, such as the tool that runs the work, reads the acts on an
+origin's versions after its own position, the number of the last entry
+that it read: 0 by default, for every act. Boom gives each act after it
+that closed a version of the origin, the oldest first and as soon as it
+is made, in the form that `boom wait` gives it. An act names the
+versions of the origin alone, and gives the notes on their claims alone,
+a note on an older draft among them. A newer draft of the same origin
+closes nothing. Boom then gives each version of the origin that waits.
+`head` is the log's last entry, which the reader saves as its next
+position, in its own storage.
 
 Boom keeps nothing of any reader, writes nothing and waits for nothing.
-An origin that no version names gives no round, and a position after the
+An origin that no version names gives no act, and a position after the
 log's last entry is refused.
 
 ```console
-$ boom rounds --origin elaboration:boom/the-round --after 9
-entries 11 to 16: the round on elaboration:boom/the-round ended: sent back.
+$ boom acts --origin elaboration:boom/the-round --after 9
 sent back by ada in entry 16: boom-end-to-end@a541548cc582
   note 1a2b3c4d5e6f on boom-end-to-end@a541548cc582, paragraph 2: Name the claim.
-from entry 18: the round on elaboration:boom/the-round goes on: boom-end-to-end@0c9d8e7f6a5b waits.
+waits: money-has-currency@0c9d8e7f6a5b
 head: 19
 ```
 
-With `--json`, the answer is `boom-rounds/1`. `waits` is null where no
-version waits:
+With `--json`, the answer is `boom-acts/1`. `acts` and `waits` are empty
+where there is none:
 
 ```json
 {
-  "format": "boom-rounds/1",
+  "format": "boom-acts/1",
   "origin": "elaboration:boom/the-round",
   "after": 9,
   "head": 19,
   "stopped": null,
-  "rounds": [{
-    "began_in": 11,
-    "ended_in": 16,
-    "ended": "sent_back",
-    "acts": [{
-      "act": "sent_back", "entry": 16, "person": "ada", "at": 1765184400, "reason": null,
-      "versions": ["boom-end-to-end@a541548cc582"],
-      "notes": [{"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
-                 "paragraph": 2, "selected": null, "words": "Name the claim."}]
-    }]
+  "acts": [{
+    "act": "sent_back", "entry": 16, "person": "ada", "at": 1765184400, "reason": null,
+    "versions": ["boom-end-to-end@a541548cc582"],
+    "notes": [{"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
+               "paragraph": 2, "selected": null, "words": "Name the claim."}]
   }],
-  "waits": {"began_in": 18, "versions": ["boom-end-to-end@0c9d8e7f6a5b"]}
+  "waits": ["money-has-currency@0c9d8e7f6a5b"]
 }
 ```
 
