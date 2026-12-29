@@ -293,16 +293,16 @@ Each step of `boomdrivedev/sluice-action` in `sluice.yml` and `sluice-pr.yml` SH
 
 ### Requirement: Main's gate builds the program's archive for each system
 
-The gate of `main` in `.config/sluice.toml` SHALL require `program:dist-<system>` for x86_64-linux, aarch64-linux and aarch64-darwin. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name for each a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one.
+The gate of `main` in `.config/sluice.toml` SHALL require `program:dist-<system>` for x86_64-linux, aarch64-linux and aarch64-darwin. From 28 December 2026, until a sluice that gives the new address of moon's plugins runs in GitHub's jobs, the gate of `main` SHALL require none of the four archives, `site:archive` and `program:dist-<system>` for each system. After that it SHALL require all four again, and at no time some of them. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name for each a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one.
 
 #### Scenario: The gates as they land
 
 - **WHEN** `nix:test` reads `.config/sluice.toml`
-- **THEN** `main` requires each archive, `main` and `bolt/*` each name its system, each is placed on `forge`, whose runners are `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15`, and the case reports nothing
+- **THEN** `main` requires each archive, or none of the four, `main` and `bolt/*` each name its system, each is placed on `forge`, whose runners are `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15`, and the case reports nothing
 
 #### Scenario: An archive that deneb would build
 
-- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-darwin` on `macos-arm64`, one that places it on `hosts`, and one whose `main` does not require it
+- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-darwin` on `macos-arm64`, one that places it on `hosts`, and one whose `main` requires each other archive and not it
 - **THEN** it reports a line for each, naming the table and the task
 
 ### Requirement: timber takes the program's archives on the pool's verdicts

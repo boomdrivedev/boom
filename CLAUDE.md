@@ -660,7 +660,11 @@ sluice, `sluice exec main -- <command>`
 `#check-fast` and `#check-openspec` of every branch, for the projects a candidate affects
 (the person, 2026-12-18: "Agents shouldn't be running by hand. They need
 to be part of the merge sluice gate and then they could run by hand
-using `sluice exec`"). No slow tier is in any gate (the user,
+using `sluice exec`"). The four
+archives that GitHub's machines build, `site:archive` and
+`program:dist-<system>` for each system, are off in every gate since 28
+December 2026, until a sluice that gives the new address of moon's plugins
+runs in GitHub's jobs. No slow tier is in any gate (the user,
 2026-12-03: "we do not want the slow tests running anywhere"):
 
 | tag | what | who requires it |
