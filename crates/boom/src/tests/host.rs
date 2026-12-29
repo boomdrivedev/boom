@@ -110,7 +110,10 @@ fn a_second_boom_host_exits_3() {
     );
     // The first runs on: it holds the folder's lock still.
     assert!(host::lock(&place.store).is_err());
-    drop(lock);
+    // It lets go as `boom host` does, by an unlock: a program that another
+    // test starts at this moment holds a copy of the open file until it
+    // runs, and a closed file alone keeps the lock while a copy is open.
+    lock.unlock().unwrap();
     assert!(host::lock(&place.store).is_ok());
 }
 
