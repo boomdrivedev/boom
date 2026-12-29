@@ -206,7 +206,12 @@ Where the cloud cannot be reached, refuses the computer's key, or says that the 
 #### Scenario: The cloud away
 
 - **WHEN** the computer has no store of the drive `d-1`, which an account's `host.toml` names, the cloud refuses each connection, and `boom query --drive d-1 --repository shop` runs
-- **THEN** it exits 3 with one line that names the cloud's address and says to run the command again once it can be reached
+- **THEN** it exits 3 with one line that names the cloud's address and says that this computer has not reached it, and to run the command again once it can
+
+#### Scenario: The cloud away from a computer that has its Boom
+
+- **WHEN** the computer's store of `d-1` holds the whole log, the cloud refuses each connection, and `boom propose --drive d-1` and then `boom log --drive d-1` run
+- **THEN** both exit 0, the log gives the proposal, and its event waits to be sent
 
 #### Scenario: A refused key
 

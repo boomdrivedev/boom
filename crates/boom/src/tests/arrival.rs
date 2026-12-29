@@ -313,7 +313,7 @@ fn a_session_in_the_middle_of_the_pull() {
 fn the_cloud_away() {
     let place = computer();
     let host_toml = cloud::attach_at(&accounts(&place), "acc-1", REFUSING, &[DRIVE]);
-    let said = says(&place, "could not be reached");
+    let said = says(&place, "has not reached the cloud");
     assert!(said.contains(REFUSING), "{said}");
     let ada = place.key("ada", 1);
     let init = ["init", "--person", "ada", "--key", &ada];
@@ -334,6 +334,43 @@ fn the_cloud_away() {
     let made = on_drive(&place, &init);
     assert_eq!(made.code, 0, "{made:?}");
     assert_eq!(entries(&place), 1);
+}
+
+/// A computer that holds its Boom goes on while the cloud is away, as on a
+/// train: it reads, it writes, and what it wrote waits to be sent.
+#[test]
+fn the_cloud_away_from_a_computer_that_has_its_boom() {
+    let joined = joined();
+    let place = &joined.place;
+    assert_eq!(entries(place), 3);
+    end_host(&place.store);
+    cloud::attach_at(&accounts(place), "acc-1", REFUSING, &[DRIVE]);
+    for (at, name) in ["refunds-name-an-order", "orders-have-a-buyer"]
+        .into_iter()
+        .enumerate()
+    {
+        let proposed = on_drive(
+            place,
+            &[
+                "propose",
+                "invariant",
+                name,
+                "It holds.",
+                "--provenance",
+                "run-2",
+            ],
+        );
+        assert_eq!(proposed.code, 0, "{proposed:?}");
+        assert_eq!(entries(place), 4 + at);
+    }
+    assert!(!location(place).arriving(), "the store is whole");
+    let mut client = Client::connect(&host::socket(&place.store), &Identity::own()).unwrap();
+    let answered = client.read(DRIVE, "SELECT 1", &[]).unwrap();
+    assert_eq!(answered.fixed, 3, "the two proposals wait to be sent");
+    drop(client);
+    let ada = place.key("ada", 1);
+    let init = on_drive(place, &["init", "--person", "ada", "--key", &ada]);
+    says_it_has_its_boom(&init, 5);
 }
 
 /// Where the cloud refuses the computer's key, a command names the way on,
@@ -550,7 +587,16 @@ fn the_line_of_each_state() {
         assert_eq!(words.lines().count(), 1, "{words}");
         words
     };
-    assert!(said(&sync()).contains("has not said yet how many entries it holds"));
+    // Before weir has given up its first tries, it names no failure.
+    assert_eq!(
+        said(&sync()),
+        "the Boom of the drive d-1 is not whole on this computer yet, and this computer has not reached the cloud at https://cloud.example: run the command again once it can."
+    );
+    let connected = CloudSync {
+        connected: true,
+        ..sync()
+    };
+    assert!(said(&connected).contains("has not said yet how many entries it holds"));
     let part = CloudSync {
         connected: true,
         heads: Heads {

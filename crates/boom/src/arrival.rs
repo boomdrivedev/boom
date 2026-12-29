@@ -161,6 +161,10 @@ fn refused_as(words: &str) -> Option<&str> {
 
 /// The one line that says why the Boom of `drive` is not whole on this
 /// computer, as `sync` with the cloud at `origin` stands, and what to do.
+///
+/// A sync with no connection and no answer has not reached the cloud,
+/// whether or not it names a failure yet: weir tries its ask for a token
+/// again for longer than [`WAIT`] before it keeps one.
 pub fn words(drive: &str, sync: &CloudSync, origin: &str) -> String {
     let words = if let Some(refusal) = &sync.token_refusal {
         let (why, way_on) = match refused_as(refusal) {
@@ -188,8 +192,9 @@ pub fn words(drive: &str, sync: &CloudSync, origin: &str) -> String {
             .map(|failure| failure.words.as_str());
         let copy = sync.heads.copy;
         match (sync.heads.object, failed) {
-            (None, Some(failed)) => format!(
-                "the Boom of the drive {drive} is not whole on this computer yet, and the cloud at {origin} could not be reached: run the command again once it can. {failed}"
+            (None, failed) if !sync.connected => format!(
+                "the Boom of the drive {drive} is not whole on this computer yet, and this computer has not reached the cloud at {origin}: run the command again once it can. {}",
+                failed.unwrap_or_default()
             ),
             (Some(object), Some(failed)) => format!(
                 "the Boom of the drive {drive} is still arriving, {copy} of {object} entries so far, and the cloud at {origin} cannot be reached now: run the command again once it can. {failed}"
@@ -197,7 +202,7 @@ pub fn words(drive: &str, sync: &CloudSync, origin: &str) -> String {
             (Some(object), None) => format!(
                 "the Boom of the drive {drive} is still arriving, {copy} of {object} entries so far: run the command again in a moment"
             ),
-            (None, None) => format!(
+            (None, _) => format!(
                 "the Boom of the drive {drive} is still arriving, and the cloud at {origin} has not said yet how many entries it holds: run the command again in a moment"
             ),
         }
