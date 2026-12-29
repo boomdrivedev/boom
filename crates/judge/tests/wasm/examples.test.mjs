@@ -989,6 +989,8 @@ describe("the WebAssembly judge", () => {
       "a split that makes no intent": { ...asked, act: "split" },
       "a reason, which no act on an intent takes": { ...asked, reason: "Not now." },
       "a state that does not allow the act": { ...asked, act: "done" },
+      "what an accept starts, in no digest": { ...asked, starts: "A faster checkout" },
+      "what a reject starts": { ...asked, act: "reject", starts: "9a".repeat(32) },
     };
     const db = loaded(example.events);
     const answers = Object.fromEntries(
@@ -1004,12 +1006,14 @@ describe("the WebAssembly judge", () => {
     db.close();
     expect(answers).toMatchInlineSnapshot(`
       {
-        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`",
+        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`, \`starts\`",
         "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
         "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
         "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
         "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
         "no intent": "Error: the act has no claim",
+        "what a reject starts": "Error: only an accept names what it starts: this act is reject",
+        "what an accept starts, in no digest": "Error: an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not",
       }
     `);
   });

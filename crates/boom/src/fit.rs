@@ -41,10 +41,12 @@ const ANY_CLIENT: &str = "00000000000000000000000000000000";
 ///    not name, at any depth: boom's judge reads past such a field, so a
 ///    misspelled one would be written for good and pass unseen
 ///    (a-reader-ignores-properties-its-pinned-set-lacks).
-/// 4. No body that it carries new holds a secret's form.
-/// 5. It passes weir's check of a commit.
+/// 4. An accept of an intent's version holds what it starts as a digest, and
+///    no other answer holds it ([`crate::intent::check_new`]).
+/// 5. No body that it carries new holds a secret's form.
+/// 6. It passes weir's check of a commit.
 ///
-/// An act is held to the first four, and to weir's as its store speaks its
+/// An act is held to the first five, and to weir's as its store speaks its
 /// events, before its key signs too ([`words`]).
 pub fn check(event: &Event, bodies: Bodies, checkers: &dyn Checkers) -> Result<(), String> {
     check_args(&event.name, &event.args(), bodies, checkers)
@@ -66,7 +68,8 @@ pub fn check_args(
 /// [`check_args`] but for weir's check of a commit, which a look before a
 /// person's key signs makes as the open store speaks its events
 /// ([`crate::store::takes`]): its signed part's secrets, its schema, the
-/// fields of its signed part and its new bodies, in that order.
+/// fields of its signed part, what an accept starts and its new bodies, in
+/// that order.
 pub(crate) fn words(
     name: &str,
     args: &Value,
@@ -77,6 +80,8 @@ pub(crate) fn words(
     held_to_schema(name, args, checkers)?;
     let event = Event::read(name, args, checkers)?;
     known_fields(name, &event.signed)?;
+    crate::intent::check_new(&event.signed)
+        .map_err(|why| format!("the event {name} does not hold to its entry's form: {why}"))?;
     if bodies == Bodies::New {
         new_bodies(&event)?;
     }

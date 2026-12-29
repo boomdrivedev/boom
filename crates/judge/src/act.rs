@@ -608,7 +608,12 @@ pub struct Made {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IntentMove {
     /// The accept of a version that waits.
-    Accept,
+    Accept {
+        /// The digest of what the accept starts, which the page made of
+        /// what it shows, where it starts work. One press that accepts
+        /// several intents gives each accept the same digest.
+        starts: Option<String>,
+    },
     /// The reject of a version that waits.
     Reject,
     /// The split of a proposed intent into the intents given, which the
@@ -626,7 +631,7 @@ impl IntentMove {
     /// The act in the word of its command, `boom intent <word>`.
     pub fn as_str(&self) -> &'static str {
         match self {
-            IntentMove::Accept => "accept",
+            IntentMove::Accept { .. } => "accept",
             IntentMove::Reject => "reject",
             IntentMove::Split(_) => "split",
             IntentMove::Done => "done",
@@ -640,7 +645,7 @@ impl IntentMove {
     pub fn answers(&self) -> bool {
         matches!(
             self,
-            IntentMove::Accept | IntentMove::Reject | IntentMove::Split(_)
+            IntentMove::Accept { .. } | IntentMove::Reject | IntentMove::Split(_)
         )
     }
 }
@@ -701,7 +706,9 @@ pub struct IntentToSign {
 /// key signs it: `boom intent accept` and its siblings write through it,
 /// and so does the page, so both sign one signed part for one act. A
 /// split's intents are each a first version with no body, split from the
-/// version answered (a-split-intent-reads-split). Refused, saying why,
+/// version answered (a-split-intent-reads-split). An accept holds what it
+/// starts as `asked` gives it, so the person signs what the page shows.
+/// Refused, saying why, where what an accept starts is no digest,
 /// where the store registers no such person, the store's tree holds no
 /// head at `fixed`, the judge refuses the entry, or the person had not read
 /// what it acts on ([`had_read`]). Not run where the tables stopped.
@@ -712,17 +719,24 @@ pub fn written_of_intent(db: &dyn Db, asked: &AskedOfIntent) -> Result<WrittenOf
     let read = read_up_to(db, person, asked.fixed)?;
     let name = asked.intent.clone();
     let version = asked.version.clone();
-    let answered = |answer, into| Act::IntentAnswered {
+    let answered = |answer, starts, into| Act::IntentAnswered {
         name: name.clone(),
         version: version.clone(),
         answer,
+        starts,
         into,
     };
     let act = match &asked.act {
-        IntentMove::Accept => answered(IntentAnswer::Accept, Vec::new()),
-        IntentMove::Reject => answered(IntentAnswer::Reject, Vec::new()),
+        IntentMove::Accept { starts } => {
+            if let Some(starts) = starts {
+                intent::check_starts(starts).map_err(Failure::Refused)?;
+            }
+            answered(IntentAnswer::Accept, starts.clone(), Vec::new())
+        }
+        IntentMove::Reject => answered(IntentAnswer::Reject, None, Vec::new()),
         IntentMove::Split(into) => answered(
             IntentAnswer::Split,
+            None,
             into.iter()
                 .map(|made| {
                     let from = entry::Named {

@@ -296,6 +296,15 @@ Together, the levels of Boom's examples SHALL hold the whole system, a repositor
 - **WHEN** the check of what the examples hold reads every example with each claim kept at the first level that gives it alone
 - **THEN** it fails, naming a claim at two levels
 
+### Requirement: An example holds what a yes starts
+
+Boom's example `starts` SHALL hold a person's accepts of two intents by one yes, each a `v7.IntentAnswered` event that counts and whose signed part holds the same `starts`, and an intent that waits, whose accept among the example's `acts` holds `starts`.
+
+#### Scenario: What a yes starts among the examples
+
+- **WHEN** boom's tests read the example `starts`
+- **THEN** the `starts` of both accepts is the digest of one elaboration that covers both intents
+
 ### Requirement: The examples hold each state of an intent
 
 Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_progress`, `done`, `canceled`, `rejected` and `split`, a person's own first version, an agent's version that a newer version supersedes, a reopen, a claim's version that names two intents, and an act on an intent that counts for nothing.

@@ -523,6 +523,29 @@ The judge SHALL judge an accept of several batches whole. Where one of the batch
 - **WHEN** ada split `checkout-in-under-a-minute@<v>` into two intents, and boom's test asks the judge for ada's split of the same version into two other intents
 - **THEN** the judge refuses it, saying that the version is `rejected` and waits on no answer
 
+### Requirement: An accept of an intent holds what it starts as asked
+
+Where a person's accept of an intent's version is asked for with `starts`, 64 lowercase hexadecimal characters, the signed part that the judge writes SHALL hold `starts` as given, right after `answer`. The judge SHALL refuse a `starts` of another form, and one with any other act.
+
+#### Scenario: One yes to two intents
+
+- **WHEN** boom's test asks the judge for ada's accept of each of two intents that wait, each with the same `starts`, and ada's key signs each
+- **THEN** each signed part holds that `starts` and is otherwise the accept without it, both entries count, and both intents are `in_progress`
+
+### Requirement: What an accept starts changes no judgment
+
+The judge SHALL count an accept of an intent's version that holds `starts` wherever it counts the same accept without it, under the same rule set, whatever `starts` holds. Boom SHALL refuse to commit an answer whose `starts` is no digest or stands beside another answer than `accept`, with no part of the value in the refusal.
+
+#### Scenario: A digest changed after the signature
+
+- **WHEN** the sync brings ada's accept with its `starts` taken out, or changed, after ada's key signed it
+- **THEN** the entry counts for nothing, as its signature does not verify, and the intent stays `proposed`
+
+#### Scenario: Words in place of the digest
+
+- **WHEN** ada's key signed an accept whose `starts` is `a faster checkout`
+- **THEN** boom refuses to commit it, and where the sync brings it, the entry counts and the intent is `in_progress`
+
 ### Requirement: The commands of an intent write their acts through the judge
 
 `boom intent accept`, `reject`, `split`, `done`, `reopen` and `cancel` SHALL write their acts through the judge's function, so one act has one signed part, and one refusal, at a terminal and on a page.
@@ -656,7 +679,7 @@ The module's `act` SHALL take an act on several batches as JSON text of `act`, `
 
 ### Requirement: The module takes a person's act on an intent
 
-The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept`, `reject`, `split`, `done`, `reopen` or `cancel`), `intent`, the intent's name in place of `claim`, `version`, `person`, `at`, `fixed` and, for a split, `into`, the two intents that it makes, each its `name` and its `subject`. It SHALL give `signed` and `signed_data` as for an act on a batch.
+The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept`, `reject`, `split`, `done`, `reopen` or `cancel`), `intent`, the intent's name in place of `claim`, `version`, `person`, `at`, `fixed` and, for a split, `into`, the two intents that it makes, each its `name` and its `subject`. An accept MAY give `starts`, the digest of what it starts. It SHALL give `signed` and `signed_data` as for an act on a batch.
 
 #### Scenario: The acts on an intent from the module
 
@@ -665,7 +688,7 @@ The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept
 
 ### Requirement: The module refuses an act that it does not read
 
-The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, gives a reason with an accept, gives `into` with an act on an intent that is no split, or repeats an act that the log holds, and with the judge's words where the judge refuses the act.
+The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, gives a reason with an accept, gives `into` with an act on an intent that is no split, gives `starts` with one that is no accept or in a form that is no digest, or repeats an act that the log holds, and with the judge's words where the judge refuses the act.
 
 #### Scenario: Each refusal of an act
 
@@ -674,7 +697,7 @@ The module's `act` SHALL throw an `Error` that says why where its text is not JS
 
 #### Scenario: Each refusal of an act on an intent
 
-- **WHEN** the WebAssembly test gives the module's `act`, after the example `intents`, each case of its table: an act with no `intent`, another act, `into` with an accept, a split with no `into`, a `reason`, and a mark done of a proposed intent
+- **WHEN** the WebAssembly test gives the module's `act`, after the example `intents`, each case of its table: an act with no `intent`, another act, `into` with an accept, a split with no `into`, a `reason`, a mark done of a proposed intent, a `starts` that is no digest, and a `starts` with a reject
 - **THEN** each call throws, and its message is the case's snapshot, which says why
 
 ### Requirement: Each build gives each example's acts

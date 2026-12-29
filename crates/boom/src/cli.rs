@@ -2773,7 +2773,7 @@ fn intent_command(
             let key = key.as_deref().map(|key| given_key(key, env));
             return intent_propose(path, &given, key.as_ref(), keys, env);
         }
-        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, key),
+        IntentCommand::Accept { target, key } => (IntentMove::Accept { starts: None }, target, key),
         IntentCommand::Reject { target, key } => (IntentMove::Reject, target, key),
         IntentCommand::Split { target, into, key } => {
             (IntentMove::Split(split_into(&into)?), target, key)
@@ -3218,7 +3218,7 @@ fn intent_told(
     made: &[crate::entry::IntentVersion],
 ) -> String {
     let does = match act {
-        IntentMove::Accept => "accepts",
+        IntentMove::Accept { .. } => "accepts",
         IntentMove::Reject => "rejects",
         IntentMove::Split(_) => "splits",
         IntentMove::Done => "marks done",
@@ -7760,6 +7760,7 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                             version,
                             answer,
                             into,
+                            ..
                         },
                     ..
                 }) = &parsed

@@ -970,6 +970,7 @@ fn an_answer_with_no_signature() {
             name: CHECKOUT.to_owned(),
             version: v.clone(),
             answer: boom::entry::IntentAnswer::Accept,
+            starts: None,
             into: Vec::new(),
         },
     };

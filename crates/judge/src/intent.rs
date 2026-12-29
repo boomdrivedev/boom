@@ -328,6 +328,8 @@ pub fn check_form(act: &Act) -> Result<(), String> {
             version,
             answer,
             into,
+            // What an accept starts changes no judgment ([`check_new`]).
+            starts: _,
         } => {
             check_named(name, version)?;
             if *answer != IntentAnswer::Split {
@@ -377,6 +379,41 @@ pub fn check_form(act: &Act) -> Result<(), String> {
         | Act::IntentCanceled { name, version } => check_named(name, version),
         _ => Ok(()),
     }
+}
+
+/// The form of what an accept starts: a SHA-256, 64 lowercase hexadecimal
+/// characters. The refusal gives no part of `starts`.
+pub fn check_starts(starts: &str) -> Result<(), String> {
+    if hexadecimal(starts, 64) {
+        Ok(())
+    } else {
+        Err(
+            "an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not"
+                .to_owned(),
+        )
+    }
+}
+
+/// Holds `signed`, the signed part of a new entry, to the form of `starts`:
+/// only an accept of an intent's version holds it, as a digest
+/// ([`check_starts`]). It holds an entry where it is written, and is no
+/// rule of the judge: a boom that does not know the field counts an entry of
+/// the log whatever its `starts` holds, so a refusal by the judge would take
+/// a new rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
+pub fn check_new(signed: &str) -> Result<(), String> {
+    let Ok(entry) = serde_json::from_str::<serde_json::Value>(signed) else {
+        return Ok(());
+    };
+    if entry["act"] != "intent_answered" {
+        return Ok(());
+    }
+    let Some(starts) = entry.get("starts") else {
+        return Ok(());
+    };
+    if entry["answer"] != IntentAnswer::Accept.as_str() {
+        return Err("only an accept names what it starts: this answer is no accept".to_owned());
+    }
+    check_starts(starts.as_str().unwrap_or_default())
 }
 
 /// The form of the intents that a version of a claim names: each
@@ -459,6 +496,7 @@ pub fn check(state: &State, entry: &Entry) -> Result<Verdict, String> {
             version,
             answer,
             into,
+            starts: _,
         } => check_answered(state, name, version, *answer, into, person),
         Act::IntentMarkedDone { name, version }
         | Act::IntentReopened { name, version }
@@ -1186,6 +1224,7 @@ mod tests {
                     name: name.to_owned(),
                     version: version.to_owned(),
                     answer,
+                    starts: None,
                     into: Vec::new(),
                 },
             )
@@ -1213,6 +1252,7 @@ mod tests {
                     name: name.to_owned(),
                     version: version.to_owned(),
                     answer: IntentAnswer::Split,
+                    starts: None,
                     into,
                 },
             )
@@ -1612,6 +1652,7 @@ mod tests {
             name: CHECKOUT.to_owned(),
             version: waits.clone(),
             answer: IntentAnswer::Accept,
+            starts: None,
             into: Vec::new(),
         };
         assert_eq!(
@@ -1736,6 +1777,40 @@ mod tests {
         );
     }
 
+    /// An accept that names what it starts counts as one that names nothing,
+    /// and the person's accept again repeats it, whatever that one starts.
+    #[test]
+    fn an_accept_that_names_what_it_starts() {
+        let mut log = Log::new();
+        let v = log.proposed(
+            None,
+            CHECKOUT,
+            None,
+            "Users complete checkout in under a minute.",
+        );
+        let accept = |starts| Act::IntentAnswered {
+            name: CHECKOUT.to_owned(),
+            version: v.clone(),
+            answer: IntentAnswer::Accept,
+            starts,
+            into: Vec::new(),
+        };
+        assert_eq!(
+            log.act(Some("ada"), accept(Some("9a".repeat(32)))),
+            Ok(Verdict::Counts)
+        );
+        let intent = log.intent(CHECKOUT);
+        assert_eq!(intent.state, IntentState::InProgress);
+        assert_eq!(intent.words.as_ref(), Some(&v));
+        let entry = intent.changed_in;
+        for starts in [None, Some("9a".repeat(32)), Some("37".repeat(32))] {
+            assert_eq!(
+                log.act(Some("ada"), accept(starts)),
+                Ok(Verdict::Repeats(entry))
+            );
+        }
+    }
+
     #[test]
     fn an_answer_to_a_version_that_does_not_wait() {
         let mut log = Log::new();
@@ -1808,6 +1883,7 @@ mod tests {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
                 answer: IntentAnswer::Split,
+                starts: None,
                 into: vec![
                     version("a-one", None, "One.", None, Some(from.clone())),
                     version("a-two", None, "Two.", None, Some(from)),
@@ -1824,6 +1900,7 @@ mod tests {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: vec![version("a-one", None, "One.", None, None)],
             },
         );
@@ -1911,6 +1988,7 @@ mod tests {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: Vec::new(),
             },
         );

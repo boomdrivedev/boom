@@ -1540,10 +1540,16 @@ impl Seeded {
                 } else {
                     Vec::new()
                 };
+                let starts = if answer == boom::entry::IntentAnswer::Accept {
+                    self.some(|s| s.hex(64))
+                } else {
+                    None
+                };
                 Act::IntentAnswered {
                     name: answered.name,
                     version: answered.version,
                     answer,
+                    starts,
                     into,
                 }
             }
