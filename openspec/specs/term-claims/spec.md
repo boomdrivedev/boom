@@ -1,12 +1,13 @@
 # term-claims Specification
 
 ## Purpose
-What a term is: a word and its meaning in one repository. A term is a
-claim that a person accepts, with the old words that it replaces. The
-old words stay in the log. Boom gives them to the person who accepts.
-Boom never gives them to an agent that loads its words
-(`a-term-binds-one-repository`, `status-read-from-events` and
-`views-computed-from-the-ledger`).
+What a term is: a word and its meaning in one context, one repository or
+the whole system. A term is a claim that a person accepts, with the old
+words that it replaces. The old words stay in the log. Boom gives them to
+the person who accepts. Boom never gives them to an agent that loads its
+words (`a-term-binds-one-repository`,
+`a-contexts-language-is-the-terms-that-bind-it`,
+`status-read-from-events` and `views-computed-from-the-ledger`).
 
 ## Requirements
 

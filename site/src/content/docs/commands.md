@@ -98,6 +98,27 @@ recorded in shop-ledger at 2f6d9b1
 }
 ```
 
+A term is a word and its meaning, and it binds the one context that
+defines it:
+
+```text
+boom propose term <word> <meaning> --context <name>
+             [--replaces <old word>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--repository <name>` in place of `--context` binds one repository, and
+`--system` binds the whole system. Boom refuses a term for two contexts:
+draw a context for the words that they share. For a file, the term of its
+context stands over the term of its repository, and that over the term of
+the whole system. `--amends <version> --context <name>` moves an accepted
+term of a repository or of the whole system to a context, and the accept
+of the move takes the wider term out of force.
+
+```console
+$ boom propose term order-placed "A customer has paid for a cart." --context checkout --provenance run-1
+```
+
 A relationship says how two contexts relate, and its statement says why:
 
 ```text
@@ -982,6 +1003,19 @@ Lists the records that apply to a file or a directory, through the
 contexts homed there; to a context; or by name. With nothing named, it
 lists every standing claim. `--status proposed` lists what waits on a
 person.
+
+Each context comes with its body, which says what it offers its
+neighbours and what it leaves to them, and with its language, the
+accepted terms that bind it. In JSON, they are the context's `body_text`
+and `language`, each term with its `name`, `version` and `statement`:
+
+```text
+context checkout@8c1f0e27a4d9: Checkout takes a cart to a placed order.
+  It offers its neighbours each placed order.
+  language:
+    cart: What a person will buy.
+    order-placed: A customer has paid for a cart.
+```
 
 ```console
 $ boom query src/billing/invoice.rs

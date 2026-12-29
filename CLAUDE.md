@@ -343,9 +343,23 @@ Rule set 11 is that of the other parts of version 8, which this boom does
 not read. A relationship is no rule and is at no level. The judge writes its
 one line, which `boom show`, `boom query`, `boom search`, `boom page` and
 the first edit in one of its contexts give.
-A term is a word and its meaning in one repository, with the old words
-that it replaces, which only the log keeps: `boom query` gives the term
-and never its old words. `boom terms check` names each old word of an
+A term is a word and its meaning, with the old words that it replaces,
+which only the log keeps: `boom query` gives the term and never its old
+words. From rule set 13 a term binds one context, one repository or the
+whole system, and the judge refuses one that binds two contexts. The
+column `term` of a claim's rows names what it binds, `context:<name>` for
+a context. A version of a term with `--amends` and `--context` moves an
+accepted term of a repository or of the whole system to a context, and
+its accept takes the wider term out of force. Where a file is named, the
+narrowest term of a word stands, in `boom query --path`, `boom terms
+check` and the first edit in a context
+(`a-term-binds-one-repository`). A context's statement says what it is
+responsible for, its body what it offers its neighbours and leaves to
+them, and its language is the accepted terms that bind it, by name:
+`boom query` and the page of a context give the three
+(`a-context-states-what-it-is-responsible-for`,
+`a-contexts-language-is-the-terms-that-bind-it`).
+`boom terms check` names each old word of an
 accepted term in a file, reading the store and writing nothing;
 `boom hook pre-tool-use` runs the same check on what an agent writes,
 and the task `root:terms` on the files that a change adds or modifies. A line
