@@ -6,8 +6,8 @@
 //! the acts that ended it, an accept, a send back or a drop
 //! (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop,
 //! a-round-of-an-origin-ends-when-none-of-its-versions-waits,
-//! boom-wait-returns-when-the-persons-round-ends). Both read the versions
-//! by [`closings`] and [`waiting`], and an act by one function.
+//! boom-wait-returns-when-the-persons-round-ends@c621cf291eae). Both
+//! read the versions by [`closings`] and [`waiting`], and an act by one function.
 
 use std::collections::BTreeMap;
 
@@ -184,13 +184,13 @@ pub enum Walked {
 /// read of the tables.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Acts {
-    /// Each act after the position that closed a version of the origin, the
-    /// oldest first.
+    /// Each act after the position, and not after `head`, that closed a
+    /// version of the origin, the oldest first.
     pub acts: Vec<RoundAct>,
     /// The versions of the origin that wait, in the order proposed.
     pub waits: Vec<Named>,
-    /// The number of the last entry that the tables hold, which the reader
-    /// saves as its next position; 0 for an empty store.
+    /// The number of the last settled entry that the tables hold, which the
+    /// reader saves as its next position; 0 where none is.
     pub head: u64,
 }
 
@@ -301,16 +301,18 @@ pub fn round(db: &dyn Db, target: &Target) -> Result<Round, Failure> {
 }
 
 /// Each act after the entry `after` that closed a version of `origin`, the
-/// oldest first, the versions of the origin that wait, and the last entry
-/// that the tables on `db` hold. It reads the acts that it gives and no
+/// oldest first, the versions of the origin that wait, and the last settled
+/// entry that the tables on `db` hold. `settled` is the store's last settled
+/// entry, read before the tables: an act after it can still move to another
+/// number, so no answer gives it yet. It reads the acts that it gives and no
 /// other, and no event of the log
 /// (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position).
-pub fn acts(db: &dyn Db, origin: &Origin, after: u64) -> Result<Acts, Failure> {
-    let (head, _) = tables::head_entry(db)?;
+pub fn acts(db: &dyn Db, origin: &Origin, after: u64, settled: u64) -> Result<Acts, Failure> {
+    let head = tables::head_entry(db)?.0.min(settled);
     let spans = origin_spans(db, origin)?;
     let acts = closings(&spans)
         .into_iter()
-        .filter(|closing| closing.entry > after)
+        .filter(|closing| closing.entry > after && closing.entry <= head)
         .map(|closing| act_of(db, closing))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Acts {

@@ -368,6 +368,24 @@ impl Accounts {
             })
     }
 
+    /// Whether an upstream orders `drive`'s entries, so one that it does not
+    /// hold can still move: an account's `host.toml` names the drive, or,
+    /// for a store that ever synced (`synced`), one does not read, so
+    /// nothing says that the drive left its account.
+    pub fn orders(&self, drive: &str, synced: bool) -> bool {
+        self.naming(drive).is_some() || (synced && self.unread())
+    }
+
+    /// Whether the `host.toml` of an account does not read.
+    fn unread(&self) -> bool {
+        std::fs::read_dir(&self.folder).is_ok_and(|entries| {
+            entries
+                .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+                .filter(|path| path.is_dir())
+                .any(|folder| read_attachment(&folder.join(HOST_TOML)).is_err())
+        })
+    }
+
     /// What attaches `drive`'s store, where an account's `host.toml`
     /// names it.
     fn attached(&self, drive: &str) -> Option<Attached> {
@@ -584,6 +602,20 @@ impl Host {
             }
         };
         Ok(answered)
+    }
+
+    /// The number of the last settled entry of `drive`'s store
+    /// ([`Leading::settled`]).
+    async fn settled(&mut self, drive: &str) -> Result<u64, Failure> {
+        let synced = !matches!(self.store(drive).await?.backend(), Backend::None);
+        let leading = self.leading(drive).await?;
+        leading.settled(|ever| {
+            synced
+                || self
+                    .accounts
+                    .as_ref()
+                    .is_some_and(|accounts| accounts.orders(drive, ever))
+        })
     }
 
     /// The store of `drive`, where it takes a commit at `base` now: its last
@@ -1122,8 +1154,19 @@ pub(crate) fn read_tables(
     Ok(Answered {
         rows: leading.rows(sql, binds)?,
         fixed,
+        settled: None,
         stopped: leading.stopped()?,
     })
+}
+
+/// What a `read` asks of a drive's tables.
+pub(crate) struct Reading {
+    /// The statement, which reads.
+    pub(crate) sql: String,
+    /// Its binds.
+    pub(crate) binds: Vec<SqlValue>,
+    /// Whether it asks for the last settled entry too.
+    pub(crate) settled: bool,
 }
 
 /// What a read of a drive's tables gives.
@@ -1134,6 +1177,9 @@ pub struct Answered {
     /// The newest event that the store's orderer had fixed, among those
     /// that the tables hold.
     pub fixed: u64,
+    /// The last settled entry, read before the rows, where the read asks
+    /// for it.
+    pub settled: Option<u64>,
     /// The event that stopped the tables, where one did.
     pub stopped: Option<Stopped>,
 }
@@ -1142,15 +1188,16 @@ pub struct Answered {
 /// and a command that holds a store alone both give it: a `hello` with
 /// the version, the revision and the build of `identity`, and for a `read`
 /// the rows, the newest fixed event and the event that stopped the tables,
-/// that `read` gives for the ask's drive,
-/// statement and binds. None for any other ask.
+/// that `read` gives for the ask's drive, statement and binds, and
+/// `settled`, the last settled entry, where the ask holds `settled`. None
+/// for any other ask.
 pub(crate) async fn hello_or_read<Read, Fut>(
     ask: &Value,
     identity: &Identity,
     read: Read,
 ) -> Option<Value>
 where
-    Read: FnOnce(String, String, Vec<SqlValue>) -> Fut,
+    Read: FnOnce(String, Reading) -> Fut,
     Fut: std::future::Future<Output = Result<Answered, Failure>>,
 {
     match ask["ask"].as_str() {
@@ -1160,16 +1207,24 @@ where
                 .as_str()
                 .unwrap_or(crate::store::LOCAL)
                 .to_owned();
-            let sql = ask["sql"].as_str().unwrap_or_default().to_owned();
-            let binds: Vec<SqlValue> =
-                serde_json::from_value(ask["binds"].clone()).unwrap_or_default();
-            Some(match read(drive, sql, binds).await {
-                Ok(answered) => json!({
-                    "answer": "rows",
-                    "rows": answered.rows.into_iter().map(|row| Value::Array(row.0)).collect::<Vec<_>>(),
-                    "fixed": answered.fixed,
-                    "stopped": answered.stopped,
-                }),
+            let reading = Reading {
+                sql: ask["sql"].as_str().unwrap_or_default().to_owned(),
+                binds: serde_json::from_value(ask["binds"].clone()).unwrap_or_default(),
+                settled: ask["settled"].as_bool().unwrap_or(false),
+            };
+            Some(match read(drive, reading).await {
+                Ok(answered) => {
+                    let mut answer = json!({
+                        "answer": "rows",
+                        "rows": answered.rows.into_iter().map(|row| Value::Array(row.0)).collect::<Vec<_>>(),
+                        "fixed": answered.fixed,
+                        "stopped": answered.stopped,
+                    });
+                    if let Some(settled) = answered.settled {
+                        answer["settled"] = json!(settled);
+                    }
+                    answer
+                }
                 Err(failure) => failed(failure),
             })
         }
@@ -1587,8 +1642,17 @@ fn events_of(ask: &Value) -> Vec<(String, Value)> {
 /// The answer to the ask `ask` that is not `end`.
 async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
     let identity = host.lock().await.identity.clone();
-    let read = |drive: String, sql: String, binds: Vec<SqlValue>| async move {
-        host.lock().await.read(&drive, &sql, &binds).await
+    let read = |drive: String, asks: Reading| async move {
+        let mut host = host.lock().await;
+        let settled = match asks.settled {
+            true => Some(host.settled(&drive).await?),
+            false => None,
+        };
+        let answered = host.read(&drive, &asks.sql, &asks.binds).await?;
+        Ok(Answered {
+            settled,
+            ..answered
+        })
     };
     if let Some(answer) = hello_or_read(ask, &identity, read).await {
         return answer;
@@ -1878,8 +1942,26 @@ impl Client {
         Ok(Answered {
             rows,
             fixed: answer["fixed"].as_u64().unwrap_or(0),
+            settled: answer["settled"].as_u64(),
             stopped: serde_json::from_value(answer["stopped"].clone()).unwrap_or_default(),
         })
+    }
+
+    /// The number of the last settled entry of `drive`'s store. A boom that
+    /// gives none answers with the newest event that the store's orderer
+    /// had fixed.
+    pub fn settled(&mut self, drive: &str) -> Result<u64, Failure> {
+        let answer = self.ask(&json!({
+            "ask": "read",
+            "drive": drive,
+            "sql": "SELECT 1",
+            "binds": [],
+            "settled": true,
+        }))?;
+        Ok(answer["settled"]
+            .as_u64()
+            .or_else(|| answer["fixed"].as_u64())
+            .unwrap_or(0))
     }
 
     /// Commits `events` to `drive`'s store through `boom host`, at `base`.
@@ -2066,6 +2148,11 @@ impl Hosted {
             .borrow_mut()
             .read(&self.drive, "SELECT 1", &[])?
             .fixed)
+    }
+
+    /// The number of the store's last settled entry ([`Client::settled`]).
+    pub fn settled(&self) -> Result<u64, Failure> {
+        self.client.borrow_mut().settled(&self.drive)
     }
 
     /// Whether the store takes `events` at a commit ([`Client::look`]).

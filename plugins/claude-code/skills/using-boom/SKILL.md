@@ -157,8 +157,8 @@ that the send back names.
 
 The tool that runs the work, not you, reads the notes that a person
 sends outside a round with `boom sends --after <entry>`, after its own
-position, and saves the log's last entry that it gives as its next
-position. Do not run `boom sends` to find work. In the same way, it
+position, and saves the log's last settled entry that it gives as its
+next position. Do not run `boom sends` to find work. In the same way, it
 reads the acts on intents with `boom intent acts --after <entry>`, and
 the acts on the versions of an origin with `boom acts --origin <origin>
 --after <entry>`. Do not run `boom intent acts` or `boom acts` to find

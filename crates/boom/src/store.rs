@@ -247,6 +247,16 @@ impl Location {
         })
     }
 
+    /// Whether the drive's store has an upstream, whose order can still
+    /// move an entry that it does not hold
+    /// ([`crate::host::Accounts::orders`]). `synced` says whether the store
+    /// ever synced.
+    fn ordered(&self, synced: bool) -> bool {
+        self.accounts.as_ref().is_some_and(|folder| {
+            crate::host::Accounts::at(folder, &self.folder).orders(&self.drive, synced)
+        })
+    }
+
     /// The folder of the drive's store, `stores/boom_<drive>/`.
     pub fn store(&self) -> PathBuf {
         self.folder
@@ -757,11 +767,11 @@ impl Answering {
         let _ = std::fs::remove_file(&socket);
         let listener = std::os::unix::net::UnixListener::bind(&socket).ok()?;
         listener.set_nonblocking(true).ok()?;
-        let drive = location.drive.clone();
+        let of = location.clone();
         let stopping = stop.clone();
         let thread = std::thread::Builder::new()
             .name("boom-reads".to_owned())
-            .spawn(move || answer_reads(listener, leading, drive, stopping));
+            .spawn(move || answer_reads(listener, leading, of, stopping));
         match thread {
             Ok(thread) => Some(Answering {
                 stop,
@@ -793,7 +803,7 @@ impl Drop for Answering {
 fn answer_reads(
     listener: std::os::unix::net::UnixListener,
     leading: Leading,
-    drive: String,
+    location: Location,
     stop: CancellationToken,
 ) {
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
@@ -807,6 +817,7 @@ fn answer_reads(
             return;
         };
         let leading = std::sync::Arc::new(leading);
+        let location = std::sync::Arc::new(location);
         let connections = TaskTracker::new();
         loop {
             tokio::select! {
@@ -816,7 +827,7 @@ fn answer_reads(
                         connections.spawn(reads_connection(
                             stream,
                             leading.clone(),
-                            drive.clone(),
+                            location.clone(),
                             stop.clone(),
                         ));
                     }
@@ -833,7 +844,7 @@ fn answer_reads(
 async fn reads_connection(
     stream: tokio::net::UnixStream,
     leading: std::sync::Arc<Leading>,
-    drive: String,
+    location: std::sync::Arc<Location>,
     stop: CancellationToken,
 ) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
@@ -847,7 +858,7 @@ async fn reads_connection(
         let Ok(Some(line)) = line else {
             return;
         };
-        let mut text = holders_answer(&leading, &drive, &line).await.to_string();
+        let mut text = holders_answer(&leading, &location, &line).await.to_string();
         text.push('\n');
         if write.write_all(text.as_bytes()).await.is_err() {
             return;
@@ -855,22 +866,31 @@ async fn reads_connection(
     }
 }
 
-/// The answer of the command that holds the store of `drive` alone to the
-/// ask `line`: a `hello`, and a `read` of `drive`'s tables, as `boom host`
-/// answers them, with the log's last event as the newest fixed, for a
-/// store held alone has no backend. Every other ask is refused, as is a
+/// The answer of the command that holds the store at `location` alone to
+/// the ask `line`: a `hello`, and a `read` of the tables of its drive, as
+/// `boom host` answers them, with the log's last event as the newest fixed,
+/// for a store held alone has no backend. Every other ask is refused, as is a
 /// read of another drive: the holder commits only its own entries.
-async fn holders_answer(leading: &Leading, drive: &str, line: &str) -> serde_json::Value {
+async fn holders_answer(leading: &Leading, location: &Location, line: &str) -> serde_json::Value {
+    let drive = &location.drive;
     let Ok(ask) = serde_json::from_str::<serde_json::Value>(line) else {
         return crate::host::failed(Failure::refused("an ask is one JSON object"));
     };
-    let read = |asked: String, sql: String, binds: Vec<crate::db::SqlValue>| async move {
-        if asked != drive {
+    let read = |asked: String, asks: crate::host::Reading| async move {
+        if asked != *drive {
             return Err(Failure::refused(format!(
                 "the command that holds the store of the drive {drive} reads no other drive, and this read names {asked}"
             )));
         }
-        crate::host::read_tables(leading, &sql, &binds)
+        let settled = asks
+            .settled
+            .then(|| leading.settled(|synced| location.ordered(synced)))
+            .transpose()?;
+        let answered = crate::host::read_tables(leading, &asks.sql, &asks.binds)?;
+        Ok(crate::host::Answered {
+            settled,
+            ..answered
+        })
     };
     crate::host::hello_or_read(&ask, &crate::host::Identity::own(), read)
         .await
@@ -1001,6 +1021,17 @@ impl Access {
             Access::LetGo => Err(let_go()),
         }
     }
+
+    /// The number of the last settled entry of the store at `location`
+    /// ([`Leading::settled`]).
+    fn settled(&self, location: &Location) -> Result<u64, Failure> {
+        match self {
+            Access::Alone(alone) => alone.leading()?.settled(|synced| location.ordered(synced)),
+            Access::Host(hosted) => hosted.settled(),
+            Access::Holder(holder) => holder.settled(),
+            Access::LetGo => Err(let_go()),
+        }
+    }
 }
 
 /// The store at `location` that this thread holds alone already, where
@@ -1120,6 +1151,19 @@ impl Holder {
             .fixed()
     }
 
+    /// The number of the store's last settled entry.
+    fn settled(&self) -> Result<u64, Failure> {
+        if self.again()?.is_none() {
+            let settled = self.hosted.settled();
+            if !self.hosted.lost() {
+                return settled;
+            }
+        }
+        self.again()?
+            .expect("the store is opened again once the holder is lost")
+            .settled(&self.location)
+    }
+
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
         if self.again()?.is_none() {
             let rows = self.hosted.rows(sql, binds);
@@ -1207,6 +1251,83 @@ impl Leading {
     pub(crate) fn log(&self) -> &weir_resident::log::Log {
         &self.log
     }
+
+    /// The number of the last settled entry that the tables hold: one that
+    /// the store's upstream holds, so its number never moves
+    /// (a-reader-keeps-its-own-position). `ordered` says whether the store
+    /// has an upstream, given whether it ever synced; with none, each entry
+    /// is settled.
+    ///
+    /// LiveStore keeps the upstream's head in the event log's file, so a
+    /// store opened with no sync knows what was settled at its last one.
+    /// The tables follow the log a moment later: where the upstream just
+    /// took a number for another entry, the tables can still hold a local
+    /// one there. So an entry counts only where the log holds the same one,
+    /// and with it each entry before it, as the upstream's come in order.
+    pub(crate) fn settled(&self, ordered: impl FnOnce(bool) -> bool) -> Result<u64, Failure> {
+        let upstream = self.log.sync_state().borrow().upstream_head.global;
+        let upstream = u64::try_from(upstream).unwrap_or(0);
+        let last = head_entry(self)?.0;
+        if !ordered(upstream > 0) {
+            return Ok(last);
+        }
+        let mut settled = upstream.min(last);
+        while settled > 0 && !self.as_logged(settled)? {
+            settled -= 1;
+        }
+        Ok(settled)
+    }
+
+    /// Whether the tables hold at `number` the entry that the log holds
+    /// there, by its leaf in the tree.
+    fn as_logged(&self, number: u64) -> Result<bool, Failure> {
+        let held: Option<String> = self
+            .row("SELECT leaf FROM tree WHERE number = ?", &binds![number])?
+            .map(|row| row.get(0))
+            .transpose()?;
+        let logged = self
+            .log
+            .rows(
+                "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+                 FROM eventlog WHERE seqNumClient = 0 AND seqNumGlobal = ?",
+                &binds![number],
+            )
+            .map_err(unread)?
+            .into_iter()
+            .next()
+            .map(logged)
+            .transpose()?;
+        Ok(logged.is_some_and(|event| held == Some(leaf_of(&event))))
+    }
+}
+
+/// The event that `row` of the event log holds: its number, its parent's,
+/// its name, its arguments, its client and its session, in that order.
+fn logged(row: serde_json::Map<String, serde_json::Value>) -> Result<Logged, Failure> {
+    let row = crate::db::row_of_object(serde_json::Value::Object(row));
+    let number = row.get::<u64>(0)?;
+    Ok(Logged {
+        number,
+        parent: row.get(1)?,
+        name: row.get(2)?,
+        client: row.get(4)?,
+        session: row.get(5)?,
+        args: serde_json::from_str(&row.get::<String>(3)?).map_err(|error| {
+            Failure::not_run(format!("the store's event {number} does not read: {error}"))
+        })?,
+    })
+}
+
+/// The leaf of `event` in the store's tree.
+fn leaf_of(event: &Logged) -> String {
+    crate::tree::leaf(&crate::tree::Placed {
+        number: event.number,
+        parent: event.parent,
+        name: &event.name,
+        client: &event.client,
+        session: &event.session,
+        args: &event.args,
+    })
 }
 
 /// Why weir-resident gave no rows, as [`crate::db::sqlite`] says it.
@@ -1585,6 +1706,14 @@ impl Store {
         self.access.fixed()
     }
 
+    /// The number of the store's last settled entry, which its upstream
+    /// holds: the last that the tables hold, in a store with no upstream.
+    /// An answer that gives a reader its next position reads it before the
+    /// tables, and gives no entry after it.
+    pub fn settled(&self) -> Result<u64, Failure> {
+        self.access.settled(&self.location)
+    }
+
     /// The number of the last event that the tables hold, 0 for an empty
     /// log: the log's last, where no event stopped them.
     pub fn last(&self) -> Result<u64, Failure> {
@@ -1957,24 +2086,7 @@ impl Store {
             )
             .map_err(unread)?;
         count_read(rows.len());
-        rows.into_iter()
-            .map(|row| {
-                let row = crate::db::row_of_object(serde_json::Value::Object(row));
-                let number = row.get::<u64>(0)?;
-                Ok(Logged {
-                    number,
-                    parent: row.get(1)?,
-                    name: row.get(2)?,
-                    client: row.get(4)?,
-                    session: row.get(5)?,
-                    args: serde_json::from_str(&row.get::<String>(3)?).map_err(|error| {
-                        Failure::not_run(format!(
-                            "the store's event {number} does not read: {error}"
-                        ))
-                    })?,
-                })
-            })
-            .collect()
+        rows.into_iter().map(logged).collect()
     }
 
     /// Checks the log against the store's tree, replays the whole log in
@@ -2123,14 +2235,7 @@ fn check_tree(
         if event.number != number {
             return Err(altered(number, "is missing from the log, or out of order"));
         }
-        let leaf = crate::tree::leaf(&crate::tree::Placed {
-            number: event.number,
-            parent: event.parent,
-            name: &event.name,
-            client: &event.client,
-            session: &event.session,
-            args: &event.args,
-        });
+        let leaf = leaf_of(event);
         match kept.get(at) {
             Some((seq, kept)) if *seq == number && *kept == leaf => {}
             _ => {

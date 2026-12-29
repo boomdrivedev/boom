@@ -296,7 +296,7 @@ Boom SHALL refuse each write to a store whose tables stopped, exit 3 and name th
 
 ### Requirement: A reader's position never passes the stop
 
-Each answer that gives a reader its next position, `boom sends --after`, `boom acts --after` and `boom intent acts --after` among them, SHALL give the last entry that the tables hold, never a later entry of the log.
+Each answer that gives a reader its next position, `boom sends --after`, `boom acts --after` and `boom intent acts --after` among them, SHALL give an entry that the tables hold, never a later entry of the log.
 
 #### Scenario: The sends of a stopped store
 
@@ -307,6 +307,25 @@ Each answer that gives a reader its next position, `boom sends --after`, `boom a
 
 - **WHEN** a log of four events stopped at entry 3, and `boom intent acts --after 0 --json` runs
 - **THEN** the position that it gives is 2
+
+### Requirement: A reader's position is a settled entry
+
+Each answer that gives a reader its next position SHALL give the last settled entry, and nothing after it. An entry is settled once the store's upstream holds it. In a store with no upstream, each entry is settled. A command that opens the store alone SHALL take as settled what the store's last sync settled. Where the `host.toml` of an account does not read, a store that ever synced SHALL count as one with an upstream (`a-reader-keeps-its-own-position`).
+
+#### Scenario: An entry comes in before one that waits
+
+- **WHEN** entry 8 of this computer waits for the cloud, a reader gets position 7, and then the cloud orders a person's send back and send before it
+- **THEN** the reader at 7 gets the send back from `boom acts` and the send from `boom sends`, and the entry of this computer once the cloud holds it
+
+#### Scenario: No boom host runs
+
+- **WHEN** the store synced up to entry 7, entry 8 waits for the cloud, no `boom host` runs, and `boom sends --json` runs
+- **THEN** `head` is 7, and `sends` gives no send after it
+
+#### Scenario: A drive that never synced
+
+- **WHEN** an account's `host.toml` names the drive, its store never synced, and `boom sends --json` runs
+- **THEN** `head` is 0
 
 ### Requirement: boom verify checks a stopped store up to its stop
 
