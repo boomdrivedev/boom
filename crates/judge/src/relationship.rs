@@ -3,7 +3,10 @@
 //! downstream sides with their roles, and the terms that cross it
 //! (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind). It is
 //! read and written here in the form of version 8 of the store's schema,
-//! held to its form, and written as its one line, which each view gives.
+//! held to its form, and written as its one line, which each view gives. A
+//! read passes over a field that it does not know, in the relationship, in
+//! a side and in a crossing
+//! (a-reader-ignores-properties-its-pinned-set-lacks).
 
 use serde::{Deserialize, Serialize};
 
@@ -167,7 +170,6 @@ pub const DOWNSTREAM_ROLES: &str = "customer, conformist or anticorruption_layer
 
 /// One side of a relationship: its context and its roles.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Side<R> {
     /// The context, `<name>@<version>` of the version that it meant.
     pub context: String,
@@ -191,7 +193,6 @@ pub enum Parties {
 
 /// A term that crosses a relationship, and the context that defines it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Crossing {
     /// The term, `<name>@<version>`.
     pub term: String,
@@ -214,7 +215,6 @@ pub struct Relationship {
 
 /// A relationship as an entry writes it.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Written {
     pattern: Pattern,
     #[serde(default, skip_serializing_if = "Option::is_none")]

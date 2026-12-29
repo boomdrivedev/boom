@@ -666,38 +666,12 @@ fn one_accept_reads_as_an_accept_of_each_in_the_views_and_a_replay() {
     );
 }
 
+/// Notes of chuck on paragraph 2 of a narrative: one of rule set 10 that
+/// chuck's key signed, and one of `boom note` with no key.
 #[test]
-fn a_note_with_no_signature() {
-    let place = Place::new();
-    place.made_by("chuck");
-    let version = place.narrative(
-        "boom-end-to-end",
-        "Boom, end to end",
-        support::NARRATIVE,
-        &[],
-    )["version"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let signatures = place.keys.signatures();
-    place.refused(
-        &[
-            "note",
-            &format!("boom-end-to-end@{version}"),
-            "--paragraph",
-            "2",
-            "Say what a claim is.",
-        ],
-        "a note is signed by the person's key",
-    );
-    assert_eq!(place.keys.signatures(), signatures, "no key signed");
-}
-
-#[test]
-fn a_note_signed() {
+fn a_note_signed_and_a_note_with_no_signature() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
-    place.settings_key(&chuck);
     let version = place.narrative(
         "boom-end-to-end",
         "Boom, end to end",
@@ -707,25 +681,42 @@ fn a_note_signed() {
         .as_str()
         .unwrap()
         .to_owned();
+    place.append_by_hand(
+        &boom::entry::Entry {
+            at: 1_763_424_500,
+            rules: 10,
+            read: None,
+            actor: boom::entry::Actor::Person("chuck".to_owned()),
+            act: boom::entry::Act::Noted {
+                name: "boom-end-to-end".to_owned(),
+                version: version.clone(),
+                paragraph: 2,
+                fingerprint: boom::narrative::fingerprints(support::NARRATIVE)[1].clone(),
+                words: "Say what a claim is.".to_owned(),
+                selected: None,
+            },
+        },
+        Some(std::path::Path::new(&chuck)),
+    );
+    let last = place.log().pop().unwrap();
+    assert!(last["signature"].is_string(), "{last}");
+    assert_eq!(last["counted"], true, "{last}");
+
     let signatures = place.keys.signatures();
     let outcome = place.run(&[
         "note",
         &format!("boom-end-to-end@{version}"),
         "--paragraph",
         "2",
-        "Say what a claim is.",
+        "Say who proposes one.",
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(
-        place.keys.signatures(),
-        signatures + 1,
-        "chuck's key signed"
-    );
-    let last = place.log().last().unwrap().clone();
+    assert_eq!(place.keys.signatures(), signatures, "a key signed");
+    let last = place.log().pop().unwrap();
     assert_eq!(last["act"], "noted");
     assert_eq!(last["actor"], serde_json::json!({"person": "chuck"}));
-    assert!(last["signature"].is_string(), "{last}");
-    assert_eq!(last["counted"], true);
+    assert_eq!(last["signature"], serde_json::Value::Null, "{last}");
+    assert_eq!(last["counted"], true, "{last}");
 }
 
 #[test]

@@ -296,8 +296,8 @@ enum Command {
         relating: Relating,
     },
     /// Write a person's note on one paragraph of a version of any claim,
-    /// its statement as paragraph 0: an entry of the person's, signed by
-    /// their key.
+    /// its statement as paragraph 0: an entry with the person's name and no
+    /// signature. No key is asked.
     Note {
         /// The version, `<name>@<version>`.
         target: String,
@@ -311,13 +311,10 @@ enum Command {
         /// paragraph writes them, which it holds one time.
         #[arg(long, value_name = "WORDS")]
         selected: Option<String>,
-        /// Refused: the key that signs says who writes the note.
-        #[arg(long, hide = true, value_name = "NAME")]
+        /// The person who writes, named here since no key signs a note; by
+        /// default the one person the store registers.
+        #[arg(long, value_name = "NAME")]
         person: Option<String>,
-        /// The person's key, which signs the note and says who writes it;
-        /// by default the key of Boom's settings.
-        #[arg(long, value_name = "PATH")]
-        key: Option<PathBuf>,
         /// Refused: only a person writes a note.
         #[arg(long, hide = true, value_name = "TEXT")]
         provenance: Option<String>,
@@ -1951,7 +1948,6 @@ fn execute(
             words,
             selected,
             person,
-            key,
             provenance,
         } => {
             if provenance.is_some() {
@@ -1959,24 +1955,13 @@ fn execute(
                     "only a person writes a note: boom note takes no --provenance",
                 ));
             }
-            if person.is_some() {
-                return Err(Failure::refused(
-                    "the key that signs a note says who writes it: boom note takes no --person",
-                ));
-            }
-            let Some(key) = person_key(key.as_deref(), env)? else {
-                return Err(Failure::refused(
-                    "a note is signed by the person's key: name it with --key <key>, or as key in Boom's settings",
-                ));
-            };
-            let signer = keys.signer(&key)?;
             note(
                 &path?,
                 &target,
                 (paragraph, selected.as_deref()),
                 &words,
-                (signer.as_ref(), &key),
-                env,
+                person.as_deref(),
+                env.clock.now(),
             )
         }
         Command::Send { person } => {
@@ -4886,19 +4871,32 @@ fn plan_word_warnings(json: &Value) -> String {
 
 /// `boom note`: a person's note on one paragraph of a version of any
 /// claim, its statement as paragraph 0, with the words selected in it
-/// where `selected` gives them, signed by the person's key.
+/// where `selected` gives them, written at `now` with the person's name and
+/// no signature. The person is `person`, registered, or the one person the
+/// store registers, as `boom send` finds its own.
 fn note(
     path: &Location,
     target: &str,
     (paragraph, selected): (u64, Option<&str>),
     words: &str,
-    signed_by: (&dyn Signer, &Key),
-    env: &Env,
+    person: Option<&str>,
+    now: u64,
 ) -> Result<Answer, Failure> {
     let (name, version) = version_target("note", target)?;
     let mut store = Store::open_to_write(path)?;
+    let state = store.state_for(&Scope::default())?;
+    let person = crate::page::person_who(&state, person, "writes")?;
     let written = crate::page::write_note(
-        &mut store, name, version, paragraph, words, selected, signed_by, env,
+        &mut store,
+        &act::AskedOfNote {
+            claim: name.to_owned(),
+            version: version.to_owned(),
+            paragraph,
+            words: words.to_owned(),
+            selected: selected.map(str::to_owned),
+            person,
+            at: now,
+        },
     )?;
     let mut lines = format!(
         "note {} on paragraph {paragraph} of {name}@{version}, by {}, by entry {}\n",
@@ -5624,17 +5622,35 @@ pub fn reject_versions(
 /// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). Where the
 /// cloud does not hold a version that it takes yet, it waits for the push
 /// ([`once_pushed`]). The page's Accept, Send back and Drop write through
-/// it.
+/// [`write_act_seen`].
 pub fn write_act(
     store: &mut Store,
     signer: &dyn Signer,
     asked: &act::Asked,
 ) -> Result<(Written, State), Failure> {
+    write_act_seen(store, signer, asked, |_| true)
+        .map(|written| written.expect("an act whose notes are all seen is written"))
+}
+
+/// [`write_act`], where `seen` says whether the person saw each note that a
+/// send back names. None where they did not: no key signs it then, and
+/// nothing is appended, so no signature covers words that the person never
+/// saw (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It asks
+/// again before a second signature.
+pub fn write_act_seen(
+    store: &mut Store,
+    signer: &dyn Signer,
+    asked: &act::Asked,
+    seen: impl Fn(&[judge::Note]) -> bool,
+) -> Result<Option<(Written, State)>, Failure> {
     let mut asked = asked.clone();
     let written = once_pushed(store.location().push_wait, || {
         asked.fixed = store.fixed()?;
         store.read(|db| act::written(db, &asked))
     })?;
+    if !seen(&written.notes) {
+        return Ok(None);
+    }
     let told = match (asked.ending, &written.entry.act) {
         (act::Ending::Accept, Act::Accepted { versions }) => {
             let state = store.state_for(&Scope::names(
@@ -5653,11 +5669,15 @@ pub fn write_act(
                 ..asked.clone()
             };
             let written = store.read(|db| act::written(db, &again))?;
+            if !seen(&written.notes) {
+                return Ok(None);
+            }
             let signature = store.sign(signer, "", &written.signed, &[])?;
             store.append(&written.signed, Some(&signature), &[])
         }
         appended => appended,
     }
+    .map(Some)
 }
 
 /// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`,
@@ -5801,7 +5821,7 @@ pub struct Sending {
 pub fn send(store: &mut Store, person: Option<&str>, now: u64) -> Result<Sending, Failure> {
     let scope = store.read(crate::store::notes_scope)?;
     let state = store.state_for(&scope)?;
-    let person = crate::page::person_who(&state, person)?;
+    let person = crate::page::person_who(&state, person, "sends")?;
     if state.unsent(&person).is_empty() {
         return Ok(Sending {
             person,

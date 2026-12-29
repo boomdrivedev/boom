@@ -226,15 +226,7 @@ fn a_write_to_a_stopped_store_is_refused_before_a_key_is_asked() {
         ][..],
         &["accept", &target, "--key", &ada],
         &["reject", &target, "--reason", "Not now.", "--key", &ada],
-        &[
-            "note",
-            &target,
-            "--paragraph",
-            "0",
-            "Say which.",
-            "--key",
-            &ada,
-        ],
+        &["note", &target, "--paragraph", "0", "Say which."],
         &["send"],
         &[
             "repo",

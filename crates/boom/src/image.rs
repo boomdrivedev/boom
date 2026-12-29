@@ -3,8 +3,8 @@
 //! each of [`LARGEST`] bytes or less; and the address of each image of a
 //! body, with the bytes of the body that write it. `boom propose` checks
 //! each image of a body with them and writes each address that names a
-//! file again as the image's blob, and `boom page` serves an image with
-//! the type that its bytes give.
+//! file again as the image's blob, and `boom page` serves an image, and
+//! boom host sends it to the cloud, with the type that its bytes give.
 
 use std::ops::Range;
 
@@ -23,7 +23,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The content type that boom serves the image with.
+    /// The content type that boom serves the image with, and sends it to
+    /// the cloud with.
     pub fn content_type(self) -> &'static str {
         match self {
             Kind::Png => "image/png",

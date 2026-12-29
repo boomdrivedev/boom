@@ -1206,9 +1206,11 @@ mod by_hand {
         event
     }
 
-    /// The entry that `event` makes, committed by another program.
+    /// The entry that `event` makes, brought by the sync from another
+    /// program, since boom's own commit refuses a field that version 8 of an
+    /// entry does not name.
     fn committed(place: &Place, event: Event) -> Value {
-        place.commit_by_hand(&[event]);
+        place.synced_by_hand(&[event]);
         place.log().pop().unwrap()
     }
 
@@ -1226,6 +1228,74 @@ mod by_hand {
         // The same relationship of the rule set that brings it counts.
         let logged = committed(&place, event(claim, &["shop"], RELATIONSHIPS));
         assert_eq!(logged["counted"], true, "{logged}");
+    }
+
+    /// A relationship with a field that boom does not know in itself, in a
+    /// side and in a crossing counts as the one without them, and `boom log`
+    /// gives its signed part as written; boom's own commit refuses it,
+    /// naming each place
+    /// (a-reader-ignores-properties-its-pinned-set-lacks).
+    #[test]
+    fn a_relationship_with_a_field_that_boom_does_not_know() {
+        let place = Place::new();
+        with_terms(&place);
+        let known = conformist(&place, &[at(&place, "price")]);
+        let mut event = event(
+            proposal(Kind::Relationship, CONFORMS, Some(known.clone())),
+            &["shop"],
+            RULES,
+        );
+        let mut signed: Value = serde_json::from_str(&event.signed).unwrap();
+        let places = [
+            "/claim/relationship",
+            "/claim/relationship/terms/0",
+            "/claim/relationship/upstream",
+        ];
+        for at in places {
+            signed.pointer_mut(at).unwrap()["colour"] = Value::from("ultramarine");
+        }
+        event.signed = signed.to_string();
+        let refused = place
+            .opened()
+            .commit_events(std::slice::from_ref(&event))
+            .unwrap_err();
+        let boom::Failure::Refused(why) = refused else {
+            panic!("{refused:?}");
+        };
+        for at in places {
+            assert!(why.contains(&format!("{at}/colour")), "{why}");
+        }
+        assert!(!why.contains("ultramarine"), "{why}");
+        let logged = committed(&place, event.clone());
+        assert_eq!(logged["counted"], true, "{logged}");
+        assert_eq!(logged["signed"], event.signed.as_str());
+        let shown = place.show(CONFORMS);
+        assert_eq!(shown["versions"][0]["status"], "proposed", "{shown}");
+        let Act::Proposed { claim, .. } = Entry::parse(&event.signed).unwrap().act else {
+            panic!("a proposal");
+        };
+        assert_eq!(claim.relationship, Some(known));
+    }
+
+    /// The tables stop before a relationship of a rule set that boom does
+    /// not know, and it is never recorded as not counted.
+    #[test]
+    fn a_relationship_of_a_later_rule_set() {
+        let place = Place::new();
+        two_contexts(&place);
+        let before = place.log().len();
+        let event = event(
+            proposal(Kind::Relationship, CONFORMS, Some(conformist(&place, &[]))),
+            &["shop"],
+            RULES + 1,
+        );
+        place.brought(&[("v8.Proposed", event.args())]);
+        let answer = place.json(&["log"]);
+        assert_eq!(answer["entries"].as_array().unwrap().len(), before);
+        assert_eq!(
+            answer["stopped"],
+            serde_json::json!({"number": before + 1, "event": "v8.Proposed", "rules": RULES + 1})
+        );
     }
 
     #[test]

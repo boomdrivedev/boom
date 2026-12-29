@@ -3,13 +3,15 @@
 //! and asks for the touch where the act was made, naming the key as the
 //! person knows it, with no refresh; at its bound the page lets the
 //! signature go, ends the key's program, writes no act and offers to try
-//! again; a failure of the key's program says what to do; and the page of
-//! the answer draws open again each note form that the person had open
+//! again; a failure of the key's program says what to do; a note, which no
+//! key signs, is written meanwhile; and the page of the answer draws open
+//! again each note form that the person had open
 //! (the-page-asks-for-the-touch-where-the-act-was-made,
 //! the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes,
 //! no-page-loses-what-a-person-has-typed,
 //! a-wait-or-a-failure-shows-where-the-person-acted,
-//! an-act-a-page-lets-go-leaves-nothing-running).
+//! an-act-a-page-lets-go-leaves-nothing-running,
+//! a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -26,6 +28,7 @@ use super::support::{Place, SoftKeys, NARRATIVE};
 const NAME: &str = "boom-end-to-end";
 const TITLE: &str = "Boom, end to end";
 const MONEY: &str = "money-has-currency";
+const OWNER: &str = "a-drive-has-one-owner";
 
 /// The bound of a test's page: short, so the test waits little for it.
 const BOUND: Duration = Duration::from_millis(400);
@@ -193,12 +196,21 @@ fn page_of(place: &Place, target: Option<&str>, keys: Arc<Untouched>) -> Served 
     served_with(place, &place.location(), options, keys)
 }
 
-/// The note `body` on `target` sent from the page's own form, answered
-/// once its act has ended.
-fn note(page: &Served, target: &str, body: &str) -> Response {
+/// A store whose one person is chuck, whose key Boom's settings name, with
+/// two rulings that wait, [`MONEY`] and [`OWNER`].
+fn two_rulings(place: &Place) {
+    let chuck = place.made_by("chuck");
+    place.settings_key(&chuck);
+    place.proposed(MONEY, "Every amount names its currency.");
+    place.proposed(OWNER, "A drive has one owner.");
+}
+
+/// The form `body` sent from the page's own form to `path` under the token,
+/// answered once its act has ended.
+fn sent(page: &Served, path: &str, body: &str) -> Response {
     page.answer(
         "POST",
-        &format!("/{}/n/{target}/note", page.token),
+        &format!("/{}/{path}", page.token),
         &[
             ("Host", &page.host()),
             ("Origin", &format!("http://{}", page.host())),
@@ -207,11 +219,40 @@ fn note(page: &Served, target: &str, body: &str) -> Response {
     )
 }
 
-/// Waits until the act that a form started waits on the key.
-fn waits(page: &Served, target: &str) -> String {
+/// The note `body` on `target` sent from the page's own form.
+fn note(page: &Served, target: &str, body: &str) -> Response {
+    sent(page, &format!("n/{target}/note"), body)
+}
+
+/// The act `act` on the ruling `name`, with the form's `reason`, sent from
+/// the view "Waiting on you", answered once the act has ended.
+fn act(page: &Served, name: &str, act: &str, reason: &str) -> Response {
+    sent(
+        page,
+        "waiting/act",
+        &format!("batch=ruling-{name}&act={act}&reason={reason}&back=%2Fwaiting"),
+    )
+}
+
+/// The part of `html` of the ruling `name`.
+fn ruling(html: &str, name: &str) -> String {
+    let start = html
+        .find(&format!("id=\"ruling-{name}\""))
+        .unwrap_or_else(|| panic!("no ruling {name}: {html}"));
+    let rest = &html[start..];
+    rest[..rest.find("</section>").unwrap()].to_owned()
+}
+
+/// Where the view "Waiting on you" gives the ruling `name`.
+fn at_ruling(page: &Served, name: &str) -> String {
+    format!("/{}/waiting#ruling-{name}", page.token)
+}
+
+/// Waits until the page at `path` asks for a touch, and gives its HTML.
+fn waits(page: &Served, path: &str) -> String {
     let until = std::time::Instant::now() + Duration::from_secs(30);
     loop {
-        let html = page.page(target).body;
+        let html = page.at(path).body;
         if asking(&html).is_some() {
             return html;
         }
@@ -221,6 +262,15 @@ fn waits(page: &Served, target: &str) -> String {
         );
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+/// How many entries of the act `act` the log holds that count.
+fn counted(place: &Place, act: &str) -> usize {
+    place
+        .log()
+        .iter()
+        .filter(|entry| entry["act"] == act && entry["counted"] == true)
+        .count()
 }
 
 /// The notes of the log, each its words.
@@ -265,11 +315,11 @@ fn paragraph(html: &str, n: u64) -> &str {
     &rest[..end]
 }
 
-/// A key that waits: the form's answer waits, while the page asked for
-/// meanwhile says at paragraph 3 to touch the key, names it as the person
-/// knows it, and holds no refresh; at the bound the form is answered 303
-/// to paragraph 3, which says once that the signature timed out, with the
-/// note's form open again with its words and Try again; and the next note
+/// A key that waits: the answer of a narrative batch's send back waits,
+/// while the page asked for meanwhile says at the acts' form to touch the
+/// key, names it as the person knows it, and holds no refresh; at the bound
+/// the form is answered 303 to its place, which says once that the signature
+/// timed out, with the reason in a form that sends it again; and Try again
 /// signs.
 #[test]
 fn a_key_that_never_answers_asks_for_the_touch_then_times_out() {
@@ -277,20 +327,25 @@ fn a_key_that_never_answers_asks_for_the_touch_then_times_out() {
     let target = a_narrative(&place);
     let keys = Untouched::new(&place, 1, Program::Ends);
     let page = page_of(&place, Some(&target), Arc::clone(&keys));
+    let shown = format!("n/{target}");
+    let send_back = format!(
+        "batch=narrative-{NAME}&act=send-back&reason=Say+what+a+drive+is.&back=%2Fn%2F{target}"
+    );
+    let its_place = format!("/{}/n/{target}#narrative-{NAME}", page.token);
 
     std::thread::scope(|scope| {
-        let sent = scope.spawn(|| note(&page, &target, "paragraph=3&words=Say+what+a+drive+is."));
+        let answered = scope.spawn(|| sent(&page, "waiting/act", &send_back));
 
         // The page answers while the key waits, and asks for the touch at
-        // paragraph 3, naming the key of Boom's settings.
-        let html = waits(&page, &target);
+        // the acts' form, naming the key of Boom's settings.
+        let html = waits(&page, &shown);
         assert!(
-            !sent.is_finished(),
+            !answered.is_finished(),
             "the form was answered while its key waits"
         );
         let box_ = asking(&html).unwrap();
         for words in [
-            "Touch your security key to sign the <span class=\"act\">note</span>.",
+            "Touch your security key to sign the <span class=\"act\">send back</span>.",
             "Touch your security key when it blinks: <code>ED25519-SK SHA256:",
             "keys/chuck",
             "A prompt from another program, such as 1Password, is not Boom's.",
@@ -298,185 +353,262 @@ fn a_key_that_never_answers_asks_for_the_touch_then_times_out() {
         ] {
             assert!(box_.contains(words), "{words}: {box_}");
         }
-        assert!(
-            paragraph(&html, 3).contains("Touch your security key"),
-            "the box is not at paragraph 3: {html}"
-        );
         assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
-        assert_eq!(noted(&place), Vec::<String>::new());
+        assert_eq!(counted(&place, "rejected"), 0);
 
-        // At the bound the form is answered 303 to paragraph 3.
-        let response = sent.join().unwrap();
+        // At the bound the form is answered 303 to its place.
+        let response = answered.join().unwrap();
         assert_eq!(response.status, 303, "{}", response.body);
-        assert_eq!(
-            response.header("Location"),
-            Some(format!("/{}/n/{target}#p3", page.token).as_str())
-        );
+        assert_eq!(response.header("Location"), Some(its_place.as_str()));
     });
     // The key's program ended with the halt, so no thread signs.
     page.settled();
 
     let html = page.page(&target).body;
-    let at = paragraph(&html, 3);
-    let box_ = asking(at).unwrap_or_else(|| panic!("no box: {html}"));
-    assert!(box_.contains("The signature timed out."), "{box_}");
-    assert!(
-        box_.contains(
-            "No touch came within 400ms, so the signature was abandoned, and no note was written."
-        ),
-        "{box_}"
-    );
-    assert!(at.contains("<details class=\"write\" open>"), "{at}");
-    assert!(
-        at.contains("name=\"words\" required>Say what a drive is.</textarea>"),
-        "{at}"
-    );
-    assert!(
-        at.contains("<button type=\"submit\">Try again</button>"),
-        "{at}"
-    );
+    let box_ = asking(&html).unwrap_or_else(|| panic!("no box: {html}"));
+    for words in [
+        "The signature timed out.",
+        "No touch came within 400ms, so the signature was abandoned, and no send back was written.",
+        "<textarea name=\"reason\">Say what a drive is.</textarea>",
+        "name=\"act\" value=\"send-back\"",
+        "<button type=\"submit\">Try again</button>",
+    ] {
+        assert!(box_.contains(words), "{words}: {box_}");
+    }
     assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
-    assert_eq!(noted(&place), Vec::<String>::new());
+    assert_eq!(counted(&place, "rejected"), 0);
     // It says so once.
     let html = page.page(&target).body;
     assert!(asking(&html).is_none(), "{html}");
-    assert!(!html.contains("Say what a drive is.</textarea>"), "{html}");
 
-    // The page takes another note, and its key signs.
-    let response = note(&page, &target, "paragraph=2&words=Name+the+claim.");
+    // Try again sends the same fields, and the key signs.
+    let response = sent(&page, "waiting/act", &send_back);
     assert_eq!(response.status, 303, "{}", response.body);
-    assert_eq!(noted(&place), ["Name the claim."]);
+    assert_eq!(counted(&place, "rejected"), 1);
+}
+
+/// Try again after a timeout sends the field of each note that the form
+/// gave, so the send back that it asks for names them.
+#[test]
+fn try_again_sends_the_notes_of_the_form() {
+    let place = Place::new();
+    let target = a_narrative(&place);
+    let name = place.noted(&target, 2, "Name the claim.")["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let keys = Untouched::new(&place, 1, Program::Ends);
+    let page = page_of(&place, Some(&target), keys);
+    let response = sent(
+        &page,
+        "waiting/act",
+        &format!("batch=narrative-{NAME}&act=send-back&reason=&back=%2Fn%2F{target}&note={name}"),
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    page.settled();
+    let html = page.page(&target).body;
+    let box_ = asking(&html).unwrap_or_else(|| panic!("no box: {html}"));
+    assert!(box_.contains("The signature timed out."), "{box_}");
+    assert!(
+        box_.contains(&format!("name=\"note\" value=\"{name}\"")),
+        "{box_}"
+    );
+}
+
+/// The page takes a note and another accept after an accept timed out.
+#[test]
+fn another_note_after_the_timeout() {
+    let place = Place::new();
+    two_rulings(&place);
+    let money = place.show(MONEY)["newest"]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let keys = Untouched::new(&place, 1, Program::Ends);
+    let page = page_of(&place, None, keys);
+    assert_eq!(act(&page, MONEY, "accept", "").status, 303);
+    page.settled();
+    assert_eq!(counted(&place, "accepted"), 0);
+
+    let response = sent(
+        &page,
+        &format!("claims/{MONEY}@{money}/note"),
+        "paragraph=0&words=Name+the+code.",
+    );
+    assert_eq!(response.status, 303, "{}", response.body);
+    let response = act(&page, OWNER, "accept", "");
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(noted(&place), ["Name the code."]);
+    assert_eq!(counted(&place, "accepted"), 1);
 }
 
 /// A touch after the bound, of a key's program that runs on, writes
-/// nothing, and the page takes another note meanwhile.
+/// nothing, and the page takes another act meanwhile.
 #[test]
 fn a_touch_after_the_bound_writes_nothing() {
     let place = Place::new();
-    let target = a_narrative(&place);
+    two_rulings(&place);
     let keys = Untouched::new(&place, 1, Program::RunsOn);
     let signed = keys.keys.signatures();
-    let page = page_of(&place, Some(&target), Arc::clone(&keys));
+    let page = page_of(&place, None, Arc::clone(&keys));
 
-    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
+    let response = act(&page, MONEY, "accept", "");
     assert_eq!(response.status, 303, "{}", response.body);
-    assert_eq!(noted(&place), Vec::<String>::new());
+    assert_eq!(counted(&place, "accepted"), 0);
 
-    let response = note(&page, &target, "paragraph=2&words=Name+the+claim.");
+    let response = act(&page, OWNER, "accept", "");
     assert_eq!(response.status, 303, "{}", response.body);
     page.settled_but(1);
-    assert_eq!(noted(&place), ["Name the claim."]);
+    assert_eq!(counted(&place, "accepted"), 1);
 
     keys.gate.open();
     page.settled();
-    assert_eq!(noted(&place), ["Name the claim."]);
+    assert_eq!(counted(&place, "accepted"), 1);
     assert_eq!(keys.keys.signatures(), signed + 2);
+    let html = page.at("waiting").body;
+    assert!(html.contains(&format!("id=\"ruling-{MONEY}\"")), "{html}");
 }
 
-/// A key that answers while the form waits: the form is answered once
-/// the key signs, another act meanwhile is refused, and the note is
-/// written once and shown with no box.
+/// A key that answers while the form waits: the form is answered once the
+/// key signs, and the accept is written once, by one signature, with no box.
 #[test]
-fn a_key_that_answers_records_the_note_once() {
+fn a_key_that_answers_records_the_accept_once() {
     let place = Place::new();
-    let target = a_narrative(&place);
+    two_rulings(&place);
     let keys = Untouched::new(&place, 1, Program::Ends);
     let signed = keys.keys.signatures();
-    let page = page_of(&place, Some(&target), Arc::clone(&keys)).touch_for(Duration::from_secs(60));
+    let page = page_of(&place, None, Arc::clone(&keys)).touch_for(Duration::from_secs(60));
 
     std::thread::scope(|scope| {
-        let sent = scope.spawn(|| note(&page, &target, "paragraph=3&words=Say+what+a+drive+is."));
-        waits(&page, &target);
+        let answered = scope.spawn(|| act(&page, MONEY, "accept", ""));
+        waits(&page, "waiting");
+        assert!(
+            !answered.is_finished(),
+            "the form was answered while its key waits"
+        );
+        keys.gate.open();
+        let response = answered.join().unwrap();
+        assert_eq!(response.status, 303, "{}", response.body);
+        assert_eq!(
+            response.header("Location"),
+            Some(at_ruling(&page, MONEY).as_str())
+        );
+    });
+    assert_eq!(counted(&place, "accepted"), 1);
+    assert_eq!(keys.keys.signatures(), signed + 1);
+    let html = page.at("waiting").body;
+    assert!(asking(&html).is_none(), "{html}");
+    assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
+    assert!(!html.contains(&format!("id=\"ruling-{MONEY}\"")), "{html}");
+}
 
-        // Another act while the key waits is refused, and writes nothing.
-        let busy = note(&page, &target, "paragraph=2&words=Name+the+claim.");
+/// Another act that a key signs, while the key waits, is answered 409, and
+/// writes nothing.
+#[test]
+fn another_act_while_the_key_waits() {
+    let place = Place::new();
+    two_rulings(&place);
+    let keys = Untouched::new(&place, 1, Program::Ends);
+    let page = page_of(&place, None, Arc::clone(&keys)).touch_for(Duration::from_secs(60));
+
+    std::thread::scope(|scope| {
+        let answered = scope.spawn(|| act(&page, MONEY, "accept", ""));
+        waits(&page, "waiting");
+        let before = place.log();
+        let busy = act(&page, OWNER, "drop", "Not+now.");
         assert_eq!(busy.status, 409, "{}", busy.body);
         assert!(
             busy.body.contains("waits for a touch to sign another act"),
             "{}",
             busy.body
         );
+        assert_eq!(place.log(), before);
         assert!(
-            !sent.is_finished(),
+            !answered.is_finished(),
             "the form was answered while its key waits"
         );
-
         keys.gate.open();
-        let response = sent.join().unwrap();
+        assert_eq!(answered.join().unwrap().status, 303);
+    });
+    assert_eq!(counted(&place, "accepted"), 1);
+    assert_eq!(counted(&place, "rejected"), 0);
+}
+
+/// A note sent while the key of an accept waits is written on the request,
+/// with no signature, and the accept waits on, and counts once its key
+/// signs.
+#[test]
+fn a_note_while_the_key_of_an_act_waits() {
+    let place = Place::new();
+    let target = a_narrative(&place);
+    place.proposed(MONEY, "Every amount names its currency.");
+    let keys = Untouched::new(&place, 1, Program::Ends);
+    let signed = keys.keys.signatures();
+    let page = page_of(&place, None, Arc::clone(&keys)).touch_for(Duration::from_secs(60));
+
+    std::thread::scope(|scope| {
+        let answered = scope.spawn(|| act(&page, MONEY, "accept", ""));
+        waits(&page, "waiting");
+        let response = note(&page, &target, "paragraph=2&words=Name+the+claim.");
         assert_eq!(response.status, 303, "{}", response.body);
         assert_eq!(
             response.header("Location"),
-            Some(format!("/{}/n/{target}#p3", page.token).as_str())
+            Some(format!("/{}/n/{target}#p2", page.token).as_str())
         );
+        let last = place.log().pop().unwrap();
+        assert_eq!(last["act"], "noted", "{last}");
+        assert_eq!(last["signature"], Value::Null, "{last}");
+        assert_eq!(last["counted"], true, "{last}");
+        let html = page.page(&target).body;
+        assert!(paragraph(&html, 2).contains("Name the claim."), "{html}");
+        assert!(asking(&html).is_none(), "{html}");
+
+        // The accept waits on.
+        assert!(
+            !answered.is_finished(),
+            "the note answered the accept's form"
+        );
+        assert!(asking(&page.at("waiting").body).is_some());
+        assert_eq!(counted(&place, "accepted"), 0);
+        keys.gate.open();
+        assert_eq!(answered.join().unwrap().status, 303);
     });
-    assert_eq!(noted(&place), ["Say what a drive is."]);
+    assert_eq!(counted(&place, "accepted"), 1);
     assert_eq!(keys.keys.signatures(), signed + 1);
-    let html = page.page(&target).body;
-    assert!(asking(&html).is_none(), "{html}");
-    assert!(!html.contains("http-equiv=\"refresh\""), "{html}");
-    assert_eq!(
-        html.matches("Say what a drive is.</p>").count(),
-        1,
-        "{html}"
-    );
 }
 
 /// An accept on the view "Waiting on you" whose key never answers within
-/// the bound: the page asks for the touch at the batch, then the form is
-/// answered 303 to the batch, which says the signature timed out, accepts
+/// the bound: the page asks for the touch at the ruling, then the form is
+/// answered 303 to the ruling, which says the signature timed out, accepts
 /// nothing, and gives Try again with the act's form.
 #[test]
 fn an_accept_whose_key_never_answers_times_out_at_its_batch() {
     let place = Place::new();
-    let chuck = place.made_by("chuck");
-    place.settings_key(&chuck);
-    place.proposed(MONEY, "Every amount names its currency.");
+    two_rulings(&place);
     let keys = Untouched::new(&place, 1, Program::Ends);
     let page = page_of(&place, None, Arc::clone(&keys));
     let before = place.log().len();
-    let batch_of = |html: &str| {
-        let at = html.find(&format!("id=\"ruling-{MONEY}\"")).unwrap();
-        html[at..].to_owned()
-    };
 
     std::thread::scope(|scope| {
-        let sent = scope.spawn(|| {
-            page.answer(
-                "POST",
-                &format!("/{}/waiting/act", page.token),
-                &[
-                    ("Host", &page.host()),
-                    ("Origin", &format!("http://{}", page.host())),
-                ],
-                &format!("batch=ruling-{MONEY}&act=accept&reason=&back=%2Fwaiting"),
-            )
-        });
-        let until = std::time::Instant::now() + Duration::from_secs(30);
-        loop {
-            let html = page.at("waiting").body;
-            if asking(&batch_of(&html)).is_some() {
-                assert!(
-                    asking(&batch_of(&html)).is_some_and(|box_| box_.contains(
-                        "Touch your security key to sign the <span class=\"act\">accept</span>."
-                    )),
-                    "{html}"
-                );
-                break;
-            }
-            assert!(std::time::Instant::now() < until, "the key never waited");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        let response = sent.join().unwrap();
+        let answered = scope.spawn(|| act(&page, MONEY, "accept", ""));
+        let html = waits(&page, "waiting");
+        assert!(
+            asking(&ruling(&html, MONEY)).is_some_and(|box_| box_.contains(
+                "Touch your security key to sign the <span class=\"act\">accept</span>."
+            )),
+            "{html}"
+        );
+        assert!(asking(&ruling(&html, OWNER)).is_none(), "{html}");
+        let response = answered.join().unwrap();
         assert_eq!(response.status, 303, "{}", response.body);
         assert_eq!(
             response.header("Location"),
-            Some(format!("/{}/waiting#ruling-{MONEY}", page.token).as_str())
+            Some(at_ruling(&page, MONEY).as_str())
         );
     });
 
     let html = page.at("waiting").body;
-    let batch = batch_of(&html);
-    let box_ = asking(&batch).unwrap_or_else(|| panic!("no box: {html}"));
+    let box_ = asking(&ruling(&html, MONEY)).unwrap_or_else(|| panic!("no box: {html}"));
     assert!(
         box_.contains("no accept was written") && box_.contains("Try again"),
         "{box_}"
@@ -506,16 +638,12 @@ fn an_accept_whose_key_never_answers_times_out_at_its_batch() {
 /// (no-page-loses-what-a-person-has-typed).
 #[test]
 fn a_batchs_reason_kept_by_the_page_of_the_answer() {
-    const OTHER: &str = "a-drive-has-one-owner";
     let place = Place::new();
-    let chuck = place.made_by("chuck");
-    place.settings_key(&chuck);
-    place.proposed(MONEY, "Every amount names its currency.");
-    place.proposed(OTHER, "A drive has one owner.");
+    two_rulings(&place);
     let keys = Untouched::new(&place, 0, Program::Ends);
     let page = page_of(&place, None, keys);
     let reason_of = |html: &str| {
-        let at = html.find(&format!("id=\"ruling-{OTHER}\"")).unwrap();
+        let at = html.find(&format!("id=\"ruling-{OWNER}\"")).unwrap();
         let rest = &html[at..];
         let start = rest.find("<textarea name=\"reason\">").unwrap();
         let rest = &rest[start + "<textarea name=\"reason\">".len()..];
@@ -530,7 +658,7 @@ fn a_batchs_reason_kept_by_the_page_of_the_answer() {
             ("Origin", &format!("http://{}", page.host())),
         ],
         &format!(
-            "batch=ruling-{MONEY}&act=accept&reason=&back=%2Fwaiting&keep=ruling-{OTHER}&keep-words=Not+yet%3A+name+the+owner."
+            "batch=ruling-{MONEY}&act=accept&reason=&back=%2Fwaiting&keep=ruling-{OWNER}&keep-words=Not+yet%3A+name+the+owner."
         ),
     );
     assert_eq!(response.status, 303, "{}", response.body);
@@ -542,68 +670,56 @@ fn a_batchs_reason_kept_by_the_page_of_the_answer() {
     assert_eq!(reason_of(&page.at("waiting").body), "");
 }
 
-/// A key that is not plugged in: the form is answered 303 to paragraph 3,
-/// which says, in the person's words, what to do, gives the program's
-/// own words under them, and the note's form open with its words.
+/// A key that is not plugged in: the form of a drop is answered 303 to its
+/// ruling, which says, in the person's words, what to do, gives the
+/// program's own words under them, and the reason in a form with Try again.
 #[test]
 fn a_key_that_is_not_plugged_in_says_what_to_do() {
     let place = Place::new();
-    let target = a_narrative(&place);
+    two_rulings(&place);
     let keys = Untouched::failing(&place, "Couldn't sign message: device not found");
-    let page = page_of(&place, Some(&target), keys);
+    let page = page_of(&place, None, keys);
 
-    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
+    let response = act(&page, MONEY, "drop", "Not+this+month.");
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
-        Some(format!("/{}/n/{target}#p3", page.token).as_str())
+        Some(at_ruling(&page, MONEY).as_str())
     );
-    let html = page.page(&target).body;
-    let at = paragraph(&html, 3);
-    let box_ = asking(at).unwrap_or_else(|| panic!("no box: {html}"));
-    assert!(
-        box_.contains(
-            "Boom couldn't reach your security key. Check that it's plugged in, then try again."
-        ),
-        "{box_}"
-    );
-    assert!(box_.contains("No note was written."), "{box_}");
-    assert!(
-        box_.contains("Couldn&#39;t sign message: device not found")
-            || box_.contains("Couldn't sign message: device not found"),
-        "{box_}"
-    );
-    assert!(at.contains("<details class=\"write\" open>"), "{at}");
-    assert!(
-        at.contains("name=\"words\" required>Say what a drive is.</textarea>"),
-        "{at}"
-    );
-    assert!(at.contains("Try again"), "{at}");
-    assert_eq!(noted(&place), Vec::<String>::new());
+    let html = page.at("waiting").body;
+    let box_ = asking(&ruling(&html, MONEY)).unwrap_or_else(|| panic!("no box: {html}"));
+    for words in [
+        "Boom couldn't reach your security key. Check that it's plugged in, then try again.",
+        "No drop was written.",
+        "Couldn&#39;t sign message: device not found",
+        "<textarea name=\"reason\">Not this month.</textarea>",
+        "Try again",
+    ] {
+        assert!(box_.contains(words), "{words}: {box_}");
+    }
+    assert_eq!(counted(&place, "rejected"), 0);
 }
 
 /// Another failure of the key's program says that the key did not sign.
 #[test]
 fn another_failure_of_the_keys_program() {
     let place = Place::new();
-    let target = a_narrative(&place);
+    two_rulings(&place);
     let keys = Untouched::failing(&place, "Couldn't sign message: invalid format");
-    let page = page_of(&place, Some(&target), keys);
+    let page = page_of(&place, None, keys);
 
-    let response = note(&page, &target, "paragraph=3&words=Say+what+a+drive+is.");
+    let response = act(&page, MONEY, "accept", "");
     assert_eq!(response.status, 303, "{}", response.body);
-    let html = page.page(&target).body;
-    let at = paragraph(&html, 3);
-    let box_ = asking(at).unwrap_or_else(|| panic!("no box: {html}"));
-    assert!(
-        box_.contains("Your security key did not sign the note."),
-        "{box_}"
-    );
-    assert!(box_.contains("invalid format"), "{box_}");
-    assert!(
-        at.contains("name=\"words\" required>Say what a drive is.</textarea>"),
-        "{at}"
-    );
+    let html = page.at("waiting").body;
+    let box_ = asking(&ruling(&html, MONEY)).unwrap_or_else(|| panic!("no box: {html}"));
+    for words in [
+        "Your security key did not sign the accept.",
+        "invalid format",
+        "Try again",
+    ] {
+        assert!(box_.contains(words), "{words}: {box_}");
+    }
+    assert_eq!(counted(&place, "accepted"), 0);
 }
 
 /// The page of the answer draws open each note form that the form kept,
@@ -659,23 +775,22 @@ fn the_passphrase_program_named_while_the_key_waits() {
         ),
     )
     .unwrap();
-    let story = place.narrative(NAME, TITLE, NARRATIVE, &[]);
-    let target = format!("{NAME}@{}", story["version"].as_str().unwrap());
+    place.proposed(MONEY, "Every amount names its currency.");
     let keys = Untouched::new(&place, 1, Program::Ends);
-    let page = page_of(&place, Some(&target), Arc::clone(&keys));
+    let page = page_of(&place, None, Arc::clone(&keys));
 
     std::thread::scope(|scope| {
-        let sent = scope.spawn(|| note(&page, &target, "paragraph=3&words=Say+what+a+drive+is."));
-        let html = waits(&page, &target);
-        let box_ = asking(&html).unwrap();
+        let answered = scope.spawn(|| act(&page, MONEY, "accept", ""));
+        let html = waits(&page, "waiting");
+        let box_ = asking(&ruling(&html, MONEY)).unwrap();
         assert!(
             box_.contains(
-                "Its passphrase program, <code>~/bin/askpass</code>, may ask first. Only the touch of the key signs the <span class=\"act\">note</span>."
+                "Its passphrase program, <code>~/bin/askpass</code>, may ask first. Only the touch of the key signs the <span class=\"act\">accept</span>."
             ),
             "{box_}"
         );
         assert!(!box_.contains("1Password"), "{box_}");
         keys.gate.open();
-        assert_eq!(sent.join().unwrap().status, 303);
+        assert_eq!(answered.join().unwrap().status, 303);
     });
 }

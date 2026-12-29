@@ -88,6 +88,18 @@ fn contexts_given(answer: &Value, name: &str) -> Vec<Value> {
 /// The entry that another program commits of an agent's proposal of the
 /// term `claim`, which binds `contexts`, under the rule set `rules`.
 fn by_hand(place: &Place, name: &str, contexts: &[&str], rules: u32) -> Value {
+    place.append_by_hand(&another_programs(place, name, contexts, rules), None);
+    place.log().pop().unwrap()
+}
+
+/// Another program's entry of an agent's proposal of the term `name`, which
+/// binds `contexts`, under the rule set `rules`.
+fn another_programs(
+    place: &Place,
+    name: &str,
+    contexts: &[&str],
+    rules: u32,
+) -> boom::entry::Entry {
     use boom::claim::{Binding, Proposal};
     use boom::entry::{Act, Actor, Attach, Entry};
     let claim = Proposal::term(
@@ -98,26 +110,22 @@ fn by_hand(place: &Place, name: &str, contexts: &[&str], rules: u32) -> Value {
         &Binding::Context(contexts[0].to_owned()),
         &[],
     );
-    place.append_by_hand(
-        &Entry {
-            at: 1_763_424_600,
-            rules,
-            read: None,
-            actor: Actor::Agent {
-                provenance: "run-2".to_owned(),
-            },
-            act: Act::Proposed {
-                claim: Box::new(claim),
-                imported: None,
-                attach: Some(Attach {
-                    repositories: Vec::new(),
-                    contexts: contexts.iter().map(|name| at(place, name)).collect(),
-                }),
-            },
+    Entry {
+        at: 1_763_424_600,
+        rules,
+        read: None,
+        actor: Actor::Agent {
+            provenance: "run-2".to_owned(),
         },
-        None,
-    );
-    place.log().pop().unwrap()
+        act: Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: Some(Attach {
+                repositories: Vec::new(),
+                contexts: contexts.iter().map(|name| at(place, name)).collect(),
+            }),
+        },
+    }
 }
 
 mod tables {
@@ -420,6 +428,45 @@ mod propose {
         assert!(
             why.contains("a term of a context comes with rule set 13"),
             "{why}"
+        );
+    }
+
+    /// A term of a context with a field that boom does not know in its
+    /// claim and in what it binds counts as the one without them
+    /// (a-reader-ignores-properties-its-pinned-set-lacks).
+    #[test]
+    fn a_term_of_a_context_with_a_field_that_boom_does_not_know() {
+        let place = Place::new();
+        with_contexts(&place, &["catalog"]);
+        let entry = another_programs(&place, "price", &["catalog"], boom::judge::RULES);
+        let mut signed: Value = serde_json::from_str(&entry.signed_part()).unwrap();
+        for at in ["/claim", "/attach"] {
+            signed.pointer_mut(at).unwrap()["colour"] = json!("ultramarine");
+        }
+        let signed = signed.to_string();
+        place.synced_by_hand(&[boom::entry::Event::of(&signed, None, &[])]);
+        let logged = place.log().pop().unwrap();
+        assert_eq!(logged["counted"], true, "{logged}");
+        assert_eq!(logged["signed"], signed.as_str());
+        assert_eq!(place.show("price")["context"], "catalog");
+    }
+
+    /// The tables stop before a term of a context of a rule set that boom
+    /// does not know, and it is never recorded as not counted.
+    #[test]
+    fn a_term_of_a_context_of_a_later_rule_set() {
+        let place = Place::new();
+        with_contexts(&place, &["catalog"]);
+        let before = place.log().len();
+        let later = boom::judge::RULES + 1;
+        let entry = another_programs(&place, "price", &["catalog"], later);
+        let event = boom::entry::Event::of(&entry.signed_part(), None, &[]);
+        place.brought(&[(event.name.as_str(), event.args())]);
+        let answer = place.json(&["log"]);
+        assert_eq!(answer["entries"].as_array().unwrap().len(), before);
+        assert_eq!(
+            answer["stopped"],
+            json!({"number": before + 1, "event": "v1.Proposed", "rules": later})
         );
     }
 
@@ -817,7 +864,7 @@ mod kept {
     #[test]
     fn a_version_from_before_terms_of_contexts() {
         let mut terms = 0;
-        for example in ["claims", "relationships"] {
+        for example in ["claims", "context-map", "relationships"] {
             let (place, _) = replayed(example);
             for entry in place.log() {
                 let signed: Value =
@@ -846,7 +893,7 @@ mod kept {
     /// as its tables hold them.
     #[test]
     fn a_relationship_of_rule_set_12() {
-        let (place, example) = replayed("relationships");
+        let (place, example) = replayed("context-map");
         let mut held = 0;
         for claim in example["tables"]["claims"].as_array().unwrap() {
             if claim["kind"] != "relationship" {

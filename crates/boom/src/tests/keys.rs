@@ -587,6 +587,49 @@ fn a_keys_events_where_the_store_offers_version_1_alone() {
     );
 }
 
+/// Ada's removal of bo's security key with a field `reason`, signed whole by
+/// her key, as the sync brings it: it counts, `boom key show` gives bo's
+/// passkey's key alone as held, and the signed part fails
+/// `key_removed_entry` by `additionalProperties`.
+#[test]
+fn a_keys_removal_with_a_field_that_it_does_not_hold() {
+    let place = Place::new();
+    let (ada, bo, passkey) = bo_with_two_keys(&place);
+    let removal = boom::entry::Entry {
+        read: Some(place.opened().reading("ada").unwrap()),
+        ..key_act("ada", false, "bo", &line(&place, &bo), boom::judge::RULES)
+    }
+    .signed_part();
+    let signed = removal.replace(r#""person":"bo""#, r#""reason":"lost","person":"bo""#);
+    assert_ne!(signed, removal);
+    let signature = place
+        .keys
+        .sign_with(Path::new(&ada), "boom", signed.as_bytes());
+    place.synced_by_hand(&[boom::entry::Event::of(&signed, Some(&signature), &[])]);
+    assert_eq!(
+        event_names(&place).last().map(String::as_str),
+        Some("v2.KeyRemoved")
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    let shown = place.json(&["key", "show", "bo"]);
+    let standing: Vec<&str> = shown["persons"][0]["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|key| key["removed_in"].is_null())
+        .map(|key| key["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(standing, [line(&place, &passkey)]);
+    assert_eq!(
+        boom::entry::held_to_definition("v2.KeyRemoved", &signed),
+        Err(
+            "its signed part does not hold to key_removed_entry: its root fails `additionalProperties`"
+                .to_owned()
+        )
+    );
+}
+
 /// The signed part of ada's add names ada, bo and the passkey's key with no
 /// comment, and its signature verifies by ada's key.
 #[test]

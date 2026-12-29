@@ -112,10 +112,11 @@ impl Scope {
         }
     }
 
-    /// What judging `entries` needs.
-    pub fn of<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> Scope {
+    /// What judging `entries` needs, each entry with its signed part as
+    /// written, which holds each field that its read passed over.
+    pub fn of<'a>(entries: impl IntoIterator<Item = (&'a Entry, &'a str)>) -> Scope {
         let mut scope = Scope::default();
-        for entry in entries {
+        for (entry, signed) in entries {
             scope.acts.extend(entry.act.links().iter().cloned());
             if let Some(read) = &entry.read {
                 scope.reads.insert(read.read_up_to.number);
@@ -128,7 +129,7 @@ impl Scope {
                 // Every person and every key is read for each entry.
                 Act::Registered { .. } | Act::KeyAdded { .. } | Act::KeyRemoved { .. } => {}
                 Act::Other { .. } => {
-                    scope.acts.insert(entry::act_hash(&entry.signed_part()));
+                    scope.acts.insert(entry::act_hash(signed));
                 }
                 Act::Recorded { change, .. } => {
                     scope
@@ -380,7 +381,7 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
             ],
         );
     }
-    let mut state = load_state_for(db, &Scope::of([&entry]))?;
+    let mut state = load_state_for(db, &Scope::of([(&entry, read.signed.as_str())]))?;
     let signer = judge::signed_by(&state, &entry, &read.signed, signature);
     let before = before(&state);
     let mut judgment = judge::step(&mut state, seq, &read.signed, signature);
@@ -2493,5 +2494,50 @@ mod tests {
         let mut one = State::default();
         load_intents(&db, &mut one, "WHERE name = ?", &binds!["a-done-one"]).unwrap();
         assert_eq!(one.intents.keys().collect::<Vec<_>>(), ["a-done-one"]);
+    }
+
+    /// Two events with one signed part of another tool, which holds a field
+    /// that the judge does not know: the first counts, and the second is
+    /// found as its repeat by the bytes that the log holds.
+    #[test]
+    fn another_tools_entry_is_found_by_its_signed_part_as_written() {
+        let entry = Entry {
+            at: 1_763_424_600,
+            rules: crate::judge::RULES,
+            actor: agent(),
+            read: None,
+            act: Act::Other {
+                act: "sluice.landed".to_owned(),
+                links: Vec::new(),
+                content: r#"{"revision":"abc"}"#.to_owned(),
+            },
+        };
+        let written = entry.signed_part();
+        let signed = written.replace(r#""content":"#, r#""seen_on":"a page","content":"#);
+        assert_ne!(signed, written);
+        let made = Event::of(&signed, None, &[]);
+        assert_eq!(made.name, "v1.Appended");
+        let db = Memory::new();
+        for number in 1..=2 {
+            let event = Logged {
+                number,
+                parent: number - 1,
+                name: made.name.clone(),
+                client: "a-client".to_owned(),
+                session: "a-session".to_owned(),
+                args: made.args(),
+            };
+            db.run(&crate::ledger::materialize(&event, &db).unwrap());
+        }
+        let judged: Vec<(bool, Option<String>)> = db
+            .rows("SELECT counted, reason FROM judgments ORDER BY seq", &[])
+            .unwrap()
+            .into_iter()
+            .map(|row| (row.get(0).unwrap(), row.get(1).unwrap()))
+            .collect();
+        assert_eq!(judged[0], (true, None));
+        assert!(!judged[1].0, "{judged:?}");
+        let why = judged[1].1.as_deref().unwrap();
+        assert_eq!(why, "repeats entry 1");
     }
 }

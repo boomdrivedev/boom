@@ -284,9 +284,23 @@ Boom SHALL count an entry of an intent, and a `proposed` entry whose claim names
 - **WHEN** `boom log --json` runs on that store
 - **THEN** the accept gives `target` `checkout-in-under-a-minute@<version>`
 
+### Requirement: A note carries no signature from rule set 11
+
+Rule set 11 SHALL bring one rule: a person's note carries the person's name and no signature. Boom SHALL judge each note of an earlier rule set as before: a note of rule set 2 to 10 counts only with the person's signature.
+
+#### Scenario: A log with notes of both forms
+
+- **WHEN** a log holds ada's signed note of rule set 10 and ada's note of rule set 11 with no signature, and `boom verify` runs
+- **THEN** both notes count, before the replay and after it
+
+#### Scenario: A note that boom writes
+
+- **WHEN** ada writes a note with `boom note`
+- **THEN** `boom log --json` gives the entry `rules` 13 and `signature` null, and its signed part holds neither `read_up_to` nor `signers_last_act`
+
 ### Requirement: Rule set 12 brings the relationship between two contexts
 
-Boom SHALL count a `proposed` entry of the kind `relationship` only from rule set 12. Such an entry of an earlier rule set SHALL count for nothing, and boom SHALL say that a relationship comes with rule set 12. Boom SHALL judge each other entry of rule set 11 by the rules of rule set 10.
+Boom SHALL count a `proposed` entry of the kind `relationship` only from rule set 12. Such an entry of an earlier rule set SHALL count for nothing, and boom SHALL say that a relationship comes with rule set 12. Boom SHALL judge each other entry of rule set 12 by the rules of rule set 11.
 
 #### Scenario: A relationship of rule set 10
 

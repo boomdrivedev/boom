@@ -376,3 +376,12 @@ Together, Boom's examples SHALL hold an accepted term that binds a context, one 
 
 - **WHEN** the WebAssembly module replays that example
 - **THEN** its tables, its batches that wait, its pages and its levels are the example's
+
+### Requirement: The examples hold notes of both forms
+
+Together, Boom's examples SHALL hold a person's note that the person's key signed and that counts, a person's note with no signature that counts, and a counted send back that names a note with no signature.
+
+#### Scenario: The notes among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a counted `noted` entry with a signature, a counted `noted` entry of rule set 11 with none, and a counted `rejected` entry that says `send_back` and names a note whose entry has none

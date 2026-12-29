@@ -64,6 +64,30 @@ impl Served {
     }
 }
 
+/// The names of the notes that `form`, a batch's part of a page, gives in
+/// its fields `note`, in their order.
+fn given(form: &str) -> Vec<String> {
+    form.split("name=\"note\" value=\"")
+        .skip(1)
+        .map(|rest| rest[..rest.find('"').unwrap()].to_owned())
+        .collect()
+}
+
+/// The fields `note` of the notes `notes`, as the form sends them.
+fn fields(notes: &[String]) -> String {
+    notes.iter().map(|note| format!("&note={note}")).collect()
+}
+
+/// The names of the notes of the narrative, in the order written.
+fn notes_of(place: &Place) -> Vec<String> {
+    place.show(NAME)["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|note| note["note"].as_str().unwrap().to_owned())
+        .collect()
+}
+
 /// The signed part of the log's last entry, which counts, read as JSON.
 fn last_signed(place: &Place) -> Value {
     let log = place.log();
@@ -129,6 +153,163 @@ fn next_narrative(place: &Place, base: &str, extra: &str, answers: &[&str]) -> S
     version(&place.narrative(NAME, TITLE, &format!("{NARRATIVE}\n{extra}\n"), &args))
 }
 
+/// The form of a narrative's batch gives each note that its send back names,
+/// with its version, its paragraph, its person and its words, above the
+/// button that counts them, on the view and on the narrative's page.
+#[test]
+fn the_notes_at_the_form() {
+    let place = Place::new();
+    let (chuck, _, story) = narrative_with_two_notes(&place);
+    place.noted(&format!("{NAME}@{story}"), 4, "Is a <b> an agent?");
+    place.settings_key(&chuck);
+    let notes = notes_of(&place);
+    assert_eq!(notes.len(), 3);
+    let page = served(&place, &[]);
+    for html in [
+        batch(&page.at("waiting").body, &format!("narrative-{NAME}")),
+        to_accept(&page.page(&format!("{NAME}@{story}")).body),
+    ] {
+        let form = &html[html.find("<form class=\"round\"").unwrap()..];
+        let form = &form[..form.find("</form>").unwrap()];
+        assert_eq!(given(form), notes, "{form}");
+        let button = form.find("Send back, 3 open notes").unwrap();
+        for (paragraph, words) in [
+            (2, "Name the claim."),
+            (3, DRIVE),
+            (4, "Is a &lt;b&gt; an agent?"),
+        ] {
+            let note = format!("<code>{NAME}@{story}</code> ¶{paragraph} · chuck<br>{words}</li>");
+            let at = form.find(&note).unwrap_or_else(|| panic!("{note}: {form}"));
+            assert!(at < button, "{note} comes after the buttons: {form}");
+        }
+    }
+}
+
+/// A note on `<v1>` that `<v2>`, which waits, answers: the send back of
+/// `<v2>` opens it again, so its form gives it, with `<v1>`.
+#[test]
+fn a_note_on_an_earlier_version_at_the_form() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let note = place.noted(&format!("{NAME}@{v1}"), 3, DRIVE)["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let answer = format!("{note}=Paragraph 6 says it now.");
+    next_narrative(
+        &place,
+        &v1,
+        "A drive is a store with its runner.",
+        &[&answer],
+    );
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let ours = batch(&page.at("waiting").body, &format!("narrative-{NAME}"));
+    assert_eq!(given(&ours), [note], "{ours}");
+    assert!(
+        ours.contains(&format!("<code>{NAME}@{v1}</code> ¶3 · chuck<br>{DRIVE}")),
+        "{ours}"
+    );
+}
+
+/// A note that the person wrote after the page was drawn is in no field of
+/// its form: the send back asks for no key and is not written, and the
+/// batch says that its notes changed, once, with both notes and the reason
+/// in its form, which then sends it back.
+#[test]
+fn a_note_written_after_the_page_was_drawn() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let target = format!("{NAME}@{story}");
+    place.noted(&target, 2, "Name the claim.");
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let anchor = format!("narrative-{NAME}");
+    let drawn = given(&batch(&page.at("waiting").body, &anchor));
+    assert_eq!(drawn.len(), 1);
+
+    place.noted(&target, 3, DRIVE);
+    let (before, signatures) = (place.log(), place.keys.signatures());
+    let send_back = |notes: &[String]| {
+        page.act(&format!(
+            "batch={anchor}&act=send-back&reason=Not+yet.{}",
+            fields(notes)
+        ))
+    };
+    let response = send_back(&drawn);
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(
+        response.header("Location"),
+        Some(format!("/{}/waiting#{anchor}", page.token).as_str())
+    );
+    assert_eq!(place.keys.signatures(), signatures, "a key was asked");
+    assert_eq!(place.log(), before);
+
+    let ours = batch(&page.at("waiting").body, &anchor);
+    assert!(ours.contains("open notes changed."), "{ours}");
+    assert!(
+        ours.contains("<textarea name=\"reason\">Not yet.</textarea>"),
+        "{ours}"
+    );
+    let now = given(&ours);
+    assert_eq!(now, notes_of(&place), "{ours}");
+    assert_eq!(now.len(), 2);
+    // It says so once.
+    let ours = batch(&page.at("waiting").body, &anchor);
+    assert!(!ours.contains("open notes changed."), "{ours}");
+
+    let response = send_back(&now);
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    let signed = last_signed(&place);
+    assert_eq!(signed["notes"], serde_json::json!(now));
+    assert_eq!(signed["reason"], "Not yet.");
+}
+
+/// A note that the form gives and that a version answered meanwhile is named
+/// by no send back, which the key signs with the notes that the judge gives.
+#[test]
+fn a_note_answered_after_the_page_was_drawn() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let v1 = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let note = place.noted(&format!("{NAME}@{v1}"), 3, DRIVE)["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    place.settings_key(&chuck);
+    let page = served(&place, &[]);
+    let anchor = format!("narrative-{NAME}");
+    assert_eq!(
+        given(&batch(&page.at("waiting").body, &anchor)),
+        std::slice::from_ref(&note)
+    );
+
+    let answer = format!("{note}=Paragraph 6 says it now.");
+    let v2 = next_narrative(
+        &place,
+        &v1,
+        "A drive is a store with its runner.",
+        &[&answer],
+    );
+    place.accepted(NAME, &v2, &chuck);
+    let v3 = next_narrative(&place, &v2, "A runner runs a drive.", &[]);
+    let signatures = place.keys.signatures();
+    let response = page.act(&format!(
+        "batch={anchor}&act=send-back&reason=Say+more.{}",
+        fields(&[note])
+    ));
+    assert_eq!(response.status, 303, "{}", response.body);
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    let signed = last_signed(&place);
+    assert_eq!(signed["round"], "send_back");
+    assert_eq!(place.status(NAME, &v3), "rejected");
+    assert_eq!(signed.get("notes"), None, "{signed}");
+    assert_eq!(signed["reason"], "Say more.");
+}
+
 #[test]
 fn a_batch_whose_notes_an_accepted_version_answers() {
     let place = Place::new();
@@ -183,7 +364,16 @@ fn send_back_from_the_page() {
     let (chuck, status, story) = narrative_with_two_notes(&place);
     place.settings_key(&chuck);
     let page = served(&place, &[]);
-    let response = page.act(&format!("batch=narrative-{NAME}&act=send-back&reason="));
+    let notes = given(&batch(
+        &page.at("waiting").body,
+        &format!("narrative-{NAME}"),
+    ));
+    assert_eq!(notes, notes_of(&place));
+    let signatures = place.keys.signatures();
+    let response = page.act(&format!(
+        "batch=narrative-{NAME}&act=send-back&reason={}",
+        fields(&notes)
+    ));
     assert_eq!(response.status, 303, "{}", response.body);
     assert_eq!(
         response.header("Location"),
@@ -199,7 +389,14 @@ fn send_back_from_the_page() {
             {"name": STATUS, "version": status},
         ])
     );
-    assert_eq!(signed["notes"].as_array().unwrap().len(), 2, "{signed}");
+    assert_eq!(notes.len(), 2);
+    assert_eq!(signed["notes"], serde_json::json!(notes));
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    let log = place.log();
+    assert!(log.last().unwrap()["signature"].is_string());
+    for note in log.iter().filter(|entry| entry["act"] == "noted") {
+        assert_eq!(note["signature"], Value::Null, "{note}");
+    }
     let html = page.at("waiting").body;
     assert!(
         !html.contains(&format!("id=\"narrative-{NAME}\"")),
@@ -280,7 +477,10 @@ fn a_send_back_from_the_page_is_the_judges() {
     let page = served(&place, &[]);
     let written = judges(&place, boom_judge::act::Ending::SendBack, NAME, &story);
     assert_eq!(written.notes.len(), 2);
-    let response = page.act(&format!("batch=narrative-{NAME}&act=send-back&reason="));
+    let response = page.act(&format!(
+        "batch=narrative-{NAME}&act=send-back&reason={}",
+        fields(&notes_of(&place))
+    ));
     assert_eq!(response.status, 303, "{}", response.body);
     holds_the_judges(&place, &written);
 }

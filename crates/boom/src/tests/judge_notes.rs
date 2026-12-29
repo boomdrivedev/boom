@@ -179,7 +179,7 @@ fn a_note_on_an_invariants_statement() {
 fn two_notes_on_one_paragraph() {
     let place = Place::new();
     let chuck = place.made_by("chuck");
-    let ada = place.registered(&chuck, "ada", 2);
+    place.registered(&chuck, "ada", 2);
     let body = place.file("log.md", LOG_BODY);
     let v1 = place.json(&[
         "propose",
@@ -196,15 +196,15 @@ fn two_notes_on_one_paragraph() {
         .to_owned();
     let target = format!("boom-keeps-its-log@{v1}");
     let mut names = Vec::new();
-    for (person, key) in [("chuck", &chuck), ("ada", &ada)] {
+    for person in ["chuck", "ada"] {
         let answer = place.json(&[
             "note",
             &target,
             "--paragraph",
             "2",
             &format!("{person} asks which log."),
-            "--key",
-            key,
+            "--person",
+            person,
         ]);
         names.push(answer["note"].as_str().unwrap().to_owned());
     }

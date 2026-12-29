@@ -239,6 +239,37 @@ fn a_note_whose_answer_is_sent_back() {
     assert_eq!(shown["notes"][0]["status"], "open");
 }
 
+/// A note on `<v1>` that no version answers and one on `<v2>`, neither with
+/// a signature: the send back of `<v2>` names both under one signature
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+#[test]
+fn notes_with_no_signature() {
+    let place = Place::new();
+    let (chuck, v1) = one_narrative(&place);
+    let v2 = amended(&place, &v1, "A drive is a store.", &[]);
+    let signatures = place.keys.signatures();
+    let first = noted(&place, &format!("{NAME}@{v1}"), 2, "Name the claim.");
+    let second = noted(&place, &format!("{NAME}@{v2}"), 3, DRIVE);
+    let log = place.log();
+    for note in &log[log.len() - 2..] {
+        assert_eq!(note["act"], "noted", "{note}");
+        assert_eq!(note["signature"], Value::Null, "{note}");
+    }
+    assert_eq!(place.keys.signatures(), signatures, "a note asked a key");
+    place.json(&[
+        "reject",
+        &format!("{NAME}@{v2}"),
+        "--send-back",
+        "--key",
+        &chuck,
+    ]);
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    let signed = last_signed(&place);
+    assert_eq!(signed["round"], "send_back");
+    assert_eq!(signed["notes"], serde_json::json!([first, second]));
+    assert!(place.log().last().unwrap()["signature"].is_string());
+}
+
 #[test]
 fn the_notes_before_the_key() {
     let place = Place::new();

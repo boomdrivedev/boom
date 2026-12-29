@@ -1828,7 +1828,7 @@ fn narratives(place: &Place) -> &'static str {
     // selected in it, and the invariant's next version, which answers it
     // and which ada accepts
     // (a-note-is-on-a-paragraph-of-any-claims-version).
-    let chuck = place.registered(&ada, "chuck", 3);
+    place.registered(&ada, "chuck", 3);
     let log = version(&ran(
         place,
         &[
@@ -1850,8 +1850,8 @@ fn narratives(place: &Place) -> &'static str {
             "--selected",
             "one log",
             "Say whose log.",
-            "--key",
-            &chuck,
+            "--person",
+            "chuck",
         ],
     );
     let answer = format!(
@@ -2490,8 +2490,6 @@ fn sends(place: &Place) -> &'static str {
             "--selected",
             "its status",
             "Say which record.",
-            "--key",
-            &chuck,
         ],
     );
     place.noted(&format!("boom-end-to-end@{story}"), 2, "Name the claim.");
@@ -3218,8 +3216,8 @@ fn cloud_acts(place: &Place) -> &'static str {
             "--paragraph",
             "2",
             "Say which currencies.",
-            "--key",
-            &bo,
+            "--person",
+            "bo",
         ],
     );
     for (ending, claim, version, event) in [
@@ -3576,6 +3574,33 @@ fn on_another_kind(kinds: &std::collections::BTreeMap<String, String>, signed: &
             .is_some_and(|kind| kind != "narrative")
 }
 
+/// The name of the note that `signed`, the signed part of a note, writes.
+fn note_named_by(signed: &Value) -> Option<String> {
+    let entry = boom::entry::Entry::parse(&signed.to_string()).ok()?;
+    let (
+        boom::entry::Actor::Person(person),
+        boom::entry::Act::Noted {
+            name,
+            version,
+            paragraph,
+            words,
+            selected,
+            ..
+        },
+    ) = (&entry.actor, &entry.act)
+    else {
+        return None;
+    };
+    Some(boom::narrative::note_name(
+        name,
+        version,
+        *paragraph,
+        words,
+        person,
+        selected.as_ref(),
+    ))
+}
+
 /// A key as an OpenSSH line with no comment, where `key` reads as one.
 fn key_line_of(key: &str) -> Option<String> {
     ssh_key::PublicKey::from_openssh(key)
@@ -3924,6 +3949,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut unnamed = false;
     let mut sent_back = false;
     let mut dropped = false;
+    let mut noted_signed = false;
+    let mut noted_unsigned = false;
+    let mut sent_back_unsigned = false;
     let mut noted_on_another_kind = false;
     let mut noted_on_a_statement = false;
     let mut noted_on_selected_words = false;
@@ -3970,6 +3998,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         unsent |= example["unsent"]
             .as_array()
             .is_some_and(|notes| !notes.is_empty());
+        let mut unsigned_notes = BTreeSet::new();
         for event in example["events"].as_array().into_iter().flatten() {
             events.insert(event["name"].as_str().unwrap_or_default().to_owned());
             let signed = signed_of(event);
@@ -3985,6 +4014,17 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                 && event["number"]
                     .as_u64()
                     .is_some_and(|number| counted.contains(&number));
+            let counts = event["number"]
+                .as_u64()
+                .is_some_and(|number| counted.contains(&number));
+            if counts && signed["act"] == "noted" {
+                if event["args"]["signature"].is_string() {
+                    noted_signed = true;
+                } else if signed["rules"].as_u64() >= Some(u64::from(boom::judge::UNSIGNED_NOTES)) {
+                    noted_unsigned = true;
+                    unsigned_notes.extend(note_named_by(&signed));
+                }
+            }
             if signed["act"] == "noted" {
                 noted_on_another_kind |= on_another_kind(&kinds_of_claims, &signed);
                 noted_on_a_statement |= signed["paragraph"] == 0;
@@ -4008,6 +4048,14 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                 }
             }
             if signed["act"] == "rejected" {
+                sent_back_unsigned |= counts
+                    && signed["round"] == "send_back"
+                    && signed["notes"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .any(|note| unsigned_notes.contains(note));
                 sent_back |= signed["round"] == "send_back"
                     && signed["notes"]
                         .as_array()
@@ -4133,6 +4181,12 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     for (held, words) in [
         (sent_back, "a send back that names a note"),
         (dropped, "a drop"),
+        (noted_signed, "a note that its person's key signed"),
+        (noted_unsigned, "a note with no signature"),
+        (
+            sent_back_unsigned,
+            "a send back that names a note with no signature",
+        ),
         (
             noted_on_another_kind,
             "a note on a claim that is not a narrative",
@@ -4268,8 +4322,9 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// nothing, an entry that counts for nothing, a row of each
 /// table, a batch of each shape, with a refused batch, a closed batch of
 /// each shape, with a batch that an accept closed and a batch that a
-/// reject closed, a send back that names a note and a drop, a send and a
-/// note not yet sent, a batch that waits with a note and a page with a
+/// reject closed, a send back that names a note and a drop, a note that its
+/// person's key signed, a note with no signature and a send back that names
+/// one, each of which counts, a send and a note not yet sent, a batch that waits with a note and a page with a
 /// note of another version; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
@@ -4683,7 +4738,45 @@ fn a_round_that_no_example_sends_back() {
             });
         }
     }
-    assert_eq!(not_held(&examples), ["a send back that names a note"]);
+    assert_eq!(
+        not_held(&examples),
+        [
+            "a send back that names a note",
+            "a send back that names a note with no signature"
+        ]
+    );
+}
+
+/// With each note that has a signature taken out of every example's events,
+/// the check of what the examples hold names a note that its person's key
+/// signed; with each that has none, a note with no signature and a send
+/// back that names one.
+#[test]
+fn a_form_of_note_that_no_example_holds() {
+    for (signature, named) in [
+        (true, &["a note that its person's key signed"][..]),
+        (
+            false,
+            &[
+                "a note with no signature",
+                "a send back that names a note with no signature",
+            ],
+        ),
+    ] {
+        let mut examples = examples();
+        for (_, example) in &mut examples {
+            if let Some(events) = example["events"].as_array_mut() {
+                events.retain(|event| {
+                    signed_of(event)["act"] != "noted"
+                        || event["args"]["signature"].is_string() != signature
+                });
+            }
+        }
+        let missing = not_held(&examples);
+        for named in named {
+            assert!(missing.contains(&(*named).to_owned()), "{missing:?}");
+        }
+    }
 }
 
 /// With each note on a claim that is not a narrative taken out of every

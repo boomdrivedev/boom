@@ -439,16 +439,20 @@ invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it su
 
 ```text
 boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
-          [--key <key>]
+          [--person <name>]
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
 invariant, a decision, an assumption, a term, a context, a relationship,
 a narrative or an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
-them, from 1. The note is an act of the person's, signed by their key:
-the one that `--key` names, else the key of Boom's settings. The note is
-of the person who holds that key, and `boom note` takes no `--person`.
+them, from 1. A version of any status takes a note.
+
+The note is an entry with the person's name and no key, so it asks for no
+touch. `--person` names the person. With no `--person`, it is the one
+person that the store registers. Boom refuses to guess between more.
+`boom note` takes no `--key`. One touch of the person's key signs the
+accept, the send back or the drop that ends the round.
 
 `--selected` gives the words of the paragraph that the note is about, as
 the paragraph writes them. Boom keeps them with the whole words of the

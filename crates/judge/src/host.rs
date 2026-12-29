@@ -8,7 +8,8 @@
 //! decisions, the assumptions and the terms that bind it, the signed part
 //! of a person's accept, send back or drop of a batch that waits, and of
 //! their act on an intent, each with the
-//! bytes that its signature signs, and the authors of the versions that a
+//! bytes that its signature signs, the signed part of a person's note,
+//! which no key signs, and the authors of the versions that a
 //! person's accept or reject names, each given as JSON; and the reads of
 //! the tables through a function of the host's, which takes a statement's
 //! SQL and its binds as JSON and gives its rows as JSON
@@ -23,7 +24,9 @@ use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::act::{self, Asked, AskedOfIntent, Ending, IntentMove, Made, WrittenOfIntent};
+use crate::act::{
+    self, Asked, AskedOfIntent, AskedOfNote, Ending, IntentMove, Made, WrittenOfIntent,
+};
 use crate::batch::{self, Batch, Closed};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
@@ -336,6 +339,26 @@ struct MadeFields {
     subject: String,
 }
 
+/// The fields that a note takes, in the order a refusal looks for them;
+/// `selected` may be left out.
+const NOTE_FIELDS: [&str; 6] = ["claim", "version", "paragraph", "words", "person", "at"];
+
+/// A note as `note` reads it, its numbers read apart ([`whole`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoteFields {
+    claim: String,
+    version: String,
+    #[serde(rename = "paragraph")]
+    _paragraph: Value,
+    words: String,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(default)]
+    selected: Option<String>,
+}
+
 /// `value` as a whole number from 0 to 2^53 - 1, where it is one.
 fn whole(value: &Value) -> Option<u64> {
     let number = value.as_f64()?;
@@ -384,15 +407,21 @@ fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
     }
 }
 
-/// The numbers `at` and `fixed` of an act's `fields`, refused where one is
-/// not a whole number of 0 or more.
-fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
-    let at = whole(&fields["at"]).ok_or_else(|| {
+/// The time `at` of `fields`, refused where it is not a whole number of 0
+/// or more.
+fn at_of(fields: &Map<String, Value>) -> Result<u64, String> {
+    whole(&fields["at"]).ok_or_else(|| {
         format!(
             "at is a time in seconds, a whole number of 0 or more: {} is not",
             fields["at"]
         )
-    })?;
+    })
+}
+
+/// The numbers `at` and `fixed` of an act's `fields`, refused where one is
+/// not a whole number of 0 or more.
+fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
+    let at = at_of(fields)?;
     let fixed = whole(&fields["fixed"]).ok_or_else(|| {
         format!(
             "fixed is the number of an entry, a whole number of 0 or more: {} is not",
@@ -428,25 +457,7 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// judge's words where the judge refuses the act ([`act::written`],
 /// [`act::written_of_intent`]).
 pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
-    let value: Value = serde_json::from_str(text)
-        .map_err(|error| Failure::Refused(format!("the act is not JSON: {error}")))?;
-    let Value::Object(fields) = &value else {
-        return Err(Failure::Refused(format!(
-            "the act is not a JSON object: {value}"
-        )));
-    };
-    let mut fields = fields.clone();
-    if let Some(stopped) = fields.remove("stopped") {
-        let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
-            Failure::Refused(format!(
-                "stopped is null, or the number and the event that stopped the tables: {stopped} is not"
-            ))
-        })?;
-        if let Some(stopped) = stopped {
-            return Err(Failure::not_run(stopped.words()));
-        }
-    }
-    let fields = &fields;
+    let fields = &fields_of(text, "act")?;
     let (signed, signed_data) = if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
         match act::written_of_intent(db, &asked)? {
@@ -465,29 +476,103 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
     .to_string())
 }
 
-/// Refuses `fields` where they lack one of `needed`, naming the first.
-fn holds_each(fields: &Map<String, Value>, needed: &[&str]) -> Result<(), String> {
+/// The signed part of the note that `text` asks for, read through `db`, as
+/// JSON text of `note`, the note's name, and `signed`, the signed part as
+/// written, which its host appends with no signature
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). `text` is a
+/// JSON object of `claim`, `version`, `paragraph`, 0 for the statement,
+/// `words`, `person`, `at`, the time in seconds, `selected`, the words
+/// selected in the paragraph, which may be left out or null, and
+/// `stopped`, as [`act`] takes it. Refused, saying why, where the text is
+/// not JSON, is not an object, lacks a field, gives a paragraph or a time
+/// that is not a whole number from 0 to 2^53 - 1, holds a field of another
+/// form or one that it does not read, or asks for a note that the log holds,
+/// and with the judge's words where the judge refuses it ([`act::noted`]).
+pub fn note(text: &str, db: &dyn Db) -> Result<String, Failure> {
+    let fields = fields_of(text, "note")?;
+    let asked = asked_of_note(&fields).map_err(Failure::Refused)?;
+    let prepared = act::noted(db, &asked)?;
+    if let Some(seq) = prepared.repeats {
+        return Err(Failure::refused(format!(
+            "the note repeats entry {seq}, and adds nothing"
+        )));
+    }
+    Ok(json!({ "note": prepared.note, "signed": prepared.signed }).to_string())
+}
+
+/// The note that `fields` ask for.
+fn asked_of_note(fields: &Map<String, Value>) -> Result<AskedOfNote, String> {
+    holds_each(fields, "note", &NOTE_FIELDS)?;
+    let at = at_of(fields)?;
+    let paragraph = whole(&fields["paragraph"]).ok_or_else(|| {
+        format!(
+            "paragraph is the number of a paragraph, a whole number of 0 or more: {} is not",
+            fields["paragraph"]
+        )
+    })?;
+    let read: NoteFields = as_read(fields, "note")?;
+    Ok(AskedOfNote {
+        claim: read.claim,
+        version: read.version,
+        paragraph,
+        words: read.words,
+        selected: read.selected,
+        person: read.person,
+        at,
+    })
+}
+
+/// The fields of `text`, the JSON object of `what`, an act or a note, less
+/// `stopped`. Refused where the text is no JSON object, and not run where
+/// `stopped` names the event that stopped the host's tables.
+fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
+    let value: Value = serde_json::from_str(text)
+        .map_err(|error| Failure::Refused(format!("the {what} is not JSON: {error}")))?;
+    let Value::Object(mut fields) = value else {
+        return Err(Failure::Refused(format!(
+            "the {what} is not a JSON object: {value}"
+        )));
+    };
+    if let Some(stopped) = fields.remove("stopped") {
+        let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
+            Failure::Refused(format!(
+                "stopped is null, or the number and the event that stopped the tables: {stopped} is not"
+            ))
+        })?;
+        if let Some(stopped) = stopped {
+            return Err(Failure::not_run(stopped.words()));
+        }
+    }
+    Ok(fields)
+}
+
+/// Refuses `fields`, those of `what`, where they lack one of `needed`,
+/// naming the first.
+fn holds_each(fields: &Map<String, Value>, what: &str, needed: &[&str]) -> Result<(), String> {
     match needed.iter().find(|field| !fields.contains_key(**field)) {
-        Some(missing) => Err(format!("the act has no {missing}")),
+        Some(missing) => Err(format!("the {what} has no {missing}")),
         None => Ok(()),
     }
 }
 
-/// `fields` as `T` reads them.
-fn as_read<T: serde::de::DeserializeOwned>(fields: &Map<String, Value>) -> Result<T, String> {
+/// `fields`, those of `what`, as `T` reads them.
+fn as_read<T: serde::de::DeserializeOwned>(
+    fields: &Map<String, Value>,
+    what: &str,
+) -> Result<T, String> {
     serde_json::from_value(Value::Object(fields.clone()))
-        .map_err(|error| format!("the act is not as boom reads it: {error}"))
+        .map_err(|error| format!("the {what} is not as boom reads it: {error}"))
 }
 
 /// The act on a batch that `fields` ask for.
 fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
-    holds_each(fields, &ACT_FIELDS)?;
+    holds_each(fields, "act", &ACT_FIELDS)?;
     // An act of another form is refused with the other fields' forms.
     if let Some(word) = fields["act"].as_str() {
         ending_of(word)?;
     }
     let (at, fixed) = at_and_fixed(fields)?;
-    let read: ActFields = as_read(fields)?;
+    let read: ActFields = as_read(fields, "act")?;
     let ending = ending_of(&read.act)?;
     let reason = read.reason.unwrap_or_default();
     if ending == Ending::Accept && !reason.is_empty() {
@@ -506,13 +591,13 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
 
 /// The act on an intent that `fields` ask for.
 fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String> {
-    holds_each(fields, &INTENT_ACT_FIELDS)?;
+    holds_each(fields, "act", &INTENT_ACT_FIELDS)?;
     // An act of another form is refused with the other fields' forms.
     if let Some(word) = fields["act"].as_str() {
         move_of(word, Vec::new())?;
     }
     let (at, fixed) = at_and_fixed(fields)?;
-    let read: IntentActFields = as_read(fields)?;
+    let read: IntentActFields = as_read(fields, "act")?;
     let into = read
         .into
         .into_iter()

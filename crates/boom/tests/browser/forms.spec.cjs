@@ -5,11 +5,12 @@
 // (`page::the_forms_in_a_browser_at_a_phones_width` and
 // `page::the_forms_in_a_browser_at_a_desktops_width`):
 // BOOM_PAGE_CLAIM, a proposed invariant whose body has three paragraphs
-// and which waits as a ruling; the rulings
-// `the-<width>-accepts-while-the-key-waits`, `the-<width>-accepts-after-a-timeout`
-// and `the-<width>-accepts-with-no-script`; and chuck's key at
-// BOOM_PAGE_KEY, whose program, key.mjs, signs once a test touches it
-// (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you,
+// and which waits as a ruling; the rulings `the-<width>-<use>` that
+// `page::the_forms_in_a_browser` proposes, each for the test that names
+// it; and chuck's key at BOOM_PAGE_KEY, whose program, key.mjs, signs once
+// a test touches it. No key signs a note
+// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one,
+// boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you,
 // no-page-loses-what-a-person-has-typed,
 // a-wait-or-a-failure-shows-where-the-person-acted,
 // an-act-a-page-lets-go-leaves-nothing-running,
@@ -53,6 +54,9 @@ const left = (id) => {
     return false;
   }
 };
+
+// No act was given to the key's program since the test began.
+const noKeyAsked = () => expect(existsSync(`${key}.signing`)).toBe(false);
 
 // Neither the key's program nor the program that it started is left
 // once the page let its signature go.
@@ -100,12 +104,16 @@ const SENT = { noWaitAfter: true };
 // it on each change of its document, by a script of the test's own:
 // Playwright's reads of a page wait for the navigation that the `POST`
 // started. `asking` gives each box at a place, `<place>: <its words>`;
-// `disabled`, for each form that a key signs, by its place, whether each
+// `disabled`, for each note form and act form, by its place, whether each
 // of its controls is disabled; `outside`, each part of a box that
-// reaches past the window's width; `refreshes`, the page's refreshes.
+// reaches past the window's width; `refreshes`, the page's refreshes; and
+// `asked` whether any page of the tab gave a box since.
 const watch = async (page) => {
-  const saw = { asking: "", disabled: {}, outside: [], refreshes: 0 };
-  await page.exposeFunction("boomTestSaw", (now) => Object.assign(saw, now));
+  const saw = { asking: "", asked: false, disabled: {}, outside: [], refreshes: 0 };
+  await page.exposeFunction("boomTestSaw", (now) => {
+    Object.assign(saw, now);
+    saw.asked ||= now.asking !== "";
+  });
   await page.addInitScript(() => {
     const report = () => {
       const disabled = {};
@@ -165,83 +173,117 @@ test.describe(`at a ${who}'s width`, () => {
   test.beforeEach(fresh);
   test.afterEach(fresh);
 
-  test("A note on a claim's page whose key waits", async ({ page }) => {
-    const saw = await watch(page);
-    await page.goto(claim);
-    // Each page that the browser loads in the tab from now on.
-    const loaded = [];
-    page.on("framenavigated", (frame) => {
-      if (frame === page.mainFrame()) {
-        loaded.push(frame.url());
-      }
-    });
-    const two = formOf(page, 2);
+  test("A note on a claim's page whose key waits", async ({ page, context }) => {
+    const ruling = `ruling-the-${who}-accepts-while-a-note-is-sent`;
+    // The claim's page in another tab, with the words of its two notes.
+    const other = await context.newPage();
+    const saw = await watch(other);
+    await other.goto(claim);
+    const two = formOf(other, 2);
     await two.summary.click();
     await two.words.fill("Keep these words.");
-    const three = formOf(page, 3);
+    const three = formOf(other, 3);
     await three.summary.click();
     const words = `Say what a key signs, on the ${who}.`;
     await three.words.fill(words);
-    await three.send.click(SENT);
-    await expect.poll(() => saw.asking).toContain("p3: Touch your security key to sign the note.");
-    expect(saw.asking).toContain("Touch your security key when it blinks: ED25519-SK SHA256:");
-    expect(saw.asking).toContain(
-      "A prompt from another program, such as 1Password, is not Boom's.",
-    );
-    expect(saw.disabled.p2).toBe(true);
-    expect(saw.outside).toEqual([]);
-    expect(saw.refreshes).toBe(0);
-    // No page is loaded while the key waits.
-    await page.waitForTimeout(2_500);
-    expect(loaded).toEqual([]);
-    await touchWhenAsked();
-    await expect(page).toHaveURL(`${claim}#p3`);
-    await expect(notesAt(page, 3).filter({ hasText: words })).toHaveCount(1);
-    await expect(paragraph(page, 3).locator(".box.asking")).toHaveCount(0);
+
+    await page.goto(waiting);
+    await batchOf(page, ruling).button("Accept").click(SENT);
+    await expect.poll(() => existsSync(`${key}.helper`), { timeout: 10_000 }).toBe(true);
+    // The note is written while the key of the accept waits.
+    await three.send.click();
+    await expect(other).toHaveURL(`${claim}#p3`);
+    await expect(notesAt(other, 3).filter({ hasText: words })).toHaveCount(1);
     await expect(two.details).toHaveAttribute("open", "");
     await expect(two.words).toHaveValue("Keep these words.");
     await expect(two.words).toBeEnabled();
+    expect(saw.asked).toBe(false);
+    // The accept waited on, and its key signs.
+    touch();
+    await expect(page).toHaveURL(`${waiting}#${ruling}`);
+    await expect(page.locator(`section#${ruling}`)).toHaveCount(0);
   });
 
-  test("A note on a claim's page whose key never answers", async ({ page }) => {
-    await page.goto(claim);
-    const one = formOf(page, 1);
-    await one.summary.click();
-    const words = `This one times out, on the ${who}.`;
-    await one.words.fill(words);
-    await one.send.click(SENT);
-    const box = paragraph(page, 1).locator(".box.asking.ended");
+  // The accept of `ruling` whose key no person touches, up to the box that
+  // says that it timed out.
+  const timesOut = async (page, ruling) => {
+    await page.goto(waiting);
+    const batch = batchOf(page, ruling);
+    await batch.button("Accept").click(SENT);
+    const box = batch.section.locator(".box.asking.ended");
     await expect(box).toContainText("The signature timed out.", { timeout: 15_000 });
-    await expect(box).toContainText("no note was written");
-    await expect(one.details).toHaveAttribute("open", "");
-    await expect(one.words).toHaveValue(words);
-    await expect(one.send).toHaveText("Try again");
-    await expect(page.locator('meta[http-equiv="refresh"]')).toHaveCount(0);
-    await expect(notesAt(page, 1).filter({ hasText: words })).toHaveCount(0);
-    await nothingLeft();
-    // The key is free: Try again signs the note.
-    fresh();
-    await one.send.click(SENT);
+    await expect(box).toContainText("no accept was written");
+    await expect(box.getByRole("button", { name: "Try again" })).toBeVisible();
+    return box;
+  };
+
+  // The accept of `ruling` on the view that `page` shows, touched.
+  const accepts = async (page, ruling) => {
+    await batchOf(page, ruling).button("Accept").click(SENT);
     await touchWhenAsked();
-    await expect(notesAt(page, 1).filter({ hasText: words })).toHaveCount(1);
+    await expect(page).toHaveURL(`${waiting}#${ruling}`);
+    await expect(page.locator(`section#${ruling}`)).toHaveCount(0);
+  };
+
+  test("The key free after the timeout", async ({ page }) => {
+    await timesOut(page, `ruling-the-${who}-holds-the-key`);
+    await nothingLeft();
+    fresh();
+    await accepts(page, `ruling-the-${who}-takes-the-free-key`);
   });
 
-  test("A key that is not plugged in, on a claim's page", async ({ page }) => {
-    unplug();
-    await page.goto(claim);
-    const statement = formOf(page, 0);
+  test("Another note after the timeout", async ({ page, context }) => {
+    await timesOut(page, `ruling-the-${who}-times-out-before-a-note`);
+    await nothingLeft();
+    fresh();
+    const other = await context.newPage();
+    await other.goto(claim);
+    const one = formOf(other, 1);
+    await one.summary.click();
+    const words = `After the timeout, on the ${who}.`;
+    await one.words.fill(words);
+    await one.send.click();
+    await expect(notesAt(other, 1).filter({ hasText: words })).toHaveCount(1);
+    noKeyAsked();
+    await accepts(page, `ruling-the-${who}-accepts-after-a-note`);
+  });
+
+  test("Nothing left after a timeout on a claim's page", async ({ page, context }) => {
+    const name = `the-${who}-leaves-nothing-running`;
+    const box = await timesOut(page, `ruling-${name}`);
+    await nothingLeft();
+    fresh();
+    const other = await context.newPage();
+    await other.goto(`${base}/claims/${name}`);
+    const statement = formOf(other, 0);
     await statement.summary.click();
-    const words = `The key is out, on the ${who}.`;
+    const words = `The key is free, on the ${who}.`;
     await statement.words.fill(words);
-    await statement.send.click(SENT);
-    const box = paragraph(page, 0).locator(".box.asking.ended");
+    await statement.send.click();
+    await expect(notesAt(other, 0).filter({ hasText: words })).toHaveCount(1);
+    noKeyAsked();
+    // Try again in the ruling's box, with a touch, writes the accept.
+    await box.getByRole("button", { name: "Try again" }).click(SENT);
+    await touchWhenAsked();
+    await expect(page.locator(`section#ruling-${name}`)).toHaveCount(0);
+  });
+
+  test("A key that is not plugged in", async ({ page }) => {
+    const ruling = `ruling-the-${who}-drops-with-no-key`;
+    unplug();
+    await page.goto(waiting);
+    const batch = batchOf(page, ruling);
+    const reason = `The key is out, on the ${who}.`;
+    await batch.reason.fill(reason);
+    await batch.button("Drop").click(SENT);
+    const box = batch.section.locator(".box.asking.ended");
     await expect(box).toContainText(
       "Boom couldn't reach your security key. Check that it's plugged in, then try again.",
     );
     await expect(box).toContainText("Couldn't sign message: device not found");
-    await expect(statement.details).toHaveAttribute("open", "");
-    await expect(statement.words).toHaveValue(words);
-    await expect(notesAt(page, 0).filter({ hasText: words })).toHaveCount(0);
+    await expect(box).toContainText("No drop was written.");
+    await expect(box.locator('textarea[name="reason"]')).toHaveValue(reason);
+    await expect(box.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
   test("An accept whose key waits", async ({ page }) => {
@@ -269,15 +311,10 @@ test.describe(`at a ${who}'s width`, () => {
     await expect(other.reason).toBeEnabled();
   });
 
-  test("An accept whose key never answers, and Try again", async ({ page }) => {
+  test("Try again holds the page", async ({ page }) => {
     const ruling = `ruling-the-${who}-accepts-after-a-timeout`;
     const saw = await watch(page);
-    await page.goto(waiting);
-    const batch = batchOf(page, ruling);
-    await batch.button("Accept").click(SENT);
-    const box = batch.section.locator(".box.asking.ended");
-    await expect(box).toContainText("The signature timed out.", { timeout: 15_000 });
-    await expect(box).toContainText("no accept was written");
+    const box = await timesOut(page, ruling);
     await nothingLeft();
     // Try again holds the page as the batch's own form does.
     fresh();
@@ -294,22 +331,21 @@ test.describe(`at a ${who}'s width`, () => {
   test.describe("with the script off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("A note on a claim's page sent with the script off", async ({ page }) => {
+    test("A note sent with the script off", async ({ page }) => {
       await page.goto(claim);
       const two = formOf(page, 2);
       await two.summary.click();
-      await expect(two.form.locator(".touch")).toHaveText(
-        "Your security key will ask for a touch.",
-      );
+      await expect(two.form.getByText("touch")).toHaveCount(0);
       const words = `Sent with no script, on the ${who}.`;
       await two.words.fill(words);
-      await two.send.click(SENT);
-      await touchWhenAsked();
+      await two.send.click();
       await expect(page).toHaveURL(`${claim}#p2`);
       await expect(notesAt(page, 2).filter({ hasText: words })).toHaveCount(1);
+      await expect(page.locator(".box.asking")).toHaveCount(0);
+      noKeyAsked();
     });
 
-    test("An accept sent with the script off", async ({ page }) => {
+    test("A form sent with the script off", async ({ page }) => {
       const ruling = `ruling-the-${who}-accepts-with-no-script`;
       await page.goto(waiting);
       const batch = batchOf(page, ruling);
