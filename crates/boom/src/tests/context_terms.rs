@@ -893,7 +893,7 @@ mod kept {
     /// as its tables hold them.
     #[test]
     fn a_relationship_of_rule_set_12() {
-        let (place, example) = replayed("context-map");
+        let (place, example) = replayed("relationships");
         let mut held = 0;
         for claim in example["tables"]["claims"].as_array().unwrap() {
             if claim["kind"] != "relationship" {

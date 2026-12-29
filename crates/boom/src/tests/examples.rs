@@ -1061,7 +1061,7 @@ pub fn scenarios() -> Vec<Scenario> {
     },
     Scenario {
         name: "relationships",
-        description: "Four contexts and three terms accepted, and the relationships between the contexts: an accepted shared kernel of two equals; two accepted relationships of the same two contexts, each upstream of the other with a term of its own, one of them an open host service that also offers a published language; one that waits with a note on it; and one of another program that counts for nothing, since its term crosses already. A later version of a context leaves the two relationships that name it out of date, and an agent's invariant of rule set 11 waits.",
+        description: "Four contexts and three terms accepted, and the relationships between the contexts: an accepted shared kernel of two equals; two accepted relationships of the same two contexts, each upstream of the other with a term of its own, one of them an open host service that also offers a published language; one that waits with a note on it, and with a signed note of rule set 12 that counts for nothing, since a note carries no signature from rule set 11; and one of another program that counts for nothing, since its term crosses already. A later version of a context leaves the two relationships that name it out of date, and an agent's invariant of rule set 11 waits.",
         run: relationships,
     },
     Scenario {
@@ -2818,13 +2818,14 @@ fn relationships(place: &Place) -> &'static str {
         },
         None,
     );
+    let plans = "Checkout plans what an order holds with shipping, which needs it to send one.";
     let waits = version(&ran(
         place,
         &[
             "propose",
             "relationship",
             "shipping-is-a-customer-of-checkout",
-            "Checkout plans what an order holds with shipping, which needs it to send one.",
+            plans,
             "--pattern",
             "customer_supplier",
             "--upstream",
@@ -2835,10 +2836,24 @@ fn relationships(place: &Place) -> &'static str {
             "run-1",
         ],
     ));
-    place.noted(
-        &format!("shipping-is-a-customer-of-checkout@{waits}"),
-        0,
-        "Say who plans it.",
+    // A signed note of rule set 12, which counts for nothing, and is still
+    // the last act that ada signed.
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_000,
+            rules: boom::judge::RELATIONSHIPS,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::Noted {
+                name: "shipping-is-a-customer-of-checkout".to_owned(),
+                version: waits.clone(),
+                paragraph: 0,
+                fingerprint: boom::sha256_hex(plans.as_bytes())[..12].to_owned(),
+                words: "Say who plans it.".to_owned(),
+                selected: None,
+            },
+        },
+        Some(Path::new(&ada)),
     );
     agreed(&[
         "propose",
@@ -2858,6 +2873,11 @@ fn relationships(place: &Place) -> &'static str {
             11,
         ),
         None,
+    );
+    place.noted(
+        &format!("shipping-is-a-customer-of-checkout@{waits}"),
+        0,
+        "Say who plans it.",
     );
     "ada"
 }
@@ -4745,6 +4765,45 @@ fn a_round_that_no_example_sends_back() {
             "a send back that names a note with no signature"
         ]
     );
+}
+
+/// Of the two notes of the example `relationships`, the signed one of rule
+/// set 12 counts for nothing, since a set holds each rule of the sets
+/// before it, and the one with no signature counts. The accept that ada
+/// signed after the signed note, and which names it as her last signed
+/// act, counts.
+#[test]
+fn a_signed_note_of_rule_set_12_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "relationships")
+        .expect("examples/ holds relationships");
+    let counted = counted_of(&example);
+    let events = example["events"].as_array().unwrap();
+    let number = |event: &Value| event["number"].as_u64().unwrap();
+    let notes: Vec<(u64, bool, bool)> = events
+        .iter()
+        .filter(|event| signed_of(event)["act"] == "noted")
+        .map(|event| {
+            (
+                signed_of(event)["rules"].as_u64().unwrap(),
+                event["args"]["signature"].is_string(),
+                counted.contains(&number(event)),
+            )
+        })
+        .collect();
+    assert_eq!(notes, [(12, true, false), (13, false, true)]);
+    let signed_note = events
+        .iter()
+        .find(|event| signed_of(event)["act"] == "noted")
+        .unwrap();
+    let hash = boom::entry::act_hash(signed_note["args"]["signed"].as_str().unwrap());
+    let after = events
+        .iter()
+        .find(|event| signed_of(event)["signers_last_act"] == hash.as_str())
+        .expect("an act names the signed note");
+    assert_eq!(signed_of(after)["act"], "accepted");
+    assert!(counted.contains(&number(after)));
 }
 
 /// With each note that has a signature taken out of every example's events,

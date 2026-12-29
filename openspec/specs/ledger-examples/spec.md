@@ -379,9 +379,14 @@ Together, Boom's examples SHALL hold an accepted term that binds a context, one 
 
 ### Requirement: The examples hold notes of both forms
 
-Together, Boom's examples SHALL hold a person's note that the person's key signed and that counts, a person's note with no signature that counts, and a counted send back that names a note with no signature.
+Together, Boom's examples SHALL hold a person's note that the person's key signed and that counts, a person's note with no signature that counts, a counted send back that names a note with no signature, and a signed note of rule set 12 that counts for nothing.
 
 #### Scenario: The notes among the examples
 
 - **WHEN** boom's tests read every example
 - **THEN** they find a counted `noted` entry with a signature, a counted `noted` entry of rule set 11 with none, and a counted `rejected` entry that says `send_back` and names a note whose entry has none
+
+#### Scenario: A signed note of rule set 12
+
+- **WHEN** boom's tests read the example `relationships`
+- **THEN** its signed note of rule set 12 counts for nothing, its note of rule set 13 with no signature counts, and the accept that names the signed note as its person's last signed act counts

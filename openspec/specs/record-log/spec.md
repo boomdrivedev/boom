@@ -293,6 +293,11 @@ Rule set 11 SHALL bring one rule: a person's note carries the person's name and 
 - **WHEN** a log holds ada's signed note of rule set 10 and ada's note of rule set 11 with no signature, and `boom verify` runs
 - **THEN** both notes count, before the replay and after it
 
+#### Scenario: A signed note of rule set 12
+
+- **WHEN** a log holds ada's signed note of rule set 12
+- **THEN** the entry counts for nothing, and `boom log --json` says that a note carries the person's name and no signature
+
 #### Scenario: A note that boom writes
 
 - **WHEN** ada writes a note with `boom note`
