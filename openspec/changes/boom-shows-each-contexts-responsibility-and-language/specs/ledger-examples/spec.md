@@ -4,7 +4,7 @@
 
 ### Requirement: The examples hold a term of a context
 
-Together, Boom's examples SHALL hold an accepted term that binds a context, one word with a term of a repository and a term of a context, an accepted move of a term from a repository to a context with the version that it took out of force, a move that waits, and a term that binds two contexts, which counts for nothing.
+Together, Boom's examples SHALL hold an accepted term that binds a context, one word with a term of a repository and a term of a context, an accepted move of a term from a repository to a context with the version that it took out of force, a move that waits, a term that binds two contexts, which counts for nothing, and a context of the map whose row counts a term.
 
 #### Scenario: What the examples hold of terms of contexts
 

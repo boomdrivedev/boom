@@ -55,6 +55,7 @@ None.
 - `term-check`: the check of a file reads the terms of its contexts.
 - `context-relationships`: a term that crosses is the defining context's
   own, where it has one.
+- `context-map`: a context's row counts the terms that bind it.
 - `record-log`: rule set 13.
 - `record-store`: the rule set that this boom does not know is 14.
 - `ledger-examples`: the examples hold rule set 13 and terms of contexts.

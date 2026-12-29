@@ -61,3 +61,9 @@ changes them changes the test.
 - [x] 7.3 `CLAUDE.md` says that a term binds one context, one repository or the whole system from rule set 13, and that `boom query` and a context's page give its language: `rg -q "rule set 13" CLAUDE.md` passes
 - [x] 7.4 The Purpose of `openspec/specs/term-claims/spec.md` says that a term is a word and its meaning in one context, one repository or the whole system: `sluice exec main -- check-openspec` passes
 - [x] 7.5 The files of this change hold no old word of an accepted term: `sluice exec main -- moon run root:terms` passes
+
+## 8. The context map
+
+- [x] 8.1 The branch holds `bolt/boom-maps-contexts-and-their-relationships` at `ed619390`, with the examples, the checks of what they hold and the test modules of both sides: `git merge-base --is-ancestor ed619390 HEAD` passes
+- [x] 8.2 A context's row of the map counts the accepted terms that bind it, and the accept of a move changes the rows of the repository and of the context. In `crates/boom/src/tests/context_map.rs`, `an_accepted_term_of_a_context` and `a_term_that_moves_from_a_repository_to_a_context` prove the two new scenarios of context-map, each held to the judge's own map after each event: `sluice exec main -- moon run boom:test-files -- --lib tests::context_map::` passes
+- [ ] 8.3 `examples/context-terms.json` holds the six tables of the map, each act in `examples/context-map.json` names rule set 13, and the check of what the examples hold names a context of the map that counts a term: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::` passes

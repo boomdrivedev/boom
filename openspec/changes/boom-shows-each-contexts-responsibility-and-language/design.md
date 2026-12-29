@@ -146,6 +146,11 @@ term is given.
 The module's levels place an accepted term at its context's level
 already, with its meaning, so the cloud's page needs no new function.
 
+The rows of the context map need no new code. A context's row counts
+each accepted claim that binds the context, by its key and its version,
+so a term of a context counts there, and the accept of a move changes the
+rows of both the repository and the context.
+
 *Not taken:* the body parsed into what is offered and what is left. No
 claim fixes headings for the two, and a body with others would lose
 words.
