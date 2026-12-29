@@ -5149,12 +5149,24 @@ pub(crate) fn accept_versions(
     store::held_to(&mut state, &person, &read);
     let state = state;
     let now = env.clock.now();
-    let one = |name: &str, version: &str| Entry {
+    let named = |name: &str, version: &str| Named {
+        name: name.to_owned(),
+        version: version.to_owned(),
+    };
+    let of = |versions: Vec<Named>| Entry {
         at: now,
         rules: crate::judge::RULES,
         read: Some(read.clone()),
         actor: Actor::Person(person.clone()),
-        act: Act::accepted(name, version),
+        act: Act::Accepted { versions },
+    };
+    let judged = |state: &State, entry: &Entry| {
+        judge::judge(
+            state,
+            entry,
+            &entry.signed_part(),
+            Proof::ToBeSigned(signer.public_key()),
+        )
     };
     let mut waiting = Vec::new();
     // The judge's own check: each claim one time, by its key, so that
@@ -5167,49 +5179,35 @@ pub(crate) fn accept_versions(
                 "boom accept names each claim one time: it names {name} twice"
             )));
         }
-        let entry = one(name, version);
-        let signed = entry.signed_part();
-        match judge::judge(
-            &state,
-            &entry,
-            &signed,
-            Proof::ToBeSigned(signer.public_key()),
+        // Alone, a version is asked only whether it is accepted already. One
+        // that rests on another of this accept, such as a relationship on
+        // its contexts, is refused alone and counts in the whole.
+        if !matches!(
+            judged(&state, &of(vec![named(name, version)])),
+            Verdict::Repeats(_)
         ) {
-            Verdict::Counts => {
-                claims.extend(claim);
-                waiting.push(Named {
-                    name: name.clone(),
-                    version: version.clone(),
-                });
-            }
-            Verdict::Refused(why) => return Err(Failure::Refused(naming(name, version, why))),
-            Verdict::Repeats(_) => {}
+            claims.extend(claim);
+            waiting.push(named(name, version));
         }
     }
     let state = if waiting.is_empty() {
         store.state_for(&scope)?
     } else {
-        let entry = Entry {
-            at: now,
-            rules: crate::judge::RULES,
-            read: Some(read.clone()),
-            actor: Actor::Person(person.clone()),
-            act: Act::Accepted { versions: waiting },
-        };
+        let entry = of(waiting);
+        // Before the wait for what the person had read, and again after it,
+        // on the state read then.
+        if let Verdict::Refused(why) = judged(&state, &entry) {
+            return Err(Failure::Refused(why));
+        }
         let (state, entry) = read_by_its_person(store, &scope, state, entry)?;
         let told = match &entry.act {
             Act::Accepted { versions } => accept_told(&state, versions),
             _ => String::new(),
         };
-        let signed = entry.signed_part();
-        if let Verdict::Refused(why) = judge::judge(
-            &state,
-            &entry,
-            &signed,
-            Proof::ToBeSigned(signer.public_key()),
-        ) {
+        if let Verdict::Refused(why) = judged(&state, &entry) {
             return Err(Failure::Refused(why));
         }
+        let signed = entry.signed_part();
         let signature = store.sign(signer.as_ref(), &told, &signed, &[])?;
         store.append_all(&[Append {
             signed: &signed,
@@ -5472,16 +5470,6 @@ fn accept_waiting(
     let mut more = serde_json::Map::new();
     more.insert("left_out".into(), left_out_json(&every, &signing));
     Ok(accepted_answer(accepted, words, more))
-}
-
-/// A refusal of `name@version` that names it.
-fn naming(name: &str, version: &str, why: String) -> String {
-    let target = format!("{name}@{version}");
-    if why.contains(&target) {
-        why
-    } else {
-        format!("{target}: {why}")
-    }
 }
 
 /// How a reject ends the person's round: a send back, a drop, or
