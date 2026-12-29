@@ -218,9 +218,15 @@ drive is not made or holds no entry, boom host makes it and pulls the
 log, marks it with the file `arriving` until it is whole, and runs no
 read, commit or look on it meanwhile. A command waits up to 10 seconds,
 then exits 3 with one line that says how far it is or what stops it. A
-hook waits for nothing and gives nothing. `boom init` and `boom import
-ledger` refuse for such a drive unless the cloud says that its log is
-empty (`crates/boom/src/arrival.rs`). Its run
+hook waits for nothing and gives nothing. `boom init` for such a drive
+reads its store from the cloud first: it opens the Boom that the cloud
+holds and writes nothing, writes the first entry only where the cloud says
+that the store is empty, and refuses where the cloud does not answer.
+`boom import ledger` begins a log by the same reading. boom host offers
+the first entry to the cloud before its own store holds it, so of two
+computers the cloud takes one, and the other's is in no log
+(`boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty`,
+`crates/boom/src/arrival.rs`). Its run
 is weir-resident's, with the folder of boom's stores as its state
 folder: boom host keeps the newest version that has run as it in
 `resident/newest` there, and a `boom host` older than it, or of no

@@ -11,7 +11,7 @@ records as its tables, the views always computed from the log
 
 ### Requirement: A store for each drive on the machine
 
-boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init`, `boom import ledger` and `boom host` SHALL make a store, and `boom host` SHALL write no first entry.
+boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init`, `boom import ledger` and `boom host` SHALL make a store, and `boom host` SHALL write a first entry only as a command asks it to.
 
 #### Scenario: The default store
 

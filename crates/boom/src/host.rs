@@ -90,6 +90,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use livestore_sync_cf::transport;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
@@ -109,7 +110,7 @@ use weir_resident::sync::{Attached, AttachedTokens, Backend};
 use weir_resident::tasks::{Clock, Tasks};
 use weir_resident::version::Reach;
 
-use crate::arrival::Arrival;
+use crate::arrival::{Arrival, Arrived, Lacks};
 use crate::db::{Db, Row, SqlValue, Stopped};
 use crate::files::Files;
 use crate::fit::{self, Bodies};
@@ -1032,6 +1033,9 @@ impl CommitSend {
 /// (a-call-that-can-wait-never-holds-a-queue): it takes the host again for
 /// the write, and looks again at the stop and at the base, right before it.
 /// A commit with nothing to send holds the host once.
+///
+/// The first entry of a store that syncs with the cloud goes to the cloud
+/// before this machine's store holds it ([`offer_first`]).
 pub async fn commit(
     host: &tokio::sync::Mutex<Host>,
     drive: &str,
@@ -1043,16 +1047,122 @@ pub async fn commit(
         Checked::Answered(answered) => return Ok(answered),
         Checked::ToCommit(inputs, send) => (inputs, send),
     };
-    let Some(send) = send else {
+    let first = base == 0 && held.clouds.contains_key(drive);
+    if send.is_none() && !first {
         return held.write(drive, inputs).await;
-    };
+    }
     drop(held);
-    send.run().await;
+    if let Some(send) = send {
+        send.run().await;
+    }
+    let (base, inputs) = if first {
+        let mut inputs = inputs.into_iter();
+        let Some(input) = inputs.next() else {
+            return Ok(Committed::Committed(0));
+        };
+        if let Some(moved) = offer_first(host, drive, input).await? {
+            return Ok(moved);
+        }
+        (1, inputs.collect())
+    } else {
+        (base, inputs)
+    };
     let mut held = host.lock().await;
+    if inputs.is_empty() {
+        let leading = held.leading(drive).await?;
+        return Ok(Committed::Committed(crate::store::head_entry(&leading)?.0));
+    }
     if let Some(moved) = held.at_base(drive, base).await? {
         return Ok(moved);
     }
     held.write(drive, inputs).await
+}
+
+/// Writes `input` as the first entry of the log of `drive`, whose store
+/// syncs with the cloud: it offers the entry to the cloud as its log's
+/// first, and this machine's store takes it from there. The cloud takes one
+/// first entry, so where another computer's came first, this one is in no
+/// log, and the store has moved to the other's. LiveStore's own push would
+/// write it after the other's instead
+/// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
+///
+/// None once the store holds it, where the store moved otherwise. The log
+/// tells which, and not the answer to the offer, which may be lost once the
+/// cloud took it. It holds the host only for each look.
+async fn offer_first(
+    host: &tokio::sync::Mutex<Host>,
+    drive: &str,
+    input: livestore_schema::EventInput,
+) -> Result<Option<Committed>, Failure> {
+    let until = tokio::time::Instant::now() + crate::arrival::LONGEST;
+    let (name, args) = input.into_parts();
+    let signed = args["signed"].clone();
+    let (cloud, url, event) = {
+        let mut held = host.lock().await;
+        held.look(drive, &[(name.clone(), args.clone())]).await?;
+        let open = held.store(drive).await?;
+        let (Backend::Cloud { origin, .. } | Backend::Given { origin, .. }) = open.backend() else {
+            return Err(Failure::not_run(format!(
+                "the store of the drive {drive} does not sync with the cloud any more: run the command again"
+            )));
+        };
+        let url = weir_resident::sync::url_of(origin)
+            .map_err(|error| Failure::not_run(error.to_string()))?;
+        let event = transport::GlobalEvent {
+            name,
+            args,
+            seq_num: 1,
+            parent_seq_num: 0,
+            client_id: open.client_id().to_owned(),
+            session_id: weir_resident::store::SESSION.to_owned(),
+        };
+        (held.clouds[drive].clone(), url, event)
+    };
+    let offered = tokio::time::timeout(crate::arrival::WAIT, cloud.offer(url.as_str(), event))
+        .await
+        .unwrap_or(Offered::Unanswered);
+    loop {
+        let mut held = host.lock().await;
+        let arrival = held.arrival(drive).await?;
+        if arrival == Arrival::Whole {
+            let leading = held.leading(drive).await?;
+            let first = leading
+                .rows("SELECT signed FROM acts WHERE seq = 1", &[])?
+                .into_iter()
+                .next()
+                .map(|row| row.get::<String>(0))
+                .transpose()?;
+            if first.as_deref() == signed.as_str() {
+                return Ok(None);
+            }
+            return Ok(Some(Committed::Moved(
+                crate::store::head_entry(&leading)?.0,
+            )));
+        }
+        drop(held);
+        let waits = offered != Offered::Unanswered
+            || matches!(&arrival, Arrival::Arriving { sync, .. } if Lacks::of(sync) == Lacks::Coming);
+        if !waits {
+            return Err(Failure::refused(crate::arrival::UNREACHED));
+        }
+        if tokio::time::Instant::now() >= until {
+            return Err(Failure::not_run(format!(
+                "the cloud holds the first entry of the drive {drive}, and it has not come to this computer yet: run the command again in a moment"
+            )));
+        }
+        tokio::time::sleep(ARRIVAL_LOOK).await;
+    }
+}
+
+/// What the cloud answered to the offer of a log's first entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Offered {
+    /// It took the entry.
+    Taken,
+    /// Its log has a first entry already.
+    Another,
+    /// Nothing, or not whether it took the entry.
+    Unanswered,
 }
 
 /// What boom host holds for one drive whose store syncs with the cloud:
@@ -1291,6 +1401,33 @@ impl Cloud {
             self.kept().token = None;
         }
         error.to_string()
+    }
+
+    /// Offers `event` to the cloud as the first event of the store's log, on
+    /// a socket of its own to `url`, the address of the store's sync.
+    async fn offer(self: Arc<Self>, url: &str, event: transport::GlobalEvent) -> Offered {
+        let Ok(token) = self.token(&Halt::default()).await else {
+            return Offered::Unanswered;
+        };
+        let authorization = format!("Bearer {}", token.token());
+        let options = transport::ClientOptions {
+            connect_timeout: Some(crate::arrival::WAIT),
+            upgrade_headers: Some(transport::upgrade_headers(move || {
+                let header = ("authorization".to_owned(), authorization.clone());
+                async move { Ok(vec![header]) }
+            })),
+            ..transport::ClientOptions::default()
+        };
+        let Ok(client) = transport::connect_with(url, &self.store_id, None, options).await else {
+            return Offered::Unanswered;
+        };
+        let pushed = client.push(vec![event], None).await;
+        client.close();
+        match pushed {
+            Ok(()) => Offered::Taken,
+            Err(transport::SyncError::ServerAhead { .. }) => Offered::Another,
+            Err(_) => Offered::Unanswered,
+        }
     }
 
     /// A sync token of the drive's store, the one the sends and the
@@ -1877,9 +2014,11 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
             match arrive(host, &drive, within).await {
                 Ok(Arrival::Whole) => json!({"answer": "whole"}),
                 Ok(Arrival::Empty) => json!({"answer": "empty"}),
-                Ok(Arrival::Arriving { sync, origin }) => failed(Failure::not_run(
-                    crate::arrival::words(&drive, &sync, &origin),
-                )),
+                Ok(Arrival::Arriving { sync, origin }) => json!({
+                    "answer": "lacks",
+                    "why": Lacks::of(&sync).word(),
+                    "words": crate::arrival::words(&drive, &sync, &origin),
+                }),
                 Err(failure) => failed(failure),
             }
         }
@@ -2232,17 +2371,23 @@ impl Client {
 
     /// Waits up to `within` for the Boom of `drive` to come from the cloud
     /// through `boom host`: whether the store then holds the whole log, or
-    /// its source is empty too. Not run, saying how far it is or what stops
-    /// it, where it is neither.
-    pub fn arrive(&mut self, drive: &str, within: Duration) -> Result<Arrival, Failure> {
+    /// its source is empty too, and how far it is or what stops it where it
+    /// is neither.
+    pub fn arrive(&mut self, drive: &str, within: Duration) -> Result<Arrived, Failure> {
         let within = u64::try_from(within.as_millis()).unwrap_or(u64::MAX);
         match self.ask(&json!({"ask": "arrive", "drive": drive, "within_ms": within})) {
-            Ok(answer) if answer["answer"] == "whole" => Ok(Arrival::Whole),
-            Ok(answer) if answer["answer"] == "empty" => Ok(Arrival::Empty),
-            Ok(answer) => Err(Failure::not_run(format!(
-                "{} gave no answer to an arrival: {answer}",
-                self.answerer
-            ))),
+            Ok(answer) if answer["answer"] == "whole" => Ok(Arrived::Whole),
+            Ok(answer) if answer["answer"] == "empty" => Ok(Arrived::Empty),
+            Ok(answer) => match (
+                Lacks::named(answer["why"].as_str().unwrap_or_default()),
+                answer["words"].as_str(),
+            ) {
+                (Some(lacks), Some(words)) => Ok(Arrived::Not(lacks, words.to_owned())),
+                _ => Err(Failure::not_run(format!(
+                    "{} gave no answer to an arrival: {answer}",
+                    self.answerer
+                ))),
+            },
             Err(Failure::Refused(why)) if why.starts_with(ANSWERS) => {
                 Err(Failure::not_run(format!(
                     "the Boom of the drive {drive} is not whole on this computer yet, and the boom host that runs is of an older boom, which cannot say how far it is: run the command again once that boom host has ended, ten minutes after its last command"

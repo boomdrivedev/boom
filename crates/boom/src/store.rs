@@ -46,6 +46,7 @@ pub use boom_judge::tables::{
     view_state, Scope,
 };
 
+use crate::arrival::{Arrived, Lacks};
 use crate::binds;
 use crate::claim::{Binding, Kind, Origin, Proposal};
 use crate::db::{Db, Row as DbRow, Stopped};
@@ -330,9 +331,9 @@ impl Location {
     /// Waits up to the command's wait for the Boom of the drive, which an
     /// account's `host.toml` names, to come from the cloud through `boom
     /// host`, which it starts where none answers: whether the store then
-    /// holds the whole log, or both are empty. Not run, in one line that
-    /// says how far it is or what stops it, where it is neither.
-    fn arrive(&self) -> Result<crate::arrival::Arrival, Failure> {
+    /// holds the whole log, or both are empty, and in one line how far it is
+    /// or what stops it where it is neither.
+    fn arrive(&self) -> Result<Arrived, Failure> {
         let host = crate::host::socket(&self.folder);
         let mut client = match crate::host::Client::connect(&host, &self.identity) {
             Some(client) => client,
@@ -356,8 +357,9 @@ impl Location {
     fn brought(&self) -> Result<(), Failure> {
         if self.attached() {
             return match self.arrive()? {
-                crate::arrival::Arrival::Whole => Ok(()),
-                _ => Err(self.none()),
+                Arrived::Whole => Ok(()),
+                Arrived::Empty => Err(self.none()),
+                Arrived::Not(_, words) => Err(Failure::not_run(words)),
             };
         }
         if self.holds_a_part() {
@@ -377,9 +379,11 @@ impl Location {
 
     /// Whether `command`, `boom init` or `boom import ledger`, may write
     /// the drive's first entry, or finds a store that holds its whole log.
-    /// Refused for a drive that an account's `host.toml` names unless the
-    /// cloud says that its log is empty, since a second first entry would
-    /// begin another log.
+    /// For a drive that an account's `host.toml` names, it reads the drive's
+    /// store from the cloud first, and lets a first entry be written only
+    /// where the cloud says that the log is empty, since a second one would
+    /// begin another log
+    /// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
     pub fn may_begin(&self, command: &str) -> Result<(), Failure> {
         let refused = |why: Failure| {
             let (Failure::Refused(why) | Failure::NotRun(why)) = why;
@@ -392,7 +396,14 @@ impl Location {
             if self.settled_here() && Store::at(self, false)?.is_some() {
                 return Ok(());
             }
-            return self.arrive().map(|_| ()).map_err(refused);
+            return match self.arrive().map_err(refused)? {
+                Arrived::Whole | Arrived::Empty => Ok(()),
+                Arrived::Not(Lacks::Unanswered, _) => {
+                    Err(Failure::refused(crate::arrival::UNREACHED))
+                }
+                Arrived::Not(Lacks::Coming, words) => Err(Failure::not_run(words)),
+                Arrived::Not(Lacks::Refused, words) => Err(refused(Failure::not_run(words))),
+            };
         }
         if self.holds_a_part() {
             return Err(refused(crate::arrival::part_left(self)));
@@ -1612,10 +1623,10 @@ impl Store {
     }
 
     /// Makes the drive's store at `location`, with the folders above it,
-    /// for `boom init`: refused where it holds an entry, and where the
+    /// for `boom init`: none where it holds an entry, and refused where the
     /// drive's first entry is not its to write ([`Location::may_begin`]),
     /// which it looks at again since a person's key signed meanwhile.
-    pub fn create(location: &Location) -> Result<Store, Failure> {
+    pub fn create(location: &Location) -> Result<Option<Store>, Failure> {
         location.may_begin("boom init")?;
         let store = Store {
             location: location.clone(),
@@ -1624,9 +1635,9 @@ impl Store {
         };
         store.goes_on()?;
         if store.last()? > 0 {
-            return Err(Failure::refused(format!("the store at {location} exists")));
+            return Ok(None);
         }
-        Ok(store)
+        Ok(Some(store))
     }
 
     /// Opens the drive's store at `location`, made where it is not,
@@ -1973,6 +1984,51 @@ impl Store {
         Ok((written, state))
     }
 
+    /// Appends the entry `signed` with its signature as the store's first:
+    /// none, and nothing of it in a log, where another entry came first.
+    pub fn append_first(
+        &mut self,
+        signed: &str,
+        signature: &str,
+    ) -> Result<Option<(Written, State)>, Failure> {
+        let entries = [Append {
+            signed,
+            signature: Some(signature),
+            blobs: &[],
+        }];
+        let parsed = [Entry::parse(signed).map_err(Failure::Refused)?];
+        self.writable()?;
+        match self.append_at_base(&entries, &parsed) {
+            Ok(None) => Ok(None),
+            Ok(Some((written, state))) => Ok(Some((
+                *written.first().expect("one entry is one written"),
+                state,
+            ))),
+            // The judge refuses it on a state that another's first entry
+            // made since the store was opened.
+            Err(failure) => {
+                let first = self.read(log_entries)?.into_iter().next();
+                match first {
+                    Some(first) if first.row.signed != signed => Ok(None),
+                    _ => Err(failure),
+                }
+            }
+        }
+    }
+
+    /// Not run where a first entry for a drive that an account's `host.toml`
+    /// names, a commit at `base` 0, would go to a store held alone, which
+    /// asks no cloud whether the drive has one.
+    fn asks_the_cloud(&self, base: u64) -> Result<(), Failure> {
+        if base > 0 || !self.location.attached() {
+            return Ok(());
+        }
+        Err(Failure::not_run(format!(
+            "the first entry of the drive {} goes to the cloud through boom host, and none answers: run the command again",
+            self.location.drive
+        )))
+    }
+
     /// Appends `entries`, each with its signature and blobs, in one
     /// commit at the base it read: it judges each entry against the state
     /// the tables and the entries before it hold, as the materializers
@@ -2021,6 +2077,7 @@ impl Store {
             files.keep(kept.values().copied())?;
             match &self.access {
                 Access::Alone(alone) => {
+                    self.asks_the_cloud(base)?;
                     files.hold_each(&events)?;
                     alone.commit(&events, Bodies::New)?;
                 }
@@ -2195,10 +2252,23 @@ impl Store {
     /// held alone.
     pub fn commit_at(&mut self, base: u64, events: &[Event]) -> Result<(), Failure> {
         self.writable()?;
+        let first = base == 0 && self.location.attached();
+        if first && events.len() > 1 {
+            // The cloud takes the first entry by itself, through boom host,
+            // whatever the bodies of the others need.
+            self.commit_at(0, &events[..1])?;
+            return self.commit_at(1, &events[1..]);
+        }
         if !events.iter().all(fit::bodies_pass) {
             self.alone()?;
         }
         let moved = |last: u64| {
+            if first {
+                return Failure::refused(format!(
+                    "the drive {} has its Boom in the cloud already, and another computer wrote its first entry: a ledger moves into an empty store alone, and nothing was moved",
+                    self.location.drive
+                ));
+            }
             Failure::not_run(format!(
                 "the store at {} moved: its last entry is {last}, not {base}",
                 self.location
@@ -2210,6 +2280,7 @@ impl Store {
                 if last != base {
                     return Err(moved(last));
                 }
+                self.asks_the_cloud(base)?;
                 self.files().hold_each(events)?;
                 alone.commit(events, Bodies::Moved)
             }

@@ -2498,6 +2498,31 @@ fn registration_answer(
     }
 }
 
+/// The answer of `boom init` for a drive of an account whose Boom the cloud
+/// holds: it is open on this computer, and nothing was written
+/// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
+fn has_its_boom(path: &Location) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    let state = store.state_for(&Scope::default())?;
+    let entries = store.last()?;
+    let owner = state.first_owner.as_deref();
+    Ok(Answer {
+        words: format!(
+            "the drive {} already has its Boom in the cloud, and it is open on this computer: {entries} {}, first owner {}. Nothing was written.\n",
+            path.drive,
+            if entries == 1 { "entry" } else { "entries" },
+            owner.unwrap_or("nobody"),
+        ),
+        json: json!({
+            "format": "boom-init/1",
+            "store": path.display().to_string(),
+            "opened": true,
+            "entries": entries,
+            "first_owner": owner,
+        }),
+    })
+}
+
 fn init(
     path: &Location,
     person: &str,
@@ -2505,10 +2530,21 @@ fn init(
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
+    path.may_begin("boom init")?;
+    let begun = path.exists() && Store::create_or_open(path)?.last()? > 0;
+    if begun && path.attached() {
+        return has_its_boom(path);
+    }
     let signer = keys.signer(key)?;
     let public_key = signer.public_key();
-    path.may_begin("boom init")?;
-    if path.exists() && Store::create_or_open(path)?.last()? > 0 {
+    let exists = |state: &State| {
+        Failure::refused(format!(
+            "the store at {} exists; its first owner is {}",
+            path.display(),
+            state.first_owner.as_deref().unwrap_or("nobody")
+        ))
+    };
+    if begun {
         let state = Store::open(path)?.state_for(&Scope::default())?;
         return match state
             .first_owner
@@ -2519,15 +2555,7 @@ fn init(
             Some(owner) if owner.name == person && owner.holds(public_key) => Ok(
                 registration_answer("boom-init/1", path, &state, person, owner.registered_in),
             ),
-            Some(owner) => Err(Failure::refused(format!(
-                "the store at {} exists; its first owner is {}",
-                path.display(),
-                owner.name
-            ))),
-            None => Err(Failure::refused(format!(
-                "the store at {} exists, with no first owner",
-                path.display()
-            ))),
+            _ => Err(exists(&state)),
         };
     }
     let entry = Entry {
@@ -2564,9 +2592,17 @@ fn init(
     {
         return Err(Failure::Refused(why));
     }
-    let mut store = Store::create(path)?;
-    let (written, state) = store.append(&signed, Some(&signature), &[])?;
-    drop(store);
+    let first = match Store::create(path)? {
+        Some(mut store) => store.append_first(&signed, &signature)?,
+        None => None,
+    };
+    let Some((written, state)) = first else {
+        // Another first entry came while the person's key signed.
+        if path.attached() {
+            return has_its_boom(path);
+        }
+        return Err(exists(&Store::open(path)?.state_for(&Scope::default())?));
+    };
     Ok(registration_answer(
         "boom-init/1",
         path,

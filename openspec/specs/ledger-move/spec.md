@@ -38,12 +38,17 @@ signature still verifies.
 
 ### Requirement: A ledger does not move over a log in the cloud
 
-Where an account's `host.toml` names the drive and its store here holds no entry, or a part of its log, `boom import ledger` SHALL commit entries only once the cloud says that the drive's log is empty, or the whole log came and holds only the file's first entries. Otherwise it SHALL exit 2, say why, and commit nothing.
+Where an account's `host.toml` names the drive and its store here holds no entry, or a part of its log, `boom import ledger` SHALL commit entries only once the cloud says that the drive's log is empty, or the whole log came and holds only the file's first entries, as a move that stopped leaves it. Where another computer's first entry comes first, it SHALL exit 2, say so and move nothing.
 
 #### Scenario: The cloud cannot be asked
 
 - **WHEN** an account's `host.toml` names the drive, the cloud refuses each connection, the drive has no store here, and `boom import ledger <file>` runs
-- **THEN** boom exits 2, says why, and commits nothing
+- **THEN** boom exits 2, says that it can't reach the drive's store in the cloud, and commits nothing
+
+#### Scenario: The cloud holds another log
+
+- **WHEN** the cloud's log of the drive holds entries that the file does not, and `boom import ledger <file>` runs
+- **THEN** boom exits 2 and commits nothing
 
 ### Requirement: A ledger moves into one drive's store
 

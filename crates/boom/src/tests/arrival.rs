@@ -1,13 +1,15 @@
 //! The Boom of a drive that a computer joins: the first command brings it
 //! from the cloud through `boom host`, a command in the middle of the pull
 //! says how far it is, and nothing writes a second first entry
-//! (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up). Each
+//! (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up,
+//! boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty). Each
 //! test's cloud is on 127.0.0.1, and each `boom host` on a thread of it.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use boom::host::{self, Client, Identity};
+use boom::sign::{Key, Keys, Signer};
 use boom::store::{ArrivalWait, Location, Starter};
 use boom::{arrival, Failure};
 use serde_json::{json, Value};
@@ -16,6 +18,7 @@ use weir_resident::kit;
 
 use super::cloud::{self, Cloud, Tokens};
 use super::hooks_store::{edit, started, FORGE, SLUICE};
+use super::import_ledger::file_of_three;
 use super::sends::{runtime, BRIEF};
 use super::support::{end_any_host, end_host, Place};
 
@@ -116,11 +119,17 @@ struct Joined {
 }
 
 fn joined() -> Joined {
+    let joined = joined_empty();
+    for (name, args) in log_elsewhere() {
+        joined.object.write(&name, args);
+    }
+    joined
+}
+
+/// [`joined`] with a brand-new drive, whose log in the cloud is empty.
+fn joined_empty() -> Joined {
     let runtime = runtime();
     let object = runtime.block_on(kit::Cloud::serve());
-    for (name, args) in log_elsewhere() {
-        object.write(&name, args);
-    }
     let cloud = Cloud::start();
     cloud.sync_with(&object.origin);
     let place = computer();
@@ -146,6 +155,20 @@ fn not_run_in_one_line(outcome: &boom::cli::Outcome) {
     assert_eq!(outcome.stdout, "", "{outcome:?}");
     assert_eq!(outcome.stderr.lines().count(), 1, "{outcome:?}");
     assert!(!outcome.stderr.contains("boom init"), "{outcome:?}");
+}
+
+/// Asserts that `init` opened the Boom of the drive that the cloud holds,
+/// of `entries` entries and the first owner ada, and wrote nothing.
+fn says_it_has_its_boom(init: &boom::cli::Outcome, entries: usize) {
+    assert_eq!(init.code, 0, "{init:?}");
+    for words in [
+        "already has its Boom in the cloud",
+        "first owner ada",
+        "Nothing was written",
+        &format!("{entries} entr"),
+    ] {
+        assert!(init.stdout.contains(words), "{words}: {init:?}");
+    }
 }
 
 /// Runs a query on the drive until it says `words`: each is not run until
@@ -190,7 +213,7 @@ fn a_store_put_aside() {
     std::fs::rename(location(place).store(), aside).unwrap();
     let ada = place.key("ada", 1);
     let init = on_drive(place, &["init", "--person", "ada", "--key", &ada]);
-    assert_eq!(init.code, 0, "ada is its first owner already: {init:?}");
+    says_it_has_its_boom(&init, 3);
     assert_eq!(entries(place), 3);
 }
 
@@ -238,7 +261,7 @@ fn a_command_while_the_pull_runs() {
 
     let ada = place.key("ada", 1);
     let init = on_drive(place, &["init", "--person", "ada", "--key", &ada]);
-    assert_eq!(init.code, 2, "{init:?}");
+    not_run_in_one_line(&init);
     assert!(init.stderr.contains("still arriving"), "{init:?}");
 
     end_host(&place.store);
@@ -296,9 +319,9 @@ fn the_cloud_away() {
     let init = ["init", "--person", "ada", "--key", &ada];
     let refused = on_drive(&place, &init);
     assert_eq!(refused.code, 2, "{refused:?}");
-    assert!(
-        refused.stderr.contains("boom init writes no first entry"),
-        "{refused:?}"
+    assert_eq!(
+        refused.stderr,
+        "boom: refused: Boom can't reach this drive's store in the cloud, so it can't tell whether the drive already has a Boom. Try again once this computer is online.\n"
     );
     assert!(location(&place).arriving());
     // A drive beside it names no store of this one.
@@ -323,43 +346,148 @@ fn a_refused_key() {
     joined.cloud.tokens(Tokens::Refused);
     let said = says(place, "the cloud refused this computer's key");
     assert!(said.contains("flume host attach"), "{said}");
+    let ada = place.key("ada", 1);
+    let init = on_drive(place, &["init", "--person", "ada", "--key", &ada]);
+    assert_eq!(init.code, 2, "{init:?}");
+    assert!(init.stderr.contains("flume host attach"), "{init:?}");
     joined.cloud.tokens(Tokens::Given);
     std::fs::remove_file(accounts(place).join("acc-1").join(host::HOST_TOML)).unwrap();
     joined.cloud.attach(&accounts(place), "acc-2", &[DRIVE]);
     assert_eq!(entries(place), 3);
 }
 
-/// `boom init` on a drive whose log the cloud holds brings that log and
-/// writes nothing: it names the log's first owner.
+/// `boom init` on a drive whose log the cloud holds brings that log, says
+/// so and writes nothing, whoever runs it and with no key asked.
 #[test]
 fn init_on_a_drive_that_has_its_boom() {
     let joined = joined();
     let place = &joined.place;
     let bo = place.key("bo", 2);
     let init = on_drive(place, &["init", "--person", "bo", "--key", &bo]);
-    assert_eq!(init.code, 2, "{init:?}");
-    assert!(init.stderr.contains("its first owner is ada"), "{init:?}");
+    says_it_has_its_boom(&init, 3);
+    let json = on_drive(place, &["init", "--person", "bo", "--key", &bo, "--json"]);
+    let answer: Value = serde_json::from_str(&json.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-init/1");
+    assert_eq!(answer["opened"], true);
+    assert_eq!(answer["entries"], 3);
+    assert_eq!(answer["first_owner"], "ada");
     assert_eq!(entries(place), 3);
+    assert!(joined.object.pushes_of(cloud::CLIENT).is_empty());
 }
 
 /// `boom init` on a drive whose log the cloud says is empty writes its
-/// first entry.
+/// first entry, which the cloud then holds.
 #[test]
 fn init_on_a_drive_whose_log_is_empty() {
-    let runtime = runtime();
-    let object = runtime.block_on(kit::Cloud::serve());
-    let cloud = Cloud::start();
-    cloud.sync_with(&object.origin);
-    let place = computer();
-    cloud.attach(&accounts(&place), "acc-1", &[DRIVE]);
-    let query = on_drive(&place, &["query", "--repository", "shop"]);
+    let joined = joined_empty();
+    let place = &joined.place;
+    let query = on_drive(place, &["query", "--repository", "shop"]);
     assert_eq!(query.code, 3, "{query:?}");
     assert!(query.stderr.contains("boom init makes one"), "{query:?}");
     let ada = place.key("ada", 1);
-    let init = on_drive(&place, &["init", "--person", "ada", "--key", &ada]);
+    let init = on_drive(place, &["init", "--person", "ada", "--key", &ada]);
     assert_eq!(init.code, 0, "{init:?}");
-    assert_eq!(entries(&place), 1);
-    end_host(&place.store);
+    assert!(init.stdout.contains("ada is the first owner"), "{init:?}");
+    assert_eq!(entries(place), 1);
+    assert_eq!(joined.object.log().len(), 1);
+    assert_eq!(joined.object.pushes_of(cloud::CLIENT), [[1]]);
+}
+
+/// Two computers write a first entry at the same moment: the cloud takes
+/// ada's from another computer while it has bo's in hand, so this computer
+/// drops bo's, which no log ever holds, and opens the drive's Boom.
+#[test]
+fn two_first_entries_at_the_same_moment() {
+    let joined = joined_empty();
+    let place = &joined.place;
+    let (name, args) = log_elsewhere().swap_remove(0);
+    let bo = place.key("bo", 2);
+    let object = &joined.object;
+    object.hold_pushes_of(cloud::CLIENT);
+    let init = std::thread::scope(|scope| {
+        scope.spawn(move || {
+            let until = Instant::now() + SOON;
+            while object.pushes_of(cloud::CLIENT).is_empty() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            object.write(&name, args);
+            object.let_pushes_go(cloud::CLIENT);
+        });
+        on_drive(place, &["init", "--person", "bo", "--key", &bo])
+    });
+    says_it_has_its_boom(&init, 1);
+    assert_eq!(object.aheads_of(cloud::CLIENT), 1);
+    // What this computer writes next follows ada's entry, with no word of
+    // bo's between them.
+    let proposed = on_drive(
+        place,
+        &[
+            "propose",
+            "invariant",
+            "refunds-name-an-order",
+            "Every refund names its order.",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    assert_eq!(proposed.code, 0, "{proposed:?}");
+    let log = on_drive(place, &["log", "--json"]);
+    assert!(log.stdout.contains("ada"), "{log:?}");
+    assert!(!log.stdout.contains("\"bo\""), "{log:?}");
+    assert_eq!(entries(place), 2);
+}
+
+/// Another computer's first entry that comes while the person's key signs
+/// this one's: the signed entry is dropped, and the drive's Boom opened.
+#[test]
+fn a_first_entry_while_the_key_signs() {
+    /// The test's keys, which run `call` once when a key is asked for.
+    struct Meanwhile<'a> {
+        keys: &'a dyn Keys,
+        call: std::cell::RefCell<Option<Box<dyn FnOnce() + 'a>>>,
+    }
+    impl Keys for Meanwhile<'_> {
+        fn signer(&self, key: &Key) -> Result<Box<dyn Signer + '_>, Failure> {
+            if let Some(call) = self.call.borrow_mut().take() {
+                call();
+            }
+            self.keys.signer(key)
+        }
+    }
+    let joined = joined_empty();
+    let place = &joined.place;
+    let (name, args) = log_elsewhere().swap_remove(0);
+    let bo = place.key("bo", 2);
+    let keys = Meanwhile {
+        keys: &place.keys,
+        call: std::cell::RefCell::new(Some(Box::new(|| {
+            joined.object.write(&name, args);
+        }))),
+    };
+    let init = place.run_with(
+        &keys,
+        &["init", "--person", "bo", "--key", &bo, "--drive", DRIVE],
+    );
+    says_it_has_its_boom(&init, 1);
+    assert_eq!(entries(place), 1);
+}
+
+/// `boom import ledger` moves a file into a drive whose log the cloud says
+/// is empty, and into none whose log holds another entry.
+#[test]
+fn a_ledger_and_the_clouds_log() {
+    let empty = joined_empty();
+    let file = file_of_three(&empty.place);
+    let moved = on_drive(&empty.place, &["import", "ledger", &file]);
+    assert_eq!(moved.code, 0, "{moved:?}");
+    assert_eq!(entries(&empty.place), 3);
+
+    let held = joined();
+    let file = file_of_three(&held.place);
+    let refused = on_drive(&held.place, &["import", "ledger", &file]);
+    assert_eq!(refused.code, 2, "{refused:?}");
+    assert_eq!(entries(&held.place), 3);
+    assert_eq!(held.object.log().len(), 3);
 }
 
 /// An empty event log that a person laid by hand is taken as no store: the

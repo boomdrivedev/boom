@@ -34,24 +34,42 @@ security key an owner registered, accepts or rejects (interview:
 - **WHEN** ada added ada's second key to ada, and `boom init --person ada --key <ada's second key>` runs on that store
 - **THEN** it exits 0 answering as the first did, and nothing is appended
 
-### Requirement: No second first entry for a drive of the cloud
+### Requirement: A first entry only into a store that the cloud calls empty
 
-`boom init` SHALL write a first entry for a drive that an account's `host.toml` names only where the cloud says that the drive's log is empty. Where the cloud's log holds entries, boom SHALL bring them first and answer as on a store that exists. Where nothing says that the log is empty, `boom init` SHALL exit 2, say why, ask for no signature and write nothing.
+Where an account's `host.toml` names the drive, `boom init` SHALL read the drive's store from the cloud before it asks for a key (`boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty`). It SHALL write the first entry only where the cloud says that the store is empty. Where the cloud holds entries, `boom init` SHALL write nothing, open the drive's Boom, say so and exit 0.
 
-#### Scenario: The cloud holds the log
+#### Scenario: The cloud holds entries
 
 - **WHEN** the cloud's log of the drive `d-1` begins with ada's registration, the computer has no store of `d-1`, and `boom init --person bo --key <bo's key> --drive d-1` runs
-- **THEN** it exits 2 saying that the store exists and its first owner is ada, and nothing is appended
+- **THEN** it exits 0, says that `d-1` already has its Boom in the cloud, open on this computer, with its first owner ada, and nothing is appended
 
-#### Scenario: The cloud's log is empty
+#### Scenario: The first computer of a new drive
 
 - **WHEN** the cloud says that the log of `d-1` is empty, and `boom init --person ada --key <ada's key> --drive d-1` runs
-- **THEN** the log holds one entry, ada's registration
+- **THEN** the log holds one entry, ada's registration, here and in the cloud
 
-#### Scenario: The cloud cannot be asked
+### Requirement: No first entry where the cloud does not answer
+
+Where the cloud does not say whether the drive's store is empty, `boom init` and `boom import ledger` SHALL exit 2, ask for no signature, write nothing, and say: "Boom can't reach this drive's store in the cloud, so it can't tell whether the drive already has a Boom. Try again once this computer is online." Where the cloud refuses the drive to the computer, they SHALL exit 2 and name the way on. Where the log is still arriving, they SHALL exit 3 and say how far it is.
+
+#### Scenario: The cloud away
 
 - **WHEN** an account's `host.toml` names `d-1`, the cloud refuses each connection, and `boom init` runs for `d-1`
-- **THEN** it exits 2, says that the cloud could not be reached, and writes no entry
+- **THEN** it exits 2 with those words, and writes no entry
+
+### Requirement: The cloud takes one first entry
+
+`boom host` SHALL offer the first entry of a drive of the cloud to the cloud before the computer's store holds it, and the store SHALL take it from there. Where another computer's first entry came first, boom SHALL drop its own, so that no log ever holds it, and `boom init` SHALL open the drive's Boom, say so and exit 0. A command that holds the store alone SHALL write no first entry of such a drive.
+
+#### Scenario: Two computers at the same moment
+
+- **WHEN** the cloud says to two computers that the log of `d-1` is empty, ada runs `boom init` on one and bo on the other, and the cloud takes ada's entry first
+- **THEN** the log holds ada's registration alone, here and in the cloud, and bo's `boom init` exits 0 and says that `d-1` already has its Boom, with its first owner ada
+
+#### Scenario: An entry while the key signs
+
+- **WHEN** the cloud takes ada's first entry from another computer while bo's key signs bo's
+- **THEN** bo's `boom init` answers the same, and bo's entry is in no log
 
 ### Requirement: Only a security key is registered
 

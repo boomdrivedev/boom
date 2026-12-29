@@ -456,8 +456,14 @@ claims that hold.
   store that is not whole yet. A session's hook waits for nothing and
   gives nothing until the Boom is whole. A cloud that cannot be reached,
   a refused key and a drive that the account does not hold any more are
-  one line each, with the way on. `boom init` and `boom import ledger`
-  refuse for such a drive unless the cloud says that its log is empty.
+  one line each, with the way on. `boom init` reads the drive's store from
+  the cloud first. Where the cloud holds entries, it writes nothing, opens
+  the drive's Boom and says so. Where the cloud says that the store is
+  empty, it writes the first entry, which the cloud takes before this
+  computer's store does: of two computers at the same moment, the cloud
+  takes one entry, and the other computer drops its own and opens the
+  drive's Boom. Where the cloud does not answer, it writes nothing and
+  says so. `boom import ledger` begins a log by the same reading.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each

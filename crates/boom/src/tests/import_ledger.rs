@@ -145,6 +145,12 @@ fn three(place: &Place) -> (Ledger, String, String) {
     three_in(place, Ledger::new(place))
 }
 
+/// The path of an old ledger file of `place` with the three entries of
+/// [`three`].
+pub(super) fn file_of_three(place: &Place) -> String {
+    three(place).0.arg()
+}
+
 /// [`three`] in the file `ledger`.
 fn three_in(place: &Place, ledger: Ledger) -> (Ledger, String, String) {
     let key = place.key("ada", 1);
@@ -228,9 +234,7 @@ fn a_drive_whose_cloud_cannot_be_asked() {
     let refused = place.run(&["import", "ledger", &ledger.arg()]);
     assert_eq!(refused.code, 2, "{refused:?}");
     assert!(
-        refused
-            .stderr
-            .contains("boom import ledger writes no first entry for the drive local"),
+        refused.stderr.contains(boom::arrival::UNREACHED),
         "{refused:?}"
     );
     support::end_host(&place.store);

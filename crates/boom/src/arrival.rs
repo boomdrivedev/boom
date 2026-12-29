@@ -48,6 +48,61 @@ pub enum Arrival {
     },
 }
 
+/// What `boom host` answers a command that waits for a drive's Boom.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Arrived {
+    /// The store holds the whole log.
+    Whole,
+    /// The log is empty here and in the cloud, which says so now.
+    Empty,
+    /// It is neither, and why not.
+    Not(Lacks, String),
+}
+
+/// Why a drive's Boom is not whole on this computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lacks {
+    /// The cloud holds entries, and not all of them came yet.
+    Coming,
+    /// The cloud refuses the drive to this computer.
+    Refused,
+    /// The cloud has not said whether it holds an entry.
+    Unanswered,
+}
+
+impl Lacks {
+    /// Why the Boom of a store that syncs as `sync` says is not whole.
+    pub fn of(sync: &CloudSync) -> Lacks {
+        if sync.token_refusal.is_some() {
+            Lacks::Refused
+        } else if sync.heads.object.is_some_and(|object| object > 0) || sync.heads.copy > 0 {
+            Lacks::Coming
+        } else {
+            Lacks::Unanswered
+        }
+    }
+
+    /// The word that names it in an answer of `boom host`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Lacks::Coming => "coming",
+            Lacks::Refused => "refused",
+            Lacks::Unanswered => "unanswered",
+        }
+    }
+
+    /// The one that `word` names.
+    pub fn named(word: &str) -> Option<Lacks> {
+        [Lacks::Coming, Lacks::Refused, Lacks::Unanswered]
+            .into_iter()
+            .find(|lacks| lacks.word() == word)
+    }
+}
+
+/// Why no first entry is written for a drive whose cloud does not answer
+/// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
+pub const UNREACHED: &str = "Boom can't reach this drive's store in the cloud, so it can't tell whether the drive already has a Boom. Try again once this computer is online.";
+
 /// Marks the store at `location` as arriving, making its folder.
 pub fn mark(location: &Location) -> Result<(), Failure> {
     let folder = location.store();
