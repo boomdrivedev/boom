@@ -606,7 +606,10 @@ impl Making<'_> {
         let counting = judged::Counting::new(&self.tables, self.outline.as_deref());
         let writes = ledger::materialize(&logged, &counting).unwrap();
         let before = self.tables.total_changes();
-        boom::db::run(&self.tables, &writes).unwrap();
+        for write in &writes {
+            let run = || boom::db::run(&self.tables, std::slice::from_ref(write));
+            counting.stepped(&write.sql, run).unwrap();
+        }
         self.cost = counting.cost(logged.number, self.tables.total_changes() - before);
         let (counted, why): (bool, Option<String>) = self
             .tables

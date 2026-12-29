@@ -924,17 +924,17 @@ Of each claim that an event names and does not judge, the judge SHALL read the v
 
 ### Requirement: The judge's cost for an entry does not grow with the log
 
-The reads that the materializer makes for an event, the rows that they give and the rows that its statements write SHALL be as many in a store of any length, but for the right edge of the log's tree, one row for each perfect subtree, and for what grows with what the entry itself names.
+The reads that the materializer makes for an event, the rows that they give, the rows that its statements write and the steps that SQLite takes for them SHALL be as many in a store of any length, but for the right edge of the log's tree, one row for each perfect subtree, and for what grows with what the entry itself names.
 
 #### Scenario: One entry of each kind on two logs
 
 - **WHEN** boom's test makes a made-up log of 100 entries and one of 1,000, and adds to each one entry of each kind, on claims, persons and intents that the logs do not name
-- **THEN** each kind makes as many reads, gets as many rows but those of the tree's edge and of the outline, and writes as many rows but those of the tree, on both
+- **THEN** each kind makes as many reads, gets as many rows but those of the tree's edge and of the outline, writes as many rows but those of the tree, and takes SQLite as many steps but those of the tree and of a read that names the outline, on both
 
 #### Scenario: The count at the size of a working store
 
 - **WHEN** a person runs `moon run boom:count-reads`
-- **THEN** it prints the reads, the rows read and the rows written of one entry of each kind, held equal on logs of 1,000 and 10,000 entries, or exits 1 and names each kind whose cost differs
+- **THEN** it prints the reads, the rows read, the rows written and the steps of one entry of each kind, held equal on logs of 1,000 and 10,000 entries, or exits 1 and names each kind whose cost differs, with each statement whose steps do
 
 #### Scenario: A note on a narrative among others
 

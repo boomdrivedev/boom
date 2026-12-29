@@ -1,10 +1,11 @@
 //! What one entry costs boom's judge, counted: how often its materializer
-//! reads the tables, the rows that it is handed and the rows that it
-//! writes. One entry of each kind is folded onto a made-up log, on claims,
+//! reads the tables, the rows that it is handed, the rows that it writes
+//! and the steps that SQLite takes for each statement, which a scan that
+//! gives few rows shows in. One entry of each kind is folded onto a made-up log, on claims,
 //! persons and intents that the log knows nothing of, so what they cost on
 //! a log of another length is the same, or it grows with the log.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use boom::claim::{Answer, Binding, Kind, Proposal, Supersession, BOOK};
 use boom::db::{Db, Row, SqlValue, Sqlite};
@@ -14,12 +15,16 @@ use boom::entry::{
 };
 use boom::relationship::{Crossing, Parties, Pattern, Relationship};
 use boom::Failure;
+use rusqlite::StatementStatus;
 
 use super::{agent, Making, PERSON};
 use crate::SoftKey;
 
 /// The repository that the entries set and bind.
 const REPOSITORY: &str = "probe-shop";
+
+/// The statements of the tree, whose rows the length of the log gives.
+const OF_THE_TREE: [&str; 3] = ["INTO tree ", "INTO tree_edge", "FROM tree_edge"];
 
 /// What one entry cost.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -33,6 +38,17 @@ pub struct Cost {
     pub edge: usize,
     /// The rows that its statements wrote, but those of the tree.
     pub written: u64,
+    /// The steps of SQLite's machine for each read and each write, in their
+    /// order, each with its SQL, but those of the tree and of a read that
+    /// names the log's outline.
+    pub steps: Vec<(String, i32)>,
+}
+
+impl Cost {
+    /// The steps of all its statements.
+    pub fn stepped(&self) -> i32 {
+        self.steps.iter().map(|(_, steps)| steps).sum()
+    }
 }
 
 /// The tables, read through a count of what each read gives.
@@ -42,6 +58,7 @@ pub(super) struct Counting<'a> {
     reads: Cell<usize>,
     rows: Cell<usize>,
     edge: Cell<usize>,
+    steps: RefCell<Vec<(String, i32)>>,
 }
 
 impl<'a> Counting<'a> {
@@ -53,6 +70,7 @@ impl<'a> Counting<'a> {
             reads: Cell::new(0),
             rows: Cell::new(0),
             edge: Cell::new(0),
+            steps: RefCell::default(),
         }
     }
 
@@ -67,13 +85,41 @@ impl<'a> Counting<'a> {
             rows: self.rows.get(),
             edge,
             written: changed - (joined + 2),
+            steps: self.steps.take(),
         }
+    }
+
+    /// Does `work`, which runs `sql` one time on the tables, and keeps the
+    /// steps that SQLite took for it.
+    pub(super) fn stepped<T>(
+        &self,
+        sql: &str,
+        work: impl FnOnce() -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        let steps = || {
+            let statement = self.tables.prepare_cached(sql).map_err(boom::db::sqlite)?;
+            Ok(statement.reset_status(StatementStatus::VmStep))
+        };
+        steps()?;
+        let done = work()?;
+        let taken = steps()?;
+        if !OF_THE_TREE.iter().any(|table| sql.contains(table)) {
+            self.steps.borrow_mut().push((sql.to_owned(), taken));
+        }
+        Ok(done)
     }
 }
 
 impl Db for Counting<'_> {
     fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
-        let rows = self.tables.rows(sql, binds)?;
+        let rows = self.stepped(sql, || self.tables.rows(sql, binds))?;
+        let named = |name| {
+            let mut values = rows.iter().flat_map(|row| &row.0);
+            values.any(|value| value.as_str() == Some(name))
+        };
+        if self.outline.is_some_and(named) {
+            self.steps.borrow_mut().pop();
+        }
         self.reads.set(self.reads.get() + 1);
         if sql.contains("FROM tree_edge") {
             self.edge.set(self.edge.get() + rows.len());

@@ -1109,10 +1109,10 @@ sluice exec main -- moon run boom:measure-book -- <path of eventlog.db>
 
 What the judge costs for an entry does not grow with the log.
 `boom:count-reads` prints how often the judge reads the tables, how many
-rows it reads and how many it writes for one entry of each kind, on a
-made-up log of 1,000 entries and on one of 10,000. It fails where a kind
-costs more on the longer one, and `boom:test` holds the same on shorter
-logs:
+rows it reads, how many it writes and how many steps SQLite takes for one
+entry of each kind, on a made-up log of 1,000 entries and on one of
+10,000. It fails where a kind costs more on the longer one and names the
+statement, and `boom:test` holds the same on shorter logs:
 
 ```sh
 sluice exec main -- moon run boom:count-reads
