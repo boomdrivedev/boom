@@ -10,7 +10,7 @@ and for nothing else (`no-task-reads-markdown`).
 
 ### Requirement: boom terms check names each old word
 
-`boom terms check <file>...` SHALL read each file as text. For each file, it SHALL use the accepted terms that stand for the repository of that file: its own, and those of the whole system. It SHALL give each old word that a file holds. For each, it SHALL give the file, the line, the old word as written, and the term that replaces it. It SHALL append nothing. It SHALL exit 0 when it finds no old word, and 2 when it finds one.
+`boom terms check <file>...` SHALL read each file as text. For each file, it SHALL use the accepted terms that stand for that file: those of its contexts, those of its repository and those of the whole system. It SHALL give each old word that a file holds. For each, it SHALL give the file, the line, the old word as written, and the term that replaces it. It SHALL append nothing. It SHALL exit 0 when it finds no old word, and 2 when it finds one.
 
 #### Scenario: An old word found
 
@@ -57,9 +57,24 @@ and for nothing else (`no-task-reads-markdown`).
 - **WHEN** the term `link` of the whole system is accepted with no old word `chain`, and a file of `boom` holds `the hash chain of the log`
 - **THEN** the check finds no old word
 
+#### Scenario: A term of the file's context
+
+- **WHEN** the term `refund` that replaces `payback` is accepted for the context `billing`, and `boom terms check` runs on a file of `billing` and on a file of the same repository outside it, each of which holds `payback`
+- **THEN** boom exits 2, and standard error names `payback` and `refund` of the context `billing` for the first file only
+
+#### Scenario: A term of a context, as JSON
+
+- **WHEN** `boom terms check --json` runs on that file of `billing`
+- **THEN** its `refused.found` holds `word` `payback`, `term` `refund`, `context` `billing` and `repository` `null`
+
+#### Scenario: A context's own term for the word
+
+- **WHEN** the term `refund` of `shop` replaces `payback`, the term `refund` of `billing` replaces nothing, both are accepted, and `boom terms check` runs on a file of `billing` that holds `payback`
+- **THEN** boom exits 0
+
 ### Requirement: The repository of a file
 
-Boom SHALL find the repository of a file as `boom query` finds the repository of a session, with the folder of the file as the working folder. For a file that does not exist, boom SHALL start at the nearest folder above it that exists. With `--if-declared`, boom SHALL skip a file where it finds no repository, and SHALL check nothing where it finds no store. Without `--if-declared`, boom SHALL refuse that file.
+Boom SHALL find the repository of a file as `boom query` finds the repository of a session, with the folder of the file as the working folder. For a file that does not exist, boom SHALL start at the nearest folder above it that exists. With `--if-declared`, boom SHALL skip a file where it finds no repository, and SHALL check nothing where it finds no store of a drive that no account's `host.toml` names. Without `--if-declared`, boom SHALL refuse that file.
 
 #### Scenario: Two files of two repositories
 
@@ -176,3 +191,22 @@ The terms task, `root:terms`, SHALL run `boom terms check` on each file that a c
 
 - **WHEN** a change archives an OpenSpec change whose words hold `keeper` <!-- boom: allow keeper -->
 - **THEN** the terms task skips the files under `openspec/changes/archive/`, and passes
+
+### Requirement: A context's own word is no old word in its files
+
+In a file of a context, `boom terms check` SHALL NOT give an old word that is itself an accepted term of a context of that file, whatever term replaces it. In each other file of the repository, it SHALL give that old word.
+
+#### Scenario: A term of the context that another term replaces
+
+- **WHEN** the term `allowance` of `shop` replaces `plan`, the term `plan` is accepted for the context `billing`, and `boom terms check` runs on a file of `billing` that holds `plan`
+- **THEN** boom exits 0
+
+#### Scenario: The same word outside the context
+
+- **WHEN** `boom terms check` runs in that store on a file of `shop` in no context that holds `plan`
+- **THEN** boom exits 2, and standard error names `plan` and `allowance`
+
+#### Scenario: The same word at a hook
+
+- **WHEN** `boom terms check --hook` reads a `Write` of a file of `billing` whose `content` holds `plan`
+- **THEN** boom exits 0 with nothing on standard error

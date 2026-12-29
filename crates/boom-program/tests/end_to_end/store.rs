@@ -60,6 +60,120 @@ fn two_proposals_at_once_both_land() {
     }
 }
 
+/// The program proposes a relationship between two contexts on a store that
+/// it made, which commits one `v8.Proposed`, and shows its line.
+#[test]
+fn a_relationship_on_a_store_that_boom_makes() {
+    let _slot = super::slot();
+    let place = Place::new();
+    let ada = place.made();
+    let run = |args: &[&str]| -> serde_json::Value {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_boom"))
+            .args(args)
+            .args(["--json", "--store"])
+            .arg(&place.store)
+            .env_remove("BOOM_DRIVE")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    for name in ["catalog", "checkout"] {
+        let glob = format!("shop:src/{name}/**");
+        let answer = run(&[
+            "propose",
+            "context",
+            name,
+            "It owns its part.",
+            "--path",
+            &glob,
+            "--provenance",
+            "run-1",
+        ]);
+        place.accepted(name, answer["version"].as_str().unwrap(), &ada);
+    }
+    let before = place.event_names().len();
+    run(&[
+        "propose",
+        "relationship",
+        "checkout-conforms-to-catalog",
+        "Checkout takes the words of the catalog as they are.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        "catalog",
+        "--downstream",
+        "checkout",
+        "--provenance",
+        "run-1",
+    ]);
+    let names = place.event_names();
+    assert_eq!(names.len(), before + 1);
+    assert_eq!(names.last().unwrap(), "v8.Proposed");
+    let shown = run(&["show", "checkout-conforms-to-catalog"]);
+    assert_eq!(shown["kind"], "relationship", "{shown}");
+    assert_eq!(
+        shown["newest"]["line"], "catalog -> checkout: conformist",
+        "{shown}"
+    );
+}
+
+/// The program proposes a term of a context on a store that it made, and
+/// `boom query` gives it in the context's language once it is accepted.
+#[test]
+fn a_contexts_language_on_a_store_that_boom_makes() {
+    let _slot = super::slot();
+    let place = Place::new();
+    let ada = place.made();
+    let run = |args: &[&str]| -> serde_json::Value {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_boom"))
+            .args(args)
+            .args(["--json", "--store"])
+            .arg(&place.store)
+            .env_remove("BOOM_DRIVE")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    for args in [
+        [
+            "propose",
+            "context",
+            "checkout",
+            "Checkout takes a cart to a placed order.",
+            "--path",
+            "shop:src/checkout/**",
+        ],
+        [
+            "propose",
+            "term",
+            "cart",
+            "What a person will buy.",
+            "--context",
+            "checkout",
+        ],
+    ] {
+        let mut all = args.to_vec();
+        all.extend(["--provenance", "run-1"]);
+        let answer = run(&all);
+        place.accepted(args[2], answer["version"].as_str().unwrap(), &ada);
+    }
+    let answer = run(&["query", "--repository", "shop"]);
+    let claims = answer["claims"].as_array().unwrap();
+    assert_eq!(claims.len(), 1, "{answer}");
+    assert_eq!(claims[0]["name"], "checkout", "{answer}");
+    let language = claims[0]["language"].as_array().unwrap();
+    assert_eq!(language.len(), 1, "{answer}");
+    assert_eq!(language[0]["name"], "cart", "{answer}");
+    assert_eq!(
+        language[0]["statement"], "What a person will buy.",
+        "{answer}"
+    );
+}
+
 /// A write to a drive of the cloud: boom starts `boom host` as its own
 /// process, the program it runs as, which answers on the folder's socket
 /// until it is asked to end.

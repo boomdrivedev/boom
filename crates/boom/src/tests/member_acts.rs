@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use boom_judge::act::{self, Asked, Ending, Written};
+use boom_judge::act::{self, Asked, Ending, Head, Written};
 use serde_json::Value;
 
 use super::support::{PasskeyAssertion, Place, NARRATIVE};
@@ -25,8 +25,7 @@ const TITLE: &str = "Boom, end to end";
 fn written(place: &Place, ending: Ending, claim: &str, version: &str, person: &str) -> Written {
     let asked = Asked {
         ending,
-        claim: claim.to_owned(),
-        version: version.to_owned(),
+        batches: vec![Head::of(claim, version)],
         person: person.to_owned(),
         at: 1_763_424_000,
         fixed: place.opened().last().unwrap(),
@@ -212,8 +211,8 @@ fn an_accept_with_a_field_that_boom_does_not_know() {
 }
 
 /// Bo's accept to which `seen_on` was added after bo's passkey signed it
-/// counts for nothing: the signature covers the signed part whole, the
-/// field that boom does not know among it.
+/// counts for nothing: the passkey's challenge is of the signed part whole,
+/// the field that boom does not know among it.
 #[test]
 fn a_field_added_after_the_signature() {
     let place = Place::new();
@@ -226,7 +225,10 @@ fn a_field_added_after_the_signature() {
     let entry = place.log().pop().unwrap();
     assert_eq!(entry["counted"], false, "{entry}");
     let reason = entry["reason"].as_str().unwrap();
-    assert!(reason.contains("its signature does not verify"), "{reason}");
+    assert!(
+        reason.contains("does not name webauthn.get, the challenge of its signed part"),
+        "{reason}"
+    );
     assert_eq!(place.status(MONEY, &money), "proposed");
 }
 

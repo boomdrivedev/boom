@@ -243,17 +243,20 @@ pub(super) fn held_to_the_judges_replay(held: Held) {
 }
 
 /// Folds `logged` onto tables in memory, and after each event holds the
-/// batches that the rows give to those that the judge computes.
-fn held_to_the_judges_batches(logged: &[Logged]) {
+/// batches, the context map, the levels, the book and the pages of the claims
+/// that the event names, as the rows give them, to those that the judge
+/// computes, and at the end every page.
+fn held_to_the_judge_after_each_event(logged: &[Logged]) {
     let tables = ledger::in_memory().unwrap();
     for event in logged {
         let writes = ledger::materialize(event, &tables).unwrap();
         boom::db::run(&tables, &writes).unwrap();
-        support::held_to_the_judges_batches(
-            &tables,
-            &format!("entry {}, {}", event.number, event.name),
-        );
+        let at = format!("entry {}, {}", event.number, event.name);
+        support::held_to_the_judges_batches(&tables, &at);
+        support::held_to_the_map(&tables, &at);
+        support::held_to_the_book(&tables, event);
     }
+    support::held_to_every_page(&tables, "the log");
 }
 
 /// A version that the generator made: its claim, its version, and the
@@ -349,16 +352,224 @@ fn outline_args(made: &[Made]) -> Vec<String> {
     args
 }
 
+/// Relationships between three contexts, and what a person does with each:
+/// the contexts, invariants that bind one of them, relationships, some
+/// with a term and some with a source, and narratives that include any of
+/// these, each proposed by an agent and some amended, and accepts and
+/// rejects of any of them in any order. The first acts, the same in each
+/// log, relate two accepted contexts with a source, a term and a
+/// narrative, so each log holds a row of each table of the context map. A
+/// proposal that a command refuses does not happen; an accept that a
+/// command refuses is committed by hand, and counts for nothing.
+fn relationships(place: &Place, numbers: &mut Numbers, persons: [(&str, &str); 2]) {
+    const CONTEXTS: [&str; 3] = ["catalog", "checkout", "shipping"];
+    let tried = |args: &[&str]| -> Option<String> {
+        let mut all = args.to_vec();
+        all.push("--json");
+        let outcome = place.run(&all);
+        match outcome.code {
+            0 => {
+                let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
+                Some(answer["version"].as_str().unwrap_or_default().to_owned())
+            }
+            2 => None,
+            _ => panic!("{args:?}: {outcome:?}"),
+        }
+    };
+    let mut made: Vec<(String, String)> = Vec::new();
+    for name in CONTEXTS {
+        let glob = format!("shop:src/{name}/**");
+        let statement = "It owns its part.";
+        let args = ["propose", "context", name, statement, "--path", &glob];
+        let version = tried(&[&args[..], &["--provenance", "the-generator"]].concat()).unwrap();
+        made.push((name.to_owned(), version));
+    }
+    for name in ["price", "money"] {
+        let args = ["propose", "term", name, "A word of the shop."];
+        let bound = ["--repository", "shop", "--provenance", "the-generator"];
+        let version = tried(&[&args[..], &bound].concat()).unwrap();
+        made.push((name.to_owned(), version));
+    }
+    // The first eight acts, which nothing can refuse.
+    let provenance = ["--provenance", "the-generator"];
+    let first = |kind: &str, name: &str, extra: &[&str]| -> (String, String) {
+        let head = ["propose", kind, name, "The generator wrote it first."];
+        let version = tried(&[&head[..], extra, &provenance].concat()).unwrap();
+        (name.to_owned(), version)
+    };
+    let accepts = |(name, version): &(String, String)| {
+        let named = format!("{name}@{version}");
+        tried(&["accept", &named, "--key", persons[0].1]).unwrap();
+    };
+    accepts(&made[0]);
+    accepts(&made[1]);
+    made.push(first(
+        "invariant",
+        "binds-first",
+        &["--context", CONTEXTS[0]],
+    ));
+    made.push(first(
+        "relationship",
+        "relates-first",
+        &[
+            "--pattern",
+            "conformist",
+            "--upstream",
+            CONTEXTS[0],
+            "--downstream",
+            CONTEXTS[1],
+            "--source",
+            "binds-first",
+            "--term",
+            "price=catalog",
+        ],
+    ));
+    accepts(&made[made.len() - 2]);
+    accepts(&made[made.len() - 1]);
+    let body = place.file("story-first.md", support::NARRATIVE);
+    made.push(first(
+        "narrative",
+        "story-first",
+        &["--body", &body, "--includes", "relates-first"],
+    ));
+    accepts(&made[made.len() - 1]);
+    for act in 8..30 {
+        let proposes = numbers.below(8);
+        // An invariant that binds a context, or a next version of one,
+        // which can bind another.
+        if proposes == 0 {
+            let amended = newest_binding(&made, numbers);
+            let (name, base) = amended.map_or_else(
+                || (format!("binds-{act}"), None),
+                |(name, base)| (name, Some(base)),
+            );
+            let statement = format!("A context holds what the generator wrote at {act}.");
+            let context = CONTEXTS[numbers.below(3)];
+            let mut args = vec!["propose", "invariant", &name, &statement];
+            args.extend(["--context", context]);
+            if let Some(base) = &base {
+                args.extend(["--amends", base]);
+            }
+            args.extend(provenance);
+            if let Some(version) = tried(&args) {
+                made.push((name, version));
+            }
+            continue;
+        }
+        // A narrative that includes one or two of the claims made before.
+        if proposes == 1 {
+            let told: Vec<&(String, String)> = made
+                .iter()
+                .filter(|(name, _)| !name.starts_with("story-"))
+                .collect();
+            let included: std::collections::BTreeSet<String> = (0..2)
+                .map(|_| told[numbers.below(told.len())])
+                .map(|(name, version)| format!("{name}@{version}"))
+                .collect();
+            let included: Vec<String> = included.into_iter().collect();
+            let name = format!("story-{act}");
+            let mut args = narrative_args(place, &name, None, &included, act);
+            args.extend(provenance.map(str::to_owned));
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            if let Some(version) = tried(&args) {
+                made.push((name, version));
+            }
+            continue;
+        }
+        if proposes < 4 {
+            let upstream = numbers.below(3);
+            let downstream = (upstream + 1 + numbers.below(2)) % 3;
+            let mut args = vec![
+                "--pattern",
+                "conformist",
+                "--upstream",
+                CONTEXTS[upstream],
+                "--downstream",
+                CONTEXTS[downstream],
+                "--provenance",
+                "the-generator",
+            ];
+            let term = format!(
+                "{}={}",
+                ["price", "money"][numbers.below(2)],
+                CONTEXTS[upstream]
+            );
+            if numbers.below(3) > 0 {
+                args.extend(["--term", &term]);
+            }
+            let source = made
+                .iter()
+                .rfind(|(name, _)| name.starts_with("binds-"))
+                .map(|(name, version)| format!("{name}@{version}"));
+            if let Some(source) = source.as_ref().filter(|_| numbers.below(2) == 0) {
+                args.extend(["--source", source]);
+            }
+            let amended = if numbers.below(3) == 0 {
+                made.iter()
+                    .rfind(|(name, _)| name.starts_with("relates-"))
+                    .cloned()
+            } else {
+                None
+            };
+            let (name, base) = match amended {
+                Some((name, base)) => (name, Some(base)),
+                None => (format!("relates-{act}"), None),
+            };
+            if let Some(base) = &base {
+                args.extend(["--amends", base]);
+            }
+            let statement = format!("They relate as the generator wrote at {act}.");
+            let head = ["propose", "relationship", &name, &statement];
+            if let Some(version) = tried(&[&head[..], &args].concat()) {
+                made.push((name, version));
+            }
+            continue;
+        }
+        let (name, version) = &made[numbers.below(made.len())];
+        let named = format!("{name}@{version}");
+        let (person, key) = persons[numbers.below(2)];
+        if numbers.below(4) == 0 && name.starts_with("relates-") {
+            tried(&["reject", &named, "--reason", "the generator", "--key", key]);
+        } else if tried(&["accept", &named, "--key", key]).is_none() {
+            place.append_by_hand(
+                &support::accept_entry(person, name, version),
+                Some(std::path::Path::new(key)),
+            );
+        }
+    }
+}
+
+/// The newest version of an invariant that [`relationships`] made, by its
+/// name and version, which `numbers` picks, or none in half of its picks.
+fn newest_binding(made: &[(String, String)], numbers: &mut Numbers) -> Option<(String, String)> {
+    let names: std::collections::BTreeSet<&str> = made
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .filter(|name| name.starts_with("binds-"))
+        .collect();
+    if numbers.below(2) == 0 {
+        return None;
+    }
+    let name = *names.iter().nth(numbers.below(names.len().max(1)))?;
+    made.iter().rfind(|(made, _)| made == name).cloned()
+}
+
 /// The log that the generator seeded with `seed` makes, in a store that
 /// ada and bea hold: proposals of invariants by agents and by persons,
 /// some of two repositories, each citing up to two versions made before,
 /// one of them as its cause in some; amendments; accepts and rejects, by
 /// the versions' authors and by others, some of the rejects a send back
 /// or a drop; withdrawals by their authors; supersessions; narratives that include versions made before,
-/// with notes, and new versions of them that answer the notes; and
-/// versions of the outline of the book, one of them the log's last
-/// entry. Each act runs as a command; an accept that a command refuses is
-/// committed by hand, and counts for nothing.
+/// with notes, and new versions of them that answer the notes; contexts
+/// of one repository and of two, invariants that bind them, and new
+/// versions of them that change their repositories; relationships between
+/// contexts, as [`relationships`] makes them; and versions of the outline of
+/// the book, one of them the log's last entry. Of the acts before the
+/// relationships, four of each ten are fixed, whatever the seed: a version of
+/// a context, an invariant that binds one, an invariant of two repositories,
+/// and its send back, its drop or its withdrawal. Each act runs as a command;
+/// an accept that a command refuses is committed by hand, and counts for
+/// nothing.
 fn generated(seed: u64) -> Place {
     let place = Place::new();
     let ada = place.made();
@@ -369,6 +580,9 @@ fn generated(seed: u64) -> Place {
     // The claims that a person accepted a version of, which may stand
     // still.
     let mut accepted: Vec<String> = Vec::new();
+    // Each context, with its newest version and that version's
+    // repositories.
+    let mut contexts: Vec<(&str, String, &[&str])> = Vec::new();
     // A command whose refusal the generator takes as an act that does
     // not happen.
     let tried = |args: &[&str]| -> Option<Value> {
@@ -382,22 +596,34 @@ fn generated(seed: u64) -> Place {
         }
     };
     for act in 0..60 {
-        let author = numbers.below(3).checked_sub(1);
+        // The act's place among its ten, and the number of the ten.
+        let (turn, ten) = (act % 10, act / 10);
+        let author = match turn {
+            5 => None,
+            _ => numbers.below(3).checked_sub(1),
+        };
         let by: Vec<&str> = match author {
             Some(person) => vec!["--key", persons[person].1],
             None => vec!["--provenance", "the-generator"],
         };
         let cited: Vec<String> = (0..numbers.below(3))
-            .filter(|_| !made.is_empty())
+            .filter(|_| !made.is_empty() && !matches!(turn, 4 | 5))
             .map(|_| {
                 let at = numbers.below(made.len());
                 format!("{}@{}", made[at].name, made[at].version)
             })
             .collect();
-        match numbers.below(9) {
+        let what = match turn {
+            3 => 9,
+            4 | 5 => 0,
+            6 if ten % 3 == 0 => 5,
+            6 => 4,
+            _ => numbers.below(9),
+        };
+        match what {
             // A first version of an invariant, or a new version of one.
             0 | 1 => {
-                let amended = if numbers.below(2) == 0 {
+                let amended = if !matches!(turn, 4 | 5) && numbers.below(2) == 0 {
                     newest_of(&made, "claim-", &mut numbers)
                         .map(|made| (made.name.clone(), made.version.clone()))
                 } else {
@@ -411,6 +637,12 @@ fn generated(seed: u64) -> Place {
                 let mut args = vec!["propose", "invariant", &name, &statement];
                 match &base {
                     Some(base) => args.extend(["--amends", base]),
+                    None if turn == 4 => {
+                        args.extend(["--context", contexts[ten % contexts.len()].0]);
+                    }
+                    None if turn == 5 => {
+                        args.extend(["--repository", "shop", "--repository", "billing"]);
+                    }
                     None => match numbers.below(3) {
                         0 => args.extend(["--repository", "shop"]),
                         1 => args.extend(["--repository", "shop", "--repository", "billing"]),
@@ -460,11 +692,18 @@ fn generated(seed: u64) -> Place {
                 if made.is_empty() {
                     continue;
                 }
-                let target = &made[numbers.below(made.len())];
+                let target = match turn {
+                    6 => made.last().unwrap(),
+                    _ => &made[numbers.below(made.len())],
+                };
                 let named = format!("{}@{}", target.name, target.version);
                 let key = persons[numbers.below(2)].1;
                 let mut args = vec!["reject", &named, "--reason", "the generator", "--key", key];
-                match numbers.below(3) {
+                let round = match turn {
+                    6 => ten % 3,
+                    _ => numbers.below(3),
+                };
+                match round {
                     0 => {}
                     1 => args.push("--send-back"),
                     _ => args.push("--drop"),
@@ -476,7 +715,10 @@ fn generated(seed: u64) -> Place {
                 if made.is_empty() {
                     continue;
                 }
-                let target = &made[numbers.below(made.len())];
+                let target = match turn {
+                    6 => made.last().unwrap(),
+                    _ => &made[numbers.below(made.len())],
+                };
                 let named = format!("{}@{}", target.name, target.version);
                 let mut args = vec!["withdraw", &named, "--reason", "the generator"];
                 match target.author {
@@ -542,6 +784,47 @@ fn generated(seed: u64) -> Place {
                     });
                 }
             }
+            // A first version of a context, of one repository and then of
+            // two, or a new version of one with other repositories.
+            9 => {
+                let (name, base, repositories): (&str, Option<String>, &[&str]) = match ten {
+                    0 => ("context-one", None, &["shop"]),
+                    1 => ("context-two", None, &["billing", "shop"]),
+                    _ => {
+                        let (name, base, held) = &contexts[ten % contexts.len()];
+                        let next: &[&str] = match held {
+                            ["shop"] => &["shop", "till"],
+                            ["till"] => &["billing", "shop"],
+                            _ => &["till"],
+                        };
+                        (*name, Some(base.clone()), next)
+                    }
+                };
+                let statement = format!("A context that the generator wrote at {act}.");
+                let globs: Vec<String> = repositories
+                    .iter()
+                    .map(|repository| format!("{repository}:src/{name}/**"))
+                    .collect();
+                let mut args = vec!["propose", "context", name, &statement];
+                for glob in &globs {
+                    args.extend(["--path", glob]);
+                }
+                if let Some(base) = &base {
+                    args.extend(["--amends", base]);
+                }
+                args.extend(&by);
+                if let Some(answer) = tried(&args) {
+                    let version = answer["version"].as_str().unwrap().to_owned();
+                    contexts.retain(|(held, _, _)| *held != name);
+                    contexts.push((name, version.clone(), repositories));
+                    contexts.sort();
+                    made.push(Made {
+                        name: name.to_owned(),
+                        version,
+                        author,
+                    });
+                }
+            }
             // A version of the outline of the book, or a note on a
             // version of a narrative.
             _ => {
@@ -578,6 +861,7 @@ fn generated(seed: u64) -> Place {
             }
         }
     }
+    relationships(&place, &mut numbers, persons);
     // Last, a new version of each narrative with open notes, which
     // answers them, and then a version of the outline: the book that the
     // tables end with is the one that the outline's proposal wrote, which
@@ -632,6 +916,7 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
         "v1.Rejected",
         "v1.Withdrawn",
         "v1.Noted",
+        "v8.Proposed",
     ] {
         assert!(acts.contains(act), "no {act} in {acts:?}");
     }
@@ -651,6 +936,38 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
         "version that names a cause",
         &|act| matches!(act, Act::Proposed { claim, .. } if claim.cause.is_some()),
     );
+    let context_of = |act: &Act| match act {
+        Act::Proposed { claim, attach, .. } if claim.kind == boom::claim::Kind::Context => Some((
+            claim.name.clone(),
+            boom::judge::repositories(attach.as_ref()).to_vec(),
+        )),
+        _ => None,
+    };
+    for count in [1, 2] {
+        holds(&format!("context of {count} repositories"), &|act| {
+            context_of(act).is_some_and(|(_, repositories)| repositories.len() == count)
+        });
+    }
+    holds("version that binds a context", &|act| {
+        matches!(act, Act::Proposed { attach, .. }
+            if !boom::judge::contexts(attach.as_ref()).is_empty())
+    });
+    let moved = logs.iter().any(|held| {
+        let mut repositories = std::collections::BTreeMap::new();
+        held.logged
+            .iter()
+            .filter_map(|event| {
+                context_of(&Entry::parse(&Event::signed_of(&event.args)).unwrap().act)
+            })
+            .any(|(name, now)| {
+                let before = repositories.insert(name, now.clone());
+                before.is_some_and(|before| before != now)
+            })
+    });
+    assert!(
+        moved,
+        "no next version of a context that changes its repositories"
+    );
     holds("send back", &|act| {
         matches!(
             act,
@@ -669,8 +986,20 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
             }
         )
     });
+    for table in ledger::table_names() {
+        if !table.starts_with("map_") {
+            continue;
+        }
+        assert!(
+            logs.iter().any(|held| {
+                let tables = ledger::replay(&held.logged).unwrap();
+                !ledger::rows_of(&tables, table).unwrap().is_empty()
+            }),
+            "no row of {table}"
+        );
+    }
     for held in logs {
-        held_to_the_judges_batches(&held.logged);
+        held_to_the_judge_after_each_event(&held.logged);
         held_to_the_judges_replay(held);
     }
 }

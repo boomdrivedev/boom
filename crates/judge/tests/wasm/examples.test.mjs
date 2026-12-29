@@ -10,11 +10,14 @@
 // example's accepter not yet sent, of the sends after entry 0, of the
 // design book, of the levels and of the act of each `asked` of the
 // example's acts, with the authors of its signed part, compared with the
-// example's rows, the intents' among them, its `waiting`, its `closed`,
+// example's rows, the intents' and the context map's among them, its `waiting`, its `closed`,
 // its `pages`, its `unsent`, its `sends`, its `book`, its `levels` and its
 // `acts`, and the module's authors of a person's act and its signed part of
-// a person's note held to the judge's words
-// (booms-webassembly-judge-is-held-to-the-examples-by-bun;
+// a person's note held to the judge's words. SQL over the tables alone
+// gives the batches, the levels and the page of each version too, but for
+// a paragraph's words, held to the module's answers
+// (a-stores-materializers-write-what-a-view-reads;
+// booms-webassembly-judge-is-held-to-the-examples-by-bun;
 // boom-publishes-example-ledgers-that-its-tests-replay;
 // booms-judge-crate-gives-a-narratives-page;
 // booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends;
@@ -224,6 +227,116 @@ function batchesBySql(db) {
 }
 
 /**
+ * The levels that the rows of `db` give, by SQL alone, as a page reads
+ * them, each in the form of an example's `levels`.
+ */
+function levelsBySql(db) {
+  const claims = (level, status) =>
+    db
+      .query(
+        "SELECT claims.name AS claim, claims.kind, versions.version, versions.statement FROM level_claims AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE held.level = ? AND versions.status = ? ORDER BY claims.name, claims.term, versions.proposed_in",
+      )
+      .all(level, status)
+      .map((claim) => ({
+        ...claim,
+        narratives: db
+          .query(
+            "SELECT DISTINCT book.name FROM page_claims AS held JOIN book ON book.name = held.claim AND book.version = held.version WHERE book.part <> 'outline' AND held.included = ? ORDER BY book.name",
+          )
+          .all(claim.claim)
+          .map(({ name }) => name),
+        open_notes: db
+          .query("SELECT count(*) AS open FROM page_notes WHERE claim = ? AND open = 1")
+          .get(claim.claim).open,
+      }));
+  return db
+    .query("SELECT * FROM levels ORDER BY repository, context")
+    .all()
+    .map((row) => ({
+      level: row.level,
+      repository: row.repository,
+      context:
+        row.context === null
+          ? null
+          : {
+              ...db
+                .query(
+                  "SELECT name, version, status, statement FROM versions WHERE name = ? AND version = ?",
+                )
+                .get(row.context, row.context_version),
+              globs: db
+                .query(
+                  "SELECT paths.repository || ':' || paths.pattern AS glob FROM paths JOIN claims ON claims.name = paths.name AND claims.standing = paths.version WHERE paths.name = ? ORDER BY paths.position",
+                )
+                .all(row.context)
+                .map(({ glob }) => glob),
+            },
+      accepted: claims(row.level, "accepted"),
+      proposed: claims(row.level, "proposed"),
+    }));
+}
+
+/**
+ * The page of `claim`@`version` that the rows of `db` give, by SQL alone,
+ * in the form of the module's page without the words of a paragraph.
+ */
+function pageBySql(db, claim, version) {
+  const { kind, term } = db
+    .query(
+      "SELECT claims.kind, claims.term FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
+    )
+    .get(claim, version);
+  const included = db
+    .query(
+      "SELECT held.paragraph, held.included AS claim, held.included_version AS version, claims.kind, versions.statement, versions.status FROM page_claims AS held JOIN versions ON versions.name = held.included AND versions.version = held.included_version JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE held.claim = ? AND held.version = ? ORDER BY held.position",
+    )
+    .all(claim, version);
+  const namedAt = (number) =>
+    included
+      .filter(({ paragraph }) => paragraph === number)
+      .map(({ paragraph: _, ...shown }) => shown);
+  // Each note on a version of the claim, and of no term of the same word
+  // that binds something else.
+  const notes = db
+    .query(
+      "SELECT held.version, held.paragraph, held.shown FROM page_notes AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version WHERE held.claim = ? AND versions.term = ? ORDER BY held.entry",
+    )
+    .all(claim, term);
+  const related = db
+    .query("SELECT relationship, line FROM page_relationships WHERE claim = ? AND version = ?")
+    .get(claim, version);
+  return {
+    claim,
+    kind,
+    version,
+    paragraphs: db
+      .query(
+        "SELECT number, kind, fingerprint, html FROM page_paragraphs WHERE claim = ? AND version = ? ORDER BY number",
+      )
+      .all(claim, version)
+      .map((paragraph) => ({
+        ...paragraph,
+        claims: namedAt(paragraph.number),
+        notes: notes
+          .filter((note) => note.version === version && note.paragraph === paragraph.number)
+          .map(({ shown }) => JSON.parse(shown)),
+      })),
+    unnamed: namedAt(null),
+    others: notes.filter((note) => note.version !== version).map(({ shown }) => JSON.parse(shown)),
+    ...(related && { relationship: JSON.parse(related.relationship), line: related.line }),
+  };
+}
+
+/** The module's page `page` without the words of its paragraphs, which no row holds. */
+function withoutWords(page) {
+  return {
+    ...page,
+    paragraphs: page.paragraphs.map(({ words: _, ...paragraph }) => paragraph),
+    others: page.others.map(({ paragraph_words: _, ...note }) => note),
+  };
+}
+
+/**
  * Where what the module made differs from the example, the example and
  * the first difference: of each table's rows, naming the table and the
  * row, then of the batches that wait, naming `waiting` and the batch,
@@ -414,6 +527,32 @@ describe("the WebAssembly judge", () => {
     expect(held.closed).toBeGreaterThan(0);
   });
 
+  test("gives the levels and the pages from the rows alone", () => {
+    const held = { claims: 0, included: 0, unnamed: 0, notes: 0, others: 0, related: 0 };
+    for (const example of examples) {
+      const db = loaded(example.events);
+      const read = reader(db);
+      const levels = levelsBySql(db);
+      expect(levels, example.name).toEqual(JSON.parse(judge.levels(read)));
+      held.claims += levels.flatMap(({ accepted, proposed }) => [...accepted, ...proposed]).length;
+      for (const { name, version } of db.query("SELECT name, version FROM versions").all()) {
+        const page = pageBySql(db, name, version);
+        expect(page, `${example.name}: ${name}@${version}`).toEqual(
+          withoutWords(JSON.parse(judge.narrative(name, version, address, read))),
+        );
+        held.included += page.paragraphs.flatMap(({ claims }) => claims).length;
+        held.unnamed += page.unnamed.length;
+        held.notes += page.paragraphs.flatMap(({ notes }) => notes).length;
+        held.others += page.others.length;
+        held.related += page.relationship ? 1 : 0;
+      }
+      db.close();
+    }
+    for (const [what, count] of Object.entries(held)) {
+      expect(count, what).toBeGreaterThan(0);
+    }
+  });
+
   test("makes the rows of intents, intent_versions and claim_intents of the example intents", () => {
     const example = examples.find((one) => one.name === "intents");
     const made = replay(example.events, example.accepter, example.pages, example.acts);
@@ -421,6 +560,18 @@ describe("the WebAssembly judge", () => {
       expect(example.tables[table].length).toBeGreaterThan(0);
       expect(made.tables[table]).toEqual(example.tables[table]);
     }
+  });
+
+  test("gives the page of the relationship that a note is on, with its line", () => {
+    const example = examples.find((one) => one.name === "relationships");
+    const page = example.pages.find((one) => one.claim === "shipping-is-a-customer-of-checkout");
+    expect(page.relationship.pattern).toBe("customer_supplier");
+    expect(page.line).toBe("checkout -> shipping: customer and supplier");
+    const db = loaded(example.events);
+    expect(JSON.parse(judge.narrative(page.claim, page.version, address, reader(db)))).toEqual(
+      page,
+    );
+    db.close();
   });
 
   test("names the example, the table and the row where a row is not the judge's", () => {
@@ -736,6 +887,94 @@ describe("the WebAssembly judge", () => {
     `);
   });
 
+  test("gives one act for one batch, asked for alone or in a list", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const [{ asked, signed, signed_data }] = example.acts;
+    const { claim, version, ...rest } = asked;
+    const db = loaded(example.events);
+    const listed = judge.act(
+      JSON.stringify({ ...rest, batches: [{ claim, version }] }),
+      reader(db),
+    );
+    db.close();
+    expect(JSON.parse(listed)).toEqual({ signed, signed_data });
+  });
+
+  test("answers two batches in one act: accepted at once, and sent back with a note each", () => {
+    const example = examples.find((one) => one.name === "several-batches");
+    const last = example.events.at(-1);
+    const db = loaded(example.events);
+    const act = (ending) => {
+      const asked = {
+        act: ending,
+        batches: example.waiting.map(({ claim, version }) => ({ claim, version })),
+        person: example.accepter,
+        at: JSON.parse(last.args.signed).at,
+        fixed: last.number,
+      };
+      return JSON.parse(JSON.parse(judge.act(JSON.stringify(asked), reader(db))).signed);
+    };
+    const [accept, back] = [act("accept"), act("send_back")];
+    db.close();
+    expect(example.waiting.length).toBe(2);
+    const versions = example.waiting.flatMap((batch) =>
+      batch.versions.map(({ claim, version }) => ({ name: claim, version })),
+    );
+    expect(accept).toMatchObject({ act: "accepted", versions });
+    const notes = example.waiting.flatMap((batch) => batch.notes.map(({ note }) => note));
+    expect(notes.length).toBe(2);
+    expect(back).toMatchObject({ act: "rejected", round: "send_back", versions, notes });
+  });
+
+  test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const last = example.events.at(-1);
+    const head = ({ claim, version }) => ({ claim, version });
+    const waits = head(example.waiting.find((batch) => batch.shape === "ruling"));
+    const refused = head(example.waiting.find((batch) => batch.refused !== null));
+    const closed = head(example.closed[0]);
+    const asked = {
+      act: "accept",
+      person: example.accepter,
+      at: JSON.parse(last.args.signed).at,
+      fixed: last.number,
+    };
+    const cases = {
+      "one answered already": { batches: [waits, closed] },
+      "one that Boom refuses": { batches: [waits, refused] },
+      "one named twice": { batches: [waits, waits] },
+      "no batch": { batches: [] },
+      "another shape": { batches: [{ ...waits, shape: "card" }] },
+      "a batch with no version": { batches: [{ claim: waits.claim }] },
+      "a head beside the batches": { ...waits, batches: [waits] },
+      "a reason with an accept": { batches: [waits], reason: "Because." },
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, fields]) => {
+        try {
+          judge.act(JSON.stringify({ ...asked, ...fields }), reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, error.message];
+        }
+      }),
+    );
+    db.close();
+    const named = ({ claim, version }) => `the batch of ${claim}@${version}`;
+    expect(answers).toEqual({
+      "one answered already": `${named(closed)} waits no more: it is rejected`,
+      "one that Boom refuses": `${named(refused)}: Boom refuses this accept: ${named(closed).slice("the batch of ".length)} is rejected; its author proposes a new version that names the current one`,
+      "one named twice": `${named(waits)} is named twice: an act names each batch one time`,
+      "no batch": "an act names a batch: this one names none",
+      "another shape": "a batch's shape is narrative, revision or ruling: card is not",
+      "a batch with no version": "the act is not as boom reads it: missing field `version`",
+      "a head beside the batches":
+        "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `batches`, `person`, `at`, `fixed`, `reason`",
+      "a reason with an accept": "an accept gives no reason",
+    });
+  });
+
   test("refuses an act on an intent that it does not read, or that the judge refuses, saying why", () => {
     const example = examples.find((one) => one.name === "intents");
     const { asked } = example.acts.find((act) => act.asked.intent && act.asked.act === "accept");
@@ -812,17 +1051,21 @@ describe("the WebAssembly judge", () => {
       person: entry.actor.person,
       at: entry.at,
     };
-    return { events, at, signature, signed, asked };
+    return { events, at, signature, signed, rules: entry.rules, asked };
   };
 
   test("prepares a person's note: its name and its signed part, with no bytes to sign", () => {
-    const { events, at, signature, signed, asked } = firstNote();
+    const { events, at, signature, signed, rules, asked } = firstNote();
     expect(signature).toBeNull();
     const before = loaded(events.slice(0, at));
     const given = JSON.parse(judge.note(JSON.stringify(asked), reader(before)));
     before.close();
     expect(Object.keys(given).sort()).toEqual(["note", "signed"]);
-    expect(given.signed).toBe(signed);
+    // The judge writes its newest rule set, and each other byte as the
+    // example holds it.
+    const written = JSON.parse(given.signed).rules;
+    expect(written).toBeGreaterThanOrEqual(rules);
+    expect(given.signed).toBe(signed.replace(`"rules":${rules},`, `"rules":${written},`));
     const after = loaded(events.slice(0, at + 1));
     const notes = JSON.parse(judge.rows("notes", reader(after)));
     after.close();

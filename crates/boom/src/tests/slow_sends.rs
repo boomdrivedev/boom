@@ -67,18 +67,20 @@ async fn blocking<T: Send + 'static>(test: impl FnOnce() -> T + Send + 'static) 
 }
 
 /// A machine whose `boom host` serves its socket, and whose cloud holds each
-/// ask for uploads, with the word of each ask.
+/// ask for uploads, with the word of each ask. The store of `d-1` holds one
+/// entry already, since a store with none waits for the cloud's log.
 fn slow() -> (Arc<Cloud>, Arc<Machine>, Receiver<()>, Vec<u8>) {
     let cloud = Arc::new(Cloud::start());
     let asked = cloud.hold_uploads();
     let machine = Arc::new(Machine::attached_to(&cloud));
     let listed = file(1);
     machine.keep("d-1", std::slice::from_ref(&listed));
+    runtime().block_on(machine.begun());
     (cloud, machine, asked, listed)
 }
 
 /// Runs `during` while the commit of `slow-claim`, which lists a file, to
-/// the empty store of `d-1` waits on its send, then lets the cloud answer:
+/// the store of `d-1` waits on its send, then lets the cloud answer:
 /// what the commit answered. It fails where the commit was answered before.
 fn while_a_send_waits(
     during: impl FnOnce(&Machine) + Send + 'static,
@@ -91,7 +93,7 @@ fn while_a_send_waits(
         blocking(move || {
             let sends = on.clone();
             let slow =
-                std::thread::spawn(move || commit(&sends, "d-1", 0, "slow-claim", &[listed]));
+                std::thread::spawn(move || commit(&sends, "d-1", 1, "slow-claim", &[listed]));
             asked
                 .recv_timeout(ASKED_WITHIN)
                 .expect("the cloud is asked");
@@ -111,12 +113,12 @@ fn while_a_send_waits(
 fn a_read_during_a_slow_send() {
     while_a_send_waits(
         |machine| {
-            assert!(claims(machine, "d-1").is_empty());
+            assert_eq!(claims(machine, "d-1"), ["first-claim"]);
             assert!(claims(machine, "d-2").is_empty());
         },
         |machine, committed| {
-            assert_eq!(committed, Committed::Committed(1));
-            assert_eq!(claims(machine, "d-1"), ["slow-claim"]);
+            assert_eq!(committed, Committed::Committed(2));
+            assert_eq!(claims(machine, "d-1"), ["first-claim", "slow-claim"]);
         },
     );
 }
@@ -128,17 +130,17 @@ fn a_read_during_a_slow_send() {
 fn a_commit_during_a_slow_send() {
     while_a_send_waits(
         |machine| {
-            for drive in ["d-1", "d-2"] {
+            for (drive, base) in [("d-1", 1), ("d-2", 0)] {
                 assert_eq!(
-                    commit(machine, drive, 0, "quick-claim", &[]).unwrap(),
-                    Committed::Committed(1),
+                    commit(machine, drive, base, "quick-claim", &[]).unwrap(),
+                    Committed::Committed(base + 1),
                     "{drive}"
                 );
             }
         },
         |machine, committed| {
-            assert_eq!(committed, Committed::Moved(1));
-            assert_eq!(claims(machine, "d-1"), ["quick-claim"]);
+            assert_eq!(committed, Committed::Moved(2));
+            assert_eq!(claims(machine, "d-1"), ["first-claim", "quick-claim"]);
         },
     );
 }
@@ -152,7 +154,7 @@ fn a_store_that_stops_during_a_send() {
         let host = Arc::new(Mutex::new(machine.host(LONG)));
         let sends = host.clone();
         let slow = tokio::spawn(async move {
-            host::commit(&sends, "d-1", 0, vec![listing("slow-claim", &[listed])]).await
+            host::commit(&sends, "d-1", 1, vec![listing("slow-claim", &[listed])]).await
         });
         blocking(move || {
             asked
@@ -174,7 +176,7 @@ fn a_store_that_stops_during_a_send() {
             answered => panic!("{answered:?}"),
         };
         assert!(
-            why.contains("they stop before entry 1, v1.Proposed"),
+            why.contains("they stop before entry 2, v1.Proposed"),
             "{why}"
         );
         let mut held = host.lock().await;
@@ -184,7 +186,7 @@ fn a_store_that_stops_during_a_send() {
             .unwrap()
             .rows("SELECT name FROM eventlog", &[])
             .unwrap();
-        assert_eq!(events.len(), 1, "{events:?}");
+        assert_eq!(events.len(), 2, "{events:?}");
         held.shut().await;
         drop(held);
         machine.end().await;
@@ -214,7 +216,7 @@ fn a_send_longer_than_the_idle_time() {
         ));
         let on = machine.clone();
         let slow =
-            tokio::task::spawn_blocking(move || commit(&on, "d-1", 0, "slow-claim", &[listed]));
+            tokio::task::spawn_blocking(move || commit(&on, "d-1", 1, "slow-claim", &[listed]));
         blocking(move || {
             asked
                 .recv_timeout(ASKED_WITHIN)
@@ -227,7 +229,7 @@ fn a_send_longer_than_the_idle_time() {
         assert!(ended.is_err(), "it ended with a commit in hand");
         assert!(!slow.is_finished(), "the commit was answered with no send");
         cloud.answer_uploads();
-        assert_eq!(slow.await.unwrap().unwrap(), Committed::Committed(1));
+        assert_eq!(slow.await.unwrap().unwrap(), Committed::Committed(2));
         serving.await.unwrap().unwrap();
         machine.end().await;
     });

@@ -11,7 +11,7 @@ records as its tables, the views always computed from the log
 
 ### Requirement: A store for each drive on the machine
 
-boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init` and `boom import ledger` SHALL make a store.
+boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init`, `boom import ledger` and `boom host` SHALL make a store, and `boom host` SHALL write a first entry only as a command asks it to.
 
 #### Scenario: The default store
 
@@ -30,12 +30,12 @@ boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened t
 
 #### Scenario: No store yet
 
-- **WHEN** `boom propose` runs where the drive's store holds no event
+- **WHEN** `boom propose` runs where the drive's store holds no event, and no account's `host.toml` names the drive
 - **THEN** it exits 3 naming the store and saying `boom init` makes one, and no folder is made
 
 ### Requirement: A drive with no store is told the stores of its folder
 
-Where the drive's store holds no event, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.
+Where the drive has no entry, here or in the cloud, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.
 
 #### Scenario: An old ledger file beside it
 
@@ -46,6 +46,15 @@ Where the drive's store holds no event, boom SHALL name the drive and, by drive,
 
 - **WHEN** the ledger file `boom.sqlite` beside the stores was moved into the store of the drive A, and `boom show <name> --drive B` runs where the drive B has no store
 - **THEN** it exits 3, names the drive B, names the drive A among the stores of the folder with `BOOM_DRIVE=<drive>`, says that the store of the drive A holds the entries of `boom.sqlite`, says that `boom init` makes one, offers no `boom import ledger`, and makes no folder
+
+### Requirement: An account's host.toml that does not read
+
+Where the drive's store holds no event, no account's `host.toml` that reads names the drive, and one does not read, boom SHALL exit 3 and name each that does not read. It SHALL make no store and offer no `boom init`.
+
+#### Scenario: One that does not read
+
+- **WHEN** the `host.toml` of the one account does not read, and `boom query --drive d-1 --repository shop` runs with no store of `d-1`
+- **THEN** boom exits 3, names that file, and makes no store
 
 ### Requirement: The views are the store's tables
 
@@ -159,12 +168,12 @@ A write SHALL judge its entries against those rows.
 
 ### Requirement: The design book, search and what waits are tables
 
-The store SHALL keep three tables of its own: `book`, each narrative of the design book in its order, with its part, its chapter and its mark; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
+The store SHALL keep three tables of its own: `book`, each narrative of the design book by its name, with its part, its chapter and the place that the outline gives it, which give the book's order; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
 
 #### Scenario: The book read from its table
 
 - **WHEN** a person accepts an outline of two narratives, and `boom show <outline> --json` runs
-- **THEN** the `book` table holds the two narratives in the outline's order, and the answer gives the book that a full replay gives
+- **THEN** the `book` table holds the two narratives, each with its place in the outline, and the answer gives the book that a full replay gives
 
 #### Scenario: Search reads its table
 
@@ -234,8 +243,13 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: An entry of a later rule set between good entries
 
-- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 12 and then an agent's `v1.Proposed` of rule set 11
-- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 12}`, and the store's log holds four events
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 14 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 14}`, and the store's log holds four events
+
+#### Scenario: A relationship and a term of a context of a later rule set
+
+- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 14 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 14 to another
+- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 14`
 
 #### Scenario: One log under two judges
 
@@ -244,8 +258,8 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: A ledger file with an entry of a later rule set
 
-- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 12
-- **THEN** it exits 3, naming entry 4 and rule set 12, and commits nothing
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 14
+- **THEN** it exits 3, naming entry 4 and rule set 14, and commits nothing
 
 ### Requirement: A skipped event leaves its leaf alone
 
@@ -291,7 +305,7 @@ Boom SHALL refuse each write to a store whose tables stopped, exit 3 and name th
 
 ### Requirement: A reader's position never passes the stop
 
-Each answer that gives a reader its next position, `boom sends --after` and `boom intent acts --after` among them, SHALL give the last entry that the tables hold, never a later entry of the log.
+Each answer that gives a reader its next position, `boom sends --after`, `boom acts --after` and `boom intent acts --after` among them, SHALL give an entry that the tables hold, never a later entry of the log.
 
 #### Scenario: The sends of a stopped store
 
@@ -302,6 +316,25 @@ Each answer that gives a reader its next position, `boom sends --after` and `boo
 
 - **WHEN** a log of four events stopped at entry 3, and `boom intent acts --after 0 --json` runs
 - **THEN** the position that it gives is 2
+
+### Requirement: A reader's position is a settled entry
+
+Each answer that gives a reader its next position SHALL give the last settled entry, and nothing after it. An entry is settled once the store's upstream holds it. In a store with no upstream, each entry is settled. A command that opens the store alone SHALL take as settled what the store's last sync settled. Where the `host.toml` of an account does not read, a store that ever synced SHALL count as one with an upstream (`a-reader-keeps-its-own-position`).
+
+#### Scenario: An entry comes in before one that waits
+
+- **WHEN** entry 8 of this computer waits for the cloud, a reader gets position 7, and then the cloud orders a person's send back and send before it
+- **THEN** the reader at 7 gets the send back from `boom acts` and the send from `boom sends`, and the entry of this computer once the cloud holds it
+
+#### Scenario: No boom host runs
+
+- **WHEN** the store synced up to entry 7, entry 8 waits for the cloud, no `boom host` runs, and `boom sends --json` runs
+- **THEN** `head` is 7, and `sends` gives no send after it
+
+#### Scenario: A drive that never synced
+
+- **WHEN** an account's `host.toml` names the drive, its store never synced, and `boom sends --json` runs
+- **THEN** `head` is 0
 
 ### Requirement: boom verify checks a stopped store up to its stop
 
@@ -354,3 +387,41 @@ The store SHALL hold the tables of the batches, `waiting_batches`, `waiting_batc
 
 - **WHEN** a table was edited by another program, and `boom verify` builds the tables again
 - **THEN** the log holds the same events, byte for byte, and each table equals the replay
+
+### Requirement: The map's tables are for a reader that runs no judge
+
+The store SHALL hold the tables of the context map, `map_repositories`, `map_contexts`, `map_relationships`, `map_claims`, `map_terms` and `map_narratives`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them, but `boom verify`, which checks them against a replay.
+
+#### Scenario: A row of the map edited by hand
+
+- **WHEN** another program changes the `statement` of a row of `map_contexts`, and `boom show <context> --json` runs
+- **THEN** the answer gives the statement that the context's author proposed
+
+#### Scenario: boom verify builds the map again
+
+- **WHEN** `boom verify --json` then runs
+- **THEN** it exits 0, names `map_contexts` as built again, and the row gives the statement that the context's author proposed
+
+#### Scenario: Tables of a boom that wrote no map
+
+- **WHEN** a store's tables were made by a boom that had no table of the map, and a command of this boom reads the store
+- **THEN** the tables are built again from the whole log, and the map's rows are those that a full replay gives
+
+### Requirement: The tables of the book's pages are for a reader that runs no judge
+
+The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes` and `page_relationships`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them. Each SHALL compute the levels and a version's page as it did.
+
+#### Scenario: A paragraph's row edited by hand
+
+- **WHEN** another program changes the `html` of a row of `page_paragraphs`, and `boom page` serves that version
+- **THEN** the page gives the paragraph as its author wrote it
+
+#### Scenario: boom verify builds the pages again
+
+- **WHEN** `boom verify --json` then runs
+- **THEN** it exits 0, names `page_paragraphs` as built again, and the row gives the paragraph as its author wrote it
+
+#### Scenario: Tables of a boom that wrote no page
+
+- **WHEN** a store's tables were made by a boom that had none of the six tables, and a command of this boom reads the store
+- **THEN** the tables are built again from the whole log, and the rows of the six are those that a full replay gives

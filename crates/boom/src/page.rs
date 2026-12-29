@@ -2117,8 +2117,7 @@ impl Server {
             };
             let asked = crate::act::Asked {
                 ending,
-                claim: batch.head.name,
-                version: batch.head.version,
+                batches: vec![crate::act::Head::of(batch.head.name, batch.head.version)],
                 person,
                 at: env.clock.now(),
                 fixed: store.fixed()?,

@@ -476,6 +476,39 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 - **WHEN** boom's test asks the judge for chuck's drop of a revision that waits, with the reason `Not now.`
 - **THEN** the signed part names the act `rejected`, `round` `drop`, the reason `Not now.`, each proposed version of the revision and no note
 
+### Requirement: One act answers several batches
+
+`boom-judge` SHALL write one signed part for a person's accept, send back or drop of several batches that wait, each given by the claim and the version of its head and, where two batches have one head, its shape. The signed part SHALL name each proposed version that the batches take one time, in the order of the batches given, and a send back each note that its reject leaves open. An act on one batch SHALL have the same bytes, asked for alone or in a list of one.
+
+#### Scenario: Two batches accepted at once
+
+- **WHEN** two rulings wait, and boom's test asks the judge for chuck's accept of both, signs it one time and commits it
+- **THEN** one entry names both versions in the order asked, and both are `accepted`
+
+#### Scenario: Two batches sent back with a note each
+
+- **WHEN** chuck wrote a note on each of two rulings that wait, and boom's test asks the judge for chuck's send back of both
+- **THEN** one signed part says `send_back` and names both versions and both notes
+
+#### Scenario: One batch in either form
+
+- **WHEN** boom's test asks the judge for the accept of one ruling by `claim` and `version`, and again by `batches` with that one batch
+- **THEN** both give the same bytes, which name the version by `name` and `version`
+
+### Requirement: An act on several batches is written whole or not at all
+
+The judge SHALL judge an accept of several batches whole. Where one of the batches waits no more, or the judge refuses it, the judge SHALL write nothing, and SHALL say why in words that start `the batch of <claim>@<version>`.
+
+#### Scenario: One of two batches answered already
+
+- **WHEN** chuck accepted one of two rulings, and boom's test asks the judge for chuck's accept, send back and drop of both
+- **THEN** the judge refuses each, saying that the batch of the accepted version waits no more, as it is accepted, and the other ruling waits as before
+
+#### Scenario: A batch that needs the others
+
+- **WHEN** a relationship and its two contexts wait, and boom's test asks the judge for one accept of the three, the relationship first
+- **THEN** the judge writes it, though it refuses the accept of the relationship alone
+
 ### Requirement: The judge writes the signed part of a person's act on an intent
 
 `boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered.
@@ -606,6 +639,20 @@ The WebAssembly module SHALL export `act`, which takes the act asked as JSON tex
 
 - **WHEN** the WebAssembly test replays the example `claims` into SQLite in memory and asks the module for the accept of its first batch that waits
 - **THEN** `signed_data` decodes from base64url to bytes that begin with `SSHSIG` and end with the SHA-512 of `signed`
+
+### Requirement: The module takes one act on several batches
+
+The module's `act` SHALL take an act on several batches as JSON text of `act`, `batches`, `person`, `at`, `fixed` and an optional `reason`. `batches` SHALL be an array that gives, in place of `claim` and `version`, the `claim`, the `version` and an optional `shape` of each batch's head. It SHALL give `signed` and `signed_data` as for an act on one batch.
+
+#### Scenario: Two batches in one act from the module
+
+- **WHEN** the WebAssembly test replays the example `several-batches` and asks the module for the accept and the send back of its two batches that wait
+- **THEN** each gives one signed part that names the versions of both, and the send back names the note on each
+
+#### Scenario: An act on several batches that one refuses
+
+- **WHEN** the WebAssembly test gives the module's `act`, after the example `narratives`, an accept of a ruling that waits with a closed batch, and one of the ruling with the batch that Boom refuses
+- **THEN** each call throws, and its message starts with the batch that refuses the act, and says why
 
 ### Requirement: The module takes a person's act on an intent
 
@@ -844,22 +891,12 @@ boom's flake SHALL give, for each system that it gives, the package `boom-judge-
 
 ### Requirement: The judge reads in full only the claims an event judges
 
-For each event, the materializer and a write's judge before it commits SHALL read each version, with its `proposer` and its `proposal`, of each claim that the event's act proposes, accepts, rejects, withdraws or notes on, of each claim that those versions supersede, of each claim that a note it names is on, and of each outline it reads. Each other claim that the event names SHALL come from its versions' other columns alone, with none of its notes, supersessions or bodies read.
+For each event, the materializer and a write's judge SHALL read each version, with its `proposer` and its `proposal`, of each claim that the act proposes, accepts, rejects, withdraws or notes on, of each claim that those versions supersede, of each claim that a note it names is on, and of each outline it reads.
 
 #### Scenario: A proposal that cites a claim
 
 - **WHEN** boom's test folds, through a read that keeps what it hands the judge, a log in which fifty proposals each cite with `--source` a claim of twenty versions, whose proposers and proposals hold a marker that no other column of `versions` holds
 - **THEN** no row that a read of those fifty events hands the judge holds the marker
-
-#### Scenario: A cited claim costs two reads
-
-- **WHEN** boom's test folds a proposal that cites one claim, and the same proposal that cites none, each onto the same tables
-- **THEN** the first fold makes the reads of the second and two more: the cited claim's row and its versions
-
-#### Scenario: The reads and the bytes of a fold
-
-- **WHEN** boom's test folds those fifty proposals once onto a cited claim of one version and once onto a cited claim of twenty, each version's proposer and proposal together over 1,000 bytes
-- **THEN** both folds make as many reads, and the second hands the judge fewer than 300 more bytes, each row counted as its JSON, for each event and each further version
 
 #### Scenario: An author's accept of a version of a cited claim
 
@@ -871,14 +908,47 @@ For each event, the materializer and a write's judge before it commits SHALL rea
 - **WHEN** boom's test generates logs of proposals that cite other claims, accepts and rejects by the versions' authors and by others, withdrawals, supersessions, narratives with notes and an outline, and brings each into a store
 - **THEN** the store's tables hold the state that the judge's replay of the log in memory builds, which reads no table, and each table is the one that a replay of the log's events makes
 
-### Requirement: The book's read takes in full only the claims it needs
+### Requirement: One read gives every version that an event only cites
 
-Where an event changes the design book, the judge SHALL read each outline, and each narrative and context that a note is on, with its versions' proposers and proposals, and each other narrative and context from its versions' other columns alone. The book that it writes SHALL be the book that a read of every claim in full gives.
+Of each claim that an event names and does not judge, the judge SHALL read the version named, and of a context its shown version, from the columns of `versions` but `proposer` and `proposal`, with no other version and none of the claim's notes, supersessions or bodies. One read SHALL give all of them.
+
+#### Scenario: The claims that a version cites cost one read
+
+- **WHEN** boom's test folds a proposal that cites none, the same proposal that cites one claim of three versions, and the same that cites two claims, each onto the same tables
+- **THEN** the second and the third make the reads of the first and one more, which gives one row for each version cited
+
+#### Scenario: The reads and the bytes of a fold
+
+- **WHEN** boom's test folds those fifty proposals once onto a cited claim of one version and once onto a cited claim of twenty, each version's proposer and proposal together over 1,000 bytes
+- **THEN** both folds make as many reads, and the second hands the judge fewer than 100 more bytes, each row counted as its JSON, for each event
+
+### Requirement: The judge's cost for an entry does not grow with the log
+
+The reads that the materializer makes for an event, the rows that they give, the rows that its statements write and the steps that SQLite takes for them SHALL be as many in a store of any length, but for the right edge of the log's tree, one row for each perfect subtree, and for what grows with what the entry itself names.
+
+#### Scenario: One entry of each kind on two logs
+
+- **WHEN** boom's test makes a made-up log of 100 entries and one of 1,000, and adds to each one entry of each kind, on claims, persons and intents that the logs do not name
+- **THEN** each kind makes as many reads, gets as many rows but those of the tree's edge and of the outline, writes as many rows but those of the tree, and takes SQLite as many steps but those of the tree and of a read that names the outline, on both
+
+#### Scenario: The count at the size of a working store
+
+- **WHEN** a person runs `moon run boom:count-reads`
+- **THEN** it prints the reads, the rows read, the rows written and the steps of one entry of each kind, held equal on logs of 1,000 and 10,000 entries, or exits 1 and names each kind whose cost differs, with each statement whose steps do
 
 #### Scenario: A note on a narrative among others
 
 - **WHEN** boom's test folds a note on one narrative of a log that holds twenty other narratives, which no note is on and whose proposers and proposals hold a marker that no other column of `versions` holds
-- **THEN** no row that a read of the note's event hands the judge holds the marker, and the table `book` holds the rows of the book that the judge computes from every narrative, context and outline read in full
+- **THEN** no row that a read of the note's event hands the judge names another narrative or the outline, and the table `book` holds the rows of the book that the judge computes from every narrative, context and outline read in full
+
+### Requirement: An event reads persons, repositories and bodies only where its act needs them
+
+The materializer SHALL read the persons and their keys only for a person's act, the repositories only for a repository that an owner sets, the outlines only for a version of an outline, and the versions that came in from a file only for an import. It SHALL read a body's paragraphs only for a note on one, and only those of the version noted.
+
+#### Scenario: An agent's proposal
+
+- **WHEN** boom's test folds an agent's proposal
+- **THEN** no read takes a row of `persons`, `keys`, `repositories`, `approvals` or `book`
 
 ### Requirement: The table versions is indexed by claim in the order proposed
 

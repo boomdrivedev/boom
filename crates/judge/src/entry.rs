@@ -14,8 +14,8 @@ use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 use weir_instance::{Checkers, Refused};
 
-use crate::claim::Proposal;
-use crate::events::{v1, v2, v5, v6, v7};
+use crate::claim::{Kind, Proposal};
+use crate::events::{v1, v2, v5, v6, v7, v8};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -1377,19 +1377,9 @@ impl Entry {
                 })
             }
             Some("proposed") => {
-                // Version 5 holds a relationship, which this boom reads and
-                // does not hold
-                // (a-relationship-is-proposed-in-version-5-of-booms-store).
-                if value
-                    .get("claim")
-                    .and_then(|claim| claim.get("kind"))
-                    .and_then(serde_json::Value::as_str)
-                    == Some("relationship")
-                {
-                    return Err(
-                        "it proposes a relationship, and this boom holds no relationship"
-                            .to_owned(),
-                    );
+                let not_held = not_held_of(&value);
+                if !not_held.is_empty() {
+                    return Err(not_held.join("; "));
                 }
                 let part: ProposedPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
@@ -1609,6 +1599,51 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
+/// Each part of the proposal `value` that a published version of the
+/// store's schema holds and this boom does not, in words: the form that
+/// version 5 gives a relationship, an example, a correlation, a context's
+/// tiers and a list of superseded claims. Passed over in silence, each
+/// would say less here than its author wrote.
+fn not_held_of(value: &serde_json::Value) -> Vec<String> {
+    let Some(claim) = value.get("claim") else {
+        return Vec::new();
+    };
+    let mut parts = Vec::new();
+    match claim.get("kind").and_then(serde_json::Value::as_str) {
+        Some("relationship") if claim.get("relationship").is_none() => parts.push(format!(
+            "a relationship is a {}, whose claim holds `relationship`: this one holds none",
+            v8::Proposed::NAME
+        )),
+        Some("example") => {
+            parts.push("it proposes an example, and this boom holds no example".to_owned());
+        }
+        _ => {}
+    }
+    if value.get("correlation").is_some() {
+        parts.push("it holds a correlation, and this boom reads no correlation id".to_owned());
+    }
+    for (field, words) in [
+        ("testing_tier", "testing tier"),
+        ("planning_tier", "planning tier"),
+    ] {
+        if claim.get(field).is_some() {
+            parts.push(format!(
+                "its claim holds a {words}, and this boom reads no {words}"
+            ));
+        }
+    }
+    if claim
+        .get("supersedes")
+        .is_some_and(serde_json::Value::is_array)
+    {
+        parts.push(
+            "its claim holds a list of superseded claims, and this boom reads no list of superseded claims"
+                .to_owned(),
+        );
+    }
+    parts
+}
+
 /// The name of the event that boom writes for each act, `v<N>.<Name>`,
 /// by the act's name as an entry writes it; another tool's act is
 /// `v1.Appended`. A key's add and its removal are events of version 2,
@@ -1617,8 +1652,8 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 /// intent's version is version 7's
 /// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
-/// [`Event::of`] writes one whose claim names its intents as a
-/// `v5.Proposed`. boom writes a person's accept and reject as version 1,
+/// [`Event::of`] writes a relationship as a `v8.Proposed` and any other
+/// whose claim names its intents as a `v5.Proposed`. boom writes a person's accept and reject as version 1,
 /// which their host reports; the cloud writes a member's as version 2,
 /// which [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
@@ -1647,8 +1682,8 @@ pub fn event_name(act: &str) -> &'static str {
 /// The events that an entry of the act `act` may be, the one that boom
 /// writes first: an accept is `v1.Accepted` or `v2.Accepted`, a reject
 /// `v1.Rejected` or `v2.Rejected`, one act in two events, a proposal
-/// `v1.Proposed` or `v5.Proposed`, and each other act is the one event of
-/// [`event_name`]. Version 2's accept and reject
+/// `v1.Proposed`, `v5.Proposed` or `v8.Proposed`, and each other act is
+/// the one event of [`event_name`]. Version 2's accept and reject
 /// are a member's act that the cloud writes under the member's own
 /// permission
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
@@ -1659,7 +1694,7 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         "registered" => &[v1::Registered::NAME],
         "key_added" => &[v2::KeyAdded::NAME],
         "key_removed" => &[v2::KeyRemoved::NAME],
-        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME],
+        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME, v8::Proposed::NAME],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
         "noted" => &[v1::Noted::NAME],
@@ -1717,12 +1752,13 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 21] = [
+const READINGS: [Reading; 22] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
     reading::<v1::Proposed>(),
     reading::<v5::Proposed>(),
+    reading::<v8::Proposed>(),
     reading::<v1::Accepted>(),
     reading::<v2::Accepted>(),
     reading::<v1::RepositorySet>(),
@@ -1753,8 +1789,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 21] = {
-    let mut names = [""; 21];
+pub const EVENT_NAMES: [&str; 22] = {
+    let mut names = [""; 22];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -1900,13 +1936,14 @@ impl Blob {
 /// keeps no list of the schema's files or versions of its own, and a test
 /// holds these to the generated `VERSIONS`
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-const SCHEMAS: [weir_instance::Version<'static>; 6] = [
+const SCHEMAS: [weir_instance::Version<'static>; 7] = [
     crate::events::v1::SCHEMA,
     crate::events::v2::SCHEMA,
     crate::events::v3::SCHEMA,
     crate::events::v5::SCHEMA,
     crate::events::v6::SCHEMA,
     crate::events::v7::SCHEMA,
+    crate::events::v8::SCHEMA,
 ];
 
 /// The registry of each version's shared definitions, each at
@@ -2193,13 +2230,19 @@ impl Event {
             .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
-        // A version of a claim that names its intents is a `v5.Proposed`,
-        // and one that names none a `v1.Proposed`.
-        let names_intents = value
-            .as_ref()
-            .and_then(|value| value.get("claim")?.get("intents")?.as_array())
+        // A relationship is a `v8.Proposed`, any other version that names
+        // its intents a `v5.Proposed`, and one that names none a
+        // `v1.Proposed`.
+        let claim = value.as_ref().and_then(|value| value.get("claim"));
+        let relates = claim
+            .and_then(|claim| claim.get("kind")?.as_str())
+            .is_some_and(|kind| kind == Kind::Relationship.as_str());
+        let names_intents = claim
+            .and_then(|claim| claim.get("intents")?.as_array())
             .is_some_and(|intents| !intents.is_empty());
-        let name = if act == "proposed" && names_intents {
+        let name = if act == "proposed" && relates {
+            v8::Proposed::NAME
+        } else if act == "proposed" && names_intents {
             v5::Proposed::NAME
         } else {
             event_name(&act)
@@ -2332,8 +2375,8 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, a version that names its intents
-    /// a `v5.Proposed`, each blob it carries hashes to
+    /// name is one of the entry's act's, a relationship a `v8.Proposed`, a
+    /// version that names its intents no `v1.Proposed`, each blob it carries hashes to
     /// its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
     /// file it lists is one its entry names, listed once. An event that
@@ -2349,6 +2392,19 @@ impl Event {
             ));
         }
         if let Act::Proposed { claim, .. } = &entry.act {
+            if self.name != v8::Proposed::NAME && claim.kind == Kind::Relationship {
+                return Err(format!(
+                    "it is a {} of a relationship: a relationship is a {}",
+                    self.name,
+                    v8::Proposed::NAME
+                ));
+            }
+            if self.name == v8::Proposed::NAME && claim.supersedes.is_some() {
+                return Err(format!(
+                    "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
+                    self.name
+                ));
+            }
             if self.name == v1::Proposed::NAME && !claim.intents.is_empty() {
                 return Err(
                     "it is a v1.Proposed whose claim names intents: a version that names its intents is a v5.Proposed"
@@ -2478,7 +2534,6 @@ impl Entry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::claim::Kind;
 
     fn registration() -> Entry {
         Entry {
@@ -2992,7 +3047,7 @@ mod tests {
     }
 
     /// Each event of the Rust that weir writes has one class, and the
-    /// events that stop the tables are these three, so an event that a
+    /// events that stop the tables are these five, so an event that a
     /// later set adds fails here until someone decides its reading
     /// (a-reader-names-each-event-by-its-stores-generated-definition,
     /// a-gate-check-fails-what-it-cannot-read).
@@ -3010,7 +3065,10 @@ mod tests {
             [
                 crate::events::v3::Recorded::NAME,
                 v6::IntentAnswered::NAME,
+                v7::Proposed::NAME,
                 v7::RepositorySet::NAME,
+                v8::Deprecated::NAME,
+                v8::RepositorySet::NAME,
             ]
         );
         assert!(of(Class::Skip).is_empty());
@@ -3107,31 +3165,31 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 21);
+        assert_eq!(EVENT_NAMES.len(), 22);
         for (act, written, events, definition) in [
             (
                 "accepted",
                 "v1.Accepted",
-                ["v1.Accepted", "v2.Accepted"],
+                &["v1.Accepted", "v2.Accepted"][..],
                 "accepted_entry",
             ),
             (
                 "rejected",
                 "v1.Rejected",
-                ["v1.Rejected", "v2.Rejected"],
+                &["v1.Rejected", "v2.Rejected"],
                 "rejected_entry",
             ),
             (
                 "proposed",
                 "v1.Proposed",
-                ["v1.Proposed", "v5.Proposed"],
+                &["v1.Proposed", "v5.Proposed", "v8.Proposed"],
                 "proposed_entry",
             ),
         ] {
             assert_eq!(event_name(act), written);
             assert_eq!(events_of(act), events);
             for event in events {
-                assert!(EVENT_NAMES.contains(&event), "{event}");
+                assert!(EVENT_NAMES.contains(event), "{event}");
                 assert_eq!(definition_of(event), Some(definition));
             }
         }
@@ -3764,8 +3822,8 @@ mod tests {
 
     /// A version of a claim that names its intents is a `v5.Proposed`, and
     /// one that names none a `v1.Proposed`; a `v1.Proposed` whose claim
-    /// names intents does not hold, and a relationship reads as none that
-    /// this boom holds.
+    /// names intents does not hold, and a relationship in version 5's form
+    /// says which event a relationship is.
     #[test]
     fn a_version_that_names_its_intents_is_a_v5_proposed() {
         let mut named = proposal();
@@ -3795,7 +3853,93 @@ mod tests {
         let relationship = signed.replace(r#""kind":"invariant""#, r#""kind":"relationship""#);
         assert_eq!(
             Entry::parse(&relationship),
-            Err("it proposes a relationship, and this boom holds no relationship".to_owned())
+            Err("a relationship is a v8.Proposed, whose claim holds `relationship`: this one holds none".to_owned())
         );
+    }
+
+    /// A relationship is a `v8.Proposed`, with its intents or none, and an
+    /// event of version 1 or 5 of one does not hold.
+    #[test]
+    fn a_relationship_is_a_v8_proposed() {
+        let mut entry = attached(Some(Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        }));
+        let Act::Proposed { claim, .. } = &mut entry.act else {
+            panic!("a proposal");
+        };
+        claim.kind = Kind::Relationship;
+        claim.scenarios = Vec::new();
+        claim.relationship = Some(
+            serde_json::from_str(
+                r#"{"pattern":"shared_kernel","contexts":["checkout@bbbbbbbbbbbb","core-utils@cccccccccccc"]}"#,
+            )
+            .unwrap(),
+        );
+        for intents in [
+            Vec::new(),
+            vec!["orders-ship-in-a-day@0123456789ab".to_owned()],
+        ] {
+            let mut entry = entry.clone();
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            claim.intents = intents;
+            claim.version = claim.fingerprint(None);
+            let signed = entry.signed_part();
+            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
+            let event = Event::of(&signed, None, &[]);
+            assert_eq!(event.name, "v8.Proposed");
+            assert_eq!(event.check(&entry), Ok(()));
+            assert_eq!(held_to_definition("v8.Proposed", &signed), Ok(()));
+            for name in ["v1.Proposed", "v5.Proposed"] {
+                let other = Event {
+                    name: name.to_owned(),
+                    ..event.clone()
+                };
+                assert_eq!(
+                    other.check(&entry),
+                    Err(format!(
+                        "it is a {name} of a relationship: a relationship is a v8.Proposed"
+                    ))
+                );
+            }
+        }
+    }
+
+    /// What version 8 holds and this boom does not is refused by its name.
+    #[test]
+    fn a_part_of_version_8_that_boom_does_not_read() {
+        let signed = proposal().signed_part();
+        for (from, to, words) in [
+            (
+                r#""kind":"invariant""#,
+                r#""kind":"example""#,
+                "this boom holds no example",
+            ),
+            (
+                r#""claim":{"#,
+                r#""correlation":"8c1f","claim":{"#,
+                "this boom reads no correlation id",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"testing_tier":"critical","#,
+                "this boom reads no testing tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"planning_tier":"manual","#,
+                "this boom reads no planning tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
+                "this boom reads no list of superseded claims",
+            ),
+        ] {
+            let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
+            assert!(why.contains(words), "{words}: {why}");
+        }
     }
 }

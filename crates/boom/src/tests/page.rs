@@ -2327,7 +2327,10 @@ fn the_page_of_a_proposed_decision() {
         html.contains(&format!("boom reject {BINDS}@{v1} --reason")),
         "{html}"
     );
-    assert!(!html.contains("method=\"post\""), "{html}");
+    // The page's settings name no key, so it gives no form that ends the
+    // round; a note takes no key, so each paragraph has its note form.
+    assert!(!html.contains("waiting/act"), "{html}");
+    assert!(html.contains("/note\" data-at=\"p1\""), "{html}");
 }
 
 #[test]

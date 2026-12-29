@@ -11,7 +11,10 @@
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
 //! `boom page` draws a narrative and a claim from it, and the cloud's page
 //! from the WebAssembly module's, which finds a note's selected words in a
-//! paragraph's words.
+//! paragraph's words. The materializer writes the same page of each version
+//! as rows, but for each paragraph's words, for a reader that runs no judge
+//! (a-stores-materializers-write-what-a-view-reads); [`page`] reads none
+//! of those rows.
 
 use std::collections::BTreeMap;
 
@@ -23,6 +26,7 @@ use crate::html;
 use crate::judge::Status;
 use crate::narrative;
 use crate::notes::Shown;
+use crate::relationship::Relationship;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
@@ -43,6 +47,9 @@ pub struct Page {
     pub unnamed: Vec<Included>,
     /// Each note on another version of the claim, in the order written.
     pub others: Vec<Other>,
+    /// How the two contexts of a relationship relate; none for a claim of
+    /// another kind.
+    pub relationship: Option<Relationship>,
 }
 
 /// A note on another version of the page's claim, with the words of its
@@ -119,9 +126,10 @@ impl Included {
 
 impl Page {
     /// The page in its one JSON form, which the WebAssembly module gives
-    /// and each example's `pages` holds.
+    /// and each example's `pages` holds: a relationship's gives
+    /// `relationship`, as its entry holds it, and its `line` too.
     pub fn json(&self) -> Value {
-        json!({
+        let mut json = json!({
             "claim": self.claim,
             "kind": self.kind.as_str(),
             "version": self.version,
@@ -140,7 +148,12 @@ impl Page {
                 .collect::<Vec<_>>(),
             "unnamed": self.unnamed.iter().map(Included::json).collect::<Vec<_>>(),
             "others": self.others.iter().map(Other::json).collect::<Vec<_>>(),
-        })
+        });
+        if let Some(relationship) = &self.relationship {
+            json["relationship"] = json!(relationship);
+            json["line"] = json!(relationship.line());
+        }
+        json
     }
 }
 
@@ -188,19 +201,10 @@ pub fn page(
             kind: paragraph.kind,
             fingerprint: paragraph.fingerprint.clone(),
             words: paragraph.words.clone(),
-            html: match &paragraph.paragraph {
-                Some(found) => html::paragraph(&found.events, &shown.proposal.images, address),
-                None => format!("<p>{}</p>", html::escape(statement)),
-            },
+            html: html_of(paragraph, statement, &shown.proposal.images, address),
             claims: Vec::new(),
             notes: Vec::new(),
         })
-        .collect();
-    // The paragraphs of the body, which name the claims it includes: the
-    // statement names none.
-    let found: Vec<&narrative::Paragraph> = numbered
-        .iter()
-        .filter_map(|paragraph| paragraph.paragraph.as_ref())
         .collect();
     let mut unnamed = Vec::new();
     for (name, meant) in includes {
@@ -219,11 +223,12 @@ pub fn page(
             statement: included.proposal.statement.clone(),
             status: included.status,
         };
-        match found
-            .iter()
-            .position(|paragraph| paragraph.names(&body, name))
+        let first = first_naming(&numbered, &body, name);
+        match paragraphs
+            .iter_mut()
+            .find(|paragraph| Some(paragraph.number) == first)
         {
-            Some(at) => paragraphs[at + 1].claims.push(included),
+            Some(paragraph) => paragraph.claims.push(included),
             None => unnamed.push(included),
         }
     }
@@ -277,7 +282,45 @@ pub fn page(
         paragraphs,
         unnamed,
         others,
+        relationship: shown.proposal.relationship.clone(),
     }))
+}
+
+/// The HTML of `paragraph`, one of a version whose statement is
+/// `statement` and which names `images`, each image at `address` and its
+/// fingerprint: the statement as text in one `<p>`, or a paragraph of the
+/// body by [`html::paragraph`]. The page and the rows of `page_paragraphs`
+/// both take it.
+pub(crate) fn html_of(
+    paragraph: &narrative::Numbered,
+    statement: &str,
+    images: &[String],
+    address: &str,
+) -> String {
+    match &paragraph.paragraph {
+        Some(found) => html::paragraph(&found.events, images, address),
+        None => format!("<p>{}</p>", html::escape(statement)),
+    }
+}
+
+/// The number of the first paragraph of `body` among `paragraphs`, a
+/// version's, that names the claim `name`; none where none does. The
+/// statement names none. The page and the rows of `page_claims` both take
+/// it.
+pub(crate) fn first_naming(
+    paragraphs: &[narrative::Numbered],
+    body: &str,
+    name: &str,
+) -> Option<u64> {
+    paragraphs
+        .iter()
+        .find(|numbered| {
+            numbered
+                .paragraph
+                .as_ref()
+                .is_some_and(|paragraph| paragraph.names(body, name))
+        })
+        .map(|numbered| numbered.number)
 }
 
 /// The body that `fingerprint` names, read from the tables; empty for a

@@ -95,31 +95,6 @@ const select = (page, n, words) =>
     { n, words },
   );
 
-// Chromium's own protocol for `page`, opened before a form is sent: while
-// a form's request waits, Playwright holds its own reads of the page, and
-// the opening of a session, until the navigation ends.
-const protocol = (page) => page.context().newCDPSession(page);
-
-// What `read`, run in the page through `cdp`, gives once it gives
-// something, within `bound` milliseconds, as the page's own script would
-// read it.
-const settles = async (cdp, read, bound = 5000) => {
-  const until = Date.now() + bound;
-  for (;;) {
-    const { result } = await cdp.send("Runtime.evaluate", {
-      expression: `(${read.toString()})()`,
-      returnByValue: true,
-    });
-    if (result.value) {
-      return result.value;
-    }
-    if (Date.now() > until) {
-      throw new Error("the page never showed it");
-    }
-    await new Promise((done) => setTimeout(done, 50));
-  }
-};
-
 test.describe("with the script off", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -201,26 +176,43 @@ test("An open form survives a sent note", async ({ page }) => {
 // The Drop of the narrative's own acts.
 const drop = (page) => page.locator("form.round").first().getByRole("button", { name: "Drop" });
 
-// The acts' form and the note form of paragraph 2, once the page asks
-// there for a touch.
-const asksForTheDrop = (cdp) =>
-  settles(cdp, () => {
-    const box = document.querySelector("form.round .box.asking");
-    const two = document.querySelector("section#p2 details.write form");
-    return (
-      box !== null && {
-        box: box.textContent.replace(/\s+/g, " "),
-        twoDisabled: two.elements.words.disabled,
-        twoWords: two.elements.words.value,
-        twoOpen: two.closest("details").open,
-      }
-    );
+// Has the page report, from now on and until it is left, the box that
+// asks for the touch in the acts' form and the note form of paragraph 2,
+// and gives what waits for the first report that holds a box. The page
+// reports by itself: once the form's request has started, Chromium holds
+// each read of the page until the answer replaces it, and the box is then
+// gone.
+const watchesTheDrop = async (page) => {
+  let shown = null;
+  await page.exposeFunction("boomTestSaw", (now) => {
+    shown = now;
   });
+  await page.evaluate(() => {
+    window.setInterval(() => {
+      const box = document.querySelector("form.round .box.asking");
+      const two = document.querySelector("section#p2 details.write form");
+      if (box) {
+        window.boomTestSaw({
+          box: box.textContent.replace(/\s+/g, " "),
+          twoDisabled: two.elements.words.disabled,
+          twoWords: two.elements.words.value,
+          twoOpen: two.closest("details").open,
+        });
+      }
+    }, 50);
+  });
+  return async () => {
+    await expect
+      .poll(() => shown, { message: "the page asks for the touch", timeout: 20_000 })
+      .not.toBeNull();
+    return shown;
+  };
+};
 
 test("The touch asked at the form", async ({ page }) => {
   await page.goto(narrative);
   await at(page, 2).summary.click();
-  const cdp = await protocol(page);
+  const asksForTheDrop = await watchesTheDrop(page);
   // Each load of the page, and each request, from the send on.
   const loads = [];
   const requests = [];
@@ -230,7 +222,7 @@ test("The touch asked at the form", async ({ page }) => {
   // navigation.
   await drop(page).click({ noWaitAfter: true });
 
-  const shown = await asksForTheDrop(cdp);
+  const shown = await asksForTheDrop();
   expect(shown.box).toContain("Touch your security key to sign the drop.");
   expect(shown.box).toMatch(/Touch your security key when it blinks: ED25519-SK SHA256:/);
   expect(shown).toMatchObject({ twoDisabled: true, twoOpen: true });
@@ -251,9 +243,9 @@ test("An open form survives a waiting key", async ({ page }) => {
   const two = at(page, 2);
   await two.summary.click();
   await two.box.fill("Name the keeper.");
-  const cdp = await protocol(page);
+  const asksForTheDrop = await watchesTheDrop(page);
   await drop(page).click({ noWaitAfter: true });
-  const shown = await asksForTheDrop(cdp);
+  const shown = await asksForTheDrop();
   expect(shown.box).toContain("Touch your security key to sign the drop.");
   expect(shown).toMatchObject({ twoDisabled: true, twoWords: "Name the keeper.", twoOpen: true });
 

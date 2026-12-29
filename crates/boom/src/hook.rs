@@ -16,6 +16,7 @@
 //! contexts that a session got in the record of the session, outside
 //! each repository and outside the store.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
@@ -24,6 +25,7 @@ use crate::claim::Kind;
 use crate::cli::Env;
 use crate::db::Stopped;
 use crate::judge::{Claim, State, Version};
+use crate::relationship::Relationship;
 use crate::rules::{Counts, OPENING};
 use crate::store::{self, Wanted};
 use crate::{context, repository, terms, Failure};
@@ -186,10 +188,13 @@ pub fn session_layer(
     ))
 }
 
-/// The counts of the claims that a context gives at the edit: its rules,
-/// then its decisions and its assumptions, where it has them.
-pub fn edit_counts(claims: &[Given<'_>]) -> String {
+/// The counts of what a context gives at the edit: its `relationships`,
+/// its rules, then its decisions and its assumptions, where it has them.
+pub fn edit_counts(relationships: usize, claims: &[Given<'_>]) -> String {
     let mut parts = Vec::new();
+    if relationships > 0 {
+        parts.push(count(relationships, "relationship", "relationships"));
+    }
     let rules = rules(claims).len();
     if rules > 0 {
         parts.push(count(rules, "rule", "rules"));
@@ -206,15 +211,20 @@ pub fn edit_counts(claims: &[Given<'_>]) -> String {
     repository::words(&parts)
 }
 
+/// A relationship, its accepted version, and how it relates its contexts.
+type Related<'a> = (&'a Claim, &'a Version, &'a Relationship);
+
 /// The edit layer of `context`, which comes before the first edit in it
 /// (the-first-edit-in-a-context-gives-its-rules): the context with its
-/// globs, each rule with its body as `boom show` gives it, then the
+/// globs, the line of each accepted relationship that names it, each rule
+/// with its body as `boom show` gives it, then the
 /// decisions and the assumptions by name. `body` gives the text of the
 /// body of a version.
 /// Boom reads no heading in a body, so a body in another form comes
 /// whole.
 pub fn edit_layer(
     (context, version): Given<'_>,
+    relationships: &[Related<'_>],
     claims: &[Given<'_>],
     mut body: impl FnMut(&Version) -> Result<Option<String>, Failure>,
 ) -> Result<String, Failure> {
@@ -225,6 +235,15 @@ pub fn edit_layer(
         version.proposal.statement,
         version.proposal.paths.join(", ")
     );
+    for (claim, version, relationship) in relationships {
+        text.push_str(&format!(
+            "{} {}@{}: {}\n",
+            claim.kind.as_str(),
+            claim.name,
+            version.proposal.version,
+            relationship.line()
+        ));
+    }
     let rules = rules(claims);
     if !rules.is_empty() {
         text.push_str(&format!("Rules, {}:\n", rules.len()));
@@ -423,7 +442,7 @@ pub fn session_start(
     let cwd = field(event, "cwd")
         .map(PathBuf::from)
         .or_else(|| env.cwd.clone());
-    let given = store::read_only(&path, Wanted::Accepted, |db, read| {
+    let given = store::read_now(&path, Wanted::Accepted, |db, read| {
         let Some(repository) = repository::find(
             None,
             env.boom_repository.as_deref(),
@@ -437,12 +456,18 @@ pub fn session_start(
             return Ok(None);
         }
         // A narrative and an outline are read by a person and never given
-        // as a rule: session start gives no line for one.
+        // as a rule, and a relationship comes at the first edit in one of
+        // its contexts: session start gives no line for one.
         let claims: Vec<Given<'_>> = read
             .state
             .standing_for(Some(&repository), &[])
             .into_iter()
-            .filter(|(claim, _)| !matches!(claim.kind, Kind::Narrative | Kind::Outline))
+            .filter(|(claim, _)| {
+                !matches!(
+                    claim.kind,
+                    Kind::Narrative | Kind::Outline | Kind::Relationship
+                )
+            })
             .collect();
         if claims.is_empty() {
             return Ok(None);
@@ -548,7 +573,7 @@ struct Gives {
 /// checks the text that the tool writes for old words, as
 /// `boom terms check --hook` does. Then it finds the contexts of the
 /// file that the record of the session does not hold and that an
-/// accepted claim binds. It stops the edit one time, with the old words
+/// accepted claim binds or an accepted relationship names. It stops the edit one time, with the old words
 /// first and then the rules, and puts each context that it gives into
 /// the record.
 pub fn pre_tool_use(
@@ -564,7 +589,7 @@ pub fn pre_tool_use(
     if !path.exists() {
         return Ok(None);
     }
-    store::read_only(&path, Wanted::Accepted, |conn, read| {
+    store::read_now(&path, Wanted::Accepted, |conn, read| {
         let Some(repository) = terms::repository_of(
             &file,
             None,
@@ -578,7 +603,15 @@ pub fn pre_tool_use(
         let shown = file.display().to_string();
 
         // The old words of the text that the tool writes.
-        let terms = terms::accepted(&read.state, &repository);
+        let fallen = match &inside {
+            Some(inside) => context::falls_in_state(&read.state, &repository, inside)?,
+            None => Vec::new(),
+        };
+        let names: Vec<String> = context::names(&fallen)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let terms = terms::accepted(&read.state, &repository, &names);
         let mut old = 0;
         let mut old_words = String::new();
         for (name, text) in &texts {
@@ -591,11 +624,8 @@ pub fn pre_tool_use(
         // The rules of each new context of the file.
         let mut gives: Vec<Gives> = Vec::new();
         let record = record_of(env, event);
-        if let (true, Some(record), Some(inside)) =
-            (delivered(&read.repositories, &repository), &record, &inside)
-        {
-            for context in context::falls_in_state(&read.state, &repository, inside)? {
-                let name = context::names(std::slice::from_ref(&context))[0].to_owned();
+        if let (true, Some(record)) = (delivered(&read.repositories, &repository), &record) {
+            for name in names {
                 if record.holds(&name) {
                     continue;
                 }
@@ -603,15 +633,16 @@ pub fn pre_tool_use(
                 let Some(given) = context_of(&read.state, &name) else {
                     continue;
                 };
-                if claims.is_empty() {
+                let relationships = read.state.relationships_of(&name);
+                if claims.is_empty() && relationships.is_empty() {
                     continue;
                 }
-                let layer = edit_layer(given, &claims, |version| {
+                let layer = edit_layer(given, &relationships, &claims, |version| {
                     store::body_text(conn, version.proposal.body.as_deref())
                 })?;
                 gives.push(Gives {
                     name,
-                    counts: edit_counts(&claims),
+                    counts: edit_counts(relationships.len(), &claims),
                     layer,
                 });
             }
@@ -648,10 +679,18 @@ pub fn pre_tool_use(
                 gives[0].counts.clone()
             } else {
                 let mut all: Vec<Given<'_>> = Vec::new();
+                // A relationship of two of the contexts is one.
+                let mut related: BTreeSet<&str> = BTreeSet::new();
                 for one in &gives {
                     all.extend(bound(&read.state, &one.name));
+                    related.extend(
+                        read.state
+                            .relationships_of(&one.name)
+                            .iter()
+                            .map(|(claim, ..)| claim.name.as_str()),
+                    );
                 }
-                edit_counts(&all)
+                edit_counts(related.len(), &all)
             };
             message.push(format!("{counts} for {named}"));
             if !reason.is_empty() {
@@ -662,11 +701,19 @@ pub fn pre_tool_use(
             } else {
                 (format!("the contexts {named}"), "the contexts")
             };
+            let (what, these) = if gives
+                .iter()
+                .all(|one| bound(&read.state, &one.name).is_empty())
+            {
+                ("the relationships", "keeps to them")
+            } else {
+                ("the rules", "holds these rules")
+            };
             reason.push_str(&format!(
                 "Boom: {counts} for {named}, at entry {}\n\
                  This is the first edit in this session of a file in {context_words}. \
-                 Boom stopped it so that you read the rules of {rules_words} first. \
-                 Make the edit again, so that it holds these rules.\n",
+                 Boom stopped it so that you read {what} of {rules_words} first. \
+                 Make the edit again, so that it {these}.\n",
                 read.head.0
             ));
             for one in &gives {

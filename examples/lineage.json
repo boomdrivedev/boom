@@ -350,6 +350,34 @@
       }
     ],
     "book": [],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "status-read-from-events",
@@ -381,6 +409,12 @@
         "reason": null
       }
     ],
+    "map_repositories": [],
+    "map_contexts": [],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

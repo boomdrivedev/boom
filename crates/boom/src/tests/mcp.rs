@@ -205,7 +205,14 @@ fn a_tools_arguments_are_its_commands() {
                 "view",
                 "narratives",
                 "cause",
-                "intents"
+                "intents",
+                "pattern",
+                "between",
+                "upstream",
+                "downstream",
+                "upstream_roles",
+                "downstream_roles",
+                "terms"
             ]),
             names(&["kind", "name", "statement"])
         )
@@ -220,6 +227,10 @@ fn a_tools_arguments_are_its_commands() {
         "answers",
         "narratives",
         "intents",
+        "between",
+        "upstream_roles",
+        "downstream_roles",
+        "terms",
     ] {
         assert_eq!(properties_of(propose)[edge]["type"], "array", "{edge}");
         assert_eq!(
@@ -238,7 +249,8 @@ fn a_tools_arguments_are_its_commands() {
             "term",
             "context",
             "narrative",
-            "outline"
+            "outline",
+            "relationship"
         ])
     );
     assert_eq!(properties["replaces"]["type"], "array");
@@ -927,6 +939,33 @@ fn an_outline_proposed_through_its_tool() {
     assert_eq!(signed["claim"]["kind"], "outline");
     let held = signed["claim"]["narratives"][0].as_str().unwrap();
     assert!(held.starts_with("boom-end-to-end@"), "{held}");
+}
+
+#[test]
+fn a_relationship_proposed_through_its_tool() {
+    let place = Place::new();
+    super::relationships::two_contexts(&place);
+    let result = place.call(
+        "propose",
+        json!({
+            "kind": "relationship",
+            "name": "checkout-conforms-to-catalog",
+            "statement": "Checkout takes the words of the catalog as they are.",
+            "pattern": "conformist",
+            "upstream": "catalog",
+            "downstream": "checkout",
+            "provenance": "run-1",
+        }),
+    );
+    assert_eq!(result["isError"], false, "{result}");
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["act"], "proposed");
+    let claim = &place.last_signed()["claim"];
+    assert_eq!(claim["kind"], "relationship");
+    for (side, name) in [("upstream", "catalog@"), ("downstream", "checkout@")] {
+        let context = claim["relationship"][side]["context"].as_str().unwrap();
+        assert!(context.starts_with(name), "{context}");
+    }
 }
 
 #[test]

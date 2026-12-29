@@ -394,6 +394,7 @@ pub fn import(file: &Path, location: &Location) -> Result<Moved, Failure> {
             differ.join("; ")
         )));
     }
+    location.may_begin("boom import ledger")?;
     let mut store = Store::create_or_open(location)?;
     let held: Vec<(u64, String)> = store.read(|db| {
         Ok(store::log_entries(db)?

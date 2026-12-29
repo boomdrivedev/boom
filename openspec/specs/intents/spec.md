@@ -275,7 +275,7 @@ Each command that writes an intent's version or an act on one SHALL answer, with
 
 ### Requirement: boom intent acts gives the acts after a reader's position
 
-`boom intent acts --after <entry>` SHALL give each counted entry of an intent after that entry, the oldest first, each with its number, its act, its person or its agent's provenance, its time, the intent version that it names, and its answer and the versions a split makes, and `head`, the number of the last entry that the tables hold, which the reader saves as its position. `--after` SHALL default to 0. With `--json`, the format SHALL be `boom-intent-acts/1`. It SHALL append nothing.
+`boom intent acts --after <entry>` SHALL give each counted entry of an intent after that entry, the oldest first, each with its number, its act, its person or its agent's provenance, its time, the intent version that it names, and its answer and the versions a split makes, and `head`, the number of the last settled entry that the tables hold, which the reader saves as its position. `--after` SHALL default to 0. With `--json`, the format SHALL be `boom-intent-acts/1`. It SHALL append nothing.
 
 #### Scenario: The acts after a position
 

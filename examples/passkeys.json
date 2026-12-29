@@ -183,6 +183,34 @@
     "blobs": [],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "money-has-currency",
@@ -214,6 +242,12 @@
         "reason": null
       }
     ],
+    "map_repositories": [],
+    "map_contexts": [],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],

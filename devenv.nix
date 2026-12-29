@@ -272,6 +272,10 @@ in
 
   env.BOOM_SITE_PACKAGES = "${sitePackages}";
 
+  # moon's maker has a new name, and its plugins come from there.
+  env.MOON_BUILTIN_REGISTRY_NAMESPACE = "titon";
+  env.PROTO_BUILTIN_REGISTRY_NAMESPACE = "titon";
+
   env.PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
 
   # Only .moon/cache/outputs is shared between worktrees: the rest of .moon/cache

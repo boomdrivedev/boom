@@ -78,6 +78,11 @@ Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `
 - **WHEN** `boom wait <name>@<version> --store <path> --json` runs for a version that a person accepted
 - **THEN** standard output is one JSON object whose `format` is `boom-wait/1`, with `ended` `accepted`, and boom exits 0
 
+#### Scenario: The acts answered as JSON
+
+- **WHEN** `boom acts --origin <origin> --store <path> --json` runs for an origin that no version names
+- **THEN** standard output is one JSON object whose `format` is `boom-acts/1`, with `acts` empty, `waits` empty and `head`, and boom exits 0
+
 #### Scenario: A note on an invariant answered as JSON
 
 - **WHEN** `boom note <invariant>@<version> --paragraph 0 --selected "status" "<words>" --store <path> --json` runs on a store that registers one person

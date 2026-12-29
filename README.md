@@ -45,8 +45,10 @@ claims that hold.
   version of a claim that names the intents it came from, version 6
   the five events of an intent, and version 7 `v7.IntentAnswered`, a
   person's accept, reject or split of an intent's version, which boom
-  writes in place of version 6's answer, and `v7.RepositorySet`, which
-  boom does not read yet. An accept
+  writes in place of version 6's answer, and `v7.Proposed` and `v7.RepositorySet`,
+  which boom does not read yet. Version 8 holds `v8.Proposed`, as which
+  boom writes a relationship, and `v8.Deprecated` and `v8.RepositorySet`,
+  which boom does not read yet. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
@@ -72,6 +74,20 @@ claims that hold.
   number gives the maximum 9007199254740991, the largest integer that
   JavaScript holds exactly, so the cloud and the page read each number
   as boom does.
+- **The book's pages as rows.** The materializer writes each level of the
+  store and the page of each version of every claim as rows, for a reader
+  that runs no judge, such as the cloud's page. `levels` gives each level
+  and `level_claims` the versions that bind it. `page_paragraphs` gives
+  each paragraph of a version with its HTML, and not its words.
+  `page_claims` gives the claims that a narrative includes, and
+  `page_notes` each note, with whether it is open.
+  `page_relationships` gives how the contexts of each version of a
+  relationship relate, with its one line. An event writes only
+  the rows of these tables, and of `book`, that it changes. `book` has a
+  row for each narrative by its name, and an `ORDER BY`, the judge's
+  `view::BOOK_ORDER`, gives the book's order. No command
+  and no page of `boom page` reads the six tables: each computes its
+  answer from the others.
 - **Example ledgers for each reader.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
@@ -92,7 +108,10 @@ claims that hold.
   it names. The example
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
-  `intents` holds each act on an intent and each of its states. Each image of a page keeps the address that its body
+  `intents` holds each act on an intent and each of its states, and
+  `several-batches` one act that answers several batches at once, and
+  `relationships` a relationship of each form, and `context-map` each part
+  of the context map. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
   book, its levels and its acts, so a reader that makes boom's tables holds itself
@@ -156,19 +175,24 @@ claims that hold.
   base and the claims that rest on the claim. `boom show --artifact
   <fingerprint>` writes the bytes of a file that boom keeps. boom builds
   the graph from the edges when asked, and keeps no graph.
-- **A term is a word and its meaning in one repository or the whole
-  system.** `boom propose term <word> <meaning> --repository <name>`
-  proposes one for a repository, and `--system` for the whole system.
-  Each `--replaces <old word>` names an old word that the term replaces.
-  A term binds one repository or the whole system, and never a context,
-  so one word can have a term in each repository, with a meaning for
-  each. Where one word has a term of the whole system and a term of a
-  repository, the term of the repository stands in that repository, and
-  the term of the whole system stands in each other repository. An
-  amendment of a term binds what its base binds. A person signs the old
-  words with the term. boom keeps them in the log alone: `boom show`
-  gives them to the person who accepts, and `boom query` and `boom
-  search` never give them. No list of old words goes into a repository.
+- **A term is a word and its meaning in one context, one repository or
+  the whole system.** A term binds the one context that defines it:
+  `boom propose term <word> <meaning> --context <name>` proposes it.
+  `--repository <name>` proposes a term of a repository, and `--system`
+  one of the whole system. Each `--replaces <old word>` names an old word
+  that the term replaces. One word can have a term in each of two
+  contexts, with a meaning for each, and boom refuses a term for two
+  contexts: words that contexts share bind a context drawn for them.
+  Where a file is named, the narrowest term of a word stands: the term
+  of the file's context, then the term of its repository, then the term
+  of the whole system. An amendment of a term binds what its base binds,
+  with one exception: `--amends <version> --context <name>` moves an
+  accepted term of a repository or of the whole system to one context,
+  and the accept of the move takes the wider term out of force. A person
+  signs the old words with the term. boom keeps them in the log alone:
+  `boom show` gives them to the person who accepts, and `boom query` and
+  `boom search` never give them. No list of old words goes into a
+  repository.
 - **A context owns paths.** `boom propose context <name> <statement>
   --path <repository>:<pattern>` proposes a context, and `--path` can
   come more than one time. Each glob names its repository, such as
@@ -178,6 +202,30 @@ claims that hold.
   version's fingerprint, so a person signs them. A context binds the
   repositories that its globs name. Until someone draws a context, each
   repository is one context, and drawing a context moves no claim.
+- **A context says its responsibility and has a language.** Its statement
+  says what it is responsible for, and its body says what it offers its
+  neighbours and what it leaves to them. Its language is the accepted
+  terms that bind it. `boom query` gives each context with its body and
+  its language, and in JSON as `body_text` and `language`. The page of a
+  context gives the three under "What it is responsible for", "What it
+  offers and leaves" and "Its language".
+- **A relationship says how two contexts relate.** `boom propose
+  relationship <name> <statement> --pattern <pattern>` proposes one, and
+  its statement says why they relate so. A partnership and a shared
+  kernel join two equals, each named with `--between`. Each other pattern
+  names `--upstream` and `--downstream`, and each side has its roles. The
+  pattern is one of `partnership`, `shared_kernel`, `customer_supplier`,
+  `conformist`, `anticorruption_layer`, `open_host_service` and
+  `published_language`. `--term <term>=<context>` names a term that
+  crosses, and the context that defines it. Between two contexts, a term
+  crosses in one relationship alone, and where a person accepts more than
+  one relationship of the two, each names its terms. A relationship binds
+  the repositories of its two contexts, at the versions that it names. A
+  person accepts it only between accepted contexts, accepted before it or
+  in the same accept. `boom show`, `boom query` and `boom search` give it
+  in one line, such as `catalog -> checkout: conformist; price crosses,
+  catalog defines it`. It is no rule, so `boom rules` gives none. An agent
+  gets the relationships of a context at its first edit there.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
   and consequences. An invariant's body is optional and says what it
@@ -224,8 +272,8 @@ claims that hold.
   `v5.Proposed`. `boom intents` lists the intents with their state and
   their claims, `boom intent show <name>` gives one with its versions and
   acts, and `boom intent acts --after <entry>` gives each act on an
-  intent after a reader's position, with the log's last entry, and
-  writes nothing.
+  intent after a reader's position, with the log's last settled entry,
+  and writes nothing.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
@@ -338,6 +386,13 @@ claims that hold.
   makes boom's tables and shows what waits, what a person closed, a
   narrative with its notes and the book, and writes a person's act and
   their note, with boom's own judge.
+  The materializer also writes the context map as rows, for a reader that
+  runs no judge: each repository in `map_repositories`, each accepted
+  context in `map_contexts` and each accepted relationship in
+  `map_relationships`, the claims behind a relationship in `map_claims`,
+  the terms that cross it in `map_terms`, and the narratives that cross a
+  context or a relationship in `map_narratives`. Such a reader draws the
+  map with SQL alone. No command and no page of `boom page` draws it.
   boom's flake gives the module as the package `boom-judge-wasm`, built
   by `crates/judge/build-wasm.sh`, the script that the module's test
   builds it with, so the module that a page loads is the one that the
@@ -366,7 +421,8 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none. A command of a newer version than the
+  events sync. A read starts none, but where it waits for the Boom of a
+  drive that the computer joined. A command of a newer version than the
   `boom host` that answers it has it take over, one time, and goes on as
   where none answers once it has ended. An older command, and one of no
   version, uses it as it is and never ends it, and `boom host` refuses
@@ -390,6 +446,29 @@ claims that hold.
   version where it is recorded, starts none: it says why, naming the
   newer version and the file, and exits 3. A person removes the file to
   run an older one on purpose.
+- **A computer that joins a drive gets its Boom by itself.** Where an
+  account's `host.toml` names the drive and the computer has no store of
+  it, or one with no entry, the first command starts `boom host`, which
+  makes the store and pulls the drive's log from the cloud. The command
+  waits up to 10 seconds for it. Where more is to come, it exits 3 and
+  says in one line how many entries came, and it never answers from a
+  part of the log. The file `arriving` in the store's folder marks a
+  store that is not whole yet. A session's hook waits for nothing and
+  gives nothing until the Boom is whole. A cloud that cannot be reached,
+  a refused key and a drive that the account does not hold any more are
+  one line each, with the way on. `boom init` reads the drive's store from
+  the cloud first. Where the cloud holds entries, it writes nothing, opens
+  the drive's Boom and says so. Where the cloud says that the store is
+  empty, it writes the first entry, which the cloud takes before this
+  computer's store does: of two computers at the same moment, the cloud
+  takes one entry, and the other computer drops its own and opens the
+  drive's Boom. Where the cloud does not answer, it writes nothing and
+  says so. `boom import ledger` begins a log by the same reading. Where
+  this computer began a Boom of its own before an account named the drive,
+  and the cloud's log begins with another first entry, `boom host` sets
+  that store aside whole in `aside/<time>/` of the folder of boom's stores
+  and opens the drive's Boom. The next command says once where it lies and
+  how to read it.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each
@@ -478,7 +557,9 @@ claims that hold.
   its line and the term that replaces it, and exits 2 where it finds
   one. It finds the repository of each file as `boom query` finds the
   repository of a session, and checks the file against the terms that
-  stand there: those of the repository, and those of the whole system.
+  stand for that file: those of its contexts, then those of the
+  repository, then those of the whole system. A word that is itself a
+  term of the file's context is no old word there.
   It matches an old word in another form, case
   or accent, an old word of two words in their order, and the words of
   a name in code, such as `RefundTotal`, but never an old word inside a
@@ -688,6 +769,17 @@ claims that hold.
   reject or a withdrawal, and 5 when `--timeout` ends first. `--json`
   gives `boom-wait/1`. It writes nothing, and holds the store only while
   it reads. The tool that runs the work waits with it, not the agent.
+- **boom acts gives each act after a reader's position.** `boom acts
+  --origin <origin> --after <entry>` gives each act after that entry that
+  closed a version of the origin, the oldest first, in the form that
+  `boom wait` gives it. It names the origin's versions alone, and gives
+  the notes on their claims alone. It then gives each version of the
+  origin that waits, and the log's last settled entry, which the reader
+  saves as its next position. An entry is settled once the cloud holds
+  it, and at once on a drive that no account holds. A later act comes
+  once it is settled. So a send back reaches its reader while other
+  versions wait, and a reader that was away misses no act. `--json` gives
+  `boom-acts/1`. It writes nothing and waits for nothing.
 - **A person sends the notes written outside a round in one act.** A
   note on an accepted version waits on no round, so no round's end
   sends it. The person sends every note of theirs not yet sent, on
@@ -699,7 +791,7 @@ claims that hold.
   back before it, and on a version that is not proposed. With no note
   to send, boom appends nothing. `boom sends --after <entry>` gives each
   send after a reader's position, with its notes, and the log's last
-  entry, which the reader saves as its next position, and writes
+  settled entry, which the reader saves as its next position, and writes
   nothing. Rule set 6 lets a person send.
 - **Boom's settings name the person's key.** One line in
   `~/.config/boom/config.toml` names the private key file and the
@@ -735,6 +827,9 @@ boom import adr docs/adr --repository shop --drafts drafts.json --provenance run
 boom show money-has-currency --json
 boom propose context shop-billing "The billing of the shop." \
   --path 'shop:src/billing/**' --provenance run-3
+boom propose relationship shop-orders-serve-billing "Billing takes each order as it is." \
+  --pattern conformist --upstream shop-orders --downstream shop-billing \
+  --term order=shop-orders --provenance run-3
 boom rules --repository shop
 boom query --repository shop
 boom query --path shop:src/billing/refund.rs
@@ -749,6 +844,7 @@ boom note money-has-currency@<version> --paragraph 0 --selected "its currency" \
   "Say which currencies."
 boom reject shop-end-to-end@<version> --send-back
 boom wait --origin elaboration:shop/the-refunds --timeout 9m
+boom acts --origin elaboration:shop/the-refunds --after 12
 boom send
 boom sends --after 12
 boom query --elaboration shop/the-refunds
@@ -802,15 +898,18 @@ standard input and answers with the JSON of Claude Code, or nothing.
   `MultiEdit`. It stops a write that holds an old word of an accepted
   term, and the agent reads the term to write in its place. At the
   first edit of a file in a context in a session, it stops the edit and
-  gives the rules of that context, each with its body: what breaks the
-  rule, what does not, and its source. The agent then makes the edit
+  gives the accepted relationships of that context, one line each, and
+  its rules, each with its body: what breaks the rule, what does not,
+  and its source. The agent then makes the edit
   again, and the hook is silent for that context in that session.
 - Three skills teach an agent to use Boom, in any repository that boom
   serves and with no other tool. `using-boom` reads and cites claims,
   and names the acts that are a person's. `proposing-claims` proposes
   each kind: one sentence in the place of many rules, its fields,
   Plain, no plan word, the level where the sentence holds, the links,
-  drafts and batches. `writing-narratives` explains a design in a
+  drafts and batches. It holds a guide to contexts and context maps,
+  `context-maps.md`, which an agent reads before it proposes a context or
+  a relationship. `writing-narratives` explains a design in a
   narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.
@@ -949,9 +1048,10 @@ tag.
 
 ## What it will do
 
-- **Views computed.** boom computes the rules for a scope, the decision
-  records in MADR and the context map from the ledger, as it computes
-  the design book. It writes none of them into a
+- **Views computed.** boom computes the rules for a scope and the decision
+  records in MADR from the ledger, as it computes the design book. The
+  context map is there as rows of the store's tables, and boom itself
+  draws none. It writes none of these views into a
   repository: a repository's agents get its rules from `boom query`
   (records 0005 and 0008).
 - **Checked at the merge.** `boom check` reads a change against the
@@ -990,6 +1090,32 @@ devenv shell -- moon run :#check-fast   # the gate's second layer: every check i
 devenv shell -- check-openspec          # the gate's check of the specs and the open changes
 devenv shell -- site-build              # the site, through moon
 devenv shell -- prose                   # the prose, through Vale, for its writers
+```
+
+Two tasks measure the tables, and no check runs them. `boom:made-up-log`
+writes a made-up log of a whole drive, one event on each line in the form
+of an example's `events`, to a file in the worktree. `boom:measure-book`
+prints, before and after the tables of the book's pages, the megabytes of
+a store's database, the time of its rebuild from the events, and the rows
+and the megabytes of a reader's first copy. It takes a number of entries
+of a made-up log, or the path of a store's `eventlog.db`, which it only
+reads:
+
+```sh
+sluice exec main -- moon run boom:made-up-log -- 10000 target/made-up.log
+sluice exec main -- moon run boom:measure-book -- 10000
+sluice exec main -- moon run boom:measure-book -- <path of eventlog.db>
+```
+
+What the judge costs for an entry does not grow with the log.
+`boom:count-reads` prints how often the judge reads the tables, how many
+rows it reads, how many it writes and how many steps SQLite takes for one
+entry of each kind, on a made-up log of 1,000 entries and on one of
+10,000. It fails where a kind costs more on the longer one and names the
+statement, and `boom:test` holds the same on shorter logs:
+
+```sh
+sluice exec main -- moon run boom:count-reads
 ```
 
 ## License

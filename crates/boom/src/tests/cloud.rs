@@ -4,7 +4,8 @@
 //! `POST /host/v7/file-downloads`; R2's `PUT /r2/<fingerprint>`, the URL
 //! of each upload that it gives, and R2's `GET /r2/<fingerprint>`, the URL
 //! of each download that it gives; and the store's `/sync`, which it
-//! answers 404, so each event waits to push. It answers each body in the
+//! answers 404, so each event waits to push, or passes on to the object
+//! that a test names ([`Cloud::sync_with`]). It answers each body in the
 //! form of weir's schema of calls, as weir's own stand-in of the Worker
 //! does, answers each ask as the test sets it, and records each ask for
 //! uploads or downloads, each put and each get. It is the one network
@@ -112,6 +113,8 @@ struct Shared {
     puts: Vec<Put>,
     gets: Vec<String>,
     look: Option<Look>,
+    /// The address of the object that takes each call of `/sync`.
+    object: Option<String>,
     unanswered: Vec<TcpStream>,
     /// Each ask for uploads that the stand-in holds, with its body.
     asks_held: Vec<(TcpStream, Value)>,
@@ -129,6 +132,9 @@ pub struct Cloud {
 /// The signature that each upload's and each download's URL carries, which no
 /// words of boom's may hold.
 pub const SIGNATURE: &str = "X-Amz-Signature=stand-in-signature";
+
+/// The token under which [`Cloud::sync_with`] passes a machine's calls on.
+pub const CLIENT: &str = "this-machine";
 
 impl Cloud {
     /// A stand-in that gives tokens, answers each ask for uploads and for
@@ -152,6 +158,7 @@ impl Cloud {
             puts: Vec::new(),
             gets: Vec::new(),
             look: None,
+            object: None,
             unanswered: Vec::new(),
             asks_held: Vec::new(),
             told: None,
@@ -171,6 +178,12 @@ impl Cloud {
         self.shared
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Passes each call of `/sync` on to the object at `origin`, under the
+    /// one token [`CLIENT`], by which a test names this machine to it.
+    pub fn sync_with(&self, origin: &str) {
+        self.shared().object = Some(origin.trim_start_matches("http://").to_owned());
     }
 
     /// Answers each ask for a token as `tokens`.
@@ -425,6 +438,39 @@ fn answer_bytes(mut stream: TcpStream, bytes: &[u8]) {
     let _ = stream.flush();
 }
 
+/// Passes `request`, read from `stream`, on to `object` under the token
+/// [`CLIENT`], and then what each side writes to the other, until one ends.
+fn pass_on(stream: TcpStream, request: &Request, object: &str) {
+    let Ok(mut to) = TcpStream::connect(object) else {
+        return;
+    };
+    let mut head = format!("{} {} HTTP/1.1\r\n", request.method, request.path);
+    for (name, value) in &request.headers {
+        let bearer = format!("Bearer {CLIENT}");
+        let value = if name == "authorization" {
+            &bearer
+        } else {
+            value
+        };
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    head.push_str("\r\n");
+    if to.write_all(head.as_bytes()).is_err() || to.write_all(&request.body).is_err() {
+        return;
+    }
+    let (Ok(mut from_object), Ok(mut to_client)) = (to.try_clone(), stream.try_clone()) else {
+        return;
+    };
+    let back = std::thread::spawn(move || {
+        let _ = std::io::copy(&mut from_object, &mut to_client);
+        let _ = to_client.shutdown(std::net::Shutdown::Both);
+    });
+    let mut from_client = stream;
+    let _ = std::io::copy(&mut from_client, &mut to);
+    let _ = to.shutdown(std::net::Shutdown::Both);
+    let _ = back.join();
+}
+
 /// Serves one connection: reads its request, records it, and answers it
 /// as the test set, or holds it open with no answer.
 fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
@@ -440,6 +486,13 @@ fn serve(stream: TcpStream, shared: &Mutex<Shared>, origin: &str) {
     let mut shared = shared
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if path.starts_with("/sync") {
+        if let Some(object) = shared.object.clone() {
+            drop(shared);
+            pass_on(stream, &request, &object);
+            return;
+        }
+    }
     match (request.method.as_str(), path.as_str()) {
         ("POST", "/host/v7/sync-token") => {
             shared.token_asks += 1;

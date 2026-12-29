@@ -1,0 +1,2641 @@
+{
+  "description": "Four contexts and three terms accepted, and the relationships between the contexts: an accepted shared kernel of two equals; two accepted relationships of the same two contexts, each upstream of the other with a term of its own, one of them an open host service that also offers a published language; one that waits with a note on it, and with a signed note of rule set 12 that counts for nothing, since a note carries no signature from rule set 11; and one of another program that counts for nothing, since its term crosses already. A later version of a context leaves the two relationships that name it out of date, and an agent's invariant of rule set 11 waits.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJ0oA62MoyUI95\nfC7kZK1BFZFiOIimnKNOPFtUeQK9Ydo24lTggnVetN38yyjG3KEqKVZniCfiXPmzWTgxHc\nMwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"367e7e265454\",\"base\":null,\"statement\":\"What the shop sells, and at what price.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMG04zNQKBc/5L\nahAz4S6GdLNb56Bm2Baz87/3GTbeR9purU26jYN9qGkZAuQ8usoVlj6rxP1h+4DVr2Ymqb\nng0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"c0aa5a78f80589425ad3aebaf275e033cf0b32b54ee879df0bb7382cce1fabaf\"},\"signers_last_act\":\"9d54f127f3922d7d2f33f99c443c0b2c806251d938ad0ee5ebafd9a62c42690f\",\"name\":\"catalog\",\"version\":\"367e7e265454\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"2a722346c17f\",\"base\":null,\"statement\":\"What a person buys, and how they pay.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQIQCYgtgcY1hCs\nmXvutEgyd5QWOQURebYFGZtxu5yMfkoi3VVQyfDZ3c1dqPYIXcq++hIfyReetNwwNuMSug\nkwcBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"40fe9b6f8a229457785bd989a757c26925894a051edf15f8ebd0316913e4b984\"},\"signers_last_act\":\"99b89fb437b528e3e427c5ae8d20a9bc7f4f42bb381193ed364971c51c499193\",\"name\":\"checkout\",\"version\":\"2a722346c17f\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"core-utils\",\"kind\":\"context\",\"version\":\"e2fa1d1fad99\",\"base\":null,\"statement\":\"What each part of the shop counts with.\",\"body\":null,\"paths\":[\"shop:src/core-utils/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQH2cdDiOD7ROiF\nsfI7bYhmOc7SErjgUh/3DBnfrde39LNMd1eBsiKBhdUvoFfVckyAlGaXrgclNsxcW1Yi+O\nHQUBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"85816233b7d4a43c8ab58d825c97c9af93abb9080a1950e39e6374d51665b044\"},\"signers_last_act\":\"54178baa72b6e6b4bc7c03e6a8213876a0bdd9659b6d8f12723c3ef9f06b90c5\",\"name\":\"core-utils\",\"version\":\"e2fa1d1fad99\"}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"555a5026b6a1\",\"base\":null,\"statement\":\"How an order reaches the person.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBNpYjEnaBIxf0\nE0e6YCsahTEJ5D9Jd6SHHcMlaDxpjps6N8YfHpqIbrPlhcY7RHVm4HUISa9o2WW64xm0pv\nTwMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"73431b911ee28ea5c0e8c0fe8cca61af8093d60f61a3de6c7f8a9d11a6f82c92\"},\"signers_last_act\":\"e253172a897f4b5eb6dbf1206e029f4036a93093c41aeb5ca78eb26e7861eb8f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\"}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"price\",\"kind\":\"term\",\"version\":\"896812800563\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 11,
+      "parent": 10,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQAgDi+XmmG6Z24\nDx98jJ0QhL4P4XfIzdhMfbvMeoQsrqmIyPs3QGwTZTnXSC/noSdK1IKAa86IkzCrKkzbxI\n+A0BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"6f2c9daedfb0f1c993aabb1ecc2e42a5f73dbdf3f4312d01373c5ab6c858db6d\"},\"signers_last_act\":\"2e00e9d5d50c6ead1bd1a74dc9304637497108a2b600580b048b5e36c470afbb\",\"name\":\"price\",\"version\":\"896812800563\"}"
+      }
+    },
+    {
+      "number": 12,
+      "parent": 11,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money\",\"kind\":\"term\",\"version\":\"87c99d3ee83a\",\"base\":null,\"statement\":\"An amount and its currency.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 13,
+      "parent": 12,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJhmY9zpbG0XPu\nd1OJ6gheuFv//BxNxqRo0xS3HADMXxuNRQj0i1Skgccs+T69YUR0aPuKhRSEShQpEmkzTR\nigsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"d839ec035a23570d0015f3e63c1c947efb673d0b79b234866f6239a6a4839221\"},\"signers_last_act\":\"c8b424dd229f96a1b3df42844beb55975ca687c824126ec72f944fb9defdc7cd\",\"name\":\"money\",\"version\":\"87c99d3ee83a\"}"
+      }
+    },
+    {
+      "number": 14,
+      "parent": 13,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"order-placed\",\"kind\":\"term\",\"version\":\"aff31b0f6a90\",\"base\":null,\"statement\":\"A person bought what an order names.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 15,
+      "parent": 14,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKlSjwSTEMolYy\nmH8uPNm543rJ+yAFSktCDjmDLZY/oOBWH/PVdDGCUARSzJQhfmehes8PJdBPiAAPKKjgAJ\nxwgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":14,\"head\":\"a8bcddff108cdf91705bb9e65fb99ea9c29724929f516d4b58dbfcab6e015f1c\"},\"signers_last_act\":\"5d8a5cb7371d9b07035300151c5fe694291614ffa264ca785ecd44fae56431eb\",\"name\":\"order-placed\",\"version\":\"aff31b0f6a90\"}"
+      }
+    },
+    {
+      "number": 16,
+      "parent": 15,
+      "name": "v8.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout-and-core-utils-share-money\",\"kind\":\"relationship\",\"version\":\"f15b52d355a6\",\"base\":null,\"statement\":\"Both count money in one way, and change it together.\",\"body\":null,\"relationship\":{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"],\"terms\":[{\"term\":\"money@87c99d3ee83a\",\"context\":\"core-utils@e2fa1d1fad99\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 17,
+      "parent": 16,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQA6PMrfr4vJGKM\n+7wqkcgZuyhGmWqLJMuc6XczzFF7uCiE5DP3xHL2jBgvX94kKmKI/gW+yFOuIOCRA4JZSA\nAQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"d72ae3c7f4f323efbd517aa4a059b22b5024b8440a2841f03c3570ac3f294209\"},\"signers_last_act\":\"b060c5977af33b29f69405bbc0403fa3203e4ba4eac96fb99d657b2ec96ed432\",\"name\":\"checkout-and-core-utils-share-money\",\"version\":\"f15b52d355a6\"}"
+      }
+    },
+    {
+      "number": 18,
+      "parent": 17,
+      "name": "v8.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout-takes-the-prices-of-catalog\",\"kind\":\"relationship\",\"version\":\"e3002cfb2500\",\"base\":null,\"statement\":\"The catalog gives each price in one published form, and checkout takes it as it is.\",\"body\":null,\"relationship\":{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 19,
+      "parent": 18,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQIm2gLQQCxEMAE\nUifthhpeCI6ZNaexMNTbM1npLmTEYZzLt2kldIgjMP+aRyhRbzSHhKiuNwtVIzRGUvBCAc\n2wkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":18,\"head\":\"b00d954ce1439f9ae87ffebcd6880ed166212fb9a26695b9a4cfc24b930ba308\"},\"signers_last_act\":\"76c111060d00c5c3e6e8d62b14116f78c25cb73cbec9d540a6f521978bd69bf9\",\"name\":\"checkout-takes-the-prices-of-catalog\",\"version\":\"e3002cfb2500\"}"
+      }
+    },
+    {
+      "number": 20,
+      "parent": 19,
+      "name": "v8.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog-translates-the-orders\",\"kind\":\"relationship\",\"version\":\"1532b0852d54\",\"base\":null,\"statement\":\"The catalog counts what is sold, in words of its own.\",\"body\":null,\"relationship\":{\"pattern\":\"anticorruption_layer\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"anticorruption_layer\"]},\"terms\":[{\"term\":\"order-placed@aff31b0f6a90\",\"context\":\"checkout@2a722346c17f\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 21,
+      "parent": 20,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJDX6/S6iXGC1k\n1XFGQYahymFCFyKZOtPHXtJzQV6aAssbK9WFlSfCGo3U+H07U/QxF33OTryE2T9hgsQZiD\nTgMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1648bf5f0bb55c4a96271f7ea4a7a882e481e787181e86c192285e0083535ae\"},\"signers_last_act\":\"172d857891971cd247e41dea1b0aa4c18f86f137b5073165eeeda9b85e453818\",\"name\":\"catalog-translates-the-orders\",\"version\":\"1532b0852d54\"}"
+      }
+    },
+    {
+      "number": 22,
+      "parent": 21,
+      "name": "v8.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424400,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"checkout-reads-the-prices\",\"kind\":\"relationship\",\"version\":\"b6a990d1b874\",\"base\":null,\"statement\":\"The catalog gives each price in one published form, and checkout takes it as it is.\",\"body\":null,\"relationship\":{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 23,
+      "parent": 22,
+      "name": "v8.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"shipping-is-a-customer-of-checkout\",\"kind\":\"relationship\",\"version\":\"f98332efd704\",\"base\":null,\"statement\":\"Checkout plans what an order holds with shipping, which needs it to send one.\",\"body\":null,\"relationship\":{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"customer\"]}}},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 24,
+      "parent": 23,
+      "name": "v1.Noted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQL7QUCuUUHmlot\n4ZxQbbhNpDF9gSXGLrz5w4aLHtV+0OyniZTFne4yigaITjfsYdZud5B4B1Vigtu0UnRDS9\nOQABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"b05f6a3b3ec25e20a9f5380dfc92a9c86d394c0ea9c9bb93f035b40d97d82f32\"},\"signers_last_act\":\"f721ef45ba4e090a3073dab2ec7386979fc13d678193742807659205d8e7fb31\",\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"words\":\"Say who plans it.\"}"
+      }
+    },
+    {
+      "number": 25,
+      "parent": 24,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"60cd9e1ef7f8\",\"base\":\"367e7e265454\",\"statement\":\"What the shop sells, and at what price, today.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 26,
+      "parent": 25,
+      "name": "v1.Accepted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQOcPXkhAVit5nI\nEluXvj3EzXmeGhLqkILN+ssv25qBbFsSvrxjJHb9UYjBU0Mj0/Tqzj6Emq0rPkHTQAFmP8\nTAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":25,\"head\":\"75d8573ec71010e8211c75fb160955e1fd4a38a8330507cc4ea7e69e6acc02bf\"},\"signers_last_act\":\"d73f5125f03291dcc3ddaa56776379ecbefab2578db49a56d35cd41feb9d1f38\",\"name\":\"catalog\",\"version\":\"60cd9e1ef7f8\"}"
+      }
+    },
+    {
+      "number": 27,
+      "parent": 26,
+      "name": "v1.Proposed",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":11,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 28,
+      "parent": 27,
+      "name": "v1.Noted",
+      "client": "70727913fef7701db40dd32407910832",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"words\":\"Say who plans it.\"}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "keys": [
+      {
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "person": "ada",
+        "added_in": 1,
+        "removed_in": null
+      }
+    ],
+    "claims": [
+      {
+        "name": "catalog",
+        "term": "",
+        "kind": "context",
+        "standing": "60cd9e1ef7f8"
+      },
+      {
+        "name": "catalog-translates-the-orders",
+        "term": "",
+        "kind": "relationship",
+        "standing": "1532b0852d54"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "kind": "context",
+        "standing": "2a722346c17f"
+      },
+      {
+        "name": "checkout-and-core-utils-share-money",
+        "term": "",
+        "kind": "relationship",
+        "standing": "f15b52d355a6"
+      },
+      {
+        "name": "checkout-takes-the-prices-of-catalog",
+        "term": "",
+        "kind": "relationship",
+        "standing": "e3002cfb2500"
+      },
+      {
+        "name": "core-utils",
+        "term": "",
+        "kind": "context",
+        "standing": "e2fa1d1fad99"
+      },
+      {
+        "name": "each-order-has-one-address",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "money",
+        "term": "shop",
+        "kind": "term",
+        "standing": "87c99d3ee83a"
+      },
+      {
+        "name": "order-placed",
+        "term": "shop",
+        "kind": "term",
+        "standing": "aff31b0f6a90"
+      },
+      {
+        "name": "price",
+        "term": "shop",
+        "kind": "term",
+        "standing": "896812800563"
+      },
+      {
+        "name": "shipping",
+        "term": "",
+        "kind": "context",
+        "standing": "555a5026b6a1"
+      },
+      {
+        "name": "shipping-is-a-customer-of-checkout",
+        "term": "",
+        "kind": "relationship",
+        "standing": null
+      }
+    ],
+    "versions": [
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "367e7e265454",
+        "base": null,
+        "statement": "What the shop sells, and at what price.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "superseded",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"367e7e265454\",\"base\":null,\"statement\":\"What the shop sells, and at what price.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]}"
+      },
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "60cd9e1ef7f8",
+        "base": "367e7e265454",
+        "statement": "What the shop sells, and at what price, today.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 25,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 26,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"60cd9e1ef7f8\",\"base\":\"367e7e265454\",\"statement\":\"What the shop sells, and at what price, today.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]}"
+      },
+      {
+        "name": "catalog-translates-the-orders",
+        "term": "",
+        "version": "1532b0852d54",
+        "base": null,
+        "statement": "The catalog counts what is sold, in words of its own.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 20,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 21,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"catalog-translates-the-orders\",\"kind\":\"relationship\",\"version\":\"1532b0852d54\",\"base\":null,\"statement\":\"The catalog counts what is sold, in words of its own.\",\"body\":null,\"relationship\":{\"pattern\":\"anticorruption_layer\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"anticorruption_layer\"]},\"terms\":[{\"term\":\"order-placed@aff31b0f6a90\",\"context\":\"checkout@2a722346c17f\"}]}}"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "2a722346c17f",
+        "base": null,
+        "statement": "What a person buys, and how they pay.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 5,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"2a722346c17f\",\"base\":null,\"statement\":\"What a person buys, and how they pay.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]}"
+      },
+      {
+        "name": "checkout-and-core-utils-share-money",
+        "term": "",
+        "version": "f15b52d355a6",
+        "base": null,
+        "statement": "Both count money in one way, and change it together.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 16,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 17,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"checkout-and-core-utils-share-money\",\"kind\":\"relationship\",\"version\":\"f15b52d355a6\",\"base\":null,\"statement\":\"Both count money in one way, and change it together.\",\"body\":null,\"relationship\":{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"],\"terms\":[{\"term\":\"money@87c99d3ee83a\",\"context\":\"core-utils@e2fa1d1fad99\"}]}}"
+      },
+      {
+        "name": "checkout-takes-the-prices-of-catalog",
+        "term": "",
+        "version": "e3002cfb2500",
+        "base": null,
+        "statement": "The catalog gives each price in one published form, and checkout takes it as it is.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 18,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 19,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"checkout-takes-the-prices-of-catalog\",\"kind\":\"relationship\",\"version\":\"e3002cfb2500\",\"base\":null,\"statement\":\"The catalog gives each price in one published form, and checkout takes it as it is.\",\"body\":null,\"relationship\":{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}}"
+      },
+      {
+        "name": "core-utils",
+        "term": "",
+        "version": "e2fa1d1fad99",
+        "base": null,
+        "statement": "What each part of the shop counts with.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 6,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 7,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"core-utils\",\"kind\":\"context\",\"version\":\"e2fa1d1fad99\",\"base\":null,\"statement\":\"What each part of the shop counts with.\",\"body\":null,\"paths\":[\"shop:src/core-utils/**\"]}"
+      },
+      {
+        "name": "each-order-has-one-address",
+        "term": "",
+        "version": "f8bcd8410bb0",
+        "base": null,
+        "statement": "Each order has one address.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 27,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null}"
+      },
+      {
+        "name": "money",
+        "term": "shop",
+        "version": "87c99d3ee83a",
+        "base": null,
+        "statement": "An amount and its currency.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 12,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 13,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"money\",\"kind\":\"term\",\"version\":\"87c99d3ee83a\",\"base\":null,\"statement\":\"An amount and its currency.\",\"body\":null}"
+      },
+      {
+        "name": "order-placed",
+        "term": "shop",
+        "version": "aff31b0f6a90",
+        "base": null,
+        "statement": "A person bought what an order names.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 14,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 15,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"order-placed\",\"kind\":\"term\",\"version\":\"aff31b0f6a90\",\"base\":null,\"statement\":\"A person bought what an order names.\",\"body\":null}"
+      },
+      {
+        "name": "price",
+        "term": "shop",
+        "version": "896812800563",
+        "base": null,
+        "statement": "What a thing costs.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 10,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 11,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"price\",\"kind\":\"term\",\"version\":\"896812800563\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null}"
+      },
+      {
+        "name": "shipping",
+        "term": "",
+        "version": "555a5026b6a1",
+        "base": null,
+        "statement": "How an order reaches the person.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 9,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"555a5026b6a1\",\"base\":null,\"statement\":\"How an order reaches the person.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"]}"
+      },
+      {
+        "name": "shipping-is-a-customer-of-checkout",
+        "term": "",
+        "version": "f98332efd704",
+        "base": null,
+        "statement": "Checkout plans what an order holds with shipping, which needs it to send one.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 23,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"shipping-is-a-customer-of-checkout\",\"kind\":\"relationship\",\"version\":\"f98332efd704\",\"base\":null,\"statement\":\"Checkout plans what an order holds with shipping, which needs it to send one.\",\"body\":null,\"relationship\":{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"customer\"]}}}"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 11,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 12,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 13,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 14,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 15,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 16,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 17,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 18,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 19,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 20,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 21,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 22,
+        "counted": 0,
+        "reason": "price crosses checkout-takes-the-prices-of-catalog@e3002cfb2500 already, which is accepted: between two contexts, a term crosses in one relationship alone"
+      },
+      {
+        "seq": 23,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 24,
+        "counted": 0,
+        "reason": "a note carries the person's name and no signature"
+      },
+      {
+        "seq": 25,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 26,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 27,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 28,
+        "counted": 1,
+        "reason": null
+      }
+    ],
+    "edges": [
+      {
+        "name": "catalog-translates-the-orders",
+        "term": "",
+        "version": "1532b0852d54",
+        "edge": "crosses",
+        "position": 0,
+        "target_name": "order-placed",
+        "target_version": "aff31b0f6a90",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "catalog-translates-the-orders",
+        "term": "",
+        "version": "1532b0852d54",
+        "edge": "relates",
+        "position": 0,
+        "target_name": "checkout",
+        "target_version": "2a722346c17f",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "catalog-translates-the-orders",
+        "term": "",
+        "version": "1532b0852d54",
+        "edge": "relates",
+        "position": 1,
+        "target_name": "catalog",
+        "target_version": "367e7e265454",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-and-core-utils-share-money",
+        "term": "",
+        "version": "f15b52d355a6",
+        "edge": "crosses",
+        "position": 0,
+        "target_name": "money",
+        "target_version": "87c99d3ee83a",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-and-core-utils-share-money",
+        "term": "",
+        "version": "f15b52d355a6",
+        "edge": "relates",
+        "position": 0,
+        "target_name": "checkout",
+        "target_version": "2a722346c17f",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-and-core-utils-share-money",
+        "term": "",
+        "version": "f15b52d355a6",
+        "edge": "relates",
+        "position": 1,
+        "target_name": "core-utils",
+        "target_version": "e2fa1d1fad99",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-takes-the-prices-of-catalog",
+        "term": "",
+        "version": "e3002cfb2500",
+        "edge": "crosses",
+        "position": 0,
+        "target_name": "price",
+        "target_version": "896812800563",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-takes-the-prices-of-catalog",
+        "term": "",
+        "version": "e3002cfb2500",
+        "edge": "relates",
+        "position": 0,
+        "target_name": "catalog",
+        "target_version": "367e7e265454",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-takes-the-prices-of-catalog",
+        "term": "",
+        "version": "e3002cfb2500",
+        "edge": "relates",
+        "position": 1,
+        "target_name": "checkout",
+        "target_version": "2a722346c17f",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "shipping-is-a-customer-of-checkout",
+        "term": "",
+        "version": "f98332efd704",
+        "edge": "relates",
+        "position": 0,
+        "target_name": "checkout",
+        "target_version": "2a722346c17f",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "shipping-is-a-customer-of-checkout",
+        "term": "",
+        "version": "f98332efd704",
+        "edge": "relates",
+        "position": 1,
+        "target_name": "shipping",
+        "target_version": "555a5026b6a1",
+        "artifact": null,
+        "origin": null
+      }
+    ],
+    "paths": [
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "367e7e265454",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/catalog/**"
+      },
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "60cd9e1ef7f8",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/catalog/**"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "2a722346c17f",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/checkout/**"
+      },
+      {
+        "name": "core-utils",
+        "term": "",
+        "version": "e2fa1d1fad99",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/core-utils/**"
+      },
+      {
+        "name": "shipping",
+        "term": "",
+        "version": "555a5026b6a1",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/shipping/**"
+      }
+    ],
+    "bindings": [],
+    "notes": [
+      {
+        "name": "52a4814a5bea",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "paragraph": 0,
+        "fingerprint": "d454d955ce89",
+        "words": "Say who plans it.",
+        "person": "ada",
+        "at": 1763424000,
+        "noted_in": 28,
+        "selected": null,
+        "before": null,
+        "after": null,
+        "sent_in": null
+      }
+    ],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "9d54f127f3922d7d2f33f99c443c0b2c806251d938ad0ee5ebafd9a62c42690f",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJ0oA62MoyUI95\nfC7kZK1BFZFiOIimnKNOPFtUeQK9Ydo24lTggnVetN38yyjG3KEqKVZniCfiXPmzWTgxHc\nMwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "5266fc056a5040d5b2afe91f993fe71270d563d5ecaa411feeca4627ca6782b8",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"367e7e265454\",\"base\":null,\"statement\":\"What the shop sells, and at what price.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "99b89fb437b528e3e427c5ae8d20a9bc7f4f42bb381193ed364971c51c499193",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"c0aa5a78f80589425ad3aebaf275e033cf0b32b54ee879df0bb7382cce1fabaf\"},\"signers_last_act\":\"9d54f127f3922d7d2f33f99c443c0b2c806251d938ad0ee5ebafd9a62c42690f\",\"name\":\"catalog\",\"version\":\"367e7e265454\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMG04zNQKBc/5L\nahAz4S6GdLNb56Bm2Baz87/3GTbeR9purU26jYN9qGkZAuQ8usoVlj6rxP1h+4DVr2Ymqb\nng0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "cd6d8ad7c991fd7855834808913d8f8db37ca543a671f7e4ce02fa01573c0ece",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"2a722346c17f\",\"base\":null,\"statement\":\"What a person buys, and how they pay.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "54178baa72b6e6b4bc7c03e6a8213876a0bdd9659b6d8f12723c3ef9f06b90c5",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"40fe9b6f8a229457785bd989a757c26925894a051edf15f8ebd0316913e4b984\"},\"signers_last_act\":\"99b89fb437b528e3e427c5ae8d20a9bc7f4f42bb381193ed364971c51c499193\",\"name\":\"checkout\",\"version\":\"2a722346c17f\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQIQCYgtgcY1hCs\nmXvutEgyd5QWOQURebYFGZtxu5yMfkoi3VVQyfDZ3c1dqPYIXcq++hIfyReetNwwNuMSug\nkwcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "879d7b6fd36ed2a556c8d66a0a449e2739fe7eb7e103e2f49bca7eb06ba45c6b",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"core-utils\",\"kind\":\"context\",\"version\":\"e2fa1d1fad99\",\"base\":null,\"statement\":\"What each part of the shop counts with.\",\"body\":null,\"paths\":[\"shop:src/core-utils/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 7,
+        "act_hash": "e253172a897f4b5eb6dbf1206e029f4036a93093c41aeb5ca78eb26e7861eb8f",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"85816233b7d4a43c8ab58d825c97c9af93abb9080a1950e39e6374d51665b044\"},\"signers_last_act\":\"54178baa72b6e6b4bc7c03e6a8213876a0bdd9659b6d8f12723c3ef9f06b90c5\",\"name\":\"core-utils\",\"version\":\"e2fa1d1fad99\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQH2cdDiOD7ROiF\nsfI7bYhmOc7SErjgUh/3DBnfrde39LNMd1eBsiKBhdUvoFfVckyAlGaXrgclNsxcW1Yi+O\nHQUBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 8,
+        "act_hash": "6899dc87bea11ab9459acc9482f5c9c90a39cdabcb4407076f9b0aed0625997d",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"555a5026b6a1\",\"base\":null,\"statement\":\"How an order reaches the person.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "2e00e9d5d50c6ead1bd1a74dc9304637497108a2b600580b048b5e36c470afbb",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"73431b911ee28ea5c0e8c0fe8cca61af8093d60f61a3de6c7f8a9d11a6f82c92\"},\"signers_last_act\":\"e253172a897f4b5eb6dbf1206e029f4036a93093c41aeb5ca78eb26e7861eb8f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBNpYjEnaBIxf0\nE0e6YCsahTEJ5D9Jd6SHHcMlaDxpjps6N8YfHpqIbrPlhcY7RHVm4HUISa9o2WW64xm0pv\nTwMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 10,
+        "act_hash": "08bdec00a127db2ed05feff67a84a88743f55a655fea5392690c5fafa575e6dd",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"price\",\"kind\":\"term\",\"version\":\"896812800563\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 11,
+        "act_hash": "c8b424dd229f96a1b3df42844beb55975ca687c824126ec72f944fb9defdc7cd",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"6f2c9daedfb0f1c993aabb1ecc2e42a5f73dbdf3f4312d01373c5ab6c858db6d\"},\"signers_last_act\":\"2e00e9d5d50c6ead1bd1a74dc9304637497108a2b600580b048b5e36c470afbb\",\"name\":\"price\",\"version\":\"896812800563\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQAgDi+XmmG6Z24\nDx98jJ0QhL4P4XfIzdhMfbvMeoQsrqmIyPs3QGwTZTnXSC/noSdK1IKAa86IkzCrKkzbxI\n+A0BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 12,
+        "act_hash": "ad06ec875d610d0afa8925a777e5e564b0a629937e800c71bc618bf2ec91afa7",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money\",\"kind\":\"term\",\"version\":\"87c99d3ee83a\",\"base\":null,\"statement\":\"An amount and its currency.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 13,
+        "act_hash": "5d8a5cb7371d9b07035300151c5fe694291614ffa264ca785ecd44fae56431eb",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"d839ec035a23570d0015f3e63c1c947efb673d0b79b234866f6239a6a4839221\"},\"signers_last_act\":\"c8b424dd229f96a1b3df42844beb55975ca687c824126ec72f944fb9defdc7cd\",\"name\":\"money\",\"version\":\"87c99d3ee83a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJhmY9zpbG0XPu\nd1OJ6gheuFv//BxNxqRo0xS3HADMXxuNRQj0i1Skgccs+T69YUR0aPuKhRSEShQpEmkzTR\nigsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 14,
+        "act_hash": "0e2d2a3a3db1c3f070845f80a068cfcdc7df5dc775a0e5dce0221a008d97d7f4",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"order-placed\",\"kind\":\"term\",\"version\":\"aff31b0f6a90\",\"base\":null,\"statement\":\"A person bought what an order names.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 15,
+        "act_hash": "b060c5977af33b29f69405bbc0403fa3203e4ba4eac96fb99d657b2ec96ed432",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":14,\"head\":\"a8bcddff108cdf91705bb9e65fb99ea9c29724929f516d4b58dbfcab6e015f1c\"},\"signers_last_act\":\"5d8a5cb7371d9b07035300151c5fe694291614ffa264ca785ecd44fae56431eb\",\"name\":\"order-placed\",\"version\":\"aff31b0f6a90\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKlSjwSTEMolYy\nmH8uPNm543rJ+yAFSktCDjmDLZY/oOBWH/PVdDGCUARSzJQhfmehes8PJdBPiAAPKKjgAJ\nxwgBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 16,
+        "act_hash": "853f62a4fc01c7918f485da88cbdcf2da65636c9a307a642fa839516a9ff88fc",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout-and-core-utils-share-money\",\"kind\":\"relationship\",\"version\":\"f15b52d355a6\",\"base\":null,\"statement\":\"Both count money in one way, and change it together.\",\"body\":null,\"relationship\":{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"],\"terms\":[{\"term\":\"money@87c99d3ee83a\",\"context\":\"core-utils@e2fa1d1fad99\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 17,
+        "act_hash": "76c111060d00c5c3e6e8d62b14116f78c25cb73cbec9d540a6f521978bd69bf9",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"d72ae3c7f4f323efbd517aa4a059b22b5024b8440a2841f03c3570ac3f294209\"},\"signers_last_act\":\"b060c5977af33b29f69405bbc0403fa3203e4ba4eac96fb99d657b2ec96ed432\",\"name\":\"checkout-and-core-utils-share-money\",\"version\":\"f15b52d355a6\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQA6PMrfr4vJGKM\n+7wqkcgZuyhGmWqLJMuc6XczzFF7uCiE5DP3xHL2jBgvX94kKmKI/gW+yFOuIOCRA4JZSA\nAQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 18,
+        "act_hash": "36f5769b85ac535e908bd224c2b039908f99c867476a27469bbb02db67d2a2c4",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout-takes-the-prices-of-catalog\",\"kind\":\"relationship\",\"version\":\"e3002cfb2500\",\"base\":null,\"statement\":\"The catalog gives each price in one published form, and checkout takes it as it is.\",\"body\":null,\"relationship\":{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 19,
+        "act_hash": "172d857891971cd247e41dea1b0aa4c18f86f137b5073165eeeda9b85e453818",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":18,\"head\":\"b00d954ce1439f9ae87ffebcd6880ed166212fb9a26695b9a4cfc24b930ba308\"},\"signers_last_act\":\"76c111060d00c5c3e6e8d62b14116f78c25cb73cbec9d540a6f521978bd69bf9\",\"name\":\"checkout-takes-the-prices-of-catalog\",\"version\":\"e3002cfb2500\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQIm2gLQQCxEMAE\nUifthhpeCI6ZNaexMNTbM1npLmTEYZzLt2kldIgjMP+aRyhRbzSHhKiuNwtVIzRGUvBCAc\n2wkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 20,
+        "act_hash": "0235bf0cce038ef240e9de53040c370fde4f3edbc2cd14052bf9c20bf566fc3e",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog-translates-the-orders\",\"kind\":\"relationship\",\"version\":\"1532b0852d54\",\"base\":null,\"statement\":\"The catalog counts what is sold, in words of its own.\",\"body\":null,\"relationship\":{\"pattern\":\"anticorruption_layer\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"anticorruption_layer\"]},\"terms\":[{\"term\":\"order-placed@aff31b0f6a90\",\"context\":\"checkout@2a722346c17f\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 21,
+        "act_hash": "f721ef45ba4e090a3073dab2ec7386979fc13d678193742807659205d8e7fb31",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"c1648bf5f0bb55c4a96271f7ea4a7a882e481e787181e86c192285e0083535ae\"},\"signers_last_act\":\"172d857891971cd247e41dea1b0aa4c18f86f137b5073165eeeda9b85e453818\",\"name\":\"catalog-translates-the-orders\",\"version\":\"1532b0852d54\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJDX6/S6iXGC1k\n1XFGQYahymFCFyKZOtPHXtJzQV6aAssbK9WFlSfCGo3U+H07U/QxF33OTryE2T9hgsQZiD\nTgMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 22,
+        "act_hash": "9dd15b165540987f4dd447b8ba1804389701be37ab0ceea051d6b5155046eda1",
+        "act": "proposed",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424400,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"checkout-reads-the-prices\",\"kind\":\"relationship\",\"version\":\"b6a990d1b874\",\"base\":null,\"statement\":\"The catalog gives each price in one published form, and checkout takes it as it is.\",\"body\":null,\"relationship\":{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 23,
+        "act_hash": "6fbc5b7ad3ad7793504dc5af51a3ef0a5de20a8e5c93c9ab3cdb4079d4c8f109",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"shipping-is-a-customer-of-checkout\",\"kind\":\"relationship\",\"version\":\"f98332efd704\",\"base\":null,\"statement\":\"Checkout plans what an order holds with shipping, which needs it to send one.\",\"body\":null,\"relationship\":{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"customer\"]}}},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 24,
+        "act_hash": "d73f5125f03291dcc3ddaa56776379ecbefab2578db49a56d35cd41feb9d1f38",
+        "act": "noted",
+        "counted": 0,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"b05f6a3b3ec25e20a9f5380dfc92a9c86d394c0ea9c9bb93f035b40d97d82f32\"},\"signers_last_act\":\"f721ef45ba4e090a3073dab2ec7386979fc13d678193742807659205d8e7fb31\",\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"words\":\"Say who plans it.\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQL7QUCuUUHmlot\n4ZxQbbhNpDF9gSXGLrz5w4aLHtV+0OyniZTFne4yigaITjfsYdZud5B4B1Vigtu0UnRDS9\nOQABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 25,
+        "act_hash": "43ba8d2d02e82145c4218b04df46bbfa22f0d6ea112e62819d54bca2acc521e7",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"60cd9e1ef7f8\",\"base\":\"367e7e265454\",\"statement\":\"What the shop sells, and at what price, today.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 26,
+        "act_hash": "4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":12,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":25,\"head\":\"75d8573ec71010e8211c75fb160955e1fd4a38a8330507cc4ea7e69e6acc02bf\"},\"signers_last_act\":\"d73f5125f03291dcc3ddaa56776379ecbefab2578db49a56d35cd41feb9d1f38\",\"name\":\"catalog\",\"version\":\"60cd9e1ef7f8\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQOcPXkhAVit5nI\nEluXvj3EzXmeGhLqkILN+ssv25qBbFsSvrxjJHb9UYjBU0Mj0/Tqzj6Emq0rPkHTQAFmP8\nTAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 27,
+        "act_hash": "3d3f35b05ad286de4a976319cc4eb1a688d0f669466e61498a51df6ea053f6c9",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":11,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 28,
+        "act_hash": "884452deca75c76308cd13f1e424331608c8c567588db078abcb7a9f62476c8a",
+        "act": "noted",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"words\":\"Say who plans it.\"}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [],
+    "files": [],
+    "book": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/catalog",
+        "repository": "shop",
+        "context": "catalog",
+        "context_version": "60cd9e1ef7f8"
+      },
+      {
+        "level": "shop/checkout",
+        "repository": "shop",
+        "context": "checkout",
+        "context_version": "2a722346c17f"
+      },
+      {
+        "level": "shop/core-utils",
+        "repository": "shop",
+        "context": "core-utils",
+        "context_version": "e2fa1d1fad99"
+      },
+      {
+        "level": "shop/shipping",
+        "repository": "shop",
+        "context": "shipping",
+        "context_version": "555a5026b6a1"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "money",
+        "version": "87c99d3ee83a"
+      },
+      {
+        "level": "shop",
+        "claim": "order-placed",
+        "version": "aff31b0f6a90"
+      },
+      {
+        "level": "shop",
+        "claim": "price",
+        "version": "896812800563"
+      },
+      {
+        "level": "system",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "catalog",
+        "version": "367e7e265454",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3a1ee2f110cb",
+        "html": "<p>What the shop sells, and at what price.</p>"
+      },
+      {
+        "claim": "catalog",
+        "version": "60cd9e1ef7f8",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "dbb07657c97b",
+        "html": "<p>What the shop sells, and at what price, today.</p>"
+      },
+      {
+        "claim": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "6d0b5ac2bf76",
+        "html": "<p>The catalog counts what is sold, in words of its own.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "2a722346c17f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "91af75664a2e",
+        "html": "<p>What a person buys, and how they pay.</p>"
+      },
+      {
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f2244b5f04fc",
+        "html": "<p>Both count money in one way, and change it together.</p>"
+      },
+      {
+        "claim": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9d6e301d1248",
+        "html": "<p>The catalog gives each price in one published form, and checkout takes it as it is.</p>"
+      },
+      {
+        "claim": "core-utils",
+        "version": "e2fa1d1fad99",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "847f9b19ea26",
+        "html": "<p>What each part of the shop counts with.</p>"
+      },
+      {
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3f0759553d49",
+        "html": "<p>Each order has one address.</p>"
+      },
+      {
+        "claim": "money",
+        "version": "87c99d3ee83a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "124629f26156",
+        "html": "<p>An amount and its currency.</p>"
+      },
+      {
+        "claim": "order-placed",
+        "version": "aff31b0f6a90",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "5df32e70165d",
+        "html": "<p>A person bought what an order names.</p>"
+      },
+      {
+        "claim": "price",
+        "version": "896812800563",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2531bb3fac85",
+        "html": "<p>What a thing costs.</p>"
+      },
+      {
+        "claim": "shipping",
+        "version": "555a5026b6a1",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b972866efea5",
+        "html": "<p>How an order reaches the person.</p>"
+      },
+      {
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "d454d955ce89",
+        "html": "<p>Checkout plans what an order holds with shipping, which needs it to send one.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [
+      {
+        "note": "52a4814a5bea",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "paragraph": 0,
+        "entry": 28,
+        "open": 1,
+        "shown": "{\"note\":\"52a4814a5bea\",\"claim\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who plans it.\",\"at\":1763424000,\"entry\":28,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "page_relationships": [
+      {
+        "claim": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "relationship": "{\"pattern\":\"anticorruption_layer\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"anticorruption_layer\"]},\"terms\":[{\"term\":\"order-placed@aff31b0f6a90\",\"context\":\"checkout@2a722346c17f\"}]}",
+        "line": "checkout -> catalog: anticorruption layer; order-placed crosses, checkout defines it"
+      },
+      {
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "relationship": "{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"],\"terms\":[{\"term\":\"money@87c99d3ee83a\",\"context\":\"core-utils@e2fa1d1fad99\"}]}",
+        "line": "checkout -- core-utils: shared kernel; money crosses, core-utils defines it"
+      },
+      {
+        "claim": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "relationship": "{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}",
+        "line": "catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it"
+      },
+      {
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "relationship": "{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"customer\"]}}",
+        "line": "checkout -> shipping: customer and supplier"
+      }
+    ],
+    "search": [
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "60cd9e1ef7f8",
+        "legacy": null,
+        "statement": "What the shop sells, and at what price, today.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "catalog-translates-the-orders",
+        "term": "",
+        "version": "1532b0852d54",
+        "legacy": null,
+        "statement": "The catalog counts what is sold, in words of its own.",
+        "section": "checkout catalog order-placed",
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "2a722346c17f",
+        "legacy": null,
+        "statement": "What a person buys, and how they pay.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "checkout-and-core-utils-share-money",
+        "term": "",
+        "version": "f15b52d355a6",
+        "legacy": null,
+        "statement": "Both count money in one way, and change it together.",
+        "section": "checkout core-utils money",
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "checkout-takes-the-prices-of-catalog",
+        "term": "",
+        "version": "e3002cfb2500",
+        "legacy": null,
+        "statement": "The catalog gives each price in one published form, and checkout takes it as it is.",
+        "section": "catalog checkout price",
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "core-utils",
+        "term": "",
+        "version": "e2fa1d1fad99",
+        "legacy": null,
+        "statement": "What each part of the shop counts with.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "money",
+        "term": "shop",
+        "version": "87c99d3ee83a",
+        "legacy": null,
+        "statement": "An amount and its currency.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "order-placed",
+        "term": "shop",
+        "version": "aff31b0f6a90",
+        "legacy": null,
+        "statement": "A person bought what an order names.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "price",
+        "term": "shop",
+        "version": "896812800563",
+        "legacy": null,
+        "statement": "What a thing costs.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "shipping",
+        "term": "",
+        "version": "555a5026b6a1",
+        "legacy": null,
+        "statement": "How an order reaches the person.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [
+      {
+        "name": "each-order-has-one-address",
+        "term": "",
+        "version": "f8bcd8410bb0",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 27
+      },
+      {
+        "name": "shipping-is-a-customer-of-checkout",
+        "term": "",
+        "version": "f98332efd704",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 23
+      }
+    ],
+    "waiting_batches": [
+      {
+        "batch": "each-order-has-one-address@f8bcd8410bb0",
+        "shape": "ruling",
+        "since": 27,
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "kind": "invariant",
+        "title": "Each order has one address.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      },
+      {
+        "batch": "shipping-is-a-customer-of-checkout@f98332efd704",
+        "shape": "ruling",
+        "since": 23,
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "kind": "relationship",
+        "title": "Checkout plans what an order holds with shipping, which needs it to send one.",
+        "counts": "1 relationship",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[\"shop\"]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "each-order-has-one-address@f8bcd8410bb0",
+        "shape": "ruling",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 27,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "shipping-is-a-customer-of-checkout@f98332efd704",
+        "shape": "ruling",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "position": 0,
+        "kind": "relationship",
+        "status": "proposed",
+        "proposed_in": 23,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [
+      {
+        "batch": "shipping-is-a-customer-of-checkout@f98332efd704",
+        "shape": "ruling",
+        "note": "52a4814a5bea",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "entry": 28,
+        "shown": "{\"note\":\"52a4814a5bea\",\"claim\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who plans it.\",\"at\":1763424000,\"entry\":28,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "closed_batches": [
+      {
+        "number": 3,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "catalog",
+        "version": "367e7e265454",
+        "kind": "context",
+        "title": "What the shop sells, and at what price.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "checkout",
+        "version": "2a722346c17f",
+        "kind": "context",
+        "title": "What a person buys, and how they pay.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 7,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "core-utils",
+        "version": "e2fa1d1fad99",
+        "kind": "context",
+        "title": "What each part of the shop counts with.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "shipping",
+        "version": "555a5026b6a1",
+        "kind": "context",
+        "title": "How an order reaches the person.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 11,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "price",
+        "version": "896812800563",
+        "kind": "term",
+        "title": "What a thing costs.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 13,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "money",
+        "version": "87c99d3ee83a",
+        "kind": "term",
+        "title": "An amount and its currency.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 15,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "order-placed",
+        "version": "aff31b0f6a90",
+        "kind": "term",
+        "title": "A person bought what an order names.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 17,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "kind": "relationship",
+        "title": "Both count money in one way, and change it together.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 19,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "kind": "relationship",
+        "title": "The catalog gives each price in one published form, and checkout takes it as it is.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 21,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "kind": "relationship",
+        "title": "The catalog counts what is sold, in words of its own.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 26,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "catalog",
+        "version": "60cd9e1ef7f8",
+        "kind": "context",
+        "title": "What the shop sells, and at what price, today.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 3
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "catalog",
+        "version": "60cd9e1ef7f8",
+        "statement": "What the shop sells, and at what price, today.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "checkout",
+        "version": "2a722346c17f",
+        "statement": "What a person buys, and how they pay.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "core-utils",
+        "version": "e2fa1d1fad99",
+        "statement": "What each part of the shop counts with.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "shipping",
+        "version": "555a5026b6a1",
+        "statement": "How an order reaches the person.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_relationships": [
+      {
+        "relationship": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "statement": "The catalog counts what is sold, in words of its own.",
+        "pattern": "anticorruption_layer",
+        "words": "anticorruption layer",
+        "line": "checkout -> catalog: anticorruption layer; order-placed crosses, checkout defines it",
+        "first_context": "checkout",
+        "second_context": "catalog",
+        "equals": 0,
+        "first_roles": "[]",
+        "second_roles": "[\"anticorruption_layer\"]"
+      },
+      {
+        "relationship": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "statement": "Both count money in one way, and change it together.",
+        "pattern": "shared_kernel",
+        "words": "shared kernel",
+        "line": "checkout -- core-utils: shared kernel; money crosses, core-utils defines it",
+        "first_context": "checkout",
+        "second_context": "core-utils",
+        "equals": 1,
+        "first_roles": "[]",
+        "second_roles": "[]"
+      },
+      {
+        "relationship": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "statement": "The catalog gives each price in one published form, and checkout takes it as it is.",
+        "pattern": "open_host_service",
+        "words": "open host service",
+        "line": "catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it",
+        "first_context": "catalog",
+        "second_context": "checkout",
+        "equals": 0,
+        "first_roles": "[\"open_host_service\",\"published_language\"]",
+        "second_roles": "[\"conformist\"]"
+      }
+    ],
+    "map_claims": [],
+    "map_terms": [
+      {
+        "relationship": "catalog-translates-the-orders",
+        "position": 0,
+        "term": "order-placed",
+        "version": "aff31b0f6a90",
+        "statement": "A person bought what an order names.",
+        "context": "checkout"
+      },
+      {
+        "relationship": "checkout-and-core-utils-share-money",
+        "position": 0,
+        "term": "money",
+        "version": "87c99d3ee83a",
+        "statement": "An amount and its currency.",
+        "context": "core-utils"
+      },
+      {
+        "relationship": "checkout-takes-the-prices-of-catalog",
+        "position": 0,
+        "term": "price",
+        "version": "896812800563",
+        "statement": "What a thing costs.",
+        "context": "catalog"
+      }
+    ],
+    "map_narratives": [],
+    "intents": [],
+    "intent_versions": [],
+    "claim_intents": [],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "4ed25d53e65de61d1d742304fd0211487cdb056b436058b06ffa759fd36fa86b",
+        "head": "4ed25d53e65de61d1d742304fd0211487cdb056b436058b06ffa759fd36fa86b"
+      },
+      {
+        "number": 2,
+        "leaf": "0f0765dd37b5b4b2c3a4900e89923120ca731fb437d09642dc0de3dcb519a0c3",
+        "head": "c0aa5a78f80589425ad3aebaf275e033cf0b32b54ee879df0bb7382cce1fabaf"
+      },
+      {
+        "number": 3,
+        "leaf": "8ed471224298ac14664b06bde4ef6421a9adbb640325617175c7f20554a062b5",
+        "head": "504bbbc8dd4d5746eeaba703373998f260e1c6a7d95e48aeb4a2c0932771c6fd"
+      },
+      {
+        "number": 4,
+        "leaf": "81d4fb67e5a4bffb2110b30a960f26f1fec020c5b479aa58fd7cfb5ff2d7cb81",
+        "head": "40fe9b6f8a229457785bd989a757c26925894a051edf15f8ebd0316913e4b984"
+      },
+      {
+        "number": 5,
+        "leaf": "07cf95482d7420e139546e61efa48bca67972e21dc3175a99ca9cf18ee50243a",
+        "head": "cbcf52badb59a51bbdc0a7e6030abf12a3b301d69ab0af75d4e830a5f72e7fa9"
+      },
+      {
+        "number": 6,
+        "leaf": "8dc8c54661d1a3d300f195f8c1437a8338730d0abe966a7ca95050e28fc8034c",
+        "head": "85816233b7d4a43c8ab58d825c97c9af93abb9080a1950e39e6374d51665b044"
+      },
+      {
+        "number": 7,
+        "leaf": "bb32bfda282fa78a93774bf9b755bd3a029547f423c72fa965a8a59aa7aaf2b1",
+        "head": "3c89b55c976ec61b6442d63d6220afa8318e399571d93a20a324ef0ca8737667"
+      },
+      {
+        "number": 8,
+        "leaf": "c327c6df81108e82ee57adba01905ea14b669d986eb3293a0dedd53f18de384e",
+        "head": "73431b911ee28ea5c0e8c0fe8cca61af8093d60f61a3de6c7f8a9d11a6f82c92"
+      },
+      {
+        "number": 9,
+        "leaf": "ffa70c9797a544f4e49c856452aee38160a159e877bf7794d69fd2b5061e0017",
+        "head": "3baf7e2d6c7901aac60e39c04314ff987f6375ef5cac86548a30c30299b69c1b"
+      },
+      {
+        "number": 10,
+        "leaf": "d58903b9ac94a585a16cd37af4973f7d43f835f33edeced94e86c6589d7eb118",
+        "head": "6f2c9daedfb0f1c993aabb1ecc2e42a5f73dbdf3f4312d01373c5ab6c858db6d"
+      },
+      {
+        "number": 11,
+        "leaf": "ef073eed8533380660774f24700bfc3329104884dd19d75d44551a9cb6854053",
+        "head": "027047cfd7e50db573b07f66cd4a9a4043a88c3ef34aea0c7c30fc30afb0de9c"
+      },
+      {
+        "number": 12,
+        "leaf": "e458d3d77c7e02d64a91d516cdc0286eac5813f12b47dd4346c38fcf4f0087f6",
+        "head": "d839ec035a23570d0015f3e63c1c947efb673d0b79b234866f6239a6a4839221"
+      },
+      {
+        "number": 13,
+        "leaf": "6d8a3490febeec2dd5ca11a8c4321dbd28666b82227bf4470f94f571ae231d03",
+        "head": "5f2ef38b7aecf04f79256f67c761c8ce97b60c9b062939ad91639af6ce779ce6"
+      },
+      {
+        "number": 14,
+        "leaf": "880f9e4ff725889f6bf26b7418659a1b69b3f1fd29ebc817e05c63af72918dd1",
+        "head": "a8bcddff108cdf91705bb9e65fb99ea9c29724929f516d4b58dbfcab6e015f1c"
+      },
+      {
+        "number": 15,
+        "leaf": "ec963fa458acd34e306bbb7f685868c54b67952c30bebd07ad6a0166709b783e",
+        "head": "bf2f64c27cdd8306a70c2e7b620b3d853577b4ec8bd9c00e78c6d26e2c42143f"
+      },
+      {
+        "number": 16,
+        "leaf": "269763d65208a0e43434381bfdfe221dac44a9ce5c3bb9970d1fa34817879b12",
+        "head": "d72ae3c7f4f323efbd517aa4a059b22b5024b8440a2841f03c3570ac3f294209"
+      },
+      {
+        "number": 17,
+        "leaf": "84c3f1b5e9f1acd9c7fdd95c855faf61cea13eca8e19c0f3602e18ebe9289caf",
+        "head": "fe8df30cc0cf7795b519a2b2ba8ad2d71e0a1f1c52c9eb21e8ff696f0fbdf23d"
+      },
+      {
+        "number": 18,
+        "leaf": "35dc2531457a5aafd7c6cfef5e324de4645e4ab72c2c7544caa0b86c95eda06d",
+        "head": "b00d954ce1439f9ae87ffebcd6880ed166212fb9a26695b9a4cfc24b930ba308"
+      },
+      {
+        "number": 19,
+        "leaf": "f9b3e57b26fb2634565019198859b5863229e0c9447bbdac2644046330c13f20",
+        "head": "769e3ad2145ebf5dc6cf4f7b93d7966c33be2659ec51b976851013e56d4ac032"
+      },
+      {
+        "number": 20,
+        "leaf": "72ecf9e49fa037e48e03500e1c0da55d72df61d20b3f35cba7acb8b86c0ce5f5",
+        "head": "c1648bf5f0bb55c4a96271f7ea4a7a882e481e787181e86c192285e0083535ae"
+      },
+      {
+        "number": 21,
+        "leaf": "f476406cb46a82fa1c945c8cf626a3702f1134dab295ba5dc32960aa9c73f11f",
+        "head": "ea5d21f9178b534708a8d1b01de1c3b4eb2785ff1d1cc7a71dd409901a20d80c"
+      },
+      {
+        "number": 22,
+        "leaf": "18d2d91b84ddf30f4d972c46d9236269b1d6b3eb4718211ca9cf1a9990b6c589",
+        "head": "0793dee58c4622958d2916fcb60ebaad478906a6865e1c1a2016d043c16f67bc"
+      },
+      {
+        "number": 23,
+        "leaf": "caef4a52282334389c9dc08b1963c682cd2321e7068bd80eac94bce440baebf5",
+        "head": "b05f6a3b3ec25e20a9f5380dfc92a9c86d394c0ea9c9bb93f035b40d97d82f32"
+      },
+      {
+        "number": 24,
+        "leaf": "74ac5c99e479ad79fc4f725e15e24eb1920179b0419a0c4a614f9d4ebb04ea0d",
+        "head": "9276095d80e575281493c4fc725a25269ce6b6606ab5258459cdd0d89da38988"
+      },
+      {
+        "number": 25,
+        "leaf": "e04f0110a4c1a39394d1e3afd0eb38a9b4f1c7b0849af4199c047a6add401c85",
+        "head": "75d8573ec71010e8211c75fb160955e1fd4a38a8330507cc4ea7e69e6acc02bf"
+      },
+      {
+        "number": 26,
+        "leaf": "def1d475bea68671cc3b99fd4cfcb9ac0942cced70f06608a5e062f146a28a0c",
+        "head": "e3cbfa1e4e6741df5e9cefab7aa945e3aca7085441142f0420f1a62454a9dbc3"
+      },
+      {
+        "number": 27,
+        "leaf": "d8f6ed4a17c71d6d0419c0d26276168f96ed9b9d1bd428a96ea85b0dd2d7b03b",
+        "head": "695f1330785e249b278306413fa17b6e4b072c8c4f44a86a06e5ff87b8bf1427"
+      },
+      {
+        "number": 28,
+        "leaf": "7c237359f2fafafdb262da1d20c8b6217c14bdedd39933e64c053f4b9f8d4069",
+        "head": "c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 2,
+        "hash": "38d5e208994a5d82b38077503c95d336527cdd0feec0f9ac9c919a1adf0f05a3"
+      },
+      {
+        "level": 3,
+        "hash": "98d8d632f78fc827e256f36e0ab93463d1fc6b0bcb79fb648d71e371eea789aa"
+      },
+      {
+        "level": 4,
+        "hash": "d72ae3c7f4f323efbd517aa4a059b22b5024b8440a2841f03c3570ac3f294209"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "shipping-is-a-customer-of-checkout",
+      "version": "f98332efd704",
+      "kind": "relationship",
+      "title": "Checkout plans what an order holds with shipping, which needs it to send one.",
+      "counts": "1 relationship",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": ["shop"],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "shipping-is-a-customer-of-checkout",
+          "version": "f98332efd704",
+          "kind": "relationship",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": [
+        {
+          "note": "52a4814a5bea",
+          "claim": "shipping-is-a-customer-of-checkout",
+          "version": "f98332efd704",
+          "paragraph": 0,
+          "fingerprint": "d454d955ce89",
+          "selected": null,
+          "person": "ada",
+          "words": "Say who plans it.",
+          "at": 1763424000,
+          "entry": 28,
+          "elaboration": null,
+          "status": "open",
+          "answer": null
+        }
+      ]
+    },
+    {
+      "shape": "ruling",
+      "claim": "each-order-has-one-address",
+      "version": "f8bcd8410bb0",
+      "kind": "invariant",
+      "title": "Each order has one address.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "each-order-has-one-address",
+          "version": "f8bcd8410bb0",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": []
+    }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "catalog",
+      "version": "367e7e265454",
+      "kind": "context",
+      "title": "What the shop sells, and at what price.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "checkout",
+      "version": "2a722346c17f",
+      "kind": "context",
+      "title": "What a person buys, and how they pay.",
+      "act": "accepted",
+      "number": 5,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "core-utils",
+      "version": "e2fa1d1fad99",
+      "kind": "context",
+      "title": "What each part of the shop counts with.",
+      "act": "accepted",
+      "number": 7,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "shipping",
+      "version": "555a5026b6a1",
+      "kind": "context",
+      "title": "How an order reaches the person.",
+      "act": "accepted",
+      "number": 9,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "price",
+      "version": "896812800563",
+      "kind": "term",
+      "title": "What a thing costs.",
+      "act": "accepted",
+      "number": 11,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "money",
+      "version": "87c99d3ee83a",
+      "kind": "term",
+      "title": "An amount and its currency.",
+      "act": "accepted",
+      "number": 13,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "order-placed",
+      "version": "aff31b0f6a90",
+      "kind": "term",
+      "title": "A person bought what an order names.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "checkout-and-core-utils-share-money",
+      "version": "f15b52d355a6",
+      "kind": "relationship",
+      "title": "Both count money in one way, and change it together.",
+      "act": "accepted",
+      "number": 17,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "checkout-takes-the-prices-of-catalog",
+      "version": "e3002cfb2500",
+      "kind": "relationship",
+      "title": "The catalog gives each price in one published form, and checkout takes it as it is.",
+      "act": "accepted",
+      "number": 19,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "catalog-translates-the-orders",
+      "version": "1532b0852d54",
+      "kind": "relationship",
+      "title": "The catalog counts what is sold, in words of its own.",
+      "act": "accepted",
+      "number": 21,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "catalog",
+      "version": "60cd9e1ef7f8",
+      "kind": "context",
+      "title": "What the shop sells, and at what price, today.",
+      "act": "accepted",
+      "number": 26,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "claim": "shipping-is-a-customer-of-checkout",
+      "kind": "relationship",
+      "version": "f98332efd704",
+      "paragraphs": [
+        {
+          "number": 0,
+          "kind": "statement",
+          "fingerprint": "d454d955ce89",
+          "words": "Checkout plans what an order holds with shipping, which needs it to send one.",
+          "html": "<p>Checkout plans what an order holds with shipping, which needs it to send one.</p>",
+          "claims": [],
+          "notes": [
+            {
+              "note": "52a4814a5bea",
+              "claim": "shipping-is-a-customer-of-checkout",
+              "version": "f98332efd704",
+              "paragraph": 0,
+              "fingerprint": "d454d955ce89",
+              "selected": null,
+              "person": "ada",
+              "words": "Say who plans it.",
+              "at": 1763424000,
+              "entry": 28,
+              "elaboration": null,
+              "status": "open",
+              "answer": null
+            }
+          ]
+        }
+      ],
+      "unnamed": [],
+      "others": [],
+      "relationship": {
+        "pattern": "customer_supplier",
+        "upstream": {
+          "context": "checkout@2a722346c17f",
+          "roles": ["supplier"]
+        },
+        "downstream": {
+          "context": "shipping@555a5026b6a1",
+          "roles": ["customer"]
+        }
+      },
+      "line": "checkout -> shipping: customer and supplier"
+    }
+  ],
+  "unsent": [],
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": [
+        {
+          "claim": "each-order-has-one-address",
+          "kind": "invariant",
+          "version": "f8bcd8410bb0",
+          "statement": "Each order has one address.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [
+        {
+          "claim": "money",
+          "kind": "term",
+          "version": "87c99d3ee83a",
+          "statement": "An amount and its currency.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "order-placed",
+          "kind": "term",
+          "version": "aff31b0f6a90",
+          "statement": "A person bought what an order names.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "price",
+          "kind": "term",
+          "version": "896812800563",
+          "statement": "What a thing costs.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": []
+    },
+    {
+      "level": "shop/catalog",
+      "repository": "shop",
+      "context": {
+        "name": "catalog",
+        "version": "60cd9e1ef7f8",
+        "status": "accepted",
+        "statement": "What the shop sells, and at what price, today.",
+        "globs": ["shop:src/catalog/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/checkout",
+      "repository": "shop",
+      "context": {
+        "name": "checkout",
+        "version": "2a722346c17f",
+        "status": "accepted",
+        "statement": "What a person buys, and how they pay.",
+        "globs": ["shop:src/checkout/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/core-utils",
+      "repository": "shop",
+      "context": {
+        "name": "core-utils",
+        "version": "e2fa1d1fad99",
+        "status": "accepted",
+        "statement": "What each part of the shop counts with.",
+        "globs": ["shop:src/core-utils/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/shipping",
+      "repository": "shop",
+      "context": {
+        "name": "shipping",
+        "version": "555a5026b6a1",
+        "status": "accepted",
+        "statement": "How an order reaches the person.",
+        "globs": ["shop:src/shipping/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    }
+  ],
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 28,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":28,\"head\":\"c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf\"},\"signers_last_act\":\"4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d\",\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECOw8np8RyvB-3IsthDJ5Z42sP7Xe_HTFOAgIi6EMVBrB2duRUF9PvizCD3Q6CVK4z8wcUwRvIbj5xnsADlgHPj",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "shipping-is-a-customer-of-checkout",
+            "version": "f98332efd704",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 28,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":28,\"head\":\"c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf\"},\"signers_last_act\":\"4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d\",\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"reason\":\"\",\"round\":\"send_back\",\"notes\":[\"52a4814a5bea\"]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEC5XdUYsH2VJVKNH3kxHcYIRjBvrmUA9DjL5p6SkXPTNNr2FISJC0w5PNaNtiQdgxUYyBpdsTFZKuhnaYvl19il",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "shipping-is-a-customer-of-checkout",
+            "version": "f98332efd704",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 28,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":28,\"head\":\"c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf\"},\"signers_last_act\":\"4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d\",\"name\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECbM42iIiBDWWpFmTo2VqE6iYZr7-JsHS3coEdY9YiItO8t8h5zGgzrEHkVg5cyB3P86RJS8ZkVeyclLHa0lx6A",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "shipping-is-a-customer-of-checkout",
+            "version": "f98332efd704",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 28,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":28,\"head\":\"c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf\"},\"signers_last_act\":\"4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d\",\"name\":\"each-order-has-one-address\",\"version\":\"f8bcd8410bb0\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEASAtauKsJMpczw2qhr1pcjM61TqbLhTYcptpnvntwDd1UiBqZD9oB0CyzyyDG82c2qeDaZI_D_WtgPD3cQ--Vw",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-order-has-one-address",
+            "version": "f8bcd8410bb0",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 28,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":28,\"head\":\"c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf\"},\"signers_last_act\":\"4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d\",\"name\":\"each-order-has-one-address\",\"version\":\"f8bcd8410bb0\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBhx8WlfA3Fz57zQkLSbQz-DRm9CEmaN4I47NYPlnawguBbMgWCnVMa_leP-tfP0wyBbdukN1hZYDSeh7_8KLqH",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-order-has-one-address",
+            "version": "f8bcd8410bb0",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 28,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":28,\"head\":\"c606970ae36fea5487b3ec6bcb7e32f55b9bcbfc5dc83d7dc84fa01f32c0cbcf\"},\"signers_last_act\":\"4300a46afcead1ce4d18c69113974ae1ec45bb38a3b3b87cfec351602a6aff6d\",\"name\":\"each-order-has-one-address\",\"version\":\"f8bcd8410bb0\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECbMm_8ATuZUFL3iHD8YlNVZ1sBwrRoGFJ4Kp5bzkaRM3Y7YmRNIEH6eTyd9Cd78esaL1dKjeOFIaNes2S-3Wp6",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-order-has-one-address",
+            "version": "f8bcd8410bb0",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    }
+  ]
+}

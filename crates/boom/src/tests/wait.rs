@@ -246,6 +246,62 @@ fn an_accept_and_a_drop_of_one_origin() {
     assert_eq!(acts[1]["act"], "dropped");
 }
 
+/// One accept of the two batches of one origin ends its round with one
+/// act, which closed both.
+#[test]
+fn one_act_on_two_batches_of_one_origin() {
+    let place = place();
+    let (ada, story, money, _) = one_origin(&place);
+    let (story, money) = (format!("{NAME}@{story}"), format!("{MONEY}@{money}"));
+    place.json(&["accept", &money, &story, "--key", &ada]);
+    let (code, answer) = wait_json(&place, &["--origin", ORIGIN]);
+    assert_eq!(code, 0, "{answer}");
+    let act = one_act(&answer);
+    assert_eq!(act["act"], "accepted");
+    // In the order proposed, whatever the order of the act.
+    assert_eq!(act["versions"], json!([story, money]));
+}
+
+/// One send back of two batches of two origins ends the round of each: each
+/// gives the one act with its own version alone, and with the note on its
+/// own claim alone (boom-wait-returns-when-the-persons-round-ends@c621cf291eae).
+#[test]
+fn one_act_on_two_batches_of_two_origins() {
+    const OTHER: &str = "elaboration:boom/the-other-round";
+    let place = place();
+    let (ada, story) = one_narrative(&place, &["--origin", ORIGIN]);
+    let money = version(&place.json(&[
+        "propose",
+        "invariant",
+        MONEY,
+        "Every amount names its currency.",
+        "--origin",
+        OTHER,
+        "--provenance",
+        "run-1",
+    ]));
+    let (story, money) = (format!("{NAME}@{story}"), format!("{MONEY}@{money}"));
+    place.noted(&story, 2, DRIVE);
+    place.noted(&money, 0, "Say which amounts.");
+    place.json(&["reject", &story, &money, "--send-back", "--key", &ada]);
+    let entry = place.log().last().unwrap()["number"].clone();
+    for (origin, target, claim) in [(ORIGIN, &story, NAME), (OTHER, &money, MONEY)] {
+        let (code, answer) = wait_json(&place, &["--origin", origin]);
+        assert_eq!(code, 3, "{answer}");
+        let act = one_act(&answer);
+        assert_eq!(act["act"], "sent_back");
+        assert_eq!(act["entry"], entry);
+        assert_eq!(act["versions"], json!([target]));
+        let claims: Vec<&Value> = act["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|note| &note["claim"])
+            .collect();
+        assert_eq!(claims, [claim]);
+    }
+}
+
 #[test]
 fn a_send_back() {
     let place = place();

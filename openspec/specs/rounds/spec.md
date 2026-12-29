@@ -4,9 +4,11 @@
 When a person's round on a proposed version, or on each version of one
 origin, ends, and what ended it: an accept, a send back with the open
 notes, or a drop. `boom wait` gives that end to the tool that runs the
-work, and Boom alone judges its log
+work, `boom acts` gives it each act on an origin's versions after its
+position, and Boom alone judges its log
 (`a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop`,
-`boom-wait-returns-when-the-persons-round-ends`).
+`boom-wait-returns-when-the-persons-round-ends@c621cf291eae`,
+`boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position`).
 
 ## Requirements
 
@@ -53,6 +55,16 @@ work, and Boom alone judges its log
 - **WHEN** the narrative's next version names the same origin and answers each note, ada accepts it, and `boom wait --origin elaboration:boom/the-round --json` runs
 - **THEN** boom exits 0, and gives one act, the accept of the next version
 
+#### Scenario: One act on two batches of one origin
+
+- **WHEN** a narrative and a ruling name one origin, ada accepts both in one entry, and `boom wait --origin` runs on it with `--json`
+- **THEN** boom exits 0, and gives one act, which names both versions in the order proposed
+
+#### Scenario: One act on two batches of two origins
+
+- **WHEN** a narrative and a ruling name two origins, each with a note on it, ada sends both back in one entry, and `boom wait --origin` runs on each origin with `--json`
+- **THEN** each exits 3, and gives the one act, with the version of its own origin alone in `versions` and the note on its own claim alone in `notes`
+
 #### Scenario: An origin of another form
 
 - **WHEN** `boom wait --origin the-round` runs
@@ -89,7 +101,7 @@ A round's end SHALL be `sent_back` where an act of the round sends back, else `a
 
 ### Requirement: boom wait gives each act and each note
 
-boom wait SHALL print each act of the round with its entry, its person, its time, its reason and the versions it closed, and after a send back each note that it names, with its version, its paragraph and its words. `--json` SHALL give one object, `boom-wait/1`, with `version` or `origin`, `ended`, and `acts`, each with `act`, `entry`, `person`, `at`, `reason`, `versions` and `notes`.
+boom wait SHALL print each act of the round with its entry, its person, its time, its reason and the versions it closed, and after a send back each note that it names on a claim of those versions, with its version, its paragraph and its words. `--json` SHALL give one object, `boom-wait/1`, with `version` or `origin`, `ended`, and `acts`, each with `act`, `entry`, `person`, `at`, `reason`, `versions` and `notes`.
 
 #### Scenario: A send back with two notes
 
@@ -156,3 +168,69 @@ Where the store's tables stopped before an event that boom does not read, and th
 
 - **WHEN** a person accepted a version, a `v6.IntentAnswered` event came after it, and `boom wait` runs on that version
 - **THEN** it exits 0 and gives the accept
+
+### Requirement: boom acts gives each act on an origin's versions after a reader's position
+
+`boom acts --origin <origin> --after <entry>` SHALL give each act after that entry that closed a version of the origin, the oldest first, each version of the origin that waits, and `head`, the number of the last settled entry that the tables hold. It SHALL give no act after `head`. `--after` SHALL default to 0. It SHALL append nothing and wait for nothing.
+
+#### Scenario: One version of three sent back
+
+- **WHEN** three versions of an origin wait, ada sends one back, and `boom acts --origin <origin> --json` runs
+- **THEN** boom exits 0, `acts` gives the send back, and `waits` names the two other versions
+
+#### Scenario: A reader at a position
+
+- **WHEN** three acts closed versions of an origin, in entries 6, 9 and 12, and `boom acts --origin <origin> --after 6 --json` runs
+- **THEN** `acts` gives the acts of entries 9 and 12, in that order
+
+#### Scenario: An origin that no version names
+
+- **WHEN** `boom acts --origin elaboration:boom/the-talk --json` runs, and no version names that origin
+- **THEN** boom exits 0, and `acts` and `waits` are empty
+
+### Requirement: What boom acts counts as an act
+
+An act that `boom acts` gives SHALL be an accept, a send back, a drop, a reject, a withdrawal, or a newer draft of another origin that takes a version's place. A newer draft of the same origin SHALL close nothing.
+
+#### Scenario: A newer draft of the same origin
+
+- **WHEN** an agent proposes a draft of an origin and then a newer draft of it from the same origin, and `boom acts --origin <origin> --json` runs
+- **THEN** `acts` is empty, and `waits` names the newer draft alone
+
+#### Scenario: A withdrawal by the author
+
+- **WHEN** the agent that proposed a version of an origin withdraws it, and `boom acts --origin <origin> --json` runs
+- **THEN** `acts` gives one act, `withdrawn`, with its reason and with `person` null
+
+### Requirement: boom acts gives the form of each act
+
+With `--json`, `boom acts` SHALL give one object, `boom-acts/1`, with `origin`, `after`, `head`, `stopped`, `acts` and `waits`. Each act SHALL have the form that `boom wait` gives it. It SHALL name the origin's versions alone, and give the notes on their claims alone, a note on an older draft among them. `waits` SHALL give each version that waits as `<name>@<version>`, in the order proposed.
+
+#### Scenario: One act over two origins
+
+- **WHEN** ada sends back a version of each of two origins in one entry, with a note on each, and `boom acts --origin` runs on each origin with `--json`
+- **THEN** each answer gives that entry's act, with its own origin's version and the note on it, and nothing of the other origin
+
+#### Scenario: A note on an older draft
+
+- **WHEN** an agent proposes a draft of an origin, a newer draft of the same origin amends it, ada writes a note on the first draft, and ada sends the newer draft back
+- **THEN** the act names the newer draft, and gives the note on the older draft
+
+### Requirement: boom acts refuses an input it cannot read
+
+Boom SHALL refuse `boom acts`, and append nothing, where `--after` is not a whole number, or is after `head`, and where the origin has another form than `elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`.
+
+#### Scenario: A position after the log
+
+- **WHEN** `boom acts --origin <origin> --after 24` runs, and the log ends at entry 1
+- **THEN** boom exits 2 and says that the log ends at entry 1
+
+#### Scenario: A position after the last settled entry
+
+- **WHEN** entry 8 waits for the cloud, and `boom acts --origin <origin> --after 8` runs
+- **THEN** boom exits 2 and says that the last settled entry is 7
+
+#### Scenario: An origin of another form
+
+- **WHEN** `boom acts --origin the-talk` runs
+- **THEN** boom exits 2, and names the two forms

@@ -92,8 +92,9 @@ pub type Edge = BTreeMap<u32, String>;
 
 /// Adds `leaf` to the tree whose right edge is `edge`: each perfect
 /// subtree of its level is joined with the one before it, as a binary
-/// count carries.
-pub fn push(edge: &mut Edge, leaf: String) {
+/// count carries. Gives the level of the subtree that the leaf ends, below
+/// which the edge then holds none.
+pub fn push(edge: &mut Edge, leaf: String) -> u32 {
     let mut carry = leaf;
     let mut level = 0;
     while let Some(left) = edge.remove(&level) {
@@ -101,6 +102,12 @@ pub fn push(edge: &mut Edge, leaf: String) {
         level += 1;
     }
     edge.insert(level, carry);
+    level
+}
+
+/// The number of leaves of the tree whose right edge is `edge`.
+pub fn leaves(edge: &Edge) -> u64 {
+    edge.keys().map(|level| 1u64 << level).sum()
 }
 
 /// The head of the tree whose right edge is `edge`: each subtree from the

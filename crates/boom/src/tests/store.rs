@@ -622,6 +622,141 @@ fn views_of_an_older_form_are_built_again() {
     assert_eq!(verified["rebuilt"], serde_json::json!([]));
 }
 
+/// The tables of a boom that wrote no context map are built again from the
+/// whole log at the first command that opens the store.
+#[test]
+fn tables_of_a_boom_that_wrote_no_map() {
+    let place = Place::new();
+    let ada = place.made();
+    let accepted = |args: &[&str]| {
+        let answer = place.json(&[&["propose"], args, &["--provenance", "run-1"]].concat());
+        place.accepted(args[1], answer["version"].as_str().unwrap(), &ada);
+    };
+    for name in ["catalog", "checkout"] {
+        let glob = format!("shop:src/{name}/**");
+        accepted(&["context", name, "It owns its part.", "--path", &glob]);
+    }
+    let bound = ["--repository", "shop"];
+    accepted(&[&["term", "price", "What a thing costs."], &bound[..]].concat());
+    accepted(
+        &[
+            &["invariant", "each-thing-has-a-price", "Each has one."],
+            &bound[..],
+        ]
+        .concat(),
+    );
+    accepted(&[
+        "relationship",
+        "checkout-conforms-to-catalog",
+        "It takes each price as it is.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        "catalog",
+        "--downstream",
+        "checkout",
+        "--term",
+        "price=catalog",
+        "--source",
+        "each-thing-has-a-price",
+    ]);
+    let story = place.narrative(
+        "the-prices",
+        "The prices",
+        support::NARRATIVE,
+        &["--includes", "each-thing-has-a-price"],
+    );
+    place.accepted("the-prices", story["version"].as_str().unwrap(), &ada);
+
+    let map = [
+        "map_repositories",
+        "map_contexts",
+        "map_relationships",
+        "map_claims",
+        "map_terms",
+        "map_narratives",
+    ];
+    let args = ["show", "catalog", "--json"];
+    let before = place.run(&args);
+    let drops = map.map(|table| format!("DROP TABLE {table};")).concat();
+    place.sqlite().execute_batch(&drops).unwrap();
+    place.older_form();
+    let after = place.run(&args);
+    assert_eq!(after.code, 0, "{after:?}");
+    assert_eq!(after.stdout, before.stdout);
+    let mut store = place.opened();
+    let replayed = boom::ledger::replay(&store.events().unwrap()).unwrap();
+    for table in map {
+        let rows = store.read(|db| boom::ledger::rows_of(db, table)).unwrap();
+        assert!(!rows.is_empty(), "{table}");
+        assert_eq!(rows, boom::ledger::rows_of(&replayed, table).unwrap());
+    }
+}
+
+/// The tables of a boom that wrote no page of the book as rows, which had
+/// none of the six tables, are built again from the whole log.
+#[test]
+fn tables_of_a_boom_that_wrote_no_page() {
+    let place = Place::new();
+    let ada = place.made();
+    place.repo_added(&ada, "shop", support::SHOP_REMOTE);
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let money = format!("money-has-currency@{version}");
+    place.narrative(
+        "the-shop",
+        "The shop, end to end",
+        support::NARRATIVE,
+        &["--includes", &money],
+    );
+    place.noted(&money, 0, "Say which.");
+    for name in ["catalog", "checkout"] {
+        let glob = format!("shop:src/{name}/**");
+        let head = ["propose", "context", name, "It owns its part."];
+        place.json(&[&head[..], &["--path", &glob, "--provenance", "run-1"]].concat());
+    }
+    place.json(&[
+        "propose",
+        "relationship",
+        "checkout-conforms-to-catalog",
+        "It takes each price as it is.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        "catalog",
+        "--downstream",
+        "checkout",
+        "--provenance",
+        "run-1",
+    ]);
+    let args = ["show", "money-has-currency", "--json"];
+    let before = place.run(&args);
+    assert_eq!(before.code, 0, "{before:?}");
+    let pages = [
+        "levels",
+        "level_claims",
+        "page_paragraphs",
+        "page_claims",
+        "page_notes",
+        "page_relationships",
+    ];
+    let drops = pages.map(|table| format!("DROP TABLE {table};")).concat();
+    place.sqlite().execute_batch(&drops).unwrap();
+    place.older_form();
+    let after = place.run(&args);
+    assert_eq!(after.code, 0, "{after:?}");
+    assert_eq!(after.stdout, before.stdout);
+    let mut store = place.opened();
+    let replayed = boom::ledger::replay(&store.events().unwrap()).unwrap();
+    for table in pages {
+        let rows = store.read(|db| boom::ledger::rows_of(db, table)).unwrap();
+        assert!(!rows.is_empty(), "{table}");
+        assert_eq!(rows, boom::ledger::rows_of(&replayed, table).unwrap());
+    }
+    drop(store);
+    let verified = place.json(&["verify"]);
+    assert_eq!(verified["rebuilt"], serde_json::json!([]));
+}
+
 // Two writes begun at once both land
 
 #[test]
@@ -772,6 +907,7 @@ fn a_holder_refuses_a_commit() {
             json!({"ask": "end"}),
             json!({"ask": "read", "drive": "d-2", "sql": "SELECT 1", "binds": []}),
             json!({"ask": "read", "drive": "local", "sql": "SELECT count(*) FROM acts", "binds": []}),
+            json!({"ask": "read", "drive": "local", "sql": "SELECT 1", "binds": [], "settled": true}),
         ],
     );
     assert_eq!(
@@ -784,6 +920,10 @@ fn a_holder_refuses_a_commit() {
     assert_eq!(
         answers[4],
         json!({"answer": "rows", "rows": [[1]], "fixed": 1, "stopped": null})
+    );
+    assert_eq!(
+        answers[5],
+        json!({"answer": "rows", "rows": [[1]], "fixed": 1, "stopped": null, "settled": 1})
     );
     drop(held);
     assert_eq!(place.rows(), before);

@@ -37,11 +37,12 @@ the event fills the tables from the whole log and goes on.
 | [`boom accept`](#boom-accept) | Accepts proposed versions in one sign: a narrative with its claims, a cause with its revision, or what waits. A person's. |
 | [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason; sends them back with their open notes, or drops them. A person's. |
 | [`boom wait`](#boom-wait) | Waits until the person's round on a version, or on each version of an origin, ends, and gives each act with each note. |
+| [`boom acts`](#boom-acts) | Gives each act on an origin's versions after a reader's position, the versions that wait now, and the log's last settled entry. |
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
 | [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
 | [`boom send`](#boom-send) | Sends every note of the person not yet sent, in one act with no key that changes no claim. A person's. |
-| [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last entry. |
+| [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last settled entry. |
 | [`boom key add`](#boom-key-add) | Adds a security key to a registered person. An owner's, signed with their key. |
 | [`boom key remove`](#boom-key-remove) | Removes a key from a person who holds another, by its public key file or its fingerprint. An owner's, signed with their key. |
 | [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
@@ -54,7 +55,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom intent cancel`](#boom-intent-cancel) | Cancels an intent in progress. A person's, signed with their key. |
 | [`boom intents`](#boom-intents) | Lists the intents apart from the claims, each with its state, its words and its claims. |
 | [`boom intent show`](#boom-intent-show) | Gives one intent with each of its versions and each act on it. |
-| [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last entry. |
+| [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last settled entry. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
@@ -97,6 +98,73 @@ recorded in shop-ledger at 2f6d9b1
   "commit": "2f6d9b1"
 }
 ```
+
+A term is a word and its meaning, and it binds the one context that
+defines it:
+
+```text
+boom propose term <word> <meaning> --context <name>
+             [--replaces <old word>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--repository <name>` in place of `--context` binds one repository, and
+`--system` binds the whole system. Boom refuses a term for two contexts:
+draw a context for the words that they share. For a file, the term of its
+context stands over the term of its repository, and that over the term of
+the whole system. `--amends <version> --context <name>` moves an accepted
+term of a repository or of the whole system to a context, and the accept
+of the move takes the wider term out of force.
+
+```console
+$ boom propose term order-placed "A customer has paid for a cart." --context checkout --provenance run-1
+```
+
+A relationship says how two contexts relate, and its statement says why:
+
+```text
+boom propose relationship <name> <statement> --pattern <pattern>
+             (--between <context> --between <context> |
+              --upstream <context> --downstream <context>
+              [--upstream-role <role>]... [--downstream-role <role>]...)
+             [--term <term>=<context>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--pattern` takes `partnership` or `shared_kernel`, which join two
+equals, each named with `--between`. It also takes `customer_supplier`,
+`conformist`, `anticorruption_layer`, `open_host_service` or
+`published_language`, which put `--upstream` before `--downstream`: the
+changes of the upstream context reach the downstream one.
+`--upstream-role` takes `supplier`, `open_host_service` or
+`published_language`, and `--downstream-role` takes `customer`,
+`conformist` or `anticorruption_layer`. Boom adds the role that the
+pattern names, and a downstream side has one role at least. `--term`
+names a term that crosses, and the context that defines it.
+
+A relationship binds the repositories of its two contexts. Between two
+contexts a term crosses in one relationship alone. Where a person accepts
+more than one relationship of the same two contexts, each names its
+terms. A person accepts a relationship only between accepted contexts,
+accepted before it or in the same accept.
+
+```console
+$ boom propose relationship checkout-takes-the-prices-of-catalog \
+    "The catalog gives each price in one published form." \
+    --pattern open_host_service --upstream catalog \
+    --upstream-role published_language --downstream checkout \
+    --downstream-role conformist --term price=catalog --provenance run-1
+```
+
+`boom show` gives it in one line, after its statement:
+
+```text
+catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it
+```
+
+`boom show <context>` gives each accepted relationship of the context,
+one line each, and so does the stop of a session's first edit in that
+context.
 
 ## `boom accept`
 
@@ -247,8 +315,61 @@ $ echo $?
 
 An act is `accepted`, `sent_back`, `dropped`, `rejected`, `withdrawn`,
 or `superseded`, where a newer draft of another origin took the place of
-a version. At the timeout, `ended` is null, `acts` is empty, and
+a version. Where one act answers versions of several origins, Boom gives
+the versions of the round and the notes on their claims. At the timeout, `ended` is null, `acts` is empty, and
 `waiting` names each version that waits.
+
+## `boom acts`
+
+```text
+boom acts --origin <origin> [--after <entry>]
+```
+
+A reader, such as the tool that runs the work, reads the acts on an
+origin's versions after its own position, the number of the last entry
+that it read: 0 by default, for every act. Boom gives each act after it
+that closed a version of the origin, the oldest first and as soon as it
+is made, in the form that `boom wait` gives it. An act names the
+versions of the origin alone, and gives the notes on their claims alone,
+a note on an older draft among them. A newer draft of the same origin
+closes nothing. Boom then gives each version of the origin that waits.
+`head` is the log's last settled entry, which the reader saves as its next
+position, in its own storage. An entry is settled once the cloud holds it,
+since until then another computer's entry can take its number. On a drive
+that no account holds, each entry is settled at once. An act after `head`
+comes once it is settled.
+
+Boom keeps nothing of any reader, writes nothing and waits for nothing.
+An origin that no version names gives no act, and a position after
+`head` is refused.
+
+```console
+$ boom acts --origin elaboration:boom/the-round --after 9
+sent back by ada in entry 16: boom-end-to-end@a541548cc582
+  note 1a2b3c4d5e6f on boom-end-to-end@a541548cc582, paragraph 2: Name the claim.
+waits: money-has-currency@0c9d8e7f6a5b
+head: 19
+```
+
+With `--json`, the answer is `boom-acts/1`. `acts` and `waits` are empty
+where there is none:
+
+```json
+{
+  "format": "boom-acts/1",
+  "origin": "elaboration:boom/the-round",
+  "after": 9,
+  "head": 19,
+  "stopped": null,
+  "acts": [{
+    "act": "sent_back", "entry": 16, "person": "ada", "at": 1765184400, "reason": null,
+    "versions": ["boom-end-to-end@a541548cc582"],
+    "notes": [{"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
+               "paragraph": 2, "selected": null, "words": "Name the claim."}]
+  }],
+  "waits": ["money-has-currency@0c9d8e7f6a5b"]
+}
+```
 
 ## `boom withdraw`
 
@@ -376,8 +497,8 @@ boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
-invariant, a decision, an assumption, a term, a context, a narrative or
-an outline. Paragraph 0 is the statement. The paragraphs of the body
+invariant, a decision, an assumption, a term, a context, a relationship,
+a narrative or an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
 them, from 1. A version of any status takes a note.
 
@@ -479,7 +600,8 @@ A reader, such as the tool that runs the work, reads the sends after its
 own position, the number of the last entry that it read: 0 by default,
 for every send. Boom gives each send after it, the oldest first, with
 the notes that it sent as `boom send` gives them, and `head`, the log's
-last entry. The reader saves `head` as its next position, in its own
+last settled entry, as `boom acts` gives it. A send after `head` comes
+once it is settled. The reader saves `head` as its next position, in its own
 storage. Boom keeps nothing of any reader and writes nothing. A send
 that counts for nothing is not given, and a position after the log's
 last entry is refused.
@@ -879,8 +1001,8 @@ intent after its own position, the number of the last entry that it
 read: 0 by default, for every act. Boom gives each counted act after it,
 the oldest first, with its entry, its act, its person or its agent's
 provenance, its time, the intent version that it names, its answer and
-the versions a split makes, and `head`, the log's last entry, which the
-reader saves as its next position. Boom keeps nothing of any reader and
+the versions a split makes, and `head`, the log's last settled entry, as
+`boom acts` gives it, which the reader saves as its next position. Boom keeps nothing of any reader and
 writes nothing. A position after the log's last entry is refused.
 
 ```console
@@ -940,6 +1062,19 @@ Lists the records that apply to a file or a directory, through the
 contexts homed there; to a context; or by name. With nothing named, it
 lists every standing claim. `--status proposed` lists what waits on a
 person.
+
+Each context comes with its body, which says what it offers its
+neighbours and what it leaves to them, and with its language, the
+accepted terms that bind it. In JSON, they are the context's `body_text`
+and `language`, each term with its `name`, `version` and `statement`:
+
+```text
+context checkout@8c1f0e27a4d9: Checkout takes a cart to a placed order.
+  It offers its neighbours each placed order.
+  language:
+    cart: What a person will buy.
+    order-placed: A customer has paid for a cart.
+```
 
 ```console
 $ boom query src/billing/invoice.rs

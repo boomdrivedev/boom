@@ -293,7 +293,8 @@ fn the_commands() {
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
         "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
-        "import", "repo", "rules", "terms", "note", "send", "sends", "page", "host", "hook", "mcp",
+        "import", "repo", "rules", "terms", "note", "send", "sends", "acts", "page", "host",
+        "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -444,6 +445,20 @@ fn the_sends_answered_as_json() {
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(answer["format"], "boom-sends/1");
     assert_eq!(answer["sends"], serde_json::json!([]));
+    assert_eq!(answer["head"], 1);
+}
+
+#[test]
+fn the_acts_answered_as_json() {
+    let place = Place::new();
+    place.made();
+    let outcome = place.run(&["acts", "--origin", "elaboration:shop/refunds", "--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(answer["format"], "boom-acts/1");
+    assert_eq!(answer["acts"], serde_json::json!([]));
+    assert_eq!(answer["waits"], serde_json::json!([]));
     assert_eq!(answer["head"], 1);
 }
 

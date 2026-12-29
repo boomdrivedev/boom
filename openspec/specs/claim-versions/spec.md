@@ -10,7 +10,7 @@ every version read from the log (record 0005, point 2; interview:
 
 ### Requirement: A claim and its name
 
-A claim SHALL have one kind: `invariant`, `decision`, `assumption`, `term`, `context`, `narrative` or `outline`. The first proposal SHALL fix the kind and the name. A name SHALL be kebab case: lowercase letters and digits, in words that single hyphens join. Each version SHALL have a statement of one line. A decision and a narrative SHALL also have a body. Another kind MAY have one. A new version SHALL have no scenarios. An old version SHALL keep the scenarios that its entry holds.
+A claim SHALL have one kind: `invariant`, `decision`, `assumption`, `term`, `context`, `narrative`, `outline` or `relationship`. The first proposal SHALL fix the kind and the name. A name SHALL be kebab case: lowercase letters and digits, in words that single hyphens join. Each version SHALL have a statement of one line. A decision and a narrative SHALL also have a body. Another kind MAY have one. A new version SHALL have no scenarios. An old one SHALL keep those of its entry.
 
 #### Scenario: A claim proposed
 
@@ -67,9 +67,14 @@ A claim SHALL have one kind: `invariant`, `decision`, `assumption`, `term`, `con
 - **WHEN** an agent proposes an outline with a title of one line, `--view book`, one `--narrative` and no `--body`
 - **THEN** boom exits 0, and `boom show <name> --json` gives the kind `outline`
 
+#### Scenario: A relationship with no body
+
+- **WHEN** an agent proposes a relationship between two accepted contexts with a statement, a pattern and no `--body`
+- **THEN** boom exits 0, and `boom show <name> --json` gives the kind `relationship`
+
 ### Requirement: A version is the fingerprint of its content
 
-Boom SHALL name a version by the first 12 hexadecimal characters of the SHA-256 of its content. The content SHALL be the kind, name, statement, scenarios, body fingerprint and base. It SHALL also hold the history of a version from history, the repository and `replaces` of a term, and the globs of a context. It SHALL hold the edges `source`, `changes`, `origin` and `includes`, and the answers of a narrative. For the same content again, boom SHALL give the same version and append nothing.
+Boom SHALL name a version by the first 12 hexadecimal characters of the SHA-256 of its content. The content SHALL be the kind, name, statement, scenarios, body fingerprint and base. It SHALL also hold the history of a version from history, the binding and `replaces` of a term, and the globs of a context. It SHALL hold the edges `source`, `changes`, `origin` and `includes`, and the answers of a narrative. For the same content again, boom SHALL give the same version and append nothing.
 
 #### Scenario: The same proposal twice
 
@@ -108,7 +113,7 @@ Boom SHALL name a version by the first 12 hexadecimal characters of the SHA-256 
 
 #### Scenario: The same words bound to a context
 
-- **WHEN** an agent proposes a claim bound to `shop`, and the same claim in the same words is proposed to another store bound to the context `shop-billing`
+- **WHEN** an agent proposes an invariant bound to `shop`, and the same invariant in the same words is proposed to another store bound to the context `shop-billing`
 - **THEN** both answers give the same version
 
 #### Scenario: A version from before terms
@@ -136,9 +141,24 @@ Boom SHALL name a version by the first 12 hexadecimal characters of the SHA-256 
 - **WHEN** a store holds versions that boom proposed before the kind `narrative` came, and this boom builds its views again
 - **THEN** each version has the fingerprint that its entry names
 
+#### Scenario: One term in two contexts
+
+- **WHEN** an agent proposes the term `plan` with one meaning for the context `billing`, and then for the context `planning`
+- **THEN** boom gives two versions, with two fingerprints
+
+#### Scenario: A term bound to another version of its context
+
+- **WHEN** an agent proposes the term `plan` for `billing@<v1>`, and the same term in the same words is proposed to another store for `billing@<v2>`
+- **THEN** both answers give the same version
+
+#### Scenario: A version from before terms of contexts
+
+- **WHEN** a store holds terms that boom proposed before a term could bind a context, and this boom builds its views again
+- **THEN** each version has the fingerprint that its entry names
+
 ### Requirement: One name space
 
-Two claims of a store SHALL NOT have the same name, except terms of one word, each of which binds another repository or the whole system. Boom SHALL refuse a first version whose name a claim of another kind has, and SHALL name that claim. Boom SHALL refuse a first version whose claim has an accepted version, and SHALL name that version, to be amended. Several first versions MAY wait together while no version of the claim is accepted.
+Two claims of a store SHALL NOT have the same name, except terms of one word, each of which binds another context, another repository or the whole system. Boom SHALL refuse a first version whose name a claim of another kind has, and SHALL name that claim. Boom SHALL refuse a first version whose claim has an accepted version, and SHALL name that version, to be amended. Several first versions MAY wait together while no version of the claim is accepted.
 
 #### Scenario: A name taken by another kind
 
@@ -170,9 +190,14 @@ Two claims of a store SHALL NOT have the same name, except terms of one word, ea
 - **WHEN** the term `link` of the whole system is accepted, and an agent proposes the term `link` for `boom`
 - **THEN** boom exits 0, and the store holds two terms `link`
 
+#### Scenario: A word of a repository and of its context
+
+- **WHEN** the term `plan` of `shop` is accepted, and an agent proposes the term `plan` with `--context billing` and no `--amends`
+- **THEN** boom exits 0, and the store holds two terms `plan`
+
 ### Requirement: An amendment names the version it amends
 
-A version that `--amends <version>` proposes SHALL name a version of the same claim as its base. Boom SHALL refuse an amendment whose base the claim does not have, and SHALL name the claim. An amendment SHALL keep the kind of its claim.
+A version that `--amends <version>` proposes SHALL name a version of the same claim as its base, or, for a term that moves to a context, the accepted version that it moves. Boom SHALL refuse an amendment whose base the claim does not have, and SHALL name the claim. An amendment SHALL keep the kind of its claim.
 
 #### Scenario: An amendment proposed
 
@@ -282,7 +307,7 @@ No act gives `deprecated` yet. The log SHALL keep each entry.
 
 ### Requirement: A word shown for each repository
 
-For a word with two terms or more, `boom show <word>` SHALL give each term, one after the other: the term of the whole system first, then the term of each repository, in the order of their repositories. `boom show <word> --repository <name>` SHALL give the term of that repository only. Boom SHALL refuse `--repository` for a repository where the word has no term.
+For a word with two terms or more, `boom show <word>` SHALL give each term, one after the other: the term of the whole system first, then the term of each repository, in the order of their repositories, then the term of each context, in the order of their contexts. `boom show <word> --repository <name>` SHALL give the term of that repository only. Boom SHALL refuse `--repository` for a repository where the word has no term.
 
 #### Scenario: A word with a term in two repositories
 
@@ -298,6 +323,11 @@ For a word with two terms or more, `boom show <word>` SHALL give each term, one 
 
 - **WHEN** the term `link` binds the whole system, another term `link` binds `boom`, and `boom show link --json` runs
 - **THEN** it gives two terms, the term of the whole system with no `repository`, and then the term of `boom`
+
+#### Scenario: A word of a repository and of two contexts shown
+
+- **WHEN** the term `plan` binds `shop`, other terms `plan` bind the contexts `planning` and `billing`, and `boom show plan` runs
+- **THEN** it gives the term of `shop`, then that of `billing`, then that of `planning`, each with what it binds
 
 ### Requirement: boom supersede proposes a version that supersedes an accepted claim
 

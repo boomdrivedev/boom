@@ -146,7 +146,7 @@ A `sent` entry SHALL count for nothing where it names no note, names one note tw
 
 ### Requirement: boom sends gives the sends after a reader's position
 
-`boom sends --after <entry>` SHALL give each counted send after that entry, the oldest first, each with its entry's number, its person, its time and each note that it names as `boom send` gives it, and `head`, the number of the last entry that the tables hold, which the reader saves as its position. `--after` SHALL default to 0. It SHALL append nothing.
+`boom sends --after <entry>` SHALL give each counted send after that entry, the oldest first, each with its entry's number, its person, its time and each note that it names as `boom send` gives it, and `head`, the number of the last settled entry that the tables hold, which the reader saves as its position. It SHALL give no send after `head`. `--after` SHALL default to 0. It SHALL append nothing.
 
 #### Scenario: The sends after a position
 

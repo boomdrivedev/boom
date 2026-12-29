@@ -901,19 +901,217 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "money-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "money-end-to-end",
+        "place": null,
         "version": "a3d564312cc5",
         "title": "Money, end to end",
         "status": "accepted",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186"
+      },
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "ca50a26d2c9b"
+      },
+      {
+        "level": "system",
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb"
+      },
+      {
+        "level": "system",
+        "claim": "invoices-are-numbered",
+        "version": "1d84971839b7"
+      },
+      {
+        "level": "system",
+        "claim": "invoices-never-change",
+        "version": "73e396ffd7fb"
+      },
+      {
+        "level": "system",
+        "claim": "invoices-never-change",
+        "version": "c35cec766bc4"
+      },
+      {
+        "level": "system",
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d"
+      },
+      {
+        "level": "system",
+        "claim": "prices-include-tax",
+        "version": "93b04c4c8764"
+      },
+      {
+        "level": "system",
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "3f8a07e039c9"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9934ccc871bf",
+        "html": "<p>Every amount is kept in cents.</p>"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "ca50a26d2c9b",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "5d842c4a6280",
+        "html": "<p>Every amount is kept in cents of its currency.</p>"
+      },
+      {
+        "claim": "discounts-are-percentages",
+        "version": "7c57e91555cb",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1a6dc4fc12a0",
+        "html": "<p>A discount is a percentage of its price.</p>"
+      },
+      {
+        "claim": "invoices-are-numbered",
+        "version": "1d84971839b7",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a8cb1addb2b6",
+        "html": "<p>Each invoice has a number.</p>"
+      },
+      {
+        "claim": "invoices-never-change",
+        "version": "73e396ffd7fb",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f6a5ac0472af",
+        "html": "<p>An invoice never changes.</p>"
+      },
+      {
+        "claim": "invoices-never-change",
+        "version": "c35cec766bc4",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "faf56a17255e",
+        "html": "<p>An invoice never changes once it is issued.</p>"
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "38eeb1800424",
+        "html": "<p>Money, end to end</p>"
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "ccab0a8f91fd",
+        "html": "<h1>Money, end to end</h1>\n"
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "4875698a9f8f",
+        "html": "<p>A record never holds its status, and every amount is kept in cents.</p>\n"
+      },
+      {
+        "claim": "money-names-its-currency",
+        "version": "c4cb30711f3d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      },
+      {
+        "claim": "prices-include-tax",
+        "version": "93b04c4c8764",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "4b3aed0efd58",
+        "html": "<p>Every price includes its tax.</p>"
+      },
+      {
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2725d1c31496",
+        "html": "<p>A refund names its payment.</p>"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "3f8a07e039c9",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "e74f47af52cb",
+        "html": "<p>No record holds its status, and each reads it from its events.</p>"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "position": 0,
+        "included": "status-read-from-events",
+        "included_version": "febbd1c3e80e",
+        "paragraph": null
+      },
+      {
+        "claim": "money-end-to-end",
+        "version": "a3d564312cc5",
+        "position": 1,
+        "included": "amounts-in-cents",
+        "included_version": "7a7370188186",
+        "paragraph": null
+      }
+    ],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "amounts-in-cents",
@@ -1072,6 +1270,12 @@
         "reason": null
       }
     ],
+    "map_repositories": [],
+    "map_contexts": [],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
@@ -1411,8 +1615,8 @@
         "fixed": 19,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAtgBMzxHfPq6Au1MsOoiOxB7gK990ko0vvEf1Allr1JLQ2AsvA_EM00q_iPZAg3KUbvPkDpIk8DQg5EEGKpNkK",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAeD_13XbpxmfTqVh5VU8wj0sEmUD_AGKdc4JXYRu55SlPToyaRO2WRj1Ky4KhAdxTS888P5qs5hLa_445ZUDDp",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1439,8 +1643,8 @@
         "fixed": 19,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDqLvFl3mo_Uv57gG-SnshJfzbaI1LjUcDnNrIJFe2tvM7jkn9xutrefpLT0N1RS0bRyrcdtSkCoqA5zzk2WdDe",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECYyQE5wWZIPp0VAn9wzj18cvAuvzT5Kw9KbEux87dTNJR1mB8ofyykgh8YleqPqMXuw2LsQhyqBrZBjgapRwz-",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1467,8 +1671,8 @@
         "fixed": 19,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":11,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAj1_z57QJ3e4XDkI4V6TBXXta3OZkrexWRQpL6y-vBnZy1MuEHOO1uTIgB05sV8eus9B3cKYJwlBFOuLo6wrCe",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECK9pc1h8FT7nJs2_7EJ0_1WJ4dQsrDQWTnTplR-XFrWI8RqYn3oAGvAjEXNPdX1uSF1XxG3cE5ghV7g1bEaaeQ",
       "authors": {
         "person": "ada",
         "versions": [

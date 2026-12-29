@@ -53,7 +53,7 @@ Together, Boom's examples SHALL hold each event that boom reads, an entry of eac
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 11, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 13, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -221,6 +221,20 @@ An example's `acts` SHALL give, for each batch of its `waiting` in order, the ac
 - **WHEN** boom's tests read the example `lineage`, whose `waiting` is empty
 - **THEN** its `acts` is empty
 
+### Requirement: The examples hold an act on several batches
+
+Boom's example `several-batches` SHALL hold one accept that closed two batches of one origin and one send back that closed two batches of two origins and names a note on each. After the acts on each batch, its `acts` SHALL give the accept, the send back and the drop of all of its batches that wait, each one signed part whose `asked` names the batches in `batches`.
+
+#### Scenario: An act on several batches among the examples
+
+- **WHEN** boom's tests read the example `several-batches`
+- **THEN** its `closed` gives two batches at the number of the accept and two at the number of the send back, and its last three `acts` each name the versions of both batches that wait
+
+#### Scenario: The rounds of the example's origins
+
+- **WHEN** boom's test asks for the round of each of the two origins of `several-batches`
+- **THEN** each waits for the one batch that its origin has left
+
 ### Requirement: An example's acts move each intent that its state allows
 
 After the acts on its batches, an example's `acts` SHALL give, for each intent of the example's tables in order, the acts of its `accepter` that the intent's state allows: the accept and the reject of a version that waits, and the split of a `proposed` intent into two; the mark done and the cancel of an intent `in_progress`; and the reopen of a `done` one. Each SHALL give `asked`, `signed` and `signed_data`, and no `authors`.
@@ -320,11 +334,87 @@ Boom's examples SHALL hold an example `stopped`, whose events hold one that boom
 - **WHEN** boom's tests read each example but `stopped` and `stopped-by-rule-set`
 - **THEN** boom reads each of its events and knows the rule set of each of its entries
 
+### Requirement: The examples hold a relationship of each form
+
+Together, Boom's examples SHALL hold an accepted relationship of two equals, an accepted one with an upstream and a downstream side, two upstream roles and a term that crosses, one that waits with a note on it, one whose context is out of date, two of the same two contexts with a term each, and one that counts for nothing since its term crosses already. Both builds of the judge SHALL make each example's tables and pages from its events.
+
+#### Scenario: Relationships among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find each of these
+
+#### Scenario: A form that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each relationship of two equals taken out
+- **THEN** it fails, naming a relationship of two equals
+
+#### Scenario: The relationships by the WebAssembly judge
+
+- **WHEN** the WebAssembly test replays the example `relationships`
+- **THEN** the module makes the example's tables, and gives its `waiting` and its `pages`, with the `line` of the relationship that a note is on
+
+### Requirement: The examples hold each part of the map
+
+Together, the tables of Boom's examples SHALL hold a repository with a count of each kind, a context of the map with two repositories and one with a count of invariants, of decisions and of assumptions, a relationship with an upstream side and one of two equals, a claim behind a relationship that a narrative includes and one that none includes, a term that crosses, and a narrative that crosses a context and one that crosses a relationship.
+
+#### Scenario: What the examples' maps hold
+
+- **WHEN** boom's tests read every example
+- **THEN** they find each of these
+
+#### Scenario: A part of the map that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each row of `map_relationships` whose `equals` is 1 taken out
+- **THEN** it fails, naming a relationship of the map between two equals
+
+#### Scenario: The map of an example replayed
+
+- **WHEN** boom's test replays the example `context-map`
+- **THEN** the rows of the six tables of the map are the example's
+
+### Requirement: The examples hold a term of a context
+
+Together, Boom's examples SHALL hold an accepted term that binds a context, one word with a term of a repository and a term of a context, an accepted move of a term from a repository to a context with the version that it took out of force, a move that waits, a term that binds two contexts, which counts for nothing, and a context of the map whose row counts a term.
+
+#### Scenario: What the examples hold of terms of contexts
+
+- **WHEN** boom's tests read every example
+- **THEN** they find each of these
+
+#### Scenario: A term of a context that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each accepted term of a context taken out
+- **THEN** it fails, naming a term that binds a context
+
+#### Scenario: The module on a term of a context
+
+- **WHEN** the WebAssembly module replays that example
+- **THEN** its tables, its batches that wait, its pages and its levels are the example's
+
 ### Requirement: The examples hold notes of both forms
 
-Together, Boom's examples SHALL hold a person's note that the person's key signed and that counts, a person's note with no signature that counts, and a counted send back that names a note with no signature.
+Together, Boom's examples SHALL hold a person's note that the person's key signed and that counts, a person's note with no signature that counts, a counted send back that names a note with no signature, and a signed note of rule set 12 that counts for nothing.
 
 #### Scenario: The notes among the examples
 
 - **WHEN** boom's tests read every example
 - **THEN** they find a counted `noted` entry with a signature, a counted `noted` entry of rule set 11 with none, and a counted `rejected` entry that says `send_back` and names a note whose entry has none
+
+#### Scenario: A signed note of rule set 12
+
+- **WHEN** boom's tests read the example `relationships`
+- **THEN** its signed note of rule set 12 counts for nothing, its note of rule set 13 with no signature counts, and the accept that names the signed note as its person's last signed act counts
+
+### Requirement: Boom makes a made-up log of any length
+
+Boom SHALL give, beside its examples, a command that writes a made-up log of a given number of entries, one event on each line in the form of an example's `events`. Each person's act SHALL be signed with a key made for the log. The log SHALL hold repositories, contexts, relationships, invariants, decisions, terms, narratives with bodies and includes, an outline, notes, answers, accepts, rejects and withdrawals, and SHALL name no real person, repository or drive.
+
+#### Scenario: A log that counts
+
+- **WHEN** boom's test makes a log of 500 entries and folds it
+- **THEN** the log holds 500 events, every entry counts, the log holds each kind of claim and each act named above, and each table of the book's pages holds a row
+
+#### Scenario: The same log twice
+
+- **WHEN** boom's test makes a log of 200 entries twice
+- **THEN** both are the same, byte for byte

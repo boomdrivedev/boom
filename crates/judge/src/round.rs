@@ -1,15 +1,18 @@
-//! The end of a person's round on a version, or on each version of one
-//! origin, computed from the store's tables: whether it waits, and the
-//! acts that ended it, an accept, a send back or a drop
+//! The acts that close the versions of one origin, or a version's line of
+//! drafts, computed from the store's tables. `boom acts` gives each act on
+//! an origin's versions after a reader's position, as soon as it is made
+//! (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position).
+//! `boom wait` gives the end of a person's round, whether it waits, and
+//! the acts that ended it, an accept, a send back or a drop
 //! (a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop,
-//! a-round-of-an-origin-ends-when-none-of-its-versions-waits). `boom
-//! wait` gives it to the tool that runs the work
-//! (boom-wait-returns-when-the-persons-round-ends).
+//! a-round-of-an-origin-ends-when-none-of-its-versions-waits,
+//! boom-wait-returns-when-the-persons-round-ends@c621cf291eae). Both
+//! read the versions by [`closings`] and [`waiting`], and an act by one function.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::binds;
-use crate::claim::Origin;
+use crate::claim::{Binding, Origin};
 use crate::db::Db;
 use crate::entry::{Act, Actor, Entry, Named, Round as Ending};
 use crate::judge::{Claim, Note, State};
@@ -100,7 +103,8 @@ impl ActWord {
     }
 }
 
-/// One act of a round: the entry that closed some of its versions.
+/// One act on the versions of a round or of an origin: the entry that
+/// closed some of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoundAct {
     /// What it did.
@@ -113,9 +117,11 @@ pub struct RoundAct {
     pub at: u64,
     /// Its reason, where it gives one.
     pub reason: Option<String>,
-    /// The versions of the round that it closed, in the order proposed.
+    /// The versions of the round or the origin that it closed, in the order
+    /// proposed, and no other version that it names.
     pub versions: Vec<Named>,
-    /// The notes that a send back names, in the order written.
+    /// The notes that a send back names on the claims of `versions`, an
+    /// older draft's among them, in the order written.
     pub notes: Vec<Note>,
 }
 
@@ -174,58 +180,90 @@ pub enum Walked {
     Ended(Vec<Closing>),
 }
 
+/// The acts on an origin's versions after a reader's position, all from one
+/// read of the tables.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Acts {
+    /// Each act after the position, and not after `head`, that closed a
+    /// version of the origin, the oldest first.
+    pub acts: Vec<RoundAct>,
+    /// The versions of the origin that wait, in the order proposed.
+    pub waits: Vec<Named>,
+    /// The number of the last settled entry that the tables hold, which the
+    /// reader saves as its next position; 0 where none is.
+    pub head: u64,
+}
+
+/// The versions that each entry closed among `spans`, in the order of the
+/// log. A newer draft of the same round or origin closes nothing.
+pub fn closings(spans: &[Span]) -> Vec<Closing> {
+    let mut found: BTreeMap<u64, Closing> = BTreeMap::new();
+    for span in spans {
+        let (entry, superseded) = match span.closes {
+            Some(Close::Decided(at)) => (at, false),
+            Some(Close::Superseded(at)) => (at, true),
+            Some(Close::Replaced(_)) | None => continue,
+        };
+        found
+            .entry(entry)
+            .or_insert_with(|| Closing {
+                entry,
+                superseded,
+                versions: Vec::new(),
+            })
+            .versions
+            .push(span.version.clone());
+    }
+    found.into_values().collect()
+}
+
+/// The versions among `spans` that wait, in their order.
+pub fn waiting(spans: &[Span]) -> Vec<Named> {
+    spans
+        .iter()
+        .filter(|span| span.closes.is_none())
+        .map(|span| span.version.clone())
+        .collect()
+}
+
 /// The walk over the opens and the closes of `spans`, by their numbers,
 /// with the closes and the opens of one entry together: a round starts
-/// where the set of open versions goes from empty to not empty, and ends
-/// where it goes back to empty. With a version open, the versions that
+/// where the number of open versions goes from none to some, and ends
+/// where it goes back to none. With a version open, the versions that
 /// wait; else the last round that ended; else nothing waits on nothing
 /// (a-round-of-an-origin-ends-when-none-of-its-versions-waits).
 pub fn walk(spans: &[Span]) -> Walked {
-    let mut at: BTreeMap<u64, (Vec<usize>, Vec<usize>)> = BTreeMap::new();
-    for (index, span) in spans.iter().enumerate() {
-        at.entry(span.opens).or_default().1.push(index);
+    let waiting = waiting(spans);
+    if !waiting.is_empty() {
+        return Walked::Waits(waiting);
+    }
+    // The opens and the closes of each entry.
+    let mut at: BTreeMap<u64, (usize, usize)> = BTreeMap::new();
+    for span in spans {
+        at.entry(span.opens).or_default().0 += 1;
         if let Some(close) = span.closes {
-            at.entry(close.at()).or_default().0.push(index);
+            at.entry(close.at()).or_default().1 += 1;
         }
     }
-    let mut open: BTreeSet<usize> = BTreeSet::new();
-    let mut round: BTreeMap<u64, Closing> = BTreeMap::new();
-    let mut last: Option<Vec<Closing>> = None;
-    for (number, (closes, opens)) in at {
-        let was_open = !open.is_empty();
-        for index in closes {
-            open.remove(&index);
-            let superseded = match spans[index].closes {
-                Some(Close::Replaced(_)) | None => continue,
-                Some(Close::Superseded(_)) => true,
-                Some(Close::Decided(_)) => false,
-            };
-            round
-                .entry(number)
-                .or_insert_with(|| Closing {
-                    entry: number,
-                    superseded,
-                    versions: Vec::new(),
-                })
-                .versions
-                .push(spans[index].version.clone());
+    let mut open = 0;
+    let mut began = 0;
+    for (number, (opens, closes)) in at {
+        if open == 0 {
+            began = number;
         }
-        open.extend(opens);
-        if !was_open && !open.is_empty() {
-            round.clear();
-        }
-        if was_open && open.is_empty() {
-            last = Some(std::mem::take(&mut round).into_values().collect());
-        }
+        open = open + opens - closes;
     }
-    if !open.is_empty() {
-        return Walked::Waits(
-            open.into_iter()
-                .map(|index| spans[index].version.clone())
-                .collect(),
-        );
+    // Every round ended, so the last one began where the walk last found
+    // none open.
+    let last: Vec<Closing> = closings(spans)
+        .into_iter()
+        .filter(|closing| closing.entry >= began)
+        .collect();
+    if last.is_empty() {
+        Walked::Waits(Vec::new())
+    } else {
+        Walked::Ended(last)
     }
-    last.map_or_else(|| Walked::Waits(Vec::new()), Walked::Ended)
 }
 
 /// What ended a round whose acts did `acts`.
@@ -260,6 +298,28 @@ pub fn round(db: &dyn Db, target: &Target) -> Result<Round, Failure> {
             })
         }
     }
+}
+
+/// Each act after the entry `after` that closed a version of `origin`, the
+/// oldest first, the versions of the origin that wait, and the last settled
+/// entry that the tables on `db` hold. `settled` is the store's last settled
+/// entry, read before the tables: an act after it can still move to another
+/// number, so no answer gives it yet. It reads the acts that it gives and no
+/// other, and no event of the log
+/// (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position).
+pub fn acts(db: &dyn Db, origin: &Origin, after: u64, settled: u64) -> Result<Acts, Failure> {
+    let head = tables::head_entry(db)?.0.min(settled);
+    let spans = origin_spans(db, origin)?;
+    let acts = closings(&spans)
+        .into_iter()
+        .filter(|closing| closing.entry > after && closing.entry <= head)
+        .map(|closing| act_of(db, closing))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Acts {
+        acts,
+        waits: waiting(&spans),
+        head,
+    })
 }
 
 /// The span of `version`, a version of `claim`: it closes where an act
@@ -310,15 +370,17 @@ fn version_spans(db: &dyn Db, named: &Named) -> Result<Vec<Span>, Failure> {
     Ok(spans)
 }
 
-/// The spans of a round on an origin: each version whose `edges` rows
+/// The read of the versions that name one origin, through the index
+/// `edges_origin`.
+pub const VERSIONS_OF_ORIGIN: &str =
+    "SELECT name, term, version FROM edges WHERE edge = 'origin' AND origin = ?";
+
+/// The spans of an origin, in the order proposed: each version whose `edges` rows
 /// name it, a draft replaced by a newer draft of the same origin and
 /// superseded by one of another.
 fn origin_spans(db: &dyn Db, origin: &Origin) -> Result<Vec<Span>, Failure> {
     let stored = serde_json::to_string(origin).expect("an origin is JSON");
-    let rows = db.rows(
-        "SELECT name, term, version FROM edges WHERE edge = 'origin' AND origin = ?",
-        &binds![stored],
-    )?;
+    let rows = db.rows(VERSIONS_OF_ORIGIN, &binds![stored])?;
     let mut named: Vec<(String, String, String)> = Vec::new();
     for row in rows {
         let found = (row.get(0)?, row.get(1)?, row.get(2)?);
@@ -332,7 +394,7 @@ fn origin_spans(db: &dyn Db, origin: &Origin) -> Result<Vec<Span>, Failure> {
     )?;
     let mut spans = Vec::new();
     for (name, term, version) in &named {
-        let Some(claim) = state.claims.get(&(name.clone(), term.clone())) else {
+        let Some(claim) = state.claims.get(&(name.clone(), Binding::read(term))) else {
             continue;
         };
         let Some(found) = claim.version(version) else {
@@ -347,7 +409,7 @@ fn origin_spans(db: &dyn Db, origin: &Origin) -> Result<Vec<Span>, Failure> {
     Ok(spans.into_iter().map(|(_, span)| span).collect())
 }
 
-/// The act of a round that `closing` gives, read from its entry in the
+/// The act that `closing` gives, read from its entry in the
 /// table `acts`.
 fn act_of(db: &dyn Db, closing: Closing) -> Result<RoundAct, Failure> {
     let unread = |why: String| {
@@ -379,7 +441,7 @@ fn act_of(db: &dyn Db, closing: Closing) -> Result<RoundAct, Failure> {
                 None => ActWord::Rejected,
             };
             let names = round.as_ref().map_or(&[][..], Ending::notes);
-            (act, given(reason), notes_of(db, names)?)
+            (act, given(reason), notes_of(db, names, &closing.versions)?)
         }
         (Act::Withdrawn { reason, .. }, false) => (ActWord::Withdrawn, given(reason), Vec::new()),
         (other, false) => return Err(unread(format!("a {} decides no version", other.name()))),
@@ -395,9 +457,11 @@ fn act_of(db: &dyn Db, closing: Closing) -> Result<RoundAct, Failure> {
     })
 }
 
-/// The notes named `names`, in that order, as the table `notes` holds
-/// them.
-fn notes_of(db: &dyn Db, names: &[String]) -> Result<Vec<Note>, Failure> {
+/// The notes named `names` that are on a version of a claim of `versions`,
+/// in that order, as the table `notes` holds them. One act can answer the
+/// batches of several origins, and each origin reads the notes on its own
+/// claims alone.
+fn notes_of(db: &dyn Db, names: &[String], versions: &[Named]) -> Result<Vec<Note>, Failure> {
     if names.is_empty() {
         return Ok(Vec::new());
     }
@@ -405,10 +469,22 @@ fn notes_of(db: &dyn Db, names: &[String]) -> Result<Vec<Note>, Failure> {
         notes: names.iter().cloned().collect(),
         ..Scope::default()
     };
+    // It holds the claim of each note, with every version of that claim.
     let state: State = tables::load_state_for(db, &scope)?;
+    let ours = |note: &Note| {
+        state
+            .holding(&note.claim, &note.version)
+            .is_some_and(|claim| {
+                versions.iter().any(|named| {
+                    named.name == claim.name && claim.version(&named.version).is_some()
+                })
+            })
+    };
     Ok(names
         .iter()
-        .filter_map(|name| state.notes.get(name).cloned())
+        .filter_map(|name| state.notes.get(name))
+        .filter(|note| ours(note))
+        .cloned()
         .collect())
 }
 
@@ -522,6 +598,24 @@ mod tests {
                 &["a-narrative", "a-claim-it-includes"]
             )])
         );
+    }
+
+    #[test]
+    fn an_act_closes_its_versions_while_others_wait() {
+        let spans = [
+            span("sent-back", 3, Some(Close::Decided(6))),
+            span("a-draft", 4, Some(Close::Replaced(7))),
+            span("taken-over", 5, Some(Close::Superseded(8))),
+            span("its-newer-draft", 7, None),
+        ];
+        assert_eq!(
+            closings(&spans),
+            [
+                closing(6, false, &["sent-back"]),
+                closing(8, true, &["taken-over"]),
+            ]
+        );
+        assert_eq!(waiting(&spans), [named("its-newer-draft")]);
     }
 
     #[test]

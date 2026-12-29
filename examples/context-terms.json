@@ -1,0 +1,1950 @@
+{
+  "description": "Terms of contexts: two contexts of a repository accepted, each with a body that says what it offers and leaves; a term that binds one of them, and one word with a term of the repository and a term of a context; a term moved from the repository to a context, whose accept takes the repository's term out of force; a move that waits; and an entry of another program whose term binds two contexts, which counts for nothing. An agent's invariant of rule set 12 waits.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEEtKkIXK03ifc\nJ+IPr45F7f99Juu/OHOtuKeWBrL5rOtWBG6Uq8fnVcdSoQZ8nQAgkh16kPkTEfDMP2unDy\nWQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "SXQgb2ZmZXJzIGl0cyBuZWlnaGJvdXJzOgoKLSB0aGUgc3RhdGUgb2YgZWFjaCBwYXltZW50CgpJdCBsZWF2ZXMgdG8gdGhlbToKCi0gd2hhdCBhbiBvcmRlciBob2xkcwo=",
+            "fingerprint": "27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"d8b88c9d8ba5\",\"base\":null,\"statement\":\"Billing asks for each payment, and gives money back.\",\"body\":\"27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815\",\"paths\":[\"shop:src/billing/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEfnN6aRObd3xs\nWFDgRQcW/aOzm+fRubnXPfe3QxJZVb+KJA2BuhkSSSEZpVGeqbfhKc35Ccr1YEpmh4p1Kt\nHAABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"ac6f60dab6896075f4ad60d22e5efa7e2bf664c6346f44925c9c15351e4e7c1b\"},\"signers_last_act\":\"b3e381c20c7bfd5d4998b1b5fa3b7e193ade91018d9d891b1c7df2555164bc2c\",\"name\":\"billing\",\"version\":\"d8b88c9d8ba5\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "SXQgb2ZmZXJzIGl0cyBuZWlnaGJvdXJzOgoKLSBlYWNoIHBsYWNlZCBvcmRlcgoKSXQgbGVhdmVzIHRvIHRoZW06CgotIGhvdyBhIHBlcnNvbiBwYXlzCg==",
+            "fingerprint": "3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"e04629210a16\",\"base\":null,\"statement\":\"Checkout takes a cart to a placed order.\",\"body\":\"3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1\",\"paths\":[\"shop:src/checkout/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQAB8c0eCIrzHMo\nc3M1sXCT5tmw0bUzmjUKsqbCVFbezZjfv+w0VjI/ZoEEZme2Vm8Ymbk8YLxFEco5efWgfh\nqwMBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"0639509bda8ed11fbbfae6a6533eab3a2d8f5c83c7fa8c827868940617c90dfd\"},\"signers_last_act\":\"65dff5dc55f46cee7f38377ac389c95a351e874292ece6e21d7edd2369c9ec39\",\"name\":\"checkout\",\"version\":\"e04629210a16\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"order-placed\",\"kind\":\"term\",\"version\":\"9b6a5d9425cc\",\"base\":null,\"statement\":\"A person has paid for a cart.\",\"body\":null},\"attach\":{\"contexts\":[\"checkout@e04629210a16\"]}}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNGxEFnuKMBBNg\nQn+5nS/kftaMdywmGB/nbLUJnMbIcdkRgoUmXFjZoZoNOoMebai0AB/70mzkmB1AkGGbEp\nqwQBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"f783a4eaee5df21964dc043f7b1103391e1360819b05be2e6d967f6804792a9f\"},\"signers_last_act\":\"2192ae48d17654cde5cf82a94e48fd402d1d4e44f722c18b8e8a8be59adf91bb\",\"name\":\"order-placed\",\"version\":\"9b6a5d9425cc\"}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"plan\",\"kind\":\"term\",\"version\":\"eca1d9cb0a6f\",\"base\":null,\"statement\":\"The work ahead.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBbDNLekYtByqN\nMYdchtzIhMMhfAgmOP4d5A+yai7JLKUCt7TpI17e0CUITnnWzJJCu+UBK1MLuD2Lrlo+a8\nkQcBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"4670d0214be173238070b9ec12b0eeb467efbac445622ddfa3f0d7a148f11634\"},\"signers_last_act\":\"e104233197509e9f0041c8877b464f0da08fd87d62eb3dc2389bcbe55317275e\",\"name\":\"plan\",\"version\":\"eca1d9cb0a6f\"}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"plan\",\"kind\":\"term\",\"version\":\"f09360c86cb0\",\"base\":null,\"statement\":\"What a person pays for each month.\",\"body\":null},\"attach\":{\"contexts\":[\"billing@d8b88c9d8ba5\"]}}"
+      }
+    },
+    {
+      "number": 11,
+      "parent": 10,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNIrDxqJziWPFg\nnI3eYxwFJ+BcjPa3KTuEDgiQI+R8XNKPngw/UNgiRjfWq3H4xpw0C9lT0OOVYc2fFVpkaz\nwQkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"d6e85068e18f5e6b5d37b6b7407afc2e34f607e6e78ec7245a7493fab1ad7b1d\"},\"signers_last_act\":\"59167d967aabe923e8451d879841f125963a5e8d227fe7a8a433d37c055e042a\",\"name\":\"plan\",\"version\":\"f09360c86cb0\"}"
+      }
+    },
+    {
+      "number": 12,
+      "parent": 11,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund\",\"kind\":\"term\",\"version\":\"7e473bfd326e\",\"base\":null,\"statement\":\"Money given back.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 13,
+      "parent": 12,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJjthrIp6P1t2F\nJJAmUfweh/yTXtdUxQAZRN365MWVwENbbZc/pwXTTlzERfpIMH4fz6asZMaiNSpNOU7mc/\nQAEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"edbf075c309a22bca5e6e4a85f8acce508b6e8717e85b1cd5b7b4db133cb2c4b\"},\"signers_last_act\":\"c55f0de97c8d50ed1fe176887f95f7415875988903e20dfbc2c9abb29d136c7e\",\"name\":\"refund\",\"version\":\"7e473bfd326e\"}"
+      }
+    },
+    {
+      "number": 14,
+      "parent": 13,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund\",\"kind\":\"term\",\"version\":\"2f99064f1b56\",\"base\":\"7e473bfd326e\",\"statement\":\"Money that billing gives back for an order.\",\"body\":null},\"attach\":{\"contexts\":[\"billing@d8b88c9d8ba5\"]}}"
+      }
+    },
+    {
+      "number": 15,
+      "parent": 14,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEAV/LWXUzvGKI\ngqdU45A9nfUKKCSM8Os6g+scYuS/5OF8ql2gjKUbeQOSk01m7JraOBNccuQ5Fe4F0tBukR\n1wIBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":14,\"head\":\"b2214b070636dd2a3c27118f8eec58f97936375edf1333d412329abcf7883f4c\"},\"signers_last_act\":\"de3e33c2174e82dd05b5fa31c04f875050b21f5c360831e789bb660bd19f22d0\",\"name\":\"refund\",\"version\":\"2f99064f1b56\"}"
+      }
+    },
+    {
+      "number": 16,
+      "parent": 15,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"cart\",\"kind\":\"term\",\"version\":\"cfd6bfb2ac61\",\"base\":null,\"statement\":\"What a person will buy.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 17,
+      "parent": 16,
+      "name": "v1.Accepted",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJI3bo31Q2RwKd\nZ1KIpzhBM2DbPuZmv3Um3ZHNLesL3XxieXVSmYlPaJtsYAHZAhWoPmZVklVZOqnRteZv/B\nYQoBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"e7a71e13e8179947e5c755669989aa83cc641208ba5e53044002ee7b6fd2c977\"},\"signers_last_act\":\"2bf44e9908c8a1e4569745e5ae314c5238ba79fc7c88c8c395f1725d5885c98e\",\"name\":\"cart\",\"version\":\"cfd6bfb2ac61\"}"
+      }
+    },
+    {
+      "number": 18,
+      "parent": 17,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"cart\",\"kind\":\"term\",\"version\":\"22e1015a85b6\",\"base\":\"cfd6bfb2ac61\",\"statement\":\"What a person will buy, before they pay.\",\"body\":null},\"attach\":{\"contexts\":[\"checkout@e04629210a16\"]}}"
+      }
+    },
+    {
+      "number": 19,
+      "parent": 18,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424400,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"price\",\"kind\":\"term\",\"version\":\"c42cd2a51caf\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null},\"attach\":{\"contexts\":[\"billing@d8b88c9d8ba5\",\"checkout@e04629210a16\"]}}"
+      }
+    },
+    {
+      "number": 20,
+      "parent": 19,
+      "name": "v1.Proposed",
+      "client": "5c4993b2ab87a83ec4c02b7184d5b2a0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null}}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "keys": [
+      {
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "person": "ada",
+        "added_in": 1,
+        "removed_in": null
+      }
+    ],
+    "claims": [
+      {
+        "name": "billing",
+        "term": "",
+        "kind": "context",
+        "standing": "d8b88c9d8ba5"
+      },
+      {
+        "name": "cart",
+        "term": "context:checkout",
+        "kind": "term",
+        "standing": null
+      },
+      {
+        "name": "cart",
+        "term": "shop",
+        "kind": "term",
+        "standing": "cfd6bfb2ac61"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "kind": "context",
+        "standing": "e04629210a16"
+      },
+      {
+        "name": "each-order-has-one-address",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "order-placed",
+        "term": "context:checkout",
+        "kind": "term",
+        "standing": "9b6a5d9425cc"
+      },
+      {
+        "name": "plan",
+        "term": "context:billing",
+        "kind": "term",
+        "standing": "f09360c86cb0"
+      },
+      {
+        "name": "plan",
+        "term": "shop",
+        "kind": "term",
+        "standing": "eca1d9cb0a6f"
+      },
+      {
+        "name": "refund",
+        "term": "context:billing",
+        "kind": "term",
+        "standing": "2f99064f1b56"
+      },
+      {
+        "name": "refund",
+        "term": "shop",
+        "kind": "term",
+        "standing": null
+      }
+    ],
+    "versions": [
+      {
+        "name": "billing",
+        "term": "",
+        "version": "d8b88c9d8ba5",
+        "base": null,
+        "statement": "Billing asks for each payment, and gives money back.",
+        "scenarios": "[]",
+        "body": "27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"d8b88c9d8ba5\",\"base\":null,\"statement\":\"Billing asks for each payment, and gives money back.\",\"body\":\"27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815\",\"paths\":[\"shop:src/billing/**\"]}"
+      },
+      {
+        "name": "cart",
+        "term": "context:checkout",
+        "version": "22e1015a85b6",
+        "base": "cfd6bfb2ac61",
+        "statement": "What a person will buy, before they pay.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 18,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[\"checkout@e04629210a16\"]",
+        "imported": null,
+        "proposal": "{\"name\":\"cart\",\"kind\":\"term\",\"version\":\"22e1015a85b6\",\"base\":\"cfd6bfb2ac61\",\"statement\":\"What a person will buy, before they pay.\",\"body\":null}"
+      },
+      {
+        "name": "cart",
+        "term": "shop",
+        "version": "cfd6bfb2ac61",
+        "base": null,
+        "statement": "What a person will buy.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 16,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 17,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"cart\",\"kind\":\"term\",\"version\":\"cfd6bfb2ac61\",\"base\":null,\"statement\":\"What a person will buy.\",\"body\":null}"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "e04629210a16",
+        "base": null,
+        "statement": "Checkout takes a cart to a placed order.",
+        "scenarios": "[]",
+        "body": "3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 5,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"e04629210a16\",\"base\":null,\"statement\":\"Checkout takes a cart to a placed order.\",\"body\":\"3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1\",\"paths\":[\"shop:src/checkout/**\"]}"
+      },
+      {
+        "name": "each-order-has-one-address",
+        "term": "",
+        "version": "f8bcd8410bb0",
+        "base": null,
+        "statement": "Each order has one address.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 20,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null}"
+      },
+      {
+        "name": "order-placed",
+        "term": "context:checkout",
+        "version": "9b6a5d9425cc",
+        "base": null,
+        "statement": "A person has paid for a cart.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 6,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 7,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[\"checkout@e04629210a16\"]",
+        "imported": null,
+        "proposal": "{\"name\":\"order-placed\",\"kind\":\"term\",\"version\":\"9b6a5d9425cc\",\"base\":null,\"statement\":\"A person has paid for a cart.\",\"body\":null}"
+      },
+      {
+        "name": "plan",
+        "term": "shop",
+        "version": "eca1d9cb0a6f",
+        "base": null,
+        "statement": "The work ahead.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 9,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"plan\",\"kind\":\"term\",\"version\":\"eca1d9cb0a6f\",\"base\":null,\"statement\":\"The work ahead.\",\"body\":null}"
+      },
+      {
+        "name": "plan",
+        "term": "context:billing",
+        "version": "f09360c86cb0",
+        "base": null,
+        "statement": "What a person pays for each month.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 10,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 11,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[\"billing@d8b88c9d8ba5\"]",
+        "imported": null,
+        "proposal": "{\"name\":\"plan\",\"kind\":\"term\",\"version\":\"f09360c86cb0\",\"base\":null,\"statement\":\"What a person pays for each month.\",\"body\":null}"
+      },
+      {
+        "name": "refund",
+        "term": "context:billing",
+        "version": "2f99064f1b56",
+        "base": "7e473bfd326e",
+        "statement": "Money that billing gives back for an order.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 14,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 15,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[\"billing@d8b88c9d8ba5\"]",
+        "imported": null,
+        "proposal": "{\"name\":\"refund\",\"kind\":\"term\",\"version\":\"2f99064f1b56\",\"base\":\"7e473bfd326e\",\"statement\":\"Money that billing gives back for an order.\",\"body\":null}"
+      },
+      {
+        "name": "refund",
+        "term": "shop",
+        "version": "7e473bfd326e",
+        "base": null,
+        "statement": "Money given back.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 12,
+        "status": "superseded",
+        "decided_by": "ada",
+        "decided_in": 13,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refund\",\"kind\":\"term\",\"version\":\"7e473bfd326e\",\"base\":null,\"statement\":\"Money given back.\",\"body\":null}"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 11,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 12,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 13,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 14,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 15,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 16,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 17,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 18,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 19,
+        "counted": 0,
+        "reason": "a term binds one context, one repository or the whole system: price binds the contexts billing and checkout. Draw a context for the words that billing and checkout share, and bind price to that context"
+      },
+      {
+        "seq": 20,
+        "counted": 1,
+        "reason": null
+      }
+    ],
+    "edges": [],
+    "paths": [
+      {
+        "name": "billing",
+        "term": "",
+        "version": "d8b88c9d8ba5",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/billing/**"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "e04629210a16",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/checkout/**"
+      }
+    ],
+    "bindings": [
+      {
+        "name": "cart",
+        "term": "context:checkout",
+        "version": "22e1015a85b6",
+        "context": "checkout",
+        "context_version": "e04629210a16"
+      },
+      {
+        "name": "order-placed",
+        "term": "context:checkout",
+        "version": "9b6a5d9425cc",
+        "context": "checkout",
+        "context_version": "e04629210a16"
+      },
+      {
+        "name": "plan",
+        "term": "context:billing",
+        "version": "f09360c86cb0",
+        "context": "billing",
+        "context_version": "d8b88c9d8ba5"
+      },
+      {
+        "name": "refund",
+        "term": "context:billing",
+        "version": "2f99064f1b56",
+        "context": "billing",
+        "context_version": "d8b88c9d8ba5"
+      }
+    ],
+    "notes": [],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "b3e381c20c7bfd5d4998b1b5fa3b7e193ade91018d9d891b1c7df2555164bc2c",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEEtKkIXK03ifc\nJ+IPr45F7f99Juu/OHOtuKeWBrL5rOtWBG6Uq8fnVcdSoQZ8nQAgkh16kPkTEfDMP2unDy\nWQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "7a88e55836e42a3f86885b9efbaefb8c1fedeae7a6f19638b2f61f3e53276a20",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"d8b88c9d8ba5\",\"base\":null,\"statement\":\"Billing asks for each payment, and gives money back.\",\"body\":\"27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815\",\"paths\":[\"shop:src/billing/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "65dff5dc55f46cee7f38377ac389c95a351e874292ece6e21d7edd2369c9ec39",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"ac6f60dab6896075f4ad60d22e5efa7e2bf664c6346f44925c9c15351e4e7c1b\"},\"signers_last_act\":\"b3e381c20c7bfd5d4998b1b5fa3b7e193ade91018d9d891b1c7df2555164bc2c\",\"name\":\"billing\",\"version\":\"d8b88c9d8ba5\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEfnN6aRObd3xs\nWFDgRQcW/aOzm+fRubnXPfe3QxJZVb+KJA2BuhkSSSEZpVGeqbfhKc35Ccr1YEpmh4p1Kt\nHAABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "34e11cd0d735688ed2d122e15247391ebab69fe1338ef61dcab4c8114edf5af6",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"e04629210a16\",\"base\":null,\"statement\":\"Checkout takes a cart to a placed order.\",\"body\":\"3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1\",\"paths\":[\"shop:src/checkout/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "2192ae48d17654cde5cf82a94e48fd402d1d4e44f722c18b8e8a8be59adf91bb",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"0639509bda8ed11fbbfae6a6533eab3a2d8f5c83c7fa8c827868940617c90dfd\"},\"signers_last_act\":\"65dff5dc55f46cee7f38377ac389c95a351e874292ece6e21d7edd2369c9ec39\",\"name\":\"checkout\",\"version\":\"e04629210a16\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQAB8c0eCIrzHMo\nc3M1sXCT5tmw0bUzmjUKsqbCVFbezZjfv+w0VjI/ZoEEZme2Vm8Ymbk8YLxFEco5efWgfh\nqwMBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "70c31a5b0fce8a99565b7e8d7f7ebe21bb8653cfd20fa80c0f49a9676e7daf29",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"order-placed\",\"kind\":\"term\",\"version\":\"9b6a5d9425cc\",\"base\":null,\"statement\":\"A person has paid for a cart.\",\"body\":null},\"attach\":{\"contexts\":[\"checkout@e04629210a16\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 7,
+        "act_hash": "e104233197509e9f0041c8877b464f0da08fd87d62eb3dc2389bcbe55317275e",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"f783a4eaee5df21964dc043f7b1103391e1360819b05be2e6d967f6804792a9f\"},\"signers_last_act\":\"2192ae48d17654cde5cf82a94e48fd402d1d4e44f722c18b8e8a8be59adf91bb\",\"name\":\"order-placed\",\"version\":\"9b6a5d9425cc\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNGxEFnuKMBBNg\nQn+5nS/kftaMdywmGB/nbLUJnMbIcdkRgoUmXFjZoZoNOoMebai0AB/70mzkmB1AkGGbEp\nqwQBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 8,
+        "act_hash": "fea11d43e7396187980ab3da7d9049fc8cbcd6446aaab488693b59e16459e1cc",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"plan\",\"kind\":\"term\",\"version\":\"eca1d9cb0a6f\",\"base\":null,\"statement\":\"The work ahead.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "59167d967aabe923e8451d879841f125963a5e8d227fe7a8a433d37c055e042a",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"4670d0214be173238070b9ec12b0eeb467efbac445622ddfa3f0d7a148f11634\"},\"signers_last_act\":\"e104233197509e9f0041c8877b464f0da08fd87d62eb3dc2389bcbe55317275e\",\"name\":\"plan\",\"version\":\"eca1d9cb0a6f\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBbDNLekYtByqN\nMYdchtzIhMMhfAgmOP4d5A+yai7JLKUCt7TpI17e0CUITnnWzJJCu+UBK1MLuD2Lrlo+a8\nkQcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 10,
+        "act_hash": "083a035a3bd4711e303c7d52526966bb0c85d3118467a269c93b6035a52c7672",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"plan\",\"kind\":\"term\",\"version\":\"f09360c86cb0\",\"base\":null,\"statement\":\"What a person pays for each month.\",\"body\":null},\"attach\":{\"contexts\":[\"billing@d8b88c9d8ba5\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 11,
+        "act_hash": "c55f0de97c8d50ed1fe176887f95f7415875988903e20dfbc2c9abb29d136c7e",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"d6e85068e18f5e6b5d37b6b7407afc2e34f607e6e78ec7245a7493fab1ad7b1d\"},\"signers_last_act\":\"59167d967aabe923e8451d879841f125963a5e8d227fe7a8a433d37c055e042a\",\"name\":\"plan\",\"version\":\"f09360c86cb0\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNIrDxqJziWPFg\nnI3eYxwFJ+BcjPa3KTuEDgiQI+R8XNKPngw/UNgiRjfWq3H4xpw0C9lT0OOVYc2fFVpkaz\nwQkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 12,
+        "act_hash": "bf59481cf699baca8a0c33c177ece6dc8cbada6380728539846fffb4235facbd",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund\",\"kind\":\"term\",\"version\":\"7e473bfd326e\",\"base\":null,\"statement\":\"Money given back.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 13,
+        "act_hash": "de3e33c2174e82dd05b5fa31c04f875050b21f5c360831e789bb660bd19f22d0",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"edbf075c309a22bca5e6e4a85f8acce508b6e8717e85b1cd5b7b4db133cb2c4b\"},\"signers_last_act\":\"c55f0de97c8d50ed1fe176887f95f7415875988903e20dfbc2c9abb29d136c7e\",\"name\":\"refund\",\"version\":\"7e473bfd326e\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJjthrIp6P1t2F\nJJAmUfweh/yTXtdUxQAZRN365MWVwENbbZc/pwXTTlzERfpIMH4fz6asZMaiNSpNOU7mc/\nQAEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 14,
+        "act_hash": "56415d1f6b1824c0dc5f9ee6d5acccb3ab721fa22ab44c6666111d48d9b9d50e",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund\",\"kind\":\"term\",\"version\":\"2f99064f1b56\",\"base\":\"7e473bfd326e\",\"statement\":\"Money that billing gives back for an order.\",\"body\":null},\"attach\":{\"contexts\":[\"billing@d8b88c9d8ba5\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 15,
+        "act_hash": "2bf44e9908c8a1e4569745e5ae314c5238ba79fc7c88c8c395f1725d5885c98e",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":14,\"head\":\"b2214b070636dd2a3c27118f8eec58f97936375edf1333d412329abcf7883f4c\"},\"signers_last_act\":\"de3e33c2174e82dd05b5fa31c04f875050b21f5c360831e789bb660bd19f22d0\",\"name\":\"refund\",\"version\":\"2f99064f1b56\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEAV/LWXUzvGKI\ngqdU45A9nfUKKCSM8Os6g+scYuS/5OF8ql2gjKUbeQOSk01m7JraOBNccuQ5Fe4F0tBukR\n1wIBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 16,
+        "act_hash": "b928e7523292a380eb860b2d1e4f995aa20685682b699f377a49a73aef0c0adc",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"cart\",\"kind\":\"term\",\"version\":\"cfd6bfb2ac61\",\"base\":null,\"statement\":\"What a person will buy.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 17,
+        "act_hash": "01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"e7a71e13e8179947e5c755669989aa83cc641208ba5e53044002ee7b6fd2c977\"},\"signers_last_act\":\"2bf44e9908c8a1e4569745e5ae314c5238ba79fc7c88c8c395f1725d5885c98e\",\"name\":\"cart\",\"version\":\"cfd6bfb2ac61\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJI3bo31Q2RwKd\nZ1KIpzhBM2DbPuZmv3Um3ZHNLesL3XxieXVSmYlPaJtsYAHZAhWoPmZVklVZOqnRteZv/B\nYQoBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 18,
+        "act_hash": "2ee5845f58815d4608e00a7fd0559fe945cb6c00c171bcd14787b8209a5d7ead",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"cart\",\"kind\":\"term\",\"version\":\"22e1015a85b6\",\"base\":\"cfd6bfb2ac61\",\"statement\":\"What a person will buy, before they pay.\",\"body\":null},\"attach\":{\"contexts\":[\"checkout@e04629210a16\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 19,
+        "act_hash": "46879b11a79a7e7f7fc5b6bc01ac5aa408c766452402c265433a8d30ee33f9c9",
+        "act": "proposed",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424400,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"price\",\"kind\":\"term\",\"version\":\"c42cd2a51caf\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null},\"attach\":{\"contexts\":[\"billing@d8b88c9d8ba5\",\"checkout@e04629210a16\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 20,
+        "act_hash": "e614a0e257a3df3c3df30d9b1fa3c16ae85328d5bcc94c41d7b94265c4411696",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":12,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null}}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [
+      {
+        "fingerprint": "27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815",
+        "bytes": "SXQgb2ZmZXJzIGl0cyBuZWlnaGJvdXJzOgoKLSB0aGUgc3RhdGUgb2YgZWFjaCBwYXltZW50CgpJdCBsZWF2ZXMgdG8gdGhlbToKCi0gd2hhdCBhbiBvcmRlciBob2xkcwo="
+      },
+      {
+        "fingerprint": "3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1",
+        "bytes": "SXQgb2ZmZXJzIGl0cyBuZWlnaGJvdXJzOgoKLSBlYWNoIHBsYWNlZCBvcmRlcgoKSXQgbGVhdmVzIHRvIHRoZW06CgotIGhvdyBhIHBlcnNvbiBwYXlzCg=="
+      }
+    ],
+    "files": [],
+    "book": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/billing",
+        "repository": "shop",
+        "context": "billing",
+        "context_version": "d8b88c9d8ba5"
+      },
+      {
+        "level": "shop/checkout",
+        "repository": "shop",
+        "context": "checkout",
+        "context_version": "e04629210a16"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "cart",
+        "version": "cfd6bfb2ac61"
+      },
+      {
+        "level": "shop",
+        "claim": "plan",
+        "version": "eca1d9cb0a6f"
+      },
+      {
+        "level": "shop",
+        "claim": "refund",
+        "version": "7e473bfd326e"
+      },
+      {
+        "level": "shop/billing",
+        "claim": "plan",
+        "version": "f09360c86cb0"
+      },
+      {
+        "level": "shop/billing",
+        "claim": "refund",
+        "version": "2f99064f1b56"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "cart",
+        "version": "22e1015a85b6"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "order-placed",
+        "version": "9b6a5d9425cc"
+      },
+      {
+        "level": "system",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0ee69549703c",
+        "html": "<p>Billing asks for each payment, and gives money back.</p>"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "8c4e01f11167",
+        "html": "<p>It offers its neighbours:</p>\n"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 2,
+        "kind": "item",
+        "fingerprint": "51a66f1af280",
+        "html": "<ul>\n<li>the state of each payment</li>\n</ul>\n"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "491c962a2e3b",
+        "html": "<p>It leaves to them:</p>\n"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "8e977d19ca59",
+        "html": "<ul>\n<li>what an order holds</li>\n</ul>\n"
+      },
+      {
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "e022beda2142",
+        "html": "<p>What a person will buy, before they pay.</p>"
+      },
+      {
+        "claim": "cart",
+        "version": "cfd6bfb2ac61",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "20a37532eef0",
+        "html": "<p>What a person will buy.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "575b2567548e",
+        "html": "<p>Checkout takes a cart to a placed order.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "8c4e01f11167",
+        "html": "<p>It offers its neighbours:</p>\n"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 2,
+        "kind": "item",
+        "fingerprint": "d37888fd729a",
+        "html": "<ul>\n<li>each placed order</li>\n</ul>\n"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "491c962a2e3b",
+        "html": "<p>It leaves to them:</p>\n"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "655eb1500561",
+        "html": "<ul>\n<li>how a person pays</li>\n</ul>\n"
+      },
+      {
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3f0759553d49",
+        "html": "<p>Each order has one address.</p>"
+      },
+      {
+        "claim": "order-placed",
+        "version": "9b6a5d9425cc",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "357c50ad9b80",
+        "html": "<p>A person has paid for a cart.</p>"
+      },
+      {
+        "claim": "plan",
+        "version": "eca1d9cb0a6f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "fcf415c0cd5d",
+        "html": "<p>The work ahead.</p>"
+      },
+      {
+        "claim": "plan",
+        "version": "f09360c86cb0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "7b798a5be700",
+        "html": "<p>What a person pays for each month.</p>"
+      },
+      {
+        "claim": "refund",
+        "version": "2f99064f1b56",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b9f00ae8b3d6",
+        "html": "<p>Money that billing gives back for an order.</p>"
+      },
+      {
+        "claim": "refund",
+        "version": "7e473bfd326e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "8c12fa0ebb92",
+        "html": "<p>Money given back.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
+    "search": [
+      {
+        "name": "billing",
+        "term": "",
+        "version": "d8b88c9d8ba5",
+        "legacy": null,
+        "statement": "Billing asks for each payment, and gives money back.",
+        "section": null,
+        "scenarios": "[]",
+        "body": "27023262b88033f793a263a42db0bef51701de278b6f33502873f409f5048815"
+      },
+      {
+        "name": "cart",
+        "term": "shop",
+        "version": "cfd6bfb2ac61",
+        "legacy": null,
+        "statement": "What a person will buy.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "e04629210a16",
+        "legacy": null,
+        "statement": "Checkout takes a cart to a placed order.",
+        "section": null,
+        "scenarios": "[]",
+        "body": "3fcc0916e2351aa7022c268e4bcd757cdba6139cf0918d353e1850351f2819e1"
+      },
+      {
+        "name": "order-placed",
+        "term": "context:checkout",
+        "version": "9b6a5d9425cc",
+        "legacy": null,
+        "statement": "A person has paid for a cart.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "plan",
+        "term": "context:billing",
+        "version": "f09360c86cb0",
+        "legacy": null,
+        "statement": "What a person pays for each month.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "plan",
+        "term": "shop",
+        "version": "eca1d9cb0a6f",
+        "legacy": null,
+        "statement": "The work ahead.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "refund",
+        "term": "context:billing",
+        "version": "2f99064f1b56",
+        "legacy": null,
+        "statement": "Money that billing gives back for an order.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [
+      {
+        "name": "cart",
+        "term": "context:checkout",
+        "version": "22e1015a85b6",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 18
+      },
+      {
+        "name": "each-order-has-one-address",
+        "term": "",
+        "version": "f8bcd8410bb0",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 20
+      }
+    ],
+    "waiting_batches": [
+      {
+        "batch": "cart@22e1015a85b6",
+        "shape": "ruling",
+        "since": 18,
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "kind": "term",
+        "title": "What a person will buy, before they pay.",
+        "counts": "1 term",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      },
+      {
+        "batch": "each-order-has-one-address@f8bcd8410bb0",
+        "shape": "ruling",
+        "since": 20,
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "kind": "invariant",
+        "title": "Each order has one address.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "cart@22e1015a85b6",
+        "shape": "ruling",
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "position": 0,
+        "kind": "term",
+        "status": "proposed",
+        "proposed_in": 18,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "each-order-has-one-address@f8bcd8410bb0",
+        "shape": "ruling",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 20,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 3,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "kind": "context",
+        "title": "Billing asks for each payment, and gives money back.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "kind": "context",
+        "title": "Checkout takes a cart to a placed order.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 7,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "order-placed",
+        "version": "9b6a5d9425cc",
+        "kind": "term",
+        "title": "A person has paid for a cart.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "plan",
+        "version": "eca1d9cb0a6f",
+        "kind": "term",
+        "title": "The work ahead.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 11,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "plan",
+        "version": "f09360c86cb0",
+        "kind": "term",
+        "title": "What a person pays for each month.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 13,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "refund",
+        "version": "7e473bfd326e",
+        "kind": "term",
+        "title": "Money given back.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 15,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "refund",
+        "version": "2f99064f1b56",
+        "kind": "term",
+        "title": "Money that billing gives back for an order.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      },
+      {
+        "number": 17,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "cart",
+        "version": "cfd6bfb2ac61",
+        "kind": "term",
+        "title": "What a person will buy.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null
+      }
+    ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 2
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "billing",
+        "version": "d8b88c9d8ba5",
+        "statement": "Billing asks for each payment, and gives money back.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 2
+      },
+      {
+        "context": "checkout",
+        "version": "e04629210a16",
+        "statement": "Checkout takes a cart to a placed order.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 1
+      }
+    ],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
+    "intents": [],
+    "intent_versions": [],
+    "claim_intents": [],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "7cba51db410daa011ae61d8403d18dd2c128f0df0788ec85530dd4a053c10f49",
+        "head": "7cba51db410daa011ae61d8403d18dd2c128f0df0788ec85530dd4a053c10f49"
+      },
+      {
+        "number": 2,
+        "leaf": "b679c2daa06706ac0238a5fdfeaa65042ba426bb5e9cf6cb9f7ea3d4c8257498",
+        "head": "ac6f60dab6896075f4ad60d22e5efa7e2bf664c6346f44925c9c15351e4e7c1b"
+      },
+      {
+        "number": 3,
+        "leaf": "a93e183205d99597b9a6134db2aeb392c20a8998a47dfe8e5e907a7d8d40eb6b",
+        "head": "ebb871cd8b9a786a7036a2184de1d2d11f1ef07a843adb9fc59d51226b03579e"
+      },
+      {
+        "number": 4,
+        "leaf": "19fc3a11c9df56a4c4c2d0c3852f64c1f3a3055c772959a2beba28416d553bfa",
+        "head": "0639509bda8ed11fbbfae6a6533eab3a2d8f5c83c7fa8c827868940617c90dfd"
+      },
+      {
+        "number": 5,
+        "leaf": "db924d7917b122986d74e9a314e1adbc4fdd13bbbd99ddd0e99d4ceff85d0a8f",
+        "head": "adeabe7a0d704b06c1a7623ca701b6e0443c3980f457470fb88af9fc0bdc47df"
+      },
+      {
+        "number": 6,
+        "leaf": "fe6778275c6baf2dbfd3f54d9ab5c669aebb714dcfe2313e1380f7f56a366e15",
+        "head": "f783a4eaee5df21964dc043f7b1103391e1360819b05be2e6d967f6804792a9f"
+      },
+      {
+        "number": 7,
+        "leaf": "57bb7219b44bda043c9080d7b3877b3d89304996ac697fa8f2c45d0c395f4e7f",
+        "head": "906e0e22b741d8298851d1f4b34c0799ab1f23cb7b0ff1dec448ff0a4fbed1c9"
+      },
+      {
+        "number": 8,
+        "leaf": "7aba028eefacc3d029d56e6a98864062a888d5b6f9663dee9b9f565b78ade269",
+        "head": "4670d0214be173238070b9ec12b0eeb467efbac445622ddfa3f0d7a148f11634"
+      },
+      {
+        "number": 9,
+        "leaf": "b4f6fffb71804ceda6f016e5ba2eecab84eeaccb786e90ee8849127a5ff9cdaf",
+        "head": "a5787357df7be0575774166ac74e229ee953750a13255d4f88c01bb18e111cc8"
+      },
+      {
+        "number": 10,
+        "leaf": "284a02f2891461594f6a2bc93fc956be5808098fdebe2bc85a8388f66ba521e6",
+        "head": "d6e85068e18f5e6b5d37b6b7407afc2e34f607e6e78ec7245a7493fab1ad7b1d"
+      },
+      {
+        "number": 11,
+        "leaf": "c99ebb0601dc5e27eaa4049901ae8a44f4d1bfb54dd92e3997daceb9a9d27b3a",
+        "head": "a5ecab6285c5a622d90d6c9faff08e026fd38ae755ad71e7e5dd8b16080fdcea"
+      },
+      {
+        "number": 12,
+        "leaf": "bcd596eefc0e03a27b51da9c1a5a5be08bf97ded46c7e4d027b912c46c38c281",
+        "head": "edbf075c309a22bca5e6e4a85f8acce508b6e8717e85b1cd5b7b4db133cb2c4b"
+      },
+      {
+        "number": 13,
+        "leaf": "c166538c3cfb365c69d4a90a4e411c61b104caf91d2e10e16e1ff068d1d4758a",
+        "head": "8b4363bb86950f8427a4fad1f04b049e38ed416ef95b2088d1c821a073f13882"
+      },
+      {
+        "number": 14,
+        "leaf": "95370be98a17b05627caacb50eb37eeab61bc4fecee54609a75e80e6ccda82c5",
+        "head": "b2214b070636dd2a3c27118f8eec58f97936375edf1333d412329abcf7883f4c"
+      },
+      {
+        "number": 15,
+        "leaf": "aaf46c4a40b685842e362dceb7c7e09f0c57f669fe77b29133c1035d5494a1ad",
+        "head": "a57e0d6b3e10b26d1c3bb004fda160408280b23fc627456a07c819bab819ba21"
+      },
+      {
+        "number": 16,
+        "leaf": "381d3f93f4915741b1b6ab157d539775bccecde09e6c05bfe2107d81b6308772",
+        "head": "e7a71e13e8179947e5c755669989aa83cc641208ba5e53044002ee7b6fd2c977"
+      },
+      {
+        "number": 17,
+        "leaf": "d791e0502a0b3d9c9cef59353f3f2c0a85197136b54b3849ef3689093c3725e2",
+        "head": "5be4dd5ab7ee6ab6db743467941301c60913dbf984e670e111d612f1a57e27b8"
+      },
+      {
+        "number": 18,
+        "leaf": "1cdb3390d8ceac452927744c882cd885a1abd836314a65330a73ba3254d5ebe7",
+        "head": "ebf083a113a4c2a741919bf55c21558dbe8e9203884698e2946c4b8d378331e3"
+      },
+      {
+        "number": 19,
+        "leaf": "e169f46f4b04a26e9bc47b983ff50527b67ad8a15e1b791a719e387e4055e8bb",
+        "head": "34b01724472f557063b04b4d9e8a065edee727446abb9458eb67b42140c04453"
+      },
+      {
+        "number": 20,
+        "leaf": "318e815c579525fb26e58127d7acdf56d0570253437626cc21594c1114e8584b",
+        "head": "d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 2,
+        "hash": "0a50d49fd7150fd5434da5871a81a12dd29c3d4884438782c33bcbc7fed7b040"
+      },
+      {
+        "level": 4,
+        "hash": "e7a71e13e8179947e5c755669989aa83cc641208ba5e53044002ee7b6fd2c977"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "cart",
+      "version": "22e1015a85b6",
+      "kind": "term",
+      "title": "What a person will buy, before they pay.",
+      "counts": "1 term",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "cart",
+          "version": "22e1015a85b6",
+          "kind": "term",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": []
+    },
+    {
+      "shape": "ruling",
+      "claim": "each-order-has-one-address",
+      "version": "f8bcd8410bb0",
+      "kind": "invariant",
+      "title": "Each order has one address.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "each-order-has-one-address",
+          "version": "f8bcd8410bb0",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": []
+    }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "billing",
+      "version": "d8b88c9d8ba5",
+      "kind": "context",
+      "title": "Billing asks for each payment, and gives money back.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "checkout",
+      "version": "e04629210a16",
+      "kind": "context",
+      "title": "Checkout takes a cart to a placed order.",
+      "act": "accepted",
+      "number": 5,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "order-placed",
+      "version": "9b6a5d9425cc",
+      "kind": "term",
+      "title": "A person has paid for a cart.",
+      "act": "accepted",
+      "number": 7,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "plan",
+      "version": "eca1d9cb0a6f",
+      "kind": "term",
+      "title": "The work ahead.",
+      "act": "accepted",
+      "number": 9,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "plan",
+      "version": "f09360c86cb0",
+      "kind": "term",
+      "title": "What a person pays for each month.",
+      "act": "accepted",
+      "number": 11,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "refund",
+      "version": "7e473bfd326e",
+      "kind": "term",
+      "title": "Money given back.",
+      "act": "accepted",
+      "number": 13,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "refund",
+      "version": "2f99064f1b56",
+      "kind": "term",
+      "title": "Money that billing gives back for an order.",
+      "act": "accepted",
+      "number": 15,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "cart",
+      "version": "cfd6bfb2ac61",
+      "kind": "term",
+      "title": "What a person will buy.",
+      "act": "accepted",
+      "number": 17,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    }
+  ],
+  "pages": [],
+  "unsent": [],
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": [
+        {
+          "claim": "each-order-has-one-address",
+          "kind": "invariant",
+          "version": "f8bcd8410bb0",
+          "statement": "Each order has one address.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [
+        {
+          "claim": "cart",
+          "kind": "term",
+          "version": "cfd6bfb2ac61",
+          "statement": "What a person will buy.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "plan",
+          "kind": "term",
+          "version": "eca1d9cb0a6f",
+          "statement": "The work ahead.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": []
+    },
+    {
+      "level": "shop/billing",
+      "repository": "shop",
+      "context": {
+        "name": "billing",
+        "version": "d8b88c9d8ba5",
+        "status": "accepted",
+        "statement": "Billing asks for each payment, and gives money back.",
+        "globs": ["shop:src/billing/**"]
+      },
+      "accepted": [
+        {
+          "claim": "plan",
+          "kind": "term",
+          "version": "f09360c86cb0",
+          "statement": "What a person pays for each month.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "refund",
+          "kind": "term",
+          "version": "2f99064f1b56",
+          "statement": "Money that billing gives back for an order.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": []
+    },
+    {
+      "level": "shop/checkout",
+      "repository": "shop",
+      "context": {
+        "name": "checkout",
+        "version": "e04629210a16",
+        "status": "accepted",
+        "statement": "Checkout takes a cart to a placed order.",
+        "globs": ["shop:src/checkout/**"]
+      },
+      "accepted": [
+        {
+          "claim": "order-placed",
+          "kind": "term",
+          "version": "9b6a5d9425cc",
+          "statement": "A person has paid for a cart.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "cart",
+          "kind": "term",
+          "version": "22e1015a85b6",
+          "statement": "What a person will buy, before they pay.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "person": "ada",
+        "at": 1763424100,
+        "fixed": 20,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424100,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b\"},\"signers_last_act\":\"01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29\",\"name\":\"cart\",\"version\":\"22e1015a85b6\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED-DKSSZY5fIV9exoiHdBZjMToIFovuSHPXJI9P6yRvT5Vf3r6RrclTirz4T_ndZGDBy3_XiWLTIoPg78snzIPx",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "cart",
+            "version": "22e1015a85b6",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "person": "ada",
+        "at": 1763424100,
+        "fixed": 20,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424100,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b\"},\"signers_last_act\":\"01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29\",\"name\":\"cart\",\"version\":\"22e1015a85b6\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDHhoCoquYt4rhgtqkrOc02AfKgpwDxea5xZBoVmdDn0VI5FeNmRHh1bMJsS6rP-AagVw0qH5pI9sxL7N4EzS61",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "cart",
+            "version": "22e1015a85b6",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "person": "ada",
+        "at": 1763424100,
+        "fixed": 20,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424100,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b\"},\"signers_last_act\":\"01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29\",\"name\":\"cart\",\"version\":\"22e1015a85b6\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDtp9jR0t6qYXgYXkKqNQwqqoqlSvyYqMtGUUNrVDeoBXADB4hRcIDRZkTrFUCMYZ_MmtF3UPKhdmuOERvAFAP5",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "cart",
+            "version": "22e1015a85b6",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "person": "ada",
+        "at": 1763424100,
+        "fixed": 20,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424100,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b\"},\"signers_last_act\":\"01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29\",\"name\":\"each-order-has-one-address\",\"version\":\"f8bcd8410bb0\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAVTqIUk70JuohOwBoJmbA7iTYR1d8xgwekroabIuUpz-WxeCDgbpxFhCWpfiC1-XnjskDr9ZyMidPSwVWfT3Gq",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-order-has-one-address",
+            "version": "f8bcd8410bb0",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "person": "ada",
+        "at": 1763424100,
+        "fixed": 20,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424100,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b\"},\"signers_last_act\":\"01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29\",\"name\":\"each-order-has-one-address\",\"version\":\"f8bcd8410bb0\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB4qrn8PFm08wafpXG2h3Y8mw7HBMer59idKSCJBrjFiYSR3PG6OZVbKZfCWBJiVpV-Aoy8PX91GkTqt13KvwoJ",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-order-has-one-address",
+            "version": "f8bcd8410bb0",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "person": "ada",
+        "at": 1763424100,
+        "fixed": 20,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424100,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"d90ad50f46ab9e8adcc4cc6046fab6d223dceab54974321f8896e5ed7a33b72b\"},\"signers_last_act\":\"01949dac238c12c86d534cbc6da2c6823864b60c3b2a00733c773d61a5d5db29\",\"name\":\"each-order-has-one-address\",\"version\":\"f8bcd8410bb0\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED0GMGZrP5c7Fu6Sp2bTt-RHaO-YjPK5g-sE5V-AXxqqN1HdfBC50F2N2swUor8N4SqUcNleZIjsiYlEUStl9ba",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-order-has-one-address",
+            "version": "f8bcd8410bb0",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    }
+  ]
+}

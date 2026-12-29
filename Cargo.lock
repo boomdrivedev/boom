@@ -215,6 +215,7 @@ dependencies = [
  "livestore",
  "livestore-schema",
  "livestore-sync",
+ "livestore-sync-cf",
  "p256",
  "pulldown-cmark",
  "reqwest",
@@ -274,6 +275,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "boom",
+ "boom-judge",
  "ed25519-dalek 3.0.0",
  "livestore-schema",
  "p256",

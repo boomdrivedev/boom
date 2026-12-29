@@ -6,10 +6,11 @@ description: Read and cite the claims that Boom keeps for a repository, and know
 # Using Boom
 
 Boom keeps a ledger of what a project claims about itself. A claim is an
-invariant, a decision, an assumption, a term, a context, a narrative or
-an outline. Each claim has one name for life and a version for each
-change of its words. An agent proposes a version. A person accepts it
-or rejects it with a security key. Only an accepted version binds work.
+invariant, a decision, an assumption, a term, a context, a relationship
+between two contexts, a narrative or an outline. Each claim has one name
+for life and a version for each change of its words. An agent proposes a
+version. A person accepts it or rejects it with a security key. Only an
+accepted version binds work.
 
 Boom computes each answer from its log. No file of the repository holds
 the truth of a claim, and you never edit a view to change a claim.
@@ -50,14 +51,16 @@ Run each command from the repository. Add `--json` for one JSON object.
 | To find | Run |
 |---|---|
 | Each rule that binds this repository and its contexts, one line each, with the decisions and the assumptions by name | `boom rules` |
-| Every claim that stands for this repository | `boom query` |
-| The claims for one file, with those of its contexts | `boom query --path <repository>:<path>` |
+| Every claim that stands for this repository, and what each of its contexts is responsible for, offers and leaves, with its language, the terms that bind it | `boom query` |
+| The claims for one file, with those of its contexts, and the narrowest term of each word | `boom query --path <repository>:<path>` |
 | The claims whose words hold some words | `boom search <words>` |
 | The same, in every repository | `boom search --all <words>` |
 | The versions that wait, with their author and age | `boom search --proposed --all` |
 | A claim in full: its versions, edges and body | `boom show <name>` |
 | One version | `boom show <name>@<version>` |
 | The claims that rest on a claim | `boom show <name>` (under `source of:`) |
+| The relationships of a context, one line each | `boom show <context>` (under `relationships:`) |
+| The whole context map: each context and each relationship | Follow "Read the map" in `context-maps.md`, the guide of the skill `proposing-claims` |
 | The old words of the accepted terms in files | `boom terms check <file>...` |
 | The intents, each with its state and its claims | `boom intents` |
 | The intents in progress | `boom intents --state in_progress` |
@@ -131,7 +134,10 @@ written in the person's name:
   their name with no key. You never send a person's notes, though no
   key signs a send.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
-  an owner sets up the store, its persons and its repositories.
+  an owner sets up the store, its persons and its repositories. Never
+  offer `boom init` for a drive that an account holds: its Boom comes
+  from the cloud by itself, and a command that says it is still arriving
+  is one to run again.
 - `boom key add` and `boom key remove`: an owner adds a key to a
   person, such as the key of their passkey, or removes one, signed with
   the owner's key. You never add or remove a person's key.
@@ -154,15 +160,17 @@ that the send back names.
 
 The tool that runs the work, not you, reads the notes that a person
 sends outside a round with `boom sends --after <entry>`, after its own
-position, and saves the log's last entry that it gives as its next
-position. Do not run `boom sends` to find work. In the same way, it
-reads the acts on intents with `boom intent acts --after <entry>`. Do
-not run `boom intent acts` to find work.
+position, and saves the log's last settled entry that it gives as its
+next position. Do not run `boom sends` to find work. In the same way, it
+reads the acts on intents with `boom intent acts --after <entry>`, and
+the acts on the versions of an origin with `boom acts --origin <origin>
+--after <entry>`. Do not run `boom intent acts` or `boom acts` to find
+work.
 
 A note may be on a version of any claim: an invariant, a decision, an
-assumption, a term, a context, a narrative or an outline. Read the open
-notes with `boom show <name>`, or with `boom query --elaboration
-<repository>/<name>` for the elaboration that made the versions. Each
+assumption, a term, a context, a relationship, a narrative or an outline.
+Read the open notes with `boom show <name>`, or with
+`boom query --elaboration <repository>/<name>` for the elaboration that made the versions. Each
 note names its claim, its paragraph and the words selected in it, where
 the person selected some. Paragraph 0 is the statement.
 `boom show <name>@<version> --paragraphs` gives the words of each
@@ -177,7 +185,9 @@ intent_show. It serves no person's act.
 ## What you may write
 
 You may propose versions. Load the skill `proposing-claims` before you
-propose an invariant, a decision, an assumption, a term or a context.
+propose an invariant, a decision, an assumption, a term, a context or a
+relationship. Its guide `context-maps.md` says how to draw and change a
+context map.
 `proposing-claims` also says whether a finding is a claim at all, or
 goes into the change's OpenSpec design. Load it too before you run `boom supersede`. Run it only for a
 duplicate, or for a claim that another claim replaces, and never to get
