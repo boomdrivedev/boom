@@ -142,6 +142,7 @@ pub fn costs(entries: usize, key: &SoftKey) -> Vec<(&'static str, Cost)> {
         making: super::making(entries, key),
         counted: Vec::new(),
     };
+    probe.behind();
     probe.persons();
     let contexts = probe.contexts();
     let held = probe.claims(&contexts);
@@ -282,6 +283,17 @@ impl Probe<'_> {
     fn last(&self) -> String {
         let event = self.making.events.last().unwrap();
         entry::act_hash(&Event::signed_of(&event.args))
+    }
+
+    /// A claim that waits on the person, whose name sorts behind the name of
+    /// each claim that the entries add. SQLite takes one step more for a seek
+    /// that ends at a greater key than for one that ends with the index, and
+    /// whether a claim of the log that waits sorts behind them turns on the
+    /// log's length. Its cost is not kept.
+    fn behind(&mut self) {
+        let behind = proposal(Kind::Invariant, "zebra", "A zebra waits behind.", None);
+        self.proposed("a claim behind the others", behind, None, None);
+        self.counted.clear();
     }
 
     /// A person, their second key, the removal of their first, and a
