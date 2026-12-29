@@ -7,8 +7,14 @@
 //! from the tables, for `boom show`, `boom page` and the WebAssembly
 //! module alike
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! An event writes only the rows of `book` that it changes. The
+//! materializer writes the levels as rows too, `levels` and
+//! `level_claims`, for a reader that runs no judge
+//! (a-stores-materializers-write-what-a-view-reads); [`levels_of`]
+//! computes them, and no command and no page of `boom page` reads those
+//! rows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -340,6 +346,11 @@ fn in_order<T>(mut groups: Vec<(Option<usize>, T)>, name: impl Fn(&T) -> &String
 
 /// The design book as the table `book` of `db` keeps it.
 pub fn kept(db: &dyn Db) -> Result<Book, Failure> {
+    Ok(Book::of_rows(kept_rows(db)?))
+}
+
+/// The rows that the table `book` of `db` holds, in the book's order.
+pub(crate) fn kept_rows(db: &dyn Db) -> Result<Vec<Placed>, Failure> {
     let rows = db.rows(
         "SELECT part, chapter, section, name, version, title, status, open_notes, held, body \
          FROM book ORDER BY position",
@@ -363,7 +374,7 @@ pub fn kept(db: &dyn Db) -> Result<Book, Failure> {
             body: row.get(9)?,
         });
     }
-    Ok(Book::of_rows(placed))
+    Ok(placed)
 }
 
 /// The design book of the tables of `db`, from the outline `outline`:
@@ -676,6 +687,38 @@ fn context_of(claim: &Claim) -> (Vec<String>, Vec<String>) {
     (repositories, globs)
 }
 
+/// The levels that a version binds, one that names `repositories` and
+/// `contexts`, each context `<name>@<version>`: each repository, and each
+/// context under each repository that `of` gives for it, its shown
+/// version's; the whole system where the version names neither, or a
+/// context of no repository. [`claim_levels`] and the rows of
+/// `level_claims` both take it.
+pub(crate) fn binds_at<'a>(
+    repositories: &[String],
+    contexts: &[String],
+    of: impl Fn(&str) -> Option<&'a [String]>,
+) -> BTreeSet<ClaimLevel> {
+    let mut found: BTreeSet<ClaimLevel> = repositories
+        .iter()
+        .map(|repository| ClaimLevel::Repository(repository.clone()))
+        .collect();
+    for context in crate::context::names(contexts) {
+        match of(context) {
+            Some(of) if !of.is_empty() => found.extend(
+                of.iter()
+                    .map(|repository| ClaimLevel::Context(repository.clone(), context.to_owned())),
+            ),
+            _ => {
+                found.insert(ClaimLevel::System);
+            }
+        }
+    }
+    if found.is_empty() {
+        found.insert(ClaimLevel::System);
+    }
+    found
+}
+
 /// The levels of the claims' views of `state`: the whole system, then
 /// each repository of `repositories`, of a version or of a context, by
 /// name, each followed by its contexts by name; each with the accepted
@@ -694,7 +737,7 @@ pub fn claim_levels<'a>(
         .filter(|claim| claim.kind == Kind::Context && shown(claim).is_some())
         .map(|claim| (claim.name.as_str(), context_of(claim)))
         .collect();
-    let mut named: std::collections::BTreeSet<String> = repositories.iter().cloned().collect();
+    let mut named: BTreeSet<String> = repositories.iter().cloned().collect();
     for claim in state.claims.values() {
         for version in &claim.versions {
             named.extend(version.repositories.iter().cloned());
@@ -732,32 +775,14 @@ pub fn claim_levels<'a>(
         .enumerate()
         .map(|(place, level)| (level.level.clone(), place))
         .collect();
-    let places =
-        |version: &Version| -> Vec<usize> {
-            let mut found: Vec<ClaimLevel> = version
-                .repositories
-                .iter()
-                .map(|repository| ClaimLevel::Repository(repository.clone()))
-                .collect();
-            for context in crate::context::names(&version.contexts) {
-                match contexts.get(context) {
-                    Some((of, _)) if !of.is_empty() => found.extend(of.iter().map(|repository| {
-                        ClaimLevel::Context(repository.clone(), context.to_owned())
-                    })),
-                    _ => found.push(ClaimLevel::System),
-                }
-            }
-            if found.is_empty() {
-                found.push(ClaimLevel::System);
-            }
-            let mut places: Vec<usize> = found
-                .iter()
-                .filter_map(|level| at.get(level).copied())
-                .collect();
-            places.sort_unstable();
-            places.dedup();
-            places
-        };
+    let places = |version: &Version| -> Vec<usize> {
+        binds_at(&version.repositories, &version.contexts, |context| {
+            contexts.get(context).map(|(of, _)| of.as_slice())
+        })
+        .iter()
+        .filter_map(|level| at.get(level).copied())
+        .collect()
+    };
     for claim in state
         .claims
         .values()

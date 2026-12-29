@@ -844,6 +844,257 @@
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "a-store-keeps-one-log",
+        "version": "087eca230890"
+      },
+      {
+        "level": "system",
+        "claim": "a-store-keeps-one-log",
+        "version": "ea81cfb717e3"
+      },
+      {
+        "level": "system",
+        "claim": "persons-sign-their-acts",
+        "version": "5ed0381d457c"
+      },
+      {
+        "level": "system",
+        "claim": "prices-are-final",
+        "version": "f6f9d030f4ae"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "a-store-keeps-one-log",
+        "version": "087eca230890",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "4b4cf08e5338",
+        "html": "<p>A drive&#39;s store keeps one log of its events.</p>"
+      },
+      {
+        "claim": "a-store-keeps-one-log",
+        "version": "ea81cfb717e3",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "4c07e5fda455",
+        "html": "<p>A store keeps one log of its events.</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "79f324ea7758",
+        "html": "<p>Boom, end to end</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "7dd93761de6e",
+        "html": "<h1>Boom, end to end</h1>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "17279b5d1b52",
+        "html": "<p>An agent proposes and a person accepts.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "number": 3,
+        "kind": "image",
+        "fingerprint": "21bfe44dfeaf",
+        "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "number": 4,
+        "kind": "text",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "79f324ea7758",
+        "html": "<p>Boom, end to end</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "7dd93761de6e",
+        "html": "<h1>Boom, end to end</h1>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "12ec9a7d7cd4",
+        "html": "<p>An agent proposes, and a person accepts with a security key.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "number": 3,
+        "kind": "image",
+        "fingerprint": "21bfe44dfeaf",
+        "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "number": 4,
+        "kind": "text",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>\n"
+      },
+      {
+        "claim": "persons-sign-their-acts",
+        "version": "5ed0381d457c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "ffa15145e055",
+        "html": "<p>A person signs each act with a security key.</p>"
+      },
+      {
+        "claim": "prices-are-final",
+        "version": "f6f9d030f4ae",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "5ac879119a13",
+        "html": "<p>A price never changes once it is shown.</p>"
+      },
+      {
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "05213d03609d",
+        "html": "<p>How prices are shown</p>"
+      },
+      {
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "63208b6400a7",
+        "html": "<h1>Pricing</h1>\n"
+      },
+      {
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "8c26dc5f0f46",
+        "html": "<p>A price is shown in its currency.</p>\n"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      },
+      {
+        "claim": "the-design-book",
+        "version": "e2f5fa362e8f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "8183f06526d2",
+        "html": "<p>The design book</p>"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "position": 0,
+        "included": "status-read-from-events",
+        "included_version": "febbd1c3e80e",
+        "paragraph": null
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "position": 1,
+        "included": "persons-sign-their-acts",
+        "included_version": "5ed0381d457c",
+        "paragraph": null
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "position": 0,
+        "included": "status-read-from-events",
+        "included_version": "febbd1c3e80e",
+        "paragraph": null
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "a198e95ddc0c",
+        "position": 1,
+        "included": "persons-sign-their-acts",
+        "included_version": "5ed0381d457c",
+        "paragraph": null
+      },
+      {
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "position": 0,
+        "included": "prices-are-final",
+        "included_version": "f6f9d030f4ae",
+        "paragraph": null
+      }
+    ],
+    "page_notes": [
+      {
+        "note": "9a4d6fcc5ec4",
+        "claim": "a-store-keeps-one-log",
+        "version": "ea81cfb717e3",
+        "paragraph": 0,
+        "entry": 13,
+        "open": 0,
+        "shown": "{\"note\":\"9a4d6fcc5ec4\",\"claim\":\"a-store-keeps-one-log\",\"version\":\"ea81cfb717e3\",\"paragraph\":0,\"fingerprint\":\"4c07e5fda455\",\"selected\":{\"words\":\"one log\",\"before\":\"A store keeps \",\"after\":\" of its events.\"},\"person\":\"chuck\",\"words\":\"Say whose log.\",\"at\":1763424000,\"entry\":13,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"087eca230890\",\"words\":\"It names the drive's store.\"}}"
+      },
+      {
+        "note": "a380eb77d275",
+        "claim": "boom-end-to-end",
+        "version": "3333e62b40da",
+        "paragraph": 2,
+        "entry": 5,
+        "open": 0,
+        "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
+      }
+    ],
     "search": [
       {
         "name": "a-store-keeps-one-log",

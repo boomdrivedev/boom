@@ -494,6 +494,169 @@
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "amounts-are-floats",
+        "version": "179cd6126557"
+      },
+      {
+        "level": "system",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-are-floats",
+        "version": "179cd6126557",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f7f87a09cef8",
+        "html": "<p>Amounts are kept as floats.</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "79f324ea7758",
+        "html": "<p>Boom, end to end</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "c033f3ce611f",
+        "html": "<h1>What Boom is</h1>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "3f9b087cc24e",
+        "html": "<p>Boom keeps claims.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "bfcb857c0c61",
+        "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "0792f827cfc4",
+        "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "61d3e7607933",
+        "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b34689a95f6c",
+        "number": 6,
+        "kind": "text",
+        "fingerprint": "19169353f9f5",
+        "html": "<p>A drive is a store with its runner.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "79f324ea7758",
+        "html": "<p>Boom, end to end</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "c033f3ce611f",
+        "html": "<h1>What Boom is</h1>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "3f9b087cc24e",
+        "html": "<p>Boom keeps claims.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "bfcb857c0c61",
+        "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "0792f827cfc4",
+        "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "61d3e7607933",
+        "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n"
+      },
+      {
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [
+      {
+        "note": "3c333d72d754",
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "paragraph": 3,
+        "entry": 4,
+        "open": 0,
+        "shown": "{\"note\":\"3c333d72d754\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":3,\"fingerprint\":\"bfcb857c0c61\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say what a drive is.\",\"at\":1763424000,\"entry\":4,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 6 says it.\"}}"
+      },
+      {
+        "note": "56e666baef18",
+        "claim": "boom-end-to-end",
+        "version": "b93106b35811",
+        "paragraph": 2,
+        "entry": 3,
+        "open": 0,
+        "shown": "{\"note\":\"56e666baef18\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"ada\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":3,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 2 names it now.\"}}"
+      }
+    ],
     "search": [
       {
         "name": "boom-end-to-end",

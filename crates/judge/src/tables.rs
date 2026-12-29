@@ -9,12 +9,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::batch_rows::{self, Counted};
 use crate::binds;
+use crate::book_rows;
 use crate::claim::{Binding, Kind, Origin, Proposal};
 use crate::db::{Db, Writes};
 use crate::entry::{self, Act, Actor, Blob, Entry, Event, File, IntentAnswer, IntentVersion};
 use crate::intent::{Held, Intent, IntentState, Moved};
 use crate::judge::{self, Claim, Judgment, Person, State, Status, Version};
-use crate::ledger::Logged;
+use crate::ledger::{Logged, Pages};
 use crate::map_rows;
 use crate::relationship::Relationship;
 use crate::Failure;
@@ -323,7 +324,12 @@ fn files_differ(db: &dyn Db, entry: &Entry, listed: &[File]) -> Result<Option<St
 /// its act's, whose blob does not hash or is no body of its version,
 /// whose files differ from its entry's, or whose entry names a body that
 /// no event carries, counts for nothing.
-pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Result<(), Failure> {
+pub fn materialize_entry(
+    event: &Logged,
+    db: &dyn Db,
+    writes: &mut Writes,
+    pages: Pages,
+) -> Result<(), Failure> {
     let seq = event.number;
     let refuse = |writes: &mut Writes, signed: &str, signature: Option<&str>, why: String| {
         write_judgment(
@@ -409,11 +415,14 @@ pub fn materialize_entry(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Re
         }
     }
     if judgment.counted {
-        read_body_of(db, &mut state, &entry, &read.blobs);
+        let written = read_body_of(db, &mut state, &entry, &read.blobs);
         write_touched(writes, &before, &state, &entry)?;
         map_rows::write(db, writes, &before, &state, &entry)?;
+        if pages == Pages::Written {
+            book_rows::write(db, writes, &before, &state, &entry, written.as_ref())?;
+        }
         if changes_the_book(&state, &entry) {
-            write_book(writes, &book_state(db, &state)?);
+            write_book(db, writes, &book_state(db, &state)?)?;
         }
         let counted = Counted {
             entry: &entry,
@@ -458,11 +467,13 @@ impl Decision {
 }
 
 /// A claim as the tables hold it before an entry: its accepted version,
-/// and the decision of each of its versions.
+/// the decision of each of its versions, and the version that answers
+/// each note on them that the state holds.
 #[derive(Debug, Default)]
 pub(crate) struct Was {
     standing: Option<String>,
     versions: BTreeMap<String, Decision>,
+    answers: BTreeMap<String, Option<String>>,
 }
 
 impl Was {
@@ -482,6 +493,32 @@ impl Was {
             .get(&version.proposal.version)
             .map(|decision| decision.status)
     }
+
+    /// Whether the note `note` was there and `answer`, a version or none
+    /// where the note is open, answered it.
+    pub(crate) fn answered_by(&self, note: &str, answer: Option<&str>) -> bool {
+        self.answers
+            .get(note)
+            .is_some_and(|held| held.as_deref() == answer)
+    }
+}
+
+/// Each note of `state` that is on a version of `claim`, with the version
+/// that answers it, where one does.
+pub(crate) fn answers<'a>(
+    state: &'a State,
+    claim: &'a Claim,
+) -> impl Iterator<Item = (&'a judge::Note, Option<&'a str>)> {
+    state
+        .notes
+        .values()
+        .filter(|note| note.claim == claim.name && claim.version(&note.version).is_some())
+        .map(|note| {
+            let answer = state
+                .answer_of(note)
+                .map(|(version, _)| version.proposal.version.as_str());
+            (note, answer)
+        })
 }
 
 /// Each claim read whole, as the tables hold it before an entry.
@@ -501,6 +538,9 @@ fn before(state: &State) -> Before {
                     .versions
                     .iter()
                     .map(|version| (version.proposal.version.clone(), Decision::of(version)))
+                    .collect(),
+                answers: answers(state, claim)
+                    .map(|(note, answer)| (note.name.clone(), answer.map(str::to_owned)))
                     .collect(),
             };
             (key.clone(), was)
@@ -863,23 +903,45 @@ fn holding<'a>(state: &'a State, name: &str, version: &str) -> &'a Claim {
         .expect("a counted entry's version is in the state")
 }
 
-/// Where `entry` proposes a version with a body, of any kind, reads its
-/// body's paragraphs into `state`, for the judge to check a note on it:
-/// from `pending`, the blobs carried with it, or else the store's.
-pub fn read_body_of(db: &dyn Db, state: &mut State, entry: &Entry, pending: &[Blob]) {
-    if let Act::Proposed { claim, .. } = &entry.act {
-        if let Some(body) = &claim.body {
-            if let Some(blob) = pending.iter().find(|blob| &blob.fingerprint == body) {
-                if let Ok(text) = String::from_utf8(blob.bytes.clone()) {
-                    state
-                        .paragraphs
-                        .insert(body.clone(), crate::narrative::held(&text));
-                }
-            } else {
-                read_paragraphs(db, state, body);
-            }
-        }
+/// A version that an entry proposes, read one time: its body, empty where
+/// it has none or its bytes are not text, and its paragraphs, the
+/// statement as paragraph 0.
+pub struct Written {
+    /// The body's text.
+    pub body: String,
+    /// The version's paragraphs.
+    pub paragraphs: Vec<crate::narrative::Numbered>,
+}
+
+/// Where `entry` proposes a version, of any kind, reads it: its body from
+/// `pending`, the blobs carried with it, or else from the store. It puts
+/// the body's paragraphs into `state`, for the judge to check a note on
+/// it. None where the entry proposes no version.
+pub fn read_body_of(
+    db: &dyn Db,
+    state: &mut State,
+    entry: &Entry,
+    pending: &[Blob],
+) -> Option<Written> {
+    let Act::Proposed { claim, .. } = &entry.act else {
+        return None;
+    };
+    let text = claim.body.as_ref().and_then(|body| {
+        let bytes = match pending.iter().find(|blob| &blob.fingerprint == body) {
+            Some(blob) => blob.bytes.clone(),
+            None => blob(db, body).ok()?,
+        };
+        String::from_utf8(bytes).ok()
+    });
+    let held = text.is_some();
+    let body = text.unwrap_or_default();
+    let paragraphs = crate::narrative::numbered(&claim.statement, &body);
+    if let (Some(fingerprint), true) = (&claim.body, held) {
+        state
+            .paragraphs
+            .insert(fingerprint.clone(), crate::narrative::held_of(&paragraphs));
     }
+    Some(Written { body, paragraphs })
 }
 
 /// Reads the paragraphs of the body `fingerprint` into `state`, where the
@@ -1282,17 +1344,20 @@ fn write_search(writes: &mut Writes, claim: &Claim, term: &str) {
     );
 }
 
-/// Writes the design book of `state` into `book`, in place of its rows.
-fn write_book(writes: &mut Writes, state: &State) {
-    writes.exec("DELETE FROM book", Vec::new());
-    for (position, row) in crate::view::book(state, None)
-        .rows()
-        .into_iter()
-        .enumerate()
-    {
+/// Writes the design book of `state` into `book`: each row that differs
+/// from the row at its position before, and none that does not, and takes
+/// away the rows past the book's new end.
+fn write_book(db: &dyn Db, writes: &mut Writes, state: &State) -> Result<(), Failure> {
+    let held = crate::view::kept_rows(db)?;
+    let rows = crate::view::book(state, None).rows();
+    let end = rows.len();
+    for (position, row) in rows.into_iter().enumerate() {
+        if held.get(position) == Some(&row) {
+            continue;
+        }
         writes.exec(
-            "INSERT INTO book (position, part, chapter, section, name, version, title, status, \
-             open_notes, held, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO book (position, part, chapter, section, name, version, \
+             title, status, open_notes, held, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             binds![
                 position,
                 row.part,
@@ -1308,6 +1373,10 @@ fn write_book(writes: &mut Writes, state: &State) {
             ],
         );
     }
+    if held.len() > end {
+        writes.exec("DELETE FROM book WHERE position >= ?", binds![end]);
+    }
+    Ok(())
 }
 
 /// Whether a counted `entry` changes the design book: it proposes,
