@@ -332,7 +332,9 @@ file in a context in a session, gives the relationships of that context
 and its rules with their bodies, and the agent makes the edit again. Each hook shows the
 person one line. Its skills `using-boom`, `proposing-claims` and
 `writing-narratives` teach an agent to read, propose and explain
-claims, and `boom propose` warns of each plan word, such as `wave` or
+claims. `proposing-claims` holds a guide to contexts and context maps,
+`context-maps.md`, which an agent reads before it proposes a context or a
+relationship. `boom propose` warns of each plan word, such as `wave` or
 `happy path`, in a statement or a body, and never refuses for one.
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
