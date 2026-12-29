@@ -1,0 +1,691 @@
+s::page::the_current_narrative ... ok
+            boom:test | test tests::page::the_image_of_a_page_loads ... ok
+            boom:test | test tests::page::the_design_book_served ... ok
+            boom:test | test tests::page::the_first_narrative ... ok
+            boom:test | test tests::page::the_license_served ... ok
+            boom:test | test tests::page::the_key_of_the_settings_says_whose_page_it_is ... ok
+            boom:test | test tests::page::the_note_form_has_one_box ... ok
+            boom:test | test tests::page::the_notes_of_a_claims_page ... ok
+            boom:test | test tests::page::the_narratives_around_one ... ok
+            boom:test | test tests::page::the_notes_of_the_judges_page ... ok
+            boom:test | test tests::page::the_page_of_a_proposed_decision ... ok
+            boom:test | test tests::page::the_order_of_the_views ... ok
+            boom:test | test tests::page::the_page_of_a_term ... ok
+            boom:test | test tests::page::the_page_gives_the_persons_own_command ... ok
+            boom:test | test tests::page::the_page_of_an_invariant ... ok
+            boom:test | test tests::page::the_page_script_served ... ok
+            boom:test | test tests::page::the_page_of_a_search ... ok
+            boom:test | test tests::page::the_page_script_with_no_token ... ok
+            boom:test | test tests::page::the_paragraphs_of_the_judges_page ... ok
+            boom:test | test tests::page::the_proposed_decisions_of_boom ... ok
+            boom:test | test tests::page::the_person_picks_batches_into_one_command ... ok
+            boom:test | test tests::page::the_script_served ... ok
+            boom:test | test tests::page::the_rules_view ... ok
+            boom:test | test tests::page::the_rules_of_boom ... ok
+            boom:test | test tests::page::the_sidebar_of_a_versions_page ... ok
+            boom:test | test tests::page::the_sidebar_of_a_narratives_page ... ok
+            boom:test | test tests::page::the_sidebar_of_a_view ... ok
+            boom:test | test tests::page::the_sidebar_of_the_book_page ... ok
+            boom:test | test tests::page::the_view_of_three_batches ... ok
+            boom:test | test tests::page::what_the_accept_takes ... ok
+            boom:test | test tests::page::the_view_of_what_waits_reads_its_table ... ok
+            boom:test | test tests::page::two_persons_and_no_key ... ok
+            boom:test | test tests::page::what_the_page_gives ... ok
+            boom:test | test tests::page::words_in_two_paragraphs ... ok
+            boom:test | test tests::page_acts::a_batch_that_waits_no_more ... ok
+            boom:test | test tests::page_acts::a_batch_that_the_judge_refuses ... ok
+            boom:test | test tests::page_acts::a_batch_whose_notes_an_accepted_version_answers ... ok
+            boom:test | test tests::page_acts::a_note_on_an_earlier_version_at_the_form ... ok
+▮▮▮▮ boom:test (running for 180s)
+            boom:test | test tests::page_acts::a_note_answered_after_the_page_was_drawn ... ok
+            boom:test | test tests::page_acts::accept_from_the_page ... ok
+            boom:test | test tests::page_acts::a_note_written_after_the_page_was_drawn ... ok
+            boom:test | test tests::page_acts::an_accept_from_the_page_is_the_judges ... ok
+            boom:test | test tests::page_acts::a_send_back_from_the_page_is_the_judges ... ok
+            boom:test | test tests::page_acts::an_act_from_another_site ... ok
+            boom:test | test tests::page_acts::no_key_in_the_settings ... ok
+            boom:test | test tests::page_acts::the_acts_on_a_narratives_page ... ok
+            boom:test | test tests::page_acts::drop_from_the_page ... ok
+            boom:test | test tests::page_acts::the_accept_of_a_proposed_version_with_the_key_in_the_settings ... ok
+            boom:test | test tests::page_acts::send_back_from_the_page ... ok
+            boom:test | test tests::page_sends::a_back_that_leaves_the_page ... ok
+            boom:test | test tests::page_acts::three_acts_under_a_narrative_batch ... ok
+            boom:test | test tests::page_sends::a_claims_page_with_a_note_not_yet_sent ... ok
+            boom:test | test tests::page_acts::the_notes_at_the_form ... ok
+            boom:test | test tests::page_sends::a_send_where_the_page_knows_no_person ... ok
+            boom:test | test tests::page_sends::a_send_from_a_claims_page ... ok
+            boom:test | test tests::page_sends::a_send_from_another_site ... ok
+            boom:test | test tests::page_sends::no_key_in_the_settings ... ok
+            boom:test | test tests::page_sends::a_send_from_the_book ... ok
+            boom:test | test tests::page_sends::a_send_with_nothing_to_send ... ok
+            boom:test | test tests::page_sends::each_view_gives_the_count ... ok
+            boom:test | test tests::page_touch::a_batchs_reason_kept_by_the_page_of_the_answer ... ok
+            boom:test | test tests::page_sends::two_persons_and_the_key_of_the_settings ... ok
+            boom:test | test tests::page_sends::no_note_to_send ... ok
+            boom:test | test tests::page_sends::the_book_with_two_notes_not_yet_sent ... ok
+            boom:test | test tests::page_touch::a_form_kept_by_the_page_of_the_answer ... ok
+            boom:test | test tests::page_touch::a_key_that_is_not_plugged_in_says_what_to_do ... ok
+            boom:test | test tests::page_touch::a_key_that_answers_records_the_accept_once ... ok
+            boom:test | test tests::page_touch::a_note_while_the_key_of_an_act_waits ... ok
+            boom:test | test tests::page_touch::a_key_that_never_answers_asks_for_the_touch_then_times_out ... ok
+            boom:test | test tests::page_touch::another_act_while_the_key_waits ... ok
+            boom:test | test tests::page_touch::an_accept_whose_key_never_answers_times_out_at_its_batch ... ok
+            boom:test | test tests::page_touch::another_failure_of_the_keys_program ... ok
+            boom:test | test tests::page_touch::the_passphrase_program_named_while_the_key_waits ... ok
+            boom:test | test tests::page_touch::a_touch_after_the_bound_writes_nothing ... ok
+            boom:test | test tests::persons::a_claim_named_twice_is_refused ... ok
+            boom:test | test tests::page_touch::try_again_sends_the_notes_of_the_form ... ok
+            boom:test | test tests::persons::a_head_that_the_tree_does_not_give ... ok
+            boom:test | test tests::persons::a_key_registered_to_another_is_refused ... ok
+            boom:test | test tests::page_touch::another_note_after_the_timeout ... ok
+            boom:test | test tests::persons::a_passkeys_key_registers ... ok
+            boom:test | test tests::persons::a_note_signed_and_a_note_with_no_signature ... ok
+            boom:test | test tests::persons::a_passkey_that_the_store_does_not_register ... ok
+            boom:test | test tests::persons::a_passkeys_accept_of_rule_set_6 ... ok
+            boom:test | test tests::persons::a_plain_key_file_is_refused ... ok
+            boom:test | test tests::persons::a_person_accepts_an_agents_proposal ... ok
+            boom:test | test tests::persons::a_passkeys_signature_without_presence ... ok
+            boom:test | test tests::persons::a_register_by_someone_not_an_owner_is_refused ... ok
+            boom:test | test tests::persons::a_read_up_to_at_its_own_entry ... ok
+            boom:test | test tests::persons::a_reject_with_no_reason_is_refused ... ok
+            boom:test | test tests::persons::a_store_made_registers_its_first_owner ... ok
+            boom:test | test tests::persons::a_signature_verifies_with_no_boom ... ok
+            boom:test | test tests::persons::a_signed_act_of_rule_set_2_with_no_read ... ok
+            boom:test | test tests::persons::a_signed_act_dropped ... ok
+            boom:test | test tests::persons::a_withdrawal_with_no_signature ... ok
+            boom:test | test tests::persons::an_accept_after_the_registration_names_it ... ok
+            boom:test | test tests::persons::an_accept_again_appends_nothing ... ok
+            boom:test | test tests::persons::an_accept_names_what_its_person_had_read ... ok
+            boom:test | test tests::persons::an_agents_accept_is_refused ... ok
+            boom:test | test tests::persons::an_agents_proposal_names_its_provenance ... ok
+            boom:test | test tests::persons::an_agents_proposal_with_no_provenance_is_refused ... ok
+            boom:test | test tests::persons::an_owner_registers_a_second_person ... ok
+            boom:test | test tests::persons::an_accept_signed_by_a_passkey ... ok
+            boom:test | test tests::persons::made_again_with_another_key_is_refused ... ok
+            boom:test | test tests::persons::made_twice_with_the_same_key_adds_nothing ... ok
+            boom:test | test tests::persons::another_person_accepts_it ... ok
+            boom:test | test tests::persons::no_one_accepts_their_own_proposal ... ok
+            boom:test | test tests::persons::signed_by_a_key_not_registered_is_refused ... ok
+            boom:test | test tests::persons::one_accept_with_one_bad_version_counts_for_nothing ... ok
+            boom:test | test tests::persons::one_accept_reads_as_an_accept_of_each_in_the_views_and_a_replay ... ok
+            boom:test | test tests::persons::one_of_them_refused_signs_and_appends_nothing ... ok
+            boom:test | test tests::persons::the_first_owners_first_act_names_no_last_act ... ok
+            boom:test | test tests::pins::a_bolt_may_pin_a_beta_set ... ok
+            boom:test | test tests::pins::a_bolt_that_requires_the_pins_is_reported ... ok
+            boom:test | test tests::pins::main_pins_a_set_of_the_stable_branch_alone ... ignored, boomdrivedev/schemas has no stable branch yet
+            boom:test | test tests::persons::signed_without_presence_is_refused ... ok
+            boom:test | test tests::plan_words::a_plan_word_in_the_body ... ok
+            boom:test | test tests::plan_words::a_plan_word_in_the_statement ... ok
+            boom:test | test tests::persons::the_last_signed_act_that_did_not_count ... ok
+            boom:test | test tests::plan_words::no_plan_word ... ok
+            boom:test | test tests::published::an_empty_variable_is_named ... ok
+            boom:test | test tests::published::an_unset_variable_is_named ... ok
+            boom:test | test tests::published::the_folder_of_a_given_set ... ok
+            boom:test | test tests::persons::three_accepted_together ... ok
+            boom:test | test tests::plan_words::the_warnings_as_json ... ok
+            boom:test | test tests::plan_words::the_same_version_again ... ok
+            boom:test | test tests::query::a_rejected_version_is_not_given ... ok
+            boom:test | test tests::query::an_accept_written_by_hand_binds_nothing ... ok
+            boom:test | test tests::query::a_version_that_came_in_as_history_is_not_given ... ok
+            boom:test | test tests::query::a_status_edited_in_the_views_is_built_again_by_verify ... ok
+            boom:test | test tests::query::a_statement_edited_in_the_views_is_built_again_by_verify ... ok
+            boom:test | test tests::query::an_amendment_waiting_gives_the_standing_words ... ok
+            boom:test | test tests::query::an_amendment_accepted_replaces_its_base ... ok
+            boom:test | test tests::query::answered_in_words ... ok
+            boom:test | test tests::query::if_declared_outside_a_repository_answers_nothing ... ok
+            boom:test | test tests::query::answered_as_json ... ok
+            boom:test | test tests::query::if_declared_with_a_repository_is_refused ... ok
+            boom:test | test tests::query::declared_by_the_repository ... ok
+            boom:test | test tests::query::if_declared_with_nothing_declared_answers_nothing ... ok
+            boom:test | test tests::query::if_declared_with_nothing_declared_answers_null_json ... ok
+            boom:test | test tests::query::if_declared_refuses_a_declaration_it_cannot_read ... ok
+            boom:test | test tests::query::nothing_stands ... ok
+            boom:test | test tests::query::if_declared_answers_as_without_it ... ok
+            boom:test | test tests::query::if_declared_with_delivery_off_answers_nothing ... ok
+            boom:test | test tests::query::neither_named_nor_declared_is_refused ... ok
+            boom:test | test tests::relationships::accept::a_context_not_accepted ... ok
+            boom:test | test tests::query::the_same_log_the_same_answer ... ok
+            boom:test | test tests::query::what_stands_for_a_repository ... ok
+            boom:test | test tests::relationships::accept::another_version_of_a_context_accepted ... ok
+            boom:test | test tests::relationships::accept::contexts_and_their_relationship_in_one_accept ... ok
+            boom:test | test tests::relationships::by_hand::a_relationship_of_a_later_rule_set ... ok
+            boom:test | test tests::relationships::by_hand::a_relationship_of_rule_set_10 ... ok
+            boom:test | test tests::relationships::find::a_relationship_that_waits ... ok
+            boom:test | test tests::relationships::by_hand::a_relationship_with_a_field_that_boom_does_not_know ... ok
+            boom:test | test tests::relationships::by_hand::two_relationships_from_two_machines ... ok
+            boom:test | test tests::relationships::find::relationships_after_the_contexts ... ok
+            boom:test | test tests::relationships::find::found_by_a_contexts_name ... ok
+            boom:test | test tests::relationships::find::the_relationships_for_a_file ... ok
+            boom:test | test tests::relationships::find::the_relationships_of_a_repository ... ok
+            boom:test | test tests::relationships::judged::the_levels_after_a_relationship ... ok
+            boom:test | test tests::relationships::find::the_rules_after_a_relationship ... ok
+            boom:test | test tests::relationships::judged::the_page_of_a_relationship ... ok
+            boom:test | test tests::relationships::page::the_claims_filtered_to_relationships ... ok
+            boom:test | test tests::relationships::by_hand::each_refusal_of_an_entry_by_hand ... ok
+            boom:test | test tests::relationships::page::the_relationships_on_a_contexts_page ... ok
+            boom:test | test tests::relationships::page::a_relationship_read_before_its_accept ... ok
+            boom:test | test tests::relationships::page::two_relationships_on_a_contexts_page ... ok
+            boom:test | test tests::relationships::pair::a_first_relationship_with_no_term ... ok
+            boom:test | test tests::relationships::pair::a_second_relationship_with_no_term ... ok
+            boom:test | test tests::relationships::pair::a_shared_kernel_beside_an_upstream_and_a_downstream_side ... ok
+            boom:test | test tests::relationships::pair::a_term_that_crosses_already ... ok
+            boom:test | test tests::relationships::pair::after_a_rejection ... ok
+            boom:test | test tests::relationships::pair::an_amendment_and_a_second_relationship_in_one_accept ... ok
+            boom:test | test tests::relationships::pair::an_amendment_that_drops_its_terms ... ok
+            boom:test | test tests::relationships::pair::an_amendment_that_takes_the_others_term ... ok
+            boom:test | test tests::relationships::pair::an_amendment_that_turns_the_sides ... ok
+            boom:test | test tests::relationships::pair::another_version_of_the_term ... ok
+            boom:test | test tests::relationships::pair::each_upstream_of_the_other ... ok
+            boom:test | test tests::relationships::pair::the_only_relationship_with_no_term ... ok
+            boom:test | test tests::relationships::propose::a_context_that_the_store_does_not_hold ... ok
+            boom:test | test tests::relationships::propose::a_downstream_side_with_no_role ... ok
+            boom:test | test tests::relationships::propose::a_customer_and_a_supplier ... ok
+            boom:test | test tests::relationships::pair::the_term_between_other_contexts ... ok
+            boom:test | test tests::relationships::propose::a_pattern_on_an_invariant ... ok
+            boom:test | test tests::relationships::propose::a_name_of_another_kind ... ok
+            boom:test | test tests::relationships::propose::a_rejected_context ... ok
+            boom:test | test tests::relationships::propose::a_relationship_that_names_its_intent ... ok
+            boom:test | test tests::relationships::propose::a_relationship_with_a_repository_named ... ok
+            boom:test | test tests::relationships::propose::a_relationship_with_no_pattern ... ok
+            boom:test | test tests::relationships::propose::a_shared_kernel_proposed ... ok
+            boom:test | test tests::relationships::propose::a_version_from_before_relationships ... ok
+            boom:test | test tests::relationships::propose::a_term_defined_by_a_third_context ... ok
+            boom:test | test tests::relationships::propose::a_term_of_the_context_that_defines_it ... ok
+            boom:test | test tests::relationships::propose::a_term_that_crosses ... ok
+            boom:test | test tests::relationships::propose::an_elaboration_as_the_origin ... ok
+            boom:test | test tests::relationships::propose::a_word_that_is_no_term ... ok
+            boom:test | test tests::relationships::propose::a_word_of_two_repositories ... ok
+            boom:test | test tests::relationships::propose::an_upstream_and_a_downstream_context ... ok
+            boom:test | test tests::relationships::propose::equal_content_in_another_order_of_roles ... ok
+            boom:test | test tests::relationships::propose::equals_with_a_side ... ok
+            boom:test | test tests::relationships::propose::contexts_of_two_repositories ... ok
+            boom:test | test tests::relationships::propose::no_downstream_context ... ok
+            boom:test | test tests::relationships::propose::one_context_two_times ... ok
+            boom:test | test tests::relationships::propose::one_more_role ... ok
+            boom:test | test tests::relationships::propose::the_guides_context_and_relationship ... ok
+            boom:test | test tests::relationships::propose::one_term_two_times ... ok
+            boom:test | test tests::relationships::propose::the_role_of_the_pattern ... ok
+            boom:test | test tests::relationships::propose::separate_ways ... ok
+            boom:test | test tests::relationships::propose::two_contexts_that_wait ... ok
+            boom:test | test tests::relationships::propose::two_equals_in_the_other_order ... ok
+            boom:test | test tests::relationships::show::a_line_of_two_equals ... ok
+            boom:test | test tests::relationships::show::a_context_of_it_out_of_date ... ok
+            boom:test | test tests::relationships::show::a_relationship_with_no_body ... ok
+            boom:test | test tests::relationships::show::a_line_with_two_sides ... ok
+            boom:test | test tests::relationships::show::a_relationship_shown ... ok
+            boom:test | test tests::relationships::show::the_relationships_of_a_context ... ok
+            boom:test | test tests::relationships::waiting::a_context_accepted_before_its_relationship ... ok
+            boom:test | test tests::repositories::a_person_who_is_not_an_owner_is_refused ... ok
+            boom:test | test tests::relationships::waiting::a_narrative_that_includes_a_relationship_and_its_contexts ... ok
+            boom:test | test tests::repositories::a_remote_in_no_known_form_is_refused ... ok
+            boom:test | test tests::repositories::a_remote_taken_is_refused ... ok
+            boom:test | test tests::relationships::show::two_relationships_of_the_same_two_contexts ... ok
+            boom:test | test tests::repositories::an_agent_is_refused ... ok
+            boom:test | test tests::repositories::a_set_changes_the_delivery_and_a_repeat_appends_nothing ... ok
+            boom:test | test tests::relationships::waiting::another_relationship_accepted ... ok
+            boom:test | test tests::resident::ends::a_commands_ask_to_end ... ok
+            boom:test | test tests::resident::newest::a_boom_host_of_no_version ... ok
+            boom:test | test tests::resident::ends::a_take_over ... ok
+            boom:test | test tests::repositories::an_owner_registers_a_repository ... ok
+            boom:test | test tests::resident::newest::a_boom_host_of_no_version_where_no_record_is_there ... ok
+            boom:test | test tests::resident::newest::an_older_boom_host_starts_none ... ok
+            boom:test | test tests::resident::newest::a_record_that_a_person_removes ... ok
+            boom:test | test tests::resident::newest::the_record_rises ... ok
+            boom:test | test tests::resident::refuses::a_command_of_no_version_asks_boom_host_to_end ... ok
+            boom:test | test tests::resident::refuses::a_take_over_by_a_command_of_the_same_version ... ok
+            boom:test | test tests::resident::refuses::an_ask_to_end_that_names_no_version ... ok
+            boom:test | test tests::resident::refuses::an_older_command_asks_boom_host_to_end ... ok
+            boom:test | test tests::resident::refuses::an_older_booms_verify ... ok
+            boom:test | test tests::repositories::the_views_and_a_replay_agree ... ok
+            boom:test | test tests::resident::take_over::a_bolts_prerelease ... ok
+            boom:test | test tests::resident::start::a_write_from_a_boom_older_than_the_newest_boom_host ... ok
+            boom:test | test tests::resident::take_over::a_boom_host_of_another_version ... ok
+            boom:test | test tests::resident::take_over::a_boom_host_of_no_version ... ok
+            boom:test | test tests::resident::take_over::a_boom_host_of_the_same_version_and_another_revision ... ok
+            boom:test | test tests::resident::take_over::a_newer_boom_host ... ok
+            boom:test | test tests::rounds::a_drop_and_a_send_back ... ok
+            boom:test | test tests::resident::take_over::the_hello_of_a_prerelease ... ok
+            boom:test | test tests::resident::take_over::a_command_of_no_version ... ok
+            boom:test | test tests::rounds::a_drop_with_no_reason ... ok
+            boom:test | test tests::rounds::a_narrative_with_two_open_notes ... ok
+            boom:test | test tests::rounds::a_note_answered_by_a_version_that_stands ... ok
+            boom:test | test tests::rounds::a_note_of_another_narrative ... ok
+            boom:test | test tests::rounds::a_reject_that_says_neither ... ok
+            boom:test | test tests::rounds::a_note_whose_answer_is_sent_back ... ok
+            boom:test | test tests::rounds::a_round_under_rule_set_3 ... ok
+            boom:test | test tests::rounds::no_note_and_a_reason ... ok
+            boom:test | test tests::rounds::no_note_and_no_reason ... ok
+            boom:test | test tests::rules::a_decision_that_names_images ... ok
+            boom:test | test tests::rules::a_narrative_of_rule_set_2_with_no_images ... ok
+            boom:test | test tests::rules::a_narrative_that_names_images_under_rule_set_2 ... ok
+            boom:test | test tests::rounds::the_notes_before_the_key ... ok
+            boom:test | test tests::rounds::notes_with_no_signature ... ok
+            boom:test | test tests::rules::a_reject_of_a_draft_signed_before_a_newer_draft_superseded_it_counts ... ok
+            boom:test | test tests::rules::a_proposal_and_its_accept_written_before_a_narrative_bound_one_level_count ... ok
+            boom:test | test tests::rules::a_proposal_written_under_the_rule_that_a_narrative_binds_one_level_is_refused ... ok
+            boom:test | test tests::rules::an_entry_boom_writes_names_the_rule_set_it_was_written_under ... ok
+            boom:test | test tests::rules::an_entry_of_a_rule_set_this_boom_does_not_hold_has_no_judgment ... ok
+            boom:test | test tests::rules::an_accept_of_a_draft_signed_before_a_newer_draft_superseded_it_counts ... ok
+            boom:test | test tests::rules_text::a_level_with_no_rule ... ok
+            boom:test | test tests::rules::an_accept_and_a_reject_of_a_superseded_draft_under_the_rule_are_refused ... ok
+            boom:test | test tests::rules_text::a_context_with_no_invariant ... ok
+            boom:test | test tests::rules_text::a_rule_amended ... ok
+            boom:test | test tests::rules_text::a_narrative_and_an_outline ... ok
+            boom:test | test tests::rules_text::a_rule_taken_out_of_force ... ok
+            boom:test | test tests::rules_text::a_rule_that_moves_to_another_repository ... ok
+            boom:test | test tests::rules_text::a_word_that_boom_does_not_know ... ok
+            boom:test | test tests::rules_text::a_store_that_cannot_be_read ... ok
+            boom:test | test tests::rules_text::a_term_of_the_repository_in_place_of_the_whole_systems ... ok
+            boom:test | test tests::rules_text::a_version_that_waits ... ok
+            boom:test | test tests::rules_text::an_invariant_of_the_repository_and_a_context ... ok
+            boom:test | test tests::rules_text::another_repository_named ... ok
+            boom:test | test tests::rules_text::answered_as_json ... ok
+            boom:test | test tests::rules_text::asked_on_standard_input ... ok
+            boom:test | test tests::rules_text::delivery_off ... ok
+            boom:test | test tests::rules_text::entries_that_change_nothing_of_the_text ... ok
+            boom:test | test tests::rules_text::no_repository ... ok
+            boom:test | test tests::rules_text::no_decision_and_no_assumption ... ok
+            boom:test | test tests::rules_text::no_rule_of_a_context ... ok
+            boom:test | test tests::rules_text::more_rules_than_a_harness_shows ... ok
+            boom:test | test tests::rules_text::the_entry_of_the_kinds_asked_for ... ok
+            boom:test | test tests::rules_text::nothing_of_the_repository_before_the_rules_of_the_whole_system ... ok
+            boom:test | test tests::rules_text::the_kinds_of_a_repository_over_an_example ... ok
+            boom:test | test tests::rules_text::the_newest_entry_that_changed_the_text_with_a_term ... ok
+            boom:test | test tests::rules_text::the_newest_entry_that_changed_the_text_with_a_context ... ok
+            boom:test | test tests::rules_text::the_first_lines ... ok
+            boom:test | test tests::rules_text::the_rules_of_a_work_over_an_example ... ok
+            boom:test | test tests::rules_text::the_newest_entry_that_changed_the_text ... ok
+            boom:test | test tests::rules_text::the_tables_built_again ... ok
+            boom:test | test tests::rules_text::the_rules_of_a_repository ... ok
+            boom:test | test tests::rules_text::the_whole_order ... ok
+            boom:test | test tests::search::a_limit_of_none_is_refused ... ok
+            boom:test | test tests::search::a_proposal_is_not_given ... ok
+            boom:test | test tests::search::a_repository_and_every_repository_are_refused ... ok
+            boom:test | test tests::search::a_statement_edited_in_the_views ... ok
+            boom:test | test tests::search::a_version_that_came_in_as_history_is_not_given ... ok
+            boom:test | test tests::search::across_every_repository ... ok
+            boom:test | test tests::search::an_altered_body_stops_the_search ... ok
+            boom:test | test tests::search::an_amendment_waiting_gives_the_standing_words ... ok
+            boom:test | test tests::search::answered_as_json ... ok
+            boom:test | test tests::search::answered_in_words ... ok
+            boom:test | test tests::search::declared_by_the_repository ... ok
+            boom:test | test tests::scale::a_command_reads_only_the_versions_it_needs ... ok
+            boom:test | test tests::search::equal_matches_by_kind_and_name ... ok
+            boom:test | test tests::search::every_word_is_found ... ok
+            boom:test | test tests::search::found_by_an_old_versions_scenarios ... ok
+            boom:test | test tests::search::found_by_its_legacy_id ... ok
+            boom:test | test tests::search::found_by_its_name ... ok
+            boom:test | test tests::search::found_by_its_section ... ok
+            boom:test | test tests::search::found_by_its_statement ... ok
+            boom:test | test tests::search::found_in_its_body ... ok
+            boom:test | test tests::search::in_the_repository_it_works_in ... ok
+            boom:test | test tests::search::limited ... ok
+            boom:test | test tests::search::no_word_to_search_is_refused ... ok
+            boom:test | test tests::search::neither_named_declared_nor_all_is_refused ... ok
+            boom:test | test tests::search::nothing_matches ... ok
+            boom:test | test tests::search::nothing_is_kept ... ok
+            boom:test | test tests::search::words_not_a_query_language ... ok
+            boom:test | test tests::send::a_put_names_an_images_type_and_an_svg_as_an_attachment ... ok
+            boom:test | test tests::send::a_put_sends_the_bytes_and_both_headers ... ok
+            boom:test | test tests::send::the_words_of_a_refused_put_hold_no_part_of_its_url ... ok
+            boom:test | test tests::search::the_same_log_the_same_answer ... ok
+            boom:test | 2026-12-29T13:29:39Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpuLqeKZ/boom
+            boom:test | 2026-12-29T13:29:39Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:9 as hst-5e7de842b848774c7e9b2c9562daa402
+▮▮▮▮ boom:test (running for 210s)
+            boom:test | test tests::sends::a_failed_send::a_cloud_that_does_not_answer ... ok
+            boom:test | test tests::sends::a_failed_send::a_commit_soon_after_a_failed_send ... ok
+            boom:test | test tests::sends::a_failed_send::boom_host_bounds_its_sends_at_15_seconds_and_waits_a_minute ... ok
+            boom:test | test tests::sends::at_a_commit::a_commit_to_a_drive_of_the_hosts_own_host_toml ... ok
+            boom:test | 2026-12-29T13:29:41Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | test tests::sends::a_failed_send::a_cloud_that_refuses_every_connection ... ok
+            boom:test | test tests::sends::at_a_commit::a_commit_to_a_drive_that_no_account_holds ... ok
+            boom:test | test tests::sends::at_a_commit::a_drive_with_no_cloud ... ok
+            boom:test | 2026-12-29T13:29:41Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpZdCOaC/boom
+            boom:test | 2026-12-29T13:29:42Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:64462 as hst-5e7de842b848774c7e9b2c9562daa402
+            boom:test | 2026-12-29T13:29:42Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | test tests::sends::at_a_commit::a_file_that_the_cloud_holds ... ok
+            boom:test | test tests::sends::at_a_commit::a_file_that_the_cloud_does_not_hold ... ok
+            boom:test | test tests::sends::at_a_commit::more_files_than_one_ask ... ok
+            boom:test | test tests::sends::refused_token::a_token_that_the_ask_for_uploads_refuses_is_dropped ... ok
+            boom:test | test tests::sends::refused_token::boom_host_holds_a_refused_token_an_hour ... ok
+            boom:test | test tests::scale::the_views_and_a_full_replay_agree ... ok
+            boom:test | test tests::sends::refused_token::a_refused_token ... ok
+            boom:test | 2026-12-29T13:29:45Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpLA35uT/boom
+            boom:test | test tests::sends::waiting_events::an_event_that_waited_while_boom_host_was_down ... ok
+            boom:test | 2026-12-29T13:29:45Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:64610 as hst-5e7de842b848774c7e9b2c9562daa402
+            boom:test | 2026-12-29T13:29:45Z boom host: the Boom of the drive d-1 arrived whole, to entry 1
+            boom:test | 2026-12-29T13:29:45Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | 2026-12-29T13:29:45Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpLA35uT/boom
+            boom:test | 2026-12-29T13:29:45Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:64610 as hst-5e7de842b848774c7e9b2c9562daa402
+            boom:test | 2026-12-29T13:29:45Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | 2026-12-29T13:29:45Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpLA35uT/boom
+            boom:test | 2026-12-29T13:29:45Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:64610 as hst-5e7de842b848774c7e9b2c9562daa402
+            boom:test | test tests::sends::waiting_events::a_send_that_failed_at_the_commit ... ok
+            boom:test | 2026-12-29T13:29:45Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | test tests::settled::an_entry_that_comes_in_before_one_that_waits ... ok
+            boom:test | test tests::signatures::a_key_whose_program_cannot_be_run_does_not_sign ... ok
+            boom:test | test tests::settled::the_position_with_no_boom_host ... ok
+            boom:test | test tests::signatures::a_passkeys_signature_verifies ... ok
+            boom:test | test tests::signatures::a_passkeys_signature_whose_s_is_high_verifies ... ok
+            boom:test | test tests::signatures::a_plain_keys_signature_is_refused ... ok
+            boom:test | test tests::signatures::a_new_entry_names_its_rule_set ... ok
+            boom:test | test tests::signatures::a_security_keys_signature_verifies ... ok
+            boom:test | test tests::signatures::a_signature_in_another_namespace_is_refused ... ok
+            boom:test | test tests::signatures::a_signature_without_presence_is_refused ... ok
+            boom:test | test tests::signatures::a_rule_set_that_this_boom_does_not_hold ... ok
+            boom:test | test tests::sends::waiting_events::a_file_sent_once ... ok
+            boom:test | test tests::signatures::a_signed_accept_of_rule_set_1_names_no_read_and_counts ... ok
+            boom:test | test tests::signatures::ssh_keygen_is_asked_to_sign_in_the_namespace_boom ... ok
+            boom:test | test tests::signatures::each_refusal_of_a_passkeys_signature ... ok
+            boom:test | test tests::signatures::an_unsigned_note_of_rule_set_1_counts ... ok
+            boom:test | test tests::slow_sends::a_read_during_a_slow_send ... ok
+            boom:test | test tests::slow_sends::a_commit_during_a_slow_send ... ok
+            boom:test | test tests::slow_sends::a_store_that_stops_during_a_send ... ok
+            boom:test | test tests::stopped::a_hook_at_the_first_edit_in_a_context ... ok
+            boom:test | test tests::stopped::a_hook_at_the_start_of_a_session ... ok
+            boom:test | test tests::stopped::a_note_from_a_page_of_a_stopped_store ... ok
+            boom:test | test tests::stopped::a_page_of_a_stopped_store ... ok
+            boom:test | test tests::stopped::a_page_of_a_store_stopped_by_a_rule_set ... ok
+            boom:test | test tests::stopped::a_page_that_a_stopped_store_lacks ... ok
+            boom:test | test tests::stopped::a_position_after_the_stop_is_refused ... ok
+            boom:test | test tests::stopped::a_position_never_passes_the_stop ... ok
+            boom:test | test tests::stopped::a_query_of_a_stopped_store ... ok
+            boom:test | test tests::stopped::a_query_of_a_store_that_is_not_stopped ... ok
+            boom:test | 2026-12-29T13:29:48Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpPfWejH/boom
+            boom:test | 2026-12-29T13:29:48Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+            boom:test | test tests::stopped::a_read_of_a_stopped_store_says_that_it_is_stale ... ok
+            boom:test | test tests::stopped::a_read_of_a_store_stopped_by_a_rule_set ... ok
+            boom:test | 2026-12-29T13:29:48Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | 2026-12-29T13:29:48Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmpvn5Hlx/boom
+            boom:test | 2026-12-29T13:29:48Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+            boom:test | 2026-12-29T13:29:48Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | test tests::stopped::a_read_through_another_process_gives_the_stop ... ok
+            boom:test | test tests::stopped::a_server_gives_no_stop_of_an_earlier_call ... ok
+            boom:test | test tests::stopped::a_wait_on_a_round_that_ended_before_the_stop ... ok
+            boom:test | test tests::stopped::a_wait_past_a_stop_exits_3 ... ok
+            boom:test | test tests::stopped::a_tool_that_reads_a_stopped_store ... ok
+            boom:test | test tests::stopped::a_write_and_a_verify_of_a_store_stopped_by_a_rule_set ... ok
+            boom:test | test tests::stopped::a_wait_that_waits_as_the_store_stops ... ok
+            boom:test | test tests::scale::a_command_does_not_grow_with_the_log ... ok
+            boom:test | test tests::stopped::a_write_to_a_stopped_store_is_refused_before_a_key_is_asked ... ok
+            boom:test | 2026-12-29T13:29:49Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmp1CRBRf/boom
+            boom:test | 2026-12-29T13:29:49Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+            boom:test | 2026-12-29T13:29:49Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | 2026-12-29T13:29:49Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/b3b0626f0f/.tmppAM1A9/boom
+            boom:test | 2026-12-29T13:29:49Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+            boom:test | 2026-12-29T13:29:49Z boom host: ends: asked to end by 999.0.0, pid 74631
+            boom:test | test tests::stopped::boom_host_refuses_an_entry_of_a_later_rule_set ... ok
+            boom:test | test tests::stopped::boom_host_refuses_a_commit_to_a_stopped_store ... ok
+            boom:test | test tests::stopped::boom_host_says_a_stop_once ... ok
+            boom:test | test tests::stopped::the_tables_fill_whole_once_the_event_is_read ... ok
+            boom:test | test tests::stopped::the_tables_fill_whole_once_the_rule_set_is_known ... ok
+            boom:test | test tests::stopped::the_tables_stay_as_before_an_entry_of_a_later_rule_set ... ok
+            boom:test | test tests::stopped::verify_of_an_entry_changed_before_the_stop ... ok
+            boom:test | test tests::stopped::verify_of_a_stopped_store ... ok
+            boom:test | test tests::stopped::the_tables_stay_as_before_the_stop ... ok
+            boom:test | test tests::store::a_body_larger_than_256_kib ... ok
+            boom:test | test tests::store::a_body_read_back_is_its_bytes ... ok
+            boom:test | test tests::store::a_drive_named_is_its_own_store ... ok
+            boom:test | test tests::store::a_holder_refuses_a_commit ... ok
+            boom:test | test tests::store::a_holders_socket_goes_with_the_store ... ok
+            boom:test | test tests::slow_sends::a_send_longer_than_the_idle_time ... ok
+            boom:test | test tests::store::a_read_goes_on_once_the_holder_lets_go ... ok
+            boom:test | test tests::store::a_read_waits_for_a_holder_of_another_revision ... ok
+            boom:test | test tests::store::a_kept_file_of_a_drive_that_no_account_holds ... ok
+            boom:test | test tests::store::a_read_while_a_command_holds_the_store ... ok
+            boom:test | test tests::store::a_store_of_a_drive_of_the_cloud_lies_in_the_folder ... ok
+            boom:test | test tests::store::a_store_named_outright_is_used_and_nothing_else_made ... ok
+            boom:test | test tests::store::a_read_waits_for_a_holder_of_another_version ... ok
+            boom:test | test tests::store::a_write_after_a_read_through_a_holder_commits_once_the_store_is_free ... ok
+            boom:test | test tests::store::an_altered_blob_is_unreadable ... ok
+            boom:test | test tests::store::an_append_and_its_views_are_one_transaction ... ok
+            boom:test | test tests::store::an_old_ledger_file_beside_it_is_named ... ok
+            boom:test | test tests::store::no_store_yet_exits_3_and_makes_nothing ... ok
+            boom:test | test tests::store::a_store_that_an_earlier_boom_made_opens_where_it_lies ... ok
+            boom:test | test tests::store::an_event_whose_file_the_machine_does_not_keep_alone ... ok
+            boom:test | test tests::store::an_event_that_the_cloud_would_refuse_is_refused_alone ... ok
+            boom:test | test tests::store::one_body_two_versions_one_blob ... ok
+            boom:test | test tests::store::the_default_store_is_under_xdg_data_home ... ok
+            boom:test | test tests::store::the_default_store_falls_back_to_local_share ... ok
+            boom:test | test tests::store::two_proposals_at_once_both_land ... ok
+            boom:test | test tests::store::two_drives_that_no_account_holds ... ok
+            boom:test | test tests::store::tables_of_a_boom_that_wrote_no_page ... ok
+            boom:test | test tests::store::views_behind_the_log_count_the_entry_another_program_commits ... ok
+            boom:test | test tests::store::tables_of_a_boom_that_wrote_no_map ... ok
+            boom:test | test tests::store::views_deleted_change_no_answer ... ok
+            boom:test | test tests::supersede::a_claim_that_supersedes_itself ... ok
+            boom:test | test tests::supersede::a_claim_with_no_accepted_version ... ok
+            boom:test | test tests::store::views_of_an_older_form_are_built_again ... ok
+            boom:test | test tests::supersede::a_new_claim_of_another_kind ... ok
+            boom:test | test tests::supersede::a_new_claim_replaces_an_invariant ... ok
+            boom:test | test tests::supersede::a_new_claim_accepted ... ok
+            boom:test | test tests::supersede::a_duplicate_retired_by_the_claim_to_keep ... ok
+            boom:test | test tests::supersede::a_new_claim_with_no_statement ... ok
+            boom:test | test tests::supersede::a_supersession_answered_as_json ... ok
+            boom:test | test tests::supersede::a_proposal_that_waits ... ok
+            boom:test | test tests::supersede::a_superseded_claim_shown ... ok
+            boom:test | test tests::supersede::a_term_superseded ... ok
+            boom:test | test tests::supersede::a_supersession_that_answers_a_note ... ok
+            boom:test | test tests::supersede::a_version_no_longer_accepted_from_another_program ... ok
+            boom:test | test tests::supersede::a_supersession_that_leaves_a_note_open ... ok
+            boom:test | test tests::supersede::a_version_that_supersedes_shown ... ok
+            boom:test | test tests::supersede::one_accept_names_both_claims ... ok
+            boom:test | test tests::supersede::the_accept_lists_the_claim_it_supersedes ... ok
+            boom:test | test tests::supersede::new_words_for_the_claim_to_keep ... ok
+            boom:test | test tests::supersede::an_accepted_claim_of_another_kind ... ok
+            boom:test | test tests::sync::the_object_orders_the_entries ... ok
+            boom:test | test tests::supersede::the_claim_named_moved_on ... ok
+            boom:test | test tests::tables::search_reads_its_table ... ok
+            boom:test | test tests::supersede::the_duplicate_leaves_force ... ok
+            boom:test | test tests::terms::a_repository_with_its_own_term ... ok
+            boom:test | test tests::tables::what_waits ... ok
+            boom:test | test tests::tables::the_book_read_from_its_table ... ok
+            boom:test | test tests::terms::a_store_in_a_folder_that_cannot_be_written ... ok
+            boom:test | test tests::terms::a_term_binds_one_repository_or_the_whole_system ... ok
+            boom:test | test tests::terms::a_repository_with_its_own_term_for_the_word ... ok
+            boom:test | test tests::terms::a_term_does_not_replace_its_own_word ... ok
+            boom:test | test tests::terms::a_term_of_another_repository_is_not_checked ... ok
+            boom:test | test tests::terms::a_term_of_the_whole_system ... ok
+            boom:test | test tests::terms::a_term_of_another_repository_is_not_given ... ok
+            boom:test | test tests::terms::a_term_proposed ... ok
+            boom:test | test tests::terms::a_term_with_no_body_and_no_replaces ... ok
+            boom:test | test tests::terms::a_term_of_the_whole_system_with_the_name_of_an_invariant ... ok
+            boom:test | test tests::terms::a_term_of_the_whole_system_in_each_repository ... ok
+            boom:test | test tests::terms::a_write_in_no_registered_repository ... ok
+            boom:test | test tests::terms::a_word_of_the_whole_system_and_of_a_repository ... ok
+            boom:test | test tests::terms::a_version_from_before_terms_keeps_its_fingerprint ... ok
+            boom:test | test tests::terms::a_write_with_an_old_word ... ok
+            boom:test | test tests::terms::an_amendment_of_a_term_of_the_whole_system ... ok
+            boom:test | test tests::terms::an_amendment_across_bindings ... ok
+            boom:test | test tests::terms::an_edit_of_a_file_that_holds_an_old_word ... ok
+            boom:test | test tests::terms::an_old_word_found_as_json ... ok
+            boom:test | test tests::terms::an_old_word_found ... ok
+            boom:test | test tests::terms::no_store_when_asked ... ok
+            boom:test | test tests::terms::another_tool ... ok
+            boom:test | test tests::terms::no_old_word ... ok
+            boom:test | test tests::terms::no_repository_found ... ok
+            boom:test | test tests::terms::one_name_space_for_the_other_kinds ... ok
+            boom:test | test tests::terms::only_a_term_replaces_words ... ok
+            boom:test | test tests::terms::one_accept_takes_a_new_version_of_one_word_in_two_repositories ... ok
+            boom:test | test tests::terms::searched_in_a_repository_and_in_all ... ok
+            boom:test | test tests::terms::one_word_in_two_repositories ... ok
+            boom:test | test tests::terms::the_old_words_stay_in_the_log ... ok
+            boom:test | test tests::terms::the_same_words_in_another_order_give_one_version ... ok
+            boom:test | test tests::terms::the_term_of_the_whole_system_in_a_repository ... ok
+            boom:test | test tests::terms::the_views_behind_the_log_are_not_written ... ok
+            boom:test | test tests::tree::a_leaf_computed_from_its_event ... ok
+            boom:test | test tests::terms::two_files_of_two_repositories ... ok
+            boom:test | test tests::verify::a_changed_entry_leaves_the_tables_as_they_were ... ok
+            boom:test | test tests::verify::a_table_edited_by_hand_is_built_again ... ok
+            boom:test | test tests::tree::each_head_is_the_tree_of_rfc_9162 ... ok
+            boom:test | test tests::verify::an_older_entry_changed_is_found_and_nothing_written ... ok
+            boom:test | test tests::verify::an_entry_changed_and_the_tables_lost_is_found ... ok
+            boom:test | test tests::verify::a_verify_that_stops_in_the_middle_loses_nothing ... ok
+            boom:test | test tests::verify::no_command_reads_the_batches_rows ... ok
+            boom:test | test tests::verify::no_command_reads_the_maps_rows ... ok
+            boom:test | test tests::verify::no_command_reads_the_pages_rows ... ok
+            boom:test | test tests::verify::nothing_differs_where_the_tables_were_kept_in_step ... ok
+            boom:test | test tests::verify::tables_dropped_are_built_again_and_named ... ok
+            boom:test | test tests::verify::verify_answered_as_json_on_a_new_store ... ok
+            boom:test | test tests::verify::the_log_is_the_same_after_the_tables_are_built_again ... ok
+            boom:test | test tests::verify::the_tables_lost_from_a_log_unchanged ... ok
+            boom:test | test tests::views::a_claim_that_is_not_a_narrative ... ok
+            boom:test | test tests::views::a_name_that_does_not_resolve ... ok
+            boom:test | test tests::views::a_book_after_a_rejected_book ... ok
+            boom:test | test tests::views::a_context_of_two_repositories ... ok
+            boom:test | test tests::views::a_narrative_given_two_times ... ok
+            boom:test | test tests::views::a_narrative_not_in_the_outline ... ok
+            boom:test | test tests::views::a_narrative_out_of_date ... ok
+            boom:test | test tests::views::a_narrative_that_changes_its_level ... ok
+            boom:test | test tests::views::a_narratives_open_notes_in_the_book ... ok
+            boom:test | test tests::views::a_rejected_narrative ... ok
+            boom:test | test tests::views::a_second_book ... ok
+            boom:test | test tests::views::a_repository_with_no_narrative ... ok
+            boom:test | test tests::views::a_view_that_boom_does_not_compute ... ok
+            boom:test | test tests::views::an_outline_proposed ... ok
+            boom:test | test tests::views::an_outline_accepted_with_its_narratives ... ok
+            boom:test | test tests::views::an_outline_with_a_repository ... ok
+            boom:test | test tests::views::an_outline_that_the_tables_do_not_hold ... ok
+            boom:test | test tests::views::no_narrative ... ok
+            boom:test | test tests::views::narratives_on_a_decision ... ok
+            boom:test | test tests::views::no_view ... ok
+            boom:test | test tests::views::another_order_is_another_version ... ok
+            boom:test | test tests::views::proposed_in_a_worktree_of_a_repository ... ok
+            boom:test | test tests::views::the_book_in_words ... ok
+            boom:test | test tests::views::the_book_shown_as_the_judge_gives_it ... ok
+            boom:test | test tests::views::the_order_of_the_chapters ... ok
+            boom:test | test tests::views::the_book_of_another_outline ... ok
+            boom:test | test tests::views::the_outlines_order ... ok
+            boom:test | test tests::wait::a_drop ... ok
+            boom:test | test tests::views::three_levels ... ok
+            boom:test | test tests::views::the_same_book_from_two_runs ... ok
+            boom:test | test tests::wait::a_newer_draft ... ok
+            boom:test | test tests::wait::a_reject_that_says_neither ... ok
+            boom:test | test tests::wait::a_note_with_no_selected_words ... ok
+            boom:test | test tests::wait::a_send_back ... ok
+            boom:test | test tests::wait::a_send_back_of_an_invariant_with_a_note_on_selected_words ... ok
+            boom:test | test tests::wait::a_version_accepted_already ... ok
+            boom:test | test tests::wait::a_withdrawal ... ok
+            boom:test | test tests::wait::a_send_back_with_two_notes ... ok
+            boom:test | test tests::wait::no_store ... ok
+            boom:test | test tests::wait::each_refusal_of_boom_waits_input ... ok
+            boom:test | test tests::wait::an_accept_and_a_drop_of_one_origin ... ok
+            boom:test | test tests::wait::one_act_on_two_batches_of_one_origin ... ok
+            boom:test | test tests::wait::an_accept_while_boom_wait_waits_with_no_boom_host ... ok
+            boom:test | test tests::wait::one_act_on_two_batches_of_two_origins ... ok
+            boom:test | test tests::wait::the_person_accepts_while_boom_wait_waits ... ok
+            boom:test | test tests::wait::the_words_of_a_send_back ... ok
+            boom:test | test tests::withdraw::a_key_given ... ok
+            boom:test | test tests::withdraw::a_narrative_that_includes_a_withdrawn_version ... ok
+            boom:test | test tests::withdraw::a_person_withdraws_their_proposal ... ok
+            boom:test | test tests::withdraw::a_signed_withdrawal ... ok
+            boom:test | test tests::wait::the_time_ends ... ok
+            boom:test | test tests::withdraw::a_version_that_is_not_proposed ... ok
+            boom:test | test tests::withdraw::a_withdrawal_from_another_program ... ok
+            boom:test | test tests::wait::the_rounds_of_an_origin ... ok
+            boom:test | test tests::withdraw::a_withdrawal_with_no_author ... ok
+            boom:test | test tests::withdraw::a_withdrawn_version_amended ... ok
+            boom:test | test tests::withdraw::a_withdrawn_version_accepted_or_rejected ... ok
+            boom:test | test tests::withdraw::a_withdrawn_version_shown ... ok
+            boom:test | test tests::withdraw::an_old_draft_does_not_wait ... ok
+            boom:test | test tests::withdraw::an_agent_withdraws_its_proposal ... ok
+            boom:test | test tests::withdraw::an_old_draft_withdrawn ... ok
+            boom:test | test tests::withdraw::no_word_with_no_proposed ... ok
+            boom:test | test tests::withdraw::each_version_that_waits ... ok
+            boom:test | test tests::withdraw::another_authors_proposal ... ok
+            boom:test | test tests::withdraw::no_reason ... ok
+            boom:test | test tests::withdraw::the_age_of_a_version ... ok
+            boom:test | test tests::withdraw::one_of_several_refused ... ok
+            boom:test | test tests::withdraw::one_of_three_rejects_refused ... ok
+            boom:test | test tests::withdraw::several_withdrawn_together ... ok
+            boom:test | test tests::withdraw::the_views_and_a_replay_agree ... ok
+            boom:test | test tests::withdraw::two_versions_of_one_claim_rejected ... ok
+            boom:test | test version::tests::a_prerelease ... ok
+            boom:test | test version::tests::a_version_beside_the_executable ... ok
+            boom:test | test version::tests::no_version ... ok
+            boom:test | test version::tests::the_flakes_cases_are_what_boom_reads ... ok
+            boom:test | test version::tests::the_line ... ok
+            boom:test | test version::tests::the_order ... ok
+            boom:test | test version::tests::through_a_link ... ok
+            boom:test | test tests::withdraw::withdrawn_again ... ok
+            boom:test | test tests::withdraw::three_rejected_together ... ok
+            boom:test | test tests::withdraw::words_among_the_versions_that_wait ... ok
+            boom:test | 
+            boom:test | test result: ok. 1730 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 182.23s
+            boom:test | 
+            boom:test |      Running unittests examples/scale.rs (target/debug/examples/scale-c2350c4979ef5867)
+            boom:test | 
+            boom:test | running 6 tests
+            boom:test | test tests::a_stores_file_is_only_read ... ok
+            boom:test | test made_up::tests::the_same_log_twice ... ok
+            boom:test | test tests::a_store_without_the_pages_holds_the_same_other_rows ... ok
+            boom:test | test made_up::tests::a_made_up_log_counts ... ok
+            boom:test | test tests::the_measure_drops_each_table ... ok
+            boom:test | test tests::an_entry_costs_no_more_on_a_longer_log ... FAILED
+            boom:test | 
+            boom:test | failures:
+            boom:test | 
+            boom:test | ---- tests::an_entry_costs_no_more_on_a_longer_log stdout ----
+            boom:test | 
+            boom:test | thread 'tests::an_entry_costs_no_more_on_a_longer_log' (497932321) panicked at crates/boom/examples/scale.rs:715:71:
+            boom:test | [
+            boom:test |     "an accept of two contexts                          17     11       20   1241 on 100 entries",
+            boom:test |     "an accept of two contexts                          17     11       20   1243 on 1000 entries",
+            boom:test |     "  103 steps, then 104: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?, ?) ORDER BY claim, version",
+            boom:test |     "  27 steps, then 28: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "an accept of a relationship                        12     11       11    957 on 100 entries",
+            boom:test |     "an accept of a relationship                        12     11       11    959 on 1000 entries",
+            boom:test |     "  47 steps, then 48: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?) ORDER BY claim, version",
+            boom:test |     "  27 steps, then 28: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "a narrative that includes four claims               7      9       70   2570 on 100 entries",
+            boom:test |     "a narrative that includes four claims               7      9       70   2572 on 1000 entries",
+            boom:test |     "  145 steps, then 146: SELECT held.claim AS claim, held.version AS version, held.position AS position, held.kind AS kind, held.status AS status, held.proposed_in AS proposed_in, held.refused AS refused, held.supersedes AS supersedes, held.batch AS batch, held.shape AS shape, EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) AS noted FROM (VALUES (?, ?), (?, ?), (?, ?), (?, ?)) AS wanted CROSS JOIN waiting_batch_versions AS held ON held.claim = wanted.column1 AND held.version = wanted.column2",
+            boom:test |     "  27 steps, then 28: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "an accept of a narrative and its four claims       10     15       34   2382 on 100 entries",
+            boom:test |     "an accept of a narrative and its four claims       10     15       34   2385 on 1000 entries",
+            boom:test |     "  241 steps, then 242: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?, ?, ?, ?, ?) ORDER BY claim, version",
+            boom:test |     "  98 steps, then 99: SELECT held.claim, held.version, held.position, held.kind, held.status, held.proposed_in, held.refused, held.supersedes, held.batch, held.shape, other.batch AS other_batch, other.shape AS other_shape, versions.statement, versions.proposer, versions.repositories, EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) FROM waiting_batch_versions AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version LEFT JOIN waiting_batch_versions AS other ON other.claim = held.claim AND other.version = held.version AND (other.batch <> held.batch OR other.shape <> held.shape) WHERE held.batch = ? AND held.shape = ? AND held.status = 'proposed' AND held.claim NOT IN (?, ?, ?, ?, ?)",
+            boom:test |     "  79 steps, then 80: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "a note on a paragraph of a draft                    6      7        6    437 on 100 entries",
+            boom:test |     "a note on a paragraph of a draft                    6      7        6    438 on 1000 entries",
+            boom:test |     "  47 steps, then 48: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?) ORDER BY claim, version",
+            boom:test |     "a send back that names a note                       8      9       13    642 on 100 entries",
+            boom:test |     "a send back that names a note                       8      9       13    645 on 1000 entries",
+            boom:test |     "  47 steps, then 48: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?) ORDER BY claim, version",
+            boom:test |     "  50 steps, then 51: SELECT held.claim, held.version, held.position, held.kind, held.status, held.proposed_in, held.refused, held.supersedes, held.batch, held.shape, other.batch AS other_batch, other.shape AS other_shape, versions.statement, versions.proposer, versions.repositories, EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) FROM waiting_batch_versions AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version LEFT JOIN waiting_batch_versions AS other ON other.claim = held.claim AND other.version = held.version AND (other.batch <> held.batch OR other.shape <> held.shape) WHERE held.batch = ? AND held.shape = ? AND held.status = 'proposed' AND held.claim NOT IN (?)",
+            boom:test |     "  79 steps, then 80: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "a withdrawal                                        5      5       13    514 on 100 entries",
+            boom:test |     "a withdrawal                                        5      5       13    517 on 1000 entries",
+            boom:test |     "  47 steps, then 48: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?) ORDER BY claim, version",
+            boom:test |     "  50 steps, then 51: SELECT held.claim, held.version, held.position, held.kind, held.status, held.proposed_in, held.refused, held.supersedes, held.batch, held.shape, other.batch AS other_batch, other.shape AS other_shape, versions.statement, versions.proposer, versions.repositories, EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) FROM waiting_batch_versions AS held JOIN versions ON versions.name = held.claim AND versions.version = held.version LEFT JOIN waiting_batch_versions AS other ON other.claim = held.claim AND other.version = held.version AND (other.batch <> held.batch OR other.shape <> held.shape) WHERE held.batch = ? AND held.shape = ? AND held.status = 'proposed' AND held.claim NOT IN (?)",
+            boom:test |     "  79 steps, then 80: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "a drop                                              7      7        7    438 on 100 entries",
+            boom:test |     "a drop                                              7      7        7    440 on 1000 entries",
+            boom:test |     "  47 steps, then 48: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?) ORDER BY claim, version",
+            boom:test |     "  27 steps, then 28: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "a reject                                            7      7        7    438 on 100 entries",
+            boom:test |     "a reject                                            7      7        7    440 on 1000 entries",
+            boom:test |     "  47 steps, then 48: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?) ORDER BY claim, version",
+            boom:test |     "  27 steps, then 28: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "an accept that supersedes                          10     10       15   1954 on 100 entries",
+            boom:test |     "an accept that supersedes                          10     10       15   1956 on 1000 entries",
+            boom:test |     "  65 steps, then 66: SELECT claim, version, position, kind, status, proposed_in, refused, supersedes, batch, shape FROM waiting_batch_versions WHERE claim IN (?, ?) ORDER BY claim, version",
+            boom:test |     "  27 steps, then 28: DELETE FROM waiting_batch_versions WHERE batch = ? AND shape = ?",
+            boom:test |     "an accept that moves a context                     14     12       16    961 on 100 entries",
+            boom:test |     "an accept that moves a context                     14     12       16    962 on 1000 entries",
+            boom:test |     "  12 steps, then 13: SELECT DISTINCT claim FROM waiting_batch_versions WHERE status = 'proposed' AND claim IN (?)",
+            boom:test | ]
+            boom:test | note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+            boom:test | 
+            boom:test | 
+            boom:test | failures:
+            boom:test |     tests::an_entry_costs_no_more_on_a_longer_log
+            boom:test | 
+            boom:test | test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s
+            boom:test | 
+            boom:test | error: test failed, to rerun pass `-p boom --example scale`
+▮▮▮▮ boom:test (3m 58s 672ms, 16dbdda9)
+
+Tasks: 23 completed (15 cached), 1 failed
+ Time: 3m 58s 825ms
+
