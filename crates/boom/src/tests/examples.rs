@@ -1070,6 +1070,11 @@ pub fn scenarios() -> Vec<Scenario> {
         run: context_terms,
     },
     Scenario {
+        name: "context-map",
+        description: "The context map of a shop: a repository with an invariant, a decision, an assumption and a term, a context of two repositories, and one with an invariant, a decision and an assumption; a customer and its supplier with a term that crosses and two claims behind it, one of them in a narrative; a shared kernel of two equals; a narrative that includes a relationship and one that binds a context; and a context and a relationship that wait, which the map leaves out.",
+        run: context_map,
+    },
+    Scenario {
         name: "stopped",
         description: "A log whose tables stop: a person registered and an agent's invariant, then a person's answer to an intent in the words of version 6 of the store, which boom does not read, and another invariant after it. Each table and each other part is that of the events before the answer.",
         run: stopped,
@@ -2974,6 +2979,179 @@ fn context_terms(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The example `context-map`: ada accepts the contexts `catalog`, of `shop`
+/// and `till`, `checkout` and `core-utils`, claims of `shop` and of
+/// `checkout` of each kind that each can bind, two relationships and two narratives, and a
+/// context and a relationship wait
+/// (a-stores-materializers-write-what-a-view-reads).
+fn context_map(place: &Place) -> &'static str {
+    let ada = place.made();
+    let proposed = |args: &[&str]| -> String {
+        let mut all = vec!["propose"];
+        all.extend(args);
+        all.extend(["--provenance", "run-1"]);
+        version(&ran(place, &all))
+    };
+    let agreed = |args: &[&str]| -> String {
+        let version = proposed(args);
+        place.accepted(args[1], &version, &ada);
+        version
+    };
+    place.repo_added(&ada, "shop", super::support::SHOP_REMOTE);
+    agreed(&[
+        "context",
+        "catalog",
+        "What the shop sells, and at what price.",
+        "--path",
+        "shop:src/catalog/**",
+        "--path",
+        "till:src/catalog/**",
+    ]);
+    agreed(&[
+        "context",
+        "checkout",
+        "What a person buys, and how they pay.",
+        "--path",
+        "shop:src/checkout/**",
+    ]);
+    agreed(&[
+        "context",
+        "core-utils",
+        "What each part of the shop counts with.",
+        "--path",
+        "shop:src/core-utils/**",
+    ]);
+    let decision = place.decision_body();
+    let shop = ["--repository", "shop"];
+    let of_checkout = ["--context", "checkout"];
+    for (claim, bound) in [
+        (
+            [
+                "invariant",
+                "each-sale-has-a-receipt",
+                "Each sale has a receipt.",
+            ],
+            shop,
+        ),
+        (
+            [
+                "assumption",
+                "a-shop-has-one-currency",
+                "A shop has one currency.",
+            ],
+            shop,
+        ),
+        (["term", "price", "What a thing costs."], shop),
+        (
+            [
+                "invariant",
+                "orders-keep-their-price",
+                "An order keeps the price that it was placed at.",
+            ],
+            of_checkout,
+        ),
+        (
+            [
+                "assumption",
+                "a-person-pays-once",
+                "A person pays for an order one time.",
+            ],
+            of_checkout,
+        ),
+    ] {
+        agreed(&[&claim[..], &bound].concat());
+    }
+    for (claim, bound) in [
+        (
+            [
+                "decision",
+                "receipts-are-printed",
+                "The till prints each receipt.",
+            ],
+            shop,
+        ),
+        (
+            [
+                "decision",
+                "checkout-asks-for-each-price",
+                "Checkout asks the catalog for each price.",
+            ],
+            of_checkout,
+        ),
+    ] {
+        agreed(&[&claim[..], &bound, &["--body", &decision]].concat());
+    }
+    agreed(&[
+        "relationship",
+        "checkout-is-a-customer-of-catalog",
+        "The catalog plans its prices with checkout, which needs each to sell.",
+        "--pattern",
+        "customer_supplier",
+        "--upstream",
+        "catalog",
+        "--downstream",
+        "checkout",
+        "--term",
+        "price=catalog",
+        "--source",
+        "orders-keep-their-price",
+        "--source",
+        "checkout-asks-for-each-price",
+    ]);
+    agreed(&[
+        "relationship",
+        "checkout-and-core-utils-share-money",
+        "Both count money in one way, and change it together.",
+        "--pattern",
+        "shared_kernel",
+        "--between",
+        "core-utils",
+        "--between",
+        "checkout",
+    ]);
+    let told = |name: &str, title: &str, text: &str, extra: &[&str]| {
+        let body = body(place, &format!("{name}.md"), text);
+        let head = ["narrative", name, title, "--body", &body];
+        agreed(&[&head[..], extra].concat());
+    };
+    told(
+        "how-a-price-reaches-an-order",
+        "How a price reaches an order",
+        "The catalog gives the price, and the order keeps it.\n",
+        &[
+            "--includes",
+            "checkout-is-a-customer-of-catalog",
+            "--includes",
+            "orders-keep-their-price",
+        ],
+    );
+    told(
+        "what-the-shop-counts-with",
+        "What the shop counts with",
+        "Each part counts money in one way.\n",
+        &["--context", "core-utils"],
+    );
+    proposed(&[
+        "context",
+        "shipping",
+        "How an order reaches the person.",
+        "--path",
+        "shop:src/shipping/**",
+    ]);
+    proposed(&[
+        "relationship",
+        "shipping-conforms-to-checkout",
+        "Shipping takes each order as checkout writes it.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        "checkout",
+        "--downstream",
+        "shipping",
+    ]);
+    "ada"
+}
+
 /// The signed part of `person`'s act that ends the round on the batch
 /// headed by `claim@version`, as the judge writes it for the cloud, at
 /// the time of the log's last entry and read up to it.
@@ -3990,6 +4168,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing.extend(levels.not_held());
     missing.extend(relationships_not_held(examples));
     missing.extend(context_terms_not_held(examples));
+    missing.extend(map_not_held(examples));
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -4001,6 +4180,81 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     missing
+}
+
+/// The parts of the context map that no example's tables hold, in words.
+fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
+    // Whether a row of `table` in an example is one that `is` takes.
+    let holds = |table: &str, is: &dyn Fn(&Value) -> bool| {
+        examples.iter().any(|(_, example)| {
+            example["tables"][table]
+                .as_array()
+                .is_some_and(|rows| rows.iter().any(is))
+        })
+    };
+    let counts = |row: &Value, kinds: &[&str]| {
+        kinds
+            .iter()
+            .all(|kind| row[kind].as_u64().is_some_and(|count| count > 0))
+    };
+    let of_a_context = ["invariants", "decisions", "assumptions"];
+    let of_a_repository = ["invariants", "decisions", "assumptions", "terms"];
+    let of_two_repositories = |row: &Value| {
+        row["repositories"]
+            .as_str()
+            .and_then(|list| serde_json::from_str::<Vec<String>>(list).ok())
+            .is_some_and(|list| list.len() == 2)
+    };
+    [
+        (
+            holds("map_repositories", &|row| counts(row, &of_a_repository)),
+            "a repository of the map with a count of each kind",
+        ),
+        (
+            holds("map_contexts", &of_two_repositories),
+            "a context of the map with two repositories",
+        ),
+        (
+            holds("map_contexts", &|row| counts(row, &of_a_context)),
+            "a context of the map with invariants, decisions and assumptions",
+        ),
+        (
+            holds("map_contexts", &|row| counts(row, &["terms"])),
+            "a context of the map that counts a term",
+        ),
+        (
+            holds("map_relationships", &|row| row["equals"] == 0),
+            "a relationship of the map with an upstream side",
+        ),
+        (
+            holds("map_relationships", &|row| row["equals"] == 1),
+            "a relationship of the map between two equals",
+        ),
+        (
+            holds("map_claims", &|row| row["in_narrative"] == 1),
+            "a claim behind a relationship that a narrative includes",
+        ),
+        (
+            holds("map_claims", &|row| row["in_narrative"] == 0),
+            "a claim behind a relationship that no narrative includes",
+        ),
+        (
+            holds("map_terms", &|_| true),
+            "a term that crosses a relationship of the map",
+        ),
+        (
+            holds("map_narratives", &|row| row["kind"] == "context"),
+            "a narrative that crosses a context",
+        ),
+        (
+            holds("map_narratives", &|row| row["kind"] == "relationship"),
+            "a narrative that crosses a relationship",
+        ),
+    ]
+    .into_iter()
+    .filter(|(held, _)| !held)
+    .map(|(_, words)| words.to_owned())
+    .collect()
 }
 
 /// Together, the examples hold each of the twenty-two events that boom
@@ -4025,8 +4279,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// a repository and a context, each with a claim, a context of two
 /// repositories, an invariant, a decision, an assumption and a term, a
 /// claim at two levels, a proposed version, a claim that a narrative
-/// includes and a claim with an open note; and a relationship of each form;
-/// and each part of a term of a context.
+/// includes and a claim with an open note; a relationship of each form;
+/// each part of a term of a context, as [`context_terms_not_held`] names
+/// them; and each part of the context map, as [`map_not_held`] names them.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
@@ -4085,6 +4340,25 @@ fn a_term_of_a_context_that_no_example_holds() {
             .iter()
             .any(|words| words == "an accepted term that binds a context"),
         "{missing:?}"
+    );
+}
+
+/// Together, the examples' tables hold each part of the context map. With
+/// each row of `map_relationships` of two equals taken out of every
+/// example, the check of what the examples hold names a relationship of
+/// the map between two equals.
+#[test]
+fn the_maps_of_the_examples() {
+    let mut examples = examples();
+    assert_eq!(map_not_held(&examples), Vec::<String>::new());
+    for (_, example) in &mut examples {
+        if let Some(rows) = example["tables"]["map_relationships"].as_array_mut() {
+            rows.retain(|row| row["equals"] != 1);
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a relationship of the map between two equals"]
     );
 }
 

@@ -95,7 +95,8 @@ claims that hold.
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
   `intents` holds each act on an intent and each of its states, and
-  `relationships` a relationship of each form. Each image of a page keeps the address that its body
+  `relationships` a relationship of each form, and `context-map` each part
+  of the context map. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
   book, its levels and its acts, so a reader that makes boom's tables holds itself
@@ -367,6 +368,13 @@ claims that hold.
   makes boom's tables and shows what waits, what a person closed, a
   narrative with its notes and the book, and writes a person's act, with
   boom's own judge.
+  The materializer also writes the context map as rows, for a reader that
+  runs no judge: each repository in `map_repositories`, each accepted
+  context in `map_contexts` and each accepted relationship in
+  `map_relationships`, the claims behind a relationship in `map_claims`,
+  the terms that cross it in `map_terms`, and the narratives that cross a
+  context or a relationship in `map_narratives`. Such a reader draws the
+  map with SQL alone. No command and no page of `boom page` draws it.
   boom's flake gives the module as the package `boom-judge-wasm`, built
   by `crates/judge/build-wasm.sh`, the script that the module's test
   builds it with, so the module that a page loads is the one that the
@@ -974,9 +982,10 @@ tag.
 
 ## What it will do
 
-- **Views computed.** boom computes the rules for a scope, the decision
-  records in MADR and the context map from the ledger, as it computes
-  the design book. It writes none of them into a
+- **Views computed.** boom computes the rules for a scope and the decision
+  records in MADR from the ledger, as it computes the design book. The
+  context map is there as rows of the store's tables, and boom itself
+  draws none. It writes none of these views into a
   repository: a repository's agents get its rules from `boom query`
   (records 0005 and 0008).
 - **Checked at the merge.** `boom check` reads a change against the

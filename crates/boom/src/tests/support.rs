@@ -1651,6 +1651,21 @@ pub fn held_to_the_judges_batches(db: &dyn boom::db::Db, at: &str) {
     assert_eq!(closed, judged, "the closed batches after {at}");
 }
 
+/// Holds the rows of each table of the context map in `db` to the map that
+/// the judge computes from every claim of `db`, naming the table and `at`
+/// where they differ.
+pub fn held_to_the_map(db: &dyn boom::db::Db, at: &str) {
+    let state = boom::store::load_state(db).unwrap();
+    let repositories = boom_judge::tables::repository_names(db).unwrap();
+    for (table, rows) in boom::view::map(&state, &repositories) {
+        assert_eq!(
+            boom::ledger::rows_of(db, table).unwrap(),
+            rows,
+            "the rows of {table} after {at}"
+        );
+    }
+}
+
 /// The rows of the table `book` for the design book that `state` gives.
 pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
     boom::view::book(state, None)

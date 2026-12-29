@@ -168,6 +168,48 @@ fn no_command_reads_the_batches_rows() {
     assert_eq!(title(), statement);
 }
 
+/// The context map's rows are for a reader that runs no judge: a row that
+/// another program changed changes no answer of boom, and boom verify
+/// builds it again.
+#[test]
+fn no_command_reads_the_maps_rows() {
+    let place = Place::new();
+    let ada = place.made();
+    let statement = "What the shop sells.";
+    let answer = place.json(&[
+        "propose",
+        "context",
+        "catalog",
+        statement,
+        "--path",
+        "shop:src/catalog/**",
+        "--provenance",
+        "run-1",
+    ]);
+    place.accepted("catalog", answer["version"].as_str().unwrap(), &ada);
+    let row = || -> String {
+        place
+            .sqlite()
+            .query_row(
+                "SELECT statement FROM map_contexts WHERE context = 'catalog'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let before = place.json(&["show", "catalog"]);
+    assert_eq!(row(), statement);
+    place
+        .sqlite()
+        .execute("UPDATE map_contexts SET statement = 'Forged.'", [])
+        .unwrap();
+    assert_eq!(row(), "Forged.");
+    assert_eq!(place.json(&["show", "catalog"]), before);
+    let answer = place.json(&["verify"]);
+    assert_eq!(answer["rebuilt"], json!(["map_contexts"]));
+    assert_eq!(row(), statement);
+}
+
 /// Each event of the place's log, each column of it that boom reads, as the
 /// file holds it.
 fn log_as_held(place: &Place) -> Vec<(i64, i64, [String; 4])> {

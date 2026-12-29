@@ -274,6 +274,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "boom",
+ "boom-judge",
  "ed25519-dalek 3.0.0",
  "livestore-schema",
  "p256",

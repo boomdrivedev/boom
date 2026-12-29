@@ -85,7 +85,8 @@ that a signature signs over it and the authors of the versions that it
 names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
-`relationships` a relationship of each form.
+`relationships` a relationship of each form, and `context-map` each part
+of the context map.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -98,7 +99,14 @@ writes the batches that wait, judged for no person, and the batches that
 an act closed as rows of `waiting_batches`, `waiting_batch_versions`,
 `waiting_batch_notes` and `closed_batches`, for a reader that runs no
 judge, such as the cloud's page; boom's commands and `boom page` compute
-each batch and read none of these rows. It gives a version of
+each batch and read none of these rows. For the same reader it writes the
+context map: each repository, and each accepted context and relationship,
+as rows of `map_repositories`, `map_contexts` and `map_relationships`,
+with the claims behind each relationship in `map_claims`, the terms that
+cross it in `map_terms`, and the narratives that cross a context or a
+relationship in `map_narratives`. No command and no page of `boom page`
+draws the map or reads these rows
+(`a-stores-materializers-write-what-a-view-reads`). It gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a
@@ -523,8 +531,9 @@ gives it as written, or landed once a `sluice.landed` entry links it.
 owns, judged by its form, its actor and its links, `boom lineage
 <target>` walks the links back and forward, and `boom mcp` serves
 `record_change` and `lineage`.
-The other views, a rules page, decision records and a
-context map, and `boom check` are not built yet.
+The other views, a rules page and decision records, and `boom check` are
+not built yet. Boom itself draws no context map: it writes the map's rows
+for a reader that does.
 
 ## The family
 
