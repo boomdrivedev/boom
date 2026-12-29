@@ -9,8 +9,8 @@ use std::cell::Cell;
 use boom::claim::{Answer, Binding, Kind, Proposal, Supersession, BOOK};
 use boom::db::{Db, Row, SqlValue, Sqlite};
 use boom::entry::{
-    self, Act, Actor, Attach, Blob, Change, ChangeFile, Event, Form, Imported, IntentAnswer, Named,
-    Round,
+    self, Act, Actor, Attach, Blob, Change, ChangeFile, Event, File, Form, Imported, IntentAnswer,
+    Named, Round,
 };
 use boom::relationship::{Crossing, Parties, Pattern, Relationship};
 use boom::Failure;
@@ -620,6 +620,7 @@ impl Probe<'_> {
                 covers: vec![covered.to_owned()],
             },
         );
+        let file = File::of(b"a made-up proposal");
         let mut change = Change {
             repository: REPOSITORY.to_owned(),
             name: "probe-change".to_owned(),
@@ -631,7 +632,7 @@ impl Probe<'_> {
             covers: vec![covered.to_owned()],
             files: vec![ChangeFile {
                 path: "proposal.md".to_owned(),
-                sha256: boom::sha256_hex(b"a made-up proposal"),
+                sha256: file.fingerprint.clone(),
             }],
         };
         change.version = change.fingerprint();
@@ -639,7 +640,9 @@ impl Probe<'_> {
             change: Box::new(change),
             origin: None,
         };
-        self.making.append(agent(), act, &[]);
+        let signed = self.making.written(agent(), None, act);
+        self.making
+            .commit(&Event::of(&signed, None, &[]).listing(&[file]));
         self.count("a change record");
         let act = Act::Other {
             act: "sluice.landed".to_owned(),
