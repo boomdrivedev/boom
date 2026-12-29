@@ -50,9 +50,9 @@ changes them changes the test.
 
 ## 6. The examples
 
-- [ ] 6.1 `examples/context-terms.json` holds what "The examples hold a term of a context" names, written by `write_examples`, and each other example keeps its events: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::an_example_replayed` passes
-- [ ] 6.2 The check of what the examples hold reads rule sets 0 to 13 and each part of a term of a context: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::what_the_examples_hold` and `sluice exec main -- moon run boom:test-files -- --lib tests::examples::a_term_of_a_context_that_no_example_holds` pass
-- [ ] 6.3 The WebAssembly module makes the tables, the batches, the pages and the levels of the example `context-terms`: `sluice exec main -- sh crates/judge/test-wasm.sh` passes
+- [x] 6.1 `examples/context-terms.json` holds what "The examples hold a term of a context" names, written by `write_examples`, and each other example keeps its events: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::an_example_replayed` passes
+- [x] 6.2 The check of what the examples hold reads rule sets 0 to 13 and each part of a term of a context: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::what_the_examples_hold` and `sluice exec main -- moon run boom:test-files -- --lib tests::examples::a_term_of_a_context_that_no_example_holds` pass
+- [x] 6.3 The WebAssembly module makes the tables, the batches, the pages and the levels of the example `context-terms`: `sluice exec main -- sh crates/judge/test-wasm.sh` passes
 
 ## 7. The pages
 
