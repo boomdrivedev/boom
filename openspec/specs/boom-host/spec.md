@@ -190,6 +190,20 @@ Where the drive's store syncs, `boom host` SHALL, before it commits a command's 
 - **WHEN** `boom host` runs, and a commit through it lists a file for the drive `local`
 - **THEN** `boom host` makes no call to the cloud, and commits the events
 
+### Requirement: The put of an image names its type
+
+The put of an image SHALL carry the image's type as `Content-Type`, by the reading of its bytes that `boom propose` takes an image by, and the put of an SVG SHALL carry `Content-Disposition: attachment` too, since an SVG can hold a script: an image element draws it, and its link downloads it. The put of any other file SHALL carry neither header.
+
+#### Scenario: An SVG that the cloud does not hold
+
+- **WHEN** a commit through `boom host` lists an SVG that the cloud does not hold, for a drive that syncs
+- **THEN** the put carries `Content-Type: image/svg+xml` and `Content-Disposition: attachment` beside the upload's headers, which name neither
+
+#### Scenario: A file of words that the cloud does not hold
+
+- **WHEN** a commit through `boom host` lists a Markdown file that the cloud does not hold, for a drive that syncs
+- **THEN** the put carries the upload's headers, and no `Content-Type` and no `Content-Disposition`
+
 ### Requirement: A commit goes on where its files cannot be sent
 
 Where an ask or a put fails, or the sends of one commit pass 15 seconds, `boom host` SHALL stop them, commit the events, and answer the command as where each file was sent. Where the last send for the drive failed less than a minute before, it SHALL send nothing before the commit.

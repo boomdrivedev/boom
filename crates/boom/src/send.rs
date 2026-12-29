@@ -4,6 +4,16 @@
 //! headers, which the URL signs
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host).
 //!
+//! The put of an image also names the image's type, by the reading of its
+//! bytes that `boom propose` takes an image by, so that a browser draws
+//! it: no browser draws an SVG that comes with no type. An SVG can hold a
+//! script, which an image element never runs and a page does, so the put
+//! of an SVG names it an attachment too: the storage gives both headers
+//! back with the file, an image element draws it, and its link downloads
+//! it. The URL signs neither header, and S3's presigned `PUT` takes a
+//! header outside its signature where its name does not start with
+//! `x-amz-`.
+//!
 //! weir asks the cloud for the uploads and sends no file's bytes, so boom
 //! puts each file. It puts with reqwest at the release and the features
 //! that weir-attach's calls take, on rustls with ring and webpki's roots,
@@ -17,15 +27,18 @@
 
 use std::sync::Arc;
 
+use reqwest::header::{HeaderName, CONTENT_DISPOSITION, CONTENT_TYPE};
 use weir_attach::Upload;
 use weir_bounded::{Halt, TRY_FOR};
+
+use crate::image;
 
 /// Where a put goes and a get comes from, as a failure's words name it.
 pub(crate) const REMOTE: &str = "the cloud's object storage";
 
 /// Puts `bytes`, the file of `upload`, to the upload's URL with its two
-/// headers, in one try within [`TRY_FOR`], ended at once by `halt`. A
-/// 2xx answer is a put. Any other answer, or none, fails it, with words
+/// headers and, where `bytes` are an image, the headers of [`shown_as`],
+/// in one try within [`TRY_FOR`], ended at once by `halt`. A 2xx answer is a put. Any other answer, or none, fails it, with words
 /// that name the file's fingerprint and the status or the failure, and
 /// never the URL.
 pub async fn put(upload: &Upload, bytes: Vec<u8>, halt: &Halt) -> Result<(), String> {
@@ -34,8 +47,12 @@ pub async fn put(upload: &Upload, bytes: Vec<u8>, halt: &Halt) -> Result<(), Str
         return Err(weir_bounded::halted(&call, REMOTE));
     }
     let client = client().map_err(|why| format!("{call} failed: {why}"))?;
+    let shown = shown_as(&bytes);
     let mut request = client.put(upload.url()).timeout(TRY_FOR).body(bytes);
     for (name, value) in upload.headers() {
+        request = request.header(name, value);
+    }
+    for (name, value) in shown {
         request = request.header(name, value);
     }
     let sent = tokio::select! {
@@ -52,6 +69,20 @@ pub async fn put(upload: &Upload, bytes: Vec<u8>, halt: &Halt) -> Result<(), Str
         Err(error) if error.is_timeout() => Err(weir_bounded::stopped(&call, REMOTE, TRY_FOR)),
         Err(error) => Err(format!("{call} with {REMOTE} failed: {}", why(&error))),
     }
+}
+
+/// The headers that say how a browser shows the file `bytes`: an image's
+/// type, and for an SVG, which can hold a script, that its link downloads
+/// it. None for a file that is no image.
+fn shown_as(bytes: &[u8]) -> Vec<(HeaderName, &'static str)> {
+    let Some(kind) = image::kind(bytes) else {
+        return Vec::new();
+    };
+    let mut headers = vec![(CONTENT_TYPE, kind.content_type())];
+    if kind == image::Kind::Svg {
+        headers.push((CONTENT_DISPOSITION, "attachment"));
+    }
+    headers
 }
 
 /// The client of one put or one get: no redirect, no proxy, no idle
