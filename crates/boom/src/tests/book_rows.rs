@@ -924,7 +924,11 @@ fn an_event_writes_the_changed_rows_of_the_book() {
     let standing = pages.read("SELECT version FROM book WHERE name = 'part-04'", &[]);
     let standing = standing[0][0].as_str().unwrap().to_owned();
     pages.accept(&format!("part-04@{standing}"));
+    let accept = pages.one();
+    assert_eq!(written(&accept), ["part-04"]);
+    reads_no_book(&accept);
     let accepted = books(&pages);
+    assert_eq!(accepted[4][7], "accepted");
     let answer = pages.place.narrative(
         "part-04",
         "The shop, from the till",
@@ -938,6 +942,9 @@ fn an_event_writes_the_changed_rows_of_the_book() {
 
     // The accept of the draft, which the book then shows.
     pages.accept(&format!("part-04@{}", fold::version(&answer)));
+    let accept = pages.one();
+    assert_eq!(written(&accept), ["part-04"]);
+    reads_no_book(&accept);
     let shown = books(&pages);
     assert_eq!(shown[4][5], answer["version"]);
     assert_eq!(shown[4][6], "The shop, from the till");
