@@ -25,7 +25,7 @@ use serde_json::Value;
 use weir_resident::check::{Fields, Spoken};
 
 use crate::db::{self, Query};
-use crate::events::{v1, v2, v5, v6, v7};
+use crate::events::{v1, v2, v5, v6, v7, v8};
 use crate::Failure;
 
 /// The event that a materializer is given, as the log holds it.
@@ -125,6 +125,7 @@ raw_event!(Approved, v1::Approved);
 raw_event!(Recorded, v1::Recorded);
 raw_event!(Appended, v1::Appended);
 raw_event!(V5Proposed, v5::Proposed);
+raw_event!(V8Proposed, v8::Proposed);
 raw_event!(IntentProposed, v6::IntentProposed);
 raw_event!(IntentAnswered, v7::IntentAnswered);
 raw_event!(IntentMarkedDone, v6::IntentMarkedDone);
@@ -153,6 +154,7 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         <Recorded as livestore_schema::Event>::NAME => Recorded(args).into(),
         <Appended as livestore_schema::Event>::NAME => Appended(args).into(),
         <V5Proposed as livestore_schema::Event>::NAME => V5Proposed(args).into(),
+        <V8Proposed as livestore_schema::Event>::NAME => V8Proposed(args).into(),
         <IntentProposed as livestore_schema::Event>::NAME => IntentProposed(args).into(),
         <IntentAnswered as livestore_schema::Event>::NAME => IntentAnswered(args).into(),
         <IntentMarkedDone as livestore_schema::Event>::NAME => IntentMarkedDone(args).into(),
@@ -204,7 +206,11 @@ pub const WRITTEN: &[(&str, &str)] = &[
     ("v6.IntentProposed", SIGNED),
     ("v6.IntentReopened", SIGNED),
     ("v7.IntentAnswered", SIGNED),
+    ("v7.Proposed", SIGNED),
     ("v7.RepositorySet", SIGNED),
+    ("v8.Deprecated", SIGNED),
+    ("v8.Proposed", SIGNED),
+    ("v8.RepositorySet", SIGNED),
 ];
 
 /// The fields that hold an identifier: the signed part of each act on a
@@ -238,7 +244,11 @@ pub const IDENTIFIERS: &[(&str, &str)] = &[
     ("v6.IntentProposed", SIGNATURE),
     ("v6.IntentReopened", SIGNATURE),
     ("v7.IntentAnswered", SIGNATURE),
+    ("v7.Proposed", SIGNATURE),
     ("v7.RepositorySet", SIGNATURE),
+    ("v8.Deprecated", SIGNATURE),
+    ("v8.Proposed", SIGNATURE),
+    ("v8.RepositorySet", SIGNATURE),
     ("v1.Accepted", BYTES),
     ("v1.Appended", BYTES),
     ("v1.Approved", BYTES),
@@ -262,7 +272,11 @@ pub const IDENTIFIERS: &[(&str, &str)] = &[
     ("v6.IntentProposed", BYTES),
     ("v6.IntentReopened", BYTES),
     ("v7.IntentAnswered", BYTES),
+    ("v7.Proposed", BYTES),
     ("v7.RepositorySet", BYTES),
+    ("v8.Deprecated", BYTES),
+    ("v8.Proposed", BYTES),
+    ("v8.RepositorySet", BYTES),
 ];
 
 /// The field of an event that holds its entry's signed part.
@@ -317,6 +331,7 @@ pub fn schema() -> SchemaBuilder {
         .materialize::<Recorded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Appended, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V8Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))

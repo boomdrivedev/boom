@@ -5,7 +5,8 @@
 //! (booms-judge-is-one-crate-that-the-page-runs-as-webassembly), the
 //! batches that wait on a person and those that each act closed, computed
 //! from the tables, which the materializer also writes as rows for a
-//! reader that runs no judge
+//! reader that runs no judge, as it writes the context map: each
+//! repository, each accepted context and each accepted relationship
 //! (a-stores-materializers-write-what-a-view-reads), a person's
 //! notes not yet sent and the sends after a reader's position
 //! (booms-judge-crate-computes-the-notes-not-yet-sent-and-the-sends), the
@@ -44,11 +45,13 @@ pub mod html;
 pub mod intent;
 pub mod judge;
 pub mod ledger;
+mod map_rows;
 #[cfg(test)]
 mod memory;
 pub mod narrative;
 pub mod notes;
 pub mod page;
+pub mod relationship;
 pub mod repository;
 pub mod round;
 pub mod sends;

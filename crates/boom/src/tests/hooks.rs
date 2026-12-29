@@ -564,6 +564,169 @@ fn a_context_with_no_claim() {
     assert!(!record(&place, "s-1").join(SITE).exists());
 }
 
+/// An agent's proposal of the relationship `name`, the second of `sides`
+/// conforming to the first, with `extra`, giving its version.
+fn relating(place: &Place, name: &str, sides: [&str; 2], extra: &[&str]) -> String {
+    let mut args = vec![
+        "propose",
+        "relationship",
+        name,
+        "The one takes the words of the other as they are.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        sides[0],
+        "--downstream",
+        sides[1],
+        "--provenance",
+        "run-1",
+    ];
+    args.extend(extra);
+    version(&place.json(&args))
+}
+
+/// The store of [`sluice`] with the accepted context `sluice-site`, which
+/// no claim binds, giving ada's key and the folder.
+fn with_site(place: &Place) -> (String, PathBuf) {
+    let (ada, folder) = sluice(place);
+    accepted(
+        place,
+        &ada,
+        &[
+            "propose",
+            "context",
+            SITE,
+            "The site of sluice.",
+            "--path",
+            "sluice:site/**",
+        ],
+    );
+    (ada, folder)
+}
+
+/// A first edit in a context that a rule binds and a relationship names
+/// gets the relationship's line, and then the rule with its body
+/// (session-context's "A context with a relationship and a rule").
+#[test]
+fn relationships_with_a_rule() {
+    let place = Place::new();
+    let (ada, folder) = with_site(&place);
+    let held = relating(&place, "the-host-conforms", [SITE, HOST], &[]);
+    place.accepted("the-host-conforms", &held, &ada);
+    let stopped = answer(&hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, FORGE, "x"),
+    ));
+    assert_eq!(
+        stopped["systemMessage"],
+        "Boom: 1 relationship, 1 rule and 1 decision for sluice-host"
+    );
+    let text = reason(&stopped);
+    let line = text
+        .find(&format!(
+            "relationship the-host-conforms@{held}: sluice-site -> sluice-host: conformist\n"
+        ))
+        .unwrap_or_else(|| panic!("{text}"));
+    let rule = text.find(&format!("invariant {ONE_READ}@")).unwrap();
+    assert!(line < rule, "{text}");
+    assert!(
+        text.contains("a forge read for each client request"),
+        "{text}"
+    );
+}
+
+/// A first edit in a context that no claim binds and a relationship names
+/// is stopped with the relationship's line, and the record of the session
+/// holds the context (session-context's "A context with a relationship
+/// alone").
+#[test]
+fn relationships_alone() {
+    let place = Place::new();
+    let (ada, folder) = with_site(&place);
+    let held = relating(&place, "the-host-conforms", [SITE, HOST], &[]);
+    place.accepted("the-host-conforms", &held, &ada);
+    let site = edit("s-1", &folder, "site/index.md", "x");
+    let stopped = answer(&hook(&place, "pre-tool-use", &site));
+    assert_eq!(
+        stopped["systemMessage"],
+        "Boom: 1 relationship for sluice-site"
+    );
+    let text = reason(&stopped);
+    assert!(
+        text.contains("sluice-site -> sluice-host: conformist"),
+        "{text}"
+    );
+    assert!(
+        text.contains("so that you read the relationships of the context first"),
+        "{text}"
+    );
+    assert!(record(&place, "s-1").join(SITE).is_file());
+    silent(&hook(&place, "pre-tool-use", &site));
+}
+
+/// A first edit gives one line for each of two relationships of the same
+/// two contexts, by name (session-context's "Two relationships of the same
+/// two contexts").
+#[test]
+fn relationships_of_the_same_two_contexts() {
+    let place = Place::new();
+    let (ada, folder) = with_site(&place);
+    accepted(
+        &place,
+        &ada,
+        &[
+            "propose",
+            "term",
+            "page-view",
+            "One read of a page.",
+            "--repository",
+            "sluice",
+        ],
+    );
+    let first = relating(
+        &place,
+        "the-host-conforms",
+        [SITE, HOST],
+        &["--term", "page-view=sluice-site"],
+    );
+    place.accepted("the-host-conforms", &first, &ada);
+    let second = relating(
+        &place,
+        "a-site-conforms",
+        [HOST, SITE],
+        &["--term", "run-log=sluice-host"],
+    );
+    place.accepted("a-site-conforms", &second, &ada);
+    let text = reason(&answer(&hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, "site/index.md", "x"),
+    )));
+    assert!(
+        text.contains(&format!(
+            "relationship a-site-conforms@{second}: sluice-host -> sluice-site: conformist; run-log crosses, sluice-host defines it\n\
+             relationship the-host-conforms@{first}: sluice-site -> sluice-host: conformist; page-view crosses, sluice-site defines it\n"
+        )),
+        "{text}"
+    );
+}
+
+/// An edit in a context that only a waiting relationship names passes in
+/// silence (session-context's "A relationship that waits").
+#[test]
+fn relationships_that_wait() {
+    let place = Place::new();
+    let (_, folder) = with_site(&place);
+    relating(&place, "the-host-conforms", [SITE, HOST], &[]);
+    silent(&hook(
+        &place,
+        "pre-tool-use",
+        &edit("s-1", &folder, "site/index.md", "x"),
+    ));
+    assert!(!record(&place, "s-1").join(SITE).exists());
+}
+
 #[test]
 fn a_file_in_two_contexts() {
     let place = Place::new();
@@ -1066,4 +1229,114 @@ fn session_start_gives_no_outline() {
     for absent in ["shop-design-book", "outline", "The design book"] {
         assert!(!text.contains(absent), "{absent}: {text}");
     }
+}
+
+// The first edit in a context gives its terms
+
+const CART: &str = "What a person will buy.";
+
+/// The store of [`sluice`] with the context `checkout` and the term `cart`
+/// of it, which replaces `basket`, accepted; giving ada's key, the folder
+/// and a file of `checkout`.
+fn with_cart(place: &Place) -> (String, PathBuf, &'static str) {
+    let (ada, folder) = sluice(place);
+    std::fs::create_dir_all(folder.join("src/checkout")).unwrap();
+    accepted(
+        place,
+        &ada,
+        &[
+            "propose",
+            "context",
+            "checkout",
+            "Checkout takes a cart to a placed order.",
+            "--path",
+            "sluice:src/checkout/**",
+        ],
+    );
+    accepted(
+        place,
+        &ada,
+        &[
+            "propose",
+            "term",
+            "cart",
+            CART,
+            "--context",
+            "checkout",
+            "--replaces",
+            "basket",
+        ],
+    );
+    (ada, folder, "src/checkout/cart.rs")
+}
+
+/// The reason of the hook's stop of an edit of `file` that writes `text`.
+fn stopped_edit(place: &Place, folder: &std::path::Path, file: &str, text: &str) -> String {
+    reason(&answer(&hook(
+        place,
+        "pre-tool-use",
+        &edit("s-1", folder, file, text),
+    )))
+}
+
+#[test]
+fn terms_of_a_context_with_an_invariant_and_a_term() {
+    let place = Place::new();
+    let (ada, folder, file) = with_cart(&place);
+    accepted(
+        &place,
+        &ada,
+        &[
+            "propose",
+            "invariant",
+            "an-order-has-one-total",
+            "Each order has one total.",
+            "--context",
+            "checkout",
+        ],
+    );
+    let reason = stopped_edit(&place, &folder, file, "x");
+    let rule = reason.find("Each order has one total.").unwrap();
+    let term = reason.find(CART).unwrap();
+    assert!(rule < term, "{reason}");
+    assert!(reason.contains("Make the edit again"), "{reason}");
+}
+
+#[test]
+fn terms_of_a_context_with_a_term_alone() {
+    let place = Place::new();
+    let (_, folder, file) = with_cart(&place);
+    let reason = stopped_edit(&place, &folder, file, "x");
+    assert!(reason.contains("cart"), "{reason}");
+    assert!(reason.contains(CART), "{reason}");
+    assert!(!reason.contains("basket"), "{reason}");
+    let held: Vec<String> = std::fs::read_dir(record(&place, "s-1"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(held.iter().any(|name| name == "checkout"), "{held:?}");
+}
+
+#[test]
+fn terms_of_a_context_and_an_old_word_of_one() {
+    let place = Place::new();
+    let (_, folder, file) = with_cart(&place);
+    let event = json!({
+        "session_id": "s-1",
+        "transcript_path": "/dev/null",
+        "cwd": path_arg(&folder),
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Write",
+        "tool_input": {
+            "file_path": path_arg(&folder.join(file)),
+            "content": "the basket\n",
+        },
+    });
+    let reason = reason(&answer(&hook(&place, "pre-tool-use", &event)));
+    let old = reason
+        .find("\"basket\" is replaced by cart in the context checkout")
+        .unwrap_or_else(|| panic!("{reason}"));
+    let rules = reason.find("This is the first edit").unwrap();
+    assert!(old < rules, "{reason}");
+    assert!(reason[rules..].contains(CART), "{reason}");
 }

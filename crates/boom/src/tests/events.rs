@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use boom::entry::{Act, Entry};
-use boom::events::{v1, v2, v3, v5, v6, v7};
+use boom::events::{v1, v2, v3, v5, v6, v7, v8};
 use livestore_schema::Event;
 use serde_json::{json, Value};
 use weir_schema::{check, Difference, Form, Outputs};
@@ -207,7 +207,11 @@ fn each_example_reads_and_writes_back() {
         reads_and_writes_back::<v6::IntentProposed>(),
         reads_and_writes_back::<v6::IntentReopened>(),
         reads_and_writes_back::<v7::IntentAnswered>(),
+        reads_and_writes_back::<v7::Proposed>(),
         reads_and_writes_back::<v7::RepositorySet>(),
+        reads_and_writes_back::<v8::Deprecated>(),
+        reads_and_writes_back::<v8::Proposed>(),
+        reads_and_writes_back::<v8::RepositorySet>(),
     ];
     assert_eq!(read, boom::events::NAMES, "each event's examples are read");
 }
@@ -902,9 +906,10 @@ fn an_older_booms_event_that_leaves_out_a_blob() {
     );
 }
 
-/// An event with an argument that its schema does not hold, committed
-/// by an older boom, counts for nothing, and boom's own commit of it is
-/// refused.
+/// Boom's own commit of an event with an argument that its schema does not
+/// hold is refused, by boom's check of a new entry and by weir's, and the
+/// store does not change; the entry of the same event, which an older boom
+/// committed, counts without the argument.
 #[test]
 fn an_argument_the_schema_does_not_hold() {
     let place = super::support::Place::new();
@@ -927,7 +932,19 @@ fn an_argument_the_schema_does_not_hold() {
     };
     let mut args = boom::entry::Event::of(&withdrawal.signed_part(), None, &[]).args();
     args["number"] = serde_json::json!(4);
-    // boom's own commit of it is refused with weir's words.
+    let rows = place.rows();
+    let why = boom::fit::check_args(
+        "v1.Withdrawn",
+        &args,
+        boom::fit::Bodies::New,
+        boom::checkers::own(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        why,
+        "its event v1.Withdrawn does not hold to its schema: its root fails `additionalProperties`"
+    );
+    // The commit itself is refused with weir's words.
     let refused = place
         .opened()
         .commit_inputs(vec![
@@ -941,13 +958,36 @@ fn an_argument_the_schema_does_not_hold() {
         why.contains("refused the commit, as its event `1`, `v1.Withdrawn`, `v1.Withdrawn` is not of its schema"),
         "{why}"
     );
+    assert_eq!(place.rows(), rows);
     place.committed_unchecked(vec![boom::ledger::raw("v1.Withdrawn", args).unwrap()]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["act"], "withdrawn");
-    assert_eq!(logged["counted"], false);
-    let reason = logged["reason"].as_str().unwrap();
-    assert!(reason.contains("does not hold to its schema"), "{reason}");
-    assert_eq!(place.status("money-has-currency", &version), "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(place.status("money-has-currency", &version), "withdrawn");
+    let verified = place.run(&["verify"]);
+    assert_eq!(verified.code, 0, "{verified:?}");
+}
+
+/// A `v1.Proposed` event whose blob holds a property `kind`, which its
+/// schema does not name: the entry counts, and `boom show` gives the body.
+#[test]
+fn a_property_of_a_blob_that_the_schema_does_not_hold() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = super::support::BODY.as_bytes();
+    let signed = proposal_naming(Some(body), &[]).signed_part();
+    let event = boom::entry::Event::of(&signed, None, &[boom::entry::Blob::of(body)]);
+    let mut args = event.args();
+    args["blobs"][0]["kind"] = json!("a body");
+    place.committed_unchecked(vec![boom::ledger::raw("v1.Proposed", args).unwrap()]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    let newest = place.show("money-has-currency")["newest"]["version"].clone();
+    let version = newest.as_str().unwrap();
+    assert_eq!(
+        place.show(&format!("money-has-currency@{version}"))["body"],
+        super::support::BODY
+    );
 }
 
 /// An event of version 1 that breaks its schema's `minLength` and a
@@ -1239,6 +1279,55 @@ impl Seeded {
         }
     }
 
+    /// A relationship of any pattern, its sides with the role that the
+    /// pattern names and any others.
+    fn relationship(&mut self) -> boom::relationship::Relationship {
+        use boom::relationship::{
+            roles, Crossing, DownstreamRole, Parties, Relationship, Side, UpstreamRole, PATTERNS,
+        };
+        let pattern = PATTERNS[self.below(PATTERNS.len() as u64) as usize];
+        let first = format!("a-{}", self.edge());
+        let second = format!("b-{}", self.edge());
+        let parties = if pattern.joins_equals() {
+            Parties::Equals(vec![first.clone(), second.clone()])
+        } else {
+            let upstream = [
+                UpstreamRole::Supplier,
+                UpstreamRole::OpenHostService,
+                UpstreamRole::PublishedLanguage,
+            ];
+            let downstream = [
+                DownstreamRole::Customer,
+                DownstreamRole::Conformist,
+                DownstreamRole::AnticorruptionLayer,
+            ];
+            let more = self.list(|s| upstream[s.below(3) as usize]);
+            let one = downstream[self.below(3) as usize];
+            Parties::Sides {
+                upstream: Side {
+                    context: first.clone(),
+                    roles: roles(&more, pattern.upstream_role()),
+                },
+                downstream: Side {
+                    context: second.clone(),
+                    roles: roles(&[one], pattern.downstream_role()),
+                },
+            }
+        };
+        let mut terms = Vec::new();
+        for at in 0..self.below(3) {
+            terms.push(Crossing {
+                term: format!("t{at}-{}", self.edge()),
+                context: if self.coin() { &first } else { &second }.clone(),
+            });
+        }
+        Relationship {
+            pattern,
+            parties,
+            terms,
+        }
+    }
+
     fn proposal(&mut self) -> boom::claim::Proposal {
         use boom::claim::{Answer, History, HistoryStatus, Kind, Proposal, Supersession};
         let kinds = [
@@ -1249,15 +1338,18 @@ impl Seeded {
             Kind::Context,
             Kind::Narrative,
             Kind::Outline,
+            Kind::Relationship,
         ];
         let statuses = [
             HistoryStatus::Superseded,
             HistoryStatus::Deprecated,
             HistoryStatus::Rejected,
         ];
-        Proposal {
+        let kind = kinds[self.below(kinds.len() as u64) as usize];
+        let relates = kind == Kind::Relationship;
+        let mut proposal = Proposal {
             name: self.kebab(),
-            kind: kinds[self.below(kinds.len() as u64) as usize],
+            kind,
             version: self.hex(12),
             base: self.some(|s| s.hex(12)),
             statement: self.words(),
@@ -1286,7 +1378,17 @@ impl Seeded {
                 reason: s.some(Self::words),
             }),
             intents: self.list(Self::edge),
+            relationship: relates.then(|| self.relationship()),
+        };
+        if relates {
+            // A relationship is a `v8.Proposed` alone, whose claim gives
+            // `supersedes` as a list and names no elaboration.
+            proposal.supersedes = None;
+            proposal
+                .origin
+                .retain(|origin| !matches!(origin, boom::claim::Origin::Elaboration { .. }));
         }
+        proposal
     }
 
     fn intent(&mut self, split_from: Option<boom::entry::Named>) -> boom::entry::IntentVersion {
@@ -1568,13 +1670,42 @@ fn without_nulls(value: &mut Value) {
     }
 }
 
+/// The names of the events whose definition holds `entry`, the oldest
+/// version first. A version that names its intents is no `v1.Proposed`, a
+/// relationship is a `v8.Proposed` alone, and a version that names an
+/// elaboration or supersedes a claim is none.
+fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
+    boom::entry::events_of(entry.act.name())
+        .iter()
+        .copied()
+        .filter(|name| match &entry.act {
+            boom::entry::Act::Proposed { claim, .. } => {
+                let relates = claim.relationship.is_some();
+                match *name {
+                    "v1.Proposed" => !relates && claim.intents.is_empty(),
+                    "v8.Proposed" => {
+                        claim.supersedes.is_none()
+                            && !claim.origin.iter().any(|origin| {
+                                matches!(origin, boom::claim::Origin::Elaboration { .. })
+                            })
+                    }
+                    _ => !relates,
+                }
+            }
+            _ => true,
+        })
+        .collect()
+}
+
 /// Entries of each act, written by boom's own writer from a seed, each
 /// field that may be left out both written and left out, each form of actor, origin and accept,
 /// and each signed part holds to the definition of the entry of each of
 /// its act's events: an accept to `accepted_entry` of version 1 and of
 /// version 2, which the cloud writes, a reject to `rejected_entry` of
-/// each, a proposal to `proposed_entry` of version 5, and of version 1
-/// where its claim names no intent, and each act on an intent to the
+/// each, a relationship to `proposed_entry` of version 8 alone, another
+/// proposal to that of version 5, of version 1 where its claim names no
+/// intent, and of version 8 where it names no elaboration and supersedes
+/// no claim, and each act on an intent to the
 /// definition of its event of version 6.
 #[test]
 fn every_entry_that_boom_writes() {
@@ -1588,17 +1719,7 @@ fn every_entry_that_boom_writes() {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
-            // A version that names its intents is a `v5.Proposed` alone.
-            let names: Vec<&str> = boom::entry::events_of(entry.act.name())
-                .iter()
-                .copied()
-                .filter(|name| match &entry.act {
-                    boom::entry::Act::Proposed { claim, .. } => {
-                        *name != "v1.Proposed" || claim.intents.is_empty()
-                    }
-                    _ => true,
-                })
-                .collect();
+            let names = events_holding(&entry);
             // Boom writes a field that may be null as null, and reads it
             // left out as it reads it null: the same signed part with each
             // null left out, but `signers_last_act`, is read as the same
@@ -1650,6 +1771,22 @@ fn every_entry_that_boom_writes() {
         ("v1.Noted", "/selected", "selected"),
         ("v1.Proposed", "/imported", "imported"),
         ("v1.Proposed", "/attach", "attach"),
+        ("v8.Proposed", "/claim", "claim"),
+        ("v8.Proposed", "/claim/history", "history"),
+        ("v8.Proposed", "/claim/answers", "answer"),
+        (
+            "v8.Proposed",
+            "/claim/relationship/upstream",
+            "upstream_side",
+        ),
+        (
+            "v8.Proposed",
+            "/claim/relationship/downstream",
+            "downstream_side",
+        ),
+        ("v8.Proposed", "/claim/relationship/terms", "crossing"),
+        ("v8.Proposed", "/imported", "imported"),
+        ("v8.Proposed", "/attach", "attach"),
         ("v1.Accepted", "/versions", "named"),
         ("v2.Accepted", "/versions", "named"),
         ("v1.Recorded", "/change", "change"),
@@ -1661,6 +1798,13 @@ fn every_entry_that_boom_writes() {
     ] {
         objects.push((event, path.to_owned(), definition));
     }
+    // The parts of version 8 that this boom neither reads nor writes.
+    let not_read = [
+        ("v8.Proposed", "/correlation"),
+        ("v8.Proposed", "/claim/testing_tier"),
+        ("v8.Proposed", "/claim/planning_tier"),
+        ("v8.Proposed", "/claim/supersedes"),
+    ];
     let empty = std::collections::BTreeSet::new();
     for (event, path, definition) in &objects {
         let holding = if path.is_empty() {
@@ -1682,7 +1826,11 @@ fn every_entry_that_boom_writes() {
             let with = written
                 .get(&format!("{event} {path}/{key}"))
                 .unwrap_or(&empty);
-            if with.is_empty() {
+            if not_read.contains(&(*event, format!("{path}/{key}").as_str())) {
+                if !with.is_empty() {
+                    missed.push(format!("{event} writes {path}/{key}"));
+                }
+            } else if with.is_empty() {
                 missed.push(format!("{event} never writes {path}/{key}"));
             } else if !required.contains(&key.as_str()) && with == holding {
                 missed.push(format!("{event} never leaves out {path}/{key}"));
@@ -1691,6 +1839,69 @@ fn every_entry_that_boom_writes() {
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
     assert_eq!(entries, 3600);
+}
+
+/// The JSON Pointer of each object of `value`, at `at`, but those within
+/// the `content` of another tool's entry.
+fn objects_of(value: &Value, at: &str, found: &mut Vec<String>) {
+    match value {
+        Value::Object(object) => {
+            found.push(at.to_owned());
+            for (key, inner) in object {
+                if key != "content" {
+                    objects_of(inner, &format!("{at}/{key}"), found);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for (number, inner) in items.iter().enumerate() {
+                objects_of(inner, &format!("{at}/{number}"), found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Entries of each act from a seed, each read as it was made from its
+/// signed part with a field that boom does not know in one of its objects,
+/// for each object, and in all of them; the check of a new entry names
+/// that field's place
+/// (a-reader-ignores-properties-its-pinned-set-lacks,
+/// a-rule-over-every-input-is-one-property-test).
+#[test]
+fn each_act_reads_past_a_field_at_each_depth() {
+    let mut seeded = Seeded(0x0b00_f1e1);
+    for which in 0..18 {
+        for _ in 0..50 {
+            let entry = seeded.entry(which);
+            let signed: Value = serde_json::from_str(&entry.signed_part()).unwrap();
+            let mut places = Vec::new();
+            objects_of(&signed, "", &mut places);
+            let brought = [json!("blue"), Value::Null, json!({ "of": [1] })];
+            let mut in_each = signed.clone();
+            for place in &places {
+                let value = &brought[seeded.below(3) as usize];
+                let mut in_one = signed.clone();
+                for whole in [&mut in_one, &mut in_each] {
+                    whole.pointer_mut(place).unwrap()["brought_later"] = value.clone();
+                }
+                let in_one = in_one.to_string();
+                assert_eq!(
+                    boom::entry::Entry::parse(&in_one).as_ref(),
+                    Ok(&entry),
+                    "{in_one}"
+                );
+                let event = *events_holding(&entry).last().unwrap();
+                assert_eq!(
+                    boom::entry::fields_not_known(event, &in_one),
+                    [format!("{place}/brought_later")],
+                    "{in_one}"
+                );
+            }
+            let in_each = in_each.to_string();
+            assert_eq!(boom::entry::Entry::parse(&in_each), Ok(entry), "{in_each}");
+        }
+    }
 }
 
 /// The signed part of an accept as a boom wrote it before entries named their rule set, with no
@@ -1816,7 +2027,7 @@ fn key_removal() -> Value {
 
 /// The signed part of an agent's withdrawal of `versions`, as another
 /// program writes it, one JSON object.
-fn withdrawal(versions: &[(&str, &str)]) -> Value {
+pub(super) fn withdrawal(versions: &[(&str, &str)]) -> Value {
     serde_json::json!({
         "format": "boom-entry/1",
         "act": "withdrawn",
@@ -1831,18 +2042,43 @@ fn withdrawal(versions: &[(&str, &str)]) -> Value {
     })
 }
 
-/// Commits the event `name` whose signed part is `signed` as another
-/// program does, and gives the entry as `boom log --json` gives it.
+/// Brings the event `name` whose signed part is `signed` as the sync brings
+/// what another program committed, since boom's own commit refuses a field
+/// that it does not know, and gives the entry as `boom log --json` gives it.
 fn committed_by_another_program(place: &super::support::Place, name: &str, signed: &str) -> Value {
     let mut event = boom::entry::Event::of(signed, None, &[]);
     event.name = name.to_owned();
-    place.commit_by_hand(&[event]);
+    place.synced_by_hand(&[event]);
     place.log().pop().unwrap()
 }
 
+/// A store held alone refuses to commit a withdrawal one of whose
+/// `versions` holds a field `colour`, naming the event and the field's
+/// place and no part of its value, and no row changes.
+#[test]
+fn a_field_that_boom_does_not_know_is_refused_at_a_commit() {
+    let place = super::support::Place::new();
+    place.made();
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let rows = place.rows();
+    let mut signed = withdrawal(&[("money-has-currency", &version)]);
+    signed["versions"][0]["colour"] = Value::String("ultramarine".to_owned());
+    let event = boom::entry::Event::of(&signed.to_string(), None, &[]);
+    let refused = place.opened().commit_events(&[event]).unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(
+        why,
+        "the event v1.Withdrawn holds a field that boom does not know in its entry, /signed: /versions/0/colour"
+    );
+    assert_eq!(place.rows(), rows);
+    assert_eq!(place.status("money-has-currency", &version), "proposed");
+}
+
 /// A `v1.Withdrawn` event whose signed part holds a field `colour`, committed by another
-/// program, counts for nothing, and its signed part fails
-/// `withdrawn_entry` at its root by `additionalProperties`.
+/// program, counts, and its signed part fails `withdrawn_entry` at its
+/// root by `additionalProperties`.
 #[test]
 fn a_field_that_the_entry_does_not_name() {
     let place = super::support::Place::new();
@@ -1852,7 +2088,9 @@ fn a_field_that_the_entry_does_not_name() {
     signed["colour"] = Value::String("blue".to_owned());
     let signed = signed.to_string();
     let logged = committed_by_another_program(&place, "v1.Withdrawn", &signed);
-    assert_eq!(logged["counted"], false, "{logged}");
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(logged["signed"], signed.as_str());
+    assert_eq!(place.status("money-has-currency", &version), "withdrawn");
     assert_eq!(
         boom::entry::held_to_definition("v1.Withdrawn", &signed),
         Err(
@@ -1879,13 +2117,6 @@ fn each_refusal_of_a_signed_parts_form() {
     }
     let cases = [
         Case {
-            what: "a field that the act does not name",
-            event: "v1.Withdrawn",
-            change: |signed| signed["colour"] = Value::String("blue".to_owned()),
-            boom_says: "unknown field `colour`",
-            definition_says: "its root fails `additionalProperties`",
-        },
-        Case {
             what: "a field that it lacks",
             event: "v1.Withdrawn",
             change: |signed| {
@@ -1893,6 +2124,16 @@ fn each_refusal_of_a_signed_parts_form() {
             },
             boom_says: "missing field `reason`",
             definition_says: "its root fails `required`",
+        },
+        Case {
+            what: "a field that it lacks beside one that boom does not know",
+            event: "v1.Withdrawn",
+            change: |signed| {
+                signed.as_object_mut().unwrap().remove("reason");
+                signed["colour"] = Value::String("blue".to_owned());
+            },
+            boom_says: "missing field `reason`",
+            definition_says: "its root fails `additionalProperties`, its root fails `required`",
         },
         Case {
             what: "a field of another type",
@@ -1951,14 +2192,14 @@ fn each_refusal_of_a_signed_parts_form() {
             definition_says: "/round fails `enum`",
         },
         Case {
-            what: "a key's removal with a field that it does not hold",
+            what: "a key's removal that lacks its key",
             event: "v2.KeyRemoved",
             change: |signed| {
                 *signed = key_removal();
-                signed["reason"] = Value::String("lost".to_owned());
+                signed.as_object_mut().unwrap().remove("key");
             },
-            boom_says: "unknown field `reason`",
-            definition_says: "its root fails `additionalProperties`",
+            boom_says: "missing field `key`",
+            definition_says: "its root fails `required`",
         },
     ];
     let place = super::support::Place::new();
@@ -2051,36 +2292,24 @@ fn a_version_that_names_its_intents_in_version_1() {
     );
 }
 
-/// A `v6.IntentMarkedDone` event whose signed part holds a field
-/// `reason`, committed by another program, counts for nothing, and its
-/// signed part does not hold to `intent_marked_done_entry`.
+/// A `v1.Proposed` event whose claim holds a field `colour`, and whose
+/// version is another than the fingerprint of the fields that boom knows,
+/// as a newer boom would name it with the field under the fingerprint,
+/// counts for nothing: boom cannot check what the version names.
 #[test]
-fn a_mark_done_with_a_field_that_it_does_not_hold() {
+fn a_version_whose_fingerprint_covers_a_field_that_boom_does_not_know() {
     let place = super::support::Place::new();
     place.made();
-    let mut signed = json!({
-        "format": "boom-entry/1",
-        "act": "intent_marked_done",
-        "at": 1_763_424_600,
-        "rules": 10,
-        "actor": {"person": "ada"},
-        "read_up_to": {"number": 1, "head": "ab".repeat(32)},
-        "signers_last_act": null,
-        "name": "orders-ship-in-a-day",
-        "version": "0123456789ab",
-    });
-    signed["reason"] = Value::String("It shipped.".to_owned());
-    let signed = signed.to_string();
-    let logged = committed_by_another_program(&place, "v6.IntentMarkedDone", &signed);
+    let mut signed: Value =
+        serde_json::from_str(&proposal_naming(None, &[]).signed_part()).unwrap();
+    signed["claim"]["colour"] = Value::String("blue".to_owned());
+    signed["claim"]["version"] = Value::String("0123456789ab".to_owned());
+    let logged = committed_by_another_program(&place, "v1.Proposed", &signed.to_string());
     assert_eq!(logged["counted"], false, "{logged}");
     let reason = logged["reason"].as_str().unwrap();
-    assert!(reason.contains("unknown field `reason`"), "{reason}");
-    assert_eq!(
-        boom::entry::held_to_definition("v6.IntentMarkedDone", &signed),
-        Err(
-            "its signed part does not hold to intent_marked_done_entry: its root fails `additionalProperties`"
-                .to_owned()
-        )
+    assert!(
+        reason.contains("is not the fingerprint of its content"),
+        "{reason}"
     );
 }
 
@@ -2108,8 +2337,8 @@ fn a_version_of_version_5_that_names_no_intent() {
 }
 
 /// A `v5.Proposed` event of the kind `relationship`, as the published
-/// version 5 gives one, counts for nothing: this boom holds no
-/// relationship.
+/// version 5 gives one, counts for nothing: a relationship is a
+/// `v8.Proposed`.
 #[test]
 fn a_relationship_of_version_5() {
     let place = super::support::Place::new();
@@ -2121,9 +2350,163 @@ fn a_relationship_of_version_5() {
     assert_eq!(logged["counted"], false, "{logged}");
     let reason = logged["reason"].as_str().unwrap();
     assert!(
-        reason.contains("this boom holds no relationship"),
+        reason.contains("a relationship is a v8.Proposed"),
         "{reason}"
     );
+}
+
+/// An agent's proposal of rule set 10 of `claim`, as another program
+/// writes it in a `v8.Proposed`, its version the fingerprint of
+/// `proposal`'s content.
+fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
+    let mut claim = boom::claim::Proposal::new(
+        kind,
+        name,
+        "A price is held in cents.",
+        Vec::new(),
+        None,
+        None,
+        None,
+    );
+    if kind == boom::claim::Kind::Context {
+        claim.paths = vec!["shop:src/**".to_owned()];
+        claim.version = claim.fingerprint(None);
+    }
+    let entry = Entry {
+        at: 1_763_424_600,
+        rules: 10,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: None,
+        },
+    };
+    serde_json::from_str(&entry.signed_part()).unwrap()
+}
+
+/// Commits `signed` as another program's `v8.Proposed`, asserting that it
+/// counts for nothing with `words` in its reason.
+fn no_v8(signed: &Value, words: &str) {
+    let place = super::support::Place::new();
+    place.made();
+    let logged = committed_by_another_program(&place, "v8.Proposed", &signed.to_string());
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains(words), "{words}: {reason}");
+}
+
+/// A `v8.Proposed` of a decision with a body, of rule set 10, counts, and
+/// the decision's version is proposed.
+#[test]
+fn version_8_a_decision() {
+    let place = super::support::Place::new();
+    place.made();
+    let text = super::support::DECISION;
+    let body = boom::entry::Blob::of(text.as_bytes());
+    let claim = boom::claim::Proposal::new(
+        boom::claim::Kind::Decision,
+        "a-price-is-held-in-cents",
+        "A price is held in cents.",
+        Vec::new(),
+        Some(body.fingerprint.clone()),
+        None,
+        None,
+    );
+    let version = claim.version.clone();
+    let entry = Entry {
+        at: 1_763_424_600,
+        rules: 10,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: None,
+        },
+    };
+    let mut event = boom::entry::Event::of(&entry.signed_part(), None, &[body]);
+    event.name = "v8.Proposed".to_owned();
+    place.commit_by_hand(&[event]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(
+        place.status("a-price-is-held-in-cents", &version),
+        "proposed"
+    );
+    assert_eq!(events_of(&place).pop().unwrap().1, "v8.Proposed");
+}
+
+/// A `v8.Proposed` of the kind `example`, as the set gives one, counts for
+/// nothing: this boom holds no example.
+#[test]
+fn version_8_an_example() {
+    let file = published::file("v8", "Proposed");
+    let signed = file["examples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|example| -> Value {
+            serde_json::from_str(example["signed"].as_str().unwrap()).unwrap()
+        })
+        .find(|signed| signed["claim"]["kind"] == "example")
+        .expect("the set gives an example of the kind `example`");
+    no_v8(&signed, "this boom holds no example");
+}
+
+/// A `v8.Proposed` of an invariant that names a correlation id counts for
+/// nothing.
+#[test]
+fn version_8_a_correlation_id() {
+    let mut signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
+    signed["correlation"] = json!("5e0c3b1f9a2d47c8b6e1d0a4f7c92b35");
+    no_v8(&signed, "this boom reads no correlation id");
+}
+
+/// A `v8.Proposed` of a context that names a testing tier counts for
+/// nothing, and so does one that names a planning tier.
+#[test]
+fn version_8_a_contexts_testing_tier_and_planning_tier() {
+    let context = of_version_8(boom::claim::Kind::Context, "payments");
+    let mut testing = context.clone();
+    testing["claim"]["testing_tier"] = json!("critical");
+    no_v8(&testing, "this boom reads no testing tier");
+    let mut planning = context;
+    planning["claim"]["planning_tier"] = json!("manual");
+    no_v8(&planning, "this boom reads no planning tier");
+}
+
+/// A `v8.Proposed` of an invariant whose `supersedes` names two claims
+/// counts for nothing.
+#[test]
+fn version_8_a_list_of_superseded_claims() {
+    let mut signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
+    signed["claim"]["supersedes"] = json!([
+        {"claim": "amounts-are-floats@0123456789ab", "reason": "Floats round."},
+        {"claim": "amounts-are-strings@ba9876543210", "reason": "Strings do not add."},
+    ]);
+    no_v8(&signed, "this boom reads no list of superseded claims");
+}
+
+/// An agent's proposal of a relationship between two accepted contexts
+/// commits one event, `v8.Proposed`, whose entry counts.
+#[test]
+fn version_8_a_relationships_event() {
+    let place = super::support::Place::new();
+    super::relationships::two_contexts(&place);
+    let before = events_of(&place).len();
+    super::relationships::proposed(&place, "checkout-buys-from-catalog", &[]);
+    let events = events_of(&place);
+    assert_eq!(events.len(), before + 1);
+    assert_eq!(events.last().unwrap().1, "v8.Proposed");
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
 }
 
 /// An agent's proposal of an invariant with `--intent` commits one event,

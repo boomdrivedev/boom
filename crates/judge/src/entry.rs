@@ -14,8 +14,8 @@ use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 use weir_instance::{Checkers, Refused};
 
-use crate::claim::Proposal;
-use crate::events::{v1, v2, v5, v6, v7};
+use crate::claim::{Kind, Proposal};
+use crate::events::{v1, v2, v5, v6, v7, v8};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -24,9 +24,10 @@ pub const FORMAT: &str = "boom-entry/1";
 pub const GENESIS: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 /// Who made an entry: a person, whose entry is signed, or an agent,
-/// whose entry is not and names where it came from.
+/// whose entry is not and names where it came from. It reads past a field
+/// that it does not know.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "lowercase", deny_unknown_fields)]
+#[serde(rename_all = "lowercase", try_from = "ActorFields")]
 pub enum Actor {
     /// A person the store registers, by name.
     Person(String),
@@ -35,6 +36,39 @@ pub enum Actor {
         /// The session or run it names.
         provenance: String,
     },
+}
+
+/// The object that an [`Actor`] is read from, which names one of the two:
+/// an enum's own read refuses each key beside its variant's. `_rest` passes
+/// over each other key, and holds the read to an object, where a struct
+/// alone reads a list too.
+#[derive(Deserialize)]
+struct ActorFields {
+    #[serde(default, deserialize_with = "present")]
+    person: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    agent: Option<AgentFields>,
+    #[serde(flatten)]
+    _rest: serde::de::IgnoredAny,
+}
+
+/// The fields of an agent.
+#[derive(Deserialize)]
+struct AgentFields {
+    provenance: String,
+}
+
+impl TryFrom<ActorFields> for Actor {
+    type Error = &'static str;
+
+    fn try_from(fields: ActorFields) -> Result<Actor, Self::Error> {
+        match (fields.person, fields.agent) {
+            (Some(person), None) => Ok(Actor::Person(person)),
+            (None, Some(AgentFields { provenance })) => Ok(Actor::Agent { provenance }),
+            (None, None) => Err("an actor names a person or an agent: this one names neither"),
+            (Some(_), Some(_)) => Err("an actor names a person or an agent: this one names both"),
+        }
+    }
 }
 
 /// The form of the file a record came in from.
@@ -63,7 +97,6 @@ impl Form {
 /// It is where a version came from, not what it says, and no part of
 /// its fingerprint.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Imported {
     /// The repository the import names.
     pub repository: String,
@@ -108,7 +141,6 @@ impl Imported {
 /// with the words of the paragraph before and after them, so that a
 /// reader finds them again (a-note-is-on-a-paragraph-of-any-claims-version).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Selected {
     /// The selected words.
     pub words: String,
@@ -126,7 +158,6 @@ pub struct Selected {
 /// A first version writes `base` null, a version with no body writes
 /// `body` null, and only a split's intent writes `split_from`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct IntentVersion {
     /// The intent's name, kebab case, its own for life.
     pub name: String,
@@ -255,9 +286,9 @@ pub enum Act {
         /// Why.
         reason: String,
     },
-    /// A person's note on one paragraph of a version of a claim, signed
-    /// by the person's key from rule set 2: of a narrative's body before
-    /// rule set 5, and from it of any claim, its statement as paragraph 0,
+    /// A person's note on one paragraph of a version of a claim, with the
+    /// person's name and no signature, and signed by their key in rule sets
+    /// 2 to 10: of a narrative's body before rule set 5, and from it of any claim, its statement as paragraph 0,
     /// with the words selected in it where the person selected some
     /// (a-note-is-on-a-paragraph-of-any-claims-version).
     Noted {
@@ -496,7 +527,6 @@ impl Round {
 
 /// A version named by its claim's name and its fingerprint.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Named {
     /// The claim's name.
     pub name: String,
@@ -507,7 +537,6 @@ pub struct Named {
 /// A version of a change record: the change, its base, the approval of
 /// its plan, its unit and its bolt, the claims it covers and its files.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Change {
     /// The repository of the change, kebab case.
     pub repository: String,
@@ -533,7 +562,6 @@ pub struct Change {
 /// A file of a change's folder, by its path in the folder and the
 /// SHA-256 of its bytes.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct ChangeFile {
     /// Its path in the change's folder, with `/` between its parts.
     pub path: String,
@@ -588,7 +616,6 @@ impl Change {
 /// names one, so an entry written before contexts reads and writes as
 /// it did.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Attach {
     /// The repositories, each kebab case, sorted and each once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -624,7 +651,6 @@ pub struct Entry {
 /// How far a signer had read the log: the number of the newest event
 /// that the store's orderer had fixed, and the tree's head there.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct ReadUpTo {
     /// The event's number, 0 for a log of no event.
     pub number: u64,
@@ -644,11 +670,12 @@ pub struct Read {
     pub signers_last_act: Option<String>,
 }
 
-/// A field present in a signed part, null or not.
-fn present<'de, D: serde::Deserializer<'de>>(
+/// A field present in a signed part, null or not: none only where the
+/// signed part leaves it out, and a null is refused where `T` takes none.
+pub(crate) fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
-) -> Result<Option<Option<String>>, D::Error> {
-    Option::<String>::deserialize(deserializer).map(Some)
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 
 /// The read of a signed part's two fields: both or neither.
@@ -667,7 +694,6 @@ fn read_of(
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct RegisteredPart {
     format: String,
     act: String,
@@ -691,7 +717,6 @@ struct RegisteredPart {
 /// A key's add or removal: the person and the key, after the fields of
 /// each signed act.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct KeyPart {
     format: String,
     act: String,
@@ -712,7 +737,6 @@ struct KeyPart {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ProposedPart {
     format: String,
     act: String,
@@ -739,7 +763,6 @@ struct ProposedPart {
 /// `version`; an accept of several names them in `versions`, so an entry
 /// written before several could be accepted at once reads as it did.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct AcceptedPart {
     format: String,
     act: String,
@@ -764,7 +787,6 @@ struct AcceptedPart {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct RepositoryPart {
     format: String,
     act: String,
@@ -786,7 +808,6 @@ struct RepositoryPart {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct NotedPart {
     format: String,
     act: String,
@@ -814,7 +835,6 @@ struct NotedPart {
 /// A send names no `read_up_to` and no `signers_last_act`: no key signs
 /// it, and it links each note by its name.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct SentPart {
     format: String,
     act: String,
@@ -829,7 +849,6 @@ struct SentPart {
 /// `version`; a reject of several names them in `versions`, as an accept
 /// does.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ApprovedPart {
     format: String,
     act: String,
@@ -852,7 +871,6 @@ struct ApprovedPart {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct RecordedPart {
     format: String,
     act: String,
@@ -874,7 +892,6 @@ struct RecordedPart {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct OtherPart {
     format: String,
     act: String,
@@ -895,7 +912,6 @@ struct OtherPart {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct RejectedPart {
     format: String,
     act: String,
@@ -948,7 +964,6 @@ fn round_of(round: Option<RoundWord>, notes: Option<Vec<String>>) -> Result<Opti
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct WithdrawnPart {
     format: String,
     act: String,
@@ -971,7 +986,6 @@ struct WithdrawnPart {
 /// A version of an intent proposed: the version, after the fields of
 /// each signed act.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct IntentProposedPart {
     format: String,
     act: String,
@@ -993,7 +1007,6 @@ struct IntentProposedPart {
 /// A person's answer to a version of an intent: the version, the answer
 /// and, for a split alone, `into`.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct IntentAnsweredPart {
     format: String,
     act: String,
@@ -1019,7 +1032,6 @@ struct IntentAnsweredPart {
 /// A person's mark done, reopen or cancel of an intent: the version it
 /// acts on, after the fields of each signed act.
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct IntentActPart {
     format: String,
     act: String,
@@ -1318,7 +1330,12 @@ impl Entry {
     }
 
     /// Reads an entry back from its signed part as stored, answering
-    /// what is wrong with its form where it is not one.
+    /// what is wrong with its form where it is not one. It passes over a
+    /// field that it does not know, at any depth, which a newer boom or the
+    /// cloud wrote (a-reader-ignores-properties-its-pinned-set-lacks), so
+    /// [`Entry::signed_part`] of what it gives need not be `signed`: whoever
+    /// hashes or verifies an entry of the log takes its signed part as
+    /// written.
     pub fn parse(signed: &str) -> Result<Entry, String> {
         let value: serde_json::Value = serde_json::from_str(signed)
             .map_err(|error| format!("its signed part is not JSON: {error}"))?;
@@ -1360,19 +1377,9 @@ impl Entry {
                 })
             }
             Some("proposed") => {
-                // Version 5 holds a relationship, which this boom reads and
-                // does not hold
-                // (a-relationship-is-proposed-in-version-5-of-booms-store).
-                if value
-                    .get("claim")
-                    .and_then(|claim| claim.get("kind"))
-                    .and_then(serde_json::Value::as_str)
-                    == Some("relationship")
-                {
-                    return Err(
-                        "it proposes a relationship, and this boom holds no relationship"
-                            .to_owned(),
-                    );
+                let not_held = not_held_of(&value);
+                if !not_held.is_empty() {
+                    return Err(not_held.join("; "));
                 }
                 let part: ProposedPart = serde_json::from_str(signed).map_err(form)?;
                 Ok(Entry {
@@ -1592,6 +1599,51 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
     crate::sha256_hex(&bytes)
 }
 
+/// Each part of the proposal `value` that a published version of the
+/// store's schema holds and this boom does not, in words: the form that
+/// version 5 gives a relationship, an example, a correlation, a context's
+/// tiers and a list of superseded claims. Passed over in silence, each
+/// would say less here than its author wrote.
+fn not_held_of(value: &serde_json::Value) -> Vec<String> {
+    let Some(claim) = value.get("claim") else {
+        return Vec::new();
+    };
+    let mut parts = Vec::new();
+    match claim.get("kind").and_then(serde_json::Value::as_str) {
+        Some("relationship") if claim.get("relationship").is_none() => parts.push(format!(
+            "a relationship is a {}, whose claim holds `relationship`: this one holds none",
+            v8::Proposed::NAME
+        )),
+        Some("example") => {
+            parts.push("it proposes an example, and this boom holds no example".to_owned());
+        }
+        _ => {}
+    }
+    if value.get("correlation").is_some() {
+        parts.push("it holds a correlation, and this boom reads no correlation id".to_owned());
+    }
+    for (field, words) in [
+        ("testing_tier", "testing tier"),
+        ("planning_tier", "planning tier"),
+    ] {
+        if claim.get(field).is_some() {
+            parts.push(format!(
+                "its claim holds a {words}, and this boom reads no {words}"
+            ));
+        }
+    }
+    if claim
+        .get("supersedes")
+        .is_some_and(serde_json::Value::is_array)
+    {
+        parts.push(
+            "its claim holds a list of superseded claims, and this boom reads no list of superseded claims"
+                .to_owned(),
+        );
+    }
+    parts
+}
+
 /// The name of the event that boom writes for each act, `v<N>.<Name>`,
 /// by the act's name as an entry writes it; another tool's act is
 /// `v1.Appended`. A key's add and its removal are events of version 2,
@@ -1600,8 +1652,8 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 /// intent's version is version 7's
 /// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
-/// [`Event::of`] writes one whose claim names its intents as a
-/// `v5.Proposed`. boom writes a person's accept and reject as version 1,
+/// [`Event::of`] writes a relationship as a `v8.Proposed` and any other
+/// whose claim names its intents as a `v5.Proposed`. boom writes a person's accept and reject as version 1,
 /// which their host reports; the cloud writes a member's as version 2,
 /// which [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
@@ -1630,8 +1682,8 @@ pub fn event_name(act: &str) -> &'static str {
 /// The events that an entry of the act `act` may be, the one that boom
 /// writes first: an accept is `v1.Accepted` or `v2.Accepted`, a reject
 /// `v1.Rejected` or `v2.Rejected`, one act in two events, a proposal
-/// `v1.Proposed` or `v5.Proposed`, and each other act is the one event of
-/// [`event_name`]. Version 2's accept and reject
+/// `v1.Proposed`, `v5.Proposed` or `v8.Proposed`, and each other act is
+/// the one event of [`event_name`]. Version 2's accept and reject
 /// are a member's act that the cloud writes under the member's own
 /// permission
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
@@ -1642,7 +1694,7 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         "registered" => &[v1::Registered::NAME],
         "key_added" => &[v2::KeyAdded::NAME],
         "key_removed" => &[v2::KeyRemoved::NAME],
-        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME],
+        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME, v8::Proposed::NAME],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
         "noted" => &[v1::Noted::NAME],
@@ -1670,8 +1722,8 @@ fn typed<E: livestore_schema::Event>(
 
 /// Holds the arguments `args` of an event to the generated type `E`:
 /// refused, saying why, where they do not hold to it.
-fn held<E: livestore_schema::Event>(args: &serde_json::Value) -> Result<(), String> {
-    serde_json::from_value::<E>(args.clone())
+fn held<E: livestore_schema::Event>(args: serde_json::Value) -> Result<(), String> {
+    serde_json::from_value::<E>(args)
         .map(|_| ())
         .map_err(|error| format!("its event {} does not hold to its schema: {error}", E::NAME))
 }
@@ -1687,7 +1739,7 @@ struct Reading {
     /// LiveStore's input of the event, from its arguments.
     input: fn(serde_json::Value) -> Result<livestore_schema::EventInput, String>,
     /// The event's arguments held to its generated type.
-    read: fn(&serde_json::Value) -> Result<(), String>,
+    read: fn(serde_json::Value) -> Result<(), String>,
 }
 
 /// The reading of the event of the generated type `E`.
@@ -1700,12 +1752,13 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 21] = [
+const READINGS: [Reading; 22] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
     reading::<v1::Proposed>(),
     reading::<v5::Proposed>(),
+    reading::<v8::Proposed>(),
     reading::<v1::Accepted>(),
     reading::<v2::Accepted>(),
     reading::<v1::RepositorySet>(),
@@ -1736,8 +1789,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 21] = {
-    let mut names = [""; 21];
+pub const EVENT_NAMES: [&str; 22] = {
+    let mut names = [""; 22];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -1814,8 +1867,8 @@ pub fn permission_of(name: &str) -> Option<&'static str> {
 
 /// The rule set that the signed part `signed` names, where it is later
 /// than `known`, the newest rule set of a judge. It is read from the JSON
-/// alone, since an entry of a later rule set may hold fields that this
-/// boom's form of an entry lacks.
+/// alone, since an entry of a later rule set may have a form that this boom
+/// does not read.
 pub fn later_rule_set(signed: &str, known: u32) -> Option<u64> {
     #[derive(Deserialize)]
     struct Named {
@@ -1883,13 +1936,14 @@ impl Blob {
 /// keeps no list of the schema's files or versions of its own, and a test
 /// holds these to the generated `VERSIONS`
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-const SCHEMAS: [weir_instance::Version<'static>; 6] = [
+const SCHEMAS: [weir_instance::Version<'static>; 7] = [
     crate::events::v1::SCHEMA,
     crate::events::v2::SCHEMA,
     crate::events::v3::SCHEMA,
     crate::events::v5::SCHEMA,
     crate::events::v6::SCHEMA,
     crate::events::v7::SCHEMA,
+    crate::events::v8::SCHEMA,
 ];
 
 /// The registry of each version's shared definitions, each at
@@ -1939,15 +1993,16 @@ pub fn held_to_schema(
     args: &serde_json::Value,
     checkers: &dyn Checkers,
 ) -> Result<(), String> {
-    let refused = match checkers
+    checkers
         .checker(name)
         .and_then(|checker| checker.check(args))
-    {
-        Ok(()) => return Ok(()),
-        Err(refused) => refused,
-    };
+        .map_err(|refused| not_held(name, &refused))
+}
+
+/// The words of `refused`, a checker's refusal of the event `name`.
+fn not_held(name: &str, refused: &Refused) -> String {
     match refused {
-        Refused::Unknown { .. } => Err(format!("its event {name} is none of boom's schema")),
+        Refused::Unknown { .. } => format!("its event {name} is none of boom's schema"),
         Refused::Failed { failures, .. } => {
             let mut places: Vec<String> = failures
                 .iter()
@@ -1961,12 +2016,12 @@ pub fn held_to_schema(
                 .collect();
             // A judgment keeps these words, so their order never changes.
             places.sort();
-            Err(format!(
+            format!(
                 "its event {name} does not hold to its schema: {}",
                 places.join(", ")
-            ))
+            )
         }
-        other => Err(other.to_string()),
+        other => other.to_string(),
     }
 }
 
@@ -2060,6 +2115,52 @@ pub fn held_to_definition(name: &str, signed: &str) -> Result<(), String> {
     ))
 }
 
+/// The checker of the signed part of the event `name`'s entry: weir's
+/// checker of a file that is a reference to the entry's definition, in the
+/// version's own shared definitions. Refused as unknown for an event that
+/// the judge does not read.
+pub(crate) fn definition_checker(name: &str) -> Result<weir_instance::Checker, Refused> {
+    let unknown = || Refused::Unknown {
+        name: name.to_owned(),
+    };
+    let definition = definition_of(name).ok_or_else(unknown)?;
+    let (version, event) = name.split_once('.').ok_or_else(unknown)?;
+    let version = SCHEMAS
+        .iter()
+        .find(|schema| version == format!("v{}", schema.number))
+        .ok_or_else(unknown)?;
+    let reference = serde_json::json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": format!("shared.schema.json#/$defs/{definition}"),
+    })
+    .to_string();
+    let entry = weir_instance::Version {
+        number: version.number,
+        shared: version.shared,
+        files: &[(event, reference.as_str())],
+    };
+    weir_instance::checker(&[entry], name)
+}
+
+/// The place of each field of the signed part `signed` that the definition
+/// of the event `name`'s entry does not name, at any depth, as a JSON
+/// Pointer, ordered, for the check of what boom writes, since the judge
+/// reads past each one. A place is weir's, which names a field whose own
+/// name holds a secret by its object, and an empty one is the signed part
+/// itself. None for any other fault, which the judge refuses.
+pub fn fields_not_known(name: &str, signed: &str) -> Vec<String> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(signed) else {
+        return Vec::new();
+    };
+    match crate::checkers::definitions()
+        .checker(name)
+        .and_then(|checker| checker.write(&value))
+    {
+        Err(Refused::Lacking { fields, .. }) => fields,
+        _ => Vec::new(),
+    }
+}
+
 /// A file that an event lists: its fingerprint, the SHA-256 of its
 /// bytes, and its size. Its bytes lie beside the store.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2129,13 +2230,19 @@ impl Event {
             .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
-        // A version of a claim that names its intents is a `v5.Proposed`,
-        // and one that names none a `v1.Proposed`.
-        let names_intents = value
-            .as_ref()
-            .and_then(|value| value.get("claim")?.get("intents")?.as_array())
+        // A relationship is a `v8.Proposed`, any other version that names
+        // its intents a `v5.Proposed`, and one that names none a
+        // `v1.Proposed`.
+        let claim = value.as_ref().and_then(|value| value.get("claim"));
+        let relates = claim
+            .and_then(|claim| claim.get("kind")?.as_str())
+            .is_some_and(|kind| kind == Kind::Relationship.as_str());
+        let names_intents = claim
+            .and_then(|claim| claim.get("intents")?.as_array())
             .is_some_and(|intents| !intents.is_empty());
-        let name = if act == "proposed" && names_intents {
+        let name = if act == "proposed" && relates {
+            v8::Proposed::NAME
+        } else if act == "proposed" && names_intents {
             v5::Proposed::NAME
         } else {
             event_name(&act)
@@ -2203,22 +2310,36 @@ impl Event {
         (reading_of(&self.name)?.input)(args)
     }
 
-    /// Reads the event `name` back from its arguments `args`, held to its
-    /// schema by the checkers that `checkers` hold, through the Rust that
+    /// Reads the event `name` back from its arguments `args`, without each
+    /// property that its schema lacks, at any depth
+    /// (a-reader-ignores-properties-its-pinned-set-lacks), the rest held to
+    /// the schema by the checkers that `checkers` hold, through the Rust that
     /// weir writes from it: refused, saying why, where the event is not one
-    /// of the schema's, or does not hold to it.
+    /// of the schema's, or the rest does not hold to it. A commit holds the
+    /// arguments whole to the schema first ([`held_to_schema`]).
     pub fn read(
         name: &str,
         args: &serde_json::Value,
         checkers: &dyn Checkers,
     ) -> Result<Event, String> {
-        held_to_schema(name, args, checkers)?;
-        (reading_of(name)?.read)(args)?;
-        let field = |name: &str| args.get(name).cloned().unwrap_or_default();
-        let signed = field("signed").as_str().unwrap_or_default().to_owned();
-        let signature = field("signature").as_str().map(str::to_owned);
-        let blobs: Vec<BlobArg> = serde_json::from_value(field("blobs"))
-            .map_err(|error| format!("its event {name} does not hold to its schema: {error}"))?;
+        let args = checkers
+            .checker(name)
+            .and_then(|checker| checker.read(args.clone()))
+            .map_err(|refused| not_held(name, &refused))?;
+        let reading = reading_of(name)?;
+        let unread = |error: serde_json::Error| {
+            format!("its event {name} does not hold to its schema: {error}")
+        };
+        let signed = Event::signed_of(&args);
+        let signature = args["signature"].as_str().map(str::to_owned);
+        let blobs = Vec::<BlobArg>::deserialize(&args["blobs"]).map_err(unread)?;
+        let files = args
+            .get("files")
+            .map(Vec::<File>::deserialize)
+            .transpose()
+            .map_err(unread)?;
+        // The type takes the arguments last, so they are copied once.
+        (reading.read)(args)?;
         let blobs = blobs
             .into_iter()
             .map(|blob| {
@@ -2234,12 +2355,6 @@ impl Event {
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
-        let files: Option<Vec<File>> = match args.get("files") {
-            None => None,
-            Some(files) => Some(serde_json::from_value(files.clone()).map_err(|error| {
-                format!("its event {name} does not hold to its schema: {error}")
-            })?),
-        };
         Ok(Event {
             name: name.to_owned(),
             signed,
@@ -2260,8 +2375,8 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, a version that names its intents
-    /// a `v5.Proposed`, each blob it carries hashes to
+    /// name is one of the entry's act's, a relationship a `v8.Proposed`, a
+    /// version that names its intents no `v1.Proposed`, each blob it carries hashes to
     /// its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
     /// file it lists is one its entry names, listed once. An event that
@@ -2277,6 +2392,19 @@ impl Event {
             ));
         }
         if let Act::Proposed { claim, .. } = &entry.act {
+            if self.name != v8::Proposed::NAME && claim.kind == Kind::Relationship {
+                return Err(format!(
+                    "it is a {} of a relationship: a relationship is a {}",
+                    self.name,
+                    v8::Proposed::NAME
+                ));
+            }
+            if self.name == v8::Proposed::NAME && claim.supersedes.is_some() {
+                return Err(format!(
+                    "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
+                    self.name
+                ));
+            }
             if self.name == v1::Proposed::NAME && !claim.intents.is_empty() {
                 return Err(
                     "it is a v1.Proposed whose claim names intents: a version that names its intents is a v5.Proposed"
@@ -2406,7 +2534,6 @@ impl Entry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::claim::Kind;
 
     fn registration() -> Entry {
         Entry {
@@ -2558,7 +2685,7 @@ mod tests {
     }
 
     #[test]
-    fn an_attachment_follows_the_claim_in_the_signed_part() {
+    fn an_attachment_follows_the_claim_and_reads_past_its_paths() {
         let attach = Attach {
             repositories: vec!["ledger".to_owned(), "shop".to_owned()],
             contexts: Vec::new(),
@@ -2573,10 +2700,10 @@ mod tests {
             signed.ends_with(r#","attach":{"repositories":["ledger","shop"]}}"#),
             "{signed}"
         );
-        assert_eq!(Entry::parse(&signed), Ok(entry));
+        assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
         let unknown = signed.replace(r#"{"repositories":"#, r#"{"paths":[],"repositories":"#);
-        let refused = Entry::parse(&unknown).unwrap_err();
-        assert!(refused.contains("unknown field `paths`"), "{refused}");
+        assert_ne!(unknown, signed);
+        assert_eq!(Entry::parse(&unknown), Ok(entry));
     }
 
     #[test]
@@ -2780,7 +2907,7 @@ mod tests {
     }
 
     #[test]
-    fn a_note_with_selected_words_and_one_with_none() {
+    fn a_note_with_selected_words_reads_past_their_place_and_one_with_none() {
         let on_words = noted(Some(Selected {
             words: "status".to_owned(),
             before: "A record never holds its ".to_owned(),
@@ -2791,15 +2918,15 @@ mod tests {
             signed.ends_with(r#""words":"Which status?","selected":{"words":"status","before":"A record never holds its ","after":"."}}"#),
             "{signed}"
         );
-        assert_eq!(Entry::parse(&signed), Ok(on_words));
+        assert_eq!(Entry::parse(&signed), Ok(on_words.clone()));
+        let more = signed.replace(r#""after":"."}"#, r#""after":".","at":3}"#);
+        assert_ne!(more, signed);
+        assert_eq!(Entry::parse(&more), Ok(on_words));
 
         let whole = noted(None);
         let signed = whole.signed_part();
         assert!(!signed.contains("selected"), "{signed}");
         assert_eq!(Entry::parse(&signed), Ok(whole));
-
-        let more = signed.replace(r#""words":"Which status?""#, r#""words":"Which status?","selected":{"words":"status","before":"","after":"","at":3}"#);
-        assert!(Entry::parse(&more).is_err());
     }
 
     fn sent() -> Entry {
@@ -2830,12 +2957,12 @@ mod tests {
     }
 
     #[test]
-    fn a_send_with_a_reason_is_refused() {
+    fn a_send_with_a_reason_reads_as_the_send() {
         let signed = sent()
             .signed_part()
             .replace(r#""notes":"#, r#""reason":"done reading","notes":"#);
-        let refused = Entry::parse(&signed).unwrap_err();
-        assert!(refused.contains("unknown field `reason`"), "{refused}");
+        assert!(signed.contains("done reading"), "{signed}");
+        assert_eq!(Entry::parse(&signed), Ok(sent()));
     }
 
     /// Ada's add of bo's passkey's key, or its removal, signed after she
@@ -2920,7 +3047,7 @@ mod tests {
     }
 
     /// Each event of the Rust that weir writes has one class, and the
-    /// events that stop the tables are these three, so an event that a
+    /// events that stop the tables are these five, so an event that a
     /// later set adds fails here until someone decides its reading
     /// (a-reader-names-each-event-by-its-stores-generated-definition,
     /// a-gate-check-fails-what-it-cannot-read).
@@ -2938,7 +3065,10 @@ mod tests {
             [
                 crate::events::v3::Recorded::NAME,
                 v6::IntentAnswered::NAME,
+                v7::Proposed::NAME,
                 v7::RepositorySet::NAME,
+                v8::Deprecated::NAME,
+                v8::RepositorySet::NAME,
             ]
         );
         assert!(of(Class::Skip).is_empty());
@@ -2973,22 +3103,22 @@ mod tests {
     #[test]
     fn a_later_rule_set() {
         for (signed, later) in [
-            (r#"{"rules":11}"#, Some(11)),
+            (r#"{"rules":12}"#, Some(12)),
             (r#"{"rules":5000000000}"#, Some(5_000_000_000)),
             (
-                r#"{"format":"boom-entry/1","act":"unheard_of","rules":11,"more":{}}"#,
-                Some(11),
+                r#"{"format":"boom-entry/1","act":"unheard_of","rules":12,"more":{}}"#,
+                Some(12),
             ),
             (r#"{"rules":10}"#, None),
             (r#"{"rules":0}"#, None),
             (r#"{"rules":null}"#, None),
-            (r#"{"rules":-11}"#, None),
-            (r#"{"rules":"11"}"#, None),
-            (r#"{"claim":{"rules":11}}"#, None),
+            (r#"{"rules":-12}"#, None),
+            (r#"{"rules":"12"}"#, None),
+            (r#"{"claim":{"rules":12}}"#, None),
             ("{}", None),
-            ("rules 11", None),
+            ("rules 12", None),
         ] {
-            assert_eq!(later_rule_set(signed, 10), later, "{signed}");
+            assert_eq!(later_rule_set(signed, 11), later, "{signed}");
         }
     }
 
@@ -3035,31 +3165,31 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 21);
+        assert_eq!(EVENT_NAMES.len(), 22);
         for (act, written, events, definition) in [
             (
                 "accepted",
                 "v1.Accepted",
-                ["v1.Accepted", "v2.Accepted"],
+                &["v1.Accepted", "v2.Accepted"][..],
                 "accepted_entry",
             ),
             (
                 "rejected",
                 "v1.Rejected",
-                ["v1.Rejected", "v2.Rejected"],
+                &["v1.Rejected", "v2.Rejected"],
                 "rejected_entry",
             ),
             (
                 "proposed",
                 "v1.Proposed",
-                ["v1.Proposed", "v5.Proposed"],
+                &["v1.Proposed", "v5.Proposed", "v8.Proposed"],
                 "proposed_entry",
             ),
         ] {
             assert_eq!(event_name(act), written);
             assert_eq!(events_of(act), events);
             for event in events {
-                assert!(EVENT_NAMES.contains(&event), "{event}");
+                assert!(EVENT_NAMES.contains(event), "{event}");
                 assert_eq!(definition_of(event), Some(definition));
             }
         }
@@ -3110,12 +3240,220 @@ mod tests {
     }
 
     #[test]
-    fn a_keys_removal_with_a_reason_is_refused() {
+    fn a_keys_removal_with_a_reason_reads_as_the_removal() {
         let signed = key_act(false)
             .signed_part()
             .replace(r#""person":"bo""#, r#""reason":"lost","person":"bo""#);
-        let refused = Entry::parse(&signed).unwrap_err();
-        assert!(refused.contains("unknown field `reason`"), "{refused}");
+        assert!(signed.contains("lost"), "{signed}");
+        assert_eq!(Entry::parse(&signed), Ok(key_act(false)));
+    }
+
+    /// Each entry reads as it does without the fields that the judge does
+    /// not know, beside an enum's one key and within it too; and an actor
+    /// that names neither, both or a null one is refused whatever else it
+    /// holds (a-reader-ignores-properties-its-pinned-set-lacks).
+    #[test]
+    fn an_entry_reads_past_a_field_that_it_does_not_know() {
+        let accept = Entry {
+            act: Act::accepted("a", "aaaaaaaaaaaa"),
+            ..registration()
+        };
+        let answer = on_an_intent(
+            true,
+            Act::IntentAnswered {
+                name: "a".to_owned(),
+                version: "aaaaaaaaaaaa".to_owned(),
+                answer: IntentAnswer::Accept,
+                into: Vec::new(),
+            },
+        );
+        let coming_from = |origin: crate::claim::Origin| {
+            let mut entry = proposal();
+            if let Act::Proposed { claim, .. } = &mut entry.act {
+                claim.origin = vec![origin];
+            }
+            entry
+        };
+        let file = coming_from(crate::claim::Origin::File {
+            name: "mockup.svg".to_owned(),
+            fingerprint: "c".repeat(64),
+        });
+        let git = coming_from(crate::claim::Origin::Git {
+            repository: "boom".to_owned(),
+            commit: "c".repeat(40),
+            path: "design.md".to_owned(),
+        });
+        let elaboration = coming_from(crate::claim::Origin::Elaboration {
+            repository: "boom".to_owned(),
+            name: "contexts".to_owned(),
+        });
+        for (what, entry, from, to) in [
+            (
+                "an accept",
+                &accept,
+                r#""name":"a""#,
+                r#""seen_on":"a page","name":"a""#,
+            ),
+            (
+                "an answer to an intent",
+                &answer,
+                r#""answer":"accept""#,
+                r#""answer":"accept","seen_on":{"page":1}"#,
+            ),
+            (
+                "an actor with a second key",
+                &accept,
+                r#"{"person":"ada"}"#,
+                r#"{"device":"a phone","person":"ada"}"#,
+            ),
+            (
+                "an actor's agent",
+                &proposal(),
+                r#"{"provenance":"run-1"}"#,
+                r#"{"provenance":"run-1","model":null}"#,
+            ),
+            (
+                "a file with a second key",
+                &file,
+                r#"{"file":{"#,
+                r#"{"seen":1,"file":{"#,
+            ),
+            (
+                "a file with an inner field",
+                &file,
+                r#"{"file":{"#,
+                r#"{"file":{"size":3,"#,
+            ),
+            (
+                "a commit with a second key",
+                &git,
+                r#"{"git":{"#,
+                r#"{"seen":1,"git":{"#,
+            ),
+            (
+                "a commit with an inner field",
+                &git,
+                r#"{"git":{"#,
+                r#"{"git":{"line":3,"#,
+            ),
+            (
+                "an elaboration with a second key",
+                &elaboration,
+                r#"{"elaboration":{"#,
+                r#"{"seen":1,"elaboration":{"#,
+            ),
+            (
+                "an elaboration with an inner field",
+                &elaboration,
+                r#"{"elaboration":{"#,
+                r#"{"elaboration":{"round":3,"#,
+            ),
+        ] {
+            let signed = entry.signed_part();
+            let more = signed.replace(from, to);
+            assert_ne!(more, signed, "{what}");
+            assert_eq!(Entry::parse(&more).as_ref(), Ok(entry), "{what}: {more}");
+        }
+        for (actor, why) in [
+            (r#"{"device":"a phone"}"#, "names neither"),
+            (
+                r#"{"person":"ada","agent":{"provenance":"run-1"}}"#,
+                "names both",
+            ),
+            (r#"{"person":null}"#, "invalid type: null"),
+            (
+                r#"{"person":null,"agent":{"provenance":"run-1"}}"#,
+                "invalid type: null",
+            ),
+            (r#"["ada"]"#, "invalid type: sequence"),
+        ] {
+            let signed = accept.signed_part().replace(r#"{"person":"ada"}"#, actor);
+            let refused = Entry::parse(&signed).unwrap_err();
+            assert!(refused.contains(why), "{actor}: {refused}");
+        }
+    }
+
+    /// The places of the fields that a definition lacks, and none for a
+    /// field that another tool's content holds, for a signed part with
+    /// another fault, or for one that boom writes.
+    #[test]
+    fn the_fields_that_an_entrys_definition_lacks() {
+        let withdrawn = Entry {
+            act: Act::Withdrawn {
+                versions: named(&["a"]),
+                reason: "a duplicate".to_owned(),
+            },
+            ..proposal()
+        };
+        let signed = withdrawn.signed_part();
+        let at_root = signed.replacen('{', r#"{"colour":"blue","#, 1);
+        assert_eq!(fields_not_known("v1.Withdrawn", &at_root), ["/colour"]);
+        let in_a_version = signed.replace(r#"[{"#, r#"[{"colour":"blue","#);
+        assert_eq!(
+            fields_not_known("v1.Withdrawn", &in_a_version),
+            ["/versions/0/colour"]
+        );
+        let lacking = signed.replace(r#","reason":"a duplicate""#, "");
+        assert_ne!(lacking, signed);
+        assert!(held_to_definition("v1.Withdrawn", &lacking).is_err());
+        assert!(fields_not_known("v1.Withdrawn", &lacking).is_empty());
+        assert!(fields_not_known("v1.Withdrawn", "no JSON").is_empty());
+
+        let person = |act: Act| Entry {
+            act,
+            ..registration()
+        };
+        for entry in [
+            landing(r#"{"revision":"abc","colour":{"of":["a bird"]}}"#),
+            registration(),
+            proposal(),
+            imported_proposal(),
+            attached(Some(Attach {
+                repositories: vec!["shop".to_owned()],
+                contexts: vec!["sluice-overview@aaaaaaaaaaaa".to_owned()],
+            })),
+            person(Act::accepted("a", "aaaaaaaaaaaa")),
+            person(Act::Accepted {
+                versions: named(&["a", "b"]),
+            }),
+            rejected(None, "stray"),
+            rejected(Some(Round::Drop), ""),
+            rejected(
+                Some(Round::SendBack {
+                    notes: vec!["1a2b3c4d5e6f".to_owned()],
+                }),
+                "",
+            ),
+            withdrawn,
+            noted(None),
+            noted(Some(Selected {
+                words: "status".to_owned(),
+                before: String::new(),
+                after: ".".to_owned(),
+            })),
+            sent(),
+            key_act(true),
+            key_act(false),
+            person(Act::Approved {
+                plan: "9".repeat(64),
+                links: vec!["a".repeat(64)],
+                outputs: vec![format!("git:boom@{}:design/narrative.md", "c".repeat(40))],
+                covers: vec!["status-read-from-events@97d0559deafa".to_owned()],
+            }),
+            Entry {
+                act: Act::Recorded {
+                    change: Box::new(change()),
+                    origin: Some(format!("git:boom@{}:openspec", "c".repeat(40))),
+                },
+                ..proposal()
+            },
+        ] {
+            let signed = entry.signed_part();
+            for event in events_of(entry.act.name()) {
+                let none: [&str; 0] = [];
+                assert_eq!(fields_not_known(event, &signed), none, "{event}: {signed}");
+            }
+        }
     }
 
     #[test]
@@ -3434,6 +3772,7 @@ mod tests {
             assert_eq!(event_name(entry.act.name()), *event);
             assert_eq!(Event::of(&signed, None, &[]).name, *event);
             assert_eq!(held_to_definition(event, &signed), Ok(()), "{signed}");
+            assert!(fields_not_known(event, &signed).is_empty(), "{signed}");
             assert_eq!(
                 entry.act.intent_target(),
                 Some((first.name.as_str(), first.version.as_str()))
@@ -3483,8 +3822,8 @@ mod tests {
 
     /// A version of a claim that names its intents is a `v5.Proposed`, and
     /// one that names none a `v1.Proposed`; a `v1.Proposed` whose claim
-    /// names intents does not hold, and a relationship reads as none that
-    /// this boom holds.
+    /// names intents does not hold, and a relationship in version 5's form
+    /// says which event a relationship is.
     #[test]
     fn a_version_that_names_its_intents_is_a_v5_proposed() {
         let mut named = proposal();
@@ -3514,7 +3853,93 @@ mod tests {
         let relationship = signed.replace(r#""kind":"invariant""#, r#""kind":"relationship""#);
         assert_eq!(
             Entry::parse(&relationship),
-            Err("it proposes a relationship, and this boom holds no relationship".to_owned())
+            Err("a relationship is a v8.Proposed, whose claim holds `relationship`: this one holds none".to_owned())
         );
+    }
+
+    /// A relationship is a `v8.Proposed`, with its intents or none, and an
+    /// event of version 1 or 5 of one does not hold.
+    #[test]
+    fn a_relationship_is_a_v8_proposed() {
+        let mut entry = attached(Some(Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        }));
+        let Act::Proposed { claim, .. } = &mut entry.act else {
+            panic!("a proposal");
+        };
+        claim.kind = Kind::Relationship;
+        claim.scenarios = Vec::new();
+        claim.relationship = Some(
+            serde_json::from_str(
+                r#"{"pattern":"shared_kernel","contexts":["checkout@bbbbbbbbbbbb","core-utils@cccccccccccc"]}"#,
+            )
+            .unwrap(),
+        );
+        for intents in [
+            Vec::new(),
+            vec!["orders-ship-in-a-day@0123456789ab".to_owned()],
+        ] {
+            let mut entry = entry.clone();
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            claim.intents = intents;
+            claim.version = claim.fingerprint(None);
+            let signed = entry.signed_part();
+            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
+            let event = Event::of(&signed, None, &[]);
+            assert_eq!(event.name, "v8.Proposed");
+            assert_eq!(event.check(&entry), Ok(()));
+            assert_eq!(held_to_definition("v8.Proposed", &signed), Ok(()));
+            for name in ["v1.Proposed", "v5.Proposed"] {
+                let other = Event {
+                    name: name.to_owned(),
+                    ..event.clone()
+                };
+                assert_eq!(
+                    other.check(&entry),
+                    Err(format!(
+                        "it is a {name} of a relationship: a relationship is a v8.Proposed"
+                    ))
+                );
+            }
+        }
+    }
+
+    /// What version 8 holds and this boom does not is refused by its name.
+    #[test]
+    fn a_part_of_version_8_that_boom_does_not_read() {
+        let signed = proposal().signed_part();
+        for (from, to, words) in [
+            (
+                r#""kind":"invariant""#,
+                r#""kind":"example""#,
+                "this boom holds no example",
+            ),
+            (
+                r#""claim":{"#,
+                r#""correlation":"8c1f","claim":{"#,
+                "this boom reads no correlation id",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"testing_tier":"critical","#,
+                "this boom reads no testing tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"planning_tier":"manual","#,
+                "this boom reads no planning tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
+                "this boom reads no list of superseded claims",
+            ),
+        ] {
+            let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
+            assert!(why.contains(words), "{words}: {why}");
+        }
     }
 }

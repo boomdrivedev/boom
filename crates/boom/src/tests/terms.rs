@@ -113,7 +113,7 @@ fn a_term_binds_one_repository_or_the_whole_system() {
     let before = place.log().len();
     place.refused(
         &["propose", "term", "owner", OWNER, "--provenance", "run-1"],
-        "a term binds one repository or the whole system",
+        "a term binds one context, one repository or the whole system",
     );
     place.refused(
         &[
@@ -128,7 +128,7 @@ fn a_term_binds_one_repository_or_the_whole_system() {
             "--provenance",
             "run-1",
         ],
-        "a term binds one repository or the whole system",
+        "a term binds one context, one repository or the whole system",
     );
     assert_eq!(place.log().len(), before, "boom appends nothing");
 }
@@ -539,6 +539,7 @@ fn an_old_word_found_as_json() {
             "version": version,
             "meaning": OWNER,
             "repository": "boom",
+            "context": null,
         }])
     );
 }
@@ -931,7 +932,7 @@ fn an_amendment_across_bindings() {
     ]);
     assert!(
         refused.stderr.contains(
-            "binds the whole system, and a term amends a version of its own binding, not boom"
+            "binds the whole system, not boom: a term amends a version of its own binding or moves to one context from a repository or the whole system"
         ),
         "{refused:?}"
     );
@@ -948,7 +949,7 @@ fn an_amendment_across_bindings() {
             "--provenance",
             "run-3",
         ],
-        "binds boom, and a term amends a version of its own binding, not the whole system",
+        "binds boom, not the whole system: a term amends a version of its own binding or moves to one context from a repository or the whole system",
     );
     assert_eq!(
         place.log().len(),
@@ -1088,6 +1089,7 @@ fn a_term_of_the_whole_system_in_each_repository() {
             "version": version,
             "meaning": LINK,
             "repository": null,
+            "context": null,
         }])
     );
 }

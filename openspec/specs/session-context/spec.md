@@ -69,7 +69,7 @@ For a `Write`, an `Edit` or a `MultiEdit`, `boom hook pre-tool-use` SHALL find t
 
 ### Requirement: The rules of a context come before the first edit in it
 
-A context of the file is new when the record of the session does not hold it and an accepted claim binds it. For each new context, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, each rule of the context with its body as `boom show` gives it, and its decisions and assumptions by name. The reason SHALL tell the agent to make the edit again. The hook SHALL put each of these contexts into the record.
+A context of the file is new when the session's record does not hold it and an accepted claim binds it or an accepted relationship names it. For each, the hook SHALL stop the edit with `permissionDecision` `deny`. The reason SHALL give the context, the line of each accepted relationship of it, each of its rules with its body as `boom show` gives it, and its decisions and assumptions by name. It SHALL tell the agent to make the edit again. The hook SHALL put each such context into the record.
 
 #### Scenario: The first edit in a context
 
@@ -93,13 +93,33 @@ A context of the file is new when the record of the session does not hold it and
 
 #### Scenario: A context with no claim
 
-- **WHEN** a session edits a file in the accepted context `sluice-site`, and no accepted claim binds `sluice-site`
+- **WHEN** a session edits a file in the accepted context `sluice-site`, no accepted claim binds `sluice-site`, and no accepted relationship names it
 - **THEN** the hook exits 0 with nothing on standard output, and the record of the session does not hold `sluice-site`
 
 #### Scenario: A file in two contexts
 
 - **WHEN** a file falls in `sluice-host` and `sluice-reader`, and the record of the session holds `sluice-host`
 - **THEN** the reason gives the rules of `sluice-reader` only
+
+#### Scenario: A context with a relationship and a rule
+
+- **WHEN** a session edits a file of `checkout` for the first time, one rule binds `checkout`, and an accepted relationship puts `catalog` upstream of it
+- **THEN** the reason gives the relationship's name, version and line, and then the rule with its body
+
+#### Scenario: A context with a relationship alone
+
+- **WHEN** a session edits a file of `checkout` for the first time, no accepted claim binds `checkout`, and an accepted relationship names it
+- **THEN** the hook stops the edit, the reason gives the relationship's line, and the record of the session holds `checkout`
+
+#### Scenario: Two relationships of the same two contexts
+
+- **WHEN** a session edits a file of `checkout` for the first time, and two accepted relationships join `catalog` and `checkout`, each with a term
+- **THEN** the reason gives one line for each, by name
+
+#### Scenario: A relationship that waits
+
+- **WHEN** a session edits a file of `checkout`, no accepted claim binds it, and the only relationship that names it waits
+- **THEN** the hook exits 0 with nothing on standard output
 
 ### Requirement: The record of a session
 
@@ -286,3 +306,22 @@ Where the store's tables stopped before an event that boom does not read, `boom 
 
 - **WHEN** the store stopped at entry 3, and a session first edits a file of a context
 - **THEN** `boom hook pre-tool-use` stops the edit with the rules of the context, and its reason names entry 3 and its event
+
+### Requirement: The first edit in a context gives its terms
+
+Among the rules of a context, the reason of the first edit in it SHALL give each accepted term that binds the context, with its meaning and its body, after the invariants. It SHALL give no old word that a term replaces, other than one that the edit writes.
+
+#### Scenario: A context with an invariant and a term
+
+- **WHEN** a session edits a file of `checkout` for the first time, and one invariant and the term `cart` are accepted for `checkout`
+- **THEN** the reason gives the invariant and then `cart` with its meaning, and tells the agent to make the edit again
+
+#### Scenario: A context with a term alone
+
+- **WHEN** a session edits a file of `checkout` for the first time, and the term `cart`, which replaces `basket`, is the only accepted claim that binds it
+- **THEN** the hook stops the edit, the reason gives `cart` with its meaning and not `basket`, and the record of the session holds `checkout`
+
+#### Scenario: An old word of the context's term
+
+- **WHEN** the edit is a `Write` of a file of `checkout` whose `content` holds `basket`
+- **THEN** the hook stops the edit one time, and the reason names `basket` and `cart` and then gives the rules of `checkout`

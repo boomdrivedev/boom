@@ -4,6 +4,9 @@
 //! version that waits, or their mark done, reopen or cancel. Each is
 //! written from the store's tables alone, judged as the act of a key that
 //! the person holds, with the bytes that their signature signs over it.
+//! It writes too the signed part of a person's note on a paragraph, which
+//! no key signs, so it gives no bytes for one
+//! (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
 //! The machine and the page write one signed part for one act through it,
 //! so no other language holds a copy of what a person signs
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
@@ -21,6 +24,7 @@ use crate::db::Db;
 use crate::entry::{self, Act, Actor, Entry, IntentAnswer, IntentVersion, Round};
 use crate::intent;
 use crate::judge::{self, Note, Proof, State, Verdict};
+use crate::narrative;
 use crate::sign;
 use crate::tables::{self, Scope};
 use crate::Failure;
@@ -184,9 +188,9 @@ pub const UNREAD_MOVE: &str = "was moved after the last entry that its signer ha
 /// Whether the signer of `entry`, a person's act, had read what it acts
 /// on, by the entry that its `read_up_to` names. Refused, saying why:
 ///
-/// - an accept, a reject, a note or an answer on a version, or a mark
-///   done, a reopen or a cancel by an intent's words, where the version
-///   was proposed after that entry. The tree's head there says nothing of
+/// - an accept, a reject or an answer on a version, or a mark done, a
+///   reopen or a cancel by an intent's words, where the version was
+///   proposed after that entry. The tree's head there says nothing of
 ///   the version's words, and a version's name holds 48 bits of them;
 /// - a mark done, a reopen or a cancel of an intent that another person
 ///   moved after that entry: it was made for an earlier life of the
@@ -195,7 +199,8 @@ pub const UNREAD_MOVE: &str = "was moved after the last entry that its signer ha
 /// It holds an act where it is written, and is no rule of the judge: an
 /// act that the log holds counts as it did
 /// (a-signed-act-links-only-what-is-fixed-when-it-is-signed). An entry
-/// that names no `read_up_to`, as an agent's, is held to nothing.
+/// that names no `read_up_to`, as an agent's or a person's note, is held to
+/// nothing.
 pub fn had_read(state: &State, entry: &Entry) -> Result<(), String> {
     let (Actor::Person(person), Some(read)) = (&entry.actor, &entry.read) else {
         return Ok(());
@@ -219,7 +224,6 @@ pub fn had_read(state: &State, entry: &Entry) -> Result<(), String> {
         Act::Accepted { versions } | Act::Rejected { versions, .. } => versions
             .iter()
             .try_for_each(|named| claims(&named.name, &named.version)),
-        Act::Noted { name, version, .. } => claims(name, version),
         Act::IntentAnswered { name, version, .. }
         | Act::IntentMarkedDone { name, version }
         | Act::IntentReopened { name, version }
@@ -293,6 +297,163 @@ fn judged(state: &State, entry: &Entry, signed: &str, person: &str) -> Result<Ve
 /// asks for a signed part.
 pub fn repeated(seq: u64) -> Failure {
     Failure::refused(format!("the act repeats entry {seq}, and adds nothing"))
+}
+
+/// The note that a person asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AskedOfNote {
+    /// The claim that it is on.
+    pub claim: String,
+    /// The claim's version, of any status.
+    pub version: String,
+    /// The paragraph's number: 0 for the statement.
+    pub paragraph: u64,
+    /// The note's words.
+    pub words: String,
+    /// The words selected in the paragraph, as a person gives them, where
+    /// the note is on some.
+    pub selected: Option<String>,
+    /// The person who writes it.
+    pub person: String,
+    /// When they write it, in seconds since the Unix epoch.
+    pub at: u64,
+}
+
+/// A person's note prepared: its entry and its signed part, which a writer
+/// appends as written with no signature, and what a writer says of it.
+#[derive(Debug, Clone)]
+pub struct PreparedNote {
+    /// The entry.
+    pub entry: Entry,
+    /// The entry's signed part, as written.
+    pub signed: String,
+    /// The note's name.
+    pub note: String,
+    /// The fingerprint of its paragraph.
+    pub fingerprint: String,
+    /// The words selected in its paragraph, with the words around them.
+    pub selected: Option<entry::Selected>,
+    /// The entry that holds this note already, where one does: appending it
+    /// again adds nothing.
+    pub repeats: Option<u64>,
+}
+
+/// The note `asked` of its person, prepared from the tables on `db` and
+/// judged with no signature, for `boom note`, the page and another host
+/// alike, so each writes one form
+/// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It names
+/// neither how far the person had read nor their last signed act, so it
+/// waits for no push. Refused, saying why, where the store registers no
+/// such person, the tables hold no such version, the version has no such
+/// paragraph, the words are empty, or the paragraph does not hold the
+/// selected words one time. Not run where the tables stopped.
+pub fn noted(db: &dyn Db, asked: &AskedOfNote) -> Result<PreparedNote, Failure> {
+    goes_on(db)?;
+    registered(db, &asked.person)?;
+    let AskedOfNote {
+        claim: name,
+        version,
+        paragraph,
+        ..
+    } = asked;
+    let state = tables::load_state_for(db, &Scope::names([name.clone()]))?;
+    let (fingerprint, held_words) = paragraph_of(&state, name, version, *paragraph)?;
+    let words = asked.words.replace("\r\n", "\n");
+    if words.trim().is_empty() {
+        return Err(Failure::refused("a note holds words: this one is empty"));
+    }
+    let selected = asked
+        .selected
+        .as_deref()
+        .map(|given| {
+            narrative::select(&held_words, given).map_err(|why| {
+                Failure::refused(format!("paragraph {paragraph} of {name}@{version} {why}"))
+            })
+        })
+        .transpose()?;
+    let note = narrative::note_name(
+        name,
+        version,
+        *paragraph,
+        &words,
+        &asked.person,
+        selected.as_ref(),
+    );
+    let entry = Entry {
+        at: asked.at,
+        rules: judge::RULES,
+        actor: Actor::Person(asked.person.clone()),
+        read: None,
+        act: Act::Noted {
+            name: name.clone(),
+            version: version.clone(),
+            paragraph: *paragraph,
+            fingerprint: fingerprint.clone(),
+            words,
+            selected: selected.clone(),
+        },
+    };
+    let signed = entry.signed_part();
+    let repeats = match judge::judge(&state, &entry, &signed, Proof::Unsigned) {
+        Verdict::Counts => None,
+        Verdict::Repeats(seq) => Some(seq),
+        Verdict::Refused(why) => return Err(Failure::Refused(why)),
+    };
+    Ok(PreparedNote {
+        entry,
+        signed,
+        note,
+        fingerprint,
+        selected,
+        repeats,
+    })
+}
+
+/// The fingerprint and the words of paragraph `paragraph` of
+/// `name@version`: its statement as paragraph 0, then the paragraphs of
+/// its body from 1. Refused where `state` holds no such version, or the
+/// version no such paragraph.
+fn paragraph_of(
+    state: &State,
+    name: &str,
+    version: &str,
+    paragraph: u64,
+) -> Result<(String, String), Failure> {
+    let Some(found) = state
+        .holding(name, version)
+        .and_then(|claim| claim.version(version))
+    else {
+        return Err(Failure::refused(if state.named(name).is_empty() {
+            format!("the store holds no version {name}@{version}: no claim has the name {name}")
+        } else {
+            format!("the store holds no version {name}@{version}: the claim {name} has no version {version}")
+        }));
+    };
+    let Some(at) = paragraph.checked_sub(1) else {
+        let statement = &found.proposal.statement;
+        return Ok((
+            narrative::statement_fingerprint(statement),
+            narrative::one_space(statement),
+        ));
+    };
+    let held: &[narrative::Held] = match &found.proposal.body {
+        None => &[],
+        Some(body) => state.paragraphs.get(body).ok_or_else(|| {
+            Failure::not_run(format!(
+                "the store does not hold the body of {name}@{version}"
+            ))
+        })?,
+    };
+    usize::try_from(at)
+        .ok()
+        .and_then(|at| held.get(at))
+        .map(|held| (held.fingerprint.clone(), held.words.clone()))
+        .ok_or_else(|| {
+            Failure::refused(format!(
+                "{name}@{version} has {}: it has no paragraph {paragraph}",
+                judge::version_paragraphs_words(held.len())
+            ))
+        })
 }
 
 /// An intent that a split makes, as the person who splits names it.

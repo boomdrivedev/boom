@@ -166,6 +166,16 @@ impl Member {
         self.status == Status::Proposed
     }
 
+    /// Whether an accept with other versions of its batch may take it where
+    /// one of it alone does not, or the reverse: a waiting relationship,
+    /// with its contexts and the others of its pair, and a waiting term that
+    /// is refused alone, such as a move with its context.
+    fn joined(&self) -> bool {
+        self.waits()
+            && (self.kind == Kind::Relationship
+                || self.kind == Kind::Term && self.refused.is_some())
+    }
+
     fn is(&self, claim: &str, version: &str) -> bool {
         self.claim == claim && self.version == version
     }
@@ -238,6 +248,9 @@ struct Sums {
     /// those that supersede a claim.
     refused: usize,
     superseding: usize,
+    /// The proposed versions that the accept takes otherwise with the rest
+    /// of the batch than alone ([`Member::joined`]).
+    relating: usize,
     /// The entry that proposed the oldest proposed version.
     since: Option<u64>,
 }
@@ -254,6 +267,7 @@ impl Sums {
                     self.proposed += 1;
                     self.refused += usize::from(member.refused.is_some());
                     self.superseding += usize::from(member.supersedes.is_some());
+                    self.relating += usize::from(member.joined());
                     self.since = Some(
                         self.since
                             .map_or(member.proposed_in, |since| since.min(member.proposed_in)),
@@ -336,6 +350,7 @@ pub(crate) fn write_waiting(
         return rows.write_notes_alone(writes);
     }
     rows.read_superseding()?;
+    rows.read_related()?;
     rows.read_held()?;
     rows.follow_the_changed()?;
     rows.end_the_revisions()?;
@@ -351,8 +366,9 @@ struct Rows<'a> {
     /// The claims that the entry names, whose notes `state` holds.
     named: BTreeSet<String>,
     /// Those and each claim whose versions the entry has judged again: the
-    /// claims that it puts out of force, and those with a version that
-    /// supersedes one whose accepted version it changed. `state` holds
+    /// claims that it puts out of force, those with a version that
+    /// supersedes one whose accepted version it changed, and the waiting
+    /// relationships and terms that stand on one. `state` holds
     /// each whole, and every read of a batch leaves them out.
     changed: BTreeSet<String>,
     touched: BTreeMap<Key, Touched>,
@@ -370,8 +386,24 @@ impl Rows<'_> {
     /// supersedes one whose accepted version the entry changed, since the
     /// judge takes its accept only while that version is accepted.
     fn read_superseding(&mut self) -> Result<(), Failure> {
-        let moved: BTreeSet<String> = self
-            .before
+        for name in self.stand_otherwise() {
+            for row in self.db.rows(
+                "SELECT DISTINCT claim FROM waiting_batch_versions WHERE supersedes = ?",
+                &binds![name],
+            )? {
+                let claim: String = row.get(0)?;
+                if !self.changed.contains(&claim) {
+                    tables::load_whole(self.db, self.state, &claim)?;
+                    self.changed.insert(claim);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The changed claims whose accepted version the entry changed.
+    fn stand_otherwise(&self) -> BTreeSet<String> {
+        self.before
             .iter()
             .filter(|(key, was)| {
                 self.changed.contains(&key.0)
@@ -382,17 +414,50 @@ impl Rows<'_> {
                         .is_some_and(|claim| was.stands_otherwise(claim))
             })
             .map(|((name, _), _)| name.clone())
-            .collect();
-        for name in moved {
-            for row in self.db.rows(
-                "SELECT DISTINCT claim FROM waiting_batch_versions WHERE supersedes = ?",
-                &binds![name],
-            )? {
-                let claim: String = row.get(0)?;
-                if !self.changed.contains(&claim) {
-                    tables::load_whole(self.db, self.state, &claim)?;
-                    self.changed.insert(claim);
+            .collect()
+    }
+
+    /// Adds to the changed claims each waiting relationship that names a
+    /// context whose accepted version the entry changed, or that joins the
+    /// two contexts of a relationship whose accepted version it changed,
+    /// since the judge takes its accept only between accepted contexts and
+    /// beside relationships that name their terms
+    /// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind);
+    /// and each waiting term of such a context, since the judge takes the
+    /// accept of a move only to an accepted context.
+    fn read_related(&mut self) -> Result<(), Failure> {
+        let mut related: BTreeSet<String> = BTreeSet::new();
+        for name in self.stand_otherwise() {
+            let mut pairs: BTreeSet<Vec<String>> = BTreeSet::new();
+            for claim in self.state.named(&name) {
+                if claim.kind == Kind::Context {
+                    related.extend(tables::relationships_with(self.db, &name)?);
+                    related.extend(tables::waiting_terms_of(self.db, &name)?);
                 }
+                pairs.extend(
+                    claim
+                        .versions
+                        .iter()
+                        .filter_map(|version| version.proposal.relationship.as_ref())
+                        .map(|found| found.pair().into_iter().map(str::to_owned).collect()),
+                );
+            }
+            for pair in pairs {
+                related.extend(tables::relationships_of(self.db, &pair)?);
+            }
+        }
+        for name in related {
+            let waits = self
+                .db
+                .row(
+                    "SELECT 1 FROM waiting_batch_versions WHERE claim = ? AND status = 'proposed' \
+                     LIMIT 1",
+                    &binds![&name],
+                )?
+                .is_some();
+            if waits && !self.changed.contains(&name) {
+                tables::load_whole(self.db, self.state, &name)?;
+                self.changed.insert(name);
             }
         }
         Ok(())
@@ -432,6 +497,9 @@ impl Rows<'_> {
             if self.state.named(target).is_empty() {
                 tables::load_whole(self.db, self.state, target)?;
             }
+        }
+        if stands_on_others(version.proposal.kind) {
+            tables::load_related(self.db, self.state, name)?;
         }
         let named = Named {
             name: name.to_owned(),
@@ -728,13 +796,18 @@ impl Rows<'_> {
         Ok(member)
     }
 
-    /// Sums each batch that goes on with a row that the entry changed, and
-    /// ends each revision that no waiting version names the cause of.
+    /// Sums each batch that goes on with a row that the entry changed, or
+    /// with a waiting version, such as a relationship, that it has judged again, which can stand
+    /// otherwise among the versions of its batch while its own row says the
+    /// same, and ends each revision that no waiting version names the cause of.
     fn end_the_revisions(&mut self) -> Result<(), Failure> {
         let keys: Vec<Key> = self
             .touched
             .iter()
-            .filter(|(_, batch)| batch.fate == Fate::GoesOn && batch.was != batch.now)
+            .filter(|(_, batch)| {
+                batch.fate == Fate::GoesOn
+                    && (batch.was != batch.now || batch.now.iter().any(Member::joined))
+            })
             .map(|(key, _)| key.clone())
             .collect();
         for key in keys {
@@ -770,7 +843,10 @@ impl Rows<'_> {
                  MIN(CASE WHEN status = 'proposed' THEN proposed_in END) AS since, \
                  MAX(CASE WHEN position = 0 THEN kind END) AS head_kind, \
                  MAX(CASE WHEN position = 0 THEN status END) AS head_status, \
-                 MAX(CASE WHEN position = 0 THEN proposed_in END) AS head_proposed_in \
+                 MAX(CASE WHEN position = 0 THEN proposed_in END) AS head_proposed_in, \
+                 COUNT(CASE WHEN status = 'proposed' AND (kind = 'relationship' \
+                 OR kind = 'term' AND refused IS NOT NULL) THEN 1 END) \
+                 AS relating \
                  FROM waiting_batch_versions WHERE batch = ? AND shape = ? \
                  AND claim NOT IN ({})",
                 marks(self.changed.len())
@@ -787,6 +863,7 @@ impl Rows<'_> {
         sums.claims = count(3)?;
         sums.refused = count(4)?;
         sums.superseding = count(5)?;
+        sums.relating = count(10)?;
         sums.since = row.get(6)?;
         if let (Some(kind), Some(status), Some(proposed_in)) = (
             row.get::<Option<String>>(7)?,
@@ -1189,7 +1266,11 @@ impl Rows<'_> {
     /// supersedes a claim with another version of the batch. Where no two
     /// versions are against each other, the judge's words are those on the
     /// first version that is refused alone, which its row holds. Else the
-    /// judge reads those that can refuse it.
+    /// judge reads those that can refuse it. A relationship that is refused
+    /// alone can be accepted with its contexts, and two that are not can be
+    /// refused together, and a term's move that is refused alone can be
+    /// accepted with its context, so the judge reads each version of a batch
+    /// that holds one.
     fn refusal(
         &mut self,
         key: &Key,
@@ -1218,6 +1299,13 @@ impl Rows<'_> {
             ))));
         }
         let waiting = batch.now.iter().filter(|member| member.waits()).cloned();
+        if sums.relating > 0 && key.shape != Shape::Ruling {
+            let mut all: Vec<Member> = waiting.collect();
+            if goes_on {
+                all.extend(self.beside(key, "status = 'proposed'", Vec::new())?);
+            }
+            return self.judged(all);
+        }
         if sums.superseding == 0 && sums.claims == sums.proposed {
             let mut refused: Vec<Member> = waiting.filter(|m| m.refused.is_some()).collect();
             if goes_on && refused.len() < sums.refused {
@@ -1277,11 +1365,22 @@ impl Rows<'_> {
             return Ok(first_refused(all));
         }
         all.retain(|member| member.refused.is_some() || against(member));
+        self.judged(all)
+    }
+
+    /// The judge's own words on one accept of `all`, waiting versions of a
+    /// batch, in the batch's order; none where it counts.
+    fn judged(&mut self, mut all: Vec<Member>) -> Result<Option<String>, Failure> {
         all.sort_by_key(|member| member.position);
         let superseded: BTreeSet<String> =
             all.iter().filter_map(|m| m.supersedes.clone()).collect();
         for name in all.iter().map(|member| &member.claim).chain(&superseded) {
             tables::load_whole(self.db, self.state, name)?;
+        }
+        for member in &all {
+            if stands_on_others(member.kind) {
+                tables::load_related(self.db, self.state, &member.claim)?;
+            }
         }
         let named: Vec<Named> = all
             .into_iter()
@@ -1322,6 +1421,13 @@ fn first_refused(members: Vec<Member>) -> Option<String> {
         .filter(|member| member.refused.is_some())
         .min_by_key(|member| member.position)
         .and_then(|member| member.refused)
+}
+
+/// Whether the judge reads claims of other names to judge the accept of a
+/// version of `kind`: a relationship's contexts and the others of its pair,
+/// and the context of a term.
+fn stands_on_others(kind: Kind) -> bool {
+    matches!(kind, Kind::Relationship | Kind::Term)
 }
 
 /// Whether a revision takes a version of `status` that names its cause.

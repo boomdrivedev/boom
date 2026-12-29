@@ -3,7 +3,8 @@
 # boom-site.tar.gz, site:archive builds
 # (a-site-is-a-component-that-timber-publishes-and-applies). Main's gate in
 # sluice's policy, .config/sluice.toml, builds that archive on linux-x64
-# on the pool, and timber accepts a version on the pool's verdict of it
+# on the pool, or requires none of the four archives while GitHub's jobs
+# can't start, and timber accepts a version on the pool's verdict of it
 # (a-publish-with-verdicts-asks-the-build-seam-for-nothing). Its
 # installation live follows beta and deploys it under proto's setup
 # through timber's cloudflare_workers to the Worker that site/wrangler.jsonc
@@ -35,6 +36,13 @@ let
 
   name = "boom.boomdrive.dev";
   archive = "site:archive";
+  # The program's archives, which main's gate requires with the site's or not
+  # at all.
+  programs = map (system: "program:dist-${system}") [
+    "x86_64-linux"
+    "aarch64-linux"
+    "aarch64-darwin"
+  ];
   forge = "https://github.com/boomdrivedev/boom/.github/workflows/sluice.yml@refs/heads/main";
 
   # A line for each break of the site-pages requirement `The site is a
@@ -109,9 +117,10 @@ let
         (policy.acceptance or { }).require or [ ]
       );
     in
-    t.expect (lib.elem archive (
-      main.require or [ ]
-    )) "[branches.\"main\"] require is ${json (main.require or null)}, without ${archive}"
+    t.expect (
+      lib.elem archive (main.require or [ ])
+      || (main ? require && lib.intersectLists programs main.require == [ ])
+    ) "[branches.\"main\"] require is ${json (main.require or null)}, without ${archive}"
     ++ branch "main"
     ++ branch "bolt/*"
     ++ t.expect (
@@ -206,16 +215,16 @@ in
       { build.outputs."boom.tar.gz".task = "boom:dist"; }
   ) moon) "where [build.outputs] names boom.tar.gz";
 
-  "Main's gate with no archive" = t.named [ "[branches.\"main\"]" "require" ] (gates (
-    lib.recursiveUpdate
-      sluice
-      {
-        branches.main.require = [
-          "#check-static"
-          "#check-fast"
-        ];
-      }
-  ) timber) "where main's gate does not require site:archive";
+  "Main's gate with the program's archives alone" = t.named [ "[branches.\"main\"]" "require" ] (gates
+    (lib.recursiveUpdate sluice {
+      branches.main.require = [
+        "#check-static"
+        "#check-fast"
+      ]
+      ++ programs;
+    })
+    timber
+  ) "where main's gate requires the program's archives and not site:archive";
 
   "An archive built on deneb" = t.named [ "[branches.\"main\".systems_for]" ] (gates (
     lib.recursiveUpdate

@@ -72,9 +72,9 @@ fn bo_with_a_passkey(place: &Place) -> (String, String) {
 }
 
 /// The narrative proposed by an agent, including `status-read-from-events`,
-/// and bo's note on its paragraph 2, signed by bo's passkey: giving the
-/// narrative's version and the note's name.
-fn narrative_with_bos_note(place: &Place, bo: &str) -> (String, String) {
+/// and bo's note on its paragraph 2: giving the narrative's version and the
+/// note's name.
+fn narrative_with_bos_note(place: &Place) -> (String, String) {
     place.proposed(STATUS, "A record never holds its status.");
     let story = place.narrative(NAME, TITLE, NARRATIVE, &["--includes", STATUS])["version"]
         .as_str()
@@ -86,8 +86,8 @@ fn narrative_with_bos_note(place: &Place, bo: &str) -> (String, String) {
         "--paragraph",
         "2",
         "Name the claim.",
-        "--key",
-        bo,
+        "--person",
+        "bo",
     ])["note"]
         .as_str()
         .unwrap()
@@ -115,7 +115,7 @@ fn a_members_accept_as_the_cloud_writes_it() {
 fn a_members_send_back_as_the_cloud_writes_it() {
     let place = Place::new();
     let (_, bo) = bo_with_a_passkey(&place);
-    let (story, note) = narrative_with_bos_note(&place, &bo);
+    let (story, note) = narrative_with_bos_note(&place);
     let written = written(&place, Ending::SendBack, NAME, &story, "bo");
     let signed: Value = serde_json::from_str(&written.signed).unwrap();
     assert_eq!(signed["round"], "send_back");
@@ -183,24 +183,70 @@ fn a_members_accept_of_their_own_proposal() {
     assert_eq!(place.status(MONEY, &money), "proposed");
 }
 
-/// A `v2.Rejected` event whose signed part holds a field `by` counts for
-/// nothing, and its signed part fails version 2's `rejected_entry` at its
-/// root by `additionalProperties`.
+/// `signed` with a field `name` added at its end, which holds `value`, each
+/// other byte as it was.
+fn with_field(signed: &str, name: &str, value: &str) -> String {
+    let open = signed
+        .strip_suffix('}')
+        .expect("a signed part is an object");
+    format!("{open},{}:{}}}", Value::from(name), Value::from(value))
+}
+
+/// Bo's accept with a field `seen_on` that boom does not know, signed whole
+/// by bo's passkey: it counts, the ruling is accepted, and `boom log
+/// --json` gives the signed part as written.
+#[test]
+fn an_accept_with_a_field_that_boom_does_not_know() {
+    let place = Place::new();
+    let (_, bo) = bo_with_a_passkey(&place);
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let written = written(&place, Ending::Accept, MONEY, &money, "bo");
+    let signed = with_field(&written.signed, "seen_on", "a phone");
+    let signature = passkey_signed(&place, &bo, &signed);
+    place.synced_by_hand(&[cloud_event("v2.Accepted", &signed, &signature)]);
+    let entry = place.log().pop().unwrap();
+    assert_eq!(entry["act"], "accepted");
+    assert_eq!(entry["counted"], true, "{entry}");
+    assert_eq!(entry["signed"], signed.as_str());
+    assert_eq!(place.status(MONEY, &money), "accepted");
+}
+
+/// Bo's accept to which `seen_on` was added after bo's passkey signed it
+/// counts for nothing: the passkey's challenge is of the signed part whole,
+/// the field that boom does not know among it.
+#[test]
+fn a_field_added_after_the_signature() {
+    let place = Place::new();
+    let (_, bo) = bo_with_a_passkey(&place);
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let written = written(&place, Ending::Accept, MONEY, &money, "bo");
+    let signature = passkey_signed(&place, &bo, &written.signed);
+    let signed = with_field(&written.signed, "seen_on", "a phone");
+    place.synced_by_hand(&[cloud_event("v2.Accepted", &signed, &signature)]);
+    let entry = place.log().pop().unwrap();
+    assert_eq!(entry["counted"], false, "{entry}");
+    let reason = entry["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("does not name webauthn.get, the challenge of its signed part"),
+        "{reason}"
+    );
+    assert_eq!(place.status(MONEY, &money), "proposed");
+}
+
+/// A `v2.Rejected` event whose signed part holds a field `by`, signed with
+/// the rest, counts, and its signed part fails version 2's `rejected_entry`
+/// at its root by `additionalProperties`.
 #[test]
 fn a_version_2_reject_with_a_field_that_it_does_not_hold() {
     let place = Place::new();
     let (_, bo) = bo_with_a_passkey(&place);
     let money = place.proposed(MONEY, "Every amount names its currency.");
     let dropped = written(&place, Ending::Drop, MONEY, &money, "bo");
-    let mut signed: Value = serde_json::from_str(&dropped.signed).unwrap();
-    signed["by"] = Value::String("the cloud".to_owned());
-    let signed = signed.to_string();
+    let signed = with_field(&dropped.signed, "by", "the cloud");
     let signature = passkey_signed(&place, &bo, &signed);
     place.synced_by_hand(&[cloud_event("v2.Rejected", &signed, &signature)]);
     let entry = place.log().pop().unwrap();
-    assert_eq!(entry["counted"], false, "{entry}");
-    let reason = entry["reason"].as_str().unwrap();
-    assert!(reason.contains("unknown field `by`"), "{reason}");
+    assert_eq!(entry["counted"], true, "{entry}");
     assert_eq!(
         boom::entry::held_to_definition("v2.Rejected", &signed),
         Err(
@@ -208,7 +254,7 @@ fn a_version_2_reject_with_a_field_that_it_does_not_hold() {
                 .to_owned()
         )
     );
-    assert_eq!(place.status(MONEY, &money), "proposed");
+    assert_eq!(place.status(MONEY, &money), "rejected");
 }
 
 /// chuck's accept with `boom accept` is a `v1.Accepted` event, which

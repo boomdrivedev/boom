@@ -38,15 +38,22 @@ Version 5 holds `v5.Proposed`, the version of a claim that names the
 intents it came from, version 6 the five events of an intent, and
 version 7 `v7.IntentAnswered`, a person's accept, reject or split of an
 intent's version, which boom writes in place of version 6's answer,
-and `v7.RepositorySet`, which boom does not read yet. Boom opens each
+and `v7.Proposed` and `v7.RepositorySet`, which boom does not read yet.
+Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
+writes a relationship between two contexts and nothing else, and
+`v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
+judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
+a correlation id, a context's testing tier or planning tier, and a list of
+superseded claims. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
 whose permission is `boomdrive.host.report`. The judge gives each event's
 name a reading: `read`, `skip`, where the set marks an event that it does
-not read skippable, or `stop`, for any other. Three events of the set
-stop: `v3.Recorded`, `v6.IntentAnswered` and `v7.RepositorySet`. No tool
-may write one of the three before each host of its drive runs a boom that
+not read skippable, or `stop`, for any other. Six events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.Proposed`,
+`v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
+write one of the six before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on. An entry of a rule set later than `judge::RULES`,
@@ -64,7 +71,16 @@ asked. `boom wait` exits 3 where the round has not ended before the stop,
 and `boom verify` checks the entries before it and exits 3. A newer boom,
 which reads the event, fills the tables from the whole log and goes on
 (`no-event-stops-a-stores-tables`,
-`a-person-accepts-rejects-or-splits-an-intents-version`). `examples/` holds the example ledgers, each a
+`a-person-accepts-rejects-or-splits-an-intents-version`).
+Boom reads an event, and its signed part, past a field that it does not
+know, at any depth, and counts the entry for the rest, with the signature
+over the signed part as written. A field excuses no other fault, and a
+version whose fingerprint covers one counts for nothing. Boom refuses to
+commit an event with such a field, alone and in boom host, and names the
+field's place. A field that changes what the judge decides comes with a
+new rule set or a new event, and either stops an older boom
+(`a-reader-ignores-properties-its-pinned-set-lacks`,
+`an-entry-is-judged-by-the-rules-it-was-written-under`). `examples/` holds the example ledgers, each a
 ledger's events, the rows of each table after them, the batches that
 wait on a person, `closed`, the batches that each accept or reject
 of its events closed, `pages`, the page of each version of a
@@ -77,7 +93,9 @@ person, each with the signed part that the judge writes, the bytes
 that a signature signs over it and the authors of the versions that it
 names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
-the cloud writes them, in `v2.Accepted` and `v2.Rejected`.
+the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
+`relationships` a relationship of each form, and `context-map` each part
+of the context map.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -90,7 +108,14 @@ writes the batches that wait, judged for no person, and the batches that
 an act closed as rows of `waiting_batches`, `waiting_batch_versions`,
 `waiting_batch_notes` and `closed_batches`, for a reader that runs no
 judge, such as the cloud's page; boom's commands and `boom page` compute
-each batch and read none of these rows. It gives a version of
+each batch and read none of these rows. For the same reader it writes the
+context map: each repository, and each accepted context and relationship,
+as rows of `map_repositories`, `map_contexts` and `map_relationships`,
+with the claims behind each relationship in `map_claims`, the terms that
+cross it in `map_terms`, and the narratives that cross a context or a
+relationship in `map_narratives`. No command and no page of `boom page`
+draws the map or reads these rows
+(`a-stores-materializers-write-what-a-view-reads`). It gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a
@@ -112,7 +137,10 @@ tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
 it. It writes the signed part of a person's accept, reject, split, mark
 done, reopen or cancel of an intent the same way, and `boom intent`
-writes its acts through it. It gives the authors of a person's accept or reject: the person,
+writes its acts through it. It prepares a person's note, its signed part
+and its name, with no bytes to sign, and `boom note` and `boom page`
+append what it prepares, with no signature. It gives the authors of a
+person's accept or reject: the person,
 each version that it names with the actor of the entry that proposed
 it, and `by_author`, whether the person proposed one, so the cloud's
 typed method refuses an act by the version's author with no copy of the
@@ -122,7 +150,8 @@ source; the module gives the tables, the statements of each event, a
 table's rows, the batches that wait, the closed batches, the notes not
 yet sent, the sends, the page of a claim's version, the design book,
 the levels, as `levels`, the signed part of a person's act with the bytes that its signature
-signs beside them and, as `authors`, the authors of a person's act, as
+signs beside them, as `authors`, the authors of a person's act and, as
+`note`, the signed part of a person's note, as
 JSON text, and reads the tables through
 a function that its host gives. boom's tests replay the example ledgers
 through both builds and hold each to the example's rows, its
@@ -138,9 +167,10 @@ paths included, and holds no secret's form: a known token, a private key
 or a long run of mixed characters. `crates/boom/src/fit.rs` is the one
 check of a new entry, before a person's key signs and again at its
 commit, alone and in boom host. It holds the entry's signed part, its
-schema, the text of each body that its event is the first to carry, and
-weir's own check of a commit, and a refusal names the field, or the claim
-and the line, and no part of the value. The signed part of an act on a
+schema, each field of its signed part to the definition of its entry, the
+text of each body that its event is the first to carry, and weir's own
+check of a commit, and a refusal names the field, or the claim and the
+line, and no part of the value. The signed part of an act on a
 key, `v1.Registered`, `v2.KeyAdded` and `v2.KeyRemoved`, may hold a
 key's long run, and no path. A body that a store holds already is held
 to nothing. The forms are weir's, in its crate `weir-words`, and boom has
@@ -192,8 +222,9 @@ Before that, `Store::sign` looks whether the rules allow the act as the
 store stands and whether the store, as the cloud speaks it, takes its
 event, which it asks `boom host` with `look`. Where either does not, boom
 refuses the act and asks for no touch.
-`boom page` signs each act on a thread of its own, and the form's answer
-waits for it while the page answers on and reloads nothing: the place
+`boom page` signs each accept, send back and drop on a thread of its
+own, and the form's answer
+waits for it while the page answers on and reloads nothing: the batch
 of the act says "Touch your security key" and names the key by its kind
 and fingerprint, and after 120 seconds the page lets the signature go,
 ends the `boom sign` process group that signs, `ssh-keygen` with it,
@@ -201,7 +232,10 @@ writes no act and gives the form again with its words
 (`the-page-asks-for-the-touch-where-the-act-was-made`,
 `the-page-abandons-a-signature-that-no-touch-answers-in-two-minutes`,
 `no-page-loses-what-a-person-has-typed`,
-`an-act-a-page-lets-go-leaves-nothing-running`). A note form has one
+`an-act-a-page-lets-go-leaves-nothing-running`). The page writes a note
+while it answers the form and asks for no key, also while the key of an
+act waits, and where a note is not written it gives the form again with
+its words. A note form has one
 box, and a note from the page is on its whole paragraph: the page
 selects no words
 (`a-note-on-the-page-is-on-a-whole-paragraph`).
@@ -312,18 +346,47 @@ its plan, its brief or its draft names
 (`a-session-that-compacts-gets-the-repositorys-rules-again`); where it
 cannot read the store, it names `boom rules` and exits 0 with one
 line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
-file in a context in a session, gives the rules of that context with
-their bodies, and the agent makes the edit again. Each hook shows the
+file in a context in a session, gives the relationships of that context
+and its rules with their bodies, and the agent makes the edit again. Each hook shows the
 person one line. Its skills `using-boom`, `proposing-claims` and
 `writing-narratives` teach an agent to read, propose and explain
-claims, and `boom propose` warns of each plan word, such as `wave` or
+claims. `proposing-claims` holds a guide to contexts and context maps,
+`context-maps.md`, which an agent reads before it proposes a context or a
+relationship. `boom propose` warns of each plan word, such as `wave` or
 `happy path`, in a statement or a body, and never refuses for one.
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.
-A term is a word and its meaning in one repository, with the old words
-that it replaces, which only the log keeps: `boom query` gives the term
-and never its old words. `boom terms check` names each old word of an
+A relationship is a claim of the kind `relationship`, from rule set 12,
+that says how two contexts relate: `--pattern`, one of the seven patterns
+of domain-driven design, with two equals, `--between`, or an `--upstream`
+and a `--downstream` side with their roles, and each term that crosses
+with the context that defines it, `--term <term>=<context>`. It binds the
+repositories of its two contexts, at the versions that it names. Between
+two contexts a term crosses in one relationship alone, which the judge
+holds each proposal to; at an accept, it holds the relationship to two
+accepted contexts, and each of several accepted relationships of a pair to
+its terms (`a-relationship-between-two-contexts-is-a-claim-of-its-own-kind`).
+A relationship is no rule and is at no level. The judge writes its
+one line, which `boom show`, `boom query`, `boom search`, `boom page` and
+the first edit in one of its contexts give.
+A term is a word and its meaning, with the old words that it replaces,
+which only the log keeps: `boom query` gives the term and never its old
+words. From rule set 13 a term binds one context, one repository or the
+whole system, and the judge refuses one that binds two contexts. The
+column `term` of a claim's rows names what it binds, `context:<name>` for
+a context. A version of a term with `--amends` and `--context` moves an
+accepted term of a repository or of the whole system to a context, and
+its accept takes the wider term out of force. Where a file is named, the
+narrowest term of a word stands, in `boom query --path`, `boom terms
+check` and the first edit in a context
+(`a-term-binds-one-repository`). A context's statement says what it is
+responsible for, its body what it offers its neighbours and leaves to
+them, and its language is the accepted terms that bind it, by name:
+`boom query` and the page of a context give the three
+(`a-context-states-what-it-is-responsible-for`,
+`a-contexts-language-is-the-terms-that-bind-it`).
+`boom terms check` names each old word of an
 accepted term in a file, reading the store and writing nothing;
 `boom hook pre-tool-use` runs the same check on what an agent writes,
 and the task `root:terms` on the files that a change adds or modifies. A line
@@ -398,8 +461,12 @@ A person's note is on one paragraph of a version of any claim: its
 statement, paragraph 0, or a paragraph of its body, as `boom show
 <name>@<version> --paragraphs` numbers them
 (`a-note-is-on-a-paragraph-of-any-claims-version`). `boom note` writes
-it: an act of the person's, signed by their key, `--key` or the key of
-Boom's settings, as the page signs it with the key of Boom's settings.
+it: an entry with the person's name and no key, `--person` or the one
+person registered. From rule set 11 a signed note counts for nothing;
+rule sets 2 to 10 hold a note to its person's signature. A note on the
+page is of the holder of the key of Boom's settings, else of the one
+person registered, and a page that knows neither gives no note form
+(`a-note-takes-no-touch-and-the-end-of-a-round-takes-one`).
 `boom note --selected "<words>"` keeps the words of the paragraph that
 the note is about, with a few words before and after them, and boom
 refuses words that the paragraph does not hold one time. A note stays
@@ -440,7 +507,10 @@ a send back that names a note, and a drop, need no `--reason`. Rule set
 4 lets a reject say `send_back` or `drop`. `boom page` gives Accept,
 Send back and Drop under each batch of "Waiting on you", and on the page
 of a proposed narrative that heads one, signed with the key of Boom's
-settings, or the command of each where the settings name no key.
+settings, or the command of each where the settings name no key. Each
+batch's form gives each note that its send back names, and a send back
+that would name a note that the form did not give asks for no key,
+writes nothing and gives the form again with the notes as they stand.
 A person sends every note not yet sent on versions that no round waits
 on in one act, with Send in the bar of `boom page`, which counts those
 notes, or with `boom send`: an entry with the person's name and no key,
@@ -487,8 +557,9 @@ gives it as written, or landed once a `sluice.landed` entry links it.
 owns, judged by its form, its actor and its links, `boom lineage
 <target>` walks the links back and forward, and `boom mcp` serves
 `record_change` and `lineage`.
-The other views, a rules page, decision records and a
-context map, and `boom check` are not built yet.
+The other views, a rules page and decision records, and `boom check` are
+not built yet. Boom itself draws no context map: it writes the map's rows
+for a reader that does.
 
 ## The family
 
@@ -589,7 +660,11 @@ sluice, `sluice exec main -- <command>`
 `#check-fast` and `#check-openspec` of every branch, for the projects a candidate affects
 (the person, 2026-12-18: "Agents shouldn't be running by hand. They need
 to be part of the merge sluice gate and then they could run by hand
-using `sluice exec`"). No slow tier is in any gate (the user,
+using `sluice exec`"). The four
+archives that GitHub's machines build, `site:archive` and
+`program:dist-<system>` for each system, are off in every gate since 28
+December 2026, until a sluice that gives the new address of moon's plugins
+runs in GitHub's jobs. No slow tier is in any gate (the user,
 2026-12-03: "we do not want the slow tests running anywhere"):
 
 | tag | what | who requires it |

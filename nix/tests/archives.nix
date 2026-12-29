@@ -1,6 +1,8 @@
 # nix:test: main's gate builds boom's program for each system, on a machine of
 # GitHub's of that system, and timber's policy takes the archives from there. A
-# bolt's gate requires none, and names the same system for each
+# bolt's gate requires none, and names the same system for each. While GitHub's
+# jobs can't start, main requires none of the four archives, the site's among
+# them, and never some of them
 # (every-family-tool-has-a-command-line-for-each-system-and-a-site;
 # each-file-is-built-once-and-taken-everywhere-by-its-digest). One function,
 # `findings`, gives a line for each break of .config/sluice.toml, of
@@ -34,6 +36,9 @@ let
     };
   };
 
+  # The four archives, which main's gate requires all together or not at all.
+  archives = [ "site:archive" ] ++ map (system: "program:dist-${system}") (lib.attrNames systems);
+
   # What the tasks' one list of inputs holds: the paths of the component boom,
   # so each landing that makes a version builds its own archives.
   inputs =
@@ -51,6 +56,8 @@ let
       boom = lib.findFirst (c: (c.name or null) == "boom") { } (policy.component or [ ]);
       pool = (gates.pools or { }).forge or { };
       accepted = (policy.acceptance or { }).require or [ ];
+      required = ((gates.branches or { }).main or { }).require or null;
+      off = required != null && lib.intersectLists archives required == [ ];
       archive =
         system: built:
         let
@@ -64,14 +71,13 @@ let
             t.expect (
               on == [ built.on ]
             ) "[branches.\"${at}\".systems_for] ${task} is ${json on}, not [\"${built.on}\"]";
-          required = ((gates.branches or { }).main or { }).require or null;
           runner = (pool.runners or { }).${built.on} or null;
           place = (gates.place or { }).${task} or null;
           builds = ((policy.build or { }).outputs or { }).${file}.task or null;
         in
-        t.expect (lib.elem task (
-          if required == null then [ ] else required
-        )) "[branches.main] require is ${json required}, without ${task}"
+        t.expect (
+          off || lib.elem task (if required == null then [ ] else required)
+        ) "[branches.main] require is ${json required}, without ${task}"
         ++ gate "main"
         ++ gate "bolt/*"
         ++ t.expect (
@@ -111,13 +117,14 @@ in
     findings sluice timber moon
       inputs;
 
-  "Main's gate without an archive" = t.named [ "[branches.main]" "require" darwin ] (findings (
-    lib.recursiveUpdate
-      sluice
-      {
-        branches.main.require = lib.remove darwin sluice.branches.main.require;
-      }
-  ) timber moon inputs) "where main's gate requires no ${darwin}";
+  "Main's gate without one of the archives" = t.named [ "[branches.main]" "require" darwin ] (findings
+    (lib.recursiveUpdate sluice {
+      branches.main.require = lib.remove darwin archives;
+    })
+    timber
+    moon
+    inputs
+  ) "where main's gate requires each archive but ${darwin}";
 
   "An archive built on deneb" = t.named [ "[branches" darwin "macos-arm64" ] (findings (bolts {
     systems_for.${darwin} = [ "macos-arm64" ];

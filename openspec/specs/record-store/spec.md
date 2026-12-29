@@ -234,18 +234,23 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: An entry of a later rule set between good entries
 
-- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 11 and then an agent's `v1.Proposed` of rule set 10
-- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 11}`, and the store's log holds four events
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 14 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 14}`, and the store's log holds four events
+
+#### Scenario: A relationship and a term of a context of a later rule set
+
+- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 14 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 14 to another
+- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 14`
 
 #### Scenario: One log under two judges
 
-- **WHEN** a judge that knows rule set 9 at most and a judge that knows rule set 10 each materialize one log of three entries, of rule sets 9, 10 and 9
+- **WHEN** a judge that knows rule set 10 at most and a judge that knows rule set 11 each materialize one log of three entries, of rule sets 10, 11 and 10
 - **THEN** the tables of the first stand as at entry 1, the second counts all three entries, and the first store's tables, filled on by the second judge, are the second's
 
 #### Scenario: A ledger file with an entry of a later rule set
 
-- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 11
-- **THEN** it exits 3, naming entry 4 and rule set 11, and commits nothing
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 14
+- **THEN** it exits 3, naming entry 4 and rule set 14, and commits nothing
 
 ### Requirement: A skipped event leaves its leaf alone
 
@@ -354,3 +359,22 @@ The store SHALL hold the tables of the batches, `waiting_batches`, `waiting_batc
 
 - **WHEN** a table was edited by another program, and `boom verify` builds the tables again
 - **THEN** the log holds the same events, byte for byte, and each table equals the replay
+
+### Requirement: The map's tables are for a reader that runs no judge
+
+The store SHALL hold the tables of the context map, `map_repositories`, `map_contexts`, `map_relationships`, `map_claims`, `map_terms` and `map_narratives`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them, but `boom verify`, which checks them against a replay.
+
+#### Scenario: A row of the map edited by hand
+
+- **WHEN** another program changes the `statement` of a row of `map_contexts`, and `boom show <context> --json` runs
+- **THEN** the answer gives the statement that the context's author proposed
+
+#### Scenario: boom verify builds the map again
+
+- **WHEN** `boom verify --json` then runs
+- **THEN** it exits 0, names `map_contexts` as built again, and the row gives the statement that the context's author proposed
+
+#### Scenario: Tables of a boom that wrote no map
+
+- **WHEN** a store's tables were made by a boom that had no table of the map, and a command of this boom reads the store
+- **THEN** the tables are built again from the whole log, and the map's rows are those that a full replay gives

@@ -35,16 +35,16 @@ How boom's site, its pages, is published and served: as the component `site` of 
 
 ### Requirement: Main's gate builds the site's archive on the pool
 
-The gate of `main` in `.config/sluice.toml` SHALL require `site:archive`. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name `linux-x64` alone for `site:archive`, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`.
+The gate of `main` in `.config/sluice.toml` SHALL require `site:archive` where it requires any archive. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name `linux-x64` alone for `site:archive`, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`.
 
 #### Scenario: The gates as they land
 
 - **WHEN** `nix:test` reads `.config/sluice.toml`
-- **THEN** `main` requires `site:archive`, `main` and `bolt/*` each name `linux-x64` for it and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
+- **THEN** `main` requires `site:archive`, or none of the four archives, `main` and `bolt/*` each name `linux-x64` for it and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
 
 #### Scenario: A gate that does not build the archive on the pool
 
-- **WHEN** the case reads, each in place of the tree's policy, one whose `main` does not require `site:archive`, and one whose main builds it on `macos-arm64`
+- **WHEN** the case reads, each in place of the tree's policy, one whose `main` requires the program's archives and not `site:archive`, and one whose main builds it on `macos-arm64`
 - **THEN** it reports a line for each, naming the branch and `require` or `systems_for`
 
 ### Requirement: timber accepts the site on the pool's verdict

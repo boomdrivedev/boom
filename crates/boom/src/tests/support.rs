@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use base64::Engine as _;
 use boom::sign::{Key, Keys, SignError, Signer};
@@ -254,11 +254,12 @@ impl SoftKey {
 /// Keys made in software, each at a path in a test's folder with its
 /// public half beside it, `<path>.pub`, counting the signatures they
 /// make. A page signs on threads of its own, so the keys are shared
-/// between threads; a clone holds what they hold then.
+/// between threads; a clone holds what they hold then, and counts its
+/// signatures in the same count, so a test sees each one that a page made.
 pub struct SoftKeys {
     dir: PathBuf,
     keys: Mutex<HashMap<PathBuf, SoftKey>>,
-    signatures: AtomicUsize,
+    signatures: Arc<AtomicUsize>,
     told: Mutex<String>,
     asked: Mutex<Vec<Key>>,
 }
@@ -268,7 +269,7 @@ impl Clone for SoftKeys {
         SoftKeys {
             dir: self.dir.clone(),
             keys: Mutex::new(locked(&self.keys).clone()),
-            signatures: AtomicUsize::new(self.signatures()),
+            signatures: Arc::clone(&self.signatures),
             told: Mutex::new(self.told()),
             asked: Mutex::new(self.asked()),
         }
@@ -286,7 +287,7 @@ impl SoftKeys {
         SoftKeys {
             dir: dir.to_owned(),
             keys: Mutex::new(HashMap::new()),
-            signatures: AtomicUsize::new(0),
+            signatures: Arc::new(AtomicUsize::new(0)),
             told: Mutex::new(String::new()),
             asked: Mutex::new(Vec::new()),
         }
@@ -579,6 +580,20 @@ impl Place {
     /// The claim `name`, as `boom show --json` gives it.
     pub fn show(&self, target: &str) -> serde_json::Value {
         self.json(&["show", target])
+    }
+
+    /// The newest version of the claim `name` that an entry proposed, as
+    /// the entry holds it.
+    pub fn last_proposal(&self, name: &str) -> boom::claim::Proposal {
+        self.log()
+            .iter()
+            .rev()
+            .filter_map(|entry| boom::entry::Entry::parse(entry["signed"].as_str().unwrap()).ok())
+            .find_map(|entry| match entry.act {
+                boom::entry::Act::Proposed { claim, .. } if claim.name == name => Some(*claim),
+                _ => None,
+            })
+            .unwrap()
     }
 
     /// Where the store of the drive `local` is.
@@ -963,10 +978,21 @@ fn taking(
     opening
 }
 
+/// Each event of the pinned set, and `v99.Example`, which no set holds.
+const NAMES_OF_A_NEWER_BOOM: &[&str] = &{
+    let mut names = ["v99.Example"; boom::events::NAMES.len() + 1];
+    let mut at = 0;
+    while at < boom::events::NAMES.len() {
+        names[at] = boom::events::NAMES[at];
+        at += 1;
+    }
+    names
+};
+
 /// boom's store as a newer boom offers it, whose sync brings events that
 /// this boom does not read.
 const BROUGHT: weir_resident::check::Spoken = weir_resident::check::Spoken {
-    names: &["v1.Proposed", "v6.IntentAnswered", "v99.Example"],
+    names: NAMES_OF_A_NEWER_BOOM,
     checker: takes_everything,
     makers: &[],
 };
@@ -1475,7 +1501,8 @@ impl Place {
     }
 
     /// A note on paragraph `paragraph` of `target`, by the one person of
-    /// the store, signed by their key, giving its answer.
+    /// the store, its first where it registers several, with no key,
+    /// giving its answer.
     pub fn noted(&self, target: &str, paragraph: u64, words: &str) -> serde_json::Value {
         let paragraph = paragraph.to_string();
         let persons: Vec<String> = self
@@ -1488,15 +1515,14 @@ impl Place {
                 signed["person"].as_str().unwrap().to_owned()
             })
             .collect();
-        let key = self.key_of(&persons[0]);
         self.json(&[
             "note",
             target,
             "--paragraph",
             &paragraph,
             words,
-            "--key",
-            &key,
+            "--person",
+            &persons[0],
         ])
     }
 
@@ -1635,6 +1661,21 @@ pub fn held_to_the_judges_batches(db: &dyn boom::db::Db, at: &str) {
         .map(boom::batch::Closed::json)
         .collect();
     assert_eq!(closed, judged, "the closed batches after {at}");
+}
+
+/// Holds the rows of each table of the context map in `db` to the map that
+/// the judge computes from every claim of `db`, naming the table and `at`
+/// where they differ.
+pub fn held_to_the_map(db: &dyn boom::db::Db, at: &str) {
+    let state = boom::store::load_state(db).unwrap();
+    let repositories = boom_judge::tables::repository_names(db).unwrap();
+    for (table, rows) in boom::view::map(&state, &repositories) {
+        assert_eq!(
+            boom::ledger::rows_of(db, table).unwrap(),
+            rows,
+            "the rows of {table} after {at}"
+        );
+    }
 }
 
 /// The rows of the table `book` for the design book that `state` gives.

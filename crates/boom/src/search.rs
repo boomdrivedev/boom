@@ -36,7 +36,8 @@ pub struct Claim<'a> {
     pub legacy: Option<&'a str>,
     /// Its statement.
     pub statement: &'a str,
-    /// An imported rule's `###` heading, where it has one.
+    /// An imported rule's `###` heading, or the names of a relationship's
+    /// contexts and terms, where it has one.
     pub section: Option<&'a str>,
     /// Its scenarios.
     pub scenarios: &'a [String],
@@ -196,10 +197,7 @@ pub fn standing(
     let words_of = accepted
         .iter()
         .map(|(claim, version)| {
-            let key = (
-                claim.name.clone(),
-                claim.repository.clone().unwrap_or_default(),
-            );
+            let key = (claim.name.clone(), claim.binding.column());
             kept.remove(&key).ok_or_else(|| {
                 Failure::not_run(format!(
                     "the store's table search holds no words of {}@{}",
@@ -279,16 +277,23 @@ pub fn proposed(
             None => Ok(None),
         })
         .collect::<Result<Vec<_>, Failure>>()?;
+    let related: Vec<Option<String>> = waiting
+        .iter()
+        .map(|(_, version)| searched_of(version))
+        .collect();
     let searched: Vec<Claim<'_>> = waiting
         .iter()
         .zip(&bodies)
-        .map(|((claim, version), body)| {
+        .zip(&related)
+        .map(|(((claim, version), body), related)| {
             let imported = version.imported.as_ref();
             Claim {
                 name: &claim.name,
                 legacy: imported.and_then(|imported| imported.legacy.as_deref()),
                 statement: &version.proposal.statement,
-                section: imported.and_then(|imported| imported.section.as_deref()),
+                section: related
+                    .as_deref()
+                    .or_else(|| imported.and_then(|imported| imported.section.as_deref())),
                 scenarios: &version.proposal.scenarios,
                 body: body.as_deref(),
             }
@@ -306,6 +311,16 @@ pub fn proposed(
             }
         })
         .collect())
+}
+
+/// The names by which a search finds a relationship, its contexts and its
+/// terms: none for a version of another kind.
+pub fn searched_of(version: &crate::judge::Version) -> Option<String> {
+    version
+        .proposal
+        .relationship
+        .as_ref()
+        .map(crate::relationship::Relationship::searched)
 }
 
 /// `text` with its runs of whitespace made one space, and none at

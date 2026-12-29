@@ -7,10 +7,13 @@
 //! a-person-accepts-rejects-or-splits-an-intents-version;
 //! an-intent-is-proposed-in-progress-done-or-canceled).
 //!
-//! No key signs here: the store is the example `intents`, brought in as
+//! No key signs those: the store is the example `intents`, brought in as
 //! its events stand, and the key that a command asks for its signature
-//! keeps the bytes and makes none.
+//! keeps the bytes and makes none. The last tests sign, in a store of their
+//! own: an act with a field that boom does not know, which boom reads past
+//! (a-reader-ignores-properties-its-pinned-set-lacks).
 
+use std::path::Path;
 use std::sync::Mutex;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -567,10 +570,10 @@ fn an_act_on_a_version_that_its_person_had_not_read() {
 }
 
 /// Tables that the event 16 stopped, over the tables that it reads.
-struct Stale<'a>(&'a dyn Db);
+pub(super) struct Stale<'a>(pub(super) &'a dyn Db);
 
 /// The event that stops the tables of [`Stale`].
-fn stopping() -> Stopped {
+pub(super) fn stopping() -> Stopped {
     Stopped {
         number: 16,
         event: "v7.RepositorySet".to_owned(),
@@ -649,8 +652,9 @@ fn no_bytes_to_sign_from_stopped_tables() {
 }
 
 /// In a drive of the cloud whose cloud has taken no event, each act of a
-/// person's on a proposal, an intent's or a claim's, waits for the push,
-/// then says that the proposal is not in the cloud, and asks for no key.
+/// person's on a proposal that their key signs, an intent's or a claim's,
+/// waits for the push, then says that the proposal is not in the cloud, and
+/// asks for no key.
 #[test]
 fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
     let (example, mut place, key) = intents();
@@ -659,13 +663,12 @@ fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
     let before = example["events"].as_array().unwrap().len();
     let returns = format!("{RETURNS}@1106102d1dbb");
     let ships = "each-paid-order-ships-in-a-day@11695a46abce";
-    let commands: [&[&str]; 6] = [
+    let commands: [&[&str]; 5] = [
         &["intent", "accept", &returns],
         &["intent", "reject", &returns],
         &["accept", ships],
         &["reject", ships, "--drop"],
         &["reject", ships, "--reason", "Not yet."],
-        &["note", ships, "--paragraph", "0", "Say which day."],
     ];
     for command in commands {
         let mut args = command.to_vec();
@@ -683,4 +686,134 @@ fn an_act_on_a_proposal_that_the_cloud_does_not_hold() {
     assert!(key.told.lock().unwrap().is_empty());
     super::support::end_host(&place.store);
     assert_eq!(place.log().len(), before);
+}
+
+/// In a drive of the cloud whose cloud has taken no event, a person's note
+/// on a proposal is written, and names nothing that the cloud must hold
+/// first (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+#[test]
+fn a_note_on_a_proposal_that_the_cloud_does_not_hold() {
+    let (example, mut place, key) = intents();
+    super::host::attached(&mut place, &[boom::store::LOCAL]);
+    // A wait for the push would outlast the test's own bound.
+    place.env.push_wait = boom::store::PushWait(std::time::Duration::from_secs(600));
+    let before = example["events"].as_array().unwrap().len();
+    let ships = "each-paid-order-ships-in-a-day@11695a46abce";
+    let outcome = place.run_with(
+        &key,
+        &[
+            "note",
+            ships,
+            "--paragraph",
+            "0",
+            "Say which day.",
+            "--person",
+            "ada",
+        ],
+    );
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert!(key.asked.lock().unwrap().is_empty());
+    assert!(key.told.lock().unwrap().is_empty());
+    super::support::end_host(&place.store);
+    let log = place.log();
+    assert_eq!(log.len(), before + 1);
+    let last = log.last().unwrap();
+    assert_eq!(last["act"], "noted", "{last}");
+    assert_eq!(last["actor"], json!({"person": "ada"}), "{last}");
+    assert_eq!(last["signature"], Value::Null, "{last}");
+    assert_eq!(last["counted"], true, "{last}");
+    let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
+    assert!(signed.get("read_up_to").is_none(), "{signed}");
+}
+
+/// Brings ada's `act` on an intent as the sync brings it, its signed part
+/// with a field `name` that boom does not know, signed whole by ada's key
+/// `key`: the signed part, where its entry is the log's last and counts.
+fn brought_with_a_field(place: &Place, key: &str, act: boom::entry::Act, name: &str) -> String {
+    let entry = boom::entry::Entry {
+        at: 1_763_424_600,
+        rules: boom::judge::RULES,
+        read: Some(place.opened().reading("ada").unwrap()),
+        actor: boom::entry::Actor::Person("ada".to_owned()),
+        act,
+    };
+    let mut signed: Value = serde_json::from_str(&entry.signed_part()).unwrap();
+    signed[name] = json!("It shipped.");
+    let signed = signed.to_string();
+    let signature = place
+        .keys
+        .sign_with(Path::new(key), "boom", signed.as_bytes());
+    place.synced_by_hand(&[boom::entry::Event::of(&signed, Some(&signature), &[])]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["signed"], signed.as_str());
+    assert_eq!(logged["counted"], true, "{logged}");
+    signed
+}
+
+/// Ada's accept of an intent's version that waits, a `v7.IntentAnswered`
+/// whose signed part holds a field `seen_on` that she signed with the rest,
+/// counts, and the intent is in progress.
+#[test]
+fn an_answer_with_a_field_that_boom_does_not_know() {
+    let place = Place::new();
+    let ada = place.made();
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        ORDERS,
+        "Each order ships within a day.",
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(place.json(&["intent", "show", ORDERS])["state"], "proposed");
+    let accept = boom::entry::Act::IntentAnswered {
+        name: ORDERS.to_owned(),
+        version: proposed["version"].as_str().unwrap().to_owned(),
+        answer: boom::entry::IntentAnswer::Accept,
+        into: Vec::new(),
+    };
+    brought_with_a_field(&place, &ada, accept, "seen_on");
+    assert_eq!(
+        place.event_names().last().map(String::as_str),
+        Some("v7.IntentAnswered")
+    );
+    assert_eq!(
+        place.json(&["intent", "show", ORDERS])["state"],
+        "in_progress"
+    );
+}
+
+/// Ada's mark done of an intent in progress, a `v6.IntentMarkedDone` whose
+/// signed part holds a field `reason` that she signed with the rest,
+/// counts, the intent is done, and the signed part does not hold to
+/// `intent_marked_done_entry`.
+#[test]
+fn a_mark_done_with_a_field_that_it_does_not_hold() {
+    let place = Place::new();
+    let ada = place.made();
+    let proposed = place.json(&[
+        "intent",
+        "propose",
+        ORDERS,
+        "Each order ships within a day.",
+        "--key",
+        &ada,
+    ]);
+    assert_eq!(
+        place.json(&["intent", "show", ORDERS])["state"],
+        "in_progress"
+    );
+    let done = boom::entry::Act::IntentMarkedDone {
+        name: ORDERS.to_owned(),
+        version: proposed["version"].as_str().unwrap().to_owned(),
+    };
+    let signed = brought_with_a_field(&place, &ada, done, "reason");
+    assert_eq!(place.json(&["intent", "show", ORDERS])["state"], "done");
+    assert_eq!(
+        boom::entry::held_to_definition("v6.IntentMarkedDone", &signed),
+        Err(
+            "its signed part does not hold to intent_marked_done_entry: its root fails `additionalProperties`"
+                .to_owned()
+        )
+    );
 }

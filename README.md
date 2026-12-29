@@ -45,8 +45,10 @@ claims that hold.
   version of a claim that names the intents it came from, version 6
   the five events of an intent, and version 7 `v7.IntentAnswered`, a
   person's accept, reject or split of an intent's version, which boom
-  writes in place of version 6's answer, and `v7.RepositorySet`, which
-  boom does not read yet. An accept
+  writes in place of version 6's answer, and `v7.Proposed` and `v7.RepositorySet`,
+  which boom does not read yet. Version 8 holds `v8.Proposed`, as which
+  boom writes a relationship, and `v8.Deprecated` and `v8.RepositorySet`,
+  which boom does not read yet. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
@@ -92,7 +94,9 @@ claims that hold.
   it names. The example
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
-  `intents` holds each act on an intent and each of its states. Each image of a page keeps the address that its body
+  `intents` holds each act on an intent and each of its states, and
+  `relationships` a relationship of each form, and `context-map` each part
+  of the context map. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
   compare its rows, its batches, its pages, its notes, its sends, its
   book, its levels and its acts, so a reader that makes boom's tables holds itself
@@ -156,19 +160,24 @@ claims that hold.
   base and the claims that rest on the claim. `boom show --artifact
   <fingerprint>` writes the bytes of a file that boom keeps. boom builds
   the graph from the edges when asked, and keeps no graph.
-- **A term is a word and its meaning in one repository or the whole
-  system.** `boom propose term <word> <meaning> --repository <name>`
-  proposes one for a repository, and `--system` for the whole system.
-  Each `--replaces <old word>` names an old word that the term replaces.
-  A term binds one repository or the whole system, and never a context,
-  so one word can have a term in each repository, with a meaning for
-  each. Where one word has a term of the whole system and a term of a
-  repository, the term of the repository stands in that repository, and
-  the term of the whole system stands in each other repository. An
-  amendment of a term binds what its base binds. A person signs the old
-  words with the term. boom keeps them in the log alone: `boom show`
-  gives them to the person who accepts, and `boom query` and `boom
-  search` never give them. No list of old words goes into a repository.
+- **A term is a word and its meaning in one context, one repository or
+  the whole system.** A term binds the one context that defines it:
+  `boom propose term <word> <meaning> --context <name>` proposes it.
+  `--repository <name>` proposes a term of a repository, and `--system`
+  one of the whole system. Each `--replaces <old word>` names an old word
+  that the term replaces. One word can have a term in each of two
+  contexts, with a meaning for each, and boom refuses a term for two
+  contexts: words that contexts share bind a context drawn for them.
+  Where a file is named, the narrowest term of a word stands: the term
+  of the file's context, then the term of its repository, then the term
+  of the whole system. An amendment of a term binds what its base binds,
+  with one exception: `--amends <version> --context <name>` moves an
+  accepted term of a repository or of the whole system to one context,
+  and the accept of the move takes the wider term out of force. A person
+  signs the old words with the term. boom keeps them in the log alone:
+  `boom show` gives them to the person who accepts, and `boom query` and
+  `boom search` never give them. No list of old words goes into a
+  repository.
 - **A context owns paths.** `boom propose context <name> <statement>
   --path <repository>:<pattern>` proposes a context, and `--path` can
   come more than one time. Each glob names its repository, such as
@@ -178,6 +187,30 @@ claims that hold.
   version's fingerprint, so a person signs them. A context binds the
   repositories that its globs name. Until someone draws a context, each
   repository is one context, and drawing a context moves no claim.
+- **A context says its responsibility and has a language.** Its statement
+  says what it is responsible for, and its body says what it offers its
+  neighbours and what it leaves to them. Its language is the accepted
+  terms that bind it. `boom query` gives each context with its body and
+  its language, and in JSON as `body_text` and `language`. The page of a
+  context gives the three under "What it is responsible for", "What it
+  offers and leaves" and "Its language".
+- **A relationship says how two contexts relate.** `boom propose
+  relationship <name> <statement> --pattern <pattern>` proposes one, and
+  its statement says why they relate so. A partnership and a shared
+  kernel join two equals, each named with `--between`. Each other pattern
+  names `--upstream` and `--downstream`, and each side has its roles. The
+  pattern is one of `partnership`, `shared_kernel`, `customer_supplier`,
+  `conformist`, `anticorruption_layer`, `open_host_service` and
+  `published_language`. `--term <term>=<context>` names a term that
+  crosses, and the context that defines it. Between two contexts, a term
+  crosses in one relationship alone, and where a person accepts more than
+  one relationship of the two, each names its terms. A relationship binds
+  the repositories of its two contexts, at the versions that it names. A
+  person accepts it only between accepted contexts, accepted before it or
+  in the same accept. `boom show`, `boom query` and `boom search` give it
+  in one line, such as `catalog -> checkout: conformist; price crosses,
+  catalog defines it`. It is no rule, so `boom rules` gives none. An agent
+  gets the relationships of a context at its first edit there.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
   and consequences. An invariant's body is optional and says what it
@@ -319,7 +352,9 @@ claims that hold.
   of an intent, from the tables alone, and the bytes that a signature
   signs over it, which a passkey signs as its challenge. `boom page` and
   `boom intent` write their acts through it, so the machine and a page sign one signed part for
-  one act. It gives the authors of a person's accept or reject: the
+  one act. It prepares a person's note too, with its name and no bytes to
+  sign, since no key signs a note, and `boom note` and `boom page` append
+  what it prepares. It gives the authors of a person's accept or reject: the
   person, each version that it names with the actor of the entry that
   proposed it, and whether the person proposed one of them, so the
   cloud refuses a member's act on their own proposal with no copy of
@@ -329,12 +364,20 @@ claims that hold.
   change them for each event, the rows of a table, the batches that
   wait, and the closed batches, the page of a claim's version, the
   design book, each level with its claims, as `levels`, the signed part of a person's act with the bytes that
-  its signature signs beside them, and, as `authors`, the authors of a
-  person's act, as JSON text, and reads the tables
+  its signature signs beside them, as `authors`, the authors of a
+  person's act, and, as `note`, the signed part of a person's note, as
+  JSON text, and reads the tables
   through a function that its host gives, so a page or a cloud object
   makes boom's tables and shows what waits, what a person closed, a
-  narrative with its notes and the book, and writes a person's act, with
-  boom's own judge.
+  narrative with its notes and the book, and writes a person's act and
+  their note, with boom's own judge.
+  The materializer also writes the context map as rows, for a reader that
+  runs no judge: each repository in `map_repositories`, each accepted
+  context in `map_contexts` and each accepted relationship in
+  `map_relationships`, the claims behind a relationship in `map_claims`,
+  the terms that cross it in `map_terms`, and the narratives that cross a
+  context or a relationship in `map_narratives`. Such a reader draws the
+  map with SQL alone. No command and no page of `boom page` draws it.
   boom's flake gives the module as the package `boom-judge-wasm`, built
   by `crates/judge/build-wasm.sh`, the script that the module's test
   builds it with, so the module that a page loads is the one that the
@@ -475,7 +518,9 @@ claims that hold.
   its line and the term that replaces it, and exits 2 where it finds
   one. It finds the repository of each file as `boom query` finds the
   repository of a session, and checks the file against the terms that
-  stand there: those of the repository, and those of the whole system.
+  stand for that file: those of its contexts, then those of the
+  repository, then those of the whole system. A word that is itself a
+  term of the file's context is no old word there.
   It matches an old word in another form, case
   or accent, an old word of two words in their order, and the words of
   a name in code, such as `RefundTotal`, but never an old word inside a
@@ -529,38 +574,43 @@ claims that hold.
   `boom show <name>@<version> --paragraphs` gives one line for each
   paragraph: its number, its kind and its words. With `--json`, `boom
   show <name>@<version>` gives each paragraph with its fingerprint too.
-- **A person writes a note on any claim.** A note is on one paragraph
-  of a version of any claim: its statement, paragraph 0, or a paragraph
-  of its body. A person writes it with `boom note <name>@<version>
-  --paragraph <n> "<words>"`, or in the form of a page. A note is an act
-  of the person's, signed by their key: the one `--key` names, else the
-  key of Boom's settings. `--selected "<words>"` gives the words of the
-  paragraph that the note is about. boom keeps them with a few words
-  before and after them, so a reader finds them again. boom refuses
-  words that the paragraph does not hold, or holds more than one time.
-- **A person reads a narrative on a page and writes notes on it.**
-  `boom page <name>` serves the page of the narrative on `127.0.0.1` and
-  opens it in the browser. The page gives the title and each paragraph
-  with its number, each included claim after the first paragraph that
-  names it, and each note at its paragraph, with its selected words
-  marked. It draws the paragraphs, the place of each included claim and
-  each note from the page that boom's judge gives. The title and each
-  paragraph have a form for a note, with one box, "Your note on ¶<n>".
-  A note from the page is on its whole paragraph, and the page selects
-  no words: a person who means a few words quotes them in the note. The
-  page of a claim gives its statement and each paragraph of its body
-  with the same form. The page signs the note of its form with the key of
-  Boom's settings, and gives no form where they name none of the
-  person's. boom computes the page
-  from the log for each request, and no file holds it. The page loads
-  nothing from another host. A `mermaid` code block in a body shows as a
-  picture, drawn by Mermaid's script, which boom holds in its binary and
-  serves itself. A narrative's page, a claim's page and "Waiting on
-  you" run boom's own script, which boom serves the same way. The page
-  shows each image
-  that the version names, and boom serves the image that this machine
-  keeps under the token at `images/sha256-<hex>`, with the type that its
-  bytes give and a policy
+- **A person writes a note on any claim.** A note is on one paragraph of
+  a version of any claim: its statement, paragraph 0, or a paragraph of
+  its body. A person writes it with `boom note <name>@<version>
+  --paragraph <n> "<words>"`, or in the form of a page. A note is an
+  entry with the person's name and no key, so a review of ten notes
+  takes no touch, and the one touch that ends the round covers each note
+  that it names. `--person <name>` names the person, else the one person
+  that the store registers. From rule set 11 a note with a signature
+  counts for nothing. A note may be on a version of any status, and one
+  on a draft that a newer draft supersedes stays open. `--selected
+  "<words>"` gives the words of the paragraph that the note is about.
+  boom keeps them with a few words before and after them, so a reader
+  finds them again. boom refuses words that the paragraph does not hold,
+  or holds more than one time.
+- **A person reads a narrative on a page and writes notes on it.** `boom
+  page <name>` serves the page of the narrative on `127.0.0.1` and opens
+  it in the browser. The page gives the title and each paragraph with
+  its number, each included claim after the first paragraph that names
+  it, and each note at its paragraph, with its selected words marked. It
+  draws the paragraphs, the place of each included claim and each note
+  from the page that boom's judge gives. The title and each paragraph
+  have a form for a note, with one box, "Your note on ¶<n>". A note from
+  the page is on its whole paragraph, and the page selects no words: a
+  person who means a few words quotes them in the note. The page of a
+  claim gives its statement and each paragraph of its body with the same
+  form. The page writes the note of its form at once and asks for no
+  key, also while the key of an act waits. The note is of the person who
+  holds the key of Boom's settings, else of the one person registered;
+  where the page knows neither, it gives no form and says why. boom
+  computes the page from the log for each request, and no file holds it.
+  The page loads nothing from another host. A `mermaid` code block in a
+  body shows as a picture, drawn by Mermaid's script, which boom holds
+  in its binary and serves itself. A narrative's page, a claim's page
+  and "Waiting on you" run boom's own script, which boom serves the same
+  way. The page shows each image that the version names, and boom serves
+  the image that this machine keeps under the token at
+  `images/sha256-<hex>`, with the type that its bytes give and a policy
   under which a script inside an SVG never runs. A click on a figure, an
   image or a diagram, shows it over the whole window, and Escape closes
   it. The Left and Right arrow keys, a swipe or the Figures control step
@@ -642,31 +692,35 @@ claims that hold.
   one entry that their key signs one time. `boom reject
   <name>@<version>... --send-back` names each note of the claims that it
   rejects that no version answers once the reject counts, and lists each
-  note before the key signs. A note whose answer it rejects is open again.
-  `boom reject ... --drop` names no note. A send back that names a note,
-  and a drop, need no `--reason`. Under each batch of "Waiting on you",
-  `boom page` gives Accept, where boom takes the batch, Send back with
-  the number of its open notes, and Drop, with a field for the reason,
-  and signs the act with the key of Boom's settings. With no key there,
-  it gives the command of each. The page of a proposed narrative that
-  heads a batch gives the same acts. Rule set 4 lets a reject say
-  `send_back` or `drop`.
-- **The page asks for the touch.** `boom page` signs each act on a
-  thread of its own, one at a time, and the form's answer waits for it
-  while the page answers each other request; no page reloads itself.
-  The paragraph or the batch where the act was made says "Touch your
-  security key to sign the note." and "Touch your security key when it
+  note before the key signs. A note whose answer it rejects is open
+  again. `boom reject ... --drop` names no note. A send back that names
+  a note, and a drop, need no `--reason`. Under each batch of "Waiting
+  on you", `boom page` gives Accept, where boom takes the batch, Send
+  back with the number of its open notes, and Drop, with a field for the
+  reason, and signs the act with the key of Boom's settings. With no key
+  there, it gives the command of each. Above the form's buttons it gives
+  each note that the send back carries, with its version, its paragraph, its
+  person and its words. Where another note was written after the page
+  was drawn, a send back asks for no key and writes nothing, and the
+  batch says that its open notes changed and gives them. The page of a
+  proposed narrative that heads a batch gives the same acts. Rule set 4
+  lets a reject say `send_back` or `drop`.
+- **The page asks for the touch.** `boom page` signs each accept, send
+  back and drop on a thread of its own, one at a time, and the form's
+  answer waits for it while the page answers each other request; no page
+  reloads itself. The batch where the act was made says "Touch your
+  security key to sign the accept." and "Touch your security key when it
   blinks", with the key's kind, its fingerprint and its path. On a
   narrative's page, a claim's page and "Waiting on you", the other forms
   wait meanwhile, each note form that the person had open comes back
   open with its words, and each reason written on another batch comes
-  back in its form. Once the key
-  has waited 120 seconds, the page lets the signature go, ends the
-  `ssh-keygen` that it started, so the key is free, writes no act, and
-  says that the signature timed out, with the form and its words and
-  Try again. Where the key's program fails, the place says what to do,
-  as "Boom couldn't reach your security key. Check that it's plugged in,
-  then try again.", with the program's own words under it.
+  back in its form. Once the key has waited 120 seconds, the page lets
+  the signature go, ends the `ssh-keygen` that it started, so the key is
+  free, writes no act, and says that the signature timed out, with the
+  form and its words and Try again. Where the key's program fails, the
+  place says what to do, as "Boom couldn't reach your security key.
+  Check that it's plugged in, then try again.", with the program's own
+  words under it.
 - **boom wait returns when the round ends.** `boom wait
   <name>@<version>` reads the log until the person's round on that
   version, or on the newest draft of its line, ends. `boom wait --origin
@@ -694,12 +748,12 @@ claims that hold.
   program that gives its passphrase:
   `key = { path = "~/.ssh/id_ed25519_sk", askpass = "~/bin/boom-askpass" }`.
   `boom accept`, `reject`, `approve`, `register`, `key`, `repo` and a
-  person's act on an intent then sign
-  with that key when no `--key` is given, and `ssh-keygen` gets the
-  passphrase from the program as `SSH_ASKPASS`. The page gives each
-  command with no `--key`, and signs a note and the acts of a round with
-  that key. Boom never reads the passphrase, and the
-  log holds none of the file.
+  person's act on an intent then sign with that key when no `--key` is
+  given, and `ssh-keygen` gets the passphrase from the program as
+  `SSH_ASKPASS`.
+  The page gives each command with no `--key`, and signs the acts of a
+  round with that key, whose holder is the person of its notes. Boom
+  never reads the passphrase, and the log holds none of the file.
 - **A proposal warns of a plan word.** A claim says what the system is
   and does, and never the plan. `boom propose` warns of each plan word
   in the statement or the body: `wave`, `phase`, `milestone`, `sprint`,
@@ -723,6 +777,9 @@ boom import adr docs/adr --repository shop --drafts drafts.json --provenance run
 boom show money-has-currency --json
 boom propose context shop-billing "The billing of the shop." \
   --path 'shop:src/billing/**' --provenance run-3
+boom propose relationship shop-orders-serve-billing "Billing takes each order as it is." \
+  --pattern conformist --upstream shop-orders --downstream shop-billing \
+  --term order=shop-orders --provenance run-3
 boom rules --repository shop
 boom query --repository shop
 boom query --path shop:src/billing/refund.rs
@@ -758,8 +815,9 @@ boom log
 An agent in a session runs `boom page <name> --no-open` in the
 background and gives the person the URL that boom prints. boom stops
 the page after 60 minutes with no request, or after the minutes that
-`--idle` names. A note is of the person who holds the key that signs it,
-the key of Boom's settings, and no option names the person.
+`--idle` names. A note from the page is of the person who holds the key
+of Boom's settings, else of the one person registered, and no option of
+`boom page` names the person.
 
 `boom query` writes its words to standard output alone, so a harness
 can put them in an agent's context as they are. A person or a script
@@ -789,15 +847,18 @@ standard input and answers with the JSON of Claude Code, or nothing.
   `MultiEdit`. It stops a write that holds an old word of an accepted
   term, and the agent reads the term to write in its place. At the
   first edit of a file in a context in a session, it stops the edit and
-  gives the rules of that context, each with its body: what breaks the
-  rule, what does not, and its source. The agent then makes the edit
+  gives the accepted relationships of that context, one line each, and
+  its rules, each with its body: what breaks the rule, what does not,
+  and its source. The agent then makes the edit
   again, and the hook is silent for that context in that session.
 - Three skills teach an agent to use Boom, in any repository that boom
   serves and with no other tool. `using-boom` reads and cites claims,
   and names the acts that are a person's. `proposing-claims` proposes
   each kind: one sentence in the place of many rules, its fields,
   Plain, no plan word, the level where the sentence holds, the links,
-  drafts and batches. `writing-narratives` explains a design in a
+  drafts and batches. It holds a guide to contexts and context maps,
+  `context-maps.md`, which an agent reads before it proposes a context or
+  a relationship. `writing-narratives` explains a design in a
   narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.
@@ -936,9 +997,10 @@ tag.
 
 ## What it will do
 
-- **Views computed.** boom computes the rules for a scope, the decision
-  records in MADR and the context map from the ledger, as it computes
-  the design book. It writes none of them into a
+- **Views computed.** boom computes the rules for a scope and the decision
+  records in MADR from the ledger, as it computes the design book. The
+  context map is there as rows of the store's tables, and boom itself
+  draws none. It writes none of these views into a
   repository: a repository's agents get its rules from `boom query`
   (records 0005 and 0008).
 - **Checked at the merge.** `boom check` reads a change against the
@@ -951,7 +1013,7 @@ tag.
 |---|---|
 | `crates/boom` | the engine, a library, with the commands of `boom`: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
 | `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
-| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
+| `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |

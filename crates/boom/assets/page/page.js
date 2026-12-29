@@ -272,13 +272,14 @@
   const noteForms = () => Array.from(main.querySelectorAll("details.write form"));
   const actForms = () => Array.from(main.querySelectorAll("form.round"));
 
-  // While a form's act waits for the key, the form shows the box that
-  // asks for the touch, and each other note and act form is disabled
-  // until the answer comes, so nothing that the person starts there is
-  // lost. The form takes with it the words of each other note form that
-  // is open, which the page of the answer draws open again, and the
-  // reason of each other batch's form that holds one, which it draws in
-  // that form again.
+  // While an act waits for the key, its form shows the box that asks for
+  // the touch. No key signs a note, so its form shows none
+  // (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). Each other
+  // note and act form is disabled until the answer comes, so nothing that
+  // the person starts there is lost. The form takes with it the words of
+  // each other note form that is open, which the page of the answer draws
+  // open again, and the reason of each other batch's form that holds one,
+  // which it draws in that form again.
   const asking = document.querySelector("template.asking");
   let sent = null;
   const acts = { accept: "accept", "send-back": "send back", drop: "drop" };
@@ -318,7 +319,7 @@
         add(form, "keep-words", reason);
       }
     }
-    if (asking) {
+    if (asking && actForms().includes(form)) {
       const box = asking.content.firstElementChild.cloneNode(true);
       const act = form.dataset.act ?? acts[event.submitter?.value] ?? "act";
       for (const word of box.querySelectorAll(".act")) {

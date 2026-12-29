@@ -56,7 +56,7 @@ The attachment of a context version SHALL hold the repositories that its globs n
 
 ### Requirement: A claim binds a context
 
-`--context <name>` SHALL bind a version to the context of that name. The entry SHALL store `<name>@<version>` in the `contexts` of its attachment: the accepted version of the context, or its newest version when none is accepted. `--context <name>@<version>` SHALL store that version. Boom SHALL refuse a name that is not a context of the store, and a version that the context does not have. Boom SHALL refuse `--context` on a term.
+`--context <name>` SHALL bind a version to the context of that name. The entry SHALL store `<name>@<version>` in the `contexts` of its attachment: the accepted version of the context, or its newest version when none is accepted. `--context <name>@<version>` SHALL store that version. Boom SHALL refuse a name that is not a context of the store, and a version that the context does not have.
 
 #### Scenario: Bound to a context
 
@@ -76,7 +76,7 @@ The attachment of a context version SHALL hold the repositories that its globs n
 #### Scenario: A term bound to a context
 
 - **WHEN** an agent proposes a term with `--context sluice-overview`
-- **THEN** boom exits 2 and says that a term binds one repository, and boom appends nothing
+- **THEN** boom exits 0, and the entry holds `attach` with `contexts` `["sluice-overview@<v1>"]` and no `repositories`
 
 ### Requirement: The same binding by name
 
@@ -89,7 +89,7 @@ Two attachments SHALL be the same when they name the same repositories and the s
 
 ### Requirement: The claims for a path
 
-`boom query --path <repository>:<path>` SHALL give each claim whose accepted version binds one of these: the whole system, the repository of the path, or a context with a match. A context has a match when a glob of its accepted version matches the path. Boom SHALL match the text of the path and SHALL NOT read a repository. A binding to a context with no accepted version SHALL match no path. Without `--path`, `boom query` SHALL NOT give a claim that binds only contexts.
+`boom query --path <repository>:<path>` SHALL give each claim whose accepted version binds one of these: the whole system, the repository of the path, or a context with a match. A context has a match when a glob of its accepted version matches the path. Boom SHALL match the text of the path and SHALL NOT read a repository. A binding to a context with no accepted version SHALL match no path. Without `--path`, `claims` SHALL NOT hold a claim that binds only contexts.
 
 #### Scenario: A file in a context
 
@@ -205,3 +205,37 @@ With `--path`, the JSON SHALL give `paths`: each path, in the order given, with 
 
 - **WHEN** the accepted version of `the-overview-names-each-branch` binds `sluice-overview`, and `boom show sluice-overview --json` runs
 - **THEN** `bound` gives `the-overview-names-each-branch` and its version
+
+### Requirement: boom page gives a context's responsibility and language
+
+On `boom page`, the page of a context SHALL give its statement as what it is responsible for, its body as what it offers its neighbours and leaves to them, and, under "Its language", each accepted term that binds it, by name, with its meaning and a link to its page. It SHALL give no old word there. Where the version has no body, or no accepted term binds the context, the page SHALL say so. Each paragraph SHALL keep its number and its note form.
+
+#### Scenario: A context with a language
+
+- **WHEN** `checkout` is accepted with a body, the terms `cart` and `order-placed` are accepted for it, and its page is asked for
+- **THEN** the page gives the statement under "What it is responsible for", the body under "What it offers and leaves", and under "Its language" `cart` and then `order-placed`, each with its meaning and a link
+
+#### Scenario: A term given one time
+
+- **WHEN** an invariant and a term bind `checkout`, and its page is asked for
+- **THEN** the term is under "Its language" alone, and the invariant is under the accepted claims that bind the context
+
+#### Scenario: A context with no body and no term
+
+- **WHEN** a context is accepted with no body, no accepted term binds it, and its page is asked for
+- **THEN** the page says that the context does not say what it offers and leaves, and that no accepted term binds it
+
+#### Scenario: A term that waits
+
+- **WHEN** the only term that binds `checkout` waits, and the page of `checkout` is asked for
+- **THEN** the page says that no accepted term binds it
+
+#### Scenario: A note on a context's paragraph
+
+- **WHEN** the page of a context whose body has two paragraphs is asked for
+- **THEN** the statement is paragraph 0, the paragraphs of the body are 1 and 2, and each has its note form
+
+#### Scenario: The terms view by context
+
+- **WHEN** the term `cart` is accepted for `checkout`, and the terms view is asked for
+- **THEN** the view gives `cart` with its meaning under `checkout`

@@ -29,9 +29,9 @@ const CHECKOUT: &str = "checkout-in-under-a-minute";
 const TO_DO: &str = "No key was asked to sign: update boom on this machine, and then act again";
 
 /// A place of ada, an owner whose key the settings name, and bo, with a
-/// claim to accept, one to reject, one to note, and an intent, each
-/// proposed by an agent; and each act that a person's key signs on them,
-/// with the event that it writes.
+/// claim to accept, one to reject, and an intent, each proposed by an agent;
+/// and each act that a person's key signs on them, with the event that it
+/// writes.
 fn acts(place: &Place) -> Vec<(Vec<String>, &'static str)> {
     let ada = place.made();
     let bo = place.registered(&ada, "bo", 2);
@@ -41,7 +41,6 @@ fn acts(place: &Place) -> Vec<(Vec<String>, &'static str)> {
     place.json(&["key", "add", "bo", &format!("{second}.pub"), "--key", &ada]);
     let accepted = place.proposed(MONEY, "Every amount names its currency.");
     let rejected = place.proposed("orders-are-paid-once", "An order is paid once.");
-    let noted = place.proposed("names-no-plan", "A claim names no plan.");
     let intent = place.json(&[
         "intent",
         "propose",
@@ -83,16 +82,6 @@ fn acts(place: &Place) -> Vec<(Vec<String>, &'static str)> {
                 "Not yet.",
             ]),
             "v1.Rejected",
-        ),
-        (
-            act(&[
-                "note",
-                &format!("names-no-plan@{noted}"),
-                "--paragraph",
-                "0",
-                "Say what a plan is.",
-            ]),
-            "v1.Noted",
         ),
         (
             act(&["intent", "accept", &format!("{CHECKOUT}@{intent}")]),
@@ -154,6 +143,35 @@ fn an_act_touches_the_key_only_where_the_store_takes_its_event() {
     each_refused_untouched(&place, &acts);
     place.env.store_speaks = boom::store::Speaks::default();
     each_written_with_one_touch(&place, &acts);
+}
+
+/// A note takes no key and no look: on a store that does not take its
+/// event, its commit refuses it, naming the event, and nothing is appended.
+#[test]
+fn a_note_whose_event_the_store_does_not_take() {
+    let mut place = Place::new();
+    place.made();
+    let version = place.proposed(MONEY, "Every amount names its currency.");
+    let log = place.log();
+    place.env.store_speaks = NO_ACTS;
+    let args = [
+        "note",
+        &format!("{MONEY}@{version}"),
+        "--paragraph",
+        "0",
+        "Name the code.",
+    ]
+    .map(str::to_owned);
+    let (outcome, touched) = touches(&place, &args);
+    assert_eq!(outcome.code, 2, "{outcome:?}");
+    assert!(
+        outcome
+            .stderr
+            .contains("the store `boom_local` refused the commit, as its event `1`, `v1.Noted`,"),
+        "{outcome:?}"
+    );
+    assert_eq!(touched, 0, "a note touched a key");
+    assert_eq!(place.log(), log);
 }
 
 /// A `boom host` of the folder `folder` whose stores offer the events of
@@ -300,9 +318,10 @@ fn page(place: &Place, keys: &Arc<support::SoftKeys>) -> Served {
 }
 
 /// An accept and a note from the page, on a store that does not take their
-/// events, are each refused with no touch, saying the event and what to do,
-/// the note at its paragraph with its form and the person's words again; on
-/// a store that takes them, each is written with one.
+/// events, are each refused with no touch, saying the event, the accept with
+/// what to do and the note at its paragraph with its form and the person's
+/// words again; on a store that takes them, the accept is written with one
+/// touch and the note with none.
 #[test]
 fn an_act_of_the_page_touches_the_key_only_where_the_store_takes_its_event() {
     let mut place = Place::new();
@@ -347,10 +366,10 @@ fn an_act_of_the_page_touches_the_key_only_where_the_store_takes_its_event() {
             html
         } else {
             assert_eq!(response.status, 400, "{}", response.body);
+            assert!(response.body.contains(TO_DO), "{}", response.body);
             response.body
         };
         assert!(said.contains(event), "{said}");
-        assert!(said.contains(TO_DO), "{said}");
     }
     assert_eq!(keys.signatures(), before, "the page touched the key");
     drop(refusing);
@@ -358,10 +377,11 @@ fn an_act_of_the_page_touches_the_key_only_where_the_store_takes_its_event() {
 
     place.env.store_speaks = boom::store::Speaks::default();
     let taking = page(&place, &keys);
-    for (at, (path, body, _)) in sends.iter().enumerate() {
+    for (path, body, _) in &sends {
         let response = send(&taking, path, body);
         assert_eq!(response.status, 303, "{}", response.body);
-        assert_eq!(keys.signatures(), before + at + 1);
+        // The accept's touch, and none for the note after it.
+        assert_eq!(keys.signatures(), before + 1);
     }
     drop(taking);
     assert_eq!(place.log().len(), log.len() + 2);

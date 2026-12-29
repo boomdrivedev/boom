@@ -15,6 +15,7 @@ use super::{
 };
 use crate::claim::{Kind, Origin};
 use crate::judge::{Claim, State, Status, Version};
+use crate::relationship::{Piece, Relationship};
 use crate::settings::Signing;
 use crate::store;
 use crate::view::{ClaimLevel, Held, LevelClaims};
@@ -66,6 +67,7 @@ impl Of {
                 Kind::Assumption,
                 Kind::Term,
                 Kind::Context,
+                Kind::Relationship,
             ],
         }
     }
@@ -75,7 +77,7 @@ impl Of {
         match self {
             Of::Rules => "Each accepted invariant and assumption, by the level that it binds: what an agent keeps and what it assumes.",
             Of::Decisions => "Each accepted decision, by the level that it binds, in the order that a person accepted them.",
-            Of::Terms => "Each accepted term, by its repository: its word and its meaning.",
+            Of::Terms => "Each accepted term, by the level that it binds: its word and its meaning.",
             Of::Claims => "Each accepted claim of every kind but narrative and outline, by the level that it binds, then by kind.",
         }
     }
@@ -415,16 +417,23 @@ fn kept<'a>(
             None => Ok(None),
         })
         .collect::<Result<Vec<_>, Failure>>()?;
+    let related: Vec<Option<String>> = held
+        .iter()
+        .map(|(_, version)| crate::search::searched_of(version))
+        .collect();
     let searched: Vec<crate::search::Claim<'_>> = held
         .iter()
         .zip(&bodies)
-        .map(|((claim, version), body)| {
+        .zip(&related)
+        .map(|(((claim, version), body), related)| {
             let imported = version.imported.as_ref();
             crate::search::Claim {
                 name: &claim.name,
                 legacy: imported.and_then(|imported| imported.legacy.as_deref()),
                 statement: &version.proposal.statement,
-                section: imported.and_then(|imported| imported.section.as_deref()),
+                section: related
+                    .as_deref()
+                    .or_else(|| imported.and_then(|imported| imported.section.as_deref())),
                 scenarios: &version.proposal.scenarios,
                 body: body.as_deref(),
             }
@@ -725,6 +734,9 @@ fn item_html(
     } else {
         let _ = write!(html, "<p>{}</p>", escape(&version.proposal.statement));
     }
+    if let Some(relationship) = &version.proposal.relationship {
+        let _ = write!(html, "<p>{}</p>", line_html(relationship, base));
+    }
     if version.proposal.body.is_some() && of != Of::Terms {
         let body = body_text(conn, version.proposal.body.as_deref())?;
         let _ = write!(
@@ -850,10 +862,24 @@ pub fn claim_page(
         }
         html
     };
+    // A context's statement says what the context is responsible for
+    // (a-context-states-what-it-is-responsible-for).
+    let responsible = if claim.kind == Kind::Context {
+        "<h2 id=\"responsible\">What it is responsible for</h2>\n"
+    } else {
+        ""
+    };
     let mut main = format!(
-        "<section class=\"title\" id=\"p0\"><h1>{}</h1>{}</section>\n<p class=\"meta\">{} <code>{at}</code> · <span class=\"status\">{}</span> · proposed by {}",
+        "{responsible}<section class=\"title\" id=\"p0\"><h1>{}</h1>{}</section>\n{}<p class=\"meta\">{} <code>{at}</code> · <span class=\"status\">{}</span> · proposed by {}",
         escape(&shown.proposal.statement),
         notes_on(0),
+        page.relationship
+            .as_ref()
+            .map(|relationship| format!(
+                "<p class=\"line\">{}</p>\n",
+                line_html(relationship, base)
+            ))
+            .unwrap_or_default(),
         claim.kind.as_str(),
         shown.status.as_str(),
         escape(&actor_words(&shown.proposer)),
@@ -905,6 +931,15 @@ pub fn claim_page(
         );
     }
     main.push_str(&no_form_hint(context));
+    let of_context = claim.kind == Kind::Context;
+    if of_context {
+        main.push_str("<h2 id=\"offers\">What it offers and leaves</h2>\n");
+        if page.paragraphs.len() <= 1 {
+            main.push_str(
+                "<p class=\"hint\">It does not say what it offers its neighbours and leaves to them.</p>\n",
+            );
+        }
+    }
     if page.paragraphs.len() > 1 {
         main.push_str("<div class=\"body\">\n");
         for paragraph in page
@@ -921,6 +956,9 @@ pub fn claim_page(
             );
         }
         main.push_str("</div>\n");
+    }
+    if of_context {
+        main.push_str(&language_html(&state, name, base));
     }
     // The notes on the claim's other versions, with the words of their
     // paragraphs there, as the judge's page gives them.
@@ -946,6 +984,20 @@ pub fn claim_page(
     if claim.kind == Kind::Context {
         main.push_str(&context_html(conn, &state, name, shown, base)?);
     }
+    if let Some(relationship) = &shown.proposal.relationship {
+        let contexts: Vec<String> = relationship
+            .contexts()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let terms: Vec<String> = relationship
+            .terms
+            .iter()
+            .map(|crossing| crossing.term.clone())
+            .collect();
+        main.push_str(&edges_html(&state, "Its contexts", &contexts, base));
+        main.push_str(&edges_html(&state, "The terms that cross it", &terms, base));
+    }
     main.push_str(&edges_html(&state, "Sources", &shown.proposal.source, base));
     main.push_str(&edges_html(
         &state,
@@ -966,10 +1018,6 @@ pub fn claim_page(
         level: None,
         q: String::new(),
     };
-    // The box that the page script shows at a note form that it sends.
-    if note_writer(context).is_some() {
-        main.push_str(&context.asking_template());
-    }
     let path = format!("{base}{}", CLAIMS.path);
     let page = Shell {
         title: &shown.proposal.statement,
@@ -979,7 +1027,7 @@ pub fn claim_page(
         side: Some(levels_side(Of::Claims, &levels, &path, "", &filters)),
         query: "",
         waiting: super::waiting_count(conn)?,
-        // It holds the page while a note's key waits
+        // It keeps the open note forms as a note is sent
         // (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
         script: true,
         unsent: context.unsent,
@@ -996,9 +1044,9 @@ fn edge_link(state: &State, name: &str, meant: &str, base: &str) -> String {
         "<a href=\"{base}/claims/{at}\"><code>{at}</code></a>",
         at = format!("{}@{}", escape(name), escape(meant))
     );
+    // A word can have several terms: the one that holds `meant` counts.
     let standing = state
-        .named(name)
-        .first()
+        .holding(name, meant)
         .and_then(|claim| claim.standing.clone());
     if let Some(now) = standing.filter(|now| now != meant) {
         let _ = write!(
@@ -1038,7 +1086,8 @@ fn edges_html(state: &State, title: &str, edges: &[String], base: &str) -> Strin
 /// with the version meant, marked out of date where it is not the
 /// accepted one.
 fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
-    let naming = crate::view::naming(state, &claim.name);
+    let mut naming = crate::view::naming(state, &claim.name);
+    naming.retain(|found| claim.version(&found.meant).is_some());
     if naming.is_empty() {
         return String::new();
     }
@@ -1176,7 +1225,50 @@ fn included_html(conn: &dyn Db, state: &State, name: &str, base: &str) -> Result
     ))
 }
 
-/// A context's globs, and each accepted claim that binds it, by kind.
+/// The line of a relationship, each of its contexts and its terms a link
+/// to the page of the version that it names.
+fn line_html(relationship: &Relationship, base: &str) -> String {
+    relationship
+        .pieces()
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Words(words) => escape(words),
+            Piece::Claim(stored) => format!(
+                "<a href=\"{base}/claims/{}\">{}</a>",
+                escape(stored),
+                escape(stored.split_once('@').map_or(stored, |(name, _)| name))
+            ),
+        })
+        .collect()
+}
+
+/// "Its language": each accepted term that binds the context `name`, by
+/// name, with its meaning and a link to its page
+/// (a-contexts-language-is-the-terms-that-bind-it).
+fn language_html(state: &State, name: &str, base: &str) -> String {
+    let mut html = String::from("<h2 id=\"language\">Its language</h2>\n");
+    let language = state.language(name);
+    if language.is_empty() {
+        html.push_str("<p class=\"hint\">No accepted term binds it.</p>\n");
+        return html;
+    }
+    html.push_str("<ul class=\"edges\">\n");
+    for (term, version) in language {
+        let _ = writeln!(
+            html,
+            "<li data-claim=\"{n}\"><a href=\"{base}/claims/{n}@{v}\"><code>{n}</code></a> {}</li>",
+            escape(&version.proposal.statement),
+            n = escape(&term.name),
+            v = version.proposal.version,
+        );
+    }
+    html.push_str("</ul>\n");
+    html
+}
+
+/// A context's globs, each accepted relationship that names it, and each
+/// accepted claim that binds it, by kind, but its terms, which
+/// [`language_html`] gives.
 fn context_html(
     conn: &dyn Db,
     state: &State,
@@ -1194,10 +1286,27 @@ fn context_html(
         }
         html.push_str("</ul>\n");
     }
+    let relationships = state.relationships_of(name);
+    if !relationships.is_empty() {
+        html.push_str("<h2>Its relationships</h2>\n<ul class=\"edges\" id=\"relationships\">\n");
+        for (claim, version, relationship) in relationships {
+            let _ = writeln!(
+                html,
+                "<li data-claim=\"{n}\"><a href=\"{base}/claims/{n}@{v}\"><code>{n}@{v}</code></a> {}</li>",
+                line_html(relationship, base),
+                n = escape(&claim.name),
+                v = version.proposal.version,
+            );
+        }
+        html.push_str("</ul>\n");
+    }
     let bound = store::bound_to(conn, name)?;
     let mut by_kind: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     for found in &bound {
-        let Some(claim) = state.holding(&found.name, &found.version) else {
+        let Some(claim) = state
+            .holding(&found.name, &found.version)
+            .filter(|claim| claim.kind != Kind::Term)
+        else {
             continue;
         };
         let statement = claim
@@ -1218,7 +1327,7 @@ fn context_html(
     }
     html.push_str("<h2>The accepted claims that bind it</h2>\n");
     if by_kind.is_empty() {
-        html.push_str("<p class=\"hint\">No accepted claim binds it.</p>\n");
+        html.push_str("<p class=\"hint\">No other accepted claim binds it.</p>\n");
     } else {
         html.push_str("<ul class=\"edges\">\n");
         for items in by_kind.values() {

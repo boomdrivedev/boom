@@ -98,6 +98,73 @@ recorded in shop-ledger at 2f6d9b1
 }
 ```
 
+A term is a word and its meaning, and it binds the one context that
+defines it:
+
+```text
+boom propose term <word> <meaning> --context <name>
+             [--replaces <old word>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--repository <name>` in place of `--context` binds one repository, and
+`--system` binds the whole system. Boom refuses a term for two contexts:
+draw a context for the words that they share. For a file, the term of its
+context stands over the term of its repository, and that over the term of
+the whole system. `--amends <version> --context <name>` moves an accepted
+term of a repository or of the whole system to a context, and the accept
+of the move takes the wider term out of force.
+
+```console
+$ boom propose term order-placed "A customer has paid for a cart." --context checkout --provenance run-1
+```
+
+A relationship says how two contexts relate, and its statement says why:
+
+```text
+boom propose relationship <name> <statement> --pattern <pattern>
+             (--between <context> --between <context> |
+              --upstream <context> --downstream <context>
+              [--upstream-role <role>]... [--downstream-role <role>]...)
+             [--term <term>=<context>]... [--body <file>] [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+`--pattern` takes `partnership` or `shared_kernel`, which join two
+equals, each named with `--between`. It also takes `customer_supplier`,
+`conformist`, `anticorruption_layer`, `open_host_service` or
+`published_language`, which put `--upstream` before `--downstream`: the
+changes of the upstream context reach the downstream one.
+`--upstream-role` takes `supplier`, `open_host_service` or
+`published_language`, and `--downstream-role` takes `customer`,
+`conformist` or `anticorruption_layer`. Boom adds the role that the
+pattern names, and a downstream side has one role at least. `--term`
+names a term that crosses, and the context that defines it.
+
+A relationship binds the repositories of its two contexts. Between two
+contexts a term crosses in one relationship alone. Where a person accepts
+more than one relationship of the same two contexts, each names its
+terms. A person accepts a relationship only between accepted contexts,
+accepted before it or in the same accept.
+
+```console
+$ boom propose relationship checkout-takes-the-prices-of-catalog \
+    "The catalog gives each price in one published form." \
+    --pattern open_host_service --upstream catalog \
+    --upstream-role published_language --downstream checkout \
+    --downstream-role conformist --term price=catalog --provenance run-1
+```
+
+`boom show` gives it in one line, after its statement:
+
+```text
+catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it
+```
+
+`boom show <context>` gives each accepted relationship of the context,
+one line each, and so does the stop of a session's first edit in that
+context.
+
 ## `boom accept`
 
 ```text
@@ -372,16 +439,20 @@ invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it su
 
 ```text
 boom note <name>@<version> --paragraph <n> [--selected <words>] <words>
-          [--key <key>]
+          [--person <name>]
 ```
 
 A person writes a note on one paragraph of a version of any claim: an
-invariant, a decision, an assumption, a term, a context, a narrative or
-an outline. Paragraph 0 is the statement. The paragraphs of the body
+invariant, a decision, an assumption, a term, a context, a relationship,
+a narrative or an outline. Paragraph 0 is the statement. The paragraphs of the body
 have the numbers that `boom show <name>@<version> --paragraphs` gives
-them, from 1. The note is an act of the person's, signed by their key:
-the one that `--key` names, else the key of Boom's settings. The note is
-of the person who holds that key, and `boom note` takes no `--person`.
+them, from 1. A version of any status takes a note.
+
+The note is an entry with the person's name and no key, so it asks for no
+touch. `--person` names the person. With no `--person`, it is the one
+person that the store registers. Boom refuses to guess between more.
+`boom note` takes no `--key`. One touch of the person's key signs the
+accept, the send back or the drop that ends the round.
 
 `--selected` gives the words of the paragraph that the note is about, as
 the paragraph writes them. Boom keeps them with the whole words of the
@@ -936,6 +1007,19 @@ Lists the records that apply to a file or a directory, through the
 contexts homed there; to a context; or by name. With nothing named, it
 lists every standing claim. `--status proposed` lists what waits on a
 person.
+
+Each context comes with its body, which says what it offers its
+neighbours and what it leaves to them, and with its language, the
+accepted terms that bind it. In JSON, they are the context's `body_text`
+and `language`, each term with its `name`, `version` and `statement`:
+
+```text
+context checkout@8c1f0e27a4d9: Checkout takes a cart to a placed order.
+  It offers its neighbours each placed order.
+  language:
+    cart: What a person will buy.
+    order-placed: A customer has paid for a cart.
+```
 
 ```console
 $ boom query src/billing/invoice.rs

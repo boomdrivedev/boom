@@ -21,6 +21,8 @@ weir-git-tree.workspace = true
 # among it.
 [dev-dependencies]
 base64.workspace = true
+# The judge's page of a version, which the support holds the rows to.
+boom-judge = { path = "../judge" }
 ed25519-dalek.workspace = true
 livestore-schema = { workspace = true, features = ["testing"] }
 p256.workspace = true

@@ -1,11 +1,15 @@
-// What a person does with the note form of a narrative's page, and what
-// the page does while their key waits for a touch, each a test of its
-// own, against the `boom page --touch-for 6` that BOOM_PAGE_BASE names,
-// whose key's program is the stand-in of `page::the_note_form_in_a_browser`.
-// The page gives BOOM_PAGE_TARGET, a narrative whose paragraphs 1 to 5
-// each start "Paragraph <n>". The spec touches the key by writing the file
-// `touched` in BOOM_TEST_KEY, and unplugs it with the file `unplugged`.
-const { writeFileSync, rmSync } = require("node:fs");
+// What a person does with the note form of a narrative's page, which asks
+// for no key, and what the page does while the key of a drop waits for a
+// touch, each a test of its own, against the `boom page --touch-for 6`
+// that BOOM_PAGE_BASE names, whose key's program is the stand-in of
+// `page::the_note_form_in_a_browser`. The page gives BOOM_PAGE_TARGET, a
+// narrative that waits, whose paragraphs 1 to 5 each start "Paragraph
+// <n>". The spec touches the key by writing the file `touched` in
+// BOOM_TEST_KEY, where the stand-in writes each act that it is asked to
+// sign to a file `<pid>.act`
+// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one,
+// what-a-person-does-on-a-page-is-proved-in-a-browser).
+const { readdirSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { test, expect } = require("@playwright/test");
 
@@ -20,8 +24,29 @@ const narrative = `${base}/n/${target}`;
 
 // Touches the key: the stand-in signs once the file is there.
 const touch = () => writeFileSync(join(key, "touched"), "");
-const unplug = () => writeFileSync(join(key, "unplugged"), "");
-const plugIn = () => rmSync(join(key, "unplugged"), { force: true });
+
+// How many acts the page has asked the key to sign.
+const asked = () => readdirSync(key).filter((file) => file.endsWith(".act")).length;
+
+// Sends the note of `form`, a paragraph's, and holds that the page asked
+// for no touch: no box as the form was sent, none on the page of the
+// answer, and no act for the key.
+const sendsWithNoTouch = async (page, form) => {
+  const before = asked();
+  // The page's own script has run once this listener does, and the
+  // session's storage outlives the form's answer.
+  await page.evaluate(() => {
+    sessionStorage.removeItem("boxes");
+    document.addEventListener("submit", () => {
+      sessionStorage.setItem("boxes", document.querySelectorAll(".box.asking").length);
+    });
+  });
+  await form.send.click();
+  await expect(form.section.locator(".box.note").first()).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("boxes"))).toBe("0");
+  await expect(page.locator(".box.asking")).toHaveCount(0);
+  expect(asked()).toBe(before);
+};
 
 // The paragraph `n`, its note form and its parts.
 const at = (page, n) => {
@@ -70,33 +95,6 @@ const select = (page, n, words) =>
     { n, words },
   );
 
-test.afterEach(() => plugIn());
-
-// Chromium's own protocol for `page`, opened before a form is sent: while
-// a form's request waits, Playwright holds its own reads of the page, and
-// the opening of a session, until the navigation ends.
-const protocol = (page) => page.context().newCDPSession(page);
-
-// What `read`, run in the page through `cdp`, gives once it gives
-// something, within `bound` milliseconds, as the page's own script would
-// read it.
-const settles = async (cdp, read, bound = 5000) => {
-  const until = Date.now() + bound;
-  for (;;) {
-    const { result } = await cdp.send("Runtime.evaluate", {
-      expression: `(${read.toString()})()`,
-      returnByValue: true,
-    });
-    if (result.value) {
-      return result.value;
-    }
-    if (Date.now() > until) {
-      throw new Error("the page never showed it");
-    }
-    await new Promise((done) => setTimeout(done, 50));
-  }
-};
-
 test.describe("with the script off", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -105,7 +103,7 @@ test.describe("with the script off", () => {
     const three = at(page, 3);
     await three.summary.click();
     await oneBox(three.form, 3);
-    await expect(three.form.getByText("Your security key will ask for a touch.")).toBeVisible();
+    await expect(three.form.getByText("touch")).toHaveCount(0);
   });
 });
 
@@ -116,8 +114,7 @@ test("Words selected before the form opens", async ({ page }) => {
   await one.summary.click();
   await oneBox(one.form, 1);
   await one.box.fill("Say which drive.");
-  touch();
-  await one.send.click();
+  await sendsWithNoTouch(page, one);
   await expect(one.section.locator(".box.note")).toContainText("Say which drive.");
   await expect(one.section.locator(".box.note mark")).toHaveCount(0);
 });
@@ -148,35 +145,19 @@ test.describe("at a phone's width", () => {
       });
     }
     await statement.box.fill("Say which page.");
-    const cdp = await protocol(page);
-    await statement.send.click({ noWaitAfter: true });
-
-    // The words that ask for the touch, and the key's long words, wrap
-    // inside the window.
-    const shown = await settles(cdp, () => {
-      const box = document.querySelector("section#p0 details.write form .box.asking");
-      if (!box) {
-        return false;
-      }
-      // The box and each of its words, as far as any of them reaches.
-      const parts = [box, ...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect());
-      return {
-        text: box.textContent.replace(/\s+/g, " "),
-        left: Math.min(...parts.map((part) => part.left)),
-        right: Math.max(...parts.map((part) => part.right)),
-        width: window.innerWidth,
-        scroll: document.documentElement.scrollWidth,
-      };
-    });
-    expect(shown.text).toContain("Touch your security key to sign the note.");
-    insideTheWidth(shown);
-
-    touch();
+    await sendsWithNoTouch(page, statement);
     await expect(statement.section.locator(".box.note")).toContainText("Say which page.");
+    const note = await statement.section.locator(".box.note").boundingBox();
+    insideTheWidth({
+      left: note.x,
+      right: note.x + note.width,
+      width: 390,
+      scroll: await page.evaluate(() => document.documentElement.scrollWidth),
+    });
   });
 });
 
-test("An open form survives a waiting key", async ({ page }) => {
+test("An open form survives a sent note", async ({ page }) => {
   await page.goto(narrative);
   const two = at(page, 2);
   const three = at(page, 3);
@@ -184,100 +165,93 @@ test("An open form survives a waiting key", async ({ page }) => {
   await two.box.fill("Name the keeper.");
   await three.summary.click();
   await three.box.fill("Say which record.");
-  const cdp = await protocol(page);
-  // Each load of the page, and each request, from the send on.
-  const loads = [];
-  const asked = [];
-  page.on("framenavigated", (frame) => frame === page.mainFrame() && loads.push(frame.url()));
-  page.on("request", (request) => asked.push(`${request.method()} ${request.url()}`));
-  // The form's answer waits for the key, so the click waits for no
-  // navigation.
-  await three.send.click({ noWaitAfter: true });
-
-  // The touch asked at the form, and the other forms disabled.
-  const shown = await settles(cdp, () => {
-    const three = document.querySelector("section#p3 details.write form");
-    const two = document.querySelector("section#p2 details.write form");
-    const box = three.querySelector(".box.asking");
-    return (
-      box !== null && {
-        box: box.textContent.replace(/\s+/g, " "),
-        twoDisabled: two.elements.words.disabled,
-        twoWords: two.elements.words.value,
-        twoOpen: two.closest("details").open,
-      }
-    );
-  });
-  expect(shown.box).toContain("Touch your security key to sign the note.");
-  expect(shown.box).toMatch(/Touch your security key when it blinks: ED25519-SK SHA256:/);
-  expect(shown).toMatchObject({ twoDisabled: true, twoWords: "Name the keeper.", twoOpen: true });
-
-  // No reload while the key waits: after 3 seconds the page has asked for
-  // nothing but the form's own request, and loaded nothing.
-  await new Promise((done) => setTimeout(done, 3000));
-  expect(loads).toEqual([]);
-  expect(asked).toEqual([`POST ${narrative}/note`]);
-
-  // The key signs: the page of the answer shows the note at paragraph 3,
-  // and the form of paragraph 2 open with its words.
-  touch();
+  await sendsWithNoTouch(page, three);
   await expect(three.section.locator(".box.note")).toContainText("Say which record.");
-  expect(loads).toEqual([`${narrative}#p3`]);
   await expect(two.box).toBeVisible();
   await expect(two.box).toBeEnabled();
   await expect(two.box).toHaveValue("Name the keeper.");
   await expect(three.form.locator("textarea")).toHaveValue("");
 });
 
-test("The key free after the timeout", async ({ page }) => {
-  test.setTimeout(60_000);
-  await page.goto(narrative);
-  const four = at(page, 4);
-  await four.summary.click();
-  await four.box.fill("Say who proposes.");
-  const cdp = await protocol(page);
-  await four.send.click({ noWaitAfter: true });
-  const asked = await settles(
-    cdp,
-    () =>
-      document
-        .querySelector("section#p4 details.write form .box.asking")
-        ?.textContent.replace(/\s+/g, " "),
-    30_000,
-  );
-  expect(asked).toContain("Touch your security key to sign the note.");
+// The Drop of the narrative's own acts.
+const drop = (page) => page.locator("form.round").first().getByRole("button", { name: "Drop" });
 
-  // No touch within the bound: the signature timed out, and the form is
-  // open again with the words.
-  await expect(four.section.getByText("The signature timed out.")).toBeVisible({ timeout: 20_000 });
-  await expect(four.box).toHaveValue("Say who proposes.");
-  await expect(four.send).toHaveText("Try again");
-
-  // The key is free: the next touch signs the note.
-  touch();
-  await four.send.click();
-  await expect(four.section.locator(".box.note")).toContainText("Say who proposes.", {
-    timeout: 20_000,
+// Has the page report, from now on and until it is left, the box that
+// asks for the touch in the acts' form and the note form of paragraph 2,
+// and gives what waits for the first report that holds a box. The page
+// reports by itself: once the form's request has started, Chromium holds
+// each read of the page until the answer replaces it, and the box is then
+// gone.
+const watchesTheDrop = async (page) => {
+  let shown = null;
+  await page.exposeFunction("boomTestSaw", (now) => {
+    shown = now;
   });
+  await page.evaluate(() => {
+    window.setInterval(() => {
+      const box = document.querySelector("form.round .box.asking");
+      const two = document.querySelector("section#p2 details.write form");
+      if (box) {
+        window.boomTestSaw({
+          box: box.textContent.replace(/\s+/g, " "),
+          twoDisabled: two.elements.words.disabled,
+          twoWords: two.elements.words.value,
+          twoOpen: two.closest("details").open,
+        });
+      }
+    }, 50);
+  });
+  return async () => {
+    await expect
+      .poll(() => shown, { message: "the page asks for the touch", timeout: 20_000 })
+      .not.toBeNull();
+    return shown;
+  };
+};
+
+test("The touch asked at the form", async ({ page }) => {
+  await page.goto(narrative);
+  await at(page, 2).summary.click();
+  const asksForTheDrop = await watchesTheDrop(page);
+  // Each load of the page, and each request, from the send on.
+  const loads = [];
+  const requests = [];
+  page.on("framenavigated", (frame) => frame === page.mainFrame() && loads.push(frame.url()));
+  page.on("request", (request) => requests.push(`${request.method()} ${request.url()}`));
+  // The form's answer waits for the key, so the click waits for no
+  // navigation.
+  await drop(page).click({ noWaitAfter: true });
+
+  const shown = await asksForTheDrop();
+  expect(shown.box).toContain("Touch your security key to sign the drop.");
+  expect(shown.box).toMatch(/Touch your security key when it blinks: ED25519-SK SHA256:/);
+  expect(shown).toMatchObject({ twoDisabled: true, twoOpen: true });
+
+  // No reload while the key waits: after 3 seconds the page has asked for
+  // nothing but the form's own request, and loaded nothing.
+  await new Promise((done) => setTimeout(done, 3000));
+  expect(loads).toEqual([]);
+  expect(requests).toEqual([`POST ${base}/waiting/act`]);
+
+  // The key is let go at the bound, so the next test's drop is its own.
+  await expect(page.getByText("The signature timed out.")).toBeVisible({ timeout: 20_000 });
 });
 
-test("A key that is not plugged in", async ({ page }) => {
+// The last test, since its drop ends the round on the narrative.
+test("An open form survives a waiting key", async ({ page }) => {
   await page.goto(narrative);
-  const five = at(page, 5);
-  unplug();
-  await five.summary.click();
-  await five.box.fill("Say who accepts.");
-  await five.send.click();
-  await expect(
-    five.section.getByText(
-      "Boom couldn't reach your security key. Check that it's plugged in, then try again.",
-    ),
-  ).toBeVisible();
-  await expect(five.section.getByText(/device not found/)).toBeVisible();
-  await expect(five.box).toHaveValue("Say who accepts.");
+  const two = at(page, 2);
+  await two.summary.click();
+  await two.box.fill("Name the keeper.");
+  const asksForTheDrop = await watchesTheDrop(page);
+  await drop(page).click({ noWaitAfter: true });
+  const shown = await asksForTheDrop();
+  expect(shown.box).toContain("Touch your security key to sign the drop.");
+  expect(shown).toMatchObject({ twoDisabled: true, twoWords: "Name the keeper.", twoOpen: true });
 
-  plugIn();
   touch();
-  await five.send.click();
-  await expect(five.section.locator(".box.note")).toContainText("Say who accepts.");
+  await expect(page.locator("form.round")).toHaveCount(0);
+  await expect(two.box).toBeVisible();
+  await expect(two.box).toBeEnabled();
+  await expect(two.box).toHaveValue("Name the keeper.");
 });
