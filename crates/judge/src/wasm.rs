@@ -156,7 +156,12 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// `act`, `accept`, `send_back` or `drop`, `claim` and `version` of the
 /// batch's head as `waiting` gives them, `person`, `at`, the time in
 /// seconds, `fixed`, the number of the newest event that the host's store
-/// had fixed, and `reason`, which may be left out. For an intent, it gives
+/// had fixed, and `reason`, which may be left out. For several batches, it
+/// gives, in place of `claim` and `version`, `batches`, an array of each
+/// batch's `claim`, `version` and `shape`, which may be left out: one
+/// signed part answers all of them, or the `Error`'s message starts with
+/// the batch that refuses it, `the batch of <claim>@<version>`. For an
+/// intent, it gives
 /// `intent`, the intent's name, in place of `claim`, no `reason`, and as
 /// `act` `accept`, `reject` or `split` of the `version` that waits, or
 /// `done`, `reopen` or `cancel` of the `version` that is the intent's

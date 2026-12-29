@@ -53,6 +53,16 @@ work, and Boom alone judges its log
 - **WHEN** the narrative's next version names the same origin and answers each note, ada accepts it, and `boom wait --origin elaboration:boom/the-round --json` runs
 - **THEN** boom exits 0, and gives one act, the accept of the next version
 
+#### Scenario: One act on two batches of one origin
+
+- **WHEN** a narrative and a ruling name one origin, ada accepts both in one entry, and `boom wait --origin` runs on it with `--json`
+- **THEN** boom exits 0, and gives one act, which names both versions in the order proposed
+
+#### Scenario: One act on two batches of two origins
+
+- **WHEN** a narrative and a ruling name two origins, each with a note on it, ada sends both back in one entry, and `boom wait --origin` runs on each origin with `--json`
+- **THEN** each exits 3, and gives the one act, with the version of its own origin alone in `versions` and each note that the act names in `notes`, each with its claim
+
 #### Scenario: An origin of another form
 
 - **WHEN** `boom wait --origin the-round` runs

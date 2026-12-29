@@ -639,8 +639,10 @@ fn no_bytes_to_sign_from_stopped_tables() {
             &Stale(db),
             &act::Asked {
                 ending: Ending::Accept,
-                claim: "each-paid-order-ships-in-a-day".to_owned(),
-                version: "11695a46abce".to_owned(),
+                batches: vec![act::Head::of(
+                    "each-paid-order-ships-in-a-day",
+                    "11695a46abce",
+                )],
                 person: "ada".to_owned(),
                 at: 1_763_424_000,
                 fixed: 15,

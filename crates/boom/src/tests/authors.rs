@@ -5,7 +5,7 @@
 //! (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it).
 
 use boom::entry::{Act, Actor, Entry, Named};
-use boom_judge::act::{self, Asked, Authored, Authors, Ending};
+use boom_judge::act::{self, Asked, Authored, Authors, Ending, Head};
 use serde_json::json;
 
 use super::support::{Place, NARRATIVE};
@@ -27,8 +27,7 @@ fn agent() -> Actor {
 fn chucks(place: &Place, ending: Ending, claim: &str, version: &str) -> String {
     let asked = Asked {
         ending,
-        claim: claim.to_owned(),
-        version: version.to_owned(),
+        batches: vec![Head::of(claim, version)],
         person: "chuck".to_owned(),
         at: 1_763_424_000,
         fixed: place.opened().last().unwrap(),

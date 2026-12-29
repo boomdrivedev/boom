@@ -221,6 +221,20 @@ An example's `acts` SHALL give, for each batch of its `waiting` in order, the ac
 - **WHEN** boom's tests read the example `lineage`, whose `waiting` is empty
 - **THEN** its `acts` is empty
 
+### Requirement: The examples hold an act on several batches
+
+Boom's example `several-batches` SHALL hold one accept that closed two batches of one origin and one send back that closed two batches of two origins and names a note on each. After the acts on each batch, its `acts` SHALL give the accept, the send back and the drop of all of its batches that wait, each one signed part whose `asked` names the batches in `batches`.
+
+#### Scenario: An act on several batches among the examples
+
+- **WHEN** boom's tests read the example `several-batches`
+- **THEN** its `closed` gives two batches at the number of the accept and two at the number of the send back, and its last three `acts` each name the versions of both batches that wait
+
+#### Scenario: The rounds of the example's origins
+
+- **WHEN** boom's test asks for the round of each of the two origins of `several-batches`
+- **THEN** each waits for the one batch that its origin has left
+
 ### Requirement: An example's acts move each intent that its state allows
 
 After the acts on its batches, an example's `acts` SHALL give, for each intent of the example's tables in order, the acts of its `accepter` that the intent's state allows: the accept and the reject of a version that waits, and the split of a `proposed` intent into two; the mark done and the cancel of an intent `in_progress`; and the reopen of a `done` one. Each SHALL give `asked`, `signed` and `signed_data`, and no `authors`.

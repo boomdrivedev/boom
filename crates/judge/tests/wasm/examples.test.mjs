@@ -887,6 +887,94 @@ describe("the WebAssembly judge", () => {
     `);
   });
 
+  test("gives one act for one batch, asked for alone or in a list", () => {
+    const example = examples.find((one) => one.name === "claims");
+    const [{ asked, signed, signed_data }] = example.acts;
+    const { claim, version, ...rest } = asked;
+    const db = loaded(example.events);
+    const listed = judge.act(
+      JSON.stringify({ ...rest, batches: [{ claim, version }] }),
+      reader(db),
+    );
+    db.close();
+    expect(JSON.parse(listed)).toEqual({ signed, signed_data });
+  });
+
+  test("answers two batches in one act: accepted at once, and sent back with a note each", () => {
+    const example = examples.find((one) => one.name === "several-batches");
+    const last = example.events.at(-1);
+    const db = loaded(example.events);
+    const act = (ending) => {
+      const asked = {
+        act: ending,
+        batches: example.waiting.map(({ claim, version }) => ({ claim, version })),
+        person: example.accepter,
+        at: JSON.parse(last.args.signed).at,
+        fixed: last.number,
+      };
+      return JSON.parse(JSON.parse(judge.act(JSON.stringify(asked), reader(db))).signed);
+    };
+    const [accept, back] = [act("accept"), act("send_back")];
+    db.close();
+    expect(example.waiting.length).toBe(2);
+    const versions = example.waiting.flatMap((batch) =>
+      batch.versions.map(({ claim, version }) => ({ name: claim, version })),
+    );
+    expect(accept).toMatchObject({ act: "accepted", versions });
+    const notes = example.waiting.flatMap((batch) => batch.notes.map(({ note }) => note));
+    expect(notes.length).toBe(2);
+    expect(back).toMatchObject({ act: "rejected", round: "send_back", versions, notes });
+  });
+
+  test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {
+    const example = examples.find((one) => one.name === "narratives");
+    const last = example.events.at(-1);
+    const head = ({ claim, version }) => ({ claim, version });
+    const waits = head(example.waiting.find((batch) => batch.shape === "ruling"));
+    const refused = head(example.waiting.find((batch) => batch.refused !== null));
+    const closed = head(example.closed[0]);
+    const asked = {
+      act: "accept",
+      person: example.accepter,
+      at: JSON.parse(last.args.signed).at,
+      fixed: last.number,
+    };
+    const cases = {
+      "one answered already": { batches: [waits, closed] },
+      "one that Boom refuses": { batches: [waits, refused] },
+      "one named twice": { batches: [waits, waits] },
+      "no batch": { batches: [] },
+      "another shape": { batches: [{ ...waits, shape: "card" }] },
+      "a batch with no version": { batches: [{ claim: waits.claim }] },
+      "a head beside the batches": { ...waits, batches: [waits] },
+      "a reason with an accept": { batches: [waits], reason: "Because." },
+    };
+    const db = loaded(example.events);
+    const answers = Object.fromEntries(
+      Object.entries(cases).map(([name, fields]) => {
+        try {
+          judge.act(JSON.stringify({ ...asked, ...fields }), reader(db));
+          return [name, "no refusal"];
+        } catch (error) {
+          return [name, error.message];
+        }
+      }),
+    );
+    db.close();
+    const named = ({ claim, version }) => `the batch of ${claim}@${version}`;
+    expect(answers).toEqual({
+      "one answered already": `${named(closed)} waits no more: it is rejected`,
+      "one that Boom refuses": `${named(refused)}: Boom refuses this accept: ${named(closed).slice("the batch of ".length)} is rejected; its author proposes a new version that names the current one`,
+      "one named twice": `${named(waits)} is named twice: an act names each batch one time`,
+      "no batch": "an act names a batch: this one names none",
+      "another shape": "a batch's shape is narrative, revision or ruling: card is not",
+      "a batch with no version": "the act is not as boom reads it: missing field `version`",
+      "a head beside the batches":
+        "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `batches`, `person`, `at`, `fixed`, `reason`",
+      "a reason with an accept": "an accept gives no reason",
+    });
+  });
+
   test("refuses an act on an intent that it does not read, or that the judge refuses, saying why", () => {
     const example = examples.find((one) => one.name === "intents");
     const { asked } = example.acts.find((act) => act.asked.intent && act.asked.act === "accept");

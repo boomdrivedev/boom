@@ -94,6 +94,7 @@ that a signature signs over it and the authors of the versions that it
 names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
+`several-batches` acts on several batches in one entry, and
 `relationships` a relationship of each form, and `context-map` each part
 of the context map.
 Boom's judge, its reading of entries, its signature check, the store's
@@ -141,7 +142,8 @@ judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It writes the signed part of a person's accept, reject, split, mark
+it. One act answers one batch or several, all of them in one signed part,
+or none, with a refusal that names the batch. It writes the signed part of a person's accept, reject, split, mark
 done, reopen or cancel of an intent the same way, and `boom intent`
 writes its acts through it. It prepares a person's note, its signed part
 and its name, with no bytes to sign, and `boom note` and `boom page`

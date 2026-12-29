@@ -476,6 +476,39 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 - **WHEN** boom's test asks the judge for chuck's drop of a revision that waits, with the reason `Not now.`
 - **THEN** the signed part names the act `rejected`, `round` `drop`, the reason `Not now.`, each proposed version of the revision and no note
 
+### Requirement: One act answers several batches
+
+`boom-judge` SHALL write one signed part for a person's accept, send back or drop of several batches that wait, each given by the claim and the version of its head and, where two batches have one head, its shape. The signed part SHALL name each proposed version that the batches take one time, in the order of the batches given, and a send back each note that its reject leaves open. An act on one batch SHALL have the same bytes, asked for alone or in a list of one.
+
+#### Scenario: Two batches accepted at once
+
+- **WHEN** two rulings wait, and boom's test asks the judge for chuck's accept of both, signs it one time and commits it
+- **THEN** one entry names both versions in the order asked, and both are `accepted`
+
+#### Scenario: Two batches sent back with a note each
+
+- **WHEN** chuck wrote a note on each of two rulings that wait, and boom's test asks the judge for chuck's send back of both
+- **THEN** one signed part says `send_back` and names both versions and both notes
+
+#### Scenario: One batch in either form
+
+- **WHEN** boom's test asks the judge for the accept of one ruling by `claim` and `version`, and again by `batches` with that one batch
+- **THEN** both give the same bytes, which name the version by `name` and `version`
+
+### Requirement: An act on several batches is written whole or not at all
+
+The judge SHALL judge an accept of several batches whole. Where one of the batches waits no more, or the judge refuses it, the judge SHALL write nothing, and SHALL say why in words that start `the batch of <claim>@<version>`.
+
+#### Scenario: One of two batches answered already
+
+- **WHEN** chuck accepted one of two rulings, and boom's test asks the judge for chuck's accept, send back and drop of both
+- **THEN** the judge refuses each, saying that the batch of the accepted version waits no more, as it is accepted, and the other ruling waits as before
+
+#### Scenario: A batch that needs the others
+
+- **WHEN** a relationship and its two contexts wait, and boom's test asks the judge for one accept of the three, the relationship first
+- **THEN** the judge writes it, though it refuses the accept of the relationship alone
+
 ### Requirement: The judge writes the signed part of a person's act on an intent
 
 `boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered.
@@ -606,6 +639,20 @@ The WebAssembly module SHALL export `act`, which takes the act asked as JSON tex
 
 - **WHEN** the WebAssembly test replays the example `claims` into SQLite in memory and asks the module for the accept of its first batch that waits
 - **THEN** `signed_data` decodes from base64url to bytes that begin with `SSHSIG` and end with the SHA-512 of `signed`
+
+### Requirement: The module takes one act on several batches
+
+The module's `act` SHALL take an act on several batches as JSON text of `act`, `batches`, `person`, `at`, `fixed` and an optional `reason`. `batches` SHALL be an array that gives, in place of `claim` and `version`, the `claim`, the `version` and an optional `shape` of each batch's head. It SHALL give `signed` and `signed_data` as for an act on one batch.
+
+#### Scenario: Two batches in one act from the module
+
+- **WHEN** the WebAssembly test replays the example `several-batches` and asks the module for the accept and the send back of its two batches that wait
+- **THEN** each gives one signed part that names the versions of both, and the send back names the note on each
+
+#### Scenario: An act on several batches that one refuses
+
+- **WHEN** the WebAssembly test gives the module's `act`, after the example `narratives`, an accept of a ruling that waits with a closed batch, and one of the ruling with the batch that Boom refuses
+- **THEN** each call throws, and its message starts with the batch that refuses the act, and says why
 
 ### Requirement: The module takes a person's act on an intent
 
