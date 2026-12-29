@@ -225,8 +225,12 @@ that the store is empty, and refuses where the cloud does not answer.
 `boom import ledger` begins a log by the same reading. boom host offers
 the first entry to the cloud before its own store holds it, so of two
 computers the cloud takes one, and the other's is in no log
-(`boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty`,
-`crates/boom/src/arrival.rs`). Its run
+(`crates/boom/src/arrival.rs`). It offers the first entry of a store
+that holds entries and never synced the same way, before the store's sync
+connects: where another entry begins the cloud's log, it sets that store
+aside whole in `aside/<time>/` of the folder of boom's stores, opens the
+drive's Boom, and the next command says once where the other lies
+(`a-drives-boom-begins-once`, `crates/boom/src/beginning.rs`). Its run
 is weir-resident's, with the folder of boom's stores as its state
 folder: boom host keeps the newest version that has run as it in
 `resident/newest` there, and a `boom host` older than it, or of no

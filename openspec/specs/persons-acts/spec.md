@@ -36,7 +36,7 @@ security key an owner registered, accepts or rejects (interview:
 
 ### Requirement: A first entry only into a store that the cloud calls empty
 
-Where an account's `host.toml` names the drive, `boom init` SHALL read the drive's store from the cloud before it asks for a key (`boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty`). It SHALL write the first entry only where the cloud says that the store is empty. Where the cloud holds entries, `boom init` SHALL write nothing, open the drive's Boom, say so and exit 0.
+Where an account's `host.toml` names the drive, `boom init` SHALL read the drive's store from the cloud before it asks for a key (`a-drives-boom-begins-once`). It SHALL write the first entry only where the cloud says that the store is empty. Where the cloud holds entries, `boom init` SHALL write nothing, open the drive's Boom, say so and exit 0.
 
 #### Scenario: The cloud holds entries
 
@@ -70,6 +70,24 @@ Where the cloud does not say whether the drive's store is empty, `boom init` and
 
 - **WHEN** the cloud takes ada's first entry from another computer while bo's key signs bo's
 - **THEN** bo's `boom init` answers the same, and bo's entry is in no log
+
+### Requirement: A store begun alone offers its first entry before it syncs
+
+Where a computer's store of a drive of the cloud holds entries and never synced, `boom host` SHALL offer its first entry to the cloud before the store's sync pulls or pushes anything, and the store SHALL sync only where the cloud's log begins with that entry. Where the cloud does not answer, the store SHALL read and write on, and its events wait.
+
+#### Scenario: A store begun alone, and the drive's log is empty
+
+- **WHEN** the cloud says that the log of `d-1` is empty, and `boom init` runs on that computer
+- **THEN** the cloud's log holds bo's 2 entries, each once, and no store is set aside
+
+### Requirement: A store with another first entry is set aside whole
+
+Where the cloud's log begins with another first entry, `boom host` SHALL set the computer's store aside whole, in the folder `aside/<time>/` of the folder of boom's stores, delete nothing of it, and open the drive's Boom in its place. The next command SHALL say once, on its standard error, where that store lies and how to read it.
+
+#### Scenario: A store begun alone, and the drive has a Boom
+
+- **WHEN** bo ran `boom init` for `d-1` and made one proposal before an account's `host.toml` named the drive there, the cloud's log of `d-1` holds 3 entries that begin with ada's registration, and `boom init` runs
+- **THEN** it exits 0, says that `d-1` already has its Boom with its first owner ada, and names the folder under `aside/` on its standard error; `boom log --drive d-1` gives the 3 entries, `boom log --drive d-1 --store <that folder>` gives bo's 2, and the cloud's log holds none of bo's
 
 ### Requirement: Only a security key is registered
 

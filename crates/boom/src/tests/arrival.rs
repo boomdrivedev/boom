@@ -2,7 +2,7 @@
 //! from the cloud through `boom host`, a command in the middle of the pull
 //! says how far it is, and nothing writes a second first entry
 //! (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up,
-//! boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty). Each
+//! a-drives-boom-begins-once). Each
 //! test's cloud is on 127.0.0.1, and each `boom host` on a thread of it.
 
 use std::path::{Path, PathBuf};
@@ -507,6 +507,95 @@ fn a_first_entry_while_the_key_signs() {
     );
     says_it_has_its_boom(&init, 1);
     assert_eq!(entries(place), 1);
+}
+
+/// Makes a store of the drive on the computer of `joined` before an account
+/// names the drive there: bo's registration and one proposal. The account
+/// then names it.
+fn began_alone(joined: &mut Joined) {
+    let host_toml = accounts(&joined.place).join("acc-1").join(host::HOST_TOML);
+    std::fs::remove_file(host_toml).unwrap();
+    let place = &joined.place;
+    let bo = place.key("bo", 2);
+    for command in [
+        vec!["init", "--person", "bo", "--key", &bo],
+        vec![
+            "propose",
+            "invariant",
+            "refunds-name-an-order",
+            "Every refund names its order.",
+            "--provenance",
+            "run-2",
+        ],
+    ] {
+        let outcome = on_drive(place, &command);
+        assert_eq!(outcome.code, 0, "{command:?}: {outcome:?}");
+    }
+    joined.cloud.attach(&accounts(place), "acc-1", &[DRIVE]);
+    joined.place.env.arrival_wait = ArrivalWait(SOON);
+}
+
+/// The cloud refuses the first entry of a store that this computer began
+/// alone, as the drive's log begins with ada's: the store is set aside whole,
+/// the drive's Boom is opened, one command says where the other lies, and
+/// nothing of it is in the drive's log.
+#[test]
+fn a_second_first_entry_that_the_cloud_refuses() {
+    let mut joined = joined();
+    began_alone(&mut joined);
+    let place = &joined.place;
+    let bo = place.key("bo", 2);
+    let init = on_drive(place, &["init", "--person", "bo", "--key", &bo]);
+    says_it_has_its_boom(&init, 3);
+    let asides: Vec<PathBuf> = std::fs::read_dir(place.store.join(boom::beginning::ASIDE))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    let [aside] = asides.as_slice() else {
+        panic!("one store set aside: {asides:?}");
+    };
+    let aside = aside.display().to_string();
+    assert!(init.stderr.contains(&aside), "{init:?}");
+    assert_eq!(init.stderr.lines().count(), 1, "{init:?}");
+
+    let log = on_drive(place, &["log", "--json"]);
+    assert_eq!((log.code, log.stderr.as_str()), (0, ""), "told once");
+    assert!(!log.stdout.contains("\"bo\""), "{log:?}");
+    assert_eq!(entries(place), 3);
+    assert_eq!(joined.object.log().len(), 3);
+    assert_eq!(joined.object.pushes_of(cloud::CLIENT), [[1]]);
+
+    let kept = boom::cli::run_with_input(
+        ["log", "--json", "--drive", DRIVE, "--store", &aside],
+        &place.keys,
+        &place.env,
+        &mut std::io::empty(),
+    );
+    assert_eq!(kept.code, 0, "{kept:?}");
+    assert!(kept.stdout.contains("\"bo\""), "{kept:?}");
+    let kept: Value = serde_json::from_str(&kept.stdout).unwrap();
+    assert_eq!(kept["entries"].as_array().unwrap().len(), 2);
+}
+
+/// The cloud takes the first entry of a store that this computer began
+/// alone, where the drive's log is empty: the rest of the store follows it,
+/// each entry once, and nothing is set aside.
+#[test]
+fn a_store_begun_alone_whose_drive_joins() {
+    let mut joined = joined_empty();
+    began_alone(&mut joined);
+    let place = &joined.place;
+    let bo = place.key("bo", 2);
+    let init = on_drive(place, &["init", "--person", "bo", "--key", &bo]);
+    assert_eq!((init.code, init.stderr.as_str()), (0, ""), "{init:?}");
+    assert!(init.stdout.contains("first owner bo"), "{init:?}");
+    let until = Instant::now() + SOON;
+    while joined.object.log().len() < 2 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(joined.object.log().len(), 2);
+    assert_eq!(entries(place), 2);
+    assert!(!place.store.join(boom::beginning::ASIDE).exists());
 }
 
 /// `boom import ledger` moves a file into a drive whose log the cloud says

@@ -383,7 +383,7 @@ impl Location {
     /// store from the cloud first, and lets a first entry be written only
     /// where the cloud says that the log is empty, since a second one would
     /// begin another log
-    /// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
+    /// (a-drives-boom-begins-once).
     pub fn may_begin(&self, command: &str) -> Result<(), Failure> {
         let refused = |why: Failure| {
             let (Failure::Refused(why) | Failure::NotRun(why)) = why;
@@ -393,10 +393,17 @@ impl Location {
             ))
         };
         if self.attached() {
-            if self.settled_here() && Store::at(self, false)?.is_some() {
+            let holds = self.settled_here() && Store::at(self, false)?.is_some();
+            if holds && crate::arrival::never_synced(&self.event_log()) == Some(false) {
                 return Ok(());
             }
-            return match self.arrive().map_err(refused)? {
+            // A store that never synced waits for the cloud's word on its
+            // first entry, and stays as it is where the cloud gives none.
+            let arrived = match self.arrive() {
+                Err(_) if holds && self.settled_here() => return Ok(()),
+                arrived => arrived.map_err(refused)?,
+            };
+            return match arrived {
                 Arrived::Whole | Arrived::Empty => Ok(()),
                 Arrived::Not(Lacks::Unanswered, _) => {
                     Err(Failure::refused(crate::arrival::UNREACHED))
@@ -1578,7 +1585,18 @@ impl Store {
     /// The store at `location` with its whole log: where it holds no entry,
     /// or its Boom is still arriving, once it came from the cloud
     /// ([`Location::brought`]).
+    ///
+    /// Where `boom host` set a store of this computer's aside for it, it says
+    /// once where that one lies ([`crate::beginning`]).
     fn whole(location: &Location, writes: bool) -> Result<Store, Failure> {
+        let store = Store::whole_or_not(location, writes);
+        if let Some(words) = crate::beginning::untold(location) {
+            say(&words);
+        }
+        store
+    }
+
+    fn whole_or_not(location: &Location, writes: bool) -> Result<Store, Failure> {
         if location.settled_here() {
             if let Some(store) = Store::at(location, writes)? {
                 return Ok(store);

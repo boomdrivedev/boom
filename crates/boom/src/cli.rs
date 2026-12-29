@@ -2498,17 +2498,23 @@ fn registration_answer(
     }
 }
 
-/// The answer of `boom init` for a drive of an account whose Boom the cloud
-/// holds: it is open on this computer, and nothing was written
-/// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
+/// The answer of `boom init` for a drive of an account that has its Boom, in
+/// the cloud, or on this computer alone where the cloud holds nothing of it
+/// yet: it is open on this computer, and nothing was written
+/// (a-drives-boom-begins-once).
 fn has_its_boom(path: &Location) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     let state = store.state_for(&Scope::default())?;
     let entries = store.last()?;
     let owner = state.first_owner.as_deref();
+    let held = if store.settled()? > 0 {
+        "in the cloud, and it is open on this computer"
+    } else {
+        "on this computer, and the cloud has not confirmed it yet"
+    };
     Ok(Answer {
         words: format!(
-            "the drive {} already has its Boom in the cloud, and it is open on this computer: {entries} {}, first owner {}. Nothing was written.\n",
+            "the drive {} already has its Boom {held}: {entries} {}, first owner {}. Nothing was written.\n",
             path.drive,
             if entries == 1 { "entry" } else { "entries" },
             owner.unwrap_or("nobody"),

@@ -100,7 +100,7 @@ impl Lacks {
 }
 
 /// Why no first entry is written for a drive whose cloud does not answer
-/// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty).
+/// (a-drives-boom-begins-once).
 pub const UNREACHED: &str = "Boom can't reach this drive's store in the cloud, so it can't tell whether the drive already has a Boom. Try again once this computer is online.";
 
 /// Marks the store at `location` as arriving, making its folder.
@@ -149,6 +149,17 @@ pub fn log_is_empty(log: &Path) -> Option<bool> {
         return Some(true);
     }
     any("SELECT NOT EXISTS (SELECT 1 FROM eventlog)")
+}
+
+/// Whether the store whose event log is at `log` never synced: the cloud
+/// confirmed no event of it. None where it cannot be read now, as while
+/// `boom host` holds it.
+pub fn never_synced(log: &Path) -> Option<bool> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = Connection::open_with_flags(log, flags).ok()?;
+    conn.busy_timeout(Duration::ZERO).ok()?;
+    let sql = "SELECT NOT EXISTS (SELECT 1 FROM __livestore_sync_status WHERE head > 0)";
+    conn.query_row(sql, [], |row| row.get(0)).ok()
 }
 
 /// The word that names why the cloud refused a call, in weir's words of the

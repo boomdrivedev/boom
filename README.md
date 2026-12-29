@@ -463,7 +463,12 @@ claims that hold.
   computer's store does: of two computers at the same moment, the cloud
   takes one entry, and the other computer drops its own and opens the
   drive's Boom. Where the cloud does not answer, it writes nothing and
-  says so. `boom import ledger` begins a log by the same reading.
+  says so. `boom import ledger` begins a log by the same reading. Where
+  this computer began a Boom of its own before an account named the drive,
+  and the cloud's log begins with another first entry, `boom host` sets
+  that store aside whole in `aside/<time>/` of the folder of boom's stores
+  and opens the drive's Boom. The next command says once where it lies and
+  how to read it.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each
