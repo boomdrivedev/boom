@@ -286,6 +286,70 @@ mod propose {
         assert_eq!(place.log(), before);
     }
 
+    /// The context and the relationship that the plugin's guide to context
+    /// maps gives whole, with the values of its two commands.
+    #[test]
+    fn the_guides_context_and_relationship() {
+        const OFFERS: &str = "**It offers its neighbours:**\n- each claim at its version\n- the rules for a file\n- what does not hold\n- the words of each context\n\n**It leaves to them:**\n- the plan to Rollway\n- the work to Flume\n- the requirements of a gate to the policy\n";
+        let place = Place::new();
+        place.made();
+        let body = place.file("boom.md", OFFERS);
+        claim(
+            &place,
+            "context",
+            "boom",
+            "Boom keeps the claims that people accept, with their versions and their words. It says which of them hold in each repository.",
+            &["--body", &body, "--path", "boom:**"],
+        );
+        assert_eq!(last_claim(&place)["paths"], json!(["boom:**"]));
+        claim(
+            &place,
+            "context",
+            "rollway",
+            "Rollway plans the work. It turns claims that do not hold into proposals of bolts and units, keeps their order, and records a person's yes to each.",
+            &["--path", "rollway:**"],
+        );
+        claim(
+            &place,
+            "context",
+            "flume",
+            "Flume runs agents. Each works in a place of its own, stage by stage, on the accounts and streams of its host.",
+            &["--path", "flume:**"],
+        );
+        claim(
+            &place,
+            "term",
+            "kind",
+            "A named simple kind or statechart kind, at a version, that says how flume works a place.",
+            &["--context", "flume"],
+        );
+        let name = "rollway-translates-what-flume-runs";
+        let relating = claim(
+            &place,
+            "relationship",
+            name,
+            "Flume runs work for any caller and learns no word of planning, and Rollway keeps its own model of the work.",
+            &[
+                "--pattern",
+                "open_host_service",
+                "--upstream",
+                "flume",
+                "--upstream-role",
+                "published_language",
+                "--downstream",
+                "rollway",
+                "--downstream-role",
+                "anticorruption_layer",
+                "--term",
+                "kind=flume",
+            ],
+        );
+        assert_eq!(
+            place.show(&format!("{name}@{relating}"))["line"],
+            "flume -> rollway: open host service; flume offers a published language; rollway keeps an anticorruption layer; kind crosses, flume defines it"
+        );
+    }
+
     #[test]
     fn equals_with_a_side() {
         let place = Place::new();

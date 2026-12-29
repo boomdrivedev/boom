@@ -70,6 +70,10 @@ Choose the form of each diagram:
 | An SVG image | A diagram that Mermaid cannot draw, such as a layout or a drawn picture |
 | A PNG or WebP image | A screenshot or a mockup, cut to the part that the paragraph explains |
 
+A narrative that draws a context map follows `context-maps.md`, the guide
+of the skill `proposing-claims`: each arrow runs from upstream to
+downstream and names the pattern.
+
 Write each diagram with few words:
 
 - A box holds a name, never a sentence.

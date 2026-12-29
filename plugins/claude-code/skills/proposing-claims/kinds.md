@@ -177,10 +177,12 @@ More examples: `owner`, `signer`.
 
 ## context
 
-**For:** a part of the system with its own responsibility, model and
-words, which owns path globs in one or more repositories. A claim that
-binds a context binds only the files of its globs. Until someone draws a
-context, each repository is one context.
+**For:** a part of the system with one responsibility and its own words,
+which owns path globs in one or more repositories. A claim that binds a
+context binds only the files of its globs. Until someone draws a context,
+each repository is one context. Read
+[the guide to contexts and context maps](context-maps.md) before you
+propose one: it says when to draw a context and how to change one.
 
 **Fields:** a statement, a body, and one or more
 `--path <repository>:<glob>`. The glob is relative to the root of the
@@ -221,7 +223,63 @@ It leaves to them:
 - the payment and each refund, which `billing` makes
 ```
 
-An accepted example: `boom show sluice`.
+## relationship
+
+**For:** how two contexts relate: which side's changes reach the other, by
+which pattern, which terms cross, and why. Each one is a line of the
+context map. Read
+[the guide to contexts and context maps](context-maps.md) before you
+propose one: it says how to choose the pattern and the sides.
+
+**Fields:** a statement and `--pattern`, with one of these:
+
+- `--between <context>`, two times, for `partnership` and
+  `shared_kernel`. These two take no side and no role.
+- `--upstream <context>` and `--downstream <context>`, for
+  `customer_supplier`, `conformist`, `anticorruption_layer`,
+  `open_host_service` and `published_language`.
+  - `--upstream-role`: `supplier`, `open_host_service` or
+    `published_language`, any number of times.
+  - `--downstream-role`: `customer`, `conformist` or
+    `anticorruption_layer`, any number of times. A downstream side has one
+    role at least. Boom adds the role of the pattern.
+
+`--term <term>=<context>` names a term that crosses and the one of the two
+contexts that defines it, any number of times. A body is optional. A
+relationship binds the repositories of its two contexts, so it takes no
+`--repository`, no `--system` and no `--context`. It takes no elaboration
+as its `--origin`.
+
+**How to write it:**
+
+- The name says the relationship in short, such as
+  `checkout-conforms-to-catalog`.
+- The statement says why the two relate so. The line of the relationship
+  gives the pattern, so the statement does not repeat it.
+- `--source` names each claim that holds the relationship.
+- Two contexts can have several relationships, one for each model that
+  crosses. Each of several names its terms, and a term crosses in one of
+  them alone.
+- A person accepts a relationship once both contexts are accepted, or in
+  the same accept.
+
+**Example:** `checkout-conforms-to-catalog`
+
+```console
+$ boom propose relationship checkout-conforms-to-catalog \
+    "Catalog sets each price for every part of the shop, and checkout takes a price as catalog gives it." \
+    --pattern open_host_service \
+    --upstream catalog --upstream-role published_language \
+    --downstream checkout --downstream-role conformist \
+    --term price=catalog \
+    --provenance "<your place and session>"
+```
+
+Boom writes it in one line:
+
+```text
+catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it
+```
 
 ## narrative and outline
 

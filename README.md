@@ -843,7 +843,9 @@ standard input and answers with the JSON of Claude Code, or nothing.
   and names the acts that are a person's. `proposing-claims` proposes
   each kind: one sentence in the place of many rules, its fields,
   Plain, no plan word, the level where the sentence holds, the links,
-  drafts and batches. `writing-narratives` explains a design in a
+  drafts and batches. It holds a guide to contexts and context maps,
+  `context-maps.md`, which an agent reads before it proposes a context or
+  a relationship. `writing-narratives` explains a design in a
   narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.
