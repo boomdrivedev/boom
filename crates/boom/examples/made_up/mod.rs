@@ -7,6 +7,8 @@
 //! averages of a working store. Each word is made up, and the same number
 //! of entries gives the same bytes.
 
+pub mod judged;
+
 use std::collections::BTreeSet;
 
 use boom::claim::{Answer, Binding, Kind, Proposal, BOOK};
@@ -117,10 +119,19 @@ struct Making<'a> {
     waiting: Vec<usize>,
     /// The claim that the last entry noted, where the next answers it.
     noted: Option<usize>,
+    /// The outline whose rows the count of an entry's cost passes over.
+    outline: Option<String>,
+    /// What the last entry cost the judge.
+    cost: judged::Cost,
 }
 
 /// The log of `entries` entries, each act of the person signed with `key`.
 pub fn log(entries: usize, key: &SoftKey) -> Vec<Logged> {
+    making(entries, key).events
+}
+
+/// The log of [`log`] with the tables that its events make.
+fn making(entries: usize, key: &SoftKey) -> Making<'_> {
     let mut making = Making {
         key,
         draws: Draws(29),
@@ -129,11 +140,13 @@ pub fn log(entries: usize, key: &SoftKey) -> Vec<Logged> {
         claims: Vec::new(),
         waiting: Vec::new(),
         noted: None,
+        outline: None,
+        cost: judged::Cost::default(),
     };
     for number in 1..=entries {
         making.entry(number);
     }
-    making.events
+    making
 }
 
 impl Making<'_> {
@@ -590,8 +603,11 @@ impl Making<'_> {
             session: "made-up-1".to_owned(),
             args: event.args(),
         };
-        let writes = ledger::materialize(&logged, &self.tables).unwrap();
+        let counting = judged::Counting::new(&self.tables, self.outline.as_deref());
+        let writes = ledger::materialize(&logged, &counting).unwrap();
+        let before = self.tables.total_changes();
         boom::db::run(&self.tables, &writes).unwrap();
+        self.cost = counting.cost(logged.number, self.tables.total_changes() - before);
         let (counted, why): (bool, Option<String>) = self
             .tables
             .query_row(

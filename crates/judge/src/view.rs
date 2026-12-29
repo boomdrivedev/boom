@@ -7,8 +7,9 @@
 //! from the tables, for `boom show`, `boom page` and the WebAssembly
 //! module alike
 //! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
-//! An event writes only the rows of `book` that it changes. The
-//! materializer writes the levels as rows too, `levels` and
+//! `book` has a row for each narrative, by its name, and [`BOOK_ORDER`]
+//! puts the rows in the book's order. An event writes only the rows that
+//! it changes. The materializer writes the levels as rows too, `levels` and
 //! `level_claims`, for a reader that runs no judge
 //! (a-stores-materializers-write-what-a-view-reads); [`levels_of`]
 //! computes them, and no command and no page of `boom page` reads those
@@ -141,6 +142,55 @@ enum BookLevel {
     RepositorySection(String, String),
 }
 
+impl BookLevel {
+    /// The part, the chapter and the section of a row of the table `book`.
+    fn columns(self) -> [String; 3] {
+        let (part, chapter, section) = match self {
+            BookLevel::System => (SYSTEM, String::new(), String::new()),
+            BookLevel::SystemSection(context) => (SYSTEM, String::new(), context),
+            BookLevel::Repository(repository) => (REPOSITORIES, repository, String::new()),
+            BookLevel::RepositorySection(repository, context) => {
+                (REPOSITORIES, repository, context)
+            }
+        };
+        [part.to_owned(), chapter, section]
+    }
+}
+
+/// The part, the chapter and the section of the narratives that bind the
+/// context `context` of the repositories `repositories`.
+pub(crate) fn section_of(context: &str, repositories: &[String]) -> [String; 3] {
+    context_level(context.to_owned(), repositories).columns()
+}
+
+/// The part, the chapter and the section of a narrative at its shown
+/// version, which binds a repository, or no context.
+pub(crate) fn chapter_of(version: &Version) -> [String; 3] {
+    match version.repositories.first() {
+        Some(repository) => BookLevel::Repository(repository.clone()),
+        None => BookLevel::System,
+    }
+    .columns()
+}
+
+/// The context whose section holds a narrative at its shown version: the
+/// first context that it binds, where it binds no repository.
+pub(crate) fn section_context(version: &Version) -> Option<&str> {
+    if version.repositories.is_empty() {
+        crate::context::names(&version.contexts).first().copied()
+    } else {
+        None
+    }
+}
+
+/// The level of the context `context` of the repositories `repositories`.
+fn context_level(context: String, repositories: &[String]) -> BookLevel {
+    match repositories {
+        [one] => BookLevel::RepositorySection(one.clone(), context),
+        _ => BookLevel::SystemSection(context),
+    }
+}
+
 /// The level of `version`: the first repository it binds, else the first
 /// context with its repositories, else the whole system.
 fn level(state: &State, version: &Version) -> BookLevel {
@@ -159,10 +209,29 @@ fn level(state: &State, version: &Version) -> BookLevel {
         .and_then(|claim| shown(claim))
         .map(|version| version.repositories.clone())
         .unwrap_or_default();
-    match repositories.as_slice() {
-        [one] => BookLevel::RepositorySection(one.clone(), context),
-        _ => BookLevel::SystemSection(context),
-    }
+    context_level(context, &repositories)
+}
+
+/// The place of each narrative that the outline's version `outline` holds,
+/// by the narrative's name, whatever version of it the outline meant.
+pub(crate) fn places(outline: &Version) -> BTreeMap<String, usize> {
+    outline
+        .proposal
+        .narratives
+        .iter()
+        .enumerate()
+        .filter_map(|(at, edge)| edge.split_once('@').map(|(name, _)| (name.to_owned(), at)))
+        .collect()
+}
+
+/// Whether no version of `claim` stands, waits or gave way to another: a
+/// person rejected each, or its author withdrew it. The book holds such a
+/// narrative only where its outline does.
+pub(crate) fn closed(claim: &Claim) -> bool {
+    claim
+        .versions
+        .iter()
+        .all(|version| matches!(version.status, Status::Rejected | Status::Withdrawn))
 }
 
 /// The order of a group: by the outline's first narrative in it, then by
@@ -187,19 +256,8 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
         let version = shown(claim)?;
         Some((claim, version))
     });
-    let positions: BTreeMap<String, usize> = head
-        .map(|(_, version)| {
-            version
-                .proposal
-                .narratives
-                .iter()
-                .enumerate()
-                .filter_map(|(at, edge)| {
-                    edge.split_once('@').map(|(name, _)| (name.to_owned(), at))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let positions: BTreeMap<String, usize> =
+        head.map(|(_, version)| places(version)).unwrap_or_default();
     let mut placed: BTreeMap<BookLevel, Vec<(Option<usize>, Entry)>> = BTreeMap::new();
     for claim in state
         .claims
@@ -210,11 +268,7 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
             continue;
         };
         let position = positions.get(&claim.name).copied();
-        let rejected = claim
-            .versions
-            .iter()
-            .all(|version| matches!(version.status, Status::Rejected | Status::Withdrawn));
-        if position.is_none() && rejected {
+        if position.is_none() && closed(claim) {
             continue;
         }
         let entry = Entry {
@@ -349,11 +403,25 @@ pub fn kept(db: &dyn Db) -> Result<Book, Failure> {
     Ok(Book::of_rows(kept_rows(db)?))
 }
 
+/// The order of the book over the rows of the table `book`, for any reader
+/// of them: the outline's row, Part I and then Part II; the chapters, and
+/// inside each the narratives of no section and then the sections, each by
+/// the first place that the outline gives a narrative in it, then by name,
+/// those with no such place last; and the narratives the same way.
+pub const BOOK_ORDER: &str = "part <> 'outline', part <> 'system', \
+     MIN(place) OVER (PARTITION BY part, chapter) IS NULL, \
+     MIN(place) OVER (PARTITION BY part, chapter), chapter, section <> '', \
+     MIN(place) OVER (PARTITION BY part, chapter, section) IS NULL, \
+     MIN(place) OVER (PARTITION BY part, chapter, section), section, \
+     place IS NULL, place, name";
+
 /// The rows that the table `book` of `db` holds, in the book's order.
-pub(crate) fn kept_rows(db: &dyn Db) -> Result<Vec<Placed>, Failure> {
+fn kept_rows(db: &dyn Db) -> Result<Vec<Placed>, Failure> {
     let rows = db.rows(
-        "SELECT part, chapter, section, name, version, title, status, open_notes, held, body \
-         FROM book ORDER BY position",
+        &format!(
+            "SELECT part, chapter, section, name, version, title, status, open_notes, place, \
+             body FROM book ORDER BY {BOOK_ORDER}"
+        ),
         &[],
     )?;
     let mut placed = Vec::with_capacity(rows.len());
@@ -370,7 +438,7 @@ pub(crate) fn kept_rows(db: &dyn Db) -> Result<Vec<Placed>, Failure> {
                 .ok_or_else(|| Failure::not_run(format!("the book holds no status {status}")))?
                 .as_str(),
             open_notes: usize::try_from(row.get::<u64>(7)?).unwrap_or(0),
-            held: row.get(8)?,
+            place: row.get::<Option<u64>>(8)?.map(|place| place as usize),
             body: row.get(9)?,
         });
     }
@@ -398,8 +466,7 @@ pub fn book_of(db: &dyn Db, outline: Option<&str>) -> Result<Option<Book>, Failu
 }
 
 /// A row of the design book as the store's table `book` keeps it: the
-/// outline's row first, then each narrative in the book's order, with its
-/// part, its chapter and its section.
+/// outline's, or a narrative's, with its part, its chapter and its section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placed {
     /// `outline` for the outline's row, `system` for Part I, and
@@ -419,14 +486,15 @@ pub struct Placed {
     pub status: &'static str,
     /// The count of its open notes.
     pub open_notes: usize,
-    /// Whether the outline holds it.
-    pub held: bool,
+    /// Its place among the narratives that the outline holds; none where the
+    /// outline does not hold it, and for the outline.
+    pub place: Option<usize>,
     /// The fingerprint of the outline's body.
     pub body: Option<String>,
 }
 
 /// The part of the outline's row of the book.
-const OUTLINE: &str = "outline";
+pub(crate) const OUTLINE: &str = "outline";
 
 /// The part of Part I's rows.
 const SYSTEM: &str = "system";
@@ -434,10 +502,22 @@ const SYSTEM: &str = "system";
 /// The part of Part II's rows.
 const REPOSITORIES: &str = "repositories";
 
+/// The rows of the design book of `state`, which holds each narrative,
+/// context and outline of the store and every note, in the book's order,
+/// computed anew from them: what the table `book` holds after every event,
+/// to which boom's tests hold it.
+pub fn book_rows(state: &State) -> Vec<Placed> {
+    let places = book_outline(state)
+        .and_then(shown)
+        .map(places)
+        .unwrap_or_default();
+    book(state, None).rows(&places)
+}
+
 impl Book {
     /// The book's rows: its outline's, then each narrative in the book's
-    /// order.
-    pub fn rows(&self) -> Vec<Placed> {
+    /// order, with its place in `places`, those of the outline.
+    fn rows(&self, places: &BTreeMap<String, usize>) -> Vec<Placed> {
         let entry = |part: &str, chapter: &str, section: &str, entry: &Entry| Placed {
             part: part.to_owned(),
             chapter: chapter.to_owned(),
@@ -447,7 +527,7 @@ impl Book {
             title: entry.title.clone(),
             status: entry.status,
             open_notes: entry.open_notes,
-            held: entry.held,
+            place: places.get(&entry.narrative).copied(),
             body: None,
         };
         let mut rows = Vec::new();
@@ -461,7 +541,7 @@ impl Book {
                 title: head.title.clone(),
                 status: head.status,
                 open_notes: 0,
-                held: false,
+                place: None,
                 body: head.body.clone(),
             });
         }
@@ -492,7 +572,7 @@ impl Book {
     }
 
     /// The book that `rows`, in order, keep.
-    pub fn of_rows(rows: Vec<Placed>) -> Book {
+    fn of_rows(rows: Vec<Placed>) -> Book {
         let mut book = Book {
             outline: None,
             system: System::default(),
@@ -505,7 +585,7 @@ impl Book {
                 title: row.title.clone(),
                 status: row.status,
                 open_notes: row.open_notes,
-                held: row.held,
+                held: row.place.is_some(),
             };
             match row.part.as_str() {
                 OUTLINE => {

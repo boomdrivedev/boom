@@ -159,12 +159,12 @@ A write SHALL judge its entries against those rows.
 
 ### Requirement: The design book, search and what waits are tables
 
-The store SHALL keep three tables of its own: `book`, each narrative of the design book in its order, with its part, its chapter and its mark; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
+The store SHALL keep three tables of its own: `book`, each narrative of the design book by its name, with its part, its chapter and the place that the outline gives it, which give the book's order; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
 
 #### Scenario: The book read from its table
 
 - **WHEN** a person accepts an outline of two narratives, and `boom show <outline> --json` runs
-- **THEN** the `book` table holds the two narratives in the outline's order, and the answer gives the book that a full replay gives
+- **THEN** the `book` table holds the two narratives, each with its place in the outline, and the answer gives the book that a full replay gives
 
 #### Scenario: Search reads its table
 

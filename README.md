@@ -83,7 +83,9 @@ claims that hold.
   `page_notes` each note, with whether it is open.
   `page_relationships` gives how the contexts of each version of a
   relationship relate, with its one line. An event writes only
-  the rows of these tables, and of `book`, that it changes. No command
+  the rows of these tables, and of `book`, that it changes. `book` has a
+  row for each narrative by its name, and an `ORDER BY`, the judge's
+  `view::BOOK_ORDER`, gives the book's order. No command
   and no page of `boom page` reads the six tables: each computes its
   answer from the others.
 - **Example ledgers for each reader.** `examples/` holds the example
@@ -1077,6 +1079,17 @@ reads:
 sluice exec main -- moon run boom:made-up-log -- 10000 target/made-up.log
 sluice exec main -- moon run boom:measure-book -- 10000
 sluice exec main -- moon run boom:measure-book -- <path of eventlog.db>
+```
+
+What the judge costs for an entry does not grow with the log.
+`boom:count-reads` prints how often the judge reads the tables, how many
+rows it reads and how many it writes for one entry of each kind, on a
+made-up log of 1,000 entries and on one of 10,000. It fails where a kind
+costs more on the longer one, and `boom:test` holds the same on shorter
+logs:
+
+```sh
+sluice exec main -- moon run boom:count-reads
 ```
 
 ## License

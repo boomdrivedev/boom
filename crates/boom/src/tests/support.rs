@@ -1930,6 +1930,12 @@ fn held_to_the_levels(db: &dyn boom::db::Db, at: &str) {
         book_rows(&state),
         "the book after {at}"
     );
+    // The order that a reader of the rows gives them is the book's.
+    assert_eq!(
+        boom::view::kept(db).unwrap(),
+        boom::view::book(&state, None),
+        "the order of the book after {at}"
+    );
 }
 
 /// Holds the levels, the design book and the page of each version of each
@@ -1960,24 +1966,23 @@ pub fn held_to_every_page(db: &dyn boom::db::Db, at: &str) {
     held_to_pages(db, "1 = 1", &[], at);
 }
 
-/// The rows of the table `book` for the design book that `state` gives.
+/// The rows of the table `book` for the design book that `state` gives, by
+/// name.
 pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
-    boom::view::book(state, None)
-        .rows()
-        .into_iter()
-        .enumerate()
-        .map(|(position, row)| {
+    let mut rows = boom::view::book_rows(state);
+    rows.sort_by(|one, other| one.name.cmp(&other.name));
+    rows.into_iter()
+        .map(|row| {
             serde_json::json!([
-                position,
+                row.name,
                 row.part,
                 row.chapter,
                 row.section,
-                row.name,
+                row.place,
                 row.version,
                 row.title,
                 row.status,
                 row.open_notes,
-                i64::from(row.held),
                 row.body,
             ])
         })

@@ -64,7 +64,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("name").primary_key())
             .column(text("term").primary_key())
             .column(text("kind"))
-            .column(text("standing").nullable()),
+            .column(text("standing").nullable())
+            // The claims of one kind, such as each outline, with no walk
+            // over the others.
+            .index("claims_kind", &["kind"]),
         Table::new("versions")
             .column(text("name").primary_key())
             .column(text("term"))
@@ -85,7 +88,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("proposal"))
             // The judge reads a claim's versions in the order proposed,
             // and this index gives them so, with no sort.
-            .index("versions_claim", &["name", "term", "proposed_in"]),
+            .index("versions_claim", &["name", "term", "proposed_in"])
+            // The versions that an import brought, among which the judge
+            // finds the record that an import names.
+            .index("versions_imported", &["imported"]),
         Table::new("repositories")
             .column(text("name").primary_key())
             .column(text("remote"))
@@ -162,7 +168,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("act_hash").primary_key())
             .column(int("seq"))
             .column(text("plan"))
-            .column(text("covers")),
+            .column(text("covers"))
+            .index("approvals_plan", &["plan"]),
         Table::new("changes")
             .column(text("act_hash").primary_key())
             .column(int("seq"))
@@ -184,21 +191,25 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         Table::new("files")
             .column(text("fingerprint").primary_key())
             .column(int("size")),
-        // The design book: each narrative in its order, with its part,
-        // its chapter, its section and its mark, after the row of its
-        // outline.
+        // The design book: the row of its outline, and a row for each
+        // narrative, by its name, with its part, its chapter, its section
+        // and its place among the narratives that the outline holds, null
+        // where the outline does not hold it. A row says nothing of
+        // another, so an entry writes the rows of its own narratives
+        // alone, and a reader puts them in the book's order
+        // (`view::BOOK_ORDER`).
         Table::new("book")
-            .column(int("position").primary_key())
+            .column(text("name").primary_key())
             .column(text("part"))
             .column(text("chapter"))
             .column(text("section"))
-            .column(text("name"))
+            .column(int("place").nullable())
             .column(text("version"))
             .column(text("title"))
             .column(text("status"))
             .column(int("open_notes"))
-            .column(int("held"))
-            .column(text("body").nullable()),
+            .column(text("body").nullable())
+            .index("book_section", &["section"]),
         // Each level of the store, by its id: `system`, `<repository>` or
         // `<repository>/<context>`, with its repository, and the context
         // at its shown version, its accepted version or else its newest.
@@ -208,7 +219,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("level").primary_key())
             .column(text("repository").nullable())
             .column(text("context").nullable())
-            .column(text("context_version").nullable()),
+            .column(text("context_version").nullable())
+            .index("levels_context", &["context"]),
         // Each level that each version of an invariant, a decision, an
         // assumption or a term binds, whatever the version's status,
         // which `versions` holds.
@@ -279,7 +291,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("version").primary_key())
             .column(text("author"))
             .column(int("proposed_in"))
-            .index("waiting_proposed_in", &["proposed_in"]),
+            .index("waiting_proposed_in", &["proposed_in"])
+            .index("waiting_term", &["term"]),
         // Each batch that waits on a person, judged as the accept of no
         // person, for a reader that runs no judge: its head as
         // `<claim>@<version>`, its shape, the entry of the oldest
@@ -589,11 +602,14 @@ fn materialize_as(
     db: &dyn Db,
     pages: Pages,
 ) -> Result<Vec<SqlStatement>, Failure> {
-    if class == Class::Stop || crate::tables::head_entry(db)?.0 + 1 != event.number {
+    // The tree's right edge says how many events the tables hold, so its
+    // rows are the one read of the head.
+    let edge = read_edge(db)?;
+    if class == Class::Stop || crate::tree::leaves(&edge) + 1 != event.number {
         return Ok(Vec::new());
     }
     let mut writes = Writes::default();
-    grow_tree(event, db, &mut writes)?;
+    grow_tree(event, edge, &mut writes);
     if event.number == 1 && pages == Pages::Written {
         // Whatever the event is, so no later event asks for the row.
         crate::book_rows::write_system(&mut writes);
@@ -604,9 +620,9 @@ fn materialize_as(
     Ok(writes.0)
 }
 
-/// Adds `event`'s leaf to the tree: its row in `tree`, with the head at
-/// it, and the tree's right edge after it.
-fn grow_tree(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Result<(), Failure> {
+/// The tree's right edge: one row for each perfect subtree, so at most one
+/// for each doubling of the log.
+fn read_edge(db: &dyn Db) -> Result<crate::tree::Edge, Failure> {
     let mut edge = crate::tree::Edge::new();
     for row in db.rows("SELECT level, hash FROM tree_edge", &[])? {
         edge.insert(
@@ -614,21 +630,30 @@ fn grow_tree(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Result<(), Fai
             row.get::<String>(1)?,
         );
     }
+    Ok(edge)
+}
+
+/// Adds `event`'s leaf to the tree whose right edge is `edge`: its row in
+/// `tree`, with the head at it, and what it changes of the edge, the
+/// subtrees that it joins and the one that they make.
+fn grow_tree(event: &Logged, mut edge: crate::tree::Edge, writes: &mut Writes) {
     let leaf = crate::tree::leaf(&event.placed());
-    crate::tree::push(&mut edge, leaf.clone());
+    let level = crate::tree::push(&mut edge, leaf.clone());
     let head = crate::tree::head(&edge);
     writes.exec(
         "INSERT OR REPLACE INTO tree (number, leaf, head) VALUES (?, ?, ?)",
         crate::binds![event.number, leaf, head],
     );
-    writes.exec("DELETE FROM tree_edge", Vec::new());
-    for (level, hash) in edge {
+    if level > 0 {
         writes.exec(
-            "INSERT INTO tree_edge (level, hash) VALUES (?, ?)",
-            crate::binds![i64::from(level), hash],
+            "DELETE FROM tree_edge WHERE level < ?",
+            crate::binds![i64::from(level)],
         );
     }
-    Ok(())
+    writes.exec(
+        "INSERT INTO tree_edge (level, hash) VALUES (?, ?)",
+        crate::binds![i64::from(level), &edge[&level]],
+    );
 }
 
 /// Each row of the table `table` read through `db`, in order, as JSON.

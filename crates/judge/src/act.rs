@@ -488,7 +488,11 @@ pub fn noted(db: &dyn Db, asked: &AskedOfNote) -> Result<PreparedNote, Failure> 
         paragraph,
         ..
     } = asked;
-    let state = tables::load_state_for(db, &Scope::names([name.clone()]))?;
+    let mut scope = Scope::names([name.clone()]);
+    if *paragraph > 0 {
+        scope.paragraphs.insert((name.clone(), version.clone()));
+    }
+    let state = tables::load_state_for(db, &scope)?;
     let (fingerprint, held_words) = paragraph_of(&state, name, version, *paragraph)?;
     let words = asked.words.replace("\r\n", "\n");
     if words.trim().is_empty() {

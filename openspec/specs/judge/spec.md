@@ -891,22 +891,12 @@ boom's flake SHALL give, for each system that it gives, the package `boom-judge-
 
 ### Requirement: The judge reads in full only the claims an event judges
 
-For each event, the materializer and a write's judge before it commits SHALL read each version, with its `proposer` and its `proposal`, of each claim that the event's act proposes, accepts, rejects, withdraws or notes on, of each claim that those versions supersede, of each claim that a note it names is on, and of each outline it reads. Each other claim that the event names SHALL come from its versions' other columns alone, with none of its notes, supersessions or bodies read.
+For each event, the materializer and a write's judge SHALL read each version, with its `proposer` and its `proposal`, of each claim that the act proposes, accepts, rejects, withdraws or notes on, of each claim that those versions supersede, of each claim that a note it names is on, and of each outline it reads.
 
 #### Scenario: A proposal that cites a claim
 
 - **WHEN** boom's test folds, through a read that keeps what it hands the judge, a log in which fifty proposals each cite with `--source` a claim of twenty versions, whose proposers and proposals hold a marker that no other column of `versions` holds
 - **THEN** no row that a read of those fifty events hands the judge holds the marker
-
-#### Scenario: A cited claim costs two reads
-
-- **WHEN** boom's test folds a proposal that cites one claim, and the same proposal that cites none, each onto the same tables
-- **THEN** the first fold makes the reads of the second and two more: the cited claim's row and its versions
-
-#### Scenario: The reads and the bytes of a fold
-
-- **WHEN** boom's test folds those fifty proposals once onto a cited claim of one version and once onto a cited claim of twenty, each version's proposer and proposal together over 1,000 bytes
-- **THEN** both folds make as many reads, and the second hands the judge fewer than 300 more bytes, each row counted as its JSON, for each event and each further version
 
 #### Scenario: An author's accept of a version of a cited claim
 
@@ -918,14 +908,47 @@ For each event, the materializer and a write's judge before it commits SHALL rea
 - **WHEN** boom's test generates logs of proposals that cite other claims, accepts and rejects by the versions' authors and by others, withdrawals, supersessions, narratives with notes and an outline, and brings each into a store
 - **THEN** the store's tables hold the state that the judge's replay of the log in memory builds, which reads no table, and each table is the one that a replay of the log's events makes
 
-### Requirement: The book's read takes in full only the claims it needs
+### Requirement: One read gives every version that an event only cites
 
-Where an event changes the design book, the judge SHALL read each outline, and each narrative and context that a note is on, with its versions' proposers and proposals, and each other narrative and context from its versions' other columns alone. The book that it writes SHALL be the book that a read of every claim in full gives.
+Of each claim that an event names and does not judge, the judge SHALL read the version named, and of a context its shown version, from the columns of `versions` but `proposer` and `proposal`, with no other version and none of the claim's notes, supersessions or bodies. One read SHALL give all of them.
+
+#### Scenario: The claims that a version cites cost one read
+
+- **WHEN** boom's test folds a proposal that cites none, the same proposal that cites one claim of three versions, and the same that cites two claims, each onto the same tables
+- **THEN** the second and the third make the reads of the first and one more, which gives one row for each version cited
+
+#### Scenario: The reads and the bytes of a fold
+
+- **WHEN** boom's test folds those fifty proposals once onto a cited claim of one version and once onto a cited claim of twenty, each version's proposer and proposal together over 1,000 bytes
+- **THEN** both folds make as many reads, and the second hands the judge fewer than 100 more bytes, each row counted as its JSON, for each event
+
+### Requirement: The judge's cost for an entry does not grow with the log
+
+The reads that the materializer makes for an event, the rows that they give and the rows that its statements write SHALL be as many in a store of any length, but for the right edge of the log's tree, one row for each perfect subtree, and for what grows with what the entry itself names.
+
+#### Scenario: One entry of each kind on two logs
+
+- **WHEN** boom's test makes a made-up log of 100 entries and one of 1,000, and adds to each one entry of each kind, on claims, persons and intents that the logs do not name
+- **THEN** each kind makes as many reads, gets as many rows but those of the tree's edge and of the outline, and writes as many rows but those of the tree, on both
+
+#### Scenario: The count at the size of a working store
+
+- **WHEN** a person runs `moon run boom:count-reads`
+- **THEN** it prints the reads, the rows read and the rows written of one entry of each kind, held equal on logs of 1,000 and 10,000 entries, or exits 1 and names each kind whose cost differs
 
 #### Scenario: A note on a narrative among others
 
 - **WHEN** boom's test folds a note on one narrative of a log that holds twenty other narratives, which no note is on and whose proposers and proposals hold a marker that no other column of `versions` holds
-- **THEN** no row that a read of the note's event hands the judge holds the marker, and the table `book` holds the rows of the book that the judge computes from every narrative, context and outline read in full
+- **THEN** no row that a read of the note's event hands the judge names another narrative or the outline, and the table `book` holds the rows of the book that the judge computes from every narrative, context and outline read in full
+
+### Requirement: An event reads persons, repositories and bodies only where its act needs them
+
+The materializer SHALL read the persons and their keys only for a person's act, the repositories only for a repository that an owner sets, the outlines only for a version of an outline, and the versions that came in from a file only for an import. It SHALL read a body's paragraphs only for a note on one, and only those of the version noted.
+
+#### Scenario: An agent's proposal
+
+- **WHEN** boom's test folds an agent's proposal
+- **THEN** no read takes a row of `persons`, `keys`, `repositories`, `approvals` or `book`
 
 ### Requirement: The table versions is indexed by claim in the order proposed
 

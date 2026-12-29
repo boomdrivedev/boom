@@ -7458,6 +7458,7 @@ fn approve(
     let outputs: Vec<String> = claim_once(given.outputs.iter().cloned());
     let mut scope = Scope::names(names);
     scope.acts.extend(links.iter().cloned());
+    scope.plans.insert(fingerprint.clone());
     let signer = keys.signer(key)?;
     let (written, _) = write(&mut store, &scope, Some(signer.as_ref()), &[], |state| {
         Ok(Entry {
@@ -8513,7 +8514,11 @@ fn import(
             .iter()
             .filter_map(|record| record.name.clone())
             .collect(),
-        imported: true,
+        imported: read
+            .records
+            .iter()
+            .map(|record| store::record_of(&record.imported))
+            .collect(),
         ..Scope::default()
     };
     let mut judged = store.state_for(&scope)?;

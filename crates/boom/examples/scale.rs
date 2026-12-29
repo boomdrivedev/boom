@@ -2,7 +2,10 @@
 //! what the command line cannot sign for: an accept by a security key
 //! made in software, as the tests make theirs. It also writes a made-up log
 //! of a whole drive, and measures a store before and after the tables of the
-//! book's pages: its size, its rebuild and a reader's first copy.
+//! book's pages: its size, its rebuild and a reader's first copy. And it
+//! counts what one entry of each kind costs boom's judge, on a made-up log
+//! of 1,000 entries and on one of 10,000, and fails where a kind costs more
+//! on the longer one.
 //! No check runs any of it (a-gate-test-asserts-no-real-time-bound).
 //!
 //! cargo run --release --example scale -- generate <dir> <entries>
@@ -10,6 +13,7 @@
 //! cargo run --release --example scale -- propose-accept <dir>
 //! sluice exec main -- moon run boom:made-up-log -- <entries> <file>
 //! sluice exec main -- moon run boom:measure-book -- <entries>|<eventlog.db>
+//! sluice exec main -- moon run boom:count-reads
 
 mod made_up;
 
@@ -596,11 +600,62 @@ fn figures(given: &str) -> Vec<String> {
     said
 }
 
+/// The lengths of the two logs that the cost of an entry is held to.
+const LOGS: [usize; 2] = [1_000, 10_000];
+
+/// What one entry of each kind costs the judge on a made-up log of each of
+/// the lengths `logs`: how often it reads the tables, the rows that it
+/// reads and the rows that it writes. The two must be the same for each
+/// kind, or the judge's cost for an entry grows with the log: the lines of
+/// the kinds whose cost differs are then the error. Beside them each entry
+/// reads the tree's edge, a row for each bit set in the number of entries
+/// before it, so a log of ten times as many gives it four rows more at
+/// most.
+fn reads_counted(logs: [usize; 2]) -> Result<Vec<String>, Vec<String>> {
+    let key = SoftKey { secret: [1; 32] };
+    let [short, long] = logs.map(|entries| made_up::judged::costs(entries, &key));
+    let mut said = vec![format!(
+        "{:<46}{:>7}{:>7}{:>9}",
+        "one entry", "reads", "rows", "written"
+    )];
+    let mut grown = Vec::new();
+    assert_eq!(short.len(), long.len());
+    for ((kind, before), (_, after)) in short.iter().zip(&long) {
+        let line = |cost: &made_up::judged::Cost| {
+            format!(
+                "{kind:<46}{:>7}{:>7}{:>9}",
+                cost.reads, cost.rows, cost.written
+            )
+        };
+        if line(before) == line(after) {
+            said.push(line(before));
+        } else {
+            grown.push(format!("{} on {} entries", line(before), logs[0]));
+            grown.push(format!("{} on {} entries", line(after), logs[1]));
+        }
+        for cost in [before, after] {
+            assert!(cost.edge <= 64, "{kind}: {} rows of the edge", cost.edge);
+        }
+    }
+    if grown.is_empty() {
+        Ok(said)
+    } else {
+        Err(grown)
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args[1].as_str() {
         "made-up-log" => return made_up_log(args[2].parse().unwrap(), Path::new(&args[3])),
         "measure-book" => return println!("{}", figures(&args[2]).join("\n")),
+        "count-reads" => match reads_counted(LOGS) {
+            Ok(said) => return println!("{}", said.join("\n")),
+            Err(grown) => {
+                eprintln!("an entry costs more on a longer log:\n{}", grown.join("\n"));
+                std::process::exit(1);
+            }
+        },
         _ => {}
     }
     let dir = Path::new(&args[2]);
@@ -640,6 +695,14 @@ mod tests {
         for (line, table) in said[9..].iter().zip(PAGES) {
             assert!(line.starts_with(&format!("{table}: ")), "{said:?}");
         }
+    }
+
+    /// One entry of each kind reads as often, as many rows, and writes as
+    /// many, on a log of 100 entries as on one of 1,000.
+    #[test]
+    fn an_entry_costs_no_more_on_a_longer_log() {
+        let said = reads_counted([100, 1_000]).unwrap_or_else(|grown| panic!("{grown:#?}"));
+        assert!(said.len() > 40, "{said:#?}");
     }
 
     /// A store's file, which the measure only reads, gives the events that

@@ -122,7 +122,11 @@ the page of each version of every claim as rows of `page_paragraphs`,
 `page_claims`, `page_notes` and, for how the contexts of a relationship
 relate, `page_relationships`: a paragraph's row has its HTML and not its
 words, and no command and no page of `boom page` reads the six. An event
-writes only the rows of `book` that it changes. It gives a version of
+writes only the rows of `book` that it changes: `book` has a row for each
+narrative by its name, and `view::BOOK_ORDER` gives the book's order by
+SQL. What the judge reads and writes for an entry does not grow with the
+log: `boom:test` holds one entry of each kind to it on two made-up logs,
+and `moon run boom:count-reads` at 1,000 and 10,000 entries. It gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a

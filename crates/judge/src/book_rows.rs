@@ -20,7 +20,7 @@ use crate::entry::{Act, Entry};
 use crate::judge::{self, Claim, State};
 use crate::notes::Shown;
 use crate::page;
-use crate::tables::{self, Before, Reading, Written};
+use crate::tables::{self, Before, Written};
 use crate::view::{self, ClaimLevel};
 use crate::Failure;
 
@@ -46,22 +46,20 @@ pub(crate) fn write_system(writes: &mut Writes) {
 }
 
 /// Writes the rows that the counted `entry` changes. `before` is each
-/// claim that it names as it was, and `written` the version that it
-/// proposes, where it proposes one.
+/// claim that it names as it was, `first` each repository that no entry
+/// before it names, and `written` the version that it proposes, where it
+/// proposes one.
 pub(crate) fn write(
     db: &dyn Db,
     writes: &mut Writes,
     before: &Before,
     state: &State,
     entry: &Entry,
+    first: &[&String],
     written: Option<&Written>,
 ) -> Result<(), Failure> {
-    write_repositories(db, writes, &entry.act)?;
-    let mut contexts = Contexts {
-        db,
-        state,
-        shown: BTreeMap::new(),
-    };
+    write_repositories(writes, first);
+    let mut contexts = Contexts::new(db, state);
     if let (Act::Proposed { claim, attach, .. }, Some(written)) = (&entry.act, written) {
         write_paragraphs(writes, claim, written);
         write_includes(writes, claim, written);
@@ -107,29 +105,16 @@ fn level_row(level: &ClaimLevel, shown: Option<&str>) -> Vec<SqlValue> {
     binds![level.id(), level.repository(), context, shown].to_vec()
 }
 
-/// Writes the row of each repository that a registration or a proposed
-/// version names and that `levels` lacks. No such row ever goes, since a
-/// version is never taken out of the tables. A repository named `system`
-/// has the id of the whole system, whose row stays.
-fn write_repositories(db: &dyn Db, writes: &mut Writes, act: &Act) -> Result<(), Failure> {
-    let named = match act {
-        Act::Repository { name, .. } => std::slice::from_ref(name),
-        Act::Proposed { attach, .. } => judge::repositories(attach.as_ref()),
-        _ => &[],
-    };
-    for repository in named {
-        let level = ClaimLevel::Repository(repository.clone());
-        let held = db.row("SELECT 1 FROM levels WHERE level = ?", &binds![level.id()])?;
-        if held.is_none() {
-            insert(
-                writes,
-                "INSERT OR IGNORE",
-                LEVELS,
-                &[level_row(&level, None)],
-            );
-        }
-    }
-    Ok(())
+/// Writes the row of each repository of `first`, which a registration or a
+/// proposed version names first. No such row ever goes, since a version is
+/// never taken out of the tables. A repository named `system` has the id of
+/// the whole system, whose row stays.
+fn write_repositories(writes: &mut Writes, first: &[&String]) {
+    let rows: Vec<Vec<SqlValue>> = first
+        .iter()
+        .map(|repository| level_row(&ClaimLevel::Repository((*repository).clone()), None))
+        .collect();
+    insert(writes, "INSERT OR IGNORE", LEVELS, &rows);
 }
 
 /// Writes each paragraph of the version `claim`, its statement among
@@ -218,13 +203,57 @@ fn write_relationship(writes: &mut Writes, claim: &Proposal) {
 /// The repositories of each context at its shown version, after the entry:
 /// from `state` where it holds the context, else from the tables, which
 /// hold it as the entry left it.
-struct Contexts<'a> {
+pub(crate) struct Contexts<'a> {
     db: &'a dyn Db,
     state: &'a State,
     shown: BTreeMap<String, Vec<String>>,
 }
 
-impl Contexts<'_> {
+impl<'a> Contexts<'a> {
+    pub(crate) fn new(db: &'a dyn Db, state: &'a State) -> Contexts<'a> {
+        Contexts {
+            db,
+            state,
+            shown: BTreeMap::new(),
+        }
+    }
+
+    /// The repositories of the context `name`, none where the store holds
+    /// no such context.
+    pub(crate) fn of(&mut self, name: &str) -> Result<&[String], Failure> {
+        self.find(&[name])?;
+        Ok(self.shown.get(name).map_or(&[], Vec::as_slice))
+    }
+
+    /// Finds the repositories of each context of `names`, in one read for
+    /// all of those that `state` does not hold.
+    fn find(&mut self, names: &[&str]) -> Result<(), Failure> {
+        let mut lacking = tables::Cited::new();
+        for name in names {
+            if self.shown.contains_key(*name) {
+                continue;
+            }
+            match context_of(self.state, name) {
+                Some(context) => {
+                    self.shown
+                        .insert((*name).to_owned(), repositories_of(context));
+                }
+                None => {
+                    lacking.insert(tables::shown_of(name));
+                }
+            }
+        }
+        let mut read = State::default();
+        tables::load_cited(self.db, &mut read, &lacking)?;
+        for (name, _) in lacking {
+            let of = context_of(&read, &name)
+                .map(repositories_of)
+                .unwrap_or_default();
+            self.shown.insert(name, of);
+        }
+        Ok(())
+    }
+
     /// The ids of the levels that a version that names `repositories` and
     /// `contexts` binds.
     fn bound(
@@ -232,27 +261,7 @@ impl Contexts<'_> {
         repositories: &[String],
         contexts: &[String],
     ) -> Result<BTreeSet<String>, Failure> {
-        for name in crate::context::names(contexts) {
-            if !self.shown.contains_key(name) {
-                let of = match context_of(self.state, name) {
-                    Some(context) => repositories_of(context),
-                    None => {
-                        let mut read = State::default();
-                        tables::load_claims(
-                            self.db,
-                            &mut read,
-                            "WHERE name = ?",
-                            &binds![name],
-                            Reading::Short,
-                        )?;
-                        context_of(&read, name)
-                            .map(repositories_of)
-                            .unwrap_or_default()
-                    }
-                };
-                self.shown.insert(name.to_owned(), of);
-            }
-        }
+        self.find(&crate::context::names(contexts))?;
         let levels = view::binds_at(repositories, contexts, |name| {
             self.shown.get(name).map(Vec::as_slice)
         });

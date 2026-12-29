@@ -34,6 +34,7 @@ pub mod act;
 pub mod batch;
 mod batch_rows;
 mod book_rows;
+mod book_table;
 pub mod checkers;
 pub mod claim;
 pub mod context;

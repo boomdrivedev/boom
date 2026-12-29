@@ -39,3 +39,10 @@ tasks:
   measure-book:
     command: 'cargo run --locked --release -p boom --example scale -- measure-book'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
+  # No check: it prints the reads and the rows of one entry of each kind, and
+  # fails where a kind costs more on a log of 10,000 entries than on one of
+  # 1,000, as `moon run boom:count-reads`. boom:test holds the same on
+  # shorter logs.
+  count-reads:
+    command: 'cargo run --locked --release -p boom --example scale -- count-reads'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}

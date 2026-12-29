@@ -183,27 +183,59 @@ An event SHALL write or delete a row of the six tables only where the row is new
 
 ### Requirement: An event writes only the rows of the book that it changes
 
-An event that changes the design book SHALL write only those rows of `book` that differ from the row at the same `position` before it, and SHALL delete the rows past the book's new end. After every event, `book` SHALL hold the rows of the book that the judge computes from every narrative, context and outline.
+An event SHALL write the row of a narrative in `book` only where what the book shows of the narrative changes, and SHALL read no row of `book` and no other narrative for it. After every event, `book` SHALL hold the rows of the book that the judge computes from every narrative, context and outline.
 
 #### Scenario: A note on one narrative among twenty
 
 - **WHEN** a book holds twenty narratives, and boom's test folds a note on one of them
-- **THEN** the event writes one row of `book`, that of the narrative, with one open note more
+- **THEN** the event reads no row of `book` and writes one, that of the narrative, with one open note more
 
 #### Scenario: A note on a claim that is no narrative
 
 - **WHEN** boom's test folds a note on an invariant
-- **THEN** no statement writes a row of `book`
+- **THEN** no statement writes a row of `book`, and no read takes one
 
 #### Scenario: A narrative that enters the middle
 
 - **WHEN** boom's test folds the proposal of a narrative whose place is the eleventh of twenty-one
-- **THEN** the event writes the rows whose `position` is 10 or more, and none before
+- **THEN** the event writes the row of that narrative alone
 
 #### Scenario: A narrative that leaves
 
 - **WHEN** the author withdraws that narrative, which the outline does not hold
-- **THEN** `book` holds twenty narratives, at positions with no gap
+- **THEN** `book` holds the twenty other narratives, each row as it was
+
+#### Scenario: A draft of an accepted narrative
+
+- **WHEN** boom's test folds the proposal of a draft that amends an accepted narrative
+- **THEN** no statement writes a row of `book`, which shows the accepted version
+
+### Requirement: The table book holds one row for each narrative by its name
+
+The table `book` SHALL hold a row for the outline that the design book shows and one for each narrative of the book, by its name, with its part, chapter and section, the place that the outline gives it, or null, its shown version, that version's title and status, and its open notes.
+
+#### Scenario: The rows of an outline's narratives
+
+- **WHEN** boom's test folds four narratives and an outline that holds three of them
+- **THEN** the row of each of the three gives its place in the outline, and the row of the fourth gives null
+
+### Requirement: A context and the outline write rows of narratives that they do not name
+
+An event that changes the repositories of a context's shown version SHALL move the rows of the context's section, in one statement. An event that changes the outline that the book shows SHALL write the place of each narrative that it puts elsewhere, and SHALL add or delete the row of a narrative that it takes in or leaves out where each version of that narrative is closed.
+
+#### Scenario: The next version of an outline
+
+- **WHEN** an outline that no person accepted holds three narratives, and boom's test folds a next version of it that keeps the first in its place, leaves out one that was withdrawn and takes in another that was withdrawn
+- **THEN** the event writes no row of the first, the row of the one left out goes, and the one taken in has a row with its place
+
+### Requirement: The rows of the book give its order by SQL
+
+A reader of the table `book` SHALL get the rows in the book's order by an `ORDER BY` alone, which the judge gives as `view::BOOK_ORDER` and reads the table with: the outline's row, Part I, then Part II with its chapters, and in each the narratives of no section, then the sections. Chapters, sections and narratives SHALL come by the first place that the outline gives them, then by name, those with none last.
+
+#### Scenario: The book read back from its rows
+
+- **WHEN** boom's test folds a log with narratives of each level and an outline that holds some of them
+- **THEN** after each event the book that the judge reads from the rows of `book` is the book that it computes from every narrative, context and outline
 
 ### Requirement: The module's tables say that it writes the pages
 

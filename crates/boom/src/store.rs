@@ -42,8 +42,8 @@ pub use boom_judge::context::accepted_globs;
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob, held_to,
     last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
-    notes_state, proposed_names, read_body_of, repositories, rows_read, versions_read, view_state,
-    Reading, Scope,
+    notes_state, proposed_names, read_body_of, record_of, repositories, rows_read, versions_read,
+    view_state, Scope,
 };
 
 use crate::binds;
@@ -2240,7 +2240,7 @@ pub fn read_only<T>(
             Wanted::Terms => "WHERE kind IN ('term', 'context') AND standing IS NOT NULL",
             Wanted::Accepted => "WHERE standing IS NOT NULL",
         };
-        load_claims(db, &mut state, filter, &[], Reading::Whole)?;
+        load_claims(db, &mut state, filter, &[])?;
         let read = ReadOnly {
             head: head_entry(db)?,
             stopped: db.stopped()?,
@@ -2414,7 +2414,6 @@ pub fn relating_to(db: &dyn Db, context: &str) -> Result<State, Failure> {
          AND edges.version = claims.standing AND edges.edge = 'relates' \
          AND edges.target_name = ?)",
         &binds![context],
-        Reading::Whole,
     )?;
     Ok(state)
 }
@@ -2572,13 +2571,7 @@ pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {
 /// reader that asks the state more than one question.
 pub fn accepted_state(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
-    load_claims(
-        db,
-        &mut state,
-        "WHERE standing IS NOT NULL",
-        &[],
-        Reading::Whole,
-    )?;
+    load_claims(db, &mut state, "WHERE standing IS NOT NULL", &[])?;
     Ok(state)
 }
 
@@ -2784,7 +2777,6 @@ pub fn proposed_for(
         "WHERE EXISTS (SELECT 1 FROM waiting WHERE waiting.name = claims.name \
          AND waiting.term = claims.term)",
         &[],
-        Reading::Whole,
     )?;
     let mut waiting: Vec<(Claim, Version)> = state
         .claims

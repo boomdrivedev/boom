@@ -20,7 +20,7 @@ use crate::db::{Bind, Db, Row, SqlValue, Writes};
 use crate::entry::{Act, Entry, Named};
 use crate::judge::{self, State, Status, Version};
 use crate::notes::Shown;
-use crate::tables::{self, Before, Reading};
+use crate::tables::{self, marks, texts, Before};
 use crate::Failure;
 
 /// A counted entry as its rows are written: its number, and the person
@@ -44,16 +44,11 @@ pub(crate) fn write_closed(
     if !matches!(act.entry.act, Act::Accepted { .. } | Act::Rejected { .. }) {
         return Ok(());
     }
-    let causes: BTreeSet<String> = decided(state, act.number)
+    let causes: tables::Cited = decided(state, act.number)
         .into_iter()
-        .filter_map(|(_, version)| version.proposal.cause.as_deref()?.split_once('@'))
-        .map(|(name, _)| name.to_owned())
+        .filter_map(|(_, version)| tables::cited(version.proposal.cause.as_deref()?))
         .collect();
-    for name in causes {
-        if state.named(&name).is_empty() {
-            tables::load_claims(db, state, "WHERE name = ?", &binds![name], Reading::Short)?;
-        }
-    }
+    tables::load_cited(db, state, &causes)?;
     let set = decided(state, act.number);
     let closed = batch::closed_of_act(state, &set, act.entry, act.number, act.signer);
     for (position, closed) in closed.into_iter().enumerate() {
@@ -300,11 +295,6 @@ impl Sums {
     }
 }
 
-/// `?` for each of `count` binds.
-fn marks(count: usize) -> String {
-    vec!["?"; count].join(", ")
-}
-
 /// Writes the rows of each batch that waits as `entry`, a counted entry,
 /// leaves it, judged as the accept of no person. `before` holds each claim
 /// that the entry named as it was, and `state` as it is.
@@ -386,18 +376,28 @@ impl Rows<'_> {
     /// supersedes one whose accepted version the entry changed, since the
     /// judge takes its accept only while that version is accepted.
     fn read_superseding(&mut self) -> Result<(), Failure> {
-        for name in self.stand_otherwise() {
+        let superseded: Vec<String> = self.stand_otherwise().into_iter().collect();
+        let mut superseding = BTreeSet::new();
+        for names in superseded.chunks(tables::NAMES) {
             for row in self.db.rows(
-                "SELECT DISTINCT claim FROM waiting_batch_versions WHERE supersedes = ?",
-                &binds![name],
+                &format!(
+                    "SELECT DISTINCT claim FROM waiting_batch_versions WHERE supersedes IN ({})",
+                    marks(names.len())
+                ),
+                &texts(names),
             )? {
-                let claim: String = row.get(0)?;
-                if !self.changed.contains(&claim) {
-                    tables::load_whole(self.db, self.state, &claim)?;
-                    self.changed.insert(claim);
-                }
+                superseding.insert(row.get(0)?);
             }
         }
+        self.judge_again(superseding)
+    }
+
+    /// Adds `names` to the changed claims, each read whole.
+    fn judge_again(&mut self, mut names: BTreeSet<String>) -> Result<(), Failure> {
+        names.retain(|name| !self.changed.contains(name));
+        let read: Vec<&String> = names.iter().collect();
+        tables::load_whole(self.db, self.state, &read)?;
+        self.changed.extend(names);
         Ok(())
     }
 
@@ -446,30 +446,35 @@ impl Rows<'_> {
                 related.extend(tables::relationships_of(self.db, &pair)?);
             }
         }
-        for name in related {
-            let waits = self
-                .db
-                .row(
-                    "SELECT 1 FROM waiting_batch_versions WHERE claim = ? AND status = 'proposed' \
-                     LIMIT 1",
-                    &binds![&name],
-                )?
-                .is_some();
-            if waits && !self.changed.contains(&name) {
-                tables::load_whole(self.db, self.state, &name)?;
-                self.changed.insert(name);
+        let related: Vec<String> = related.difference(&self.changed).cloned().collect();
+        let mut waiting = BTreeSet::new();
+        for names in related.chunks(tables::NAMES) {
+            for row in self.db.rows(
+                &format!(
+                    "SELECT DISTINCT claim FROM waiting_batch_versions \
+                     WHERE status = 'proposed' AND claim IN ({})",
+                    marks(names.len())
+                ),
+                &texts(names),
+            )? {
+                waiting.insert(row.get(0)?);
             }
         }
-        Ok(())
+        self.judge_again(waiting)
     }
 
     /// Reads the rows of the changed claims, whose batches the entry
     /// touches.
     fn read_held(&mut self) -> Result<(), Failure> {
-        for name in &self.changed {
+        let changed: Vec<&String> = self.changed.iter().collect();
+        for names in changed.chunks(tables::NAMES) {
             for row in self.db.rows(
-                &format!("SELECT {MEMBER} FROM waiting_batch_versions WHERE claim = ?"),
-                &binds![name],
+                &format!(
+                    "SELECT {MEMBER} FROM waiting_batch_versions WHERE claim IN ({}) \
+                     ORDER BY claim, version",
+                    marks(names.len())
+                ),
+                &texts(names),
             )? {
                 let member = Member::read(&row)?;
                 self.touched
@@ -493,13 +498,13 @@ impl Rows<'_> {
 
     /// Why no person's accept of `name@version` alone would count.
     fn refused(&mut self, name: &str, version: &Version) -> Result<Option<String>, Failure> {
-        if let Some((target, _)) = superseded(version) {
-            if self.state.named(target).is_empty() {
-                tables::load_whole(self.db, self.state, target)?;
+        if let Some((target, meant)) = superseded(version) {
+            if self.state.holding(target, meant).is_none() {
+                tables::load_whole(self.db, self.state, &[target])?;
             }
         }
         if stands_on_others(version.proposal.kind) {
-            tables::load_related(self.db, self.state, name)?;
+            tables::load_related(self.db, self.state, &[name])?;
         }
         let named = Named {
             name: name.to_owned(),
@@ -647,17 +652,18 @@ impl Rows<'_> {
         if let Some(head) = self.changed_member(name, version, 0)? {
             batch.take(head);
         }
+        let mut members: Vec<Member> = Vec::new();
         for (at, stored) in includes.iter().enumerate() {
             let Some((included, meant)) = stored.split_once('@') else {
                 continue;
             };
-            if batch.holds(included, meant) {
+            if batch.holds(included, meant) || members.iter().any(|m| m.is(included, meant)) {
                 continue;
             }
             let Some((kind, found)) = self.found(included, meant) else {
                 continue;
             };
-            let member = Member {
+            members.push(Member {
                 claim: included.to_owned(),
                 version: meant.to_owned(),
                 position: at as u64 + 1,
@@ -666,8 +672,10 @@ impl Rows<'_> {
                 proposed_in: found.proposed_in,
                 refused: None,
                 supersedes: None,
-            };
-            batch.take(self.taken(member)?);
+            });
+        }
+        for member in self.taken(members)? {
+            batch.take(member);
         }
         self.touched
             .insert(Key::new(Shape::Narrative, name, version), batch);
@@ -678,17 +686,14 @@ impl Rows<'_> {
     /// accepted version that names it, by the entry that proposed it.
     fn start_revision(&mut self, key: Key, cause: &str, meant: &str) -> Result<(), Failure> {
         let mut batch = Touched::starts();
-        if self.state.named(cause).is_empty() {
-            tables::load_claims(
-                self.db,
-                self.state,
-                "WHERE name = ?",
-                &binds![cause],
-                Reading::Short,
-            )?;
-        }
+        tables::load_cited(
+            self.db,
+            self.state,
+            &[(cause.to_owned(), meant.to_owned())].into(),
+        )?;
+        let mut members: Vec<Member> = Vec::new();
         if let Some((kind, found)) = self.found(cause, meant) {
-            let head = Member {
+            members.push(Member {
                 claim: cause.to_owned(),
                 version: meant.to_owned(),
                 position: 0,
@@ -697,8 +702,7 @@ impl Rows<'_> {
                 proposed_in: found.proposed_in,
                 refused: None,
                 supersedes: None,
-            };
-            batch.take(self.taken(head)?);
+            });
         }
         let mut naming = Vec::new();
         for row in self.db.rows(
@@ -748,35 +752,61 @@ impl Rows<'_> {
             }
         }
         naming.sort_by_key(|member| member.position);
-        for member in naming {
-            batch.take(self.taken(member)?);
+        members.extend(naming);
+        for member in self.taken(members)? {
+            batch.take(member);
         }
         self.touched.insert(key, batch);
         Ok(())
     }
 
-    /// `member` as a batch that starts takes it: with why no accept of it
-    /// alone would count and the claim that it supersedes, where it waits.
-    /// A version of a claim that the entry did not change waits in another
-    /// batch, whose row says both, and which ends where it is a ruling.
-    fn taken(&mut self, mut member: Member) -> Result<Member, Failure> {
-        if !member.waits() {
-            return Ok(member);
+    /// `members` as a batch that starts takes them: each with why no accept
+    /// of it alone would count and the claim that it supersedes, where it
+    /// waits. A version of a claim that the entry did not change waits in
+    /// another batch, whose row says both, and which ends where it is a
+    /// ruling: one read gives the rows of all of them.
+    fn taken(&mut self, mut members: Vec<Member>) -> Result<Vec<Member>, Failure> {
+        let mut unchanged: BTreeMap<(String, String), usize> = BTreeMap::new();
+        for (at, member) in members.iter_mut().enumerate() {
+            if !member.waits() {
+                continue;
+            }
+            if self.changed.contains(&member.claim) {
+                let judged =
+                    self.changed_member(&member.claim, &member.version, member.position)?;
+                if let Some(judged) = judged {
+                    *member = judged;
+                }
+            } else {
+                unchanged.insert((member.claim.clone(), member.version.clone()), at);
+            }
         }
-        if self.changed.contains(&member.claim) {
-            let judged = self.changed_member(&member.claim, &member.version, member.position)?;
-            return Ok(judged.unwrap_or(member));
+        let columns: Vec<String> = MEMBER
+            .split(", ")
+            .map(|column| format!("held.{column} AS {column}"))
+            .collect();
+        let wanted: Vec<(String, String)> = unchanged.keys().cloned().collect();
+        let mut rows = Vec::new();
+        for wanted in wanted.chunks(tables::NAMES) {
+            let (values, binds) = tables::pairs(wanted);
+            rows.extend(self.db.rows(
+                &format!(
+                    "SELECT {}, EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) \
+                     AS noted FROM (VALUES {values}) AS wanted \
+                     CROSS JOIN waiting_batch_versions AS held \
+                     ON held.claim = wanted.column1 AND held.version = wanted.column2",
+                    columns.join(", ")
+                ),
+                &binds,
+            )?);
         }
-        for row in self.db.rows(
-            &format!(
-                "SELECT {MEMBER}, EXISTS (SELECT 1 FROM notes WHERE notes.claim = \
-                 waiting_batch_versions.claim) FROM waiting_batch_versions \
-                 WHERE claim = ? AND version = ?"
-            ),
-            &binds![&member.claim, &member.version],
-        )? {
+        for row in rows {
             let held = Member::read(&row)?;
             let key = Key::read(&row, 8)?;
+            let Some(at) = unchanged.get(&(held.claim.clone(), held.version.clone())) else {
+                continue;
+            };
+            let member = &mut members[*at];
             if row.get(10)? {
                 self.noted.insert(member.claim.clone());
             }
@@ -793,7 +823,7 @@ impl Rows<'_> {
                 );
             }
         }
-        Ok(member)
+        Ok(members)
     }
 
     /// Sums each batch that goes on with a row that the entry changed, or
@@ -1065,15 +1095,20 @@ impl Rows<'_> {
             .filter(|member| member.waits())
             .map(|member| member.claim.as_str())
             .collect();
+        let read: Vec<&str> = waiting
+            .iter()
+            .copied()
+            .filter(|name| {
+                !self.named.contains(*name)
+                    && (self.changed.contains(*name) || self.noted.contains(*name))
+            })
+            .collect();
+        tables::load_whole(self.db, self.state, &read)?;
+        tables::load_notes_on(self.db, self.state, &read)?;
         for name in waiting {
-            if !self.named.contains(name) {
-                if !self.changed.contains(name) && !self.noted.contains(name) {
-                    continue;
-                }
-                tables::load_whole(self.db, self.state, name)?;
-                tables::load_notes_on(self.db, self.state, name)?;
+            if self.named.contains(name) || read.contains(&name) {
+                self.write_notes(writes, key, name, &batch.now);
             }
-            self.write_notes(writes, key, name, &batch.now);
         }
         Ok(())
     }
@@ -1374,14 +1409,19 @@ impl Rows<'_> {
         all.sort_by_key(|member| member.position);
         let superseded: BTreeSet<String> =
             all.iter().filter_map(|m| m.supersedes.clone()).collect();
-        for name in all.iter().map(|member| &member.claim).chain(&superseded) {
-            tables::load_whole(self.db, self.state, name)?;
-        }
-        for member in &all {
-            if stands_on_others(member.kind) {
-                tables::load_related(self.db, self.state, &member.claim)?;
-            }
-        }
+        let read: BTreeSet<&String> = all
+            .iter()
+            .map(|member| &member.claim)
+            .chain(&superseded)
+            .collect();
+        let read: Vec<&String> = read.into_iter().collect();
+        tables::load_whole(self.db, self.state, &read)?;
+        let related: Vec<&String> = all
+            .iter()
+            .filter(|member| stands_on_others(member.kind))
+            .map(|member| &member.claim)
+            .collect();
+        tables::load_related(self.db, self.state, &related)?;
         let named: Vec<Named> = all
             .into_iter()
             .map(|member| Named {

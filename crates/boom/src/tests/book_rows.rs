@@ -836,16 +836,40 @@ fn signed_reject(pages: &Pages, last: &Logged, target: &str) -> Logged {
     }
 }
 
-/// The positions of the rows of `book` that `folded` writes, in order.
-fn positions(folded: &Folded) -> Vec<SqlValue> {
+/// The names of the rows of `book` that `folded` writes, each time that it
+/// writes one.
+fn written(folded: &Folded) -> Vec<String> {
     on(folded, &["book"])
         .iter()
-        .filter(|statement| statement.sql.contains("INTO book "))
-        .map(|statement| statement.binds[0].clone())
+        .map(|statement| {
+            // An insert gives the name first, and an update last.
+            let name = if statement.sql.contains("INTO book ") {
+                statement.binds.first()
+            } else {
+                statement.binds.last()
+            };
+            match name {
+                Some(SqlValue::Text(name)) => name.clone(),
+                other => panic!("{}: {other:?}", statement.sql),
+            }
+        })
         .collect()
 }
 
-/// An event writes only the rows of the book that it changes.
+/// The rows of `book`, which are those of the judge's book.
+fn books(pages: &Pages) -> Vec<Value> {
+    let state = boom::store::view_state(&pages.fold.tables).unwrap();
+    let rows = pages.fold.rows("book");
+    assert_eq!(rows, support::book_rows(&state));
+    assert_eq!(
+        boom::view::kept(&pages.fold.tables).unwrap(),
+        boom::view::book(&state, None)
+    );
+    rows
+}
+
+/// An event writes only the rows of the book that it changes, and reads
+/// none of the others.
 #[test]
 fn an_event_writes_the_changed_rows_of_the_book() {
     // Twenty narratives, `part-00` to `part-20` without `part-10`, in no
@@ -855,22 +879,21 @@ fn an_event_writes_the_changed_rows_of_the_book() {
         fold::narrating(&pages.place, &format!("part-{at:02}"), &[]);
     }
     pages.taken();
-    let books = |pages: &Pages| {
-        let state = boom::store::view_state(&pages.fold.tables).unwrap();
-        let rows = pages.fold.rows("book");
-        assert_eq!(rows, support::book_rows(&state));
-        rows
-    };
     let before = books(&pages);
     assert_eq!(before.len(), 20);
+    let reads_no_book = |folded: &Folded| {
+        for read in &folded.reads {
+            assert!(!read.sql.contains("FROM book"), "{}", read.sql);
+        }
+    };
 
     // A note on one narrative among twenty.
     let version = pages.read("SELECT version FROM book WHERE name = 'part-03'", &[]);
     let target = format!("part-03@{}", version[0][0].as_str().unwrap());
     pages.place.noted(&target, 2, "Say what a claim is.");
     let note = pages.one();
-    assert_eq!(on(&note, &["book"]).len(), 1);
-    assert_eq!(positions(&note), [SqlValue::Integer(3)]);
+    assert_eq!(written(&note), ["part-03"]);
+    reads_no_book(&note);
     let mut noted = before.clone();
     assert_eq!(noted[3][8], 0);
     noted[3][8] = json!(1);
@@ -882,22 +905,123 @@ fn an_event_writes_the_changed_rows_of_the_book() {
     pages.place.noted(&carts, 0, "Say from when.");
     let note = pages.one();
     assert!(on(&note, &["book"]).is_empty());
+    reads_no_book(&note);
 
     // A narrative that enters the middle.
     let entering = fold::narrating(&pages.place, "part-10", &[]);
     let proposal = pages.one();
-    let after: Vec<SqlValue> = (10..21).map(SqlValue::Integer).collect();
-    assert_eq!(positions(&proposal), after);
-    assert_eq!(on(&proposal, &["book"]).len(), after.len());
+    assert_eq!(written(&proposal), ["part-10"]);
+    reads_no_book(&proposal);
     assert_eq!(books(&pages).len(), 21);
 
     // A narrative that leaves.
     pages.withdraw(&entering);
+    let withdrawal = pages.one();
+    assert!(written(&withdrawal).iter().all(|name| name == "part-10"));
+    assert_eq!(books(&pages), noted);
+
+    // A draft of an accepted narrative, which the book does not show.
+    let standing = pages.read("SELECT version FROM book WHERE name = 'part-04'", &[]);
+    let standing = standing[0][0].as_str().unwrap().to_owned();
+    pages.accept(&format!("part-04@{standing}"));
+    let accepted = books(&pages);
+    let answer = pages.place.narrative(
+        "part-04",
+        "The shop, from the till",
+        support::NARRATIVE,
+        &["--amends", &standing],
+    );
+    let draft = pages.one();
+    assert!(on(&draft, &["book"]).is_empty());
+    reads_no_book(&draft);
+    assert_eq!(books(&pages), accepted);
+
+    // The accept of the draft, which the book then shows.
+    pages.accept(&format!("part-04@{}", fold::version(&answer)));
+    let shown = books(&pages);
+    assert_eq!(shown[4][5], answer["version"]);
+    assert_eq!(shown[4][6], "The shop, from the till");
+}
+
+/// An outline gives each narrative that it holds its place, a new version
+/// of it writes the places that it changes, and a narrative that it holds
+/// keeps its row where each version of it is closed.
+#[test]
+fn an_outline_places_the_rows_of_the_book() {
+    let mut pages = Pages::new();
+    let parts: Vec<String> = (0..4)
+        .map(|at| fold::narrating(&pages.place, &format!("part-{at}"), &[]))
+        .collect();
     pages.taken();
-    let left = books(&pages);
-    assert_eq!(left, noted);
-    let places: Vec<Value> = left.iter().map(|row| row[0].clone()).collect();
-    assert_eq!(places, (0..20).map(Value::from).collect::<Vec<_>>());
+    let outline = |pages: &Pages, base: Option<&str>, held: &[&String]| {
+        let mut args = vec![
+            "propose",
+            "outline",
+            "the-design-book",
+            "The design book",
+            "--view",
+            "book",
+            "--provenance",
+            "run-1",
+        ];
+        for narrative in held {
+            args.extend(["--narrative", narrative.as_str()]);
+        }
+        if let Some(base) = base {
+            args.extend(["--amends", base]);
+        }
+        fold::version(&pages.place.json(&args))
+    };
+    let places = |pages: &Pages| -> Vec<Value> {
+        books(pages)
+            .iter()
+            .filter(|row| row[1] != "outline")
+            .map(|row| json!([row[0], row[4]]))
+            .collect()
+    };
+    let first = outline(&pages, None, &[&parts[2], &parts[0], &parts[1]]);
+    pages.taken();
+    assert_eq!(
+        places(&pages),
+        [
+            json!(["part-0", 1]),
+            json!(["part-1", 2]),
+            json!(["part-2", 0]),
+            json!(["part-3", null]),
+        ]
+    );
+
+    // A withdrawn narrative stays where the outline holds it, and leaves
+    // where it does not.
+    pages.withdraw(&parts[1]);
+    pages.withdraw(&parts[3]);
+    pages.taken();
+    let held = [
+        json!(["part-0", 1]),
+        json!(["part-1", 2]),
+        json!(["part-2", 0]),
+    ];
+    assert_eq!(places(&pages), held);
+
+    // The next version keeps the place of `part-2`, leaves the withdrawn
+    // one out and takes in the one that had left.
+    let second = outline(&pages, Some(&first), &[&parts[2], &parts[3], &parts[0]]);
+    let event = pages.one();
+    assert!(!written(&event).contains(&"part-2".to_owned()));
+    assert_eq!(
+        places(&pages),
+        [
+            json!(["part-0", 2]),
+            json!(["part-2", 0]),
+            json!(["part-3", 1]),
+        ]
+    );
+
+    // The outline's newest version, withdrawn: the rows are the judge's book
+    // still.
+    pages.withdraw(&format!("the-design-book@{second}"));
+    pages.taken();
+    books(&pages);
 }
 
 /// The rows give the judge's levels, its book and its page of every
