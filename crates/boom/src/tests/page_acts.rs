@@ -435,8 +435,7 @@ fn judges(
     let mut store = place.opened();
     let asked = boom_judge::act::Asked {
         ending,
-        claim: claim.to_owned(),
-        version: version.to_owned(),
+        batches: vec![boom_judge::act::Head::of(claim, version)],
         person: "chuck".to_owned(),
         at: place.env.clock.now(),
         fixed: store.last().unwrap(),

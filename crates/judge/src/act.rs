@@ -1,5 +1,6 @@
-//! The signed part of a person's act on a batch that waits: their accept,
-//! their send back with the notes that it leaves open, or their drop; and
+//! The signed part of a person's act on one batch that waits, or on several
+//! in one entry: their accept, their send back with the notes that it
+//! leaves open, or their drop; and
 //! of a person's act on an intent: their accept, reject or split of a
 //! version that waits, or their mark done, reopen or cancel. Each is
 //! written from the store's tables alone, judged as the act of a key that
@@ -18,12 +19,12 @@
 //! proposal with no copy of the judge
 //! (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it).
 
-use crate::batch::{self, Named};
+use crate::batch::{self, Batch, Named, Shape, Together, Waiting};
 use crate::binds;
 use crate::db::Db;
 use crate::entry::{self, Act, Actor, Entry, IntentAnswer, IntentVersion, Round};
 use crate::intent;
-use crate::judge::{self, Note, Proof, State, Verdict};
+use crate::judge::{self, Note, Proof, State, Status, Verdict};
 use crate::narrative;
 use crate::sign;
 use crate::tables::{self, Scope};
@@ -52,15 +53,38 @@ impl Ending {
     }
 }
 
+/// A batch that a person's act names, by its head.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Head {
+    /// The claim of the batch's head, as the batches that wait give it.
+    pub claim: String,
+    /// The version of the batch's head.
+    pub version: String,
+    /// The batch's shape, which tells apart the two batches that one
+    /// version heads as a narrative and as a cause; with none, the first
+    /// that waits.
+    pub shape: Option<Shape>,
+}
+
+impl Head {
+    /// The first batch that waits headed by `claim@version`.
+    pub fn of(claim: impl Into<String>, version: impl Into<String>) -> Head {
+        Head {
+            claim: claim.into(),
+            version: version.into(),
+            shape: None,
+        }
+    }
+}
+
 /// The act that a person asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asked {
     /// How it ends the round.
     pub ending: Ending,
-    /// The claim of the batch's head, as the batches that wait give it.
-    pub claim: String,
-    /// The version of the batch's head.
-    pub version: String,
+    /// Each batch that it answers, in the order that its entry names their
+    /// versions: all of them in one entry, or none.
+    pub batches: Vec<Head>,
     /// The person who acts.
     pub person: String,
     /// When they act, in seconds since the Unix epoch.
@@ -91,41 +115,46 @@ pub struct Written {
     pub notes: Vec<Note>,
 }
 
-/// The act `asked` of its person on the batch that waits headed by its
-/// `claim@version`, written from the tables on `db` and judged as the act
-/// of a key that the person holds, before any key signs it. Refused,
-/// saying why, where the store registers no such person, no batch that
-/// waits is headed by that version, Boom refuses the accept of the batch,
-/// the store's tree holds no head at `fixed`, the judge refuses the entry,
-/// or the person had not read a version that it takes ([`had_read`]). Not
-/// run where the tables stopped.
+/// The act `asked` of its person on each batch that waits that it names,
+/// one entry for all of them, written from the tables on `db` and judged
+/// as the act of a key that the person holds, before any key signs it.
+/// The entry names each version of the batches one time, in their order,
+/// and a send back each note that it leaves open. Refused, saying why,
+/// where the store registers no such person, it names no batch or one
+/// twice, no batch that waits is headed by a version that it names, Boom
+/// refuses the accept of the batches, the store's tree holds no head at
+/// `fixed`, the judge refuses the entry, or the person had not read a
+/// version that it takes ([`had_read`]). An act on several batches writes
+/// nothing where one of them is refused, and the refusal starts with that
+/// batch, `the batch of <claim>@<version>`. Not run where the tables
+/// stopped.
 pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     goes_on(db)?;
     let person = asked.person.as_str();
     registered(db, person)?;
     let waiting = batch::waiting(db, Some(person))?;
-    let Some(batch) = waiting
-        .batches
-        .into_iter()
-        .find(|batch| batch.head.name == asked.claim && batch.head.version == asked.version)
-    else {
-        return Err(Failure::refused(format!(
-            "the batch of {}@{} waits no more",
-            asked.claim, asked.version
-        )));
-    };
+    let picked = picked(db, &waiting, &asked.batches)?;
     if asked.ending == Ending::Accept {
-        if let Some(why) = &batch.refusal {
-            return Err(Failure::refused(format!("Boom refuses this accept: {why}")));
-        }
+        accepted_whole(&waiting, &picked)?;
     }
+    let together = Together {
+        taken: picked,
+        left_out: Vec::new(),
+    };
+    let takes: Vec<Named> = together.versions().into_iter().cloned().collect();
     let read = read_up_to(db, person, asked.fixed)?;
     let mut state = tables::load_state_for(
         db,
-        &Scope::names(batch.takes.versions.iter().map(|named| named.name.clone())),
+        &Scope::names(takes.iter().map(|named| named.name.clone())),
     )?;
     tables::held_to(&mut state, person, &read);
-    let versions = batch.proposed();
+    let versions: Vec<entry::Named> = takes
+        .iter()
+        .map(|named| entry::Named {
+            name: named.name.clone(),
+            version: named.version.clone(),
+        })
+        .collect();
     let mut notes: Vec<Note> = Vec::new();
     let act = match asked.ending {
         Ending::Accept => Act::Accepted { versions },
@@ -156,15 +185,118 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
         return Err(repeated(seq));
     }
-    had_read(&state, &entry).map_err(Failure::Refused)?;
+    had_read_each(&state, &entry, &together.taken)?;
     let signed_data = sign::signed_data(signed.as_bytes());
     Ok(Written {
         entry,
         signed,
         signed_data,
-        takes: batch.takes.versions,
+        takes,
         notes,
     })
+}
+
+/// The batches of `waiting` that `heads` name, in their order. Refused
+/// where `heads` is empty, names a batch twice, or names one that waits no
+/// more; where it names several, that refusal says what became of the
+/// version.
+fn picked<'a>(
+    db: &dyn Db,
+    waiting: &'a Waiting,
+    heads: &[Head],
+) -> Result<Vec<&'a Batch>, Failure> {
+    if heads.is_empty() {
+        return Err(Failure::refused(
+            "an act names a batch: this one names none",
+        ));
+    }
+    let mut picked: Vec<&Batch> = Vec::with_capacity(heads.len());
+    for head in heads {
+        let Head {
+            claim,
+            version,
+            shape,
+        } = head;
+        let Some(batch) = waiting.batches.iter().find(|batch| {
+            batch.head.name == *claim
+                && batch.head.version == *version
+                && shape.is_none_or(|shape| batch.shape == shape)
+        }) else {
+            let became = if heads.len() > 1 {
+                became(db, claim, version)?
+            } else {
+                String::new()
+            };
+            return Err(Failure::refused(format!(
+                "the batch of {claim}@{version} waits no more{became}"
+            )));
+        };
+        if picked.iter().any(|before| std::ptr::eq(*before, batch)) {
+            return Err(Failure::refused(format!(
+                "the batch of {claim}@{version} is named twice: an act names each batch one time"
+            )));
+        }
+        picked.push(batch);
+    }
+    Ok(picked)
+}
+
+/// What became of `claim@version`, which heads no batch that waits, as the
+/// end of its refusal: `: it is <status>`. Empty where the store holds no
+/// such version, or where it is proposed and waits in another batch.
+fn became(db: &dyn Db, claim: &str, version: &str) -> Result<String, Failure> {
+    let state = tables::load_state_for(db, &Scope::names([claim.to_owned()]))?;
+    Ok(state
+        .holding(claim, version)
+        .and_then(|held| held.version(version))
+        .map(|held| held.status)
+        .filter(|status| *status != Status::Proposed)
+        .map(|status| format!(": it is {}", status.as_str()))
+        .unwrap_or_default())
+}
+
+/// Refuses the accept of `picked`, batches of `waiting`, where Boom refuses
+/// one entry that accepts them all, naming the batch where they are
+/// several.
+fn accepted_whole(waiting: &Waiting, picked: &[&Batch]) -> Result<(), Failure> {
+    let refused = |why: &str| format!("Boom refuses this accept: {why}");
+    match picked {
+        [batch] => match &batch.refusal {
+            Some(why) => Err(Failure::refused(refused(why))),
+            None => Ok(()),
+        },
+        _ => match waiting.refused_of(picked) {
+            Some((batch, why)) => Err(of_batch(batch, &refused(&why))),
+            None => Ok(()),
+        },
+    }
+}
+
+/// The refusal `why` of an act on several batches, for its batch `batch`.
+fn of_batch(batch: &Batch, why: &str) -> Failure {
+    Failure::refused(format!("the batch of {}: {why}", batch.head.target()))
+}
+
+/// [`had_read`] of `entry`, an act on the batches `picked`, its refusal
+/// naming the batch where they are several.
+fn had_read_each(state: &State, entry: &Entry, picked: &[&Batch]) -> Result<(), Failure> {
+    let Err(why) = had_read(state, entry) else {
+        return Ok(());
+    };
+    if picked.len() > 1 {
+        for batch in picked {
+            let alone = Entry {
+                act: Act::Accepted {
+                    versions: batch.proposed(),
+                },
+                ..entry.clone()
+            };
+            if let Err(why) = had_read(state, &alone) {
+                return Err(of_batch(batch, &why));
+            }
+        }
+    }
+    Err(Failure::Refused(why))
 }
 
 /// Not run where the tables stopped, naming the event that stopped them:

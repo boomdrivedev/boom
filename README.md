@@ -107,6 +107,7 @@ claims that hold.
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
   `intents` holds each act on an intent and each of its states, and
+  `several-batches` one act that answers several batches at once, and
   `relationships` a relationship of each form, and `context-map` each part
   of the context map. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and

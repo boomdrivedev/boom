@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use boom_judge::act::{self, Asked, Ending, Written};
+use boom_judge::act::{self, Asked, Ending, Head, Written};
 use serde_json::Value;
 
 use super::support::{PasskeyAssertion, Place, NARRATIVE};
@@ -25,8 +25,7 @@ const TITLE: &str = "Boom, end to end";
 fn written(place: &Place, ending: Ending, claim: &str, version: &str, person: &str) -> Written {
     let asked = Asked {
         ending,
-        claim: claim.to_owned(),
-        version: version.to_owned(),
+        batches: vec![Head::of(claim, version)],
         person: person.to_owned(),
         at: 1_763_424_000,
         fixed: place.opened().last().unwrap(),
