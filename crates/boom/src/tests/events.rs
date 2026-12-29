@@ -982,8 +982,10 @@ fn a_property_of_a_blob_that_the_schema_does_not_hold() {
     place.committed_unchecked(vec![boom::ledger::raw("v1.Proposed", args).unwrap()]);
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["counted"], true, "{logged}");
+    let newest = place.show("money-has-currency")["newest"]["version"].clone();
+    let version = newest.as_str().unwrap();
     assert_eq!(
-        place.show("money-has-currency")["body"],
+        place.show(&format!("money-has-currency@{version}"))["body"],
         super::support::BODY
     );
 }

@@ -394,6 +394,28 @@ pub fn read_of<T>(name: &str, read: impl FnOnce(&dyn boom::db::Db) -> T) -> T {
     read_from(example["events"].as_array().unwrap(), read)
 }
 
+/// The signed part of each entry of the example `name`, as JSON, with
+/// whether it counts once this boom makes the tables from its events. A
+/// leaf of the tree holds its event's client, so a signed act names a head
+/// that only the example's own clients and numbers give.
+pub fn judged(name: &str) -> Vec<(bool, Value)> {
+    read_of(name, |db| {
+        db.rows(
+            "SELECT acts.signed, judgments.counted FROM acts \
+             JOIN judgments ON judgments.seq = acts.seq ORDER BY acts.seq",
+            &[],
+        )
+        .unwrap()
+        .iter()
+        .map(|row| {
+            let signed: String = row.get(0).unwrap();
+            let counted: bool = row.get(1).unwrap();
+            (counted, serde_json::from_str(&signed).unwrap())
+        })
+        .collect()
+    })
+}
+
 fn read_from<T>(events: &[Value], read: impl FnOnce(&dyn boom::db::Db) -> T) -> T {
     let events: Vec<boom::ledger::Logged> = events
         .iter()
@@ -4658,15 +4680,22 @@ fn a_claim_at_two_levels_that_no_example_holds() {
     assert_eq!(not_held(&examples), ["a claim at two levels"]);
 }
 
-/// With the rows of the table `notes` taken out of every example, the check of what the
-/// examples hold names the table `notes`.
+/// With the rows of the table `notes` taken out of every example, the check
+/// of what the examples hold names the table `notes`, and the relationship
+/// whose note is one of them.
 #[test]
 fn a_table_that_no_example_fills() {
     let mut examples = examples();
     for (_, example) in &mut examples {
         example["tables"]["notes"] = Value::Array(Vec::new());
     }
-    assert_eq!(not_held(&examples), ["a row of the table notes"]);
+    assert_eq!(
+        not_held(&examples),
+        [
+            "a row of the table notes",
+            "a relationship that waits with a note on it"
+        ]
+    );
 }
 
 /// With each closed batch of the shape `revision` taken out of every

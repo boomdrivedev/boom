@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use base64::Engine as _;
 use boom::sign::{Key, Keys, SignError, Signer};
@@ -254,11 +254,12 @@ impl SoftKey {
 /// Keys made in software, each at a path in a test's folder with its
 /// public half beside it, `<path>.pub`, counting the signatures they
 /// make. A page signs on threads of its own, so the keys are shared
-/// between threads; a clone holds what they hold then.
+/// between threads; a clone holds what they hold then, and counts its
+/// signatures in the same count, so a test sees each one that a page made.
 pub struct SoftKeys {
     dir: PathBuf,
     keys: Mutex<HashMap<PathBuf, SoftKey>>,
-    signatures: AtomicUsize,
+    signatures: Arc<AtomicUsize>,
     told: Mutex<String>,
     asked: Mutex<Vec<Key>>,
 }
@@ -268,7 +269,7 @@ impl Clone for SoftKeys {
         SoftKeys {
             dir: self.dir.clone(),
             keys: Mutex::new(locked(&self.keys).clone()),
-            signatures: AtomicUsize::new(self.signatures()),
+            signatures: Arc::clone(&self.signatures),
             told: Mutex::new(self.told()),
             asked: Mutex::new(self.asked()),
         }
@@ -286,7 +287,7 @@ impl SoftKeys {
         SoftKeys {
             dir: dir.to_owned(),
             keys: Mutex::new(HashMap::new()),
-            signatures: AtomicUsize::new(0),
+            signatures: Arc::new(AtomicUsize::new(0)),
             told: Mutex::new(String::new()),
             asked: Mutex::new(Vec::new()),
         }
@@ -977,10 +978,21 @@ fn taking(
     opening
 }
 
+/// Each event of the pinned set, and `v99.Example`, which no set holds.
+const NAMES_OF_A_NEWER_BOOM: &[&str] = &{
+    let mut names = ["v99.Example"; boom::events::NAMES.len() + 1];
+    let mut at = 0;
+    while at < boom::events::NAMES.len() {
+        names[at] = boom::events::NAMES[at];
+        at += 1;
+    }
+    names
+};
+
 /// boom's store as a newer boom offers it, whose sync brings events that
 /// this boom does not read.
 const BROUGHT: weir_resident::check::Spoken = weir_resident::check::Spoken {
-    names: &["v1.Proposed", "v6.IntentAnswered", "v99.Example"],
+    names: NAMES_OF_A_NEWER_BOOM,
     checker: takes_everything,
     makers: &[],
 };

@@ -710,25 +710,12 @@ mod propose {
     /// boom makes the tables from its events.
     #[test]
     fn a_version_from_before_relationships() {
-        let (_, example) = super::super::examples::examples()
-            .into_iter()
-            .find(|(name, _)| name == "claims")
-            .unwrap();
-        let events: Vec<(&str, Value)> = example["events"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|event| (event["name"].as_str().unwrap(), event["args"].clone()))
-            .collect();
-        let place = Place::new();
-        place.brought(&events);
         let mut versions = 0;
-        for entry in place.log() {
-            if entry["act"] != "proposed" {
+        for (counted, signed) in super::super::examples::judged("claims") {
+            if signed["act"] != "proposed" {
                 continue;
             }
-            assert_eq!(entry["counted"], true, "{entry}");
-            let signed: Value = serde_json::from_str(entry["signed"].as_str().unwrap()).unwrap();
+            assert!(counted, "{signed}");
             let claim: boom::claim::Proposal =
                 serde_json::from_value(signed["claim"].clone()).unwrap();
             let term_of = (claim.kind == boom::claim::Kind::Term)

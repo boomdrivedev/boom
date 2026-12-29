@@ -771,24 +771,6 @@ mod moved {
 mod kept {
     use super::*;
 
-    /// The events of the example `name`, brought into the store of a new
-    /// place, whose tables this boom makes.
-    fn replayed(name: &str) -> (Place, Value) {
-        let (_, example) = super::super::examples::examples()
-            .into_iter()
-            .find(|(found, _)| found == name)
-            .unwrap();
-        let events: Vec<(&str, Value)> = example["events"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|event| (event["name"].as_str().unwrap(), event["args"].clone()))
-            .collect();
-        let place = Place::new();
-        place.brought(&events);
-        (place, example)
-    }
-
     /// Accepted terms of `shop` and of the whole system that a boom of rule
     /// set 12 wrote, each entry committed by hand.
     #[test]
@@ -865,52 +847,62 @@ mod kept {
     fn a_version_from_before_terms_of_contexts() {
         let mut terms = 0;
         for example in ["claims", "context-map", "relationships"] {
-            let (place, _) = replayed(example);
-            for entry in place.log() {
-                let signed: Value =
-                    serde_json::from_str(entry["signed"].as_str().unwrap()).unwrap();
+            for (counted, signed) in super::super::examples::judged(example) {
                 if signed["claim"]["kind"] != "term" {
                     continue;
                 }
-                assert_eq!(entry["counted"], true, "{entry}");
+                assert!(counted, "{signed}");
                 let claim: boom::claim::Proposal =
                     serde_json::from_value(signed["claim"].clone()).unwrap();
                 let binding = signed["attach"]["repositories"][0]
                     .as_str()
                     .map(|name| boom::claim::Binding::Repository(name.to_owned()));
                 assert_eq!(claim.fingerprint(binding.as_ref()), claim.version);
-                assert_eq!(
-                    place.show(&format!("{}@{}", claim.name, claim.version))["version"],
-                    claim.version
-                );
                 terms += 1;
             }
         }
         assert!(terms > 3, "{terms}");
     }
 
-    /// The accepted relationships of the example that rule set 12 wrote are
-    /// as its tables hold them.
+    /// The relationships that rule set 12 wrote are proposed and accepted as
+    /// they were: three stand, and the one whose term crosses in another
+    /// relationship of its pair counts for nothing.
     #[test]
     fn a_relationship_of_rule_set_12() {
-        let (place, example) = replayed("relationships");
-        let mut held = 0;
-        for claim in example["tables"]["claims"].as_array().unwrap() {
-            if claim["kind"] != "relationship" {
+        let (mut proposed, mut accepted, mut refused) = (Vec::new(), Vec::new(), Vec::new());
+        for (counted, signed) in super::super::examples::judged("relationships") {
+            if signed["rules"] != 12 {
                 continue;
             }
-            let name = claim["name"].as_str().unwrap();
-            assert_eq!(place.show(name)["accepted"], claim["standing"], "{name}");
-            held += 1;
+            let claim = &signed["claim"];
+            if claim["kind"] == "relationship" {
+                let of = if counted { &mut proposed } else { &mut refused };
+                of.push((claim["name"].clone(), claim["version"].clone()));
+            }
+            if signed["act"] == "accepted" && counted {
+                accepted.push(signed);
+            }
         }
-        assert!(held > 2, "{held}");
-        assert!(place.log().iter().any(|entry| {
-            entry["rules"] == 12
-                && entry["signed"]
-                    .as_str()
-                    .unwrap()
-                    .contains("\"relationship\"")
-        }));
+        assert_eq!(refused.len(), 1, "{refused:?}");
+        let standing = super::super::examples::read_of("relationships", |db| {
+            db.rows(
+                "SELECT name, standing FROM claims \
+                 WHERE kind = 'relationship' AND standing IS NOT NULL",
+                &[],
+            )
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let (name, version): (String, String) = (row.get(0).unwrap(), row.get(1).unwrap());
+                (json!(name), json!(version))
+            })
+            .collect::<Vec<_>>()
+        });
+        assert_eq!(standing.len(), 3, "{standing:?}");
+        for one in &standing {
+            assert!(proposed.contains(one), "{one:?}: {proposed:?}");
+        }
+        assert!(!accepted.is_empty(), "a person accepted one by rule set 12");
     }
 }
 

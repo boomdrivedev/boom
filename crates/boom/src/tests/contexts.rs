@@ -712,13 +712,10 @@ fn only_the_repository() {
     // The context comes after the terms, last.
     assert_eq!(found.last().map(String::as_str), Some(OVERVIEW));
     let words = place.run(&["query", "--repository", "sluice"]);
+    let last: Vec<&str> = words.stdout.lines().rev().take(2).collect();
+    assert_eq!(last[0], "  language: no accepted term", "{words:?}");
     assert!(
-        words
-            .stdout
-            .lines()
-            .last()
-            .unwrap()
-            .starts_with(&format!("context {OVERVIEW}@")),
+        last[1].starts_with(&format!("context {OVERVIEW}@")),
         "{words:?}"
     );
 }
