@@ -481,9 +481,16 @@ impl Probe<'_> {
         );
         self.rejected("a drop", &dropped, Some(Round::Drop));
         let rejected = proposal(Kind::Decision, "probe-rejected", "A basket is blue.", None);
-        let rejected = self.proposed("a decision", rejected, of_the_repository(), None);
+        let rejected = self.proposed(
+            "a decision",
+            rejected,
+            of_the_repository(),
+            Some("A basket is blue, since it is seen.\n".to_owned()),
+        );
         self.rejected("a reject", &rejected, None);
         let mut imported = proposal(Kind::Decision, "probe-imported", "A till is grey.", None);
+        let body = Blob::of(b"A till is grey, since it is seen.\n");
+        imported.body = Some(body.fingerprint.clone());
         imported.version = imported.fingerprint(None);
         let act = Act::Proposed {
             claim: Box::new(imported),
@@ -500,7 +507,7 @@ impl Probe<'_> {
             })),
             attach: of_the_repository(),
         };
-        self.making.append(agent(), act, &[]);
+        self.making.append(agent(), act, &[body]);
         self.count("a decision that an import brings");
     }
 
