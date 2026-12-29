@@ -82,7 +82,7 @@ pub(super) fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
 /// `first-claim`, committed by a `boom host` of no account on `tasks` under
 /// `stop`. A store of an attached drive with no entry waits for the cloud to
 /// say whether its log is empty
-/// (boom-writes-a-first-entry-only-into-a-store-that-the-cloud-calls-empty),
+/// (a-drives-boom-begins-once),
 /// which a cloud that is away never says, so a test of a computer that has
 /// its Boom begins here.
 pub(super) async fn begun_at(folder: &Path, (tasks, stop): (&TaskTracker, &CancellationToken)) {
