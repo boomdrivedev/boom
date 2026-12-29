@@ -805,42 +805,39 @@
     ],
     "book": [
       {
-        "position": 0,
-        "part": "outline",
-        "chapter": "",
-        "section": "",
-        "name": "the-design-book",
-        "version": "e2f5fa362e8f",
-        "title": "The design book",
-        "status": "proposed",
-        "open_notes": 0,
-        "held": 0,
-        "body": null
-      },
-      {
-        "position": 1,
+        "name": "boom-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "boom-end-to-end",
+        "place": 0,
         "version": "a198e95ddc0c",
         "title": "Boom, end to end",
         "status": "proposed",
         "open_notes": 0,
-        "held": 1,
         "body": null
       },
       {
-        "position": 2,
+        "name": "pricing",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "pricing",
+        "place": null,
         "version": "a72542e9a0f2",
         "title": "How prices are shown",
         "status": "proposed",
         "open_notes": 0,
-        "held": 0,
+        "body": null
+      },
+      {
+        "name": "the-design-book",
+        "part": "outline",
+        "chapter": "",
+        "section": "",
+        "place": null,
+        "version": "e2f5fa362e8f",
+        "title": "The design book",
+        "status": "proposed",
+        "open_notes": 0,
         "body": null
       }
     ],

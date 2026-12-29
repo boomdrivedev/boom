@@ -266,16 +266,15 @@
     ],
     "book": [
       {
-        "position": 0,
+        "name": "booms-pages",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "booms-pages",
+        "place": null,
         "version": "9e8d3d9da001",
         "title": "Boom's pages",
         "status": "proposed",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],
