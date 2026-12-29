@@ -901,16 +901,15 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "money-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "money-end-to-end",
+        "place": null,
         "version": "a3d564312cc5",
         "title": "Money, end to end",
         "status": "accepted",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],

@@ -489,16 +489,15 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "boom-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "boom-end-to-end",
+        "place": null,
         "version": "5ca961797ac6",
         "title": "Boom, end to end",
         "status": "accepted",
         "open_notes": 1,
-        "held": 0,
         "body": null
       }
     ],

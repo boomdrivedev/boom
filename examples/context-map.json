@@ -1532,29 +1532,27 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "how-a-price-reaches-an-order",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "how-a-price-reaches-an-order",
+        "place": null,
         "version": "1c0ad25b3ff7",
         "title": "How a price reaches an order",
         "status": "accepted",
         "open_notes": 0,
-        "held": 0,
         "body": null
       },
       {
-        "position": 1,
+        "name": "what-the-shop-counts-with",
         "part": "repositories",
         "chapter": "shop",
         "section": "core-utils",
-        "name": "what-the-shop-counts-with",
+        "place": null,
         "version": "7a7c088d1a95",
         "title": "What the shop counts with",
         "status": "accepted",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],

@@ -1013,16 +1013,15 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "the-shop-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "the-shop-end-to-end",
+        "place": null,
         "version": "927b61996e00",
         "title": "The shop, end to end",
         "status": "accepted",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],
