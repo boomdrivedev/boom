@@ -37,12 +37,12 @@ the event fills the tables from the whole log and goes on.
 | [`boom accept`](#boom-accept) | Accepts proposed versions in one sign: a narrative with its claims, a cause with its revision, or what waits. A person's. |
 | [`boom reject`](#boom-reject) | Rejects one or more proposed versions in one sign, with a reason; sends them back with their open notes, or drops them. A person's. |
 | [`boom wait`](#boom-wait) | Waits until the person's round on a version, or on each version of an origin, ends, and gives each act with each note. |
-| [`boom acts`](#boom-acts) | Gives each act on an origin's versions after a reader's position, the versions that wait now, and the log's last entry. |
+| [`boom acts`](#boom-acts) | Gives each act on an origin's versions after a reader's position, the versions that wait now, and the log's last settled entry. |
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
 | [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
 | [`boom send`](#boom-send) | Sends every note of the person not yet sent, in one act with no key that changes no claim. A person's. |
-| [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last entry. |
+| [`boom sends`](#boom-sends) | Gives each send after a reader's position, with its notes, and the log's last settled entry. |
 | [`boom key add`](#boom-key-add) | Adds a security key to a registered person. An owner's, signed with their key. |
 | [`boom key remove`](#boom-key-remove) | Removes a key from a person who holds another, by its public key file or its fingerprint. An owner's, signed with their key. |
 | [`boom key show`](#boom-key-show) | Gives each person's keys, held and removed, with the entries that added and removed each. |
@@ -55,7 +55,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom intent cancel`](#boom-intent-cancel) | Cancels an intent in progress. A person's, signed with their key. |
 | [`boom intents`](#boom-intents) | Lists the intents apart from the claims, each with its state, its words and its claims. |
 | [`boom intent show`](#boom-intent-show) | Gives one intent with each of its versions and each act on it. |
-| [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last entry. |
+| [`boom intent acts`](#boom-intent-acts) | Gives each act on an intent after a reader's position, and the log's last settled entry. |
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
@@ -333,12 +333,15 @@ is made, in the form that `boom wait` gives it. An act names the
 versions of the origin alone, and gives the notes on their claims alone,
 a note on an older draft among them. A newer draft of the same origin
 closes nothing. Boom then gives each version of the origin that waits.
-`head` is the log's last entry, which the reader saves as its next
-position, in its own storage.
+`head` is the log's last settled entry, which the reader saves as its next
+position, in its own storage. An entry is settled once the cloud holds it,
+since until then another computer's entry can take its number. On a drive
+that no account holds, each entry is settled at once. An act after `head`
+comes once it is settled.
 
 Boom keeps nothing of any reader, writes nothing and waits for nothing.
-An origin that no version names gives no act, and a position after the
-log's last entry is refused.
+An origin that no version names gives no act, and a position after
+`head` is refused.
 
 ```console
 $ boom acts --origin elaboration:boom/the-round --after 9
@@ -597,7 +600,8 @@ A reader, such as the tool that runs the work, reads the sends after its
 own position, the number of the last entry that it read: 0 by default,
 for every send. Boom gives each send after it, the oldest first, with
 the notes that it sent as `boom send` gives them, and `head`, the log's
-last entry. The reader saves `head` as its next position, in its own
+last settled entry, as `boom acts` gives it. A send after `head` comes
+once it is settled. The reader saves `head` as its next position, in its own
 storage. Boom keeps nothing of any reader and writes nothing. A send
 that counts for nothing is not given, and a position after the log's
 last entry is refused.
@@ -997,8 +1001,8 @@ intent after its own position, the number of the last entry that it
 read: 0 by default, for every act. Boom gives each counted act after it,
 the oldest first, with its entry, its act, its person or its agent's
 provenance, its time, the intent version that it names, its answer and
-the versions a split makes, and `head`, the log's last entry, which the
-reader saves as its next position. Boom keeps nothing of any reader and
+the versions a split makes, and `head`, the log's last settled entry, as
+`boom acts` gives it, which the reader saves as its next position. Boom keeps nothing of any reader and
 writes nothing. A position after the log's last entry is refused.
 
 ```console

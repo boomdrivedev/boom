@@ -74,6 +74,7 @@ mod scale;
 mod search;
 mod send;
 mod sends;
+mod settled;
 mod signatures;
 mod slow_sends;
 mod stopped;

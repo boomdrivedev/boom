@@ -330,8 +330,9 @@ enum Command {
         person: Option<String>,
     },
     /// Give each send after a reader's position, the oldest first, each
-    /// with the notes it sent, and the log's last entry, which the reader
-    /// saves as its next position. It writes nothing.
+    /// with the notes it sent, and the log's last settled entry, which the
+    /// reader saves as its next position. A send that the cloud does not
+    /// hold yet comes once it does. It writes nothing.
     Sends {
         /// The reader's position, the number of the last entry it read; 0
         /// by default, for every send.
@@ -511,8 +512,9 @@ enum Command {
     /// Give each act after a reader's position that closed a version of an
     /// origin, the oldest first, as `boom wait` gives an act, with its
     /// notes whole; then the versions of the origin that wait now, and the
-    /// log's last entry, which the reader saves as its next position. It
-    /// writes nothing and waits for nothing.
+    /// log's last settled entry, which the reader saves as its next
+    /// position. An act that the cloud does not hold yet comes once it does.
+    /// It writes nothing and waits for nothing.
     Acts {
         /// The origin: `elaboration:<repository>/<name>` or
         /// `git:<repository>@<commit>:<path>`.
@@ -1018,8 +1020,9 @@ enum IntentCommand {
         name: String,
     },
     /// Give each act on the intents after a reader's position, the oldest
-    /// first, and the log's last entry, which the reader saves as its next
-    /// position. It writes nothing.
+    /// first, and the log's last settled entry, which the reader saves as
+    /// its next position. An act that the cloud does not hold yet comes once
+    /// it does. It writes nothing.
     Acts {
         /// The reader's position, the number of the last entry it read; 0
         /// by default, for every act.
@@ -1581,7 +1584,7 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
 
 /// `boom wait`: reads the store until the person's round on a version,
 /// or on each version of an origin, ends, and gives what ended it
-/// (boom-wait-returns-when-the-persons-round-ends). It holds the store
+/// (boom-wait-returns-when-the-persons-round-ends@c621cf291eae). It holds the store
 /// only while it reads, and computes the round again only where the log
 /// moved; a read that cannot run, after its first, is tried again at the
 /// next. It writes nothing and starts no `boom host`.
@@ -2904,18 +2907,20 @@ fn intent_show(path: &Location, name: &str) -> Result<Answer, Failure> {
 
 /// `boom intent acts --after <entry>`: each counted act on an intent
 /// after the reader's position, the oldest first, and the log's last
-/// entry, which the reader saves as its next position
+/// settled entry, which the reader saves as its next position
 /// (a-reader-keeps-its-own-position), `boom-intent-acts/1`. It writes
 /// nothing, and refuses a position after the log's last entry, as `boom
 /// sends` does.
 fn intent_acts(path: &Location, after: u64) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
+    let settled = store.settled()?;
     store.read(|conn| {
-        let read = crate::intent::acts_after(conn, after)?;
-        let head = read.head;
-        if after > head {
-            return Err(past_the_end(after, head, conn.stopped()?.as_ref()));
+        let mut read = crate::intent::acts_after(conn, after)?;
+        if after > read.head {
+            return Err(past_the_end(after, read.head, conn.stopped()?.as_ref()));
         }
+        let head = read.head.min(settled);
+        read.acts.retain(|act| act.entry <= head);
         let acts: Vec<Value> = read
             .acts
             .iter()
@@ -5928,18 +5933,22 @@ fn entry_number(given: &str) -> Result<u64, String> {
 }
 
 /// `boom sends`: each counted send after the entry `after`, the oldest
-/// first, and the log's last entry, which the reader saves as its next
-/// position (a-reader-keeps-its-own-position). It reads the store as
-/// `boom wait` does and writes nothing; a position after the log's last
-/// entry is refused, since a reader there reads another store.
+/// first, and the log's last settled entry, which the reader saves as its
+/// next position (a-reader-keeps-its-own-position). A send after that entry
+/// can still move to another number, so it comes once it is settled. It
+/// reads the store as `boom wait` does and writes nothing; a position after
+/// the log's last entry is refused, since a reader there reads another
+/// store.
 fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
+    let settled = store.settled()?;
     store.read(|conn| {
-        let read = crate::sends::sends(conn, after)?;
-        let head = read.head;
-        if after > head {
-            return Err(past_the_end(after, head, conn.stopped()?.as_ref()));
+        let mut read = crate::sends::sends(conn, after)?;
+        if after > read.head {
+            return Err(past_the_end(after, read.head, conn.stopped()?.as_ref()));
         }
+        let head = read.head.min(settled);
+        read.sends.retain(|send| send.entry <= head);
         let mut words = String::new();
         if read.sends.is_empty() {
             words.push_str(&format!("No send after entry {after}.\n"));
@@ -5972,17 +5981,25 @@ fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
 
 /// `boom acts`: each act after the entry `after` that closed a version of
 /// `origin`, the oldest first, the versions of the origin that wait, and
-/// the log's last entry, which the reader saves as its next position
+/// the log's last settled entry, which the reader saves as its next position
 /// (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position),
-/// `boom-acts/1`. It reads the store one time and writes nothing, and
-/// refuses a position after the log's last entry, as `boom sends` does.
+/// `boom-acts/1`. It writes nothing, and refuses a position after that
+/// entry.
 fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
+    let settled = store.settled()?;
     store.read(|conn| {
-        let read = crate::round::acts(conn, origin, after)?;
+        let read = crate::round::acts(conn, origin, after, settled)?;
         let head = read.head;
         if after > head {
-            return Err(past_the_end(after, head, conn.stopped()?.as_ref()));
+            let last = crate::store::head_entry(conn)?.0;
+            return Err(if after > last {
+                past_the_end(after, last, conn.stopped()?.as_ref())
+            } else {
+                Failure::refused(format!(
+                    "--after {after} names an entry that the cloud does not hold yet, whose number can still move: the last settled entry is {head}"
+                ))
+            });
         }
         let origin = origin.words();
         let mut words: String = read.acts.iter().map(round_act_words).collect();

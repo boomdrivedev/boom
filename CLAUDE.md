@@ -501,7 +501,7 @@ and `boom supersede` take `--intent`, and a version that names its
 intents is a `v5.Proposed`. `boom intents` lists the intents with their
 state and claims, `boom intent show` gives one, and `boom intent acts
 --after <entry>` gives the acts on intents after a reader's position,
-with the log's last entry, and writes nothing. The tables `intents`,
+with the log's last settled entry, and writes nothing. The tables `intents`,
 `intent_versions` and `claim_intents` hold them. `boom mcp` serves
 `intent_propose`, `intents` and `intent_show`, and no person's act on
 an intent.
@@ -527,9 +527,13 @@ which changes no claim
 judge counts a send only of the person's own notes that are open, not
 yet sent by a send or a send back, and on a version that is not
 proposed; rule set 6 lets a person send. `boom sends --after <entry>`
-gives each send after a reader's position with the log's last entry,
-which the reader saves as its own position, and writes nothing
-(`a-reader-keeps-its-own-position`). No tool of `boom mcp` sends.
+gives each send after a reader's position with the log's last settled
+entry, which the reader saves as its own position, and writes nothing
+(`a-reader-keeps-its-own-position`). An entry is settled once the store's
+upstream holds it, and each entry is in a store with no upstream; `boom
+sends`, `boom acts` and `boom intent acts` give nothing after the last
+settled one, whose number a store opened alone reads as its last sync left
+it. No tool of `boom mcp` sends.
 `boom wait <name>@<version>` and `boom wait --origin <origin>` read the
 log until the round on that version, or on each version of that origin,
 ends, which the judge crate computes from the store's tables, and give
@@ -541,8 +545,8 @@ the tool that runs the work waits with it, and no tool of `boom mcp`
 waits. `boom acts --origin <origin> --after <entry>` gives each act after a
 reader's position that closed a version of an origin, as soon as it is
 made and in the form that `boom wait` gives it, the versions of the origin
-that wait, and the log's last entry, which the reader saves as its own
-position. It writes nothing and waits for nothing. An act of either
+that wait, and the log's last settled entry, which the reader saves as its
+own position. It writes nothing and waits for nothing. An act of either
 command names the origin's versions alone and gives the notes on their
 claims alone, and the judge's `round.rs` reads the versions and the acts
 of both

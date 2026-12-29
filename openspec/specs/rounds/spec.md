@@ -7,7 +7,7 @@ notes, or a drop. `boom wait` gives that end to the tool that runs the
 work, `boom acts` gives it each act on an origin's versions after its
 position, and Boom alone judges its log
 (`a-persons-round-on-a-batch-ends-in-accept-send-back-or-drop`,
-`boom-wait-returns-when-the-persons-round-ends`,
+`boom-wait-returns-when-the-persons-round-ends@c621cf291eae`,
 `boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position`).
 
 ## Requirements
@@ -171,7 +171,7 @@ Where the store's tables stopped before an event that boom does not read, and th
 
 ### Requirement: boom acts gives each act on an origin's versions after a reader's position
 
-`boom acts --origin <origin> --after <entry>` SHALL give each act after that entry that closed a version of the origin, the oldest first, each version of the origin that waits, and `head`, the number of the last entry that the tables hold, all from one read of the store. `--after` SHALL default to 0. It SHALL append nothing, wait for nothing and read no event of the log.
+`boom acts --origin <origin> --after <entry>` SHALL give each act after that entry that closed a version of the origin, the oldest first, each version of the origin that waits, and `head`, the number of the last settled entry that the tables hold. It SHALL give no act after `head`. `--after` SHALL default to 0. It SHALL append nothing and wait for nothing.
 
 #### Scenario: One version of three sent back
 
@@ -218,12 +218,17 @@ With `--json`, `boom acts` SHALL give one object, `boom-acts/1`, with `origin`, 
 
 ### Requirement: boom acts refuses an input it cannot read
 
-Boom SHALL refuse `boom acts`, and append nothing, where `--after` is not a whole number, or is after the last entry that the tables hold, and where the origin has another form than `elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`.
+Boom SHALL refuse `boom acts`, and append nothing, where `--after` is not a whole number, or is after `head`, and where the origin has another form than `elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`.
 
 #### Scenario: A position after the log
 
 - **WHEN** `boom acts --origin <origin> --after 24` runs, and the log ends at entry 1
 - **THEN** boom exits 2 and says that the log ends at entry 1
+
+#### Scenario: A position after the last settled entry
+
+- **WHEN** entry 8 waits for the cloud, and `boom acts --origin <origin> --after 8` runs
+- **THEN** boom exits 2 and says that the last settled entry is 7
 
 #### Scenario: An origin of another form
 

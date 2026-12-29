@@ -264,7 +264,7 @@ fn one_act_on_two_batches_of_one_origin() {
 
 /// One send back of two batches of two origins ends the round of each: each
 /// gives the one act with its own version alone, and with the note on its
-/// own claim alone (boom-wait-returns-when-the-persons-round-ends).
+/// own claim alone (boom-wait-returns-when-the-persons-round-ends@c621cf291eae).
 #[test]
 fn one_act_on_two_batches_of_two_origins() {
     const OTHER: &str = "elaboration:boom/the-other-round";

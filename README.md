@@ -270,8 +270,8 @@ claims that hold.
   `v5.Proposed`. `boom intents` lists the intents with their state and
   their claims, `boom intent show <name>` gives one with its versions and
   acts, and `boom intent acts --after <entry>` gives each act on an
-  intent after a reader's position, with the log's last entry, and
-  writes nothing.
+  intent after a reader's position, with the log's last settled entry,
+  and writes nothing.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
@@ -748,8 +748,10 @@ claims that hold.
   closed a version of the origin, the oldest first, in the form that
   `boom wait` gives it. It names the origin's versions alone, and gives
   the notes on their claims alone. It then gives each version of the
-  origin that waits, and the log's last entry, which the reader saves as
-  its next position. So a send back reaches its reader while other
+  origin that waits, and the log's last settled entry, which the reader
+  saves as its next position. An entry is settled once the cloud holds
+  it, and at once on a drive that no account holds. A later act comes
+  once it is settled. So a send back reaches its reader while other
   versions wait, and a reader that was away misses no act. `--json` gives
   `boom-acts/1`. It writes nothing and waits for nothing.
 - **A person sends the notes written outside a round in one act.** A
@@ -763,7 +765,7 @@ claims that hold.
   back before it, and on a version that is not proposed. With no note
   to send, boom appends nothing. `boom sends --after <entry>` gives each
   send after a reader's position, with its notes, and the log's last
-  entry, which the reader saves as its next position, and writes
+  settled entry, which the reader saves as its next position, and writes
   nothing. Rule set 6 lets a person send.
 - **Boom's settings name the person's key.** One line in
   `~/.config/boom/config.toml` names the private key file and the

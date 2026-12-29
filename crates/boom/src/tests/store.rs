@@ -907,6 +907,7 @@ fn a_holder_refuses_a_commit() {
             json!({"ask": "end"}),
             json!({"ask": "read", "drive": "d-2", "sql": "SELECT 1", "binds": []}),
             json!({"ask": "read", "drive": "local", "sql": "SELECT count(*) FROM acts", "binds": []}),
+            json!({"ask": "read", "drive": "local", "sql": "SELECT 1", "binds": [], "settled": true}),
         ],
     );
     assert_eq!(
@@ -919,6 +920,10 @@ fn a_holder_refuses_a_commit() {
     assert_eq!(
         answers[4],
         json!({"answer": "rows", "rows": [[1]], "fixed": 1, "stopped": null})
+    );
+    assert_eq!(
+        answers[5],
+        json!({"answer": "rows", "rows": [[1]], "fixed": 1, "stopped": null, "settled": 1})
     );
     drop(held);
     assert_eq!(place.rows(), before);
