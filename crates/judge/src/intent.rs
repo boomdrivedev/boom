@@ -720,6 +720,7 @@ pub fn apply(state: &mut State, seq: u64, entry: &Entry) {
             version,
             answer,
             into,
+            starts: _,
         } => {
             let Some(intent) = state.intents.get_mut(name) else {
                 return;
