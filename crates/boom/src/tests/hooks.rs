@@ -1230,3 +1230,113 @@ fn session_start_gives_no_outline() {
         assert!(!text.contains(absent), "{absent}: {text}");
     }
 }
+
+// The first edit in a context gives its terms
+
+const CART: &str = "What a person will buy.";
+
+/// The store of [`sluice`] with the context `checkout` and the term `cart`
+/// of it, which replaces `basket`, accepted; giving ada's key, the folder
+/// and a file of `checkout`.
+fn with_cart(place: &Place) -> (String, PathBuf, &'static str) {
+    let (ada, folder) = sluice(place);
+    std::fs::create_dir_all(folder.join("src/checkout")).unwrap();
+    accepted(
+        place,
+        &ada,
+        &[
+            "propose",
+            "context",
+            "checkout",
+            "Checkout takes a cart to a placed order.",
+            "--path",
+            "sluice:src/checkout/**",
+        ],
+    );
+    accepted(
+        place,
+        &ada,
+        &[
+            "propose",
+            "term",
+            "cart",
+            CART,
+            "--context",
+            "checkout",
+            "--replaces",
+            "basket",
+        ],
+    );
+    (ada, folder, "src/checkout/cart.rs")
+}
+
+/// The reason of the hook's stop of an edit of `file` that writes `text`.
+fn stopped_edit(place: &Place, folder: &std::path::Path, file: &str, text: &str) -> String {
+    reason(&answer(&hook(
+        place,
+        "pre-tool-use",
+        &edit("s-1", folder, file, text),
+    )))
+}
+
+#[test]
+fn terms_of_a_context_with_an_invariant_and_a_term() {
+    let place = Place::new();
+    let (ada, folder, file) = with_cart(&place);
+    accepted(
+        &place,
+        &ada,
+        &[
+            "propose",
+            "invariant",
+            "an-order-has-one-total",
+            "Each order has one total.",
+            "--context",
+            "checkout",
+        ],
+    );
+    let reason = stopped_edit(&place, &folder, file, "x");
+    let rule = reason.find("Each order has one total.").unwrap();
+    let term = reason.find(CART).unwrap();
+    assert!(rule < term, "{reason}");
+    assert!(reason.contains("Make the edit again"), "{reason}");
+}
+
+#[test]
+fn terms_of_a_context_with_a_term_alone() {
+    let place = Place::new();
+    let (_, folder, file) = with_cart(&place);
+    let reason = stopped_edit(&place, &folder, file, "x");
+    assert!(reason.contains("cart"), "{reason}");
+    assert!(reason.contains(CART), "{reason}");
+    assert!(!reason.contains("basket"), "{reason}");
+    let held: Vec<String> = std::fs::read_dir(record(&place, "s-1"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(held.iter().any(|name| name == "checkout"), "{held:?}");
+}
+
+#[test]
+fn terms_of_a_context_and_an_old_word_of_one() {
+    let place = Place::new();
+    let (_, folder, file) = with_cart(&place);
+    let event = json!({
+        "session_id": "s-1",
+        "transcript_path": "/dev/null",
+        "cwd": path_arg(&folder),
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Write",
+        "tool_input": {
+            "file_path": path_arg(&folder.join(file)),
+            "content": "the basket\n",
+        },
+    });
+    let reason = reason(&answer(&hook(&place, "pre-tool-use", &event)));
+    let old = reason
+        .find("\"basket\" is replaced by cart in the context checkout")
+        .unwrap_or_else(|| panic!("{reason}"));
+    let rules = reason.find("This is the first edit").unwrap();
+    assert!(old < rules, "{reason}");
+    assert!(reason[rules..].contains(CART), "{reason}");
+}

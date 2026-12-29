@@ -55,7 +55,7 @@ After each event, `map_contexts` SHALL hold one row for each context that has an
 
 ### Requirement: A context's row counts the claims that bind it
 
-A context's row SHALL give, in `invariants`, `decisions`, `assumptions` and `terms`, the number of claims of each kind whose accepted version binds the context, at any version of the context, each claim one time. A version that waits, and a claim that binds a repository of the context and not the context, SHALL NOT count. Boom's judge refuses a term that binds a context, so `terms` SHALL be 0 while no such term counts.
+A context's row SHALL give, in `invariants`, `decisions`, `assumptions` and `terms`, the number of claims of each kind whose accepted version binds the context, at any version of the context, each claim one time. A version that waits, and a claim that binds a repository of the context and not the context, SHALL NOT count. A term SHALL count for the one level that it binds, the context's row or the repository's.
 
 #### Scenario: The counts of a context
 
@@ -76,6 +76,16 @@ A context's row SHALL give, in `invariants`, `decisions`, `assumptions` and `ter
 
 - **WHEN** a person accepts an invariant that binds the repository `shop` alone
 - **THEN** no row of `map_contexts` changes
+
+#### Scenario: An accepted term of a context
+
+- **WHEN** an agent proposes the term `price` that binds the context `catalog`, and a person then accepts it
+- **THEN** the row of `catalog` gives 0 terms before the accept and 1 after it, and the accept changes no row of `map_repositories` and no other row of `map_contexts`
+
+#### Scenario: A term that moves from a repository to a context
+
+- **WHEN** an accepted term binds `shop`, an agent proposes its move to the context `catalog` of `shop`, and a person then accepts the move
+- **THEN** the proposal changes no count, and after the accept the row of `shop` in `map_repositories` counts one term fewer, and the row of `catalog` one more
 
 ### Requirement: The map gives each accepted relationship with its pattern and its direction
 

@@ -47,7 +47,7 @@ pub use boom_judge::tables::{
 };
 
 use crate::binds;
-use crate::claim::{Kind, Origin, Proposal};
+use crate::claim::{Binding, Kind, Origin, Proposal};
 use crate::db::{Db, Row as DbRow, Stopped};
 use crate::entry::{self, Actor, Blob, Entry, Event, File};
 use crate::files::Files;
@@ -2212,14 +2212,15 @@ pub struct ReadOnly {
 /// The claims that a reader that writes nothing asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wanted {
-    /// Each claim whose accepted version is a term.
+    /// Each accepted term, and each accepted context, by whose globs a
+    /// file's terms are found.
     Terms,
     /// Each claim that has an accepted version.
     Accepted,
 }
 
-/// Reads the accepted terms of the store at `location`: [`read_only`] of
-/// the terms.
+/// Reads the accepted terms and contexts of the store at `location`:
+/// [`read_only`] of them.
 pub fn read_terms(location: &Location) -> Result<ReadOnly, Failure> {
     read_only(location, Wanted::Terms, |_, read| Ok(read))
 }
@@ -2235,7 +2236,7 @@ pub fn read_only<T>(
     store.read(|db| {
         let mut state = State::default();
         let filter = match wanted {
-            Wanted::Terms => "WHERE kind = 'term' AND standing IS NOT NULL",
+            Wanted::Terms => "WHERE kind IN ('term', 'context') AND standing IS NOT NULL",
             Wanted::Accepted => "WHERE standing IS NOT NULL",
         };
         load_claims(db, &mut state, filter, &[], Reading::Whole)?;
@@ -2321,7 +2322,7 @@ pub struct Words {
 }
 
 /// The words of each claim that stands, as `search` holds them, by its
-/// name and its repository's name, or none for one of no repository.
+/// name and the column of what a term binds, empty for each other claim.
 pub fn search_words(
     db: &dyn Db,
 ) -> Result<std::collections::BTreeMap<(String, String), Words>, Failure> {
@@ -2566,14 +2567,9 @@ pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {
     })
 }
 
-/// Each claim's accepted version, with the claim, for `Some(repository)`
-/// those that bind it, a context named in `contexts` or the whole system,
-/// in the order of [`State::standing_for`]: no other version is read.
-pub fn accepted_for(
-    db: &dyn Db,
-    repository: Option<&str>,
-    contexts: &[String],
-) -> Result<Vec<(Claim, Version)>, Failure> {
+/// Each claim that has an accepted version, with its versions, for a
+/// reader that asks the state more than one question.
+pub fn accepted_state(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
     load_claims(
         db,
@@ -2582,9 +2578,18 @@ pub fn accepted_for(
         &[],
         Reading::Whole,
     )?;
-    // Only each claim's accepted version is read: load_claims reads the
-    // versions of the claims it loads, which a join narrows to those.
-    Ok(state
+    Ok(state)
+}
+
+/// Each claim's accepted version, with the claim, for `Some(repository)`
+/// those that bind it, a context named in `contexts` or the whole system,
+/// in the order of [`State::standing_for`]: no other version is read.
+pub fn accepted_for(
+    db: &dyn Db,
+    repository: Option<&str>,
+    contexts: &[String],
+) -> Result<Vec<(Claim, Version)>, Failure> {
+    Ok(accepted_state(db)?
         .standing_for(repository, contexts)
         .into_iter()
         .map(|(claim, version)| {
@@ -2609,7 +2614,9 @@ pub fn body_text(db: &dyn Db, fingerprint: Option<&str>) -> Result<Option<String
 /// reads it.
 struct Stood {
     name: String,
+    /// The column of what a term binds.
     term: String,
+    version: String,
     kind: String,
     /// What it binds: as [`Version::binds`] reads its two lists.
     repositories: Vec<String>,
@@ -2633,15 +2640,61 @@ impl Stood {
     }
 }
 
+/// Each version of a wider term that a person's accept moved to a context,
+/// by its word and its version, with the entry of that accept: the first
+/// version accepted of a line of a context's term whose bases end in it
+/// ([`State::moved_from`]).
+fn moved_in(db: &dyn Db) -> Result<BTreeMap<(String, String), u64>, Failure> {
+    /// A version of a context's term: its word, what it binds, its
+    /// fingerprint.
+    type Of = (String, String, String);
+    /// Its base, and the entry of its accept.
+    type Line = (Option<String>, Option<u64>);
+    let mut lines: BTreeMap<Of, Line> = BTreeMap::new();
+    for row in db.rows(
+        "SELECT name, term, version, base, \
+           CASE WHEN status IN ('accepted', 'superseded') THEN decided_in END \
+         FROM versions WHERE term LIKE 'context:%'",
+        &[],
+    )? {
+        lines.insert(
+            (row.get(0)?, row.get(1)?, row.get(2)?),
+            (row.get(3)?, row.get(4)?),
+        );
+    }
+    let mut moved = BTreeMap::new();
+    for ((name, term, _), (base, accepted)) in &lines {
+        let Some(accepted) = accepted else {
+            continue;
+        };
+        let mut base = base.clone();
+        while let Some(at) = base {
+            match lines.get(&(name.clone(), term.clone(), at.clone())) {
+                // A version accepted before it moved the term already.
+                Some((_, Some(_))) => break,
+                Some((before, None)) => base = before.clone(),
+                None => {
+                    moved.insert((name.clone(), at), *accepted);
+                    break;
+                }
+            }
+        }
+    }
+    Ok(moved)
+}
+
 /// The newest entry that put in force, or took out of force, a version
 /// whose claim the text of `boom rules` for `repository` gives: a claim of
-/// a kind of `kinds` that binds the whole system, `repository` or a context of `contexts`, the
-/// contexts of `repository` now. 0 where none was ever in force.
+/// a kind of `kinds` that binds the whole system, `repository` or a context
+/// of `contexts`, the contexts of `repository` now. 0 where none was ever
+/// in force.
 ///
 /// A version comes in force by its accept. It leaves by the accept of the
-/// version that stood next in its claim, or of the version of another
-/// claim that supersedes it. A term of the whole system that a term of
-/// `repository` stands over is not in the text, so it counts for nothing.
+/// version that stood next in its claim, of the version of another claim
+/// that supersedes it, or of the term of a context that it moved to. A
+/// term of the whole system that a term of `repository` stands over is not
+/// in the text, and neither is a term of a context, so each counts for
+/// nothing.
 pub fn rules_changed_in(
     db: &dyn Db,
     repository: &str,
@@ -2658,7 +2711,7 @@ pub fn rules_changed_in(
                 WHERE e.edge = 'supersedes' AND e.target_name = v.name \
                 AND e.target_version = v.version AND s.decided_in IS NOT NULL \
                 AND s.status IN ('accepted', 'superseded')), \
-               json_extract(v.proposal, '$.kind') \
+               json_extract(v.proposal, '$.kind'), v.version \
              FROM versions v \
              WHERE v.status IN ('accepted', 'superseded') AND v.decided_in IS NOT NULL \
              AND json_extract(v.proposal, '$.history') IS NULL \
@@ -2679,9 +2732,11 @@ pub fn rules_changed_in(
                 came: row.get(5)?,
                 superseded: row.get(6)?,
                 kind: row.get(7)?,
+                version: row.get(8)?,
             })
         })
         .collect::<Result<Vec<Stood>, Failure>>()?;
+    let moved = moved_in(db)?;
     // The words that have a term of the repository's own: only a term has
     // a repository in `term`.
     let own: BTreeSet<&str> = stood
@@ -2695,14 +2750,18 @@ pub fn rules_changed_in(
             && version.term.is_empty()
             && own.contains(version.name.as_str());
         let given = kinds.iter().any(|kind| kind.as_str() == version.kind);
-        if stood_over || !given || !version.binds(repository, contexts) {
+        let of_context = Binding::read(&version.term).context().is_some();
+        if stood_over || of_context || !given || !version.binds(repository, contexts) {
             continue;
         }
         let next = stood
             .get(at + 1)
             .filter(|next| next.name == version.name && next.term == version.term)
             .map(|next| next.came);
-        let left = version.superseded.or(next).unwrap_or(0);
+        let moved = moved
+            .get(&(version.name.clone(), version.version.clone()))
+            .copied();
+        let left = version.superseded.or(moved).or(next).unwrap_or(0);
         newest = newest.max(version.came).max(left);
     }
     Ok(newest)
@@ -2823,8 +2882,9 @@ pub struct ClaimView {
     pub name: String,
     /// Its kind.
     pub kind: String,
-    /// A term's repository; none for the other kinds.
-    pub repository: Option<String>,
+    /// What a term binds; the whole system for the other kinds, whose
+    /// versions say what they bind.
+    pub binding: Binding,
     /// Its standing version.
     pub standing: Option<String>,
     /// Its versions in the order proposed.
@@ -2895,12 +2955,12 @@ pub struct VersionView {
     pub reason: Option<String>,
 }
 
-/// The claims named `name`: none, one, or for a word with a term in
-/// several repositories one for each, in the order of their
-/// repositories.
+/// The claims named `name`: none, one, or for a word with several terms
+/// one for each: that of the whole system, then of each repository, then
+/// of each context, each in the order of their names.
 pub fn claim_views(db: &dyn Db, name: &str) -> Result<Vec<ClaimView>, Failure> {
     let found = db.rows(
-        "SELECT term, kind, standing FROM claims WHERE name = ? ORDER BY term",
+        "SELECT term, kind, standing FROM claims WHERE name = ?",
         &binds![name],
     )?;
     let mut views = Vec::with_capacity(found.len());
@@ -2909,11 +2969,12 @@ pub fn claim_views(db: &dyn Db, name: &str) -> Result<Vec<ClaimView>, Failure> {
         views.push(ClaimView {
             name: name.to_owned(),
             versions: version_views(db, name, &term)?,
-            repository: Some(term).filter(|term| !term.is_empty()),
+            binding: Binding::read(&term),
             kind: row.get(1)?,
             standing: row.get(2)?,
         });
     }
+    views.sort_by(|one, other| one.binding.cmp(&other.binding));
     Ok(views)
 }
 

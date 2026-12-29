@@ -197,10 +197,7 @@ pub fn standing(
     let words_of = accepted
         .iter()
         .map(|(claim, version)| {
-            let key = (
-                claim.name.clone(),
-                claim.repository.clone().unwrap_or_default(),
-            );
+            let key = (claim.name.clone(), claim.binding.column());
             kept.remove(&key).ok_or_else(|| {
                 Failure::not_run(format!(
                     "the store's table search holds no words of {}@{}",

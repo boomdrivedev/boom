@@ -15,7 +15,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::act::{self, IntentMove, WrittenOfIntent};
-use crate::claim::{History, Kind, Origin, Proposal};
+use crate::claim::{Binding, History, Kind, Origin, Proposal};
 use crate::db::{Db, Stopped};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
@@ -224,7 +224,10 @@ enum Command {
         /// A context the version binds, `<name>` or `<name>@<version>` of a
         /// context of the store; any number of times. A name stores the
         /// accepted version of the context, or its newest where none is
-        /// accepted.
+        /// accepted. A term binds one: the context that defines it. Words
+        /// that several contexts share bind a context drawn for them. With
+        /// `--amends`, an accepted term of a repository or of the whole
+        /// system moves to the context.
         #[arg(long = "context", value_name = "CONTEXT", conflicts_with = "system")]
         contexts: Vec<String>,
         /// Bind the version to the whole system, every repository.
@@ -3460,8 +3463,8 @@ struct Relating {
     downstream_roles: Vec<DownstreamRole>,
     /// For a relationship, a term that crosses it and the one of its two
     /// contexts that defines the term, `<term>=<context>`; any number of
-    /// times. The term is `<name>`, of a repository of that context, else
-    /// of the whole system, or `<name>@<version>`.
+    /// times. The term is `<name>`, the term of that context, else of a
+    /// repository of it, else of the whole system, or `<name>@<version>`.
     #[arg(long = "term", value_name = "TERM=CONTEXT")]
     terms: Vec<String>,
 }
@@ -3754,9 +3757,9 @@ fn resolve_relationship(
 }
 
 /// The term that `--term <given>=<context>` names, as an entry stores it,
-/// `<name>@<version>`: for a name, the term of a repository of `context`,
-/// `<name>@<version>`, else of the whole system, at its accepted version,
-/// or its newest where none is accepted.
+/// `<name>@<version>`: for a name, the term of `context`,
+/// `<name>@<version>`, else of a repository of it, else of the whole
+/// system, at its accepted version, or its newest where none is accepted.
 fn resolve_term(state: &State, given: &str, context: &str) -> Result<String, Failure> {
     if given.contains('@') {
         return resolve_edge(state, "term", given);
@@ -3778,23 +3781,32 @@ fn resolve_term(state: &State, given: &str, context: &str) -> Result<String, Fai
         .split_once('@')
         .and_then(|(name, version)| state.holding(name, version)?.version(version))
         .map_or(&[], |version| &version.repositories);
-    let own: Vec<_> = claims
+    let defines = context.split_once('@').map_or(context, |(name, _)| name);
+    let of_context: Vec<_> = claims
         .iter()
-        .filter(|claim| {
-            claim
-                .repository
-                .as_ref()
-                .is_some_and(|repository| repositories.contains(repository))
-        })
+        .filter(|claim| claim.binding.context() == Some(defines))
         .collect();
+    let own = if of_context.is_empty() {
+        claims
+            .iter()
+            .filter(|claim| {
+                claim
+                    .binding
+                    .repository()
+                    .is_some_and(|name| repositories.iter().any(|repository| repository == name))
+            })
+            .collect()
+    } else {
+        of_context
+    };
     let claim = match own.as_slice() {
         [claim] => claim,
         [] => claims
             .iter()
-            .find(|claim| claim.repository.is_none())
+            .find(|claim| claim.binding == Binding::System)
             .ok_or_else(|| {
                 Failure::refused(format!(
-                    "{given} is no term of {} or of the whole system: name its version, --term {given}@<version>=<context>",
+                    "{given} is no term of {defines}, of {} or of the whole system: name its version, --term {given}@<version>=<context>",
                     crate::repository::words(repositories)
                 ))
             })?,
@@ -4094,10 +4106,24 @@ fn propose(
                 "an outline binds the whole system: boom propose outline takes no --repository or --context",
             ))
         }
-        Kind::Term if !proposed.contexts.is_empty() => {
-            return Err(Failure::refused(
-                "a term binds one repository or the whole system, and never a context: boom propose term takes no --context",
-            ))
+        // What the judge asks of a term's entry, before the store is
+        // written: one context, one repository or the whole system.
+        Kind::Term => {
+            let each = |given: &[String]| -> Vec<String> {
+                let mut names: Vec<String> = context::names(given)
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect();
+                names.sort();
+                names.dedup();
+                names
+            };
+            Binding::of_term(
+                &proposed.name,
+                &each(&proposed.repositories),
+                &each(&proposed.contexts),
+            )
+            .map_err(Failure::Refused)?;
         }
         Kind::Relationship if proposed.names_its_binding() => {
             return Err(Failure::refused(format!(
@@ -4136,7 +4162,8 @@ fn propose(
         && declared.is_none()
     {
         return Err(Failure::refused(format!(
-            "a term binds one repository or the whole system: {} names neither, and its folder is of no repository; name it with --repository or --system",
+            "{}: {} names none, and its folder is of no repository; name it with --context, --repository or --system",
+            crate::claim::TERM_BINDS_ONE,
             proposed.name
         )));
     }
@@ -4263,7 +4290,16 @@ fn propose(
         .map(crate::sha256_hex)
         .or_else(|| proposed.kept_body.clone());
     // The version is made with what it binds: a term's version is the
-    // fingerprint of its repository too.
+    // fingerprint of its binding too. What the judge refuses of a binding
+    // it refuses of the entry, whatever version it has.
+    let binding_of = |attach: Option<&Attach>| {
+        Binding::of_term(
+            &proposed.name,
+            judge::repositories(attach),
+            judge::contexts(attach),
+        )
+        .unwrap_or_default()
+    };
     let version_without_edges = |attach: Option<&Attach>| {
         if proposed.kind == Kind::Context {
             return Proposal::context(
@@ -4280,7 +4316,7 @@ fn propose(
                 &proposed.statement,
                 body_fingerprint.clone(),
                 proposed.amends.clone(),
-                judge::repositories(attach).first().map(String::as_str),
+                &binding_of(attach),
                 &proposed.replaces,
             );
         }
@@ -4331,10 +4367,8 @@ fn propose(
         proposal.includes = includes;
         proposal.answers = answers.clone();
         proposal.narratives = narratives;
-        let term = (proposed.kind == Kind::Term)
-            .then(|| judge::repositories(attach).first().map(String::as_str))
-            .flatten();
-        proposal.version = proposal.fingerprint(term);
+        let term = (proposed.kind == Kind::Term).then(|| binding_of(attach));
+        proposal.version = proposal.fingerprint(term.as_ref());
         proposal
     };
     let mut made = None;
@@ -5246,6 +5280,17 @@ fn accept_told(state: &State, versions: &[Named]) -> String {
             .and_then(|version| version.proposal.supersedes.as_ref())
         {
             told.push_str(&format!(", which supersedes {}", supersession.claim));
+        } else if let Some((wider, moved)) = held.and_then(|claim| {
+            let version = claim.version(&named.version)?;
+            state.moved_from(claim, version)
+        }) {
+            told.push_str(&format!(
+                ", which moves {}@{} from {} to {}",
+                wider.name,
+                moved.proposal.version,
+                wider.binding.words(),
+                held.map_or_else(String::new, |claim| claim.binding.words())
+            ));
         }
         told.push('\n');
     }
@@ -6077,7 +6122,7 @@ fn show_in(
         return Err(Failure::refused(format!("no claim has the name {name}")));
     }
     if let Some(repository) = repository {
-        claims.retain(|claim| claim.repository.as_deref() == Some(repository));
+        claims.retain(|claim| claim.binding.repository() == Some(repository));
         if claims.is_empty() {
             return Err(Failure::refused(format!(
                 "{name} has no term for the repository {repository}"
@@ -6090,8 +6135,8 @@ fn show_in(
                     "--paragraphs gives the paragraphs of one version, <name>@<version>: name a version of {name}"
                 )));
         }
-        // A word with a term in several repositories: each term, in
-        // the order of their repositories.
+        // A word with several terms: that of the whole system, then of
+        // each repository, then of each context.
         if let [claim] = claims.as_slice() {
             let (object, words) = claim_shown(conn, claim)?;
             let mut json = serde_json::Map::new();
@@ -6138,9 +6183,7 @@ fn show_in(
     object.insert("format".into(), json!("boom-show/3"));
     object.insert("claim".into(), json!(claim.name));
     object.insert("kind".into(), json!(claim.kind));
-    if let Some(repository) = &claim.repository {
-        object.insert("repository".into(), json!(repository));
-    }
+    object.extend(binding_json(claim));
     object.extend(version_json(view));
     object.insert("statement".into(), json!(view.statement));
     let (relates, relationship_words) = relationship_shown(conn, view)?;
@@ -6767,9 +6810,7 @@ fn claim_shown(
     let mut object = serde_json::Map::new();
     object.insert("claim".into(), json!(claim.name));
     object.insert("kind".into(), json!(claim.kind));
-    if let Some(repository) = &claim.repository {
-        object.insert("repository".into(), json!(repository));
-    }
+    object.extend(binding_json(claim));
     object.insert("accepted".into(), json!(claim.standing));
     let held = newest_json.get("narratives").cloned();
     object.insert("newest".into(), Value::Object(newest_json));
@@ -6790,6 +6831,20 @@ fn claim_shown(
     Ok((object, words))
 }
 
+/// What a term binds, as `boom show` gives it: `context`, null for a term
+/// of no context, and `repository`, which a term of the whole system does
+/// not have. None for a claim of another kind.
+fn binding_json(claim: &store::ClaimView) -> serde_json::Map<String, Value> {
+    let mut object = serde_json::Map::new();
+    if claim.kind == Kind::Term.as_str() {
+        if claim.binding != Binding::System {
+            object.insert("repository".into(), json!(claim.binding.repository()));
+        }
+        object.insert("context".into(), json!(claim.binding.context()));
+    }
+    object
+}
+
 /// The answers of a version of a narrative to the notes before it, as
 /// `boom show <name>@<version>` gives them.
 fn answers_shown(view: &store::VersionView) -> (Value, String) {
@@ -6806,8 +6861,8 @@ fn answers_shown(view: &store::VersionView) -> (Value, String) {
 /// The notes on the versions `versions` of the claim `name`, of any
 /// kind, in the order written: each with its paragraph, its selected
 /// words, its person, its words and its elaboration, and `open` or the
-/// version that answers it with its answer. A word with a term in several
-/// repositories gives the notes of the term whose versions are given.
+/// version that answers it with its answer. A word with several terms
+/// gives the notes of the term whose versions are given.
 fn notes_shown(state: &State, name: &str, versions: &[&str]) -> (Value, String) {
     let mut shown = Vec::new();
     let mut words = String::new();
@@ -7685,6 +7740,9 @@ fn standing_json(
     object.insert("body".into(), json!(proposal.body));
     object.insert("repositories".into(), json!(standing.repositories));
     object.insert("contexts".into(), json!(standing.contexts));
+    if claim.kind == Kind::Term {
+        object.insert("context".into(), json!(claim.binding.context()));
+    }
     object.insert(
         "accepted".into(),
         json!({"by": standing.decided_by, "entry": standing.decided_in}),
@@ -7694,6 +7752,40 @@ fn standing_json(
         object.insert("line".into(), json!(relationship.line()));
     }
     object
+}
+
+/// The context `name` as `boom query` gives it beside its statement: the
+/// text of its body, `body`, and its language, each accepted term that
+/// binds it with its version and its meaning; and both in words, set in
+/// under the context's line
+/// (a-context-states-what-it-is-responsible-for,
+/// a-contexts-language-is-the-terms-that-bind-it).
+fn context_shown(state: &State, name: &str, body: Option<&str>) -> (Value, String) {
+    let language = state.language(name);
+    let mut words = String::new();
+    for line in body.unwrap_or_default().lines() {
+        if line.is_empty() {
+            words.push('\n');
+        } else {
+            words.push_str(&format!("  {line}\n"));
+        }
+    }
+    if language.is_empty() {
+        words.push_str("  language: no accepted term\n");
+    } else {
+        words.push_str("  language:\n");
+    }
+    let mut terms = Vec::with_capacity(language.len());
+    for (term, version) in language {
+        let proposal = &version.proposal;
+        words.push_str(&format!("    {}: {}\n", term.name, proposal.statement));
+        terms.push(json!({
+            "name": term.name,
+            "version": proposal.version,
+            "statement": proposal.statement,
+        }));
+    }
+    (Value::Array(terms), words)
 }
 
 /// The repository of the session: the one `named` names, else the one
@@ -7866,8 +7958,8 @@ fn repo_show(path: &Location, name: Option<&str>) -> Result<Answer, Failure> {
 /// declared, nothing: no store opened, no words, and `boom-query/1`
 /// with no repository
 /// (a-boom-release-is-a-tag-on-a-release-commit-and-its-flake-gives-boom-and-its-plugin-at-one-version).
-/// With `paths`, the claims for those files of one repository, and the
-/// contexts each falls in.
+/// With `paths`, the claims for those files of one repository, each word's
+/// narrowest term for each file, and the contexts each falls in.
 fn query(
     path: Result<Location, Failure>,
     named: Option<&str>,
@@ -7943,7 +8035,7 @@ fn query(
         // The contexts each path falls in, and the claims of each.
         let mut fallen = Vec::with_capacity(files.len());
         let mut lines = String::new();
-        let mut names: Vec<String> = Vec::new();
+        let mut names: Vec<Vec<String>> = Vec::with_capacity(files.len());
         for (given, (_, file)) in paths.iter().zip(&files) {
             let contexts = context::falls_in(conn, &repository, file)?;
             let words = if contexts.is_empty() {
@@ -7952,15 +8044,25 @@ fn query(
                 contexts.join(", ")
             };
             lines.push_str(&format!("path {given}: {words}\n"));
-            names.extend(context::names(&contexts).into_iter().map(str::to_owned));
+            names.push(
+                context::names(&contexts)
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect(),
+            );
             fallen.push(json!({"path": given, "contexts": contexts}));
         }
-        let accepted = store::accepted_for(conn, Some(&repository), &names)?;
+        let state = store::accepted_state(conn)?;
+        let accepted = if files.is_empty() {
+            state.standing_for(Some(&repository), &[])
+        } else {
+            state.standing_for_files(&repository, &names)
+        };
         let (number, hash) = store::head_entry(conn)?;
         let mut claims = Vec::new();
-        for (claim, standing) in &accepted {
+        for (claim, standing) in accepted {
             let proposal = &standing.proposal;
-            claims.push(Value::Object(standing_json(claim, standing)));
+            let mut object = standing_json(claim, standing);
             lines.push_str(&format!(
                 "{} {}@{}: {}\n",
                 claim.kind.as_str(),
@@ -7974,12 +8076,19 @@ fn query(
             for scenario in &proposal.scenarios {
                 lines.push_str(&format!("  - {scenario}\n"));
             }
-            if proposal.body.is_some() {
+            if claim.kind == Kind::Context {
+                let body = store::body_text(conn, proposal.body.as_deref())?;
+                let (language, words) = context_shown(&state, &claim.name, body.as_deref());
+                object.insert("body_text".into(), json!(body));
+                object.insert("language".into(), language);
+                lines.push_str(&words);
+            } else if proposal.body.is_some() {
                 lines.push_str(&format!(
                     "  body: boom show {}@{}\n",
                     claim.name, proposal.version
                 ));
             }
+            claims.push(Value::Object(object));
         }
         let count = match claims.len() {
             1 => "1 claim".to_owned(),
@@ -8501,9 +8610,9 @@ struct Checked {
     texts: Vec<(Option<String>, String)>,
 }
 
-/// `boom terms check`: each old word of the accepted terms of the
-/// repository of each file, from the store, which it reads and never
-/// writes. An old word found is a refusal, exit 2, with each one in
+/// `boom terms check`: each old word of the accepted terms that stand for
+/// each file, those of its contexts, of its repository and of the whole
+/// system, from the store, which it reads and never writes. An old word found is a refusal, exit 2, with each one in
 /// `refused.found`. With `--hook`, the text of one `PreToolUse` event,
 /// and no word where none is found.
 fn terms_check(
@@ -8700,7 +8809,8 @@ fn terms_found(
                 "boom finds no repository of {shown}: name it with --repository, or register its remote with boom repo add"
             )));
         };
-        let terms = crate::terms::accepted(&read.state, &repository);
+        let contexts = crate::terms::contexts_of(&read.state, &repository, &one.file)?;
+        let terms = crate::terms::accepted(&read.state, &repository, &contexts);
         let texts = if one.texts.is_empty() && !check.hook {
             let bytes = std::fs::read(&one.file)
                 .map_err(|error| Failure::refused(format!("{shown} cannot be read: {error}")))?;

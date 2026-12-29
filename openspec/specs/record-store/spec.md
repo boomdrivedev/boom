@@ -234,8 +234,8 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: An entry of a later rule set between good entries
 
-- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 13 and then an agent's `v1.Proposed` of rule set 10
-- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 13}`, and the store's log holds four events
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 14 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 14}`, and the store's log holds four events
 
 #### Scenario: One log under two judges
 
@@ -244,8 +244,8 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: A ledger file with an entry of a later rule set
 
-- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 13
-- **THEN** it exits 3, naming entry 4 and rule set 13, and commits nothing
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 14
+- **THEN** it exits 3, naming entry 4 and rule set 14, and commits nothing
 
 ### Requirement: A skipped event leaves its leaf alone
 

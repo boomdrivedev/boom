@@ -79,7 +79,7 @@ Boom SHALL ask git which repository holds the working folder and which remotes i
 
 ### Requirement: Every claim that stands for the repository
 
-`boom query` SHALL give each claim whose accepted version binds the repository or the whole system. It SHALL give each claim one time, with its kind, name, version, statement, scenarios, body fingerprint, `repositories`, `contexts`, accepter and accept entry. It SHALL NOT give `replaces`. It SHALL NOT give a version that is proposed, rejected, superseded or deprecated. Without `--path`, it SHALL NOT give a claim that binds only other repositories or only contexts.
+`boom query` SHALL give each claim whose accepted version binds the repository or the whole system. It SHALL give each claim one time, with its kind, name, version, statement, scenarios, body fingerprint, `repositories`, `contexts`, accepter and accept entry. It SHALL NOT give `replaces`. It SHALL NOT give a version that is proposed, rejected, superseded or deprecated. Without `--path`, `claims` SHALL NOT hold a claim that binds only other repositories or only contexts.
 
 #### Scenario: What stands for a repository
 
@@ -406,3 +406,37 @@ With `--json`, `boom rules` SHALL answer `boom-rules/1` with what the text holds
 
 - **WHEN** `boom rules --repository sluice --json` runs where the invariant `the-queue-lands-one-at-a-time` is accepted for `sluice`, and an invariant is accepted for its context `sluice-host`
 - **THEN** boom prints one object with `format` `boom-rules/1` and `repository` `sluice`. `rules` holds the first with its statement, `contexts` holds `sluice-host` with the second, and `entry` is the number that the text names
+
+### Requirement: boom query gives each context with its responsibility and its language
+
+`boom query` SHALL give each context of its answer with its statement, the text of its body as `body_text`, and `language`, each accepted term that binds it, by name, with its `name`, `version` and `statement`. `body_text` SHALL be `null` for a context with no body. It SHALL give no old word. In words, under the context's line, it SHALL give the body, then the line `language:` and a line for each term, or `language: no accepted term`.
+
+#### Scenario: A context and its language
+
+- **WHEN** `checkout` is accepted with a body that says what it offers and leaves, the terms `cart` and `order-placed` are accepted for it, and `boom query --repository shop --json` runs
+- **THEN** the context `checkout` has its statement, its body's text as `body_text`, and `language` with `cart` and then `order-placed`, each with its version and its meaning, and no other entry of `claims` is one of the two terms
+
+#### Scenario: A context and its language in words
+
+- **WHEN** `boom query --repository shop` runs in that store
+- **THEN** under the line of `checkout` come its body, `language:` and a line for `cart` and for `order-placed`, each with its meaning
+
+#### Scenario: A context with no body and no term
+
+- **WHEN** a context is accepted with no body, no accepted term binds it, and `boom query --json` runs for its repository
+- **THEN** its `body_text` is `null` and its `language` is empty
+
+#### Scenario: A term's old words
+
+- **WHEN** the term `cart` of `checkout` replaces `basket`, and `boom query --repository shop --json` runs
+- **THEN** the answer gives `cart`, and `basket` is nowhere in it
+
+#### Scenario: A term that waits for a context
+
+- **WHEN** the term `cart` of `checkout` waits
+- **THEN** `language` of `checkout` does not give it
+
+#### Scenario: The contexts with a path
+
+- **WHEN** `boom query --path shop:src/checkout/cart.rs --json` runs on a file of `checkout`
+- **THEN** the context has the same `body_text` and `language`, and `claims` gives the terms of `checkout` too

@@ -50,8 +50,8 @@ Run each command from the repository. Add `--json` for one JSON object.
 | To find | Run |
 |---|---|
 | Each rule that binds this repository and its contexts, one line each, with the decisions and the assumptions by name | `boom rules` |
-| Every claim that stands for this repository | `boom query` |
-| The claims for one file, with those of its contexts | `boom query --path <repository>:<path>` |
+| Every claim that stands for this repository, and what each of its contexts is responsible for, offers and leaves, with its language, the terms that bind it | `boom query` |
+| The claims for one file, with those of its contexts, and the narrowest term of each word | `boom query --path <repository>:<path>` |
 | The claims whose words hold some words | `boom search <words>` |
 | The same, in every repository | `boom search --all <words>` |
 | The versions that wait, with their author and age | `boom search --proposed --all` |

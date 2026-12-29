@@ -1543,7 +1543,8 @@ impl Making<'_> {
                 });
             }
         }
-        proposal.version = proposal.fingerprint(repository);
+        let binding = repository.map(|name| boom::claim::Binding::Repository(name.to_owned()));
+        proposal.version = proposal.fingerprint(binding.as_ref());
         let attach = repository.map(|repository| Attach {
             repositories: vec![repository.to_owned()],
             contexts: Vec::new(),

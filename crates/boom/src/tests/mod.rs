@@ -19,6 +19,7 @@ mod changes;
 mod claims;
 mod command_line;
 mod context_map;
+mod context_terms;
 mod contexts;
 mod edges;
 mod events;

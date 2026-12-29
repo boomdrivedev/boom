@@ -1065,6 +1065,11 @@ pub fn scenarios() -> Vec<Scenario> {
         run: relationships,
     },
     Scenario {
+        name: "context-terms",
+        description: "Terms of contexts: two contexts of a repository accepted, each with a body that says what it offers and leaves; a term that binds one of them, and one word with a term of the repository and a term of a context; a term moved from the repository to a context, whose accept takes the repository's term out of force; a move that waits; and an entry of another program whose term binds two contexts, which counts for nothing. An agent's invariant of rule set 12 waits.",
+        run: context_terms,
+    },
+    Scenario {
         name: "context-map",
         description: "The context map of a shop: a repository with an invariant, a decision, an assumption and a term, a context of two repositories, and one with an invariant, a decision and an assumption; a customer and its supplier with a term that crosses and two claims behind it, one of them in a narrative; a shared kernel of two equals; a narrative that includes a relationship and one that binds a context; and a context and a relationship that wait, which the map leaves out.",
         run: context_map,
@@ -2859,6 +2864,121 @@ fn relationships(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The example `context-terms`: ada accepts the contexts `billing` and
+/// `checkout` of `shop`, terms of the repository and of each context, and
+/// the move of one to `billing`; another move waits, and a term of two
+/// contexts counts for nothing
+/// (a-term-binds-one-repository,
+/// a-contexts-language-is-the-terms-that-bind-it).
+fn context_terms(place: &Place) -> &'static str {
+    use boom::claim::{Binding, Proposal};
+    use boom::entry::{Act, Actor, Attach, Entry};
+    let ada = place.made();
+    let agreed = |args: &[&str]| -> String {
+        let mut all = args.to_vec();
+        all.extend(["--provenance", "run-1"]);
+        let version = version(&ran(place, &all));
+        place.accepted(args[2], &version, &ada);
+        version
+    };
+    let mut contexts = Vec::new();
+    for (name, statement, text) in [
+        (
+            "billing",
+            "Billing asks for each payment, and gives money back.",
+            "It offers its neighbours:\n\n- the state of each payment\n\nIt leaves to them:\n\n- what an order holds\n",
+        ),
+        (
+            "checkout",
+            "Checkout takes a cart to a placed order.",
+            "It offers its neighbours:\n\n- each placed order\n\nIt leaves to them:\n\n- how a person pays\n",
+        ),
+    ] {
+        let glob = format!("shop:src/{name}/**");
+        let file = body(place, &format!("{name}.md"), text);
+        let version = agreed(&[
+            "propose", "context", name, statement, "--body", &file, "--path", &glob,
+        ]);
+        contexts.push(format!("{name}@{version}"));
+    }
+    let term = |name: &str, meaning: &str, extra: &[&str]| {
+        let mut args = vec!["propose", "term", name, meaning];
+        args.extend(extra);
+        agreed(&args)
+    };
+    term(
+        "order-placed",
+        "A person has paid for a cart.",
+        &["--context", "checkout"],
+    );
+    // One word of the repository and of a context.
+    term("plan", "The work ahead.", &["--repository", "shop"]);
+    term(
+        "plan",
+        "What a person pays for each month.",
+        &["--context", "billing"],
+    );
+    // A term that moves to its context, and one whose move waits.
+    let refund = term("refund", "Money given back.", &["--repository", "shop"]);
+    term(
+        "refund",
+        "Money that billing gives back for an order.",
+        &["--amends", &refund, "--context", "billing"],
+    );
+    let cart = term("cart", "What a person will buy.", &["--repository", "shop"]);
+    ran(
+        place,
+        &[
+            "propose",
+            "term",
+            "cart",
+            "What a person will buy, before they pay.",
+            "--amends",
+            &cart,
+            "--context",
+            "checkout",
+            "--provenance",
+            "run-1",
+        ],
+    );
+    place.append_by_hand(
+        &Entry {
+            at: 1_763_424_400,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-2".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(Proposal::term(
+                    "price",
+                    "What a thing costs.",
+                    None,
+                    None,
+                    &Binding::Context("billing".to_owned()),
+                    &[],
+                )),
+                imported: None,
+                attach: Some(Attach {
+                    repositories: Vec::new(),
+                    contexts,
+                }),
+            },
+        },
+        None,
+    );
+    place.append_by_hand(
+        &old_proposal(
+            "each-order-has-one-address",
+            "Each order has one address.",
+            &[],
+            12,
+        ),
+        None,
+    );
+    "ada"
+}
+
 /// The example `context-map`: ada accepts the contexts `catalog`, of `shop`
 /// and `till`, `checkout` and `core-utils`, claims of `shop` and of
 /// `checkout` of each kind that each can bind, two relationships and two narratives, and a
@@ -3716,6 +3836,76 @@ fn relationships_not_held(examples: &[(String, Value)]) -> Vec<String> {
     .collect()
 }
 
+/// The parts of a term of a context that no example holds, in words.
+fn context_terms_not_held(examples: &[(String, Value)]) -> Vec<String> {
+    let mut held = [false; 5];
+    for (_, example) in examples {
+        let rows = |table: &str| {
+            example["tables"][table]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        };
+        let claims = rows("claims");
+        let versions = rows("versions");
+        let of_context = |row: &Value| {
+            row["term"]
+                .as_str()
+                .is_some_and(|term| term.starts_with("context:"))
+        };
+        for claim in claims.iter().filter(|claim| of_context(claim)) {
+            if claim["standing"].is_null() {
+                continue;
+            }
+            held[0] = true;
+            held[1] |= claims.iter().any(|other| {
+                other["name"] == claim["name"]
+                    && !of_context(other)
+                    && other["term"] != ""
+                    && !other["standing"].is_null()
+            });
+        }
+        // A version of a context's term whose base is a repository's.
+        for version in versions.iter().filter(|version| of_context(version)) {
+            let Some(moved) = versions.iter().find(|other| {
+                other["name"] == version["name"]
+                    && other["version"] == version["base"]
+                    && !of_context(other)
+                    && other["term"] != ""
+            }) else {
+                continue;
+            };
+            held[2] |= version["status"] == "accepted" && moved["status"] == "superseded";
+            held[3] |= version["status"] == "proposed" && moved["status"] == "accepted";
+        }
+        let counted = counted_of(example);
+        held[4] |= example["events"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|event| {
+                let signed = signed_of(event);
+                signed["claim"]["kind"] == "term"
+                    && signed["attach"]["contexts"]
+                        .as_array()
+                        .is_some_and(|contexts| contexts.len() > 1)
+                    && !counted.contains(&event["number"].as_u64().unwrap_or_default())
+            });
+    }
+    [
+        "an accepted term that binds a context",
+        "a word with a term of a repository and a term of a context",
+        "an accepted move of a term to a context",
+        "a move of a term that waits",
+        "a term that binds two contexts",
+    ]
+    .into_iter()
+    .zip(held)
+    .filter(|(_, held)| !held)
+    .map(|(words, _)| words.to_owned())
+    .collect()
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -3977,6 +4167,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     }
     missing.extend(levels.not_held());
     missing.extend(relationships_not_held(examples));
+    missing.extend(context_terms_not_held(examples));
     missing.extend(map_not_held(examples));
     for (held, words) in [
         (diagram, "a diagram"),
@@ -4006,8 +4197,6 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
             .iter()
             .all(|kind| row[kind].as_u64().is_some_and(|count| count > 0))
     };
-    // The kinds whose claims bind a context: the judge takes no term that
-    // binds one.
     let of_a_context = ["invariants", "decisions", "assumptions"];
     let of_a_repository = ["invariants", "decisions", "assumptions", "terms"];
     let of_two_repositories = |row: &Value| {
@@ -4027,7 +4216,11 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
         ),
         (
             holds("map_contexts", &|row| counts(row, &of_a_context)),
-            "a context of the map with a count of each kind that binds a context",
+            "a context of the map with invariants, decisions and assumptions",
+        ),
+        (
+            holds("map_contexts", &|row| counts(row, &["terms"])),
+            "a context of the map that counts a term",
         ),
         (
             holds("map_relationships", &|row| row["equals"] == 0),
@@ -4065,7 +4258,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 }
 
 /// Together, the examples hold each of the twenty-two events that boom
-/// reads, an entry of each rule set from 0 to 12, an intent in each of its six states, with
+/// reads, an entry of each rule set from 0 to 13, an intent in each of its six states, with
 /// a reopen that counts, each of the six acts on an intent as the judge
 /// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -4087,14 +4280,15 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// repositories, an invariant, a decision, an assumption and a term, a
 /// claim at two levels, a proposed version, a claim that a narrative
 /// includes and a claim with an open note; a relationship of each form;
-/// and each part of the context map, as [`map_not_held`] names them.
+/// each part of a term of a context, as [`context_terms_not_held`] names
+/// them; and each part of the context map, as [`map_not_held`] names them.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
     assert_eq!(boom::entry::EVENT_NAMES.len(), 22);
-    assert_eq!(boom::judge::RULES, 12);
+    assert_eq!(boom::judge::RULES, 13);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -4114,6 +4308,39 @@ fn what_the_examples_hold() {
 #[test]
 fn relationships_among_the_examples() {
     assert_eq!(relationships_not_held(&examples()), Vec::<String>::new());
+}
+
+/// Together, the examples hold each part of a term of a context.
+#[test]
+fn terms_of_contexts_among_the_examples() {
+    assert_eq!(context_terms_not_held(&examples()), Vec::<String>::new());
+}
+
+/// With each accepted term of a context taken out of every example, the
+/// check of what the examples hold names a term that binds a context.
+#[test]
+fn a_term_of_a_context_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for table in ["claims", "versions"] {
+            if let Some(rows) = example["tables"][table].as_array_mut() {
+                rows.retain(|row| {
+                    let accepted = !row["standing"].is_null() || row["status"] == "accepted";
+                    !(accepted
+                        && row["term"]
+                            .as_str()
+                            .is_some_and(|term| term.starts_with("context:")))
+                });
+            }
+        }
+    }
+    let missing = not_held(&examples);
+    assert!(
+        missing
+            .iter()
+            .any(|words| words == "an accepted term that binds a context"),
+        "{missing:?}"
+    );
 }
 
 /// Together, the examples' tables hold each part of the context map. With

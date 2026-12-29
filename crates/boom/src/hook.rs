@@ -603,7 +603,15 @@ pub fn pre_tool_use(
         let shown = file.display().to_string();
 
         // The old words of the text that the tool writes.
-        let terms = terms::accepted(&read.state, &repository);
+        let fallen = match &inside {
+            Some(inside) => context::falls_in_state(&read.state, &repository, inside)?,
+            None => Vec::new(),
+        };
+        let names: Vec<String> = context::names(&fallen)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let terms = terms::accepted(&read.state, &repository, &names);
         let mut old = 0;
         let mut old_words = String::new();
         for (name, text) in &texts {
@@ -616,11 +624,8 @@ pub fn pre_tool_use(
         // The rules of each new context of the file.
         let mut gives: Vec<Gives> = Vec::new();
         let record = record_of(env, event);
-        if let (true, Some(record), Some(inside)) =
-            (delivered(&read.repositories, &repository), &record, &inside)
-        {
-            for context in context::falls_in_state(&read.state, &repository, inside)? {
-                let name = context::names(std::slice::from_ref(&context))[0].to_owned();
+        if let (true, Some(record)) = (delivered(&read.repositories, &repository), &record) {
+            for name in names {
                 if record.holds(&name) {
                     continue;
                 }

@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 use ssh_key::PublicKey;
 
-use crate::claim::{self, Kind, Proposal};
+use crate::claim::{self, Binding, Kind, Proposal};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
 use crate::relationship::Relationship;
 use crate::{repository, sign};
@@ -31,7 +31,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 12;
+pub const RULES: u32 = 13;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -107,6 +107,16 @@ pub const INTENTS: u32 = 10;
 /// of the store, and this boom adds no rule for it over rule set 10: it
 /// refuses each of those parts by its name.
 pub const RELATIONSHIPS: u32 = 12;
+
+/// The rule set from which a term binds the one context that defines it,
+/// and moves there from a repository or the whole system
+/// (a-contexts-language-is-the-terms-that-bind-it,
+/// a-term-binds-one-repository), and from which a word crosses between two
+/// contexts in one relationship alone, whichever of its terms each names.
+/// Before it, a term that binds a context counts for nothing, so its rules
+/// are a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under).
+pub const CONTEXT_TERMS: u32 = 13;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -279,9 +289,10 @@ pub struct Claim {
     pub name: String,
     /// Its kind.
     pub kind: Kind,
-    /// The repository of a term, where one word can have a term in each
-    /// repository; none for the other kinds.
-    pub repository: Option<String>,
+    /// What a term binds, since one word can have a term of the whole
+    /// system, of each repository and of each context; the whole system
+    /// for each other kind, whose versions say what they bind.
+    pub binding: Binding,
     /// The version that stands, where one does.
     pub standing: Option<String>,
     /// Its versions, in the order proposed.
@@ -477,25 +488,20 @@ impl ChangeRecord {
 /// landed.
 pub const LANDED: &str = "sluice.landed";
 
-/// The key of a claim among a state's claims: its name, and the
-/// repository of a term or nothing for the other kinds.
-pub type Key = (String, String);
+/// The key of a claim among a state's claims: its name, and what a term
+/// binds.
+pub type Key = (String, Binding);
 
-/// What a term binds, in words: its repository, or the whole system.
-pub fn binding_words(repository: Option<&str>) -> String {
-    repository.map_or_else(|| "the whole system".to_owned(), str::to_owned)
-}
-
-/// The key of the claim `name`, a term of `repository` where one is
+/// The key of the claim `name`, a term that binds `binding` where one is
 /// given.
-pub fn key(name: &str, repository: Option<&str>) -> Key {
-    (name.to_owned(), repository.unwrap_or_default().to_owned())
+pub fn key(name: &str, binding: Option<&Binding>) -> Key {
+    (name.to_owned(), binding.cloned().unwrap_or_default())
 }
 
 impl Claim {
     /// Its key among a state's claims.
     pub fn key(&self) -> Key {
-        key(&self.name, self.repository.as_deref())
+        key(&self.name, Some(&self.binding))
     }
 }
 
@@ -504,7 +510,7 @@ impl Claim {
 pub struct State {
     /// The persons registered, by name.
     pub persons: BTreeMap<String, Person>,
-    /// The claims, by name and, for a term, its repository.
+    /// The claims, by name and, for a term, what it binds.
     pub claims: BTreeMap<Key, Claim>,
     /// The store's first owner, the person its first counted entry
     /// registers.
@@ -555,7 +561,9 @@ impl State {
 
     /// The version of its claim that answers `note`, with the answer:
     /// the first, in the order proposed, that a person did not reject and
-    /// its author did not withdraw. None where the note is open.
+    /// its author did not withdraw. For a note on a term, a version of any
+    /// term of its word can answer it, since a term moves to a context.
+    /// None where the note is open.
     pub fn answer_of(&self, note: &Note) -> Option<(&Version, &str)> {
         self.answer_besides(note, &[])
     }
@@ -563,17 +571,17 @@ impl State {
     /// The version that answers `note` as [`State::answer_of`] gives it,
     /// where each version of `rejected` counts as rejected too.
     pub fn answer_besides(&self, note: &Note, rejected: &[Named]) -> Option<(&Version, &str)> {
-        let claim = self.holding(&note.claim, &note.version)?;
-        claim
-            .versions
-            .iter()
+        self.holding(&note.claim, &note.version)?;
+        self.named(&note.claim)
+            .into_iter()
+            .flat_map(|claim| &claim.versions)
             .filter(|version| !matches!(version.status, Status::Rejected | Status::Withdrawn))
             .filter(|version| {
                 !rejected.iter().any(|named| {
                     named.name == note.claim && named.version == version.proposal.version
                 })
             })
-            .find_map(|version| {
+            .filter_map(|version| {
                 version
                     .proposal
                     .answers
@@ -581,6 +589,7 @@ impl State {
                     .find(|answer| answer.note == note.name)
                     .map(|answer| (version, answer.words.as_str()))
             })
+            .min_by_key(|(version, _)| version.proposed_in)
     }
 
     /// The elaboration that the version `note` is on came from, which
@@ -679,8 +688,9 @@ impl State {
             .find_map(|person| person.key_of(key).map(|held| (person, held)))
     }
 
-    /// The claims named `name`: one, or for a term one in each
-    /// repository, in the order of their repositories.
+    /// The claims named `name`: one, or for a word each of its terms, that
+    /// of the whole system, then of each repository, then of each context,
+    /// each in the order of their names.
     pub fn named(&self, name: &str) -> Vec<&Claim> {
         self.claims
             .range(key(name, None)..)
@@ -710,11 +720,118 @@ impl State {
             return false;
         };
         claim.kind == Kind::Term
-            && claim.repository.is_none()
+            && claim.binding == Binding::System
             && self
-                .claims
-                .get(&key(&claim.name, Some(repository)))
-                .is_some_and(|own| own.kind == Kind::Term && own.standing.is_some())
+                .standing_term(&claim.name, Binding::Repository(repository.to_owned()))
+                .is_some()
+    }
+
+    /// The accepted term of the word `name` that binds `binding`, with its
+    /// accepted version.
+    fn standing_term(&self, name: &str, binding: Binding) -> Option<(&Claim, &Version)> {
+        let claim = self
+            .claims
+            .get(&(name.to_owned(), binding))
+            .filter(|claim| claim.kind == Kind::Term)?;
+        Some((claim, claim.version(claim.standing.as_deref()?)?))
+    }
+
+    /// The language of the context `context`: each accepted term that binds
+    /// it, by name (a-contexts-language-is-the-terms-that-bind-it).
+    pub fn language(&self, context: &str) -> Vec<(&Claim, &Version)> {
+        self.claims
+            .values()
+            .filter(|claim| claim.kind == Kind::Term && claim.binding.context() == Some(context))
+            .filter_map(|claim| Some((claim, claim.version(claim.standing.as_deref()?)?)))
+            .collect()
+    }
+
+    /// The accepted terms that stand for a file of `repository` that falls
+    /// in `contexts`, by name: for each word, the narrowest, which is the
+    /// term of each of those contexts that has one, else that of the
+    /// repository, else that of the whole system
+    /// (a-term-binds-one-repository).
+    pub fn terms_of_file(&self, repository: &str, contexts: &[String]) -> Vec<(&Claim, &Version)> {
+        let mut words: Vec<&str> = self
+            .claims
+            .values()
+            .filter(|claim| claim.kind == Kind::Term && claim.standing.is_some())
+            .map(|claim| claim.name.as_str())
+            .collect();
+        words.dedup();
+        let mut contexts = contexts.to_vec();
+        contexts.sort();
+        contexts.dedup();
+        let mut standing = Vec::new();
+        for word in words {
+            let own: Vec<(&Claim, &Version)> = contexts
+                .iter()
+                .filter_map(|context| self.standing_term(word, Binding::Context(context.clone())))
+                .collect();
+            if own.is_empty() {
+                standing.extend(
+                    self.standing_term(word, Binding::Repository(repository.to_owned()))
+                        .or_else(|| self.standing_term(word, Binding::System)),
+                );
+            } else {
+                standing.extend(own);
+            }
+        }
+        standing
+    }
+
+    /// What stands for the files `files` of `repository`, each the names of
+    /// the contexts that it falls in: as [`State::standing_for`] gives it
+    /// for all those contexts, with each term that stands for one of the
+    /// files ([`State::terms_of_file`]) and no other.
+    pub fn standing_for_files(
+        &self,
+        repository: &str,
+        files: &[Vec<String>],
+    ) -> Vec<(&Claim, &Version)> {
+        let mut contexts: Vec<String> = files.concat();
+        contexts.sort();
+        contexts.dedup();
+        let terms: std::collections::BTreeSet<Key> = files
+            .iter()
+            .flat_map(|contexts| self.terms_of_file(repository, contexts))
+            .map(|(claim, _)| claim.key())
+            .collect();
+        self.claims_of_kinds()
+            .filter(|(claim, version)| {
+                if claim.kind == Kind::Term {
+                    terms.contains(&claim.key())
+                } else {
+                    version.binds(repository, &contexts)
+                }
+            })
+            .collect()
+    }
+
+    /// The accepted version of a wider term, that of a repository or of the
+    /// whole system, which a version of `claim`, a context's term, whose
+    /// base is `base` moves to that context, with the wider claim: where
+    /// its line of bases ends in it. None once a person accepted a version
+    /// of the line, which then amends the context's own term.
+    fn moved_by<'a>(&'a self, claim: &Claim, base: &str) -> Option<(&'a Claim, &'a Version)> {
+        claim.binding.context()?;
+        let mut base = base;
+        while let Some(draft) = claim.version(base) {
+            if draft.stood() {
+                return None;
+            }
+            base = draft.proposal.base.as_deref()?;
+        }
+        let wider = self
+            .holding(&claim.name, base)
+            .filter(|wider| wider.binding.context().is_none())?;
+        Some((wider, wider.version(base)?))
+    }
+
+    /// The version of a wider term that `version`, a version of `claim`,
+    /// moves to a context, with the wider claim: see [`State::moved_by`].
+    pub fn moved_from(&self, claim: &Claim, version: &Version) -> Option<(&Claim, &Version)> {
+        self.moved_by(claim, version.proposal.base.as_deref()?)
     }
 
     /// Each relationship whose accepted version names the context `context`,
@@ -740,15 +857,26 @@ impl State {
     /// each term of the whole system that a term of the repository stands
     /// over; for `None`, every one. In the order invariants, decisions,
     /// assumptions, terms, contexts, relationships, narratives and outlines, each kind by
-    /// name and a term then by its repository
+    /// name and a term then by what it binds. No term of a context hides
+    /// one here, as no file is named: [`State::standing_for_files`] does.
     /// (an-agent-finds-claims-by-their-words-searched-in-memory-from-the-log).
     pub fn standing_for(
         &self,
         repository: Option<&str>,
         contexts: &[String],
     ) -> Vec<(&Claim, &Version)> {
-        let mut standing = Vec::new();
-        for kind in [
+        self.claims_of_kinds()
+            .filter(|(claim, version)| {
+                repository.is_none_or(|repository| version.binds(repository, contexts))
+                    && !self.stands_over(claim, repository)
+            })
+            .collect()
+    }
+
+    /// Each claim that stands with its accepted version, in the order of
+    /// [`State::standing_for`].
+    fn claims_of_kinds(&self) -> impl Iterator<Item = (&Claim, &Version)> {
+        [
             Kind::Invariant,
             Kind::Decision,
             Kind::Assumption,
@@ -757,22 +885,10 @@ impl State {
             Kind::Relationship,
             Kind::Narrative,
             Kind::Outline,
-        ] {
-            for claim in self.claims.values().filter(|claim| claim.kind == kind) {
-                let Some(version) = claim
-                    .standing
-                    .as_deref()
-                    .and_then(|version| claim.version(version))
-                else {
-                    continue;
-                };
-                let bound = repository.is_none_or(|repository| version.binds(repository, contexts));
-                if bound && !self.stands_over(claim, repository) {
-                    standing.push((claim, version));
-                }
-            }
-        }
-        standing
+        ]
+        .into_iter()
+        .flat_map(move |kind| self.claims.values().filter(move |claim| claim.kind == kind))
+        .filter_map(|claim| Some((claim, claim.version(claim.standing.as_deref()?)?)))
     }
 }
 
@@ -859,6 +975,7 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     }
     check_intents_rule_set(entry)?;
     check_relationships_rule_set(entry)?;
+    check_context_terms_rule_set(entry)?;
     check_form(&entry.act)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
@@ -928,6 +1045,26 @@ fn check_relationships_rule_set(entry: &Entry) -> Result<(), String> {
         {
             Err(format!(
                 "a relationship comes with rule set {RELATIONSHIPS}: this one is of rule set {}",
+                entry.rules
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A term that binds a context comes with rule set [`CONTEXT_TERMS`]: one
+/// of an earlier rule set counts for nothing.
+fn check_context_terms_rule_set(entry: &Entry) -> Result<(), String> {
+    match &entry.act {
+        Act::Proposed { claim, attach, .. }
+            if claim.kind == Kind::Term
+                && !contexts(attach.as_ref()).is_empty()
+                && entry.rules < CONTEXT_TERMS =>
+        {
+            Err(format!(
+                "a term of a context comes with rule set {CONTEXT_TERMS}: {} binds {}, and this one is of rule set {}",
+                claim.name,
+                crate::repository::words(contexts(attach.as_ref())),
                 entry.rules
             ))
         }
@@ -1044,13 +1181,6 @@ fn check_form(act: &Act) -> Result<(), String> {
             let bound = contexts(attach.as_ref());
             if !bound.is_empty() {
                 match claim.kind {
-                    Kind::Term => {
-                        return Err(format!(
-                            "a term binds one repository or the whole system, and never a context: {} binds {}",
-                            claim.name,
-                            crate::repository::words(bound)
-                        ))
-                    }
                     Kind::Context => {
                         return Err(format!(
                             "a context binds the repositories of its globs, and no context: {} binds {}",
@@ -1069,7 +1199,7 @@ fn check_form(act: &Act) -> Result<(), String> {
                 }
             }
             crate::intent::check_claim_form(&claim.intents)?;
-            claim.check(repositories(attach.as_ref()))
+            claim.check(repositories(attach.as_ref()), bound)
         }
         Act::IntentProposed { .. }
         | Act::IntentAnswered { .. }
@@ -1676,8 +1806,52 @@ fn check_accepts(
     let verdict = whole("accept", "accepted", versions, &verdicts)?;
     if verdict == Verdict::Counts {
         check_accepted_relationships(state, versions)?;
+        check_accepted_moves(state, versions)?;
     }
     Ok(verdict)
+}
+
+/// The terms that one accept of `versions` moves to their contexts, judged
+/// whole: each context is accepted before the accept or with it, and no
+/// other version of the accept takes the place of the version that it
+/// moves, since the accept takes that version out of force and a person
+/// names one that replaces it (a-term-binds-one-repository).
+fn check_accepted_moves(state: &State, versions: &[Named]) -> Result<(), String> {
+    for named in versions {
+        let (claim, found) = find(state, &named.name, &named.version)?;
+        let Some((wider, moved)) = state.moved_from(claim, found) else {
+            continue;
+        };
+        let target = format!("{}@{}", named.name, named.version);
+        let context = claim.binding.context().unwrap_or_default();
+        let stands = versions.iter().any(|also| also.name == context)
+            || state
+                .named(context)
+                .iter()
+                .any(|claim| claim.standing.is_some());
+        if !stands {
+            return Err(format!(
+                "{target}: the context {context} has no accepted version: a term moves to an accepted context, accepted before it or in the same accept"
+            ));
+        }
+        let place = &moved.proposal.version;
+        for also in versions.iter().filter(|also| *also != named) {
+            let (other, version) = find(state, &also.name, &also.version)?;
+            let moves_it = state
+                .moved_from(other, version)
+                .is_some_and(|(from, _)| from.key() == wider.key());
+            if moves_it || other.key() == wider.key() {
+                return Err(format!(
+                    "{target} and {}@{} each take the place of {}@{place}, the accepted term of {}: an accept takes one version that replaces it",
+                    also.name,
+                    also.version,
+                    wider.name,
+                    wider.binding.words()
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The relationships that one accept of `versions` takes, judged whole: a
@@ -2227,10 +2401,15 @@ fn check_proposal(
             other.kind.as_str()
         ));
     }
-    let term = (proposal.kind == Kind::Term)
-        .then(|| repositories(attach).first().map(String::as_str))
-        .flatten();
-    let claim = state.claims.get(&key(name, term));
+    let binding = if proposal.kind == Kind::Term {
+        Binding::of_term(name, repositories(attach), contexts(attach))?
+    } else {
+        Binding::System
+    };
+    let claim = state.claims.get(&key(name, Some(&binding)));
+    // The wider term whose accepted version it moves to its context, where
+    // it is of a term's move.
+    let mut moved = None;
     match (&proposal.base, claim) {
         (Some(base), Some(claim)) if claim.version(base).is_some() => {
             // A draft has one line: a draft that a newer draft
@@ -2242,19 +2421,17 @@ fn check_proposal(
                     "{name}@{base} is superseded by the newer draft {name}@{newer}: amend that draft, with --amends {newer}"
                 ));
             }
+            moved = state.moved_by(claim, base).map(|(wider, _)| wider);
         }
         (Some(base), _) => {
-            if let Some(other) = state
+            let Some(other) = state
                 .holding(name, base)
                 .filter(|other| proposal.kind == Kind::Term && other.kind == Kind::Term)
-            {
-                return Err(format!(
-                    "the term {name}@{base} binds {}, and a term amends a version of its own binding, not {}",
-                    binding_words(other.repository.as_deref()),
-                    binding_words(term)
-                ));
-            }
-            return Err(format!("the claim {name} has no version {base}"));
+            else {
+                return Err(format!("the claim {name} has no version {base}"));
+            };
+            check_move(claim, other, base, &binding)?;
+            moved = Some(other);
         }
         (
             None,
@@ -2295,7 +2472,8 @@ fn check_proposal(
         check_level(proposal, attach)?;
     }
     if proposal.kind == Kind::Narrative || rules >= ANY_CLAIM {
-        check_answers(state, proposal, claim.map(Claim::key))?;
+        let claims: Vec<Key> = claim.into_iter().chain(moved).map(Claim::key).collect();
+        check_answers(state, proposal, &claims)?;
     } else if !proposal.answers.is_empty() {
         return Err(format!(
             "only a narrative answers notes under rule set {rules}: {name} is {} {}",
@@ -2307,9 +2485,51 @@ fn check_proposal(
         check_outline(state, proposal, attach)?;
     }
     if let Some(relationship) = &proposal.relationship {
-        check_relationship(state, name, relationship, attach)?;
+        check_relationship(state, name, relationship, attach, rules)?;
     }
     Ok(Verdict::Counts)
+}
+
+/// An amendment that binds `binding` where its base, `base`, is a version
+/// of `other`, another term of its word: it is a move of the accepted term
+/// of a repository or of the whole system to one context, and nothing
+/// else. `own` is the context's own term of the word, where the store
+/// holds one, which has no accepted version yet.
+fn check_move(
+    own: Option<&Claim>,
+    other: &Claim,
+    base: &str,
+    binding: &Binding,
+) -> Result<(), String> {
+    let name = &other.name;
+    let (Some(context), None) = (binding.context(), other.binding.context()) else {
+        return Err(format!(
+            "the term {name}@{base} binds {}, not {}: a term amends a version of its own binding or moves to one context from a repository or the whole system",
+            other.binding.words(),
+            binding.words()
+        ));
+    };
+    if let Some(standing) = own.and_then(|own| own.standing.as_deref()) {
+        return Err(format!(
+            "{name}@{standing} is the accepted term of {}: amend it, with --amends {standing}",
+            binding.words()
+        ));
+    }
+    if other.standing.as_deref() == Some(base) {
+        return Ok(());
+    }
+    let status = other
+        .version(base)
+        .map_or("not there", |found| found.status.as_str());
+    let accepted = other
+        .standing
+        .as_deref()
+        .map_or_else(String::new, |standing| {
+            format!(", and {name}@{standing} is accepted")
+        });
+    Err(format!(
+        "only an accepted term moves to a context: {name}@{base} is {status}{accepted}. A term of {context} can be proposed with no --amends"
+    ))
 }
 
 /// What a relationship binds, for each refusal of another binding.
@@ -2321,14 +2541,18 @@ pub const BINDS_ITS_CONTEXTS: &str = "a relationship binds the repositories of i
 /// repositories of its contexts. A term crosses in one relationship of two
 /// contexts, so no accepted or proposed version of another relationship of
 /// the two names a term of it, at any version of the term, whatever the
-/// direction and the pattern of either
+/// direction and the pattern of either; from rule set [`CONTEXT_TERMS`],
+/// each term of one word is that term
 /// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
 fn check_relationship(
     state: &State,
     name: &str,
     relationship: &Relationship,
     attach: Option<&Attach>,
+    rules: u32,
 ) -> Result<(), String> {
+    let same =
+        |one: &Key, other: &Key| one == other || (rules >= CONTEXT_TERMS && one.0 == other.0);
     let mut named: Vec<String> = Vec::new();
     for stored in relationship.contexts() {
         let (target, version) = claim::edge(stored)?;
@@ -2369,7 +2593,7 @@ fn check_relationship(
                 term.kind.as_str()
             ));
         }
-        if terms.contains(&term.key()) {
+        if terms.iter().any(|before| same(before, &term.key())) {
             return Err(crate::relationship::names_twice(target));
         }
         terms.push(term.key());
@@ -2391,7 +2615,7 @@ fn check_relationship(
             let (target, meant) = claim::edge(&crossing.term)?;
             if state
                 .holding(target, meant)
-                .is_some_and(|term| terms.contains(&term.key()))
+                .is_some_and(|term| terms.iter().any(|named| same(named, &term.key())))
             {
                 return Err(format!(
                     "{target} crosses {}@{} already, which is {}: between two contexts, a term crosses in one relationship alone",
@@ -2518,13 +2742,16 @@ fn check_outline(
 
 /// The answers of a new version of a claim: one to each open note of the
 /// claim, and none to a note that does not exist, is of another claim or
-/// is not open. A note stays open until a version answers it. `claim` is
-/// the key of the claim that the version is of, where the store holds it:
-/// a term's notes are those of its repository.
-fn check_answers(state: &State, proposal: &Proposal, claim: Option<Key>) -> Result<(), String> {
+/// is not open. A note stays open until a version answers it. `claims` are
+/// the keys of the claim that the version is of, where the store holds it,
+/// and of the wider term that it moves to a context: a term's notes are
+/// those of what it binds.
+fn check_answers(state: &State, proposal: &Proposal, claims: &[Key]) -> Result<(), String> {
     let name = &proposal.name;
     let of_claim = |note: &Note| {
-        claim.is_some() && state.holding(&note.claim, &note.version).map(Claim::key) == claim
+        state
+            .holding(&note.claim, &note.version)
+            .is_some_and(|claim| claims.contains(&claim.key()))
     };
     for answer in &proposal.answers {
         let Some(note) = state.notes.get(&answer.note) else {
@@ -2699,6 +2926,10 @@ fn check_accept(
     // that a person accepted, past the drafts before it.
     let base = claim.accepted_base(found);
     if found.proposal.history.is_none() && base != claim.standing.as_deref() {
+        let base = base.or_else(|| {
+            let (_, moved) = state.moved_from(claim, found)?;
+            Some(moved.proposal.version.as_str())
+        });
         let builds_on = base.map_or("no version".to_owned(), |base| format!("{name}@{base}"));
         return Err(match &claim.standing {
             Some(standing) => format!(
@@ -2706,6 +2937,26 @@ fn check_accept(
             ),
             None => format!("{name}@{version} builds on {builds_on}, which is not accepted"),
         });
+    }
+    // A term moves to its context while the version that it moves is still
+    // the accepted one of the wider term, which its accept takes out of
+    // force (a-term-binds-one-repository).
+    if let Some((wider, moved)) = state.moved_from(claim, found) {
+        let meant = &moved.proposal.version;
+        if wider.standing.as_ref() != Some(meant) {
+            let now = match &wider.standing {
+                Some(standing) => format!("{name}@{standing} is accepted"),
+                None => format!(
+                    "the term {name} of {} has no accepted version",
+                    wider.binding.words()
+                ),
+            };
+            return Err(format!(
+                "{name}@{version} moves {name}@{meant} from {} to {}, and {name}@{meant} is no longer accepted: {now}",
+                wider.binding.words(),
+                claim.binding.words()
+            ));
+        }
     }
     // A version that supersedes is accepted while the version it names
     // is still the accepted version of its claim, and its accept takes
@@ -3156,16 +3407,23 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             imported,
             attach,
         } => {
-            let term = (claim.kind == Kind::Term)
-                .then(|| repositories(attach.as_ref()).first().cloned())
-                .flatten();
+            let binding = if claim.kind == Kind::Term {
+                Binding::of_term(
+                    &claim.name,
+                    repositories(attach.as_ref()),
+                    contexts(attach.as_ref()),
+                )
+                .expect("a counted term binds one of the three")
+            } else {
+                Binding::System
+            };
             let entry_claim = state
                 .claims
-                .entry(key(&claim.name, term.as_deref()))
+                .entry(key(&claim.name, Some(&binding)))
                 .or_insert_with(|| Claim {
                     name: claim.name.clone(),
                     kind: claim.kind,
-                    repository: term.clone(),
+                    binding,
                     standing: None,
                     versions: Vec::new(),
                     whole: true,
@@ -3370,6 +3628,11 @@ fn close(
 
 /// A counted accept of `name@version`, applied to the state.
 fn apply_accept(state: &mut State, seq: u64, actor: Option<String>, name: &str, version: &str) {
+    // The version that it moves to a context, which leaves force.
+    let moved = find(state, name, version)
+        .ok()
+        .and_then(|(claim, found)| state.moved_from(claim, found))
+        .map(|(_, moved)| moved.proposal.version.clone());
     let claim = state
         .holding_mut(name, version)
         .expect("a counted accept's claim");
@@ -3401,13 +3664,14 @@ fn apply_accept(state: &mut State, seq: u64, actor: Option<String>, name: &str, 
     accepted.decided_in = Some(seq);
     let supersedes = accepted.proposal.supersedes.clone();
     claim.standing = Some(version.to_owned());
-    // The version it supersedes leaves force, where it is still the
-    // accepted version of its claim; its own entry stays as it is
-    // (boom-supersede-retires-an-accepted-claim).
-    if let Some((target, meant)) = supersedes
+    // The version it supersedes, or moves to a context, leaves force, where
+    // it is still the accepted version of its claim; its own entry stays as
+    // it is (boom-supersede-retires-an-accepted-claim).
+    let retired = supersedes
         .as_ref()
         .and_then(|supersession| supersession.claim.split_once('@'))
-    {
+        .or_else(|| Some((name, moved.as_deref()?)));
+    if let Some((target, meant)) = retired {
         if let Some(superseded) = state
             .holding_mut(target, meant)
             .filter(|claim| claim.standing.as_deref() == Some(meant))
@@ -3420,15 +3684,16 @@ fn apply_accept(state: &mut State, seq: u64, actor: Option<String>, name: &str, 
     }
 }
 
-/// The claim that the version `name@version` of `state` supersedes, where
-/// it supersedes one and `state` holds it.
+/// The claim that the accept of the version `name@version` of `state`
+/// takes out of force: the one that it supersedes, or the wider term that
+/// it moves to a context, where it does one of the two and `state` holds
+/// it.
 pub fn superseded_by<'a>(state: &'a State, name: &str, version: &str) -> Option<&'a Claim> {
-    let supersession = state
-        .holding(name, version)?
-        .version(version)?
-        .proposal
-        .supersedes
-        .as_ref()?;
+    let claim = state.holding(name, version)?;
+    let found = claim.version(version)?;
+    let Some(supersession) = found.proposal.supersedes.as_ref() else {
+        return state.moved_from(claim, found).map(|(wider, _)| wider);
+    };
     let (target, meant) = supersession.claim.split_once('@')?;
     state.holding(target, meant)
 }
@@ -3539,7 +3804,7 @@ mod tests {
                 Claim {
                     name: name.to_owned(),
                     kind,
-                    repository: None,
+                    binding: Binding::System,
                     standing: (status == Status::Accepted)
                         .then_some(version.proposal.version.clone()),
                     versions: vec![version],
@@ -3698,6 +3963,10 @@ mod tests {
     const PROPOSED: Status = Status::Proposed;
     const ACCEPTED: Status = Status::Accepted;
 
+    fn of_shop() -> Binding {
+        Binding::Repository("shop".to_owned())
+    }
+
     /// The relationships' tests' state: the contexts `catalog`, `checkout`
     /// and `shipping` of `shop` and `ledger` of `books`, and the terms
     /// `price`, in two versions, and `money`, each accepted.
@@ -3722,8 +3991,8 @@ mod tests {
             ("price", "What a thing costs."),
             ("money", "An amount and its currency."),
         ] {
-            let term = Proposal::term(name, meaning, None, None, Some("shop"), &[]);
-            hold(&mut state, term, &["shop"], Some("shop"), ACCEPTED);
+            let term = Proposal::term(name, meaning, None, None, &of_shop(), &[]);
+            hold(&mut state, term, &["shop"], Some(&of_shop()), ACCEPTED);
         }
         let first = version_of(&state, "price");
         let second = Proposal::term(
@@ -3731,10 +4000,10 @@ mod tests {
             "What a thing costs, with tax.",
             None,
             Some(first),
-            Some("shop"),
+            &of_shop(),
             &[],
         );
-        hold(&mut state, second, &["shop"], Some("shop"), PROPOSED);
+        hold(&mut state, second, &["shop"], Some(&of_shop()), PROPOSED);
         state
     }
 
@@ -3743,7 +4012,7 @@ mod tests {
         state: &mut State,
         proposal: Proposal,
         repositories: &[&str],
-        term: Option<&str>,
+        term: Option<&Binding>,
         status: Status,
     ) {
         let claim = state
@@ -3752,7 +4021,7 @@ mod tests {
             .or_insert_with(|| Claim {
                 name: proposal.name.clone(),
                 kind: proposal.kind,
-                repository: term.map(str::to_owned),
+                binding: term.cloned().unwrap_or_default(),
                 standing: None,
                 versions: Vec::new(),
                 whole: true,
@@ -4119,5 +4388,531 @@ mod tests {
             claim.versions[0].status = ACCEPTED;
             assert_eq!(accepted(&state, &[after]), Err(words.clone()));
         }
+    }
+
+    fn of_context(name: &str) -> Binding {
+        Binding::Context(name.to_owned())
+    }
+
+    /// The term `name` that binds `binding`, meaning `meaning`, whose base
+    /// is `base`.
+    fn term(name: &str, meaning: &str, base: Option<&str>, binding: &Binding) -> Proposal {
+        Proposal::term(name, meaning, None, base.map(str::to_owned), binding, &[])
+    }
+
+    /// Puts the term `proposal`, which binds `binding`, into `state`, at
+    /// `status`: a context at its first version.
+    fn hold_term(state: &mut State, proposal: Proposal, binding: &Binding, status: Status) {
+        let (name, version) = (proposal.name.clone(), proposal.version.clone());
+        let repositories: Vec<&str> = binding.repository().into_iter().collect();
+        hold(state, proposal, &repositories, Some(binding), status);
+        if let Some(context) = binding.context() {
+            let meant = at(state, context);
+            let claim = state.claims.get_mut(&key(&name, Some(binding))).unwrap();
+            let held = claim
+                .versions
+                .iter_mut()
+                .find(|held| held.proposal.version == version)
+                .unwrap();
+            held.contexts = vec![meant];
+        }
+    }
+
+    /// The judge's verdict on the term `proposal`, of the rule set `rules`,
+    /// that binds `repositories` and `contexts`, each by name at its first
+    /// version.
+    fn judged_term(
+        state: &State,
+        proposal: &Proposal,
+        repositories: &[&str],
+        contexts: &[&str],
+        rules: u32,
+    ) -> Verdict {
+        let entry = Entry {
+            at: 1,
+            rules,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(proposal.clone()),
+                imported: None,
+                attach: Some(Attach {
+                    repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
+                    contexts: contexts.iter().map(|name| at(state, name)).collect(),
+                }),
+            },
+        };
+        judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
+    }
+
+    /// Asserts that `verdict` is a refusal that holds each of `words`.
+    fn refused_with(verdict: &Verdict, words: &[&str]) {
+        let Verdict::Refused(why) = verdict else {
+            panic!("{verdict:?}");
+        };
+        for word in words {
+            assert!(why.contains(word), "{word}: {why}");
+        }
+    }
+
+    #[test]
+    fn a_terms_binding_of_one_context_comes_with_rule_set_13() {
+        let state = shop();
+        let cart = term(
+            "cart",
+            "What a person will buy.",
+            None,
+            &of_context("checkout"),
+        );
+        assert_eq!(
+            judged_term(&state, &cart, &[], &["checkout"], CONTEXT_TERMS),
+            Verdict::Counts
+        );
+        for rules in [1, 12] {
+            refused_with(
+                &judged_term(&state, &cart, &[], &["checkout"], rules),
+                &["a term of a context comes with rule set 13", "cart"],
+            );
+        }
+        // A term of a repository is of every rule set.
+        let sum = term("sum", "Amounts added.", None, &of_shop());
+        assert_eq!(
+            judged_term(&state, &sum, &["shop"], &[], 12),
+            Verdict::Counts
+        );
+    }
+
+    #[test]
+    fn a_terms_binding_of_two_contexts_is_refused_with_the_way_out() {
+        let state = shop();
+        let cost = term("cost", "What is paid.", None, &of_context("catalog"));
+        refused_with(
+            &judged_term(&state, &cost, &[], &["catalog", "checkout"], RULES),
+            &[
+                "cost binds the contexts catalog and checkout",
+                "Draw a context for the words that catalog and checkout share, and bind cost to that context",
+            ],
+        );
+    }
+
+    #[test]
+    fn a_terms_binding_of_a_context_and_a_repository_is_refused() {
+        let state = shop();
+        let cost = term("cost", "What is paid.", None, &of_context("catalog"));
+        for (repositories, contexts) in
+            [(&["shop"][..], &["catalog"][..]), (&["shop", "books"], &[])]
+        {
+            refused_with(
+                &judged_term(&state, &cost, repositories, contexts, RULES),
+                &[claim::TERM_BINDS_ONE],
+            );
+        }
+    }
+
+    /// `shop` with a move of `money` to `context` that waits, giving the
+    /// version of `money` that it moves and the move's.
+    fn moving(state: &mut State, context: &str) -> (String, String) {
+        let money = state.standing_term("money", of_shop()).unwrap().1;
+        let from = money.proposal.version.clone();
+        let binding = of_context(context);
+        let moved = term("money", "An amount, in cents.", Some(&from), &binding);
+        assert_eq!(
+            judged_term(state, &moved, &[], &[context], RULES),
+            Verdict::Counts
+        );
+        let version = moved.version.clone();
+        hold_term(state, moved, &binding, PROPOSED);
+        (from, version)
+    }
+
+    fn accept_of(versions: &[(&str, &str)]) -> Vec<Named> {
+        versions
+            .iter()
+            .map(|(name, version)| Named {
+                name: (*name).to_owned(),
+                version: (*version).to_owned(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_moved_term_is_a_version_of_its_contexts_claim() {
+        let mut state = shop();
+        let (from, version) = moving(&mut state, "checkout");
+        let claim = &state.claims[&key("money", Some(&of_context("checkout")))];
+        let (wider, moved) = state
+            .moved_from(claim, claim.version(&version).unwrap())
+            .unwrap();
+        assert_eq!(wider.binding, of_shop());
+        assert_eq!(moved.proposal.version, from);
+        assert_eq!(wider.standing.as_deref(), Some(from.as_str()));
+        assert_eq!(
+            check_accepted(&state, "ada", &accept_of(&[("money", &version)])),
+            Ok(Verdict::Counts)
+        );
+    }
+
+    #[test]
+    fn a_moved_term_of_the_whole_system() {
+        let mut state = shop();
+        let link = term("link", "One hop.", None, &Binding::System);
+        let from = link.version.clone();
+        hold_term(&mut state, link, &Binding::System, ACCEPTED);
+        let moved = term("link", "One hop.", Some(&from), &of_context("catalog"));
+        assert_eq!(
+            judged_term(&state, &moved, &[], &["catalog"], RULES),
+            Verdict::Counts
+        );
+    }
+
+    #[test]
+    fn a_moved_term_whose_base_is_a_draft_is_refused() {
+        let state = shop();
+        // The second version of `price` waits.
+        let draft = state.named("price")[0].versions[1].proposal.version.clone();
+        let moved = term(
+            "price",
+            "What it costs.",
+            Some(&draft),
+            &of_context("catalog"),
+        );
+        refused_with(
+            &judged_term(&state, &moved, &[], &["catalog"], RULES),
+            &[
+                "only an accepted term moves to a context",
+                &draft,
+                "A term of catalog can be proposed with no --amends",
+            ],
+        );
+    }
+
+    #[test]
+    fn a_moved_term_of_a_context_that_has_the_word_is_refused() {
+        let mut state = shop();
+        let own = term("money", "Coins.", None, &of_context("catalog"));
+        let version = own.version.clone();
+        hold_term(&mut state, own, &of_context("catalog"), ACCEPTED);
+        let from = state.standing_term("money", of_shop()).unwrap().1;
+        let from = from.proposal.version.clone();
+        let moved = term("money", "An amount.", Some(&from), &of_context("catalog"));
+        refused_with(
+            &judged_term(&state, &moved, &[], &["catalog"], RULES),
+            &[&format!("money@{version}"), &format!("--amends {version}")],
+        );
+    }
+
+    #[test]
+    fn a_moved_term_goes_to_no_other_binding() {
+        let mut state = shop();
+        let own = term("cart", "What a person buys.", None, &of_context("catalog"));
+        let cart = own.version.clone();
+        hold_term(&mut state, own, &of_context("catalog"), ACCEPTED);
+        let from = state.standing_term("money", of_shop()).unwrap().1;
+        let money = from.proposal.version.clone();
+        let words = "a term amends a version of its own binding or moves to one context from a repository or the whole system";
+        // From a context to another, and to a repository.
+        let moved = term("cart", "A cart.", Some(&cart), &of_context("checkout"));
+        refused_with(
+            &judged_term(&state, &moved, &[], &["checkout"], RULES),
+            &[words],
+        );
+        let moved = term("cart", "A cart.", Some(&cart), &of_shop());
+        refused_with(
+            &judged_term(&state, &moved, &["shop"], &[], RULES),
+            &[words],
+        );
+        // From a repository to another.
+        let books = Binding::Repository("books".to_owned());
+        let moved = term("money", "Coins.", Some(&money), &books);
+        refused_with(
+            &judged_term(&state, &moved, &["books"], &[], RULES),
+            &[words],
+        );
+    }
+
+    #[test]
+    fn a_moved_term_answers_the_notes_of_the_wider_term() {
+        let mut state = shop();
+        let from = state.standing_term("money", of_shop()).unwrap().1;
+        let from = from.proposal.version.clone();
+        state.notes.insert(
+            "0123456789ab".to_owned(),
+            Note {
+                name: "0123456789ab".to_owned(),
+                claim: "money".to_owned(),
+                version: from.clone(),
+                paragraph: 0,
+                fingerprint: String::new(),
+                words: "Say which currency.".to_owned(),
+                person: "ada".to_owned(),
+                at: 1,
+                noted_in: 4,
+                selected: None,
+                sent_in: None,
+            },
+        );
+        let checkout = of_context("checkout");
+        let mut moved = term("money", "An amount.", Some(&from), &checkout);
+        refused_with(
+            &judged_term(&state, &moved, &[], &["checkout"], RULES),
+            &["0123456789ab"],
+        );
+        moved.answers = vec![claim::Answer {
+            note: "0123456789ab".to_owned(),
+            words: "Each amount names it.".to_owned(),
+        }];
+        moved.version = moved.fingerprint(Some(&checkout));
+        assert_eq!(
+            judged_term(&state, &moved, &[], &["checkout"], RULES),
+            Verdict::Counts
+        );
+    }
+
+    #[test]
+    fn a_moved_term_keeps_its_move_in_a_second_draft() {
+        let mut state = shop();
+        let (from, first) = moving(&mut state, "checkout");
+        let binding = of_context("checkout");
+        let second = term(
+            "money",
+            "An amount and its currency, here.",
+            Some(&first),
+            &binding,
+        );
+        assert_eq!(
+            judged_term(&state, &second, &[], &["checkout"], RULES),
+            Verdict::Counts
+        );
+        let version = second.version.clone();
+        hold_term(&mut state, second, &binding, PROPOSED);
+        let claim = state.claims.get_mut(&key("money", Some(&binding))).unwrap();
+        claim.versions[0].status = Status::Superseded;
+        let claim = &state.claims[&key("money", Some(&binding))];
+        let (_, moved) = state
+            .moved_from(claim, claim.version(&version).unwrap())
+            .unwrap();
+        assert_eq!(moved.proposal.version, from);
+        assert_eq!(
+            check_accepted(&state, "ada", &accept_of(&[("money", &version)])),
+            Ok(Verdict::Counts)
+        );
+    }
+
+    #[test]
+    fn a_moved_term_after_a_rejected_move() {
+        let mut state = shop();
+        let (from, _) = moving(&mut state, "checkout");
+        let binding = of_context("checkout");
+        let claim = state.claims.get_mut(&key("money", Some(&binding))).unwrap();
+        claim.versions[0].status = Status::Rejected;
+        claim.versions[0].decided_by = Some("ada".to_owned());
+        claim.versions[0].decided_in = Some(5);
+        claim.versions[0].reason = Some("Not now.".to_owned());
+        let again = term("money", "An amount of one currency.", Some(&from), &binding);
+        assert_eq!(
+            judged_term(&state, &again, &[], &["checkout"], RULES),
+            Verdict::Counts
+        );
+    }
+
+    /// Accepts `version` of the context's term `money` in `state`, as a
+    /// counted entry does.
+    fn taken_in(state: &mut State, version: &str) {
+        let entry = Entry {
+            at: 1,
+            rules: RULES,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::accepted("money", version),
+        };
+        apply(state, 9, &entry.signed_part(), &entry);
+    }
+
+    #[test]
+    fn a_moved_term_accepted_retires_the_wider_term() {
+        let mut state = shop();
+        let (from, version) = moving(&mut state, "checkout");
+        taken_in(&mut state, &version);
+        let wider = &state.claims[&key("money", Some(&of_shop()))];
+        assert_eq!(wider.standing, None);
+        assert_eq!(wider.version(&from).unwrap().status, Status::Superseded);
+        let own = &state.claims[&key("money", Some(&of_context("checkout")))];
+        assert_eq!(own.standing.as_deref(), Some(version.as_str()));
+        // A later version amends the context's own term, and moves none.
+        let next = term(
+            "money",
+            "An amount of cents.",
+            Some(&version),
+            &of_context("checkout"),
+        );
+        assert_eq!(
+            judged_term(&state, &next, &[], &["checkout"], RULES),
+            Verdict::Counts
+        );
+        let named = next.version.clone();
+        hold_term(&mut state, next, &of_context("checkout"), PROPOSED);
+        let own = &state.claims[&key("money", Some(&of_context("checkout")))];
+        assert!(state
+            .moved_from(own, own.version(&named).unwrap())
+            .is_none());
+    }
+
+    #[test]
+    fn a_moved_term_whose_wider_term_changed_is_not_accepted() {
+        let mut state = shop();
+        let (from, version) = moving(&mut state, "checkout");
+        let newer = term("money", "Cents.", Some(&from), &of_shop());
+        let now = newer.version.clone();
+        let wider = state
+            .claims
+            .get_mut(&key("money", Some(&of_shop())))
+            .unwrap();
+        wider.versions[0].status = Status::Superseded;
+        hold_term(&mut state, newer, &of_shop(), ACCEPTED);
+        let why = check_accepted(&state, "ada", &accept_of(&[("money", &version)])).unwrap_err();
+        assert!(why.contains(&format!("money@{now} is accepted")), "{why}");
+    }
+
+    #[test]
+    fn a_moved_term_waits_on_its_context() {
+        let mut state = shop();
+        let (_, version) = moving(&mut state, "checkout");
+        let context = state.claims.get_mut(&key("checkout", None)).unwrap();
+        context.standing = None;
+        context.versions[0].status = PROPOSED;
+        context.versions[0].decided_by = None;
+        context.versions[0].decided_in = None;
+        let why = check_accepted(&state, "ada", &accept_of(&[("money", &version)])).unwrap_err();
+        assert!(
+            why.contains("the context checkout has no accepted version"),
+            "{why}"
+        );
+        let checkout = version_of(&state, "checkout");
+        assert_eq!(
+            check_accepted(
+                &state,
+                "ada",
+                &accept_of(&[("money", &version), ("checkout", &checkout)])
+            ),
+            Ok(Verdict::Counts)
+        );
+    }
+
+    #[test]
+    fn a_moved_term_and_another_version_that_replaces_the_same_one() {
+        let mut state = shop();
+        let (from, first) = moving(&mut state, "checkout");
+        let (_, second) = moving(&mut state, "catalog");
+        let newer = term("money", "Cents.", Some(&from), &of_shop());
+        let amended = newer.version.clone();
+        hold_term(&mut state, newer, &of_shop(), PROPOSED);
+        for other in [&second, &amended] {
+            let why = check_accepted(
+                &state,
+                "ada",
+                &accept_of(&[("money", &first), ("money", other)]),
+            )
+            .unwrap_err();
+            for named in [&first, other, &from] {
+                assert!(why.contains(&format!("money@{named}")), "{named}: {why}");
+            }
+        }
+    }
+
+    /// `shop` with the word `plan` accepted for the whole system, for
+    /// `shop`, for `catalog` and for `checkout`.
+    fn planned() -> State {
+        let mut state = shop();
+        for (meaning, binding) in [
+            ("What is meant.", Binding::System),
+            ("What the shop means.", of_shop()),
+            ("What the catalog means.", of_context("catalog")),
+            ("What checkout means.", of_context("checkout")),
+        ] {
+            let plan = term("plan", meaning, None, &binding);
+            hold_term(&mut state, plan, &binding, ACCEPTED);
+        }
+        state
+    }
+
+    fn bindings(terms: &[(&Claim, &Version)], word: &str) -> Vec<Binding> {
+        terms
+            .iter()
+            .filter(|(claim, _)| claim.name == word)
+            .map(|(claim, _)| claim.binding.clone())
+            .collect()
+    }
+
+    #[test]
+    fn the_narrowest_term_of_a_word_at_each_level() {
+        let state = planned();
+        let of = |repository: &str, contexts: &[&str]| {
+            let contexts: Vec<String> = contexts.iter().map(|&name| name.to_owned()).collect();
+            bindings(&state.terms_of_file(repository, &contexts), "plan")
+        };
+        assert_eq!(of("shop", &["catalog"]), [of_context("catalog")]);
+        assert_eq!(of("shop", &[]), [of_shop()]);
+        assert_eq!(of("shop", &["shipping"]), [of_shop()]);
+        assert_eq!(of("books", &[]), [Binding::System]);
+        // A word that the context has no term of keeps its wider term.
+        let terms = state.terms_of_file("shop", &["catalog".to_owned()]);
+        assert_eq!(bindings(&terms, "money"), [of_shop()]);
+    }
+
+    #[test]
+    fn the_narrowest_terms_of_a_file_of_two_contexts() {
+        let state = planned();
+        let both = ["checkout".to_owned(), "catalog".to_owned()];
+        assert_eq!(
+            bindings(&state.terms_of_file("shop", &both), "plan"),
+            [of_context("catalog"), of_context("checkout")]
+        );
+    }
+
+    #[test]
+    fn the_narrowest_terms_of_several_files() {
+        let state = planned();
+        let files = [vec!["catalog".to_owned()], Vec::new()];
+        assert_eq!(
+            bindings(&state.standing_for_files("shop", &files), "plan"),
+            [of_shop(), of_context("catalog")]
+        );
+        // With no file, a context's term hides nothing.
+        assert_eq!(
+            bindings(&state.standing_for(Some("shop"), &[]), "plan"),
+            [of_shop()]
+        );
+    }
+
+    #[test]
+    fn the_narrowest_term_is_no_term_that_waits() {
+        let mut state = shop();
+        let own = term("money", "Coins.", None, &of_context("catalog"));
+        hold_term(&mut state, own, &of_context("catalog"), PROPOSED);
+        assert_eq!(
+            bindings(
+                &state.terms_of_file("shop", &["catalog".to_owned()]),
+                "money"
+            ),
+            [of_shop()]
+        );
+    }
+
+    #[test]
+    fn the_language_of_a_context_by_name() {
+        let mut state = shop();
+        let checkout = of_context("checkout");
+        for (word, status) in [
+            ("order-placed", ACCEPTED),
+            ("cart", ACCEPTED),
+            ("basket", PROPOSED),
+        ] {
+            let word = term(word, "A word of checkout.", None, &checkout);
+            hold_term(&mut state, word, &checkout, status);
+        }
+        assert_eq!(names(&state.language("checkout")), ["cart", "order-placed"]);
+        assert!(state.language("catalog").is_empty());
     }
 }

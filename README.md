@@ -160,19 +160,24 @@ claims that hold.
   base and the claims that rest on the claim. `boom show --artifact
   <fingerprint>` writes the bytes of a file that boom keeps. boom builds
   the graph from the edges when asked, and keeps no graph.
-- **A term is a word and its meaning in one repository or the whole
-  system.** `boom propose term <word> <meaning> --repository <name>`
-  proposes one for a repository, and `--system` for the whole system.
-  Each `--replaces <old word>` names an old word that the term replaces.
-  A term binds one repository or the whole system, and never a context,
-  so one word can have a term in each repository, with a meaning for
-  each. Where one word has a term of the whole system and a term of a
-  repository, the term of the repository stands in that repository, and
-  the term of the whole system stands in each other repository. An
-  amendment of a term binds what its base binds. A person signs the old
-  words with the term. boom keeps them in the log alone: `boom show`
-  gives them to the person who accepts, and `boom query` and `boom
-  search` never give them. No list of old words goes into a repository.
+- **A term is a word and its meaning in one context, one repository or
+  the whole system.** A term binds the one context that defines it:
+  `boom propose term <word> <meaning> --context <name>` proposes it.
+  `--repository <name>` proposes a term of a repository, and `--system`
+  one of the whole system. Each `--replaces <old word>` names an old word
+  that the term replaces. One word can have a term in each of two
+  contexts, with a meaning for each, and boom refuses a term for two
+  contexts: words that contexts share bind a context drawn for them.
+  Where a file is named, the narrowest term of a word stands: the term
+  of the file's context, then the term of its repository, then the term
+  of the whole system. An amendment of a term binds what its base binds,
+  with one exception: `--amends <version> --context <name>` moves an
+  accepted term of a repository or of the whole system to one context,
+  and the accept of the move takes the wider term out of force. A person
+  signs the old words with the term. boom keeps them in the log alone:
+  `boom show` gives them to the person who accepts, and `boom query` and
+  `boom search` never give them. No list of old words goes into a
+  repository.
 - **A context owns paths.** `boom propose context <name> <statement>
   --path <repository>:<pattern>` proposes a context, and `--path` can
   come more than one time. Each glob names its repository, such as
@@ -182,6 +187,13 @@ claims that hold.
   version's fingerprint, so a person signs them. A context binds the
   repositories that its globs name. Until someone draws a context, each
   repository is one context, and drawing a context moves no claim.
+- **A context says its responsibility and has a language.** Its statement
+  says what it is responsible for, and its body says what it offers its
+  neighbours and what it leaves to them. Its language is the accepted
+  terms that bind it. `boom query` gives each context with its body and
+  its language, and in JSON as `body_text` and `language`. The page of a
+  context gives the three under "What it is responsible for", "What it
+  offers and leaves" and "Its language".
 - **A relationship says how two contexts relate.** `boom propose
   relationship <name> <statement> --pattern <pattern>` proposes one, and
   its statement says why they relate so. A partnership and a shared
@@ -503,7 +515,9 @@ claims that hold.
   its line and the term that replaces it, and exits 2 where it finds
   one. It finds the repository of each file as `boom query` finds the
   repository of a session, and checks the file against the terms that
-  stand there: those of the repository, and those of the whole system.
+  stand for that file: those of its contexts, then those of the
+  repository, then those of the whole system. A word that is itself a
+  term of the file's context is no old word there.
   It matches an old word in another form, case
   or accent, an old word of two words in their order, and the words of
   a name in code, such as `RefundTotal`, but never an old word inside a

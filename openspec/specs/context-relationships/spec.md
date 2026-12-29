@@ -222,7 +222,7 @@ A relationship SHALL bind the repositories of its two contexts, at the versions 
 
 ### Requirement: A relationship names the terms that cross it
 
-`--term <term>=<context>` SHALL name a term that crosses the relationship and the one of its two contexts that defines it, any number of times. `<term>` SHALL be `<name>`, the term of a repository of that context, else of the whole system, or `<name>@<version>`. The version SHALL hold each term one time, in the order given, at its accepted version, or its newest where none is accepted. Boom SHALL refuse a name that is no term, and a context that is neither of the two.
+`--term <term>=<context>` SHALL name a term that crosses the relationship and the one of its two contexts that defines it, any number of times. `<term>` SHALL be `<name>`, the term of that context, else of a repository of it, else of the whole system, or `<name>@<version>`. The version SHALL hold each term one time, in the order given, at its accepted version, or its newest where none is accepted. Boom SHALL refuse a name that is no term, and a context that is neither of the two.
 
 #### Scenario: A term that crosses
 
@@ -248,6 +248,11 @@ A relationship SHALL bind the repositories of its two contexts, at the versions 
 
 - **WHEN** `shop` and `books` each have a term `price`, `catalog` is of `shop` alone, and an agent proposes a relationship with `--term price=catalog`
 - **THEN** the version holds the term `price` of `shop`
+
+#### Scenario: A term of the context that defines it
+
+- **WHEN** the term `price` is accepted for `shop` and for `catalog`, and an agent proposes a relationship with `--term price=catalog`
+- **THEN** the version holds the term `price` of `catalog`
 
 ### Requirement: How two contexts relate is part of a version's content
 

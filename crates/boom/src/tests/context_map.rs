@@ -195,6 +195,18 @@ impl Shop {
         rows[0].clone()
     }
 
+    /// Folds the log onto tables in memory, and after each event holds the
+    /// rows of the map to the judge's own map. Gives the tables.
+    fn held_after_each_event(&self) -> boom::db::Sqlite {
+        let tables = ledger::in_memory().unwrap();
+        for event in self.log() {
+            let writes = ledger::materialize(&event, &tables).unwrap();
+            boom::db::run(&tables, &writes).unwrap();
+            support::held_to_the_map(&tables, &format!("entry {}, {}", event.number, event.name));
+        }
+        tables
+    }
+
     /// The narratives that cross `name`, each with the kind of what it
     /// crosses.
     fn crossing(&self, name: &str) -> Vec<Value> {
@@ -563,7 +575,7 @@ fn the_counts_of_a_context() {
     assert_eq!(counts("catalog"), json!([2, 1, 0, 0]));
     assert_eq!(counts("checkout"), json!([0, 0, 1, 0]));
 
-    // A term binds no context, and one of its repository counts for none.
+    // A term of a repository of the context counts for the repository alone.
     shop.accepted(
         "term",
         "price",
@@ -608,6 +620,69 @@ fn the_counts_of_a_context() {
     let before = shop.rows("map_contexts");
     shop.invariant("each-sale-has-a-price", &["--repository", "shop"]);
     assert_eq!(shop.rows("map_contexts"), before);
+}
+
+#[test]
+fn an_accepted_term_of_a_context() {
+    let shop = Shop::with(&["catalog", "checkout"]);
+    let counts = |name: &str| shop.counts("map_contexts", "context", name);
+    let waits = shop.proposed(
+        "term",
+        "price",
+        "What a thing costs.",
+        &["--context", "catalog"],
+    );
+    assert_eq!(counts("catalog"), json!([0, 0, 0, 0]));
+    let repositories = shop.rows("map_repositories");
+    shop.accept(&[&waits]);
+    assert_eq!(counts("catalog"), json!([0, 0, 0, 1]));
+    assert_eq!(counts("checkout"), json!([0, 0, 0, 0]));
+    assert_eq!(shop.rows("map_repositories"), repositories);
+
+    // The same word in the other context is a term of its own.
+    shop.accepted(
+        "term",
+        "price",
+        "What a person pays.",
+        &["--context", "checkout"],
+    );
+    assert_eq!(counts("catalog"), json!([0, 0, 0, 1]));
+    assert_eq!(counts("checkout"), json!([0, 0, 0, 1]));
+    shop.held_after_each_event();
+}
+
+#[test]
+fn a_term_that_moves_from_a_repository_to_a_context() {
+    let shop = Shop::with(&["catalog", "checkout"]);
+    let of_context = |name: &str| shop.counts("map_contexts", "context", name);
+    let of_shop = || shop.counts("map_repositories", "repository", "shop");
+    let wide = shop.accepted(
+        "term",
+        "price",
+        "What a thing costs.",
+        &["--repository", "shop"],
+    );
+    assert_eq!(of_shop(), json!([0, 0, 0, 1]));
+    assert_eq!(of_context("catalog"), json!([0, 0, 0, 0]));
+
+    // The move changes no count until a person accepts it.
+    let moves = shop.proposed(
+        "term",
+        "price",
+        "What a thing of the catalog costs.",
+        &["--amends", version(&wide), "--context", "catalog"],
+    );
+    assert_eq!(of_shop(), json!([0, 0, 0, 1]));
+    assert_eq!(of_context("catalog"), json!([0, 0, 0, 0]));
+    shop.accept(&[&moves]);
+    assert_eq!(of_shop(), json!([0, 0, 0, 0]));
+    assert_eq!(of_context("catalog"), json!([0, 0, 0, 1]));
+    assert_eq!(of_context("checkout"), json!([0, 0, 0, 0]));
+
+    // A narrative that includes the moved term crosses its context.
+    shop.narrates("the-prices", &[&moves]);
+    assert_eq!(shop.crossing("catalog"), [json!(["the-prices", "context"])]);
+    shop.held_after_each_event();
 }
 
 #[test]
@@ -987,12 +1062,7 @@ fn the_rows_are_the_map_after_each_event() {
         shop.place.json(&[&args[..], &by].concat());
     }
 
-    let tables = ledger::in_memory().unwrap();
-    for event in shop.log() {
-        let writes = ledger::materialize(&event, &tables).unwrap();
-        boom::db::run(&tables, &writes).unwrap();
-        support::held_to_the_map(&tables, &format!("entry {}, {}", event.number, event.name));
-    }
+    let tables = shop.held_after_each_event();
     for table in ["map_repositories", "map_contexts", "map_relationships"] {
         assert!(
             !ledger::rows_of(&tables, table).unwrap().is_empty(),

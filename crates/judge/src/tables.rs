@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::batch_rows::{self, Counted};
 use crate::binds;
-use crate::claim::{Kind, Origin, Proposal};
+use crate::claim::{Binding, Kind, Origin, Proposal};
 use crate::db::{Db, Writes};
 use crate::entry::{self, Act, Actor, Blob, Entry, Event, File, IntentAnswer, IntentVersion};
 use crate::intent::{Held, Intent, IntentState, Moved};
@@ -537,7 +537,8 @@ fn write_touched(
         Act::Accepted { versions } => {
             for named in versions {
                 write_claim(writes, before, holding(state, &named.name, &named.version))?;
-                // The claim that the accept took out of force.
+                // The claim that the accept took out of force, or the wider
+                // term that it moved.
                 if let Some(superseded) = judge::superseded_by(state, &named.name, &named.version) {
                     write_claim(writes, before, superseded)?;
                 }
@@ -994,7 +995,7 @@ fn write_claim(writes: &mut Writes, before: &Before, claim: &Claim) -> Result<()
             claim.name
         )));
     }
-    let term = claim.repository.as_deref().unwrap_or_default();
+    let term = &claim.binding.column();
     let was = before.get(&claim.key());
     if was.is_none_or(|was| was.stands_otherwise(claim)) {
         writes.exec(
@@ -1504,6 +1505,18 @@ pub(crate) fn relationships_of(db: &dyn Db, pair: &[String]) -> Result<Vec<Strin
     .collect()
 }
 
+/// The name of each term of the context `context` with a version that waits
+/// on a person, sorted.
+pub(crate) fn waiting_terms_of(db: &dyn Db, context: &str) -> Result<Vec<String>, Failure> {
+    db.rows(
+        "SELECT DISTINCT name FROM waiting WHERE term = ? ORDER BY name",
+        &binds![Binding::Context(context.to_owned()).column()],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
+}
+
 /// The name of each relationship with a version that names the context
 /// `context`, sorted.
 pub(crate) fn relationships_with(db: &dyn Db, context: &str) -> Result<Vec<String>, Failure> {
@@ -1518,9 +1531,25 @@ pub(crate) fn relationships_with(db: &dyn Db, context: &str) -> Result<Vec<Strin
 
 /// Reads into `state` what the judge reads to judge an accept of a version
 /// of a relationship of the claim `name`, where it is one: each other
-/// relationship of the same two contexts, whole, and the contexts, short.
-/// A claim that `state` holds stays as it is.
+/// relationship of the same two contexts, whole, and the contexts, short;
+/// and, where it is a term of a context, that context, short, which a move
+/// to it waits for. The word's other terms are read with it, by name. A claim that `state` holds stays as it is.
 pub(crate) fn load_related(db: &dyn Db, state: &mut State, name: &str) -> Result<(), Failure> {
+    let defining: BTreeSet<String> = state
+        .named(name)
+        .into_iter()
+        .filter_map(|claim| claim.binding.context())
+        .map(str::to_owned)
+        .collect();
+    for context in &defining {
+        load_claims(
+            db,
+            state,
+            "WHERE name = ?",
+            &binds![context],
+            Reading::Short,
+        )?;
+    }
     let related: Vec<Vec<String>> = state
         .named(name)
         .into_iter()
@@ -1985,8 +2014,8 @@ pub fn load_claims(
         let term: String = row.get(1)?;
         let kind: String = row.get(2)?;
         let standing: Option<String> = row.get(3)?;
-        let repository = Some(term.clone()).filter(|term| !term.is_empty());
-        let key = judge::key(&name, repository.as_deref());
+        let binding = Binding::read(&term);
+        let key = judge::key(&name, Some(&binding));
         if state.claims.contains_key(&key) {
             continue;
         }
@@ -2013,7 +2042,7 @@ pub fn load_claims(
             Claim {
                 name,
                 kind,
-                repository,
+                binding,
                 standing,
                 versions,
                 whole: reading == Reading::Whole,

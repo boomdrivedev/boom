@@ -96,8 +96,8 @@ Take these steps for each finding:
 | `invariant` | What holds of the work at every moment | A statement. A body with what breaks it, what does not, and its source |
 | `decision` | A choice made, and why | A statement and a body: context, options, outcome, consequences |
 | `assumption` | Something taken as true about the world, and not checked | A statement. A body with why it is taken as true |
-| `term` | A word and its meaning in one repository, with the old words it replaces | A word as its name, the meaning as its statement, `--replaces` |
-| `context` | A part of the system that owns path globs | A statement and `--path <repository>:<glob>` |
+| `term` | A word and its meaning in the one context that defines it, an aggregate or an event among them, with the old words it replaces | A word as its name, the meaning as its statement, `--context`, `--replaces` |
+| `context` | What a part of the system is responsible for, and the path globs that it owns | A statement of what it is responsible for, a body of what it offers its neighbours and what it leaves to them, and `--path <repository>:<glob>` |
 | `narrative` | An explanation of a design in its author's words | Load `writing-narratives` |
 | `outline` | The order of the narratives in a view | Load `writing-narratives` |
 
@@ -173,7 +173,9 @@ A version binds one of these:
 | The whole system | `--system` | The claim holds for every repository |
 
 Bind the claim wherever its sentence holds. A claim that holds only for
-one tool binds that tool's repository, not the whole system. With no
+one tool binds that tool's repository, not the whole system. A term binds
+one of the three, one time: one context, one repository or the whole
+system. With no
 flag, a first version binds the repository of the session, and an
 amendment binds what its base binds.
 

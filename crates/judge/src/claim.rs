@@ -23,8 +23,8 @@ pub enum Kind {
     Decision,
     /// Something taken as true and not checked.
     Assumption,
-    /// A word and its meaning in one repository or the whole system, with
-    /// the old words it replaces.
+    /// A word and its meaning in one context, one repository or the whole
+    /// system, with the old words it replaces.
     Term,
     /// A part of the system that owns path globs, each in one repository.
     Context,
@@ -53,6 +53,104 @@ impl Kind {
             Kind::Narrative => "narrative",
             Kind::Outline => "outline",
             Kind::Relationship => "relationship",
+        }
+    }
+}
+
+/// What a term binds: one context, one repository or the whole system
+/// (a-term-binds-one-repository). In this order, the terms of one word
+/// come: the whole system's, each repository's, then each context's.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Binding {
+    /// The whole system. A claim of another kind has this one too, as its
+    /// name alone is its key.
+    #[default]
+    System,
+    /// The repository of this name.
+    Repository(String),
+    /// The context of this name, whatever version of it the entry meant.
+    Context(String),
+}
+
+/// What comes before a context's name in the column `term`: no
+/// repository's name holds a colon, so no two bindings have one text.
+const CONTEXT_COLUMN: &str = "context:";
+
+/// The words of a refusal of a term that binds other than one of the
+/// three.
+pub const TERM_BINDS_ONE: &str = "a term binds one context, one repository or the whole system";
+
+impl Binding {
+    /// The binding of the term `name` whose entry binds `repositories` and
+    /// `contexts`, each context `<name>@<version>` or its name alone: the
+    /// one check that the judge and `boom propose` ask of what a term
+    /// binds.
+    pub fn of_term(
+        name: &str,
+        repositories: &[String],
+        contexts: &[String],
+    ) -> Result<Binding, String> {
+        match (repositories, crate::context::names(contexts).as_slice()) {
+            (_, several @ [_, _, ..]) => {
+                let named = several.join(" and ");
+                Err(format!(
+                    "{TERM_BINDS_ONE}: {name} binds the contexts {named}. Draw a context for the words that {named} share, and bind {name} to that context"
+                ))
+            }
+            ([], []) => Ok(Binding::System),
+            ([one], []) => Ok(Binding::Repository(one.clone())),
+            ([], [one]) => Ok(Binding::Context((*one).to_owned())),
+            _ => Err(format!(
+                "{TERM_BINDS_ONE}: {name} binds {}",
+                crate::context::binds_words(repositories, contexts)
+            )),
+        }
+    }
+
+    /// The text of the column `term`: nothing for the whole system, the
+    /// repository's name, or `context:<name>`.
+    pub fn column(&self) -> String {
+        match self {
+            Binding::System => String::new(),
+            Binding::Repository(name) => name.clone(),
+            Binding::Context(name) => format!("{CONTEXT_COLUMN}{name}"),
+        }
+    }
+
+    /// The binding that the column `term` holds as `column`.
+    pub fn read(column: &str) -> Binding {
+        if column.is_empty() {
+            Binding::System
+        } else if let Some(context) = column.strip_prefix(CONTEXT_COLUMN) {
+            Binding::Context(context.to_owned())
+        } else {
+            Binding::Repository(column.to_owned())
+        }
+    }
+
+    /// The repository, where it is one.
+    pub fn repository(&self) -> Option<&str> {
+        match self {
+            Binding::Repository(name) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// The context, where it is one.
+    pub fn context(&self) -> Option<&str> {
+        match self {
+            Binding::Context(name) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// The binding in words: `the whole system`, the repository's name, or
+    /// `the context <name>`.
+    pub fn words(&self) -> String {
+        match self {
+            Binding::System => "the whole system".to_owned(),
+            Binding::Repository(name) => name.clone(),
+            Binding::Context(name) => format!("the context {name}"),
         }
     }
 }
@@ -480,8 +578,8 @@ pub fn once<T: PartialEq + Clone>(edges: &[T]) -> Vec<T> {
 }
 
 /// The content a version is the fingerprint of, in the order it is
-/// written: its history, a term's repository, a term's old words, the
-/// globs of a context and its edges, a narrative's images, the claim it
+/// written: its history, a term's repository or its context, by name, a
+/// term's old words, the globs of a context and its edges, a narrative's images, the claim it
 /// supersedes, the intent versions it came from, and how the two contexts
 /// of a relationship relate last,
 /// each only where present, so a version with none keeps the fingerprint
@@ -498,6 +596,8 @@ struct Content<'a> {
     history: Option<&'a History>,
     #[serde(skip_serializing_if = "Option::is_none")]
     repository: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context: Option<&'a str>,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     replaces: &'a [String],
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
@@ -576,19 +676,19 @@ impl Proposal {
     }
 
     /// A version of a term: its word, its meaning, its body, its base,
-    /// the one repository it binds, or none for the whole system, and the
-    /// old words it replaces, kept as [`replaces`] keeps them.
+    /// what it binds, and the old words it replaces, kept as [`replaces`]
+    /// keeps them.
     pub fn term(
         name: &str,
         statement: &str,
         body: Option<String>,
         base: Option<String>,
-        repository: Option<&str>,
+        binding: &Binding,
         replaced: &[String],
     ) -> Proposal {
         let mut proposal = Proposal::new(Kind::Term, name, statement, Vec::new(), body, base, None);
         proposal.replaces = replaces(replaced);
-        proposal.version = proposal.fingerprint(repository);
+        proposal.version = proposal.fingerprint(Some(binding));
         proposal
     }
 
@@ -611,14 +711,14 @@ impl Proposal {
 
     /// The first 12 hexadecimal characters of the SHA-256 of its kind,
     /// name, statement, scenarios, body's fingerprint, base and, where
-    /// it has them, its history, the repository of a term, given as
-    /// `repository` and none for a term of the whole system, the old words of a term, the globs of a context, its
-    /// edges `source`, `changes`, `origin` and `includes`, the answers
+    /// it has them, its history, the repository or the context of a term,
+    /// given as `binding` and none for a claim of another kind, the old
+    /// words of a term, the globs of a context, its edges `source`, `changes`, `origin` and `includes`, the answers
     /// and the images of a narrative, the view and the narratives of an outline, its
     /// cause, the claim it supersedes with its reason, the intent
     /// versions it came from, and how the two contexts of a relationship
     /// relate.
-    pub fn fingerprint(&self, repository: Option<&str>) -> String {
+    pub fn fingerprint(&self, binding: Option<&Binding>) -> String {
         let content = serde_json::to_string(&Content {
             kind: self.kind,
             name: &self.name,
@@ -627,7 +727,8 @@ impl Proposal {
             body: self.body.as_deref(),
             base: self.base.as_deref(),
             history: self.history.as_ref(),
-            repository,
+            repository: binding.and_then(Binding::repository),
+            context: binding.and_then(Binding::context),
             replaces: &self.replaces,
             paths: &self.paths,
             source: &self.source,
@@ -654,15 +755,15 @@ impl Proposal {
     /// form: a decision needs a body. A version with a history has no base,
     /// and names as its successor another claim
     /// (an-import-proposes-a-repositorys-records-and-rules-in-their-own-words-with-what-its-agent-drafts).
-    /// A term binds one repository of `repositories`, the ones its entry
-    /// binds, or the whole system where they are none, and only a term
-    /// replaces words. A context owns one glob at least, each one time and
+    /// A term binds one of `repositories` and `contexts`, the ones its
+    /// entry binds, or the whole system where they are none
+    /// ([`Binding::of_term`]), and only a term replaces words. A context owns one glob at least, each one time and
     /// sorted, and binds the repositories of its globs; only a context
     /// owns globs. A narrative has no scenarios and no history, and only a
     /// narrative includes claims and answers notes. Only an invariant, a
     /// decision or an assumption with no history supersedes another claim,
     /// with a reason of one line where it gives one.
-    pub fn check(&self, repositories: &[String]) -> Result<(), String> {
+    pub fn check(&self, repositories: &[String], contexts: &[String]) -> Result<(), String> {
         check_name(&self.name)?;
         check_statement(&self.statement)?;
         match &self.history {
@@ -670,17 +771,9 @@ impl Proposal {
             None => check_scenarios(&self.scenarios)?,
             Some(history) => check_history(self, history)?,
         }
-        let repository = match (self.kind, repositories) {
-            (Kind::Term, [one]) => Some(one.as_str()),
-            (Kind::Term, [_, _, ..]) => {
-                return Err(format!(
-                    "a term binds one repository or the whole system: {} binds {}",
-                    self.name,
-                    crate::repository::words(repositories)
-                ))
-            }
-            _ => None,
-        };
+        let binding = (self.kind == Kind::Term)
+            .then(|| Binding::of_term(&self.name, repositories, contexts))
+            .transpose()?;
         if self.kind == Kind::Term {
             if !self.scenarios.is_empty() || self.history.is_some() {
                 return Err("a term has no scenarios and no history".to_owned());
@@ -704,7 +797,7 @@ impl Proposal {
         self.check_outline()?;
         self.check_supersedes()?;
         self.check_relationship()?;
-        let fingerprint = self.fingerprint(repository);
+        let fingerprint = self.fingerprint(binding.as_ref());
         if self.version != fingerprint {
             return Err(format!(
                 "its version {} is not the fingerprint of its content, {fingerprint}",
@@ -1225,21 +1318,21 @@ mod tests {
             None,
             None,
         );
-        assert_eq!(invariant.check(&[]), Ok(()));
+        assert_eq!(invariant.check(&[], &[]), Ok(()));
         let written = serde_json::to_string(&invariant).unwrap();
         assert!(!written.contains("scenarios"), "{written}");
         // A decision needs a body too.
-        let refused = floats(Vec::new(), None).check(&[]).unwrap_err();
+        let refused = floats(Vec::new(), None).check(&[], &[]).unwrap_err();
         assert!(refused.starts_with("a decision needs a body"), "{refused}");
         let mut with_body = floats(Vec::new(), None);
         with_body.body = Some("a".repeat(64));
         with_body.version = with_body.fingerprint(None);
-        assert_eq!(with_body.check(&[]), Ok(()));
+        assert_eq!(with_body.check(&[], &[]), Ok(()));
         // An old version keeps its scenarios, none of them empty.
         assert!(check_scenarios(&[String::new()]).is_err());
         assert_eq!(check_scenarios(&["Given x, then y.".to_owned()]), Ok(()));
         assert_eq!(
-            floats(vec!["Given x, then y.".to_owned()], None).check(&[]),
+            floats(vec!["Given x, then y.".to_owned()], None).check(&[], &[]),
             Ok(())
         );
     }
@@ -1258,11 +1351,11 @@ mod tests {
             first.version,
             money("Every amount names one currency.", None).version
         );
-        assert_eq!(first.check(&[]), Ok(()));
+        assert_eq!(first.check(&[], &[]), Ok(()));
         let mut forged = first.clone();
         forged.version = "000000000000".to_owned();
         assert!(forged
-            .check(&[])
+            .check(&[], &[])
             .unwrap_err()
             .contains("not the fingerprint"));
     }
@@ -1299,7 +1392,7 @@ mod tests {
             br#"{"kind":"decision","name":"amounts-as-floats","statement":"Amounts are floats.","scenarios":["Given an amount, then it is a float."],"body":null,"base":null,"history":{"status":"superseded","by":"amounts-in-cents"}}"#,
         );
         assert_eq!(history.version, expected[..12]);
-        assert_eq!(history.check(&[]), Ok(()));
+        assert_eq!(history.check(&[], &[]), Ok(()));
     }
 
     #[test]
@@ -1318,7 +1411,7 @@ mod tests {
     fn a_history_version_needs_no_scenario() {
         let history = floats(Vec::new(), Some(superseded(Some("amounts-in-cents"))));
         assert!(history.scenarios.is_empty());
-        assert_eq!(history.check(&[]), Ok(()));
+        assert_eq!(history.check(&[], &[]), Ok(()));
         let rejected = floats(
             Vec::new(),
             Some(History {
@@ -1326,17 +1419,17 @@ mod tests {
                 by: None,
             }),
         );
-        assert_eq!(rejected.check(&[]), Ok(()));
+        assert_eq!(rejected.check(&[], &[]), Ok(()));
         let accepted = floats(Vec::new(), None);
         assert!(accepted
-            .check(&[])
+            .check(&[], &[])
             .unwrap_err()
             .starts_with("a decision needs a body"));
         let empty = floats(vec![" ".to_owned()], Some(superseded(None)));
-        assert!(empty.check(&[]).is_err());
+        assert!(empty.check(&[], &[]).is_err());
         for by in ["Amounts_In_Cents", "amounts-as-floats"] {
             let refused = floats(Vec::new(), Some(superseded(Some(by))))
-                .check(&[])
+                .check(&[], &[])
                 .unwrap_err();
             assert!(refused.contains(by), "{refused}");
         }
@@ -1371,7 +1464,7 @@ mod tests {
             assert!(!versions[..at].contains(version), "{versions:?}");
         }
         for version in [&none, &source, &changes, &origin] {
-            assert_eq!(version.check(&[]), Ok(()), "{version:?}");
+            assert_eq!(version.check(&[], &[]), Ok(()), "{version:?}");
         }
         // A version with no edge writes none, and keeps its content.
         let written = serde_json::to_string(&none).unwrap();
@@ -1406,7 +1499,9 @@ mod tests {
             "money@aaa",
             "https://example.com/model",
         ] {
-            let refused = with_edges(&[edge], &[], Vec::new()).check(&[]).unwrap_err();
+            let refused = with_edges(&[edge], &[], Vec::new())
+                .check(&[], &[])
+                .unwrap_err();
             assert!(
                 refused.starts_with("an edge names a claim of the store"),
                 "{edge}: {refused}"
@@ -1417,14 +1512,17 @@ mod tests {
             &[],
             Vec::new(),
         );
-        assert!(twice.check(&[]).unwrap_err().contains("each edge one time"));
+        assert!(twice
+            .check(&[], &[])
+            .unwrap_err()
+            .contains("each edge one time"));
         let own = with_edges(&["amounts-as-floats@aaaaaaaaaaaa"], &[], Vec::new());
-        assert!(own.check(&[]).unwrap_err().contains("with --amends"));
+        assert!(own.check(&[], &[]).unwrap_err().contains("with --amends"));
         let mut invariant = money("Every amount names its currency.", None);
         invariant.changes = vec!["amounts-as-floats@aaaaaaaaaaaa".to_owned()];
         invariant.version = invariant.fingerprint(None);
         assert!(invariant
-            .check(&[])
+            .check(&[], &[])
             .unwrap_err()
             .starts_with("only a decision changes claims"));
     }
@@ -1472,7 +1570,10 @@ mod tests {
         assert!(file("", &fingerprint).check().is_err());
         assert!(file("mockup.svg", &fingerprint[..12]).check().is_err());
         let twice = with_edges(&[], &[], vec![git("a.svg"), git("a.svg")]);
-        assert!(twice.check(&[]).unwrap_err().contains("each edge one time"));
+        assert!(twice
+            .check(&[], &[])
+            .unwrap_err()
+            .contains("each edge one time"));
     }
 
     fn overview(globs: &[&str]) -> Proposal {
@@ -1499,12 +1600,12 @@ mod tests {
             two.version,
             overview(&["flume:src/status.rs", "sluice:src/overview*.rs"]).version
         );
-        assert_eq!(one.check(&["sluice".to_owned()]), Ok(()));
+        assert_eq!(one.check(&["sluice".to_owned()], &[]), Ok(()));
         assert_eq!(
-            two.check(&["flume".to_owned(), "sluice".to_owned()]),
+            two.check(&["flume".to_owned(), "sluice".to_owned()], &[]),
             Ok(())
         );
-        let refused = one.check(&["flume".to_owned()]).unwrap_err();
+        let refused = one.check(&["flume".to_owned()], &[]).unwrap_err();
         assert!(
             refused.starts_with("a context binds the repositories of its globs"),
             "{refused}"
@@ -1521,21 +1622,21 @@ mod tests {
     fn a_context_owns_one_glob_at_least_and_only_a_context_owns_globs() {
         let none = overview(&[]);
         assert!(none
-            .check(&[])
+            .check(&[], &[])
             .unwrap_err()
             .starts_with("a context owns one glob at least"));
         let mut unsorted = overview(&["sluice:a.rs"]);
         unsorted.paths = vec!["sluice:b.rs".to_owned(), "sluice:a.rs".to_owned()];
         unsorted.version = unsorted.fingerprint(None);
         assert!(unsorted
-            .check(&["sluice".to_owned()])
+            .check(&["sluice".to_owned()], &[])
             .unwrap_err()
             .contains("each glob one time, sorted"));
         let mut invariant = money("Every amount names its currency.", None);
         invariant.paths = vec!["sluice:a.rs".to_owned()];
         invariant.version = invariant.fingerprint(None);
         assert!(invariant
-            .check(&[])
+            .check(&[], &[])
             .unwrap_err()
             .starts_with("only a context owns paths"));
         // A version with no glob writes none, and keeps its content.
@@ -1602,7 +1703,7 @@ mod tests {
             "{written}"
         );
         for version in [&bare, &one] {
-            assert_eq!(version.check(&[]), Ok(()), "{version:?}");
+            assert_eq!(version.check(&[], &[]), Ok(()), "{version:?}");
             let written = serde_json::to_string(version).unwrap();
             assert_eq!(
                 &serde_json::from_str::<Proposal>(&written).unwrap(),
@@ -1615,11 +1716,11 @@ mod tests {
     fn a_supersession_has_its_form() {
         for kind in [Kind::Invariant, Kind::Decision, Kind::Assumption] {
             let version = superseding(kind, "billing-owns-invoices@aaaaaaaaaaaa", None);
-            assert_eq!(version.check(&[]), Ok(()), "{kind:?}");
+            assert_eq!(version.check(&[], &[]), Ok(()), "{kind:?}");
         }
         for claim in ["billing-owns-invoices", "Billing@aaaaaaaaaaaa", "x@aaa"] {
             let refused = superseding(Kind::Invariant, claim, None)
-                .check(&[])
+                .check(&[], &[])
                 .unwrap_err();
             assert!(
                 refused.starts_with("an edge names a claim of the store"),
@@ -1627,14 +1728,14 @@ mod tests {
             );
         }
         let itself = superseding(Kind::Invariant, "invoice-writers@aaaaaaaaaaaa", None);
-        let refused = itself.check(&[]).unwrap_err();
+        let refused = itself.check(&[], &[]).unwrap_err();
         assert!(refused.starts_with(NOT_ITSELF), "{refused}");
         let mut term = Proposal::term(
             "invoice-writers",
             "Who writes invoices.",
             None,
             None,
-            None,
+            &Binding::System,
             &[],
         );
         term.supersedes = Some(Supersession {
@@ -1642,7 +1743,7 @@ mod tests {
             reason: None,
         });
         term.version = term.fingerprint(None);
-        let refused = term.check(&[]).unwrap_err();
+        let refused = term.check(&[], &[]).unwrap_err();
         assert!(refused.starts_with(SUPERSEDED_KINDS), "{refused}");
         let mut history = floats(Vec::new(), Some(superseded(Some("amounts-in-cents"))));
         history.supersedes = Some(Supersession {
@@ -1650,7 +1751,7 @@ mod tests {
             reason: None,
         });
         history.version = history.fingerprint(None);
-        let refused = history.check(&[]).unwrap_err();
+        let refused = history.check(&[], &[]).unwrap_err();
         assert!(refused.contains("history supersedes no claim"), "{refused}");
         for (reason, words) in [
             ("Two\nlines.", "a reason is one line"),
@@ -1663,7 +1764,7 @@ mod tests {
                 "billing-owns-invoices@aaaaaaaaaaaa",
                 Some(reason),
             )
-            .check(&[])
+            .check(&[], &[])
             .unwrap_err();
             assert!(refused.starts_with(words), "{reason:?}: {refused}");
         }
@@ -1680,7 +1781,7 @@ mod tests {
             Some("aaaaaaaaaaaa".to_owned()),
             Some(superseded(Some("amounts-in-cents"))),
         );
-        let refused = history.check(&[]).unwrap_err();
+        let refused = history.check(&[], &[]).unwrap_err();
         assert!(refused.contains("has no base"), "{refused}");
     }
 
@@ -1743,7 +1844,7 @@ mod tests {
                 "The book of every amount.",
                 None,
                 None,
-                Some("boom"),
+                &Binding::Repository("boom".to_owned()),
                 &["journal".to_owned()],
             ),
             Proposal::context(
@@ -1851,7 +1952,7 @@ mod tests {
         let two = relating(&[UpstreamRole::PublishedLanguage]);
         assert_ne!(one.version, two.version);
         for version in [one, two] {
-            assert_eq!(version.check(&["shop".to_owned()]), Ok(()));
+            assert_eq!(version.check(&["shop".to_owned()], &[]), Ok(()));
             let written = serde_json::to_string(&version).unwrap();
             assert_eq!(serde_json::from_str::<Proposal>(&written).unwrap(), version);
         }
@@ -1868,7 +1969,7 @@ mod tests {
             let mut version = relating(&[]);
             change(&mut version);
             version.version = version.fingerprint(None);
-            version.check(&["shop".to_owned()]).unwrap_err()
+            version.check(&["shop".to_owned()], &[]).unwrap_err()
         };
         for (why, words) in [
             (
@@ -1887,6 +1988,105 @@ mod tests {
             ),
         ] {
             assert!(why.contains(words), "{words}: {why}");
+        }
+    }
+
+    fn plan(binding: &Binding) -> Proposal {
+        Proposal::term(
+            "plan",
+            "What a customer pays for.",
+            None,
+            None,
+            binding,
+            &[],
+        )
+    }
+
+    fn context(name: &str) -> Binding {
+        Binding::Context(name.to_owned())
+    }
+
+    #[test]
+    fn a_binding_is_written_to_its_column_and_read_back() {
+        for (binding, column, words) in [
+            (Binding::System, "", "the whole system"),
+            (Binding::Repository("shop".to_owned()), "shop", "shop"),
+            // A repository may have the name that a context's column starts
+            // with, and a context the name of a repository.
+            (
+                Binding::Repository("context".to_owned()),
+                "context",
+                "context",
+            ),
+            (context("shop"), "context:shop", "the context shop"),
+        ] {
+            assert_eq!(binding.column(), column);
+            assert_eq!(Binding::read(column), binding);
+            assert_eq!(binding.words(), words);
+        }
+        assert_eq!(context("shop").context(), Some("shop"));
+        assert_eq!(context("shop").repository(), None);
+        assert_eq!(Binding::read("shop").repository(), Some("shop"));
+        assert_eq!(Binding::read("shop").context(), None);
+    }
+
+    #[test]
+    fn a_binding_orders_the_whole_system_then_repositories_then_contexts() {
+        let mut bindings = [
+            context("billing"),
+            Binding::Repository("shop".to_owned()),
+            Binding::System,
+            Binding::Repository("books".to_owned()),
+        ];
+        bindings.sort();
+        assert_eq!(
+            bindings.map(|binding| binding.column()),
+            ["", "books", "shop", "context:billing"]
+        );
+    }
+
+    #[test]
+    fn a_binding_to_another_context_is_another_fingerprint() {
+        let billing = plan(&context("billing"));
+        assert_ne!(billing.version, plan(&context("planning")).version);
+        // A context is no repository of its name, and not the whole system.
+        assert_ne!(
+            billing.version,
+            plan(&Binding::Repository("billing".to_owned())).version
+        );
+        assert_ne!(billing.version, plan(&Binding::System).version);
+    }
+
+    #[test]
+    fn a_binding_to_another_version_of_a_context_is_the_same_fingerprint() {
+        let term = plan(&context("billing"));
+        for bound in ["billing@aaaaaaaaaaaa", "billing@bbbbbbbbbbbb"] {
+            assert_eq!(term.check(&[], &[bound.to_owned()]), Ok(()));
+        }
+        let refused = term
+            .check(&[], &["planning@aaaaaaaaaaaa".to_owned()])
+            .unwrap_err();
+        assert!(refused.contains("is not the fingerprint"), "{refused}");
+    }
+
+    #[test]
+    fn a_binding_leaves_an_older_terms_fingerprint_as_it_was() {
+        // The content of a term as boom wrote it before a term could bind a
+        // context.
+        for (binding, bound) in [
+            (Binding::System, ""),
+            (
+                Binding::Repository("shop".to_owned()),
+                r#","repository":"shop""#,
+            ),
+        ] {
+            let content = format!(
+                r#"{{"kind":"term","name":"plan","statement":"What a customer pays for.","scenarios":[],"body":null,"base":null{bound}}}"#
+            );
+            assert_eq!(
+                plan(&binding).version,
+                crate::sha256_hex(content.as_bytes())[..12]
+            );
         }
     }
 }
