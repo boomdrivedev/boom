@@ -186,6 +186,15 @@ Where boom finds no store, or no repository of the session or of the file, each 
 - **WHEN** delivery at session start of `sluice` is off, and a session edits a file in the context `sluice-host` with a `content` that holds no old word
 - **THEN** `boom hook pre-tool-use` exits 0 with nothing on standard output
 
+### Requirement: A hook waits for no Boom to arrive
+
+Where the Boom of a drive that an account's `host.toml` names is not whole on the computer yet, each hook SHALL exit 0 with both streams empty. It SHALL wait for nothing, make no store and start no `boom host`.
+
+#### Scenario: A session in the middle of the first pull
+
+- **WHEN** a part of the log of the drive came to the computer, and a session starts and edits a file
+- **THEN** each hook exits 0 with both streams empty
+
 ### Requirement: A hook names what it cannot read
 
 Where `BOOM_REPOSITORY` names a repository that the store does not register, `boom hook session-start` SHALL exit 2 and name it on standard error. Where boom cannot read the store, `boom hook pre-tool-use` SHALL exit 3 and name the cause on standard error. `boom hook session-start` SHALL then exit 0, and give the cause and `boom rules` in `additionalContext`.

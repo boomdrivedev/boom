@@ -23,6 +23,9 @@
 //! which it commits only where the store's last event is still that base;
 //! `look`, whether the store takes events at a commit, which a command
 //! asks before a person's key signs, and which commits nothing;
+//! `arrive`, a wait of a stated time for the Boom of a drive that this
+//! computer joined to come from the cloud ([`crate::arrival`]), and while it
+//! is not whole here, each other ask on that drive's store is not run;
 //! and `end`, an ask to end or, with `take_over`, to take over. One
 //! `boom host` runs for each folder: it holds `host.lock` while it runs.
 //! It ends once no ask has come for ten minutes, none is in hand and none
@@ -99,12 +102,14 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 use weir_resident::children::Children;
+use weir_resident::health::SyncHealth;
 use weir_resident::run::{Ask, Run, Why};
 use weir_resident::store::OpenStore;
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
 use weir_resident::tasks::{Clock, Tasks};
 use weir_resident::version::Reach;
 
+use crate::arrival::Arrival;
 use crate::db::{Db, Row, SqlValue, Stopped};
 use crate::files::Files;
 use crate::fit::{self, Bodies};
@@ -137,6 +142,9 @@ pub const IDLE: Duration = Duration::from_secs(10 * 60);
 
 /// How often `boom host` looks whether it is idle.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
+
+/// How often `boom host` looks at an arrival that a command waits for.
+const ARRIVAL_LOOK: Duration = Duration::from_millis(50);
 
 /// How long a command waits for an answer of `boom host`, and for a
 /// `boom host` it starts to answer, or one it asks to end to go.
@@ -373,17 +381,31 @@ impl Accounts {
     /// for a store that ever synced (`synced`), one does not read, so
     /// nothing says that the drive left its account.
     pub fn orders(&self, drive: &str, synced: bool) -> bool {
-        self.naming(drive).is_some() || (synced && self.unread())
+        self.naming(drive).is_some() || (synced && !self.unread().is_empty())
     }
 
-    /// Whether the `host.toml` of an account does not read.
-    fn unread(&self) -> bool {
-        std::fs::read_dir(&self.folder).is_ok_and(|entries| {
-            entries
-                .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-                .filter(|path| path.is_dir())
-                .any(|folder| read_attachment(&folder.join(HOST_TOML)).is_err())
-        })
+    /// Each account's `host.toml` that does not read, in the order of the
+    /// accounts' folders.
+    pub fn unread(&self) -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(&self.folder) else {
+            return Vec::new();
+        };
+        let mut unread: Vec<PathBuf> = entries
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| path.is_dir())
+            .map(|folder| folder.join(HOST_TOML))
+            .filter(|path| read_attachment(path).is_err())
+            .collect();
+        unread.sort();
+        unread
+    }
+
+    /// The `host.toml` that names `drive` with its bytes, which tell one
+    /// attachment of the drive from the next.
+    fn attachment(&self, drive: &str) -> Option<(PathBuf, Vec<u8>)> {
+        let path = self.naming(drive)?;
+        let bytes = std::fs::read(&path).ok()?;
+        Some((path, bytes))
     }
 
     /// What attaches `drive`'s store, where an account's `host.toml`
@@ -437,6 +459,10 @@ pub struct Host {
     accounts: Option<Accounts>,
     stores: HashMap<String, OpenStore>,
     clouds: HashMap<String, Arc<Cloud>>,
+    /// The attachment that each store opened with, none for no backend.
+    attachments: HashMap<String, Option<(PathBuf, Vec<u8>)>>,
+    /// The drives whose store is marked as arriving ([`crate::arrival`]).
+    arriving: HashSet<String>,
     waits: Waits,
     tasks: TaskTracker,
     stop: CancellationToken,
@@ -460,6 +486,8 @@ impl Host {
             accounts,
             stores: HashMap::new(),
             clouds: HashMap::new(),
+            attachments: HashMap::new(),
+            arriving: HashSet::new(),
             waits: Waits::default(),
             tasks: tasks.clone(),
             stop: stop.clone(),
@@ -526,7 +554,9 @@ impl Host {
 
     /// The store of `drive`, opened at its first ask and held while the
     /// host runs: with the backend of the account's `host.toml` that
-    /// names the drive, and none for a drive that no account holds.
+    /// names the drive, and none for a drive that no account holds. A store
+    /// of an attached drive that holds no event is marked as arriving before
+    /// its first pull ([`crate::arrival`]).
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
         if !self.stores.contains_key(drive) {
             let mut opening = crate::store::opening(&self.folder, drive, self.speaks.0);
@@ -535,6 +565,17 @@ impl Host {
                 .as_ref()
                 .and_then(|accounts| accounts.attached(drive));
             opening.attached = attached.clone();
+            let attachment = self
+                .accounts
+                .as_ref()
+                .and_then(|accounts| accounts.attachment(drive));
+            let location = crate::store::Location::new(&self.folder, drive);
+            if !location.arriving()
+                && attached.is_some()
+                && crate::arrival::log_is_empty(&location.event_log()) == Some(true)
+            {
+                crate::arrival::mark(&location)?;
+            }
             let open = weir_resident::store::open(opening, &self.tasks, self.stop.child_token())
                 .await
                 .map_err(|error| {
@@ -558,6 +599,7 @@ impl Host {
                     "the store of the drive {drive} opened with no backend: nothing of it leaves this machine"
                 ),
             });
+            let attached_now = attached.is_some();
             if let (Backend::Cloud { .. }, Some(attached)) = (open.backend(), attached) {
                 let files = Files::at(&crate::store::Location::new(&self.folder, drive).store());
                 self.clouds.insert(
@@ -565,9 +607,112 @@ impl Host {
                     Arc::new(Cloud::new(open.id(), attached, files)),
                 );
             }
+            // A log that could not be read before its opening is looked at
+            // again here.
+            if attached_now && !location.arriving() && head_of(&open) == 0 {
+                crate::arrival::mark(&location)?;
+            }
+            if location.arriving() {
+                self.arriving.insert(drive.to_owned());
+            }
+            self.attachments.insert(drive.to_owned(), attachment);
             self.stores.insert(drive.to_owned(), open);
         }
         Ok(&self.stores[drive])
+    }
+
+    /// What this computer holds of the Boom of `drive`, its store opened
+    /// where it is not. A store with no entry, or with a part of its log, is
+    /// opened again where the drive's attachment is another than it opened
+    /// with, so a computer that is attached again waits out no refusal of
+    /// the attachment before.
+    pub async fn arrival(&mut self, drive: &str) -> Result<Arrival, Failure> {
+        let head = head_of(self.store(drive).await?);
+        if head > 0 && !self.arriving.contains(drive) {
+            return Ok(Arrival::Whole);
+        }
+        let attachment = self
+            .accounts
+            .as_ref()
+            .and_then(|accounts| accounts.attachment(drive));
+        if self.attachments.get(drive) != Some(&attachment) {
+            self.clouds.remove(drive);
+            self.arriving.remove(drive);
+            if let Some(open) = self.stores.remove(drive) {
+                let _ = open.shut().await;
+            }
+            self.store(drive).await?;
+        }
+        self.arrived(drive)
+    }
+
+    /// What this computer holds of the Boom of `drive`, whose store is
+    /// open. Once the store holds every event that the cloud held, it takes
+    /// the store's mark away.
+    fn arrived(&mut self, drive: &str) -> Result<Arrival, Failure> {
+        let open = &self.stores[drive];
+        let head = head_of(open);
+        let marked = self.arriving.contains(drive);
+        let arrival = match (open.health(), open.backend()) {
+            (
+                SyncHealth::Cloud(sync),
+                Backend::Cloud { origin, .. } | Backend::Given { origin, .. },
+            ) => {
+                if head > 0 && (!marked || sync.caught_up) {
+                    Arrival::Whole
+                } else if head == 0 && sync.caught_up && sync.connected {
+                    // The mark stays: the cloud's log may take an entry yet.
+                    return Ok(Arrival::Empty);
+                } else {
+                    return Ok(Arrival::Arriving {
+                        origin: origin.as_str().to_owned(),
+                        sync: Box::new(sync),
+                    });
+                }
+            }
+            _ if head == 0 => Arrival::Empty,
+            _ if marked => {
+                return Err(crate::arrival::part_left(&crate::store::Location::new(
+                    &self.folder,
+                    drive,
+                )))
+            }
+            _ => Arrival::Whole,
+        };
+        if marked {
+            crate::arrival::unmark(&crate::store::Location::new(&self.folder, drive))?;
+            self.arriving.remove(drive);
+            if arrival == Arrival::Whole {
+                (self.say)(&format!(
+                    "the Boom of the drive {drive} arrived whole, to entry {head}"
+                ));
+            }
+        }
+        Ok(arrival)
+    }
+
+    /// Takes the mark away from each store whose Boom arrived since the
+    /// last look.
+    pub fn see_arrivals(&mut self) {
+        let drives: Vec<String> = self.arriving.iter().cloned().collect();
+        for drive in drives {
+            if self.stores.contains_key(&drive) {
+                // A mark that stays is looked at again at the next look.
+                let _ = self.arrived(&drive);
+            }
+        }
+    }
+
+    /// Not run, saying how far it is, while the Boom of `drive` is still
+    /// arriving, so no command of any version reads a part of a log or
+    /// writes a first entry of its own.
+    async fn goes_on(&mut self, drive: &str) -> Result<(), Failure> {
+        match self.arrival(drive).await? {
+            Arrival::Whole | Arrival::Empty => Ok(()),
+            Arrival::Arriving { sync, origin } => Err(Failure::not_run(crate::arrival::words(
+                drive, &sync, &origin,
+            ))),
+        }
     }
 
     /// The backend of `drive`'s store, where the host holds it.
@@ -778,14 +923,20 @@ impl Host {
     }
 
     /// Whether a store of the host holds an event that waits to sync with
-    /// its object.
+    /// its object, or is connected to it and still pulls its first log.
     pub fn waits_to_sync(&self) -> bool {
-        self.stores.values().any(|open| {
-            matches!(open.backend(), Backend::Cloud { .. })
-                && open
-                    .log()
-                    .is_some_and(|log| !log.sync_state().borrow().pending.is_empty())
-        })
+        let pulls = self.arriving.iter().any(|drive| {
+            self.stores.get(drive).is_some_and(|open| {
+                matches!(open.health(), SyncHealth::Cloud(sync) if sync.connected && !sync.caught_up)
+            })
+        });
+        pulls
+            || self.stores.values().any(|open| {
+                matches!(open.backend(), Backend::Cloud { .. })
+                    && open
+                        .log()
+                        .is_some_and(|log| !log.sync_state().borrow().pending.is_empty())
+            })
     }
 
     /// Shuts each store, so its locks are free.
@@ -793,6 +944,41 @@ impl Host {
         for (_, open) in self.stores.drain() {
             let _ = open.shut().await;
         }
+    }
+}
+
+/// The number of the last event of the log of `open`, 0 for none.
+fn head_of(open: &OpenStore) -> i64 {
+    open.log()
+        .map_or(0, |log| log.sync_state().borrow().local_head.global)
+}
+
+/// Waits up to `within` for the Boom of `drive` to be whole here, and holds
+/// the host only for each look
+/// (a-call-that-can-wait-never-holds-a-queue). It ends at once where the
+/// cloud says that its log is empty, refuses the drive to this computer, or
+/// could not be reached since the ask came.
+async fn arrive(
+    host: &tokio::sync::Mutex<Host>,
+    drive: &str,
+    within: Duration,
+) -> Result<Arrival, Failure> {
+    let began = time::OffsetDateTime::now_utc();
+    let until = tokio::time::Instant::now() + within.min(crate::arrival::LONGEST);
+    loop {
+        let arrival = host.lock().await.arrival(drive).await?;
+        let Arrival::Arriving { sync, .. } = &arrival else {
+            return Ok(arrival);
+        };
+        let unreached = !sync.connected
+            && sync
+                .last_error
+                .as_ref()
+                .is_some_and(|failure| failure.at >= began);
+        if sync.token_refusal.is_some() || unreached || tokio::time::Instant::now() >= until {
+            return Ok(arrival);
+        }
+        tokio::time::sleep(ARRIVAL_LOOK).await;
     }
 }
 
@@ -1510,6 +1696,7 @@ pub async fn serve_while(
                 // A command holds the host while it reads and while it
                 // writes: this look then starts no send and no fetch.
                 if let Ok(mut host) = host.try_lock() {
+                    host.see_arrivals();
                     host.send_waiting();
                     host.fetch_lacking();
                     host.say_what_changed();
@@ -1644,6 +1831,7 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
     let identity = host.lock().await.identity.clone();
     let read = |drive: String, asks: Reading| async move {
         let mut host = host.lock().await;
+        host.goes_on(&drive).await?;
         let settled = match asks.settled {
             true => Some(host.settled(&drive).await?),
             false => None,
@@ -1664,6 +1852,9 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
     match ask["ask"].as_str() {
         Some("commit") => {
             let base = ask["base"].as_u64().unwrap_or(0);
+            if let Err(failure) = host.lock().await.goes_on(&drive).await {
+                return failed(failure);
+            }
             match commit(host, &drive, base, events_of(ask)).await {
                 Ok(Committed::Committed(last)) => json!({"answer": "committed", "last": last}),
                 Ok(Committed::Moved(last)) => json!({"answer": "moved", "last": last}),
@@ -1671,13 +1862,30 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
             }
         }
         Some("look") => {
-            let looked = host.lock().await.look(&drive, &events_of(ask)).await;
+            let mut host = host.lock().await;
+            let looked = match host.goes_on(&drive).await {
+                Ok(()) => host.look(&drive, &events_of(ask)).await,
+                still => still,
+            };
             match looked {
                 Ok(()) => json!({"answer": "takes"}),
                 Err(failure) => failed(failure),
             }
         }
-        _ => failed(Failure::refused(format!("{ANSWERS} look, commit and end"))),
+        Some("arrive") => {
+            let within = Duration::from_millis(ask["within_ms"].as_u64().unwrap_or(0));
+            match arrive(host, &drive, within).await {
+                Ok(Arrival::Whole) => json!({"answer": "whole"}),
+                Ok(Arrival::Empty) => json!({"answer": "empty"}),
+                Ok(Arrival::Arriving { sync, origin }) => failed(Failure::not_run(
+                    crate::arrival::words(&drive, &sync, &origin),
+                )),
+                Err(failure) => failed(failure),
+            }
+        }
+        _ => failed(Failure::refused(format!(
+            "{ANSWERS} look, arrive, commit and end"
+        ))),
     }
 }
 
@@ -2018,6 +2226,28 @@ impl Client {
                 self.answerer
             ))),
             Err(Failure::Refused(why)) if why.starts_with(ANSWERS) => Ok(Looked::Unasked),
+            Err(failure) => Err(failure),
+        }
+    }
+
+    /// Waits up to `within` for the Boom of `drive` to come from the cloud
+    /// through `boom host`: whether the store then holds the whole log, or
+    /// its source is empty too. Not run, saying how far it is or what stops
+    /// it, where it is neither.
+    pub fn arrive(&mut self, drive: &str, within: Duration) -> Result<Arrival, Failure> {
+        let within = u64::try_from(within.as_millis()).unwrap_or(u64::MAX);
+        match self.ask(&json!({"ask": "arrive", "drive": drive, "within_ms": within})) {
+            Ok(answer) if answer["answer"] == "whole" => Ok(Arrival::Whole),
+            Ok(answer) if answer["answer"] == "empty" => Ok(Arrival::Empty),
+            Ok(answer) => Err(Failure::not_run(format!(
+                "{} gave no answer to an arrival: {answer}",
+                self.answerer
+            ))),
+            Err(Failure::Refused(why)) if why.starts_with(ANSWERS) => {
+                Err(Failure::not_run(format!(
+                    "the Boom of the drive {drive} is not whole on this computer yet, and the boom host that runs is of an older boom, which cannot say how far it is: run the command again once that boom host has ended, ten minutes after its last command"
+                )))
+            }
             Err(failure) => Err(failure),
         }
     }

@@ -553,11 +553,10 @@ fn a_read_with_no_boom_host() {
 #[test]
 fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
     let mut place = Place::new();
-    attached(&mut place, &["d-1"]);
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    super::support::end_host(&place.store);
+    attached(&mut place, &["d-1"]);
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );
@@ -642,12 +641,10 @@ pub(super) fn attached(place: &mut Place, drives: &[&str]) {
 #[test]
 fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let mut place = Place::new();
-    attached(&mut place, &["d-1"]);
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    // `boom init` started one; it ends, so the proposal finds none.
-    super::support::end_host(&place.store);
+    attached(&mut place, &["d-1"]);
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );

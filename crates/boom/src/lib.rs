@@ -21,6 +21,7 @@ pub use boom_judge::{
 pub(crate) use boom_judge::{grouped, hex};
 pub use boom_judge::{sha256_hex, Failure};
 
+pub mod arrival;
 pub mod batch;
 pub mod cli;
 pub mod db;

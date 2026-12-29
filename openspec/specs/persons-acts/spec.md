@@ -34,6 +34,25 @@ security key an owner registered, accepts or rejects (interview:
 - **WHEN** ada added ada's second key to ada, and `boom init --person ada --key <ada's second key>` runs on that store
 - **THEN** it exits 0 answering as the first did, and nothing is appended
 
+### Requirement: No second first entry for a drive of the cloud
+
+`boom init` SHALL write a first entry for a drive that an account's `host.toml` names only where the cloud says that the drive's log is empty. Where the cloud's log holds entries, boom SHALL bring them first and answer as on a store that exists. Where nothing says that the log is empty, `boom init` SHALL exit 2, say why, ask for no signature and write nothing.
+
+#### Scenario: The cloud holds the log
+
+- **WHEN** the cloud's log of the drive `d-1` begins with ada's registration, the computer has no store of `d-1`, and `boom init --person bo --key <bo's key> --drive d-1` runs
+- **THEN** it exits 2 saying that the store exists and its first owner is ada, and nothing is appended
+
+#### Scenario: The cloud's log is empty
+
+- **WHEN** the cloud says that the log of `d-1` is empty, and `boom init --person ada --key <ada's key> --drive d-1` runs
+- **THEN** the log holds one entry, ada's registration
+
+#### Scenario: The cloud cannot be asked
+
+- **WHEN** an account's `host.toml` names `d-1`, the cloud refuses each connection, and `boom init` runs for `d-1`
+- **THEN** it exits 2, says that the cloud could not be reached, and writes no entry
+
 ### Requirement: Only a security key is registered
 
 boom SHALL register, or add to a person, only a key that signs with its person present, a security key of type `sk-ssh-ed25519@openssh.com` or `sk-ecdsa-sha2-nistp256@openssh.com`, and SHALL refuse any other, naming its type.

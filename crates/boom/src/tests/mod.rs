@@ -13,6 +13,7 @@ mod support;
 mod acts;
 mod acts_of_notes;
 mod approvals;
+mod arrival;
 mod attachments;
 mod authors;
 mod batches;

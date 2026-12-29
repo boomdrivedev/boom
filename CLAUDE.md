@@ -212,7 +212,15 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive an account's `host.toml` names; a command
 asks it first on `host.sock`, else opens the store alone, and only a
-write to a drive that an account's `host.toml` names starts it. Its run
+write to a drive that an account's `host.toml` names starts it, or a
+command that waits for such a drive's Boom. Where the store of such a
+drive is not made or holds no entry, boom host makes it and pulls the
+log, marks it with the file `arriving` until it is whole, and runs no
+read, commit or look on it meanwhile. A command waits up to 10 seconds,
+then exits 3 with one line that says how far it is or what stops it. A
+hook waits for nothing and gives nothing. `boom init` and `boom import
+ledger` refuse for such a drive unless the cloud says that its log is
+empty (`crates/boom/src/arrival.rs`). Its run
 is weir-resident's, with the folder of boom's stores as its state
 folder: boom host keeps the newest version that has run as it in
 `resident/newest` there, and a `boom host` older than it, or of no

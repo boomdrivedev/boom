@@ -421,7 +421,8 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none. A command of a newer version than the
+  events sync. A read starts none, but where it waits for the Boom of a
+  drive that the computer joined. A command of a newer version than the
   `boom host` that answers it has it take over, one time, and goes on as
   where none answers once it has ended. An older command, and one of no
   version, uses it as it is and never ends it, and `boom host` refuses
@@ -445,6 +446,18 @@ claims that hold.
   version where it is recorded, starts none: it says why, naming the
   newer version and the file, and exits 3. A person removes the file to
   run an older one on purpose.
+- **A computer that joins a drive gets its Boom by itself.** Where an
+  account's `host.toml` names the drive and the computer has no store of
+  it, or one with no entry, the first command starts `boom host`, which
+  makes the store and pulls the drive's log from the cloud. The command
+  waits up to 10 seconds for it. Where more is to come, it exits 3 and
+  says in one line how many entries came, and it never answers from a
+  part of the log. The file `arriving` in the store's folder marks a
+  store that is not whole yet. A session's hook waits for nothing and
+  gives nothing until the Boom is whole. A cloud that cannot be reached,
+  a refused key and a drive that the account does not hold any more are
+  one line each, with the way on. `boom init` and `boom import ledger`
+  refuse for such a drive unless the cloud says that its log is empty.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each

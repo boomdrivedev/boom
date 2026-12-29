@@ -216,6 +216,28 @@ fn a_ledger_moved() {
     assert_eq!(place.show(&target)["body"], support::BODY);
 }
 
+/// A ledger moves into no store of a drive that an account's `host.toml`
+/// names while the cloud cannot say that the drive's log is empty: refused,
+/// and no entry is written.
+#[test]
+fn a_drive_whose_cloud_cannot_be_asked() {
+    let mut place = Place::new();
+    let (ledger, _, _) = three(&place);
+    super::host::attached(&mut place, &[boom::store::LOCAL]);
+    place.env.arrival_wait = boom::store::ArrivalWait(std::time::Duration::from_millis(200));
+    let refused = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(refused.code, 2, "{refused:?}");
+    assert!(
+        refused
+            .stderr
+            .contains("boom import ledger writes no first entry for the drive local"),
+        "{refused:?}"
+    );
+    support::end_host(&place.store);
+    let log = place.location().event_log();
+    assert_eq!(boom::arrival::log_is_empty(&log), Some(true));
+}
+
 /// A move into a store that holds an entry that the file does not is
 /// refused, and the store does not change.
 #[test]

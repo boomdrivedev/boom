@@ -76,7 +76,13 @@ async fn pulled_into(
 }
 
 /// [`pulled_into`] the machine's folder, on its tasks.
-async fn pulled(machine: &Machine, drive: &str, base: u64, name: &str, files: &[Vec<u8>]) {
+pub(super) async fn pulled(
+    machine: &Machine,
+    drive: &str,
+    base: u64,
+    name: &str,
+    files: &[Vec<u8>],
+) {
     pulled_into(
         &machine.folder(),
         (&machine.tasks, &machine.stop),

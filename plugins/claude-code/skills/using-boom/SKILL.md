@@ -134,7 +134,10 @@ written in the person's name:
   their name with no key. You never send a person's notes, though no
   key signs a send.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
-  an owner sets up the store, its persons and its repositories.
+  an owner sets up the store, its persons and its repositories. Never
+  offer `boom init` for a drive that an account holds: its Boom comes
+  from the cloud by itself, and a command that says it is still arriving
+  is one to run again.
 - `boom key add` and `boom key remove`: an owner adds a key to a
   person, such as the key of their passkey, or removes one, signed with
   the owner's key. You never add or remove a person's key.

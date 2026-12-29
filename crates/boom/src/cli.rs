@@ -59,6 +59,9 @@ pub struct Env {
     /// How long a person's act waits for `boom host` to push what it is
     /// on.
     pub push_wait: store::PushWait,
+    /// How long a command waits for the first pull of the Boom of a drive
+    /// that this computer joined.
+    pub arrival_wait: store::ArrivalWait,
     /// The versions of boom's store that a command opens it speaking.
     pub store_speaks: store::Speaks,
     /// The clock.
@@ -108,6 +111,7 @@ impl Env {
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
             push_wait: store::PushWait::default(),
+            arrival_wait: store::ArrivalWait::default(),
             store_speaks: store::Speaks::default(),
             clock: Clock::System,
             wait_poll: WAIT_POLL,
@@ -2503,6 +2507,7 @@ fn init(
 ) -> Result<Answer, Failure> {
     let signer = keys.signer(key)?;
     let public_key = signer.public_key();
+    path.may_begin("boom init")?;
     if path.exists() && Store::create_or_open(path)?.last()? > 0 {
         let state = Store::open(path)?.state_for(&Scope::default())?;
         return match state
@@ -8084,8 +8089,10 @@ fn query(
     };
     let path = path?;
     repository::check_launcher(env.boom_repository.as_deref())?;
-    if if_declared && !path.exists() {
+    if if_declared && !path.exists() && !path.attached() {
         // No store where it would open one: no store made, nothing said.
+        // The Boom of a drive that an account holds is on its way, and is
+        // never answered as if it held no claim.
         return Ok(nothing());
     }
     let mut store = Store::open(&path)?;
@@ -8870,7 +8877,7 @@ fn terms_found(
     if let Some(named) = &check.named {
         repository::check_name(named).map_err(Failure::Refused)?;
     }
-    if check.if_declared && !path.exists() {
+    if check.if_declared && !path.exists() && !path.attached() {
         return Ok(None);
     }
     let read = store::read_terms(&path)?;

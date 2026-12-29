@@ -193,11 +193,11 @@ mod at_a_commit {
             .clone()
             .unwrap()
             .join("flume/accounts");
-        cloud.attach(&accounts, "acc-1", &["d-1"]);
-        place.env.start_host = Starter(start);
         let ada = place.key("ada", 1);
         let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
         assert_eq!(init.code, 0, "{init:?}");
+        cloud.attach(&accounts, "acc-1", &["d-1"]);
+        place.env.start_host = Starter(start);
         let folder = place.store.clone();
         cloud.look(move || hosts_last(&folder));
         let image = svg("the parts");
@@ -424,11 +424,11 @@ mod a_failed_send {
             .clone()
             .unwrap()
             .join("flume/accounts");
-        cloud::attach_at(&accounts, "acc-1", REFUSING, &["d-1"]);
-        place.env.start_host = Starter(start_briefly);
         let ada = place.key("ada", 1);
         let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
         assert_eq!(init.code, 0, "{init:?}");
+        cloud::attach_at(&accounts, "acc-1", REFUSING, &["d-1"]);
+        place.env.start_host = Starter(start_briefly);
         let folder = place.dir.path().join("narrative");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("parts.svg"), svg("the parts")).unwrap();

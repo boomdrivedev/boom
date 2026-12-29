@@ -11,7 +11,7 @@ records as its tables, the views always computed from the log
 
 ### Requirement: A store for each drive on the machine
 
-boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init` and `boom import ledger` SHALL make a store.
+boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened through `weir-resident`, in `stores/boom_<drive>/` of the folder that `--store` names, or else of `boom/` under `$XDG_DATA_HOME`, or under `~/.local/share/` where `XDG_DATA_HOME` is unset or empty. The drive SHALL be `--drive <id>`, else `BOOM_DRIVE`, else `local`. Only `boom init`, `boom import ledger` and `boom host` SHALL make a store, and `boom host` SHALL write no first entry.
 
 #### Scenario: The default store
 
@@ -30,12 +30,12 @@ boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened t
 
 #### Scenario: No store yet
 
-- **WHEN** `boom propose` runs where the drive's store holds no event
+- **WHEN** `boom propose` runs where the drive's store holds no event, and no account's `host.toml` names the drive
 - **THEN** it exits 3 naming the store and saying `boom init` makes one, and no folder is made
 
 ### Requirement: A drive with no store is told the stores of its folder
 
-Where the drive's store holds no event, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.
+Where the drive has no entry, here or in the cloud, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.
 
 #### Scenario: An old ledger file beside it
 
@@ -46,6 +46,15 @@ Where the drive's store holds no event, boom SHALL name the drive and, by drive,
 
 - **WHEN** the ledger file `boom.sqlite` beside the stores was moved into the store of the drive A, and `boom show <name> --drive B` runs where the drive B has no store
 - **THEN** it exits 3, names the drive B, names the drive A among the stores of the folder with `BOOM_DRIVE=<drive>`, says that the store of the drive A holds the entries of `boom.sqlite`, says that `boom init` makes one, offers no `boom import ledger`, and makes no folder
+
+### Requirement: An account's host.toml that does not read
+
+Where the drive's store holds no event, no account's `host.toml` that reads names the drive, and one does not read, boom SHALL exit 3 and name each that does not read. It SHALL make no store and offer no `boom init`.
+
+#### Scenario: One that does not read
+
+- **WHEN** the `host.toml` of the one account does not read, and `boom query --drive d-1 --repository shop` runs with no store of `d-1`
+- **THEN** boom exits 3, names that file, and makes no store
 
 ### Requirement: The views are the store's tables
 

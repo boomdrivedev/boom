@@ -125,7 +125,7 @@ Where no `boom host` answers, a command SHALL open the drive's store itself, wit
 
 ### Requirement: Only a write to a drive that host.toml names starts boom host
 
-Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host`. A read SHALL start none. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
+Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host`. A read SHALL start none, but where it waits for the Boom of a drive that the computer joined. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
 
 #### Scenario: A write to a drive of the cloud
 
@@ -139,7 +139,7 @@ Where no `boom host` answers, a command that writes to a drive whose store syncs
 
 #### Scenario: A read starts none
 
-- **WHEN** no `boom host` runs, an account's `host.toml` names the drive `<id>`, and `boom query --drive <id> --repository shop` runs
+- **WHEN** no `boom host` runs, an account's `host.toml` names the drive `<id>`, whose store here is whole, and `boom query --drive <id> --repository shop` runs
 - **THEN** no `boom host` runs after it
 
 #### Scenario: A write to the drive local
@@ -152,9 +152,80 @@ Where no `boom host` answers, a command that writes to a drive whose store syncs
 - **WHEN** no `boom host` runs, an account's `host.toml` names the drive `d-1` alone, and `boom propose --drive d-2` runs
 - **THEN** the proposal is committed to the store of `d-2` opened alone, and no `boom host` runs after it
 
+### Requirement: A computer that joins a drive gets its Boom by itself
+
+Where an account's `host.toml` names the drive, and its store here is not made, holds no event or does not hold the whole log yet, a command SHALL open it through `boom host`, which it starts where none answers. `boom host` SHALL make the store with the cloud as its backend, pull the log, and write no first entry. The command SHALL wait up to 10 seconds for the whole log, and then answer.
+
+#### Scenario: The first command
+
+- **WHEN** an account's `host.toml` names the drive `d-1`, whose log in the cloud holds 3 entries, the computer has no store of `d-1`, no `boom host` runs, and `boom log --drive d-1 --json` runs
+- **THEN** it starts `boom host`, which makes the store and pulls the log, and it exits 0 with the 3 entries
+
+#### Scenario: A write first
+
+- **WHEN** the first command on that computer is `boom propose --drive d-1`
+- **THEN** the proposal is entry 4, after the 3 entries of the cloud
+
+#### Scenario: An empty log laid by hand
+
+- **WHEN** the folder `stores/boom_d-1/` holds an `eventlog.db` with no event, and `boom log --drive d-1` runs
+- **THEN** boom brings the Boom of `d-1` into that store, and answers from the whole log
+
+#### Scenario: The drive's store put aside
+
+- **WHEN** the folder `stores/boom_d-1/` is moved away while no `boom host` runs, an account's `host.toml` still names `d-1`, and `boom log --drive d-1` runs
+- **THEN** boom makes the store again and brings the cloud's whole log into it
+
+### Requirement: A store that is not whole yet has a mark
+
+`boom host` SHALL mark a store with the file `arriving` in the store's folder before its first pull, and take the mark away once the store holds an entry and every event that the cloud held. A `boom host` that ends in the middle SHALL leave the mark, and the next command SHALL go on with the pull. No command SHALL name a marked store among the stores of its folder.
+
+#### Scenario: A whole store
+
+- **WHEN** the first command on a computer that joined the drive `d-1` answers
+- **THEN** the folder of the store of `d-1` holds no `arriving`
+
+### Requirement: No command answers from a part of a log
+
+While a store has its mark, each command SHALL exit 3 once its wait ends, with one line that says that the drive's Boom is still arriving, and how many of its entries came. `boom host` SHALL run no `read`, `commit` or `look` on such a store, whatever the version of the command that asks. Where the store holds a part of its log and no account's `host.toml` names the drive any more, a command SHALL exit 3 and say so.
+
+#### Scenario: A command while the first pull runs
+
+- **WHEN** 2 of the 3 entries of the drive `d-1` came to the computer, and `boom query --drive d-1 --repository shop` runs
+- **THEN** it exits 3, gives no claim, and its one line on standard error says that the Boom of `d-1` is still arriving, 2 of 3 entries so far
+
+#### Scenario: A boom host that ends in the middle
+
+- **WHEN** the `boom host` that brought those 2 entries ends, and `boom log --drive d-1` runs while the cloud answers
+- **THEN** boom starts another `boom host`, which brings the third entry, and the command gives all 3
+
+### Requirement: A Boom that cannot come says why in one line
+
+Where the cloud cannot be reached, refuses the computer's key, or says that the account does not hold the drive, a command that waits for the drive's Boom SHALL exit 3 with one line that names the cause and the way on, and SHALL NOT name `boom init`. The store that is left SHALL keep its mark, so no later command takes it for a drive with no rules. Once the drive's attachment is another, `boom host` SHALL open the store with it at the next ask, with no wait for the hour of a refusal.
+
+#### Scenario: The cloud away
+
+- **WHEN** the computer has no store of the drive `d-1`, which an account's `host.toml` names, the cloud refuses each connection, and `boom query --drive d-1 --repository shop` runs
+- **THEN** it exits 3 with one line that names the cloud's address and says to run the command again once it can be reached
+
+#### Scenario: A refused key
+
+- **WHEN** the cloud refuses the computer's key, and `boom query --drive d-1 --repository shop` runs
+- **THEN** it exits 3 with one line that says so and names `flume host attach`
+
+#### Scenario: Attached again
+
+- **WHEN** the computer is then attached again with a key that the cloud takes, and `boom log --drive d-1` runs while the same `boom host` runs
+- **THEN** it gives the whole log
+
+#### Scenario: A drive that the account does not hold any more
+
+- **WHEN** the cloud answers the ask for the sync token of the store of `d-1` that the account holds no such drive
+- **THEN** the command exits 3 with one line that says so, and names `flume host attach` and `--drive`
+
 ### Requirement: boom host ends when idle
 
-`boom host` SHALL end once no ask has come for 10 minutes and none of its stores holds an event that waits to sync. It SHALL end when a command's ask to end or to take over passes, and when it is stopped. It SHALL shut each store before it exits.
+`boom host` SHALL end once no ask has come for 10 minutes, none of its stores holds an event that waits to sync, and none that is connected to the cloud still pulls its first log. It SHALL end when a command's ask to end or to take over passes, and when it is stopped. It SHALL shut each store before it exits.
 
 #### Scenario: Idle
 
