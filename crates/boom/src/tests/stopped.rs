@@ -23,6 +23,7 @@ use weir_resident::kit::{self, Setup};
 
 const MONEY: &str = "money-has-currency";
 const ANSWERED: &str = "v6.IntentAnswered";
+const ORIGIN: &str = "elaboration:shop/refunds";
 
 /// What boom says of the tables that stop before entry `number`, `event`.
 fn stale(number: u64, event: &str) -> String {
@@ -158,6 +159,7 @@ fn a_read_of_a_stopped_store_says_that_it_is_stale() {
         &["search", "--proposed", "--all"],
         &["show", MONEY],
         &["sends", "--after", "0"],
+        &["rounds", "--origin", ORIGIN],
         &["intents"],
         &["intent", "acts", "--after", "0"],
     ] {
@@ -337,6 +339,7 @@ fn a_position_never_passes_the_stop() {
     stopped_store(&place, ANSWERED);
     for args in [
         &["sends", "--after", "0"][..],
+        &["rounds", "--origin", ORIGIN, "--after", "0"],
         &["intent", "acts", "--after", "0"],
     ] {
         let answer = place.json(args);
@@ -353,6 +356,7 @@ fn a_position_after_the_stop_is_refused() {
     stopped_store(&place, ANSWERED);
     for args in [
         &["sends", "--after", "3"][..],
+        &["rounds", "--origin", ORIGIN, "--after", "3"],
         &["intent", "acts", "--after", "3"],
     ] {
         let outcome = place.run(args);

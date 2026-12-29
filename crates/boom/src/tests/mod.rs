@@ -53,6 +53,7 @@ mod member_acts;
 mod narratives;
 mod note_sends;
 mod notes;
+mod origin_rounds;
 mod page;
 mod page_acts;
 mod page_sends;

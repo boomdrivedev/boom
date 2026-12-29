@@ -508,6 +508,21 @@ enum Command {
         #[arg(long, value_name = "TIME")]
         timeout: Option<String>,
     },
+    /// Give each round of an origin that ended after a reader's position,
+    /// the oldest first, each with where it began and ended, its end and
+    /// its acts as `boom wait` gives them, then the versions that wait now,
+    /// and the log's last entry, which the reader saves as its next
+    /// position. It writes nothing and waits for nothing.
+    Rounds {
+        /// The origin: `elaboration:<repository>/<name>` or
+        /// `git:<repository>@<commit>:<path>`.
+        #[arg(long, value_name = "ORIGIN")]
+        origin: String,
+        /// The reader's position, the number of the last entry it read; 0
+        /// by default, for every round.
+        #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
+        after: u64,
+    },
     /// Walk the links from an entry: each entry it reaches back through
     /// its links, and each entry whose links reach it, forward.
     Lineage {
@@ -1393,21 +1408,24 @@ fn wait_input(
                 version: version.to_owned(),
             })
         }
-        (None, Some(origin)) => {
-            let parsed = if origin.starts_with(crate::claim::ELABORATION) {
-                Origin::elaboration(origin)
-            } else if origin.starts_with(crate::claim::GIT) {
-                Origin::git(origin)
-            } else {
-                Err(format!(
-                    "boom wait --origin names an elaboration, elaboration:<repository>/<name>, or a file in a commit, git:<repository>@<commit>:<path>: {origin} is neither"
-                ))
-            };
-            Target::Origin(parsed.map_err(Failure::Refused)?)
-        }
+        (None, Some(origin)) => Target::Origin(round_origin("wait", origin)?),
     };
     let timeout = timeout.map(wait_time).transpose()?;
     Ok((target, timeout))
+}
+
+/// The origin whose rounds `boom <command> --origin` reads.
+fn round_origin(command: &str, origin: &str) -> Result<Origin, Failure> {
+    let parsed = if origin.starts_with(crate::claim::ELABORATION) {
+        Origin::elaboration(origin)
+    } else if origin.starts_with(crate::claim::GIT) {
+        Origin::git(origin)
+    } else {
+        Err(format!(
+            "boom {command} --origin names an elaboration, elaboration:<repository>/<name>, or a file in a commit, git:<repository>@<commit>:<path>: {origin} is neither"
+        ))
+    };
+    parsed.map_err(Failure::Refused)
 }
 
 /// A time as `--timeout` gives it: a whole number with `s`, `m` or `h`.
@@ -1456,12 +1474,7 @@ fn round_act_words(act: &crate::round::RoundAct) -> String {
         .as_deref()
         .map(|person| format!(" by {person}"))
         .unwrap_or_default();
-    let versions = act
-        .versions
-        .iter()
-        .map(|named| format!("{}@{}", named.name, named.version))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let versions = named_words(&act.versions).join(", ");
     let mut words = format!("{what}{by} in entry {}: {versions}\n", act.entry);
     if let Some(reason) = &act.reason {
         words.push_str(&format!("  reason: {reason}\n"));
@@ -1476,6 +1489,36 @@ fn round_act_words(act: &crate::round::RoundAct) -> String {
         }
     }
     words
+}
+
+/// An act of a round as JSON, the one form that `boom wait` and `boom
+/// rounds` give.
+fn round_act_json(act: &crate::round::RoundAct) -> Value {
+    json!({
+        "act": act.act.as_str(),
+        "entry": act.entry,
+        "person": act.person,
+        "at": act.at,
+        "reason": act.reason,
+        "versions": named_words(&act.versions),
+        "notes": act.notes.iter().map(note_json).collect::<Vec<_>>(),
+    })
+}
+
+/// The end of a round in words.
+fn end_words(ended: crate::round::End) -> &'static str {
+    match ended {
+        crate::round::End::SentBack => "sent back",
+        other => other.as_str(),
+    }
+}
+
+/// Each of `versions` as `<name>@<version>`.
+fn named_words(versions: &[Named]) -> Vec<String> {
+    versions
+        .iter()
+        .map(|named| format!("{}@{}", named.name, named.version))
+        .collect()
 }
 
 /// The answer of `boom wait`, `boom-wait/1`, with its exit code: 0, 3
@@ -1494,39 +1537,18 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
                 End::SentBack => 3,
                 End::Dropped => 4,
             };
-            let ended_words = match ended {
-                End::SentBack => "sent back",
-                other => other.as_str(),
-            };
-            let mut words = format!("Boom: the round on {target_words} ended: {ended_words}.\n");
+            let mut words = format!(
+                "Boom: the round on {target_words} ended: {}.\n",
+                end_words(*ended)
+            );
             for act in acts {
                 words.push_str(&round_act_words(act));
             }
-            let listed: Vec<Value> = acts
-                .iter()
-                .map(|act| {
-                    json!({
-                        "act": act.act.as_str(),
-                        "entry": act.entry,
-                        "person": act.person,
-                        "at": act.at,
-                        "reason": act.reason,
-                        "versions": act
-                            .versions
-                            .iter()
-                            .map(|named| format!("{}@{}", named.name, named.version))
-                            .collect::<Vec<_>>(),
-                        "notes": act.notes.iter().map(note_json).collect::<Vec<_>>(),
-                    })
-                })
-                .collect();
+            let listed: Vec<Value> = acts.iter().map(round_act_json).collect();
             (code, Some(ended.as_str()), listed, Vec::new(), words)
         }
         Round::Waits { waiting } => {
-            let waiting: Vec<String> = waiting
-                .iter()
-                .map(|named| format!("{}@{}", named.name, named.version))
-                .collect();
+            let waiting = named_words(waiting);
             let words = if waiting.is_empty() {
                 format!("Boom: the time ended, and no version of {target_words} is proposed yet.\n")
             } else {
@@ -1973,6 +1995,10 @@ fn execute(
             )?))
         }
         Command::Sends { after } => sends(&path?, after),
+        Command::Rounds { origin, after } => {
+            let origin = round_origin("rounds", &origin)?;
+            rounds(&path?, &origin, after)
+        }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Sign { .. } => unreachable!("boom sign answers before a command answers"),
         Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
@@ -5945,6 +5971,76 @@ fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
                 "head": head,
                 "stopped": conn.stopped()?,
                 "sends": read.sends.iter().map(crate::sends::Send::json).collect::<Vec<_>>(),
+            }),
+            words,
+        })
+    })
+}
+
+/// `boom rounds`: each round of `origin` that ended after the entry
+/// `after`, the oldest first, the round that goes on, and the log's last
+/// entry, which the reader saves as its next position
+/// (boom-rounds-gives-the-rounds-of-an-origin-after-a-readers-position),
+/// `boom-rounds/1`. It reads the store one time and writes nothing, and
+/// refuses a position after the log's last entry, as `boom sends` does.
+fn rounds(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure> {
+    let mut store = Store::open(path)?;
+    store.read(|conn| {
+        let read = crate::round::rounds(conn, origin, after)?;
+        let head = read.head;
+        if after > head {
+            return Err(past_the_end(after, head, conn.stopped()?.as_ref()));
+        }
+        let origin = origin.words();
+        let mut words = String::new();
+        if read.rounds.is_empty() {
+            words.push_str(&format!(
+                "No round of {origin} ended after entry {after}.\n"
+            ));
+        }
+        for round in &read.rounds {
+            words.push_str(&format!(
+                "entries {} to {}: the round on {origin} ended: {}.\n",
+                round.began_in,
+                round.ended_in,
+                end_words(round.ended)
+            ));
+            for act in &round.acts {
+                words.push_str(&round_act_words(act));
+            }
+        }
+        let waits = read.waits.as_ref().map(|open| {
+            let versions = named_words(&open.versions);
+            words.push_str(&format!(
+                "from entry {}: the round on {origin} goes on: {} {}.\n",
+                open.began_in,
+                versions.join(", "),
+                if versions.len() == 1 { "waits" } else { "wait" }
+            ));
+            json!({"began_in": open.began_in, "versions": versions})
+        });
+        words.push_str(&format!("head: {head}\n"));
+        let rounds: Vec<Value> = read
+            .rounds
+            .iter()
+            .map(|round| {
+                json!({
+                    "began_in": round.began_in,
+                    "ended_in": round.ended_in,
+                    "ended": round.ended.as_str(),
+                    "acts": round.acts.iter().map(round_act_json).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        Ok(Answer {
+            json: json!({
+                "format": "boom-rounds/1",
+                "origin": origin,
+                "after": after,
+                "head": head,
+                "stopped": conn.stopped()?,
+                "rounds": rounds,
+                "waits": waits,
             }),
             words,
         })

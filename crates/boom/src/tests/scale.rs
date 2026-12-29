@@ -234,6 +234,34 @@ fn a_command_does_not_grow_with_the_log() {
     let replayed = large.run(&query);
     assert_eq!(replayed.code, 0, "{replayed:?}");
     assert_eq!(kept.stdout.as_bytes(), replayed.stdout.as_bytes());
+
+    // The rounds of an origin: no event, and no row more on a large log.
+    let origin = ["rounds", "--origin", "elaboration:shop/refunds", "--json"];
+    let mut rows = Vec::new();
+    for (place, ada) in [(&small, &small_ada), (&large, &large_ada)] {
+        let version = place.json(&[
+            "propose",
+            "invariant",
+            "refunds-are-paid-once",
+            "A refund is paid once.",
+            "--origin",
+            "elaboration:shop/refunds",
+            "--provenance",
+            "run-1",
+        ])["version"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        place.accepted("refunds-are-paid-once", &version, ada);
+        let before = store::rows_read();
+        let (events, outcome) = reads(place, &origin);
+        rows.push(store::rows_read() - before);
+        assert_eq!(events, 0, "boom rounds reads no event of the log");
+        let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+        assert_eq!(answer["rounds"][0]["ended"], "accepted", "{answer}");
+    }
+    assert!(rows[0] > 0);
+    assert_eq!(rows[0], rows[1], "the rows that boom rounds reads");
 }
 
 /// The state the tables hold beside the state a replay of the whole log

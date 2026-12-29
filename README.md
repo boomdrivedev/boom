@@ -730,6 +730,15 @@ claims that hold.
   reject or a withdrawal, and 5 when `--timeout` ends first. `--json`
   gives `boom-wait/1`. It writes nothing, and holds the store only while
   it reads. The tool that runs the work waits with it, not the agent.
+- **boom rounds gives each round after a reader's position.** `boom
+  rounds --origin <origin> --after <entry>` gives each round of that
+  origin that ended after the entry, the oldest first: the entries where
+  it began and ended, its end, and its acts as `boom wait` gives them. It
+  then gives the round that goes on, with the versions that wait, and the
+  log's last entry, which the reader saves as its next position. So a
+  reader that was away misses no send back, also where a newer version
+  waits already. `--json` gives `boom-rounds/1`. It writes nothing and
+  waits for nothing.
 - **A person sends the notes written outside a round in one act.** A
   note on an accepted version waits on no round, so no round's end
   sends it. The person sends every note of theirs not yet sent, on
@@ -794,6 +803,7 @@ boom note money-has-currency@<version> --paragraph 0 --selected "its currency" \
   "Say which currencies."
 boom reject shop-end-to-end@<version> --send-back
 boom wait --origin elaboration:shop/the-refunds --timeout 9m
+boom rounds --origin elaboration:shop/the-refunds --after 12
 boom send
 boom sends --after 12
 boom query --elaboration shop/the-refunds

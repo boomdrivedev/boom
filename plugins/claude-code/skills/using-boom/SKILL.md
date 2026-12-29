@@ -159,8 +159,10 @@ The tool that runs the work, not you, reads the notes that a person
 sends outside a round with `boom sends --after <entry>`, after its own
 position, and saves the log's last entry that it gives as its next
 position. Do not run `boom sends` to find work. In the same way, it
-reads the acts on intents with `boom intent acts --after <entry>`. Do
-not run `boom intent acts` to find work.
+reads the acts on intents with `boom intent acts --after <entry>`, and
+the rounds of an origin that ended with `boom rounds --origin <origin>
+--after <entry>`. Do not run `boom intent acts` or `boom rounds` to find
+work.
 
 A note may be on a version of any claim: an invariant, a decision, an
 assumption, a term, a context, a relationship, a narrative or an outline.
