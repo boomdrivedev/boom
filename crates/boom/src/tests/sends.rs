@@ -78,6 +78,22 @@ pub(super) fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
     (event.name.clone(), event.args())
 }
 
+/// Makes the store of the drive `d-1` in `folder` hold one entry, the claim
+/// `first-claim`, committed by a `boom host` of no account on `tasks` under
+/// `stop`. A store of an attached drive with no entry waits for the cloud to
+/// say whether its log is empty
+/// (a-drives-boom-begins-once),
+/// which a cloud that is away never says, so a test of a computer that has
+/// its Boom begins here.
+pub(super) async fn begun_at(folder: &Path, (tasks, stop): (&TaskTracker, &CancellationToken)) {
+    let alone = Mutex::new(Host::new(folder, None, tasks, stop));
+    let committed = host::commit(&alone, "d-1", 0, vec![listing("first-claim", &[])])
+        .await
+        .unwrap();
+    assert_eq!(committed, Committed::Committed(1));
+    alone.lock().await.shut().await;
+}
+
 /// A host's folder of boom's stores and of its accounts, attached to
 /// `cloud` for the drive `d-1`.
 pub(super) struct Machine {
@@ -95,6 +111,11 @@ impl Machine {
             tasks: TaskTracker::new(),
             stop: CancellationToken::new(),
         }
+    }
+
+    /// [`begun_at`] in the machine's folder, on its tasks.
+    pub(super) async fn begun(&self) {
+        begun_at(&self.folder(), (&self.tasks, &self.stop)).await;
     }
 
     /// The folder of boom's stores.
@@ -193,11 +214,11 @@ mod at_a_commit {
             .clone()
             .unwrap()
             .join("flume/accounts");
-        cloud.attach(&accounts, "acc-1", &["d-1"]);
-        place.env.start_host = Starter(start);
         let ada = place.key("ada", 1);
         let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
         assert_eq!(init.code, 0, "{init:?}");
+        cloud.attach(&accounts, "acc-1", &["d-1"]);
+        place.env.start_host = Starter(start);
         let folder = place.store.clone();
         cloud.look(move || hosts_last(&folder));
         let image = svg("the parts");
@@ -257,16 +278,17 @@ mod at_a_commit {
         cloud.hold(&boom::sha256_hex(&held));
         machine.keep("d-1", std::slice::from_ref(&held));
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
             let committed = host::commit(
                 &host,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&held))],
             )
             .await
             .unwrap();
-            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(committed, Committed::Committed(2));
             assert_eq!(cloud.upload_asks(), [[boom::sha256_hex(&held)]]);
             assert!(cloud.puts().is_empty(), "{:?}", cloud.puts());
             host.lock().await.shut().await;
@@ -285,11 +307,12 @@ mod at_a_commit {
         cloud.hold(&held);
         machine.keep("d-1", &files);
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
-            let committed = host::commit(&host, "d-1", 0, vec![listing("a-claim", &files)])
+            let committed = host::commit(&host, "d-1", 1, vec![listing("a-claim", &files)])
                 .await
                 .unwrap();
-            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(committed, Committed::Committed(2));
             let asks: Vec<usize> = cloud.upload_asks().iter().map(Vec::len).collect();
             assert_eq!(asks, [64, 1]);
             let put: Vec<String> = cloud
@@ -424,11 +447,11 @@ mod a_failed_send {
             .clone()
             .unwrap()
             .join("flume/accounts");
-        cloud::attach_at(&accounts, "acc-1", REFUSING, &["d-1"]);
-        place.env.start_host = Starter(start_briefly);
         let ada = place.key("ada", 1);
         let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
         assert_eq!(init.code, 0, "{init:?}");
+        cloud::attach_at(&accounts, "acc-1", REFUSING, &["d-1"]);
+        place.env.start_host = Starter(start_briefly);
         let folder = place.dir.path().join("narrative");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("parts.svg"), svg("the parts")).unwrap();
@@ -475,19 +498,20 @@ mod a_failed_send {
         let listed = file(1);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
             host.lock().await.store("d-1").await.unwrap();
             let began = std::time::Instant::now();
             let committed = host::commit(
                 &host,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
             .unwrap();
             let took = began.elapsed();
-            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(committed, Committed::Committed(2));
             assert!(took >= BRIEF.bound, "it committed after {took:?}");
             assert!(
                 took < BRIEF.bound + Duration::from_secs(5),
@@ -510,20 +534,21 @@ mod a_failed_send {
         let (first, second) = (file(1), file(2));
         machine.keep("d-1", &[first.clone(), second.clone()]);
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(Waits {
                 between: Duration::from_secs(60),
                 ..BRIEF
             }));
-            host::commit(&host, "d-1", 0, vec![listing("a-claim", &[first])])
+            host::commit(&host, "d-1", 1, vec![listing("a-claim", &[first])])
                 .await
                 .unwrap();
             assert_eq!(cloud.upload_asks().len(), 1, "the first send asked");
             cloud.uploads(Uploads::Answered);
             let committed =
-                host::commit(&host, "d-1", 1, vec![listing("another-claim", &[second])])
+                host::commit(&host, "d-1", 2, vec![listing("another-claim", &[second])])
                     .await
                     .unwrap();
-            assert_eq!(committed, Committed::Committed(2));
+            assert_eq!(committed, Committed::Committed(3));
             // The sends hold their token, so a send would ask for uploads
             // first.
             assert_eq!(cloud.upload_asks().len(), 1, "the second commit asked");
@@ -589,11 +614,12 @@ mod waiting_events {
         let listed = file(1);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
             host::commit(
                 &host,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
@@ -624,11 +650,12 @@ mod waiting_events {
         let listed = file(1);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
+            machine.begun().await;
             let before = Mutex::new(machine.host(BRIEF));
             host::commit(
                 &before,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
@@ -662,11 +689,12 @@ mod waiting_events {
         let fingerprint = boom::sha256_hex(&listed);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
             host::commit(
                 &host,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await
@@ -724,21 +752,22 @@ mod refused_token {
         let files: Vec<Vec<u8>> = (1..=3).map(file).collect();
         machine.keep("d-1", &files);
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(HOLDING));
             opened(&mut *host.lock().await, &cloud).await;
             let before = cloud.token_asks();
-            let committed = host::commit(&host, "d-1", 0, vec![listing("first", &files[0..1])])
+            let committed = host::commit(&host, "d-1", 1, vec![listing("first", &files[0..1])])
                 .await
                 .unwrap();
-            assert_eq!(committed, Committed::Committed(1));
+            assert_eq!(committed, Committed::Committed(2));
             assert_eq!(cloud.token_asks(), before + 1, "the send asked once");
             let refused = cloud.token_asks();
             // Past the wait between sends, within the hold.
             tokio::time::sleep(HOLDING.between * 2).await;
-            let committed = host::commit(&host, "d-1", 1, vec![listing("second", &files[1..2])])
+            let committed = host::commit(&host, "d-1", 2, vec![listing("second", &files[1..2])])
                 .await
                 .unwrap();
-            assert_eq!(committed, Committed::Committed(2));
+            assert_eq!(committed, Committed::Committed(3));
             host.lock().await.send_waiting();
             tokio::time::sleep(HOLDING.between * 2).await;
             assert_eq!(cloud.token_asks(), refused, "a call in the hold");
@@ -746,10 +775,10 @@ mod refused_token {
             // After the hold, a commit asks again.
             tokio::time::sleep(HOLDING.hold).await;
             cloud.tokens(Tokens::Given);
-            let committed = host::commit(&host, "d-1", 2, vec![listing("third", &files[2..3])])
+            let committed = host::commit(&host, "d-1", 3, vec![listing("third", &files[2..3])])
                 .await
                 .unwrap();
-            assert_eq!(committed, Committed::Committed(3));
+            assert_eq!(committed, Committed::Committed(4));
             assert_eq!(cloud.token_asks(), refused + 1);
             assert_eq!(cloud.upload_asks(), [[boom::sha256_hex(&files[2])]]);
             host.lock().await.shut().await;
@@ -767,17 +796,18 @@ mod refused_token {
         let files: Vec<Vec<u8>> = (1..=2).map(file).collect();
         machine.keep("d-1", &files);
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(HOLDING));
             opened(&mut *host.lock().await, &cloud).await;
             let before = cloud.token_asks();
-            host::commit(&host, "d-1", 0, vec![listing("first", &files[0..1])])
+            host::commit(&host, "d-1", 1, vec![listing("first", &files[0..1])])
                 .await
                 .unwrap();
             assert_eq!(cloud.token_asks(), before + 1);
             assert_eq!(cloud.upload_asks().len(), 1);
             cloud.uploads(Uploads::Answered);
             tokio::time::sleep(HOLDING.between * 2).await;
-            host::commit(&host, "d-1", 1, vec![listing("second", &files[1..2])])
+            host::commit(&host, "d-1", 2, vec![listing("second", &files[1..2])])
                 .await
                 .unwrap();
             assert_eq!(cloud.token_asks(), before + 2, "a new token was asked");

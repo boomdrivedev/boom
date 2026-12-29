@@ -20,7 +20,7 @@ use crate::db::{Bind, Db, SqlValue, Writes};
 use crate::entry::{Act, Entry};
 use crate::judge::{Claim, State, Version};
 use crate::relationship::Relationship;
-use crate::tables::{to_json, Before};
+use crate::tables::{marks, texts, to_json, Before};
 use crate::Failure;
 
 /// A claim whose accepted version the entry changed, with the version that
@@ -86,16 +86,16 @@ fn counted_in(kind: Kind) -> Option<&'static str> {
 
 /// Writes the rows of the map that `entry`, a counted entry, changes.
 /// `before` holds each claim that the entry named as it was, and `state`
-/// as it is.
-pub(crate) fn write(
+/// as it is. Gives each repository that no entry before it names.
+pub(crate) fn write<'a>(
     db: &dyn Db,
     writes: &mut Writes,
     before: &Before,
-    state: &State,
-    entry: &Entry,
-) -> Result<(), Failure> {
+    state: &'a State,
+    entry: &'a Entry,
+) -> Result<Vec<&'a String>, Failure> {
     let changed = changed(before, state);
-    write_repositories(db, writes, state, entry, &changed)?;
+    let first = write_repositories(db, writes, state, entry, &changed)?;
     for change in &changed {
         match change.claim.kind {
             Kind::Context => write_context(writes, change),
@@ -104,20 +104,21 @@ pub(crate) fn write(
         }
     }
     write_counts(writes, &changed);
-    write_narratives(db, writes, &changed)
+    write_narratives(db, writes, &changed)?;
+    Ok(first)
 }
 
 /// Writes a row for each repository that `entry` names first, by its
-/// registration or in a version that it proposes, and moves the counts of
-/// each repository that a changed claim left or joined.
-fn write_repositories(
+/// registration or in a version that it proposes, and gives them; and moves
+/// the counts of each repository that a changed claim left or joined.
+fn write_repositories<'a>(
     db: &dyn Db,
     writes: &mut Writes,
-    state: &State,
-    entry: &Entry,
+    state: &'a State,
+    entry: &'a Entry,
     changed: &[Changed<'_>],
-) -> Result<(), Failure> {
-    let named: Vec<&String> = match &entry.act {
+) -> Result<Vec<&'a String>, Failure> {
+    let mut first: Vec<&'a String> = match &entry.act {
         Act::Repository { name, .. } => vec![name],
         Act::Proposed { claim, .. } => state
             .holding(&claim.name, &claim.version)
@@ -126,18 +127,23 @@ fn write_repositories(
             .unwrap_or_default(),
         _ => Vec::new(),
     };
-    for repository in named {
-        let held = db.row(
-            "SELECT 1 FROM map_repositories WHERE repository = ?",
-            &binds![repository],
+    if !first.is_empty() {
+        let held = names(
+            db,
+            &format!(
+                "SELECT repository FROM map_repositories WHERE repository IN ({})",
+                marks(first.len())
+            ),
+            &texts(&first),
         )?;
-        if held.is_none() {
-            writes.exec(
-                "INSERT INTO map_repositories (repository, invariants, decisions, assumptions, \
-                 terms) VALUES (?, 0, 0, 0, 0)",
-                binds![repository],
-            );
-        }
+        first.retain(|repository| !held.contains(repository));
+    }
+    for repository in &first {
+        writes.exec(
+            "INSERT INTO map_repositories (repository, invariants, decisions, assumptions, \
+             terms) VALUES (?, 0, 0, 0, 0)",
+            binds![*repository],
+        );
     }
     let mut moved: BTreeMap<(&str, &'static str), i64> = BTreeMap::new();
     for change in changed {
@@ -163,7 +169,7 @@ fn write_repositories(
             );
         }
     }
-    Ok(())
+    Ok(first)
 }
 
 /// Writes the row of a changed context, whose counts [`write_counts`] sets
@@ -282,11 +288,6 @@ fn write_counts(writes: &mut Writes, changed: &[Changed<'_>]) {
     }
 }
 
-/// `?` for each of `count` binds.
-fn marks(count: usize) -> String {
-    vec!["?"; count].join(", ")
-}
-
 /// The names, one in each row, that `sql` reads.
 fn names(db: &dyn Db, sql: &str, binds: &[SqlValue]) -> Result<Vec<String>, Failure> {
     db.rows(sql, binds)?
@@ -374,7 +375,9 @@ fn write_narratives(
 /// Writes the rows of the accepted version of `narrative`, in place of
 /// those that it had. An include finds its claim by the name and the
 /// version that it meant, since two repositories can each have a term of
-/// one name, and then the claim's accepted version, whatever it meant.
+/// one name, and then the claim's accepted version, whatever it meant. The
+/// `+` keeps SQLite from the index of the kinds, by which it walks each
+/// narrative of the store to find the one.
 fn write_narrative(writes: &mut Writes, narrative: &str) {
     writes.exec(
         "DELETE FROM map_narratives WHERE narrative = ?",
@@ -385,7 +388,7 @@ fn write_narrative(writes: &mut Writes, narrative: &str) {
          WITH told (name, version, title) AS (SELECT claims.name, versions.version, versions.statement \
          FROM claims JOIN versions ON versions.name = claims.name \
          AND versions.version = claims.standing \
-         WHERE claims.name = ? AND claims.kind = 'narrative'), \
+         WHERE claims.name = ? AND +claims.kind = 'narrative'), \
          included (name, term, standing) AS (SELECT claims.name, claims.term, claims.standing FROM told \
          JOIN edges ON edges.name = told.name AND edges.version = told.version \
          AND edges.edge = 'includes' \

@@ -431,6 +431,19 @@ pub struct Held {
     pub words: String,
 }
 
+/// The fingerprint and the words of each paragraph of the body among
+/// `paragraphs`, a version's, in order.
+pub fn held_of(paragraphs: &[Numbered]) -> Vec<Held> {
+    paragraphs
+        .iter()
+        .filter(|paragraph| paragraph.paragraph.is_some())
+        .map(|paragraph| Held {
+            fingerprint: paragraph.fingerprint.clone(),
+            words: paragraph.words.clone(),
+        })
+        .collect()
+}
+
 /// The fingerprint and the words of each paragraph of `body`, in order.
 pub fn held(body: &str) -> Vec<Held> {
     paragraphs(body)

@@ -110,7 +110,10 @@ fn a_second_boom_host_exits_3() {
     );
     // The first runs on: it holds the folder's lock still.
     assert!(host::lock(&place.store).is_err());
-    drop(lock);
+    // It lets go as `boom host` does, by an unlock: a program that another
+    // test starts at this moment holds a copy of the open file until it
+    // runs, and a closed file alone keeps the lock while a copy is open.
+    lock.unlock().unwrap();
     assert!(host::lock(&place.store).is_ok());
 }
 
@@ -553,11 +556,10 @@ fn a_read_with_no_boom_host() {
 #[test]
 fn a_read_of_a_drive_of_the_cloud_with_no_boom_host() {
     let mut place = Place::new();
-    attached(&mut place, &["d-1"]);
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    super::support::end_host(&place.store);
+    attached(&mut place, &["d-1"]);
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );
@@ -642,12 +644,10 @@ pub(super) fn attached(place: &mut Place, drives: &[&str]) {
 #[test]
 fn a_write_to_a_drive_of_the_cloud_starts_boom_host() {
     let mut place = Place::new();
-    attached(&mut place, &["d-1"]);
     let ada = place.key("ada", 1);
     let init = place.run(&["init", "--person", "ada", "--key", &ada, "--drive", "d-1"]);
     assert_eq!(init.code, 0, "{init:?}");
-    // `boom init` started one; it ends, so the proposal finds none.
-    super::support::end_host(&place.store);
+    attached(&mut place, &["d-1"]);
     assert!(
         host::Client::connect(&host::socket(&place.store), &boom::host::Identity::own()).is_none()
     );
@@ -812,16 +812,17 @@ fn boom_host_runs_on_while_an_event_waits_to_sync() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
+        super::sends::begun_at(&folder, (tasks.tracker(), tasks.token())).await;
         let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
         ));
-        let committed = host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
+        let committed = host::commit(&host, "d-1", 1, vec![proposal("a-claim")])
             .await
             .unwrap();
-        assert_eq!(committed, host::Committed::Committed(1));
+        assert_eq!(committed, host::Committed::Committed(2));
         assert!(host.lock().await.waits_to_sync());
         let listener = host::bind(&folder).unwrap();
         let stop = tasks.token().child_token();
@@ -854,13 +855,14 @@ fn boom_host_ends_once_the_event_syncs() {
         let accounts_folder = kit.state().join("accounts");
         attach(&accounts_folder, "acc-1", REFUSING, &["d-1"]);
         let tasks = kit.tasks();
+        super::sends::begun_at(&folder, (tasks.tracker(), tasks.token())).await;
         let host = tokio::sync::Mutex::new(Host::new(
             &folder,
             Some(accounts(&accounts_folder)),
             tasks.tracker(),
             tasks.token(),
         ));
-        host::commit(&host, "d-1", 0, vec![proposal("a-claim")])
+        host::commit(&host, "d-1", 1, vec![proposal("a-claim")])
             .await
             .unwrap();
         assert!(host.lock().await.waits_to_sync());

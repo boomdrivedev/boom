@@ -6,7 +6,8 @@
 //! after a position, the page of a version of any claim, with its notes,
 //! the design book, each level of the store with the invariants, the
 //! decisions, the assumptions and the terms that bind it, the signed part
-//! of a person's accept, send back or drop of a batch that waits, and of
+//! of a person's accept, send back or drop of one batch that waits or of
+//! several, and of
 //! their act on an intent, each with the
 //! bytes that its signature signs, the signed part of a person's note,
 //! which no key signs, and the authors of the versions that a
@@ -25,9 +26,9 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::act::{
-    self, Asked, AskedOfIntent, AskedOfNote, Ending, IntentMove, Made, WrittenOfIntent,
+    self, Asked, AskedOfIntent, AskedOfNote, Ending, Head, IntentMove, Made, WrittenOfIntent,
 };
-use crate::batch::{self, Batch, Closed};
+use crate::batch::{self, Batch, Closed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
@@ -310,6 +311,56 @@ struct ActFields {
     reason: Option<String>,
 }
 
+/// The fields of an act on several batches, in the order a refusal looks
+/// for them; `reason` may be left out.
+const SEVERAL_FIELDS: [&str; 5] = ["act", "batches", "person", "at", "fixed"];
+
+/// An act on several batches as `act` reads it, its numbers read apart
+/// ([`whole`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SeveralFields {
+    act: String,
+    batches: Vec<HeadFields>,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(rename = "fixed")]
+    _fixed: Value,
+    #[serde(default)]
+    reason: Option<String>,
+}
+
+/// A batch of an act on several, by its head; `shape` may be left out.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HeadFields {
+    claim: String,
+    version: String,
+    #[serde(default)]
+    shape: Option<String>,
+}
+
+impl HeadFields {
+    /// The batch that it names, refused where its shape is none of a
+    /// batch's.
+    fn head(self) -> Result<Head, String> {
+        let shape = self
+            .shape
+            .map(|name| {
+                Shape::from_name(&name).ok_or_else(|| {
+                    format!("a batch's shape is narrative, revision or ruling: {name} is not")
+                })
+            })
+            .transpose()?;
+        Ok(Head {
+            claim: self.claim,
+            version: self.version,
+            shape,
+        })
+    }
+}
+
 /// The fields that an act on an intent takes, in the order a refusal looks
 /// for them; `into` may be left out.
 const INTENT_ACT_FIELDS: [&str; 6] = ["act", "intent", "version", "person", "at", "fixed"];
@@ -440,6 +491,11 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `fixed`, the newest event that the host's store had fixed, and the act.
 /// An act on a batch gives `act`, `accept`, `send_back` or `drop`, `claim`
 /// and `version` of the batch's head, and `reason`, which may be left out.
+/// An act on several batches gives, in place of `claim` and `version`,
+/// `batches`, a JSON array of the head of each batch that it answers, its
+/// `claim`, its `version` and its `shape`, which may be left out: one
+/// signed part takes all of them, or the act is refused and names the batch
+/// that refuses it, in words that start `the batch of <claim>@<version>`.
 /// An act on an intent gives `intent`, its name, in place of `claim`:
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
@@ -564,25 +620,39 @@ fn as_read<T: serde::de::DeserializeOwned>(
         .map_err(|error| format!("the {what} is not as boom reads it: {error}"))
 }
 
-/// The act on a batch that `fields` ask for.
+/// The act on one batch or on several that `fields` ask for.
 fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
-    holds_each(fields, "act", &ACT_FIELDS)?;
+    let several = fields.contains_key("batches");
+    let needed: &[&str] = if several {
+        &SEVERAL_FIELDS
+    } else {
+        &ACT_FIELDS
+    };
+    holds_each(fields, "act", needed)?;
     // An act of another form is refused with the other fields' forms.
     if let Some(word) = fields["act"].as_str() {
         ending_of(word)?;
     }
     let (at, fixed) = at_and_fixed(fields)?;
-    let read: ActFields = as_read(fields, "act")?;
-    let ending = ending_of(&read.act)?;
-    let reason = read.reason.unwrap_or_default();
+    let (act, batches, person, reason) = if several {
+        let read: SeveralFields = as_read(fields, "act")?;
+        let heads = read.batches.into_iter().map(HeadFields::head);
+        let heads = heads.collect::<Result<Vec<_>, _>>()?;
+        (read.act, heads, read.person, read.reason)
+    } else {
+        let read: ActFields = as_read(fields, "act")?;
+        let head = Head::of(read.claim, read.version);
+        (read.act, vec![head], read.person, read.reason)
+    };
+    let ending = ending_of(&act)?;
+    let reason = reason.unwrap_or_default();
     if ending == Ending::Accept && !reason.is_empty() {
         return Err("an accept gives no reason".to_owned());
     }
     Ok(Asked {
         ending,
-        claim: read.claim,
-        version: read.version,
-        person: read.person,
+        batches,
+        person,
         at,
         fixed,
         reason,
@@ -879,6 +949,86 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    /// The tables name those of the book's pages, each with its columns
+    /// and its key, by which a page knows that the materializer writes
+    /// them, and the index on `claim` of the two that a page reads by it.
+    #[test]
+    fn the_tables_name_the_pages() {
+        let tables: Value = serde_json::from_str(&tables()).unwrap();
+        for (name, columns, key) in [
+            (
+                "levels",
+                &["level", "repository", "context", "context_version"][..],
+                json!(["level"]),
+            ),
+            (
+                "level_claims",
+                &["level", "claim", "version"],
+                json!(["level", "claim", "version"]),
+            ),
+            (
+                "page_paragraphs",
+                &["claim", "version", "number", "kind", "fingerprint", "html"],
+                json!(["claim", "version", "number"]),
+            ),
+            (
+                "page_claims",
+                &[
+                    "claim",
+                    "version",
+                    "position",
+                    "included",
+                    "included_version",
+                    "paragraph",
+                ],
+                json!(["claim", "version", "position"]),
+            ),
+            (
+                "page_notes",
+                &[
+                    "note",
+                    "claim",
+                    "version",
+                    "paragraph",
+                    "entry",
+                    "open",
+                    "shown",
+                ],
+                json!(["note"]),
+            ),
+            (
+                "page_relationships",
+                &["claim", "version", "relationship", "line"],
+                json!(["claim", "version"]),
+            ),
+        ] {
+            let table = tables
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|table| table["name"] == name)
+                .unwrap_or_else(|| panic!("no table {name}"));
+            let held: Vec<&str> = table["columns"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|column| column["name"].as_str().unwrap())
+                .collect();
+            assert_eq!(held, columns, "{name}");
+            assert_eq!(table["primaryKey"], key, "{name}");
+            let indexed = table["create"].as_array().unwrap().iter().any(|create| {
+                let create = create.as_str().unwrap();
+                create.contains(" index ") && create.contains("(\"claim\")")
+            });
+            assert_eq!(
+                indexed,
+                ["level_claims", "page_notes"].contains(&name),
+                "{name}: {}",
+                table["create"]
+            );
+        }
     }
 
     /// The table `versions` gives, among the statements that create it,

@@ -1013,19 +1013,295 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "the-shop-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "the-shop-end-to-end",
+        "place": null,
         "version": "927b61996e00",
         "title": "The shop, end to end",
         "status": "accepted",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/billing",
+        "repository": "shop",
+        "context": "billing",
+        "context_version": "6814419a3b8b"
+      },
+      {
+        "level": "shop/ledger",
+        "repository": "shop",
+        "context": "ledger",
+        "context_version": "37d1fd0d971a"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "till",
+        "repository": "till",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "till/ledger",
+        "repository": "till",
+        "context": "ledger",
+        "context_version": "37d1fd0d971a"
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "basket",
+        "version": "3700409dd812"
+      },
+      {
+        "level": "shop",
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d"
+      },
+      {
+        "level": "shop/billing",
+        "claim": "invoices-never-change",
+        "version": "e69744c50ec1"
+      },
+      {
+        "level": "shop/ledger",
+        "claim": "entries-balance",
+        "version": "a754ea5798cf"
+      },
+      {
+        "level": "system",
+        "claim": "a-store-keeps-one-log",
+        "version": "907bde00f366"
+      },
+      {
+        "level": "system",
+        "claim": "each-sale-has-one-price",
+        "version": "790218f1aeb1"
+      },
+      {
+        "level": "till",
+        "claim": "a-till-prints-each-receipt",
+        "version": "817a3800eecd"
+      },
+      {
+        "level": "till",
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d"
+      },
+      {
+        "level": "till/ledger",
+        "claim": "entries-balance",
+        "version": "a754ea5798cf"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "a-store-keeps-one-log",
+        "version": "907bde00f366",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "01d48c0c40ad",
+        "html": "<p>A store keeps one log.</p>"
+      },
+      {
+        "claim": "a-till-prints-each-receipt",
+        "version": "817a3800eecd",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2d5e684f360c",
+        "html": "<p>A till prints a receipt for each sale.</p>"
+      },
+      {
+        "claim": "basket",
+        "version": "3700409dd812",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "be051c7eef96",
+        "html": "<p>The goods that a customer picks before paying.</p>"
+      },
+      {
+        "claim": "billing",
+        "version": "6814419a3b8b",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1e6d5861190a",
+        "html": "<p>Billing issues the invoices.</p>"
+      },
+      {
+        "claim": "each-sale-has-one-price",
+        "version": "790218f1aeb1",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "ea0a8efefd1c",
+        "html": "<p>Each sale has one price.</p>"
+      },
+      {
+        "claim": "entries-balance",
+        "version": "a754ea5798cf",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b661a1a9063e",
+        "html": "<p>The entries of a sale balance.</p>"
+      },
+      {
+        "claim": "invoices-never-change",
+        "version": "e69744c50ec1",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a6d8bdfbbf15",
+        "html": "<p>An invoice never changes once issued.</p>"
+      },
+      {
+        "claim": "ledger",
+        "version": "37d1fd0d971a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3f83f74cac9c",
+        "html": "<p>The ledger keeps the entries of each sale.</p>"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "22395517260a",
+        "html": "<p>Prices are shown with their tax.</p>"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "fd31933bdf21",
+        "html": "<p>The shop needs one way.</p>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "d3ad6f781ec8",
+        "html": "<h2>Options</h2>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "3794fc83d1ca",
+        "html": "<ol>\n<li>This way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "d1c0e63ea58c",
+        "html": "<ol start=\"2\">\n<li>Another way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 6,
+        "kind": "heading",
+        "fingerprint": "19668bf8c6b8",
+        "html": "<h2>Outcome</h2>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 7,
+        "kind": "text",
+        "fingerprint": "3fa545914a3f",
+        "html": "<p>This way.</p>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 8,
+        "kind": "heading",
+        "fingerprint": "89452c3c3f04",
+        "html": "<h2>Consequences</h2>\n"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "number": 9,
+        "kind": "text",
+        "fingerprint": "6c8c3cbd77f5",
+        "html": "<p>Every part follows it.</p>\n"
+      },
+      {
+        "claim": "the-shop-end-to-end",
+        "version": "927b61996e00",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "4b9b35e60a84",
+        "html": "<p>The shop, end to end</p>"
+      },
+      {
+        "claim": "the-shop-end-to-end",
+        "version": "927b61996e00",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "311472b897e8",
+        "html": "<h1>The shop</h1>\n"
+      },
+      {
+        "claim": "the-shop-end-to-end",
+        "version": "927b61996e00",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "9204ab531537",
+        "html": "<p>The shop keeps one log of its sales: <code>a-store-keeps-one-log</code> says so.</p>\n"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "the-shop-end-to-end",
+        "version": "927b61996e00",
+        "position": 0,
+        "included": "a-store-keeps-one-log",
+        "included_version": "907bde00f366",
+        "paragraph": 2
+      }
+    ],
+    "page_notes": [
+      {
+        "note": "909c87a1de0f",
+        "claim": "prices-are-shown-with-tax",
+        "version": "9e9599ce125d",
+        "paragraph": 0,
+        "entry": 22,
+        "open": 1,
+        "shown": "{\"note\":\"909c87a1de0f\",\"claim\":\"prices-are-shown-with-tax\",\"version\":\"9e9599ce125d\",\"paragraph\":0,\"fingerprint\":\"22395517260a\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say which tax.\",\"at\":1763424000,\"entry\":22,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "page_relationships": [],
     "search": [
       {
         "name": "a-store-keeps-one-log",

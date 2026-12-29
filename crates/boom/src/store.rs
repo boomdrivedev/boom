@@ -42,10 +42,11 @@ pub use boom_judge::context::accepted_globs;
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob, held_to,
     last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
-    notes_state, proposed_names, read_body_of, repositories, rows_read, versions_read, view_state,
-    Reading, Scope,
+    notes_state, proposed_names, read_body_of, record_of, repositories, rows_read, versions_read,
+    view_state, Scope,
 };
 
+use crate::arrival::{Arrived, Lacks};
 use crate::binds;
 use crate::claim::{Binding, Kind, Origin, Proposal};
 use crate::db::{Db, Row as DbRow, Stopped};
@@ -191,6 +192,18 @@ impl Default for PushWait {
     }
 }
 
+/// How long a command waits for the first pull of the Boom of a drive that
+/// this computer joined: [`crate::arrival::WAIT`], unless a test names
+/// another time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArrivalWait(pub Duration);
+
+impl Default for ArrivalWait {
+    fn default() -> ArrivalWait {
+        ArrivalWait(crate::arrival::WAIT)
+    }
+}
+
 /// Where a drive's store is: the folder of boom's stores, which
 /// `--store` names, and the drive; with the accounts folder, whose
 /// accounts' `host.toml` files name the drives that sync, and what starts
@@ -211,6 +224,8 @@ pub struct Location {
     pub wait: Wait,
     /// How long a person's act waits for the push of what it is on.
     pub push_wait: PushWait,
+    /// How long a command waits for the first pull of the drive's Boom.
+    pub arrival_wait: ArrivalWait,
     /// The events that the store opens offering.
     pub speaks: Speaks,
     /// Who the command is, as its `hello` to `boom host` or to the holder
@@ -229,6 +244,7 @@ impl Location {
             start: Starter::default(),
             wait: Wait::default(),
             push_wait: PushWait::default(),
+            arrival_wait: ArrivalWait::default(),
             speaks: Speaks::default(),
             identity: crate::host::Identity::own(),
         }
@@ -247,6 +263,16 @@ impl Location {
         })
     }
 
+    /// Whether the drive's store has an upstream, whose order can still
+    /// move an entry that it does not hold
+    /// ([`crate::host::Accounts::orders`]). `synced` says whether the store
+    /// ever synced.
+    fn ordered(&self, synced: bool) -> bool {
+        self.accounts.as_ref().is_some_and(|folder| {
+            crate::host::Accounts::at(folder, &self.folder).orders(&self.drive, synced)
+        })
+    }
+
     /// The folder of the drive's store, `stores/boom_<drive>/`.
     pub fn store(&self) -> PathBuf {
         self.folder
@@ -262,9 +288,142 @@ impl Location {
     /// Whether the drive's store has been made: its folder holds an
     /// event log.
     pub fn made(&self) -> bool {
+        self.event_log().is_file()
+    }
+
+    /// The event log of the drive's store.
+    pub fn event_log(&self) -> PathBuf {
         self.store()
             .join(weir_resident::store::EVENT_LOG_LOCK.trim_end_matches(".lock"))
-            .is_file()
+    }
+
+    /// Whether `boom host` marked the drive's store as one whose Boom is
+    /// still arriving ([`crate::arrival`]).
+    pub fn arriving(&self) -> bool {
+        self.store().join(crate::arrival::ARRIVING).is_file()
+    }
+
+    /// Whether the drive's store can hold its whole log: it is made, and
+    /// its Boom is not still arriving.
+    fn settled_here(&self) -> bool {
+        self.made() && !self.arriving()
+    }
+
+    /// Why nothing says whether an account holds the drive: each account's
+    /// `host.toml` that does not read, where none that reads names it
+    /// (a-drives-store-syncs-through-the-first-accounts-host-toml-that-names-it).
+    fn untold(&self) -> Option<String> {
+        let unread = crate::host::Accounts::at(self.accounts.as_ref()?, &self.folder).unread();
+        if unread.is_empty() || self.attached() {
+            return None;
+        }
+        let unread: Vec<String> = unread
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        Some(format!(
+            "boom cannot tell whether an account holds the drive {}, since this does not read: {}",
+            self.drive,
+            unread.join(", ")
+        ))
+    }
+
+    /// Waits up to the command's wait for the Boom of the drive, which an
+    /// account's `host.toml` names, to come from the cloud through `boom
+    /// host`, which it starts where none answers: whether the store then
+    /// holds the whole log, or both are empty, and in one line how far it is
+    /// or what stops it where it is neither.
+    fn arrive(&self) -> Result<Arrived, Failure> {
+        let host = crate::host::socket(&self.folder);
+        let mut client = match crate::host::Client::connect(&host, &self.identity) {
+            Some(client) => client,
+            None => {
+                if let Some(refused) = starts_none(self) {
+                    return Err(Failure::not_run(format!(
+                        "the Boom of the drive {} is not whole on this computer yet, and boom starts no boom host to bring it: {refused}",
+                        self.drive
+                    )));
+                }
+                started(self)?
+            }
+        };
+        client.arrive(&self.drive, self.arrival_wait.0)
+    }
+
+    /// Returns once the drive's store, which holds no entry or whose Boom
+    /// is still arriving, holds the whole log. Where no account holds the
+    /// drive, or the cloud's log is empty too, there is no store to read:
+    /// not run, naming what makes one.
+    fn brought(&self) -> Result<(), Failure> {
+        if self.attached() {
+            return match self.arrive()? {
+                Arrived::Whole => Ok(()),
+                Arrived::Empty => Err(self.none()),
+                Arrived::Not(_, words) => Err(Failure::not_run(words)),
+            };
+        }
+        if self.holds_a_part() {
+            return Err(crate::arrival::part_left(self));
+        }
+        match self.untold() {
+            Some(untold) => Err(Failure::not_run(untold)),
+            None => Err(self.none()),
+        }
+    }
+
+    /// Whether the store holds an entry, or may, of a Boom that is still
+    /// arriving.
+    fn holds_a_part(&self) -> bool {
+        self.arriving() && crate::arrival::log_is_empty(&self.event_log()) != Some(true)
+    }
+
+    /// Whether `command`, `boom init` or `boom import ledger`, may write
+    /// the drive's first entry, or finds a store that holds its whole log.
+    /// For a drive that an account's `host.toml` names, it reads the drive's
+    /// store from the cloud first, and lets a first entry be written only
+    /// where the cloud says that the log is empty, since a second one would
+    /// begin another log
+    /// (a-drives-boom-begins-once).
+    pub fn may_begin(&self, command: &str) -> Result<(), Failure> {
+        let refused = |why: Failure| {
+            let (Failure::Refused(why) | Failure::NotRun(why)) = why;
+            Failure::refused(format!(
+                "{command} writes no first entry for the drive {} unless its log is known to be empty: {why}",
+                self.drive
+            ))
+        };
+        if self.attached() {
+            let holds = self.settled_here() && Store::at(self, false)?.is_some();
+            if holds && crate::arrival::never_synced(&self.event_log()) == Some(false) {
+                return Ok(());
+            }
+            // A store that never synced waits for the cloud's word on its
+            // first entry, and stays as it is where the cloud gives none.
+            let arrived = match self.arrive() {
+                Err(_) if holds && self.settled_here() => return Ok(()),
+                arrived => arrived.map_err(refused)?,
+            };
+            return match arrived {
+                Arrived::Whole | Arrived::Empty => Ok(()),
+                Arrived::Not(Lacks::Unanswered, _) => {
+                    Err(Failure::refused(crate::arrival::UNREACHED))
+                }
+                Arrived::Not(Lacks::Coming, words) => Err(Failure::not_run(words)),
+                Arrived::Not(Lacks::Refused, words) => Err(refused(Failure::not_run(words))),
+            };
+        }
+        if self.holds_a_part() {
+            return Err(refused(crate::arrival::part_left(self)));
+        }
+        if let Some(untold) = self.untold() {
+            let holds = crate::arrival::log_is_empty(&self.event_log()) != Some(true);
+            return if holds {
+                Ok(())
+            } else {
+                Err(refused(Failure::not_run(untold)))
+            };
+        }
+        crate::arrival::unmark(self)
     }
 
     /// The store of the drive `drive` in the same folder.
@@ -295,7 +454,7 @@ impl Location {
         drives
             .iter()
             .map(|drive| self.of_drive(drive))
-            .filter(Location::made)
+            .filter(Location::settled_here)
             .collect()
     }
 
@@ -464,6 +623,7 @@ pub fn resolve(
         start: env.start_host,
         wait: env.store_wait,
         push_wait: env.push_wait,
+        arrival_wait: env.arrival_wait,
         speaks: env.store_speaks,
         identity: env.identity.clone(),
     })
@@ -757,11 +917,11 @@ impl Answering {
         let _ = std::fs::remove_file(&socket);
         let listener = std::os::unix::net::UnixListener::bind(&socket).ok()?;
         listener.set_nonblocking(true).ok()?;
-        let drive = location.drive.clone();
+        let of = location.clone();
         let stopping = stop.clone();
         let thread = std::thread::Builder::new()
             .name("boom-reads".to_owned())
-            .spawn(move || answer_reads(listener, leading, drive, stopping));
+            .spawn(move || answer_reads(listener, leading, of, stopping));
         match thread {
             Ok(thread) => Some(Answering {
                 stop,
@@ -793,7 +953,7 @@ impl Drop for Answering {
 fn answer_reads(
     listener: std::os::unix::net::UnixListener,
     leading: Leading,
-    drive: String,
+    location: Location,
     stop: CancellationToken,
 ) {
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
@@ -807,6 +967,7 @@ fn answer_reads(
             return;
         };
         let leading = std::sync::Arc::new(leading);
+        let location = std::sync::Arc::new(location);
         let connections = TaskTracker::new();
         loop {
             tokio::select! {
@@ -816,7 +977,7 @@ fn answer_reads(
                         connections.spawn(reads_connection(
                             stream,
                             leading.clone(),
-                            drive.clone(),
+                            location.clone(),
                             stop.clone(),
                         ));
                     }
@@ -833,7 +994,7 @@ fn answer_reads(
 async fn reads_connection(
     stream: tokio::net::UnixStream,
     leading: std::sync::Arc<Leading>,
-    drive: String,
+    location: std::sync::Arc<Location>,
     stop: CancellationToken,
 ) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
@@ -847,7 +1008,7 @@ async fn reads_connection(
         let Ok(Some(line)) = line else {
             return;
         };
-        let mut text = holders_answer(&leading, &drive, &line).await.to_string();
+        let mut text = holders_answer(&leading, &location, &line).await.to_string();
         text.push('\n');
         if write.write_all(text.as_bytes()).await.is_err() {
             return;
@@ -855,22 +1016,31 @@ async fn reads_connection(
     }
 }
 
-/// The answer of the command that holds the store of `drive` alone to the
-/// ask `line`: a `hello`, and a `read` of `drive`'s tables, as `boom host`
-/// answers them, with the log's last event as the newest fixed, for a
-/// store held alone has no backend. Every other ask is refused, as is a
+/// The answer of the command that holds the store at `location` alone to
+/// the ask `line`: a `hello`, and a `read` of the tables of its drive, as
+/// `boom host` answers them, with the log's last event as the newest fixed,
+/// for a store held alone has no backend. Every other ask is refused, as is a
 /// read of another drive: the holder commits only its own entries.
-async fn holders_answer(leading: &Leading, drive: &str, line: &str) -> serde_json::Value {
+async fn holders_answer(leading: &Leading, location: &Location, line: &str) -> serde_json::Value {
+    let drive = &location.drive;
     let Ok(ask) = serde_json::from_str::<serde_json::Value>(line) else {
         return crate::host::failed(Failure::refused("an ask is one JSON object"));
     };
-    let read = |asked: String, sql: String, binds: Vec<crate::db::SqlValue>| async move {
-        if asked != drive {
+    let read = |asked: String, asks: crate::host::Reading| async move {
+        if asked != *drive {
             return Err(Failure::refused(format!(
                 "the command that holds the store of the drive {drive} reads no other drive, and this read names {asked}"
             )));
         }
-        crate::host::read_tables(leading, &sql, &binds)
+        let settled = asks
+            .settled
+            .then(|| leading.settled(|synced| location.ordered(synced)))
+            .transpose()?;
+        let answered = crate::host::read_tables(leading, &asks.sql, &asks.binds)?;
+        Ok(crate::host::Answered {
+            settled,
+            ..answered
+        })
     };
     crate::host::hello_or_read(&ask, &crate::host::Identity::own(), read)
         .await
@@ -1001,6 +1171,17 @@ impl Access {
             Access::LetGo => Err(let_go()),
         }
     }
+
+    /// The number of the last settled entry of the store at `location`
+    /// ([`Leading::settled`]).
+    fn settled(&self, location: &Location) -> Result<u64, Failure> {
+        match self {
+            Access::Alone(alone) => alone.leading()?.settled(|synced| location.ordered(synced)),
+            Access::Host(hosted) => hosted.settled(),
+            Access::Holder(holder) => holder.settled(),
+            Access::LetGo => Err(let_go()),
+        }
+    }
 }
 
 /// The store at `location` that this thread holds alone already, where
@@ -1021,8 +1202,9 @@ fn kept(location: &Location) -> Option<Access> {
 /// where that version is recorded: it then says why on the command's
 /// standard error and opens the store alone, so its events wait on the
 /// machine for the next `boom host` to send
-/// (an-older-client-never-ends-a-newer-resident). Nothing else starts
-/// `boom host`.
+/// (an-older-client-never-ends-a-newer-resident). Besides such a write,
+/// only a command that waits for a drive's Boom to come from the cloud
+/// starts `boom host` ([`Location::arrive`]).
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(kept) = kept(location) {
         return Ok(kept);
@@ -1032,22 +1214,34 @@ fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
         return Ok(hosted(client, location));
     }
     if writes && location.attached() {
-        if let weir_resident::version::Reach::StartNone(refused) =
-            weir_resident::version::reach(&location.folder, &location.identity.word(), None)
-        {
+        if let Some(refused) = starts_none(location) {
             say(&format!("boom starts no boom host: {refused}"));
             return alone(location, writes);
         }
-        (location.start.0)(&location.folder, location.accounts.as_deref())?;
-        let client = crate::host::Client::connect(&host, &location.identity).ok_or_else(|| {
-            Failure::not_run(format!(
-                "boom host did not answer at {}",
-                location.folder.display()
-            ))
-        })?;
-        return Ok(hosted(client, location));
+        return Ok(hosted(started(location)?, location));
     }
     alone(location, writes)
+}
+
+/// Why this boom starts no `boom host` for the store at `location`, where
+/// weir-resident's reach says that it starts none.
+fn starts_none(location: &Location) -> Option<String> {
+    match weir_resident::version::reach(&location.folder, &location.identity.word(), None) {
+        weir_resident::version::Reach::StartNone(refused) => Some(refused.to_string()),
+        _ => None,
+    }
+}
+
+/// The `boom host` of the store at `location`, started now.
+fn started(location: &Location) -> Result<crate::host::Client, Failure> {
+    (location.start.0)(&location.folder, location.accounts.as_deref())?;
+    let host = crate::host::socket(&location.folder);
+    crate::host::Client::connect(&host, &location.identity).ok_or_else(|| {
+        Failure::not_run(format!(
+            "boom host did not answer at {}",
+            location.folder.display()
+        ))
+    })
 }
 
 fn hosted(client: crate::host::Client, location: &Location) -> Access {
@@ -1118,6 +1312,19 @@ impl Holder {
         self.again()?
             .expect("the store is opened again once the holder is lost")
             .fixed()
+    }
+
+    /// The number of the store's last settled entry.
+    fn settled(&self) -> Result<u64, Failure> {
+        if self.again()?.is_none() {
+            let settled = self.hosted.settled();
+            if !self.hosted.lost() {
+                return settled;
+            }
+        }
+        self.again()?
+            .expect("the store is opened again once the holder is lost")
+            .settled(&self.location)
     }
 
     fn rows(&self, sql: &str, binds: &[crate::db::SqlValue]) -> Result<Vec<DbRow>, Failure> {
@@ -1207,6 +1414,83 @@ impl Leading {
     pub(crate) fn log(&self) -> &weir_resident::log::Log {
         &self.log
     }
+
+    /// The number of the last settled entry that the tables hold: one that
+    /// the store's upstream holds, so its number never moves
+    /// (a-reader-keeps-its-own-position). `ordered` says whether the store
+    /// has an upstream, given whether it ever synced; with none, each entry
+    /// is settled.
+    ///
+    /// LiveStore keeps the upstream's head in the event log's file, so a
+    /// store opened with no sync knows what was settled at its last one.
+    /// The tables follow the log a moment later: where the upstream just
+    /// took a number for another entry, the tables can still hold a local
+    /// one there. So an entry counts only where the log holds the same one,
+    /// and with it each entry before it, as the upstream's come in order.
+    pub(crate) fn settled(&self, ordered: impl FnOnce(bool) -> bool) -> Result<u64, Failure> {
+        let upstream = self.log.sync_state().borrow().upstream_head.global;
+        let upstream = u64::try_from(upstream).unwrap_or(0);
+        let last = head_entry(self)?.0;
+        if !ordered(upstream > 0) {
+            return Ok(last);
+        }
+        let mut settled = upstream.min(last);
+        while settled > 0 && !self.as_logged(settled)? {
+            settled -= 1;
+        }
+        Ok(settled)
+    }
+
+    /// Whether the tables hold at `number` the entry that the log holds
+    /// there, by its leaf in the tree.
+    fn as_logged(&self, number: u64) -> Result<bool, Failure> {
+        let held: Option<String> = self
+            .row("SELECT leaf FROM tree WHERE number = ?", &binds![number])?
+            .map(|row| row.get(0))
+            .transpose()?;
+        let logged = self
+            .log
+            .rows(
+                "SELECT seqNumGlobal, parentSeqNumGlobal, name, argsJson, clientId, sessionId \
+                 FROM eventlog WHERE seqNumClient = 0 AND seqNumGlobal = ?",
+                &binds![number],
+            )
+            .map_err(unread)?
+            .into_iter()
+            .next()
+            .map(logged)
+            .transpose()?;
+        Ok(logged.is_some_and(|event| held == Some(leaf_of(&event))))
+    }
+}
+
+/// The event that `row` of the event log holds: its number, its parent's,
+/// its name, its arguments, its client and its session, in that order.
+fn logged(row: serde_json::Map<String, serde_json::Value>) -> Result<Logged, Failure> {
+    let row = crate::db::row_of_object(serde_json::Value::Object(row));
+    let number = row.get::<u64>(0)?;
+    Ok(Logged {
+        number,
+        parent: row.get(1)?,
+        name: row.get(2)?,
+        client: row.get(4)?,
+        session: row.get(5)?,
+        args: serde_json::from_str(&row.get::<String>(3)?).map_err(|error| {
+            Failure::not_run(format!("the store's event {number} does not read: {error}"))
+        })?,
+    })
+}
+
+/// The leaf of `event` in the store's tree.
+fn leaf_of(event: &Logged) -> String {
+    crate::tree::leaf(&crate::tree::Placed {
+        number: event.number,
+        parent: event.parent,
+        name: &event.name,
+        client: &event.client,
+        session: &event.session,
+        args: &event.args,
+    })
 }
 
 /// Why weir-resident gave no rows, as [`crate::db::sqlite`] says it.
@@ -1286,29 +1570,63 @@ pub struct Store {
 const TRIES: usize = 32;
 
 impl Store {
-    /// Opens the drive's store at `location`, making nothing: not run
-    /// where it holds no event, naming `boom init`, or `boom import
-    /// ledger` for a ledger file beside it. Where its tables stopped, it
+    /// The made store at `location`, opened as [`held`] opens it: none
+    /// where it holds no entry.
+    fn at(location: &Location, writes: bool) -> Result<Option<Store>, Failure> {
+        let store = Store {
+            location: location.clone(),
+            access: held(location, writes)?,
+            touch: Touch::default(),
+        };
+        let empty = store.stopped()?.is_none() && store.last()? == 0;
+        Ok((!empty).then_some(store))
+    }
+
+    /// The store at `location` with its whole log: where it holds no entry,
+    /// or its Boom is still arriving, once it came from the cloud
+    /// ([`Location::brought`]).
+    ///
+    /// Where `boom host` set a store of this computer's aside for it, it says
+    /// once where that one lies ([`crate::beginning`]).
+    fn whole(location: &Location, writes: bool) -> Result<Store, Failure> {
+        let store = Store::whole_or_not(location, writes);
+        if let Some(words) = crate::beginning::untold(location) {
+            say(&words);
+        }
+        store
+    }
+
+    fn whole_or_not(location: &Location, writes: bool) -> Result<Store, Failure> {
+        if location.settled_here() {
+            if let Some(store) = Store::at(location, writes)? {
+                return Ok(store);
+            }
+        }
+        location.brought()?;
+        Store::at(location, writes)?.ok_or_else(|| location.none())
+    }
+
+    /// Opens the drive's store at `location`, writing no entry. Where it
+    /// holds none, or a part of its log, and an account's `host.toml` names
+    /// the drive, `boom host` makes the store and brings its Boom from the
+    /// cloud, and the command waits for it a short time: not run, saying
+    /// how far it is, where it is not whole by then. Not run for any other
+    /// drive with no entry, naming `boom init`, or `boom import ledger` for
+    /// a ledger file beside it. Where its tables stopped, it
     /// answers from them as they stand, and says once on the command's
     /// standard error that they are stale.
     pub fn open(location: &Location) -> Result<Store, Failure> {
-        if !location.made() {
-            return Err(location.none());
+        Store::whole(location, false)?.says_its_stop()
+    }
+
+    /// The store, which says once on the command's standard error that its
+    /// tables are stale, where they stopped.
+    fn says_its_stop(self) -> Result<Store, Failure> {
+        if let Some(stopped) = self.stopped()? {
+            say_once(&format!("boom: {}", stopped.words()));
+            STALE.with(|stale| *stale.borrow_mut() = Some(stopped));
         }
-        let store = Store {
-            location: location.clone(),
-            access: held(location, false)?,
-            touch: Touch::default(),
-        };
-        match store.stopped()? {
-            Some(stopped) => {
-                say_once(&format!("boom: {}", stopped.words()));
-                STALE.with(|stale| *stale.borrow_mut() = Some(stopped));
-            }
-            None if store.last()? == 0 => return Err(location.none()),
-            None => {}
-        }
-        Ok(store)
+        Ok(self)
     }
 
     /// Opens the drive's store at `location` to write it, making nothing:
@@ -1317,25 +1635,17 @@ impl Store {
     /// the store's tables stopped, so a write is refused before it asks for
     /// a person's key.
     pub fn open_to_write(location: &Location) -> Result<Store, Failure> {
-        if !location.made() {
-            return Err(location.none());
-        }
-        let store = Store {
-            location: location.clone(),
-            access: held(location, true)?,
-            touch: Touch::default(),
-        };
+        let store = Store::whole(location, true)?;
         store.goes_on()?;
-        if store.last()? == 0 {
-            return Err(location.none());
-        }
         Ok(store)
     }
 
     /// Makes the drive's store at `location`, with the folders above it,
-    /// for `boom init` and `boom import ledger`: refused where it holds an
-    /// entry.
-    pub fn create(location: &Location) -> Result<Store, Failure> {
+    /// for `boom init`: none where it holds an entry, and refused where the
+    /// drive's first entry is not its to write ([`Location::may_begin`]),
+    /// which it looks at again since a person's key signed meanwhile.
+    pub fn create(location: &Location) -> Result<Option<Store>, Failure> {
+        location.may_begin("boom init")?;
         let store = Store {
             location: location.clone(),
             access: held(location, true)?,
@@ -1343,9 +1653,9 @@ impl Store {
         };
         store.goes_on()?;
         if store.last()? > 0 {
-            return Err(Failure::refused(format!("the store at {location} exists")));
+            return Ok(None);
         }
-        Ok(store)
+        Ok(Some(store))
     }
 
     /// Opens the drive's store at `location`, made where it is not,
@@ -1585,6 +1895,14 @@ impl Store {
         self.access.fixed()
     }
 
+    /// The number of the store's last settled entry, which its upstream
+    /// holds: the last that the tables hold, in a store with no upstream.
+    /// An answer that gives a reader its next position reads it before the
+    /// tables, and gives no entry after it.
+    pub fn settled(&self) -> Result<u64, Failure> {
+        self.access.settled(&self.location)
+    }
+
     /// The number of the last event that the tables hold, 0 for an empty
     /// log: the log's last, where no event stopped them.
     pub fn last(&self) -> Result<u64, Failure> {
@@ -1684,6 +2002,51 @@ impl Store {
         Ok((written, state))
     }
 
+    /// Appends the entry `signed` with its signature as the store's first:
+    /// none, and nothing of it in a log, where another entry came first.
+    pub fn append_first(
+        &mut self,
+        signed: &str,
+        signature: &str,
+    ) -> Result<Option<(Written, State)>, Failure> {
+        let entries = [Append {
+            signed,
+            signature: Some(signature),
+            blobs: &[],
+        }];
+        let parsed = [Entry::parse(signed).map_err(Failure::Refused)?];
+        self.writable()?;
+        match self.append_at_base(&entries, &parsed) {
+            Ok(None) => Ok(None),
+            Ok(Some((written, state))) => Ok(Some((
+                *written.first().expect("one entry is one written"),
+                state,
+            ))),
+            // The judge refuses it on a state that another's first entry
+            // made since the store was opened.
+            Err(failure) => {
+                let first = self.read(log_entries)?.into_iter().next();
+                match first {
+                    Some(first) if first.row.signed != signed => Ok(None),
+                    _ => Err(failure),
+                }
+            }
+        }
+    }
+
+    /// Not run where a first entry for a drive that an account's `host.toml`
+    /// names, a commit at `base` 0, would go to a store held alone, which
+    /// asks no cloud whether the drive has one.
+    fn asks_the_cloud(&self, base: u64) -> Result<(), Failure> {
+        if base > 0 || !self.location.attached() {
+            return Ok(());
+        }
+        Err(Failure::not_run(format!(
+            "the first entry of the drive {} goes to the cloud through boom host, and none answers: run the command again",
+            self.location.drive
+        )))
+    }
+
     /// Appends `entries`, each with its signature and blobs, in one
     /// commit at the base it read: it judges each entry against the state
     /// the tables and the entries before it hold, as the materializers
@@ -1732,6 +2095,7 @@ impl Store {
             files.keep(kept.values().copied())?;
             match &self.access {
                 Access::Alone(alone) => {
+                    self.asks_the_cloud(base)?;
                     files.hold_each(&events)?;
                     alone.commit(&events, Bodies::New)?;
                 }
@@ -1906,10 +2270,23 @@ impl Store {
     /// held alone.
     pub fn commit_at(&mut self, base: u64, events: &[Event]) -> Result<(), Failure> {
         self.writable()?;
+        let first = base == 0 && self.location.attached();
+        if first && events.len() > 1 {
+            // The cloud takes the first entry by itself, through boom host,
+            // whatever the bodies of the others need.
+            self.commit_at(0, &events[..1])?;
+            return self.commit_at(1, &events[1..]);
+        }
         if !events.iter().all(fit::bodies_pass) {
             self.alone()?;
         }
         let moved = |last: u64| {
+            if first {
+                return Failure::refused(format!(
+                    "the drive {} has its Boom in the cloud already, and another computer wrote its first entry: a ledger moves into an empty store alone, and nothing was moved",
+                    self.location.drive
+                ));
+            }
             Failure::not_run(format!(
                 "the store at {} moved: its last entry is {last}, not {base}",
                 self.location
@@ -1921,6 +2298,7 @@ impl Store {
                 if last != base {
                     return Err(moved(last));
                 }
+                self.asks_the_cloud(base)?;
                 self.files().hold_each(events)?;
                 alone.commit(events, Bodies::Moved)
             }
@@ -1957,24 +2335,7 @@ impl Store {
             )
             .map_err(unread)?;
         count_read(rows.len());
-        rows.into_iter()
-            .map(|row| {
-                let row = crate::db::row_of_object(serde_json::Value::Object(row));
-                let number = row.get::<u64>(0)?;
-                Ok(Logged {
-                    number,
-                    parent: row.get(1)?,
-                    name: row.get(2)?,
-                    client: row.get(4)?,
-                    session: row.get(5)?,
-                    args: serde_json::from_str(&row.get::<String>(3)?).map_err(|error| {
-                        Failure::not_run(format!(
-                            "the store's event {number} does not read: {error}"
-                        ))
-                    })?,
-                })
-            })
-            .collect()
+        rows.into_iter().map(logged).collect()
     }
 
     /// Checks the log against the store's tree, replays the whole log in
@@ -2123,14 +2484,7 @@ fn check_tree(
         if event.number != number {
             return Err(altered(number, "is missing from the log, or out of order"));
         }
-        let leaf = crate::tree::leaf(&crate::tree::Placed {
-            number: event.number,
-            parent: event.parent,
-            name: &event.name,
-            client: &event.client,
-            session: &event.session,
-            args: &event.args,
-        });
+        let leaf = leaf_of(event);
         match kept.get(at) {
             Some((seq, kept)) if *seq == number && *kept == leaf => {}
             _ => {
@@ -2233,14 +2587,41 @@ pub fn read_only<T>(
     wanted: Wanted,
     answer: impl FnOnce(&dyn Db, ReadOnly) -> Result<T, Failure>,
 ) -> Result<T, Failure> {
-    let mut store = Store::open(location)?;
+    read_of(Store::open(location)?, wanted, answer)
+}
+
+/// [`read_only`] for a session's hook, which waits for no Boom to come from
+/// the cloud and starts no `boom host`: none where the store of a drive
+/// that an account's `host.toml` names holds no entry yet, or a part of its
+/// log.
+pub fn read_now<T>(
+    location: &Location,
+    wanted: Wanted,
+    answer: impl FnOnce(&dyn Db, ReadOnly) -> Result<Option<T>, Failure>,
+) -> Result<Option<T>, Failure> {
+    if !location.settled_here() {
+        return Ok(None);
+    }
+    match Store::at(location, false)? {
+        Some(store) => read_of(store.says_its_stop()?, wanted, answer),
+        None if location.attached() => Ok(None),
+        None => Err(location.none()),
+    }
+}
+
+/// The answer of `answer` on the reads of `store`.
+fn read_of<T>(
+    mut store: Store,
+    wanted: Wanted,
+    answer: impl FnOnce(&dyn Db, ReadOnly) -> Result<T, Failure>,
+) -> Result<T, Failure> {
     store.read(|db| {
         let mut state = State::default();
         let filter = match wanted {
             Wanted::Terms => "WHERE kind IN ('term', 'context') AND standing IS NOT NULL",
             Wanted::Accepted => "WHERE standing IS NOT NULL",
         };
-        load_claims(db, &mut state, filter, &[], Reading::Whole)?;
+        load_claims(db, &mut state, filter, &[])?;
         let read = ReadOnly {
             head: head_entry(db)?,
             stopped: db.stopped()?,
@@ -2414,7 +2795,6 @@ pub fn relating_to(db: &dyn Db, context: &str) -> Result<State, Failure> {
          AND edges.version = claims.standing AND edges.edge = 'relates' \
          AND edges.target_name = ?)",
         &binds![context],
-        Reading::Whole,
     )?;
     Ok(state)
 }
@@ -2572,13 +2952,7 @@ pub fn reading(db: &dyn Db, person: &str) -> Result<entry::Read, Failure> {
 /// reader that asks the state more than one question.
 pub fn accepted_state(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
-    load_claims(
-        db,
-        &mut state,
-        "WHERE standing IS NOT NULL",
-        &[],
-        Reading::Whole,
-    )?;
+    load_claims(db, &mut state, "WHERE standing IS NOT NULL", &[])?;
     Ok(state)
 }
 
@@ -2784,7 +3158,6 @@ pub fn proposed_for(
         "WHERE EXISTS (SELECT 1 FROM waiting WHERE waiting.name = claims.name \
          AND waiting.term = claims.term)",
         &[],
-        Reading::Whole,
     )?;
     let mut waiting: Vec<(Claim, Version)> = state
         .claims

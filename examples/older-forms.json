@@ -931,6 +931,210 @@
     ],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "amounts-as-floats",
+        "version": "09aa0874fc8e"
+      },
+      {
+        "level": "shop",
+        "claim": "amounts-in-cents",
+        "version": "109212316d9c"
+      },
+      {
+        "level": "system",
+        "claim": "amounts-are-floats",
+        "version": "deba6828e47c"
+      },
+      {
+        "level": "system",
+        "claim": "amounts-are-strings",
+        "version": "d11c455b4ac2"
+      },
+      {
+        "level": "system",
+        "claim": "currencies-are-named-by-iso-code",
+        "version": "c323fe1fe5e7"
+      },
+      {
+        "level": "system",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f"
+      },
+      {
+        "level": "system",
+        "claim": "currency-symbols-follow-the-amount",
+        "version": "696456ce3f5a"
+      },
+      {
+        "level": "system",
+        "claim": "money-has-currency",
+        "version": "570a6c36abad"
+      },
+      {
+        "level": "system",
+        "claim": "parts-are-drawn",
+        "version": "ed4a6973a0f2"
+      },
+      {
+        "level": "system",
+        "claim": "prices-are-shown-in-their-currency",
+        "version": "1f5034dc54ee"
+      },
+      {
+        "level": "system",
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-are-floats",
+        "version": "deba6828e47c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f7f87a09cef8",
+        "html": "<p>Amounts are kept as floats.</p>"
+      },
+      {
+        "claim": "amounts-are-strings",
+        "version": "d11c455b4ac2",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "ce69155e31ff",
+        "html": "<p>Amounts are kept as strings.</p>"
+      },
+      {
+        "claim": "amounts-as-floats",
+        "version": "09aa0874fc8e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "614991e18205",
+        "html": "<p>Amounts are floats</p>"
+      },
+      {
+        "claim": "amounts-as-floats",
+        "version": "09aa0874fc8e",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "f7f87a09cef8",
+        "html": "<p>Amounts are kept as floats.</p>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "109212316d9c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a36752644c53",
+        "html": "<p>Amounts are kept in cents</p>"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "109212316d9c",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "109212316d9c",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "8053d86d2364",
+        "html": "<p>Floats round.</p>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "109212316d9c",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "a15c7c13f167",
+        "html": "<h2>Decision</h2>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "109212316d9c",
+        "number": 4,
+        "kind": "text",
+        "fingerprint": "766c7ad2c417",
+        "html": "<p>Every amount is an integer of cents.</p>\n"
+      },
+      {
+        "claim": "currencies-are-named-by-iso-code",
+        "version": "c323fe1fe5e7",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a8c6523cdbb8",
+        "html": "<p>A currency is named by its ISO 4217 code.</p>"
+      },
+      {
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "090dde59382a",
+        "html": "<p>A currency&#39;s code is written in upper case.</p>"
+      },
+      {
+        "claim": "currency-symbols-follow-the-amount",
+        "version": "696456ce3f5a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "59c3124e9d6a",
+        "html": "<p>A currency&#39;s symbol follows its amount.</p>"
+      },
+      {
+        "claim": "money-has-currency",
+        "version": "570a6c36abad",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      },
+      {
+        "claim": "parts-are-drawn",
+        "version": "ed4a6973a0f2",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "84e4d19edd66",
+        "html": "<p>Each part is drawn.</p>"
+      },
+      {
+        "claim": "prices-are-shown-in-their-currency",
+        "version": "1f5034dc54ee",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "8c26dc5f0f46",
+        "html": "<p>A price is shown in its currency.</p>"
+      },
+      {
+        "claim": "refunds-name-their-payment",
+        "version": "c089d5301ed8",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2725d1c31496",
+        "html": "<p>A refund names its payment.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "currencies-are-named-by-iso-code",

@@ -468,6 +468,7 @@ impl Place {
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
             push_wait: boom::store::PushWait::default(),
+            arrival_wait: boom::store::ArrivalWait::default(),
             store_speaks: boom::store::Speaks::default(),
             clock: boom::cli::Clock::Fixed(1_763_424_000),
             wait_poll: boom::cli::WAIT_POLL,
@@ -1678,24 +1679,311 @@ pub fn held_to_the_map(db: &dyn boom::db::Db, at: &str) {
     }
 }
 
-/// The rows of the table `book` for the design book that `state` gives.
-pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
-    boom::view::book(state, None)
-        .rows()
+/// The rows that `sql` with `binds` reads of `db`, each a list of its
+/// values.
+fn read_rows(
+    db: &dyn boom::db::Db,
+    sql: &str,
+    binds: &[boom::db::SqlValue],
+) -> Vec<Vec<serde_json::Value>> {
+    let rows = db.rows(sql, binds).unwrap();
+    rows.into_iter().map(|row| row.0).collect()
+}
+
+/// The levels that the rows of `db` give, by SQL alone and with no judge,
+/// as a page reads them, each in the form of an example's `levels`.
+pub fn levels_by_sql(db: &dyn boom::db::Db) -> Vec<serde_json::Value> {
+    use boom::db::{Bind as _, SqlValue};
+    use serde_json::{json, Value};
+    let read = |sql: &str, binds: &[&Value]| {
+        let binds: Vec<SqlValue> = binds
+            .iter()
+            .map(|value| value.as_str().unwrap().bind())
+            .collect();
+        read_rows(db, sql, &binds)
+    };
+    let claims = |level: &Value, status: &str| -> Vec<Value> {
+        read(
+            "SELECT claims.name, claims.kind, versions.version, versions.statement \
+             FROM level_claims AS held \
+             JOIN versions ON versions.name = held.claim AND versions.version = held.version \
+             JOIN claims ON claims.name = versions.name AND claims.term = versions.term \
+             WHERE held.level = ? AND versions.status = ? \
+             ORDER BY claims.name, claims.term, versions.proposed_in",
+            &[level, &json!(status)],
+        )
         .into_iter()
-        .enumerate()
-        .map(|(position, row)| {
+        .map(|row| {
+            let narratives: Vec<Value> = read(
+                "SELECT DISTINCT book.name FROM page_claims AS held \
+                 JOIN book ON book.name = held.claim AND book.version = held.version \
+                 WHERE book.part <> 'outline' AND held.included = ? ORDER BY book.name",
+                &[&row[0]],
+            )
+            .into_iter()
+            .map(|row| row[0].clone())
+            .collect();
+            let open = &read(
+                "SELECT count(*) FROM page_notes WHERE claim = ? AND open = 1",
+                &[&row[0]],
+            )[0][0];
+            json!({
+                "claim": row[0],
+                "kind": row[1],
+                "version": row[2],
+                "statement": row[3],
+                "narratives": narratives,
+                "open_notes": open,
+            })
+        })
+        .collect()
+    };
+    read(
+        "SELECT level, repository, context, context_version FROM levels \
+         ORDER BY repository, context",
+        &[],
+    )
+    .into_iter()
+    .map(|row| {
+        let context = if row[2].is_null() {
+            Value::Null
+        } else {
+            let shown = &read(
+                "SELECT status, statement FROM versions WHERE name = ? AND version = ?",
+                &[&row[2], &row[3]],
+            )[0];
+            let globs: Vec<Value> = read(
+                "SELECT paths.repository || ':' || paths.pattern FROM paths \
+                 JOIN claims ON claims.name = paths.name AND claims.standing = paths.version \
+                 WHERE paths.name = ? ORDER BY paths.position",
+                &[&row[2]],
+            )
+            .into_iter()
+            .map(|row| row[0].clone())
+            .collect();
+            json!({
+                "name": row[2],
+                "version": row[3],
+                "status": shown[0],
+                "statement": shown[1],
+                "globs": globs,
+            })
+        };
+        json!({
+            "level": row[0],
+            "repository": row[1],
+            "context": context,
+            "accepted": claims(&row[0], "accepted"),
+            "proposed": claims(&row[0], "proposed"),
+        })
+    })
+    .collect()
+}
+
+/// The page of `claim@version` that the rows of `db` give, by SQL alone
+/// and with no judge, in the form of the judge's page without the words of
+/// a paragraph.
+pub fn page_by_sql(db: &dyn boom::db::Db, claim: &str, version: &str) -> serde_json::Value {
+    use boom::db::Bind as _;
+    use serde_json::{json, Value};
+    let of_version = [claim.bind(), version.bind()];
+    let included: Vec<(Value, Value)> = read_rows(
+        db,
+        "SELECT held.paragraph, held.included, held.included_version, claims.kind, \
+         versions.statement, versions.status FROM page_claims AS held \
+         JOIN versions ON versions.name = held.included \
+         AND versions.version = held.included_version \
+         JOIN claims ON claims.name = versions.name AND claims.term = versions.term \
+         WHERE held.claim = ? AND held.version = ? ORDER BY held.position",
+        &of_version,
+    )
+    .into_iter()
+    .map(|row| {
+        let included = json!({
+            "claim": row[1],
+            "version": row[2],
+            "kind": row[3],
+            "statement": row[4],
+            "status": row[5],
+        });
+        (row[0].clone(), included)
+    })
+    .collect();
+    let named_at = |paragraph: &Value| -> Vec<&Value> {
+        included
+            .iter()
+            .filter(|(at, _)| at == paragraph)
+            .map(|(_, included)| included)
+            .collect()
+    };
+    // Each note on a version of the claim, and of no term of the same
+    // word that binds something else.
+    let notes: Vec<(Value, Value, Value)> = read_rows(
+        db,
+        "SELECT held.version, held.paragraph, held.shown FROM page_notes AS held \
+         JOIN versions ON versions.name = held.claim AND versions.version = held.version \
+         WHERE held.claim = ? AND versions.term = \
+         (SELECT term FROM versions WHERE name = held.claim AND version = ?) \
+         ORDER BY held.entry",
+        &of_version,
+    )
+    .into_iter()
+    .map(|row| {
+        let shown = serde_json::from_str(row[2].as_str().unwrap()).unwrap();
+        (row[0].clone(), row[1].clone(), shown)
+    })
+    .collect();
+    let paragraphs: Vec<Value> = read_rows(
+        db,
+        "SELECT number, kind, fingerprint, html FROM page_paragraphs \
+         WHERE claim = ? AND version = ? ORDER BY number",
+        &of_version,
+    )
+    .into_iter()
+    .map(|row| {
+        let at_it: Vec<&Value> = notes
+            .iter()
+            .filter(|(of, at, _)| of == version && *at == row[0])
+            .map(|(_, _, shown)| shown)
+            .collect();
+        json!({
+            "number": row[0],
+            "kind": row[1],
+            "fingerprint": row[2],
+            "html": row[3],
+            "claims": named_at(&row[0]),
+            "notes": at_it,
+        })
+    })
+    .collect();
+    let others: Vec<&Value> = notes
+        .iter()
+        .filter(|(of, _, _)| of != version)
+        .map(|(_, _, shown)| shown)
+        .collect();
+    let kind = &read_rows(
+        db,
+        "SELECT claims.kind FROM versions \
+         JOIN claims ON claims.name = versions.name AND claims.term = versions.term \
+         WHERE versions.name = ? AND versions.version = ?",
+        &of_version,
+    )[0][0];
+    let mut page = json!({
+        "claim": claim,
+        "kind": kind,
+        "version": version,
+        "paragraphs": paragraphs,
+        "unnamed": named_at(&Value::Null),
+        "others": others,
+    });
+    let related = read_rows(
+        db,
+        "SELECT relationship, line FROM page_relationships WHERE claim = ? AND version = ?",
+        &of_version,
+    );
+    if let Some(row) = related.first() {
+        page["relationship"] = serde_json::from_str(row[0].as_str().unwrap()).unwrap();
+        page["line"] = row[1].clone();
+    }
+    page
+}
+
+/// Holds the page of each version of the claims that `filter`, a condition
+/// on the table `versions` with `binds`, selects to the judge's, but for
+/// the words of a paragraph, naming `at` where they differ.
+fn held_to_pages(db: &dyn boom::db::Db, filter: &str, binds: &[boom::db::SqlValue], at: &str) {
+    for row in read_rows(
+        db,
+        &format!("SELECT name, version FROM versions WHERE {filter} ORDER BY proposed_in"),
+        binds,
+    ) {
+        let (claim, version) = (row[0].as_str().unwrap(), row[1].as_str().unwrap());
+        let mut judged = boom_judge::page::page(db, claim, version, "blob:sha256-")
+            .unwrap()
+            .unwrap()
+            .json();
+        for (list, words) in [("paragraphs", "words"), ("others", "paragraph_words")] {
+            for held in judged[list].as_array_mut().unwrap() {
+                assert!(held.as_object_mut().unwrap().remove(words).is_some());
+            }
+        }
+        assert_eq!(
+            page_by_sql(db, claim, version),
+            judged,
+            "the page of {claim}@{version} after {at}"
+        );
+    }
+}
+
+/// Holds the levels and the design book that the rows of `db` give to
+/// those that the judge computes from its other tables, naming `at` where
+/// they differ.
+fn held_to_the_levels(db: &dyn boom::db::Db, at: &str) {
+    let judged: Vec<serde_json::Value> = boom::view::levels_of(db)
+        .unwrap()
+        .iter()
+        .map(boom::view::Level::json)
+        .collect();
+    assert_eq!(levels_by_sql(db), judged, "the levels after {at}");
+    let state = boom::store::view_state(db).unwrap();
+    assert_eq!(
+        boom::ledger::rows_of(db, "book").unwrap(),
+        book_rows(&state),
+        "the book after {at}"
+    );
+    // The order that a reader of the rows gives them is the book's.
+    assert_eq!(
+        boom::view::kept(db).unwrap(),
+        boom::view::book(&state, None),
+        "the order of the book after {at}"
+    );
+}
+
+/// Holds the levels, the design book and the page of each version of each
+/// claim that `event`, the log's last, names, as the rows of `db` give
+/// them, to those that the judge computes.
+pub fn held_to_the_book(db: &dyn boom::db::Db, event: &boom::ledger::Logged) {
+    use boom::db::Bind as _;
+    let at = format!("entry {}, {}", event.number, event.name);
+    held_to_the_levels(db, &at);
+    let signed = boom::entry::Event::signed_of(&event.args);
+    let entry = boom::entry::Entry::parse(&signed).unwrap();
+    let named: std::collections::BTreeSet<&str> = entry
+        .act
+        .targets()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    for name in named {
+        held_to_pages(db, "name = ?", &[name.bind()], &at);
+    }
+}
+
+/// Holds the levels, the design book and the page of every version, as
+/// the rows of `db` give them, to those that the judge computes, naming
+/// `at` where they differ.
+pub fn held_to_every_page(db: &dyn boom::db::Db, at: &str) {
+    held_to_the_levels(db, at);
+    held_to_pages(db, "1 = 1", &[], at);
+}
+
+/// The rows of the table `book` for the design book that `state` gives, by
+/// name.
+pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
+    let mut rows = boom::view::book_rows(state);
+    rows.sort_by(|one, other| one.name.cmp(&other.name));
+    rows.into_iter()
+        .map(|row| {
             serde_json::json!([
-                position,
+                row.name,
                 row.part,
                 row.chapter,
                 row.section,
-                row.name,
+                row.place,
                 row.version,
                 row.title,
                 row.status,
                 row.open_notes,
-                i64::from(row.held),
                 row.body,
             ])
         })

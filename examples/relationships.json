@@ -1293,6 +1293,210 @@
     "blobs": [],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/catalog",
+        "repository": "shop",
+        "context": "catalog",
+        "context_version": "60cd9e1ef7f8"
+      },
+      {
+        "level": "shop/checkout",
+        "repository": "shop",
+        "context": "checkout",
+        "context_version": "2a722346c17f"
+      },
+      {
+        "level": "shop/core-utils",
+        "repository": "shop",
+        "context": "core-utils",
+        "context_version": "e2fa1d1fad99"
+      },
+      {
+        "level": "shop/shipping",
+        "repository": "shop",
+        "context": "shipping",
+        "context_version": "555a5026b6a1"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "money",
+        "version": "87c99d3ee83a"
+      },
+      {
+        "level": "shop",
+        "claim": "order-placed",
+        "version": "aff31b0f6a90"
+      },
+      {
+        "level": "shop",
+        "claim": "price",
+        "version": "896812800563"
+      },
+      {
+        "level": "system",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "catalog",
+        "version": "367e7e265454",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3a1ee2f110cb",
+        "html": "<p>What the shop sells, and at what price.</p>"
+      },
+      {
+        "claim": "catalog",
+        "version": "60cd9e1ef7f8",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "dbb07657c97b",
+        "html": "<p>What the shop sells, and at what price, today.</p>"
+      },
+      {
+        "claim": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "6d0b5ac2bf76",
+        "html": "<p>The catalog counts what is sold, in words of its own.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "2a722346c17f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "91af75664a2e",
+        "html": "<p>What a person buys, and how they pay.</p>"
+      },
+      {
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "f2244b5f04fc",
+        "html": "<p>Both count money in one way, and change it together.</p>"
+      },
+      {
+        "claim": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9d6e301d1248",
+        "html": "<p>The catalog gives each price in one published form, and checkout takes it as it is.</p>"
+      },
+      {
+        "claim": "core-utils",
+        "version": "e2fa1d1fad99",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "847f9b19ea26",
+        "html": "<p>What each part of the shop counts with.</p>"
+      },
+      {
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3f0759553d49",
+        "html": "<p>Each order has one address.</p>"
+      },
+      {
+        "claim": "money",
+        "version": "87c99d3ee83a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "124629f26156",
+        "html": "<p>An amount and its currency.</p>"
+      },
+      {
+        "claim": "order-placed",
+        "version": "aff31b0f6a90",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "5df32e70165d",
+        "html": "<p>A person bought what an order names.</p>"
+      },
+      {
+        "claim": "price",
+        "version": "896812800563",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2531bb3fac85",
+        "html": "<p>What a thing costs.</p>"
+      },
+      {
+        "claim": "shipping",
+        "version": "555a5026b6a1",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b972866efea5",
+        "html": "<p>How an order reaches the person.</p>"
+      },
+      {
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "d454d955ce89",
+        "html": "<p>Checkout plans what an order holds with shipping, which needs it to send one.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [
+      {
+        "note": "52a4814a5bea",
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "paragraph": 0,
+        "entry": 28,
+        "open": 1,
+        "shown": "{\"note\":\"52a4814a5bea\",\"claim\":\"shipping-is-a-customer-of-checkout\",\"version\":\"f98332efd704\",\"paragraph\":0,\"fingerprint\":\"d454d955ce89\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who plans it.\",\"at\":1763424000,\"entry\":28,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "page_relationships": [
+      {
+        "claim": "catalog-translates-the-orders",
+        "version": "1532b0852d54",
+        "relationship": "{\"pattern\":\"anticorruption_layer\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"anticorruption_layer\"]},\"terms\":[{\"term\":\"order-placed@aff31b0f6a90\",\"context\":\"checkout@2a722346c17f\"}]}",
+        "line": "checkout -> catalog: anticorruption layer; order-placed crosses, checkout defines it"
+      },
+      {
+        "claim": "checkout-and-core-utils-share-money",
+        "version": "f15b52d355a6",
+        "relationship": "{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"],\"terms\":[{\"term\":\"money@87c99d3ee83a\",\"context\":\"core-utils@e2fa1d1fad99\"}]}",
+        "line": "checkout -- core-utils: shared kernel; money crosses, core-utils defines it"
+      },
+      {
+        "claim": "checkout-takes-the-prices-of-catalog",
+        "version": "e3002cfb2500",
+        "relationship": "{\"pattern\":\"open_host_service\",\"upstream\":{\"context\":\"catalog@367e7e265454\",\"roles\":[\"open_host_service\",\"published_language\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"conformist\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@367e7e265454\"}]}",
+        "line": "catalog -> checkout: open host service; catalog offers a published language; checkout conforms; price crosses, catalog defines it"
+      },
+      {
+        "claim": "shipping-is-a-customer-of-checkout",
+        "version": "f98332efd704",
+        "relationship": "{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"customer\"]}}",
+        "line": "checkout -> shipping: customer and supplier"
+      }
+    ],
     "search": [
       {
         "name": "catalog",

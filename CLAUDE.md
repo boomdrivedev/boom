@@ -94,6 +94,7 @@ that a signature signs over it and the authors of the versions that it
 names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
+`several-batches` acts on several batches in one entry, and
 `relationships` a relationship of each form, and `context-map` each part
 of the context map.
 Boom's judge, its reading of entries, its signature check, the store's
@@ -115,7 +116,17 @@ with the claims behind each relationship in `map_claims`, the terms that
 cross it in `map_terms`, and the narratives that cross a context or a
 relationship in `map_narratives`. No command and no page of `boom page`
 draws the map or reads these rows
-(`a-stores-materializers-write-what-a-view-reads`). It gives a version of
+(`a-stores-materializers-write-what-a-view-reads`). For the same reader it
+writes each level of the store as rows of `levels` and `level_claims`, and
+the page of each version of every claim as rows of `page_paragraphs`,
+`page_claims`, `page_notes` and, for how the contexts of a relationship
+relate, `page_relationships`: a paragraph's row has its HTML and not its
+words, and no command and no page of `boom page` reads the six. An event
+writes only the rows of `book` that it changes: `book` has a row for each
+narrative by its name, and `view::BOOK_ORDER` gives the book's order by
+SQL. What the judge reads and writes for an entry does not grow with the
+log: `boom:test` holds one entry of each kind to it on two made-up logs,
+and `moon run boom:count-reads` at 1,000 and 10,000 entries. It gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a
@@ -135,7 +146,8 @@ judge writes the signed part
 of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
-it. It writes the signed part of a person's accept, reject, split, mark
+it. One act answers one batch or several, all of them in one signed part,
+or none, with a refusal that names the batch. It writes the signed part of a person's accept, reject, split, mark
 done, reopen or cancel of an intent the same way, and `boom intent`
 writes its acts through it. It prepares a person's note, its signed part
 and its name, with no bytes to sign, and `boom note` and `boom page`
@@ -200,7 +212,25 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive an account's `host.toml` names; a command
 asks it first on `host.sock`, else opens the store alone, and only a
-write to a drive that an account's `host.toml` names starts it. Its run
+write to a drive that an account's `host.toml` names starts it, or a
+command that waits for such a drive's Boom. Where the store of such a
+drive is not made or holds no entry, boom host makes it and pulls the
+log, marks it with the file `arriving` until it is whole, and runs no
+read, commit or look on it meanwhile. A command waits up to 10 seconds,
+then exits 3 with one line that says how far it is or what stops it. A
+hook waits for nothing and gives nothing. `boom init` for such a drive
+reads its store from the cloud first: it opens the Boom that the cloud
+holds and writes nothing, writes the first entry only where the cloud says
+that the store is empty, and refuses where the cloud does not answer.
+`boom import ledger` begins a log by the same reading. boom host offers
+the first entry to the cloud before its own store holds it, so of two
+computers the cloud takes one, and the other's is in no log
+(`crates/boom/src/arrival.rs`). It offers the first entry of a store
+that holds entries and never synced the same way, before the store's sync
+connects: where another entry begins the cloud's log, it sets that store
+aside whole in `aside/<time>/` of the folder of boom's stores, opens the
+drive's Boom, and the next command says once where the other lies
+(`a-drives-boom-begins-once`, `crates/boom/src/beginning.rs`). Its run
 is weir-resident's, with the folder of boom's stores as its state
 folder: boom host keeps the newest version that has run as it in
 `resident/newest` there, and a `boom host` older than it, or of no
@@ -493,7 +523,7 @@ and `boom supersede` take `--intent`, and a version that names its
 intents is a `v5.Proposed`. `boom intents` lists the intents with their
 state and claims, `boom intent show` gives one, and `boom intent acts
 --after <entry>` gives the acts on intents after a reader's position,
-with the log's last entry, and writes nothing. The tables `intents`,
+with the log's last settled entry, and writes nothing. The tables `intents`,
 `intent_versions` and `claim_intents` hold them. `boom mcp` serves
 `intent_propose`, `intents` and `intent_show`, and no person's act on
 an intent.
@@ -519,9 +549,13 @@ which changes no claim
 judge counts a send only of the person's own notes that are open, not
 yet sent by a send or a send back, and on a version that is not
 proposed; rule set 6 lets a person send. `boom sends --after <entry>`
-gives each send after a reader's position with the log's last entry,
-which the reader saves as its own position, and writes nothing
-(`a-reader-keeps-its-own-position`). No tool of `boom mcp` sends.
+gives each send after a reader's position with the log's last settled
+entry, which the reader saves as its own position, and writes nothing
+(`a-reader-keeps-its-own-position`). An entry is settled once the store's
+upstream holds it, and each entry is in a store with no upstream; `boom
+sends`, `boom acts` and `boom intent acts` give nothing after the last
+settled one, whose number a store opened alone reads as its last sync left
+it. No tool of `boom mcp` sends.
 `boom wait <name>@<version>` and `boom wait --origin <origin>` read the
 log until the round on that version, or on each version of that origin,
 ends, which the judge crate computes from the store's tables, and give
@@ -530,7 +564,15 @@ on a send back, 4 on a drop, a reject or a withdrawal, and 5 when
 `--timeout` ends first
 (`boom-wait-returns-when-the-persons-round-ends`). It writes nothing,
 the tool that runs the work waits with it, and no tool of `boom mcp`
-waits.
+waits. `boom acts --origin <origin> --after <entry>` gives each act after a
+reader's position that closed a version of an origin, as soon as it is
+made and in the form that `boom wait` gives it, the versions of the origin
+that wait, and the log's last settled entry, which the reader saves as its
+own position. It writes nothing and waits for nothing. An act of either
+command names the origin's versions alone and gives the notes on their
+claims alone, and the judge's `round.rs` reads the versions and the acts
+of both
+(`boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position`).
 A narrative binds one level: the whole system, one repository or one
 context. An outline is a claim of the kind `outline` that holds the
 order of a view, `--view book`, with `--narrative`, each at the version

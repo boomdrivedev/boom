@@ -221,6 +221,20 @@ An example's `acts` SHALL give, for each batch of its `waiting` in order, the ac
 - **WHEN** boom's tests read the example `lineage`, whose `waiting` is empty
 - **THEN** its `acts` is empty
 
+### Requirement: The examples hold an act on several batches
+
+Boom's example `several-batches` SHALL hold one accept that closed two batches of one origin and one send back that closed two batches of two origins and names a note on each. After the acts on each batch, its `acts` SHALL give the accept, the send back and the drop of all of its batches that wait, each one signed part whose `asked` names the batches in `batches`.
+
+#### Scenario: An act on several batches among the examples
+
+- **WHEN** boom's tests read the example `several-batches`
+- **THEN** its `closed` gives two batches at the number of the accept and two at the number of the send back, and its last three `acts` each name the versions of both batches that wait
+
+#### Scenario: The rounds of the example's origins
+
+- **WHEN** boom's test asks for the round of each of the two origins of `several-batches`
+- **THEN** each waits for the one batch that its origin has left
+
 ### Requirement: An example's acts move each intent that its state allows
 
 After the acts on its batches, an example's `acts` SHALL give, for each intent of the example's tables in order, the acts of its `accepter` that the intent's state allows: the accept and the reject of a version that waits, and the split of a `proposed` intent into two; the mark done and the cancel of an intent `in_progress`; and the reopen of a `done` one. Each SHALL give `asked`, `signed` and `signed_data`, and no `authors`.
@@ -390,3 +404,17 @@ Together, Boom's examples SHALL hold a person's note that the person's key signe
 
 - **WHEN** boom's tests read the example `relationships`
 - **THEN** its signed note of rule set 12 counts for nothing, its note of rule set 13 with no signature counts, and the accept that names the signed note as its person's last signed act counts
+
+### Requirement: Boom makes a made-up log of any length
+
+Boom SHALL give, beside its examples, a command that writes a made-up log of a given number of entries, one event on each line in the form of an example's `events`. Each person's act SHALL be signed with a key made for the log. The log SHALL hold repositories, contexts, relationships, invariants, decisions, terms, narratives with bodies and includes, an outline, notes, answers, accepts, rejects and withdrawals, and SHALL name no real person, repository or drive.
+
+#### Scenario: A log that counts
+
+- **WHEN** boom's test makes a log of 500 entries and folds it
+- **THEN** the log holds 500 events, every entry counts, the log holds each kind of claim and each act named above, and each table of the book's pages holds a row
+
+#### Scenario: The same log twice
+
+- **WHEN** boom's test makes a log of 200 entries twice
+- **THEN** both are the same, byte for byte

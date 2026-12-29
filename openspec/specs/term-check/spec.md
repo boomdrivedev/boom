@@ -74,7 +74,7 @@ and for nothing else (`no-task-reads-markdown`).
 
 ### Requirement: The repository of a file
 
-Boom SHALL find the repository of a file as `boom query` finds the repository of a session, with the folder of the file as the working folder. For a file that does not exist, boom SHALL start at the nearest folder above it that exists. With `--if-declared`, boom SHALL skip a file where it finds no repository, and SHALL check nothing where it finds no store. Without `--if-declared`, boom SHALL refuse that file.
+Boom SHALL find the repository of a file as `boom query` finds the repository of a session, with the folder of the file as the working folder. For a file that does not exist, boom SHALL start at the nearest folder above it that exists. With `--if-declared`, boom SHALL skip a file where it finds no repository, and SHALL check nothing where it finds no store of a drive that no account's `host.toml` names. Without `--if-declared`, boom SHALL refuse that file.
 
 #### Scenario: Two files of two repositories
 

@@ -442,7 +442,7 @@ pub fn session_start(
     let cwd = field(event, "cwd")
         .map(PathBuf::from)
         .or_else(|| env.cwd.clone());
-    let given = store::read_only(&path, Wanted::Accepted, |db, read| {
+    let given = store::read_now(&path, Wanted::Accepted, |db, read| {
         let Some(repository) = repository::find(
             None,
             env.boom_repository.as_deref(),
@@ -589,7 +589,7 @@ pub fn pre_tool_use(
     if !path.exists() {
         return Ok(None);
     }
-    store::read_only(&path, Wanted::Accepted, |conn, read| {
+    store::read_now(&path, Wanted::Accepted, |conn, read| {
         let Some(repository) = terms::repository_of(
             &file,
             None,

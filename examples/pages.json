@@ -266,19 +266,164 @@
     ],
     "book": [
       {
-        "position": 0,
+        "name": "booms-pages",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "booms-pages",
+        "place": null,
         "version": "9e8d3d9da001",
         "title": "Boom's pages",
         "status": "proposed",
         "open_notes": 0,
-        "held": 0,
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "persons-sign-their-acts",
+        "version": "5ed0381d457c"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "c272b494591e",
+        "html": "<p>Boom&#39;s pages</p>"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "f9898de24483",
+        "html": "<h1>Boom's pages</h1>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "bfcb857c0c61",
+        "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 3,
+        "kind": "image",
+        "fingerprint": "21bfe44dfeaf",
+        "html": "<p><img src=\"blob:sha256-0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\" alt=\"The parts\"></p>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 4,
+        "kind": "code",
+        "fingerprint": "e3fe504e8dc3",
+        "html": "<pre class=\"mermaid\">flowchart LR\n  agent --&gt; person\n</pre>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 5,
+        "kind": "quote",
+        "fingerprint": "5483394ddf97",
+        "html": "<blockquote>\n<p>A person accepts with a security key.</p>\n</blockquote>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 6,
+        "kind": "table",
+        "fingerprint": "4560e3c3ac3e",
+        "html": "<table><thead><tr><th>who</th><th>does</th></tr></thead><tbody>\n<tr><td>agent</td><td>proposes</td></tr>\n<tr><td>person</td><td>accepts</td></tr>\n</tbody></table>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 7,
+        "kind": "html",
+        "fingerprint": "5c140d35dcb4",
+        "html": "&lt;script&gt;alert(1)&lt;/script&gt;\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 8,
+        "kind": "item",
+        "fingerprint": "0792f827cfc4",
+        "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 9,
+        "kind": "item",
+        "fingerprint": "61d3e7607933",
+        "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n"
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "number": 10,
+        "kind": "text",
+        "fingerprint": "7f51527709af",
+        "html": "<p>So <code>status-read-from-events</code> holds for each record.</p>\n"
+      },
+      {
+        "claim": "persons-sign-their-acts",
+        "version": "5ed0381d457c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "ffa15145e055",
+        "html": "<p>A person signs each act with a security key.</p>"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "position": 0,
+        "included": "status-read-from-events",
+        "included_version": "febbd1c3e80e",
+        "paragraph": 2
+      },
+      {
+        "claim": "booms-pages",
+        "version": "9e8d3d9da001",
+        "position": 1,
+        "included": "persons-sign-their-acts",
+        "included_version": "5ed0381d457c",
+        "paragraph": null
+      }
+    ],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [],
     "waiting": [
       {

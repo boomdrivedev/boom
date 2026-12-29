@@ -181,7 +181,7 @@ With `--json`, `boom query` SHALL answer `boom-query/3` with `repository`, `head
 
 ### Requirement: Nothing where nothing is declared, when asked
 
-With `--if-declared`, `boom query` SHALL answer as without the flag when it finds the repository of the session and its delivery at session start is on. In three cases, it SHALL make no store, write nothing to standard error, and exit 0. The cases are no store at its path, no repository found, and delivery off. In words, it SHALL print nothing. With `--json`, it SHALL print `boom-query/3` with `repository` and `head` null and `claims` empty. It SHALL refuse `--repository`.
+With `--if-declared`, `boom query` SHALL answer as without the flag when it finds the repository of the session and its delivery at session start is on. In three cases, it SHALL make no store, write nothing to standard error, and exit 0. The cases are no store of a drive that no account holds, no repository found, and delivery off. In words, it SHALL print nothing. With `--json`, it SHALL print `boom-query/3` with `repository` and `head` null and `claims` empty. It SHALL refuse `--repository`.
 
 #### Scenario: Declared
 

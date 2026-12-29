@@ -480,18 +480,59 @@ impl Waiting {
                 together.left_out.push((batch, why.clone()));
                 continue;
             }
-            let mut versions = together.versions();
-            for named in &batch.takes.versions {
-                if !versions.contains(&named) {
-                    versions.push(named);
-                }
-            }
-            match judged(&self.state, &self.accepter, &versions) {
+            match self.refused_with(&together, batch) {
                 Some(why) => together.left_out.push((batch, why)),
                 None => together.taken.push(batch),
             }
         }
         together
+    }
+
+    /// Why Boom refuses the accept of `batch` in one entry with the batches
+    /// that `together` takes; none where it takes it.
+    fn refused_with(&self, together: &Together<'_>, batch: &Batch) -> Option<String> {
+        let mut versions = together.versions();
+        for named in &batch.takes.versions {
+            if !versions.contains(&named) {
+                versions.push(named);
+            }
+        }
+        judged(&self.state, &self.accepter, &versions)
+    }
+
+    /// The batch of `picked` for which Boom refuses one accept of all of
+    /// them, with why; none where it takes them. The accept is judged
+    /// whole, so a batch that Boom refuses alone passes beside the batch
+    /// that it needs, as a relationship does beside its two contexts, and
+    /// the batch named is one that no order of the others makes pass.
+    pub fn refused_of<'a>(&self, picked: &[&'a Batch]) -> Option<(&'a Batch, String)> {
+        if let Some(batch) = picked.iter().find(|batch| !batch.takes.closed.is_empty()) {
+            return Some((batch, closed_refusal(&batch.takes.closed)));
+        }
+        let every = Together {
+            taken: picked.to_vec(),
+            left_out: Vec::new(),
+        };
+        judged(&self.state, &self.accepter, &every.versions())?;
+        let mut together = Together::default();
+        let mut left = picked.to_vec();
+        loop {
+            let before = left.len();
+            let mut refused = None;
+            left.retain(|batch| match self.refused_with(&together, batch) {
+                Some(why) => {
+                    refused.get_or_insert((*batch, why));
+                    true
+                }
+                None => {
+                    together.taken.push(batch);
+                    false
+                }
+            });
+            if left.len() == before {
+                return refused;
+            }
+        }
     }
 }
 

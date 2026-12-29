@@ -1,5 +1,5 @@
 //! The signed part of a person's accept, send back or drop of a batch
-//! that waits, which boom's judge writes from the store's tables alone,
+//! that waits, or of several in one entry, which boom's judge writes from the store's tables alone,
 //! naming how far its person had read, and judges as the act of a key
 //! that they hold
 //! (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
@@ -8,7 +8,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use boom_judge::act::{self, Asked, Ending, Written};
+use boom_judge::act::{self, Asked, Ending, Head, Written};
+use boom_judge::batch::Shape;
 use serde_json::{json, Value};
 
 use super::support::{PasskeyAssertion, Place, NARRATIVE};
@@ -33,8 +34,7 @@ fn version(answer: &Value) -> String {
 fn asked(ending: Ending, claim: &str, version: &str, person: &str, fixed: u64) -> Asked {
     Asked {
         ending,
-        claim: claim.to_owned(),
-        version: version.to_owned(),
+        batches: vec![Head::of(claim, version)],
         person: person.to_owned(),
         at: AT,
         fixed,
@@ -490,4 +490,368 @@ fn a_key_that_an_owner_added_signs_the_judges_accept() {
         .sign_with(Path::new(&added), "boom", written.signed.as_bytes());
     committed(&place, &written, &signature);
     assert_eq!(place.status(MONEY, &money), "accepted");
+}
+
+/// The act of `person` that ends the round on each batch of `heads`, each
+/// a claim and its version, at [`AT`], read up to the place's last entry,
+/// with no reason.
+fn asked_of(place: &Place, ending: Ending, heads: &[(&str, &str)], person: &str) -> Asked {
+    Asked {
+        batches: heads
+            .iter()
+            .map(|(claim, version)| Head::of(*claim, *version))
+            .collect(),
+        ..asked(ending, "", "", person, last(place))
+    }
+}
+
+/// The words with which the judge refuses `asked`, once the refusal leaves
+/// the log as it was.
+fn refused_words(place: &Place, asked: &Asked) -> String {
+    let before = place.log();
+    let words = match written(place, asked) {
+        Err(boom::Failure::Refused(why)) => why,
+        other => panic!("{asked:?}: {other:?}"),
+    };
+    assert_eq!(place.log(), before);
+    words
+}
+
+/// chuck's note on the statement of `name@version`, giving its name.
+fn noted(place: &Place, name: &str, version: &str, words: &str) -> String {
+    place.noted(&format!("{name}@{version}"), 0, words)["note"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// A store of chuck's with two rulings that wait: giving chuck's key and
+/// the versions of `money-has-currency` and `refund-within-payment`.
+fn two_rulings(place: &Place) -> (String, String, String) {
+    let chuck = place.made_by("chuck");
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let refund = place.proposed(REFUND, "A refund never exceeds the payment.");
+    (chuck, money, refund)
+}
+
+#[test]
+fn two_batches_accepted_at_once() {
+    let place = Place::new();
+    let (chuck, money, refund) = two_rulings(&place);
+    let asked = asked_of(
+        &place,
+        Ending::Accept,
+        &[(REFUND, &refund), (MONEY, &money)],
+        "chuck",
+    );
+    let written = written(&place, &asked).unwrap();
+    fields(
+        &signed(&written),
+        &with(
+            chucks(&place, "accepted", 3, 1),
+            json!({"versions": [named(REFUND, &refund), named(MONEY, &money)]}),
+        ),
+    );
+    let signature = place
+        .keys
+        .sign_with(Path::new(&chuck), "boom", written.signed.as_bytes());
+    committed(&place, &written, &signature);
+    assert_eq!(last(&place), 4);
+    assert_eq!(place.status(MONEY, &money), "accepted");
+    assert_eq!(place.status(REFUND, &refund), "accepted");
+}
+
+#[test]
+fn two_batches_sent_back_with_a_note_each() {
+    let place = Place::new();
+    let (chuck, money, refund) = two_rulings(&place);
+    let notes = [
+        noted(&place, REFUND, &refund, "Say which payment."),
+        noted(&place, MONEY, &money, "Say which amounts."),
+    ];
+    let asked = asked_of(
+        &place,
+        Ending::SendBack,
+        &[(MONEY, &money), (REFUND, &refund)],
+        "chuck",
+    );
+    let written = written(&place, &asked).unwrap();
+    // The versions stand in the order asked, the notes in the order written.
+    fields(
+        &signed(&written),
+        &with(
+            chucks(&place, "rejected", 5, 1),
+            json!({
+                "versions": [named(MONEY, &money), named(REFUND, &refund)],
+                "reason": "",
+                "round": "send_back",
+                "notes": notes,
+            }),
+        ),
+    );
+    let signature = place
+        .keys
+        .sign_with(Path::new(&chuck), "boom", written.signed.as_bytes());
+    committed(&place, &written, &signature);
+    assert_eq!(place.status(MONEY, &money), "rejected");
+    assert_eq!(place.status(REFUND, &refund), "rejected");
+}
+
+#[test]
+fn two_batches_dropped_at_once() {
+    let place = Place::new();
+    let (_, money, refund) = two_rulings(&place);
+    noted(&place, MONEY, &money, "Say which amounts.");
+    let asked = Asked {
+        reason: "Not now.".to_owned(),
+        ..asked_of(
+            &place,
+            Ending::Drop,
+            &[(MONEY, &money), (REFUND, &refund)],
+            "chuck",
+        )
+    };
+    let written = written(&place, &asked).unwrap();
+    fields(
+        &signed(&written),
+        &with(
+            chucks(&place, "rejected", 4, 1),
+            json!({
+                "versions": [named(MONEY, &money), named(REFUND, &refund)],
+                "reason": "Not now.",
+                "round": "drop",
+            }),
+        ),
+    );
+}
+
+/// One batch asked for as one, or as a list of one, is one act, byte for
+/// byte, and names its version as it did
+/// (booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch).
+#[test]
+fn one_batch_in_either_form() {
+    let place = Place::new();
+    let (_, money, _) = two_rulings(&place);
+    let act = |more: Value| -> String {
+        let asked = with(
+            json!({"act": "accept", "person": "chuck", "at": AT, "fixed": 3}),
+            more,
+        );
+        place
+            .opened()
+            .read(|db| boom_judge::host::act(&asked.to_string(), db))
+            .unwrap()
+    };
+    let one = act(json!({"claim": MONEY, "version": money}));
+    let listed = act(json!({"batches": [{"claim": MONEY, "version": money}]}));
+    assert_eq!(one, listed);
+    let given: Value = serde_json::from_str(&one).unwrap();
+    let signed: Value = serde_json::from_str(given["signed"].as_str().unwrap()).unwrap();
+    fields(
+        &signed,
+        &with(
+            chucks(&place, "accepted", 3, 1),
+            json!({"name": MONEY, "version": money}),
+        ),
+    );
+}
+
+#[test]
+fn one_of_two_batches_answered_already() {
+    let place = Place::new();
+    let (chuck, money, refund) = two_rulings(&place);
+    place.accepted(REFUND, &refund, &chuck);
+    for ending in [Ending::Accept, Ending::SendBack, Ending::Drop] {
+        let asked = asked_of(
+            &place,
+            ending,
+            &[(MONEY, &money), (REFUND, &refund)],
+            "chuck",
+        );
+        assert_eq!(
+            refused_words(&place, &asked),
+            format!("the batch of {REFUND}@{refund} waits no more: it is accepted")
+        );
+    }
+    assert_eq!(place.status(MONEY, &money), "proposed");
+}
+
+#[test]
+fn one_of_two_batches_moved_on() {
+    let place = Place::new();
+    let (_, money, refund) = two_rulings(&place);
+    place.amended(MONEY, "Each amount names its currency.", &money);
+    let asked = asked_of(
+        &place,
+        Ending::Accept,
+        &[(MONEY, &money), (REFUND, &refund)],
+        "chuck",
+    );
+    assert_eq!(
+        refused_words(&place, &asked),
+        format!("the batch of {MONEY}@{money} waits no more: it is superseded")
+    );
+}
+
+#[test]
+fn one_of_two_batches_that_boom_refuses() {
+    let place = Place::new();
+    let (narrative, words) = refused_batch(&place);
+    let money = place.proposed(MONEY, "Every amount names its currency.");
+    let story = narrative.batches[0].version.clone();
+    let asked = asked_of(
+        &place,
+        Ending::Accept,
+        &[(MONEY, &money), (NAME, &story)],
+        "chuck",
+    );
+    assert_eq!(
+        refused_words(&place, &asked),
+        format!("the batch of {NAME}@{story}: {words}")
+    );
+}
+
+#[test]
+fn one_of_two_batches_that_its_signer_had_not_read() {
+    let place = Place::new();
+    let (_, money, refund) = two_rulings(&place);
+    let asked = Asked {
+        fixed: 2,
+        ..asked_of(
+            &place,
+            Ending::Accept,
+            &[(MONEY, &money), (REFUND, &refund)],
+            "chuck",
+        )
+    };
+    assert_eq!(
+        refused_words(&place, &asked),
+        format!(
+            "the batch of {REFUND}@{refund}: {REFUND}@{refund} {}: entry 3 proposed it, and chuck had read up to entry 2",
+            act::UNREAD_VERSION
+        )
+    );
+}
+
+#[test]
+fn a_batch_named_twice_and_no_batch() {
+    let place = Place::new();
+    let (_, money, _) = two_rulings(&place);
+    let twice = asked_of(
+        &place,
+        Ending::Drop,
+        &[(MONEY, &money), (MONEY, &money)],
+        "chuck",
+    );
+    assert_eq!(
+        refused_words(&place, &twice),
+        format!("the batch of {MONEY}@{money} is named twice: an act names each batch one time")
+    );
+    let none = asked_of(&place, Ending::Drop, &[], "chuck");
+    assert_eq!(
+        refused_words(&place, &none),
+        "an act names a batch: this one names none"
+    );
+}
+
+/// A version that `args` propose, with an agent's provenance.
+fn proposed_with(place: &Place, args: &[&str]) -> String {
+    let mut all = vec!["propose"];
+    all.extend(args);
+    all.extend(["--provenance", "run-1"]);
+    version(&place.json(&all))
+}
+
+/// A relationship that Boom refuses alone is taken beside its two
+/// contexts, whatever their order; and beside a batch that Boom refuses,
+/// the refusal names that batch and not the relationship's
+/// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
+#[test]
+fn a_batch_that_needs_the_others() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let context = |name: &str, statement: &str| {
+        let glob = format!("shop:src/{name}/**");
+        proposed_with(&place, &["context", name, statement, "--path", &glob])
+    };
+    let catalog = context("catalog", "What the shop sells.");
+    let checkout = context("checkout", "What a person buys.");
+    let prices = "checkout-takes-the-prices-of-catalog";
+    let taken = proposed_with(
+        &place,
+        &[
+            "relationship",
+            prices,
+            "Checkout takes each price as the catalog gives it.",
+            "--pattern",
+            "conformist",
+            "--upstream",
+            "catalog",
+            "--downstream",
+            "checkout",
+        ],
+    );
+    let alone = refused_words(
+        &place,
+        &asked_of(&place, Ending::Accept, &[(prices, &taken)], "chuck"),
+    );
+    assert!(alone.contains("have no accepted version"), "{alone}");
+    let all = [
+        (prices, taken.as_str()),
+        ("catalog", catalog.as_str()),
+        ("checkout", checkout.as_str()),
+    ];
+    let accept = written(&place, &asked_of(&place, Ending::Accept, &all, "chuck")).unwrap();
+    assert_eq!(accept.takes.len(), 3);
+    // chuck's own proposal, which waits on another person.
+    let own = version(&place.json(&[
+        "propose",
+        "invariant",
+        MONEY,
+        "Every amount names its currency.",
+        "--key",
+        &place.key_of("chuck"),
+    ]));
+    let mut more = all.to_vec();
+    more.push((MONEY, &own));
+    let words = refused_words(&place, &asked_of(&place, Ending::Accept, &more, "chuck"));
+    assert!(
+        words.starts_with(&format!(
+            "the batch of {MONEY}@{own}: Boom refuses this accept: "
+        )),
+        "{words}"
+    );
+}
+
+/// One version heads two batches, as a narrative and as a cause: `shape`
+/// names each, and an act on both names the narrative one time.
+#[test]
+fn two_batches_of_one_head() {
+    let place = Place::new();
+    place.made_by("chuck");
+    let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &[]));
+    let money = proposed_with(
+        &place,
+        &[
+            "invariant",
+            MONEY,
+            "Every amount names its currency.",
+            "--cause",
+            NAME,
+        ],
+    );
+    let both = Asked {
+        batches: [Shape::Narrative, Shape::Revision]
+            .map(|shape| Head {
+                shape: Some(shape),
+                ..Head::of(NAME, story.as_str())
+            })
+            .to_vec(),
+        ..asked_of(&place, Ending::Accept, &[], "chuck")
+    };
+    let accept = written(&place, &both).unwrap();
+    assert_eq!(
+        signed(&accept)["versions"],
+        json!([named(NAME, &story), named(MONEY, &money)])
+    );
 }

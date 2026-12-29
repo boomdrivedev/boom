@@ -156,11 +156,12 @@ mod lacking {
         cloud.object(&boom::sha256_hex(&listed), &listed);
         machine.keep("d-1", std::slice::from_ref(&listed));
         runtime().block_on(async {
+            machine.begun().await;
             let host = Mutex::new(machine.host(BRIEF));
             host::commit(
                 &host,
                 "d-1",
-                0,
+                1,
                 vec![listing("a-claim", std::slice::from_ref(&listed))],
             )
             .await

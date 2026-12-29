@@ -489,19 +489,207 @@
     "files": [],
     "book": [
       {
-        "position": 0,
+        "name": "boom-end-to-end",
         "part": "system",
         "chapter": "",
         "section": "",
-        "name": "boom-end-to-end",
+        "place": null,
         "version": "5ca961797ac6",
         "title": "Boom, end to end",
         "status": "accepted",
         "open_notes": 1,
-        "held": 0,
         "body": null
       }
     ],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "85d2fcd34ea2",
+        "html": "<p>Amounts are kept in cents.</p>"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "fd31933bdf21",
+        "html": "<p>The shop needs one way.</p>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "d3ad6f781ec8",
+        "html": "<h2>Options</h2>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "3794fc83d1ca",
+        "html": "<ol>\n<li>This way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "d1c0e63ea58c",
+        "html": "<ol start=\"2\">\n<li>Another way.</li>\n</ol>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 6,
+        "kind": "heading",
+        "fingerprint": "19668bf8c6b8",
+        "html": "<h2>Outcome</h2>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 7,
+        "kind": "text",
+        "fingerprint": "3fa545914a3f",
+        "html": "<p>This way.</p>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 8,
+        "kind": "heading",
+        "fingerprint": "89452c3c3f04",
+        "html": "<h2>Consequences</h2>\n"
+      },
+      {
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "number": 9,
+        "kind": "text",
+        "fingerprint": "6c8c3cbd77f5",
+        "html": "<p>Every part follows it.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "79f324ea7758",
+        "html": "<p>Boom, end to end</p>"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "c033f3ce611f",
+        "html": "<h1>What Boom is</h1>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "3f9b087cc24e",
+        "html": "<p>Boom keeps claims.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "bfcb857c0c61",
+        "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "0792f827cfc4",
+        "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n"
+      },
+      {
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "61d3e7607933",
+        "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [
+      {
+        "note": "5ce5a35fb4e9",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "paragraph": 0,
+        "entry": 6,
+        "open": 1,
+        "shown": "{\"note\":\"5ce5a35fb4e9\",\"claim\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\",\"paragraph\":0,\"fingerprint\":\"46c3b6f4feb2\",\"selected\":{\"words\":\"its status\",\"before\":\"A record never holds \",\"after\":\".\"},\"person\":\"chuck\",\"words\":\"Say which record.\",\"at\":1763424000,\"entry\":6,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      },
+      {
+        "note": "661e181231e9",
+        "claim": "amounts-in-cents",
+        "version": "c152f78a7753",
+        "paragraph": 0,
+        "entry": 11,
+        "open": 1,
+        "shown": "{\"note\":\"661e181231e9\",\"claim\":\"amounts-in-cents\",\"version\":\"c152f78a7753\",\"paragraph\":0,\"fingerprint\":\"85d2fcd34ea2\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Say which amounts.\",\"at\":1763424000,\"entry\":11,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+      },
+      {
+        "note": "b3e3188aeb82",
+        "claim": "boom-end-to-end",
+        "version": "5ca961797ac6",
+        "paragraph": 2,
+        "entry": 7,
+        "open": 1,
+        "shown": "{\"note\":\"b3e3188aeb82\",\"claim\":\"boom-end-to-end\",\"version\":\"5ca961797ac6\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":7,\"elaboration\":{\"repository\":\"boom\",\"name\":\"notes-reach-the-work\",\"reference\":\"elaboration:boom/notes-reach-the-work\"},\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "page_relationships": [],
     "search": [
       {
         "name": "amounts-in-cents",

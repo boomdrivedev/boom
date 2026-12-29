@@ -59,11 +59,19 @@ fn the_book_read_from_its_table() {
     ]);
     let version = outline["version"].as_str().unwrap().to_owned();
     place.accepted("boomdrive-design-book", &version, &ada);
+    // Each row by its name, with the place that the outline gives it.
     let book = rows(&place, "book");
-    let named: Vec<&str> = book.iter().map(|row| row[4].as_str().unwrap()).collect();
+    let placed: Vec<(&str, &serde_json::Value)> = book
+        .iter()
+        .map(|row| (row[0].as_str().unwrap(), &row[4]))
+        .collect();
     assert_eq!(
-        named,
-        ["boomdrive-design-book", "boom-end-to-end", "the-drives-log"]
+        placed,
+        [
+            ("boom-end-to-end", &json!(0)),
+            ("boomdrive-design-book", &json!(null)),
+            ("the-drives-log", &json!(1)),
+        ]
     );
     let shown = place.show("boomdrive-design-book");
     let events = place.opened().events().unwrap();

@@ -36,6 +36,20 @@ signature still verifies.
 - **WHEN** the drive's store holds the first 2 entries of a three-entry ledger file, and `boom import ledger <file>` runs
 - **THEN** boom commits entry 3 alone, and exits 0
 
+### Requirement: A ledger does not move over a log in the cloud
+
+Where an account's `host.toml` names the drive and its store here holds no entry, or a part of its log, `boom import ledger` SHALL commit entries only once the cloud says that the drive's log is empty, or the whole log came and holds only the file's first entries, as a move that stopped leaves it. Where another computer's first entry comes first, it SHALL exit 2, say so and move nothing.
+
+#### Scenario: The cloud cannot be asked
+
+- **WHEN** an account's `host.toml` names the drive, the cloud refuses each connection, the drive has no store here, and `boom import ledger <file>` runs
+- **THEN** boom exits 2, says that it can't reach the drive's store in the cloud, and commits nothing
+
+#### Scenario: The cloud holds another log
+
+- **WHEN** the cloud's log of the drive holds entries that the file does not, and `boom import ledger <file>` runs
+- **THEN** boom exits 2 and commits nothing
+
 ### Requirement: A ledger moves into one drive's store
 
 Where the store of another drive of the same folder holds the file's entries, its first entry with the act hash of the file's first entry, `boom import ledger` SHALL refuse, exit 2, name that store and its drive, and commit nothing. Where such a store does not read, boom SHALL exit 3 naming it, and commit nothing. Boom SHALL read only the first entry of each store to tell.

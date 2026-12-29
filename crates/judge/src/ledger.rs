@@ -12,9 +12,13 @@
 //! writes the batches that wait on a person and the batches that an act
 //! closed as rows too, and the context map: each repository, each accepted
 //! context and each accepted relationship, with the claims, the terms and
-//! the narratives of each. Those rows are for a reader that runs no judge:
-//! boom's commands compute the batches, draw no map, and read none of
-//! those rows.
+//! the narratives of each; and the levels and the page of each version of
+//! every claim, `levels`, `level_claims`, `page_paragraphs`, `page_claims`,
+//! `page_notes` and `page_relationships`. Those rows are for a reader that
+//! runs no judge: boom's commands and `boom page` compute the batches, the
+//! levels and the pages, draw no map, and read none of those rows. A
+//! paragraph's row has its HTML and not its words, and an event writes
+//! only the rows of `book` that it changes.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its
@@ -40,9 +44,9 @@ fn int(name: &str) -> Column {
 }
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
-/// words of the claims that stand, what waits on a person, the batches
-/// that wait and the batches that an act closed, the context map, the
-/// intents, and the tree.
+/// levels and the page of each version, the words of the claims that stand,
+/// what waits on a person, the batches that wait and the batches that an act
+/// closed, the context map, the intents, and the tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -60,7 +64,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("name").primary_key())
             .column(text("term").primary_key())
             .column(text("kind"))
-            .column(text("standing").nullable()),
+            .column(text("standing").nullable())
+            // The claims of one kind, such as each outline, with no walk
+            // over the others.
+            .index("claims_kind", &["kind"]),
         Table::new("versions")
             .column(text("name").primary_key())
             .column(text("term"))
@@ -81,7 +88,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("proposal"))
             // The judge reads a claim's versions in the order proposed,
             // and this index gives them so, with no sort.
-            .index("versions_claim", &["name", "term", "proposed_in"]),
+            .index("versions_claim", &["name", "term", "proposed_in"])
+            // The versions that an import brought, among which the judge
+            // finds the record that an import names.
+            .index("versions_imported", &["imported"]),
         Table::new("repositories")
             .column(text("name").primary_key())
             .column(text("remote"))
@@ -103,7 +113,10 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("artifact").nullable())
             .column(text("origin").nullable())
             .index("edges_target", &["target_name"])
-            .index("edges_artifact", &["artifact"]),
+            .index("edges_artifact", &["artifact"])
+            // The versions of one origin, which `boom wait` and `boom acts`
+            // read, with no walk over the edges of every other version.
+            .index("edges_origin", &["origin"]),
         Table::new("paths")
             .column(text("name").primary_key())
             .column(text("term"))
@@ -155,7 +168,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("act_hash").primary_key())
             .column(int("seq"))
             .column(text("plan"))
-            .column(text("covers")),
+            .column(text("covers"))
+            .index("approvals_plan", &["plan"]),
         Table::new("changes")
             .column(text("act_hash").primary_key())
             .column(int("seq"))
@@ -177,21 +191,87 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         Table::new("files")
             .column(text("fingerprint").primary_key())
             .column(int("size")),
-        // The design book: each narrative in its order, with its part,
-        // its chapter, its section and its mark, after the row of its
-        // outline.
+        // The design book: the row of its outline, and a row for each
+        // narrative, by its name, with its part, its chapter, its section
+        // and its place among the narratives that the outline holds, null
+        // where the outline does not hold it. A row says nothing of
+        // another, so an entry writes the rows of its own narratives
+        // alone, and a reader puts them in the book's order
+        // (`view::BOOK_ORDER`).
         Table::new("book")
-            .column(int("position").primary_key())
+            .column(text("name").primary_key())
             .column(text("part"))
             .column(text("chapter"))
             .column(text("section"))
-            .column(text("name"))
+            .column(int("place").nullable())
             .column(text("version"))
             .column(text("title"))
             .column(text("status"))
             .column(int("open_notes"))
-            .column(int("held"))
-            .column(text("body").nullable()),
+            .column(text("body").nullable())
+            .index("book_section", &["section"]),
+        // Each level of the store, by its id: `system`, `<repository>` or
+        // `<repository>/<context>`, with its repository, and the context
+        // at its shown version, its accepted version or else its newest.
+        // Read by repository and then context, the rows are in the
+        // judge's order.
+        Table::new("levels")
+            .column(text("level").primary_key())
+            .column(text("repository").nullable())
+            .column(text("context").nullable())
+            .column(text("context_version").nullable())
+            .index("levels_context", &["context"]),
+        // Each level that each version of an invariant, a decision, an
+        // assumption or a term binds, whatever the version's status,
+        // which `versions` holds.
+        Table::new("level_claims")
+            .column(text("level").primary_key())
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .index("level_claims_claim", &["claim"]),
+        // Each paragraph of each version of every claim: its statement as
+        // paragraph 0, then each paragraph of its body, with its HTML,
+        // in which each image of the version is `blob:sha256-<hex>`. It
+        // holds no words, which the version's body in `blobs` gives. No
+        // later event changes it.
+        Table::new("page_paragraphs")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("number").primary_key())
+            .column(text("kind"))
+            .column(text("fingerprint"))
+            .column(text("html")),
+        // Each claim that a narrative's version includes, by its place
+        // among the includes, with the number of the first paragraph of
+        // the body that names it, null where none does. No later event
+        // changes it.
+        Table::new("page_claims")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("position").primary_key())
+            .column(text("included"))
+            .column(text("included_version"))
+            .column(int("paragraph").nullable()),
+        // Each note: the version and the paragraph that it is on, the
+        // entry that holds it, whether no version answers it, and the
+        // note in its one form, as JSON.
+        Table::new("page_notes")
+            .column(text("note").primary_key())
+            .column(text("claim"))
+            .column(text("version"))
+            .column(int("paragraph"))
+            .column(int("entry"))
+            .column(int("open"))
+            .column(text("shown"))
+            .index("page_notes_claim", &["claim"]),
+        // How the two contexts of each version of a relationship relate,
+        // whatever the version's status: as its entry holds it, as JSON,
+        // and as its one line. No later event changes it.
+        Table::new("page_relationships")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(text("relationship"))
+            .column(text("line")),
         // The words of each claim that stands, which a search puts in its
         // table in memory.
         Table::new("search")
@@ -211,7 +291,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("version").primary_key())
             .column(text("author"))
             .column(int("proposed_in"))
-            .index("waiting_proposed_in", &["proposed_in"]),
+            .index("waiting_proposed_in", &["proposed_in"])
+            .index("waiting_term", &["term"]),
         // Each batch that waits on a person, judged as the accept of no
         // person, for a reader that runs no judge: its head as
         // `<claim>@<version>`, its shape, the entry of the oldest
@@ -453,7 +534,26 @@ impl Logged {
 /// stays as it was before the stop, with no flag kept
 /// (no-event-stops-a-stores-tables).
 pub fn materialize(event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
-    materialize_knowing(crate::judge::RULES, event, db)
+    materialize_knowing(crate::judge::RULES, event, db, Pages::Written)
+}
+
+/// What [`materialize`] gives, without the levels and the pages, on tables
+/// that lack the six: what a store costs without them, for the measure of
+/// what they add. No store is filled by it.
+pub fn materialize_without_pages(
+    event: &Logged,
+    db: &dyn Db,
+) -> Result<Vec<SqlStatement>, Failure> {
+    materialize_knowing(crate::judge::RULES, event, db, Pages::Left)
+}
+
+/// Whether the materializer writes the levels and the pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pages {
+    /// It writes them, as in each store.
+    Written,
+    /// It leaves them, as in the measure.
+    Left,
 }
 
 /// The statements that materialize `event` by a judge whose newest rule
@@ -462,12 +562,13 @@ fn materialize_knowing(
     known: u32,
     event: &Logged,
     db: &dyn Db,
+    pages: Pages,
 ) -> Result<Vec<SqlStatement>, Failure> {
     let class = match stop_knowing(known, event.number, &event.name, &event.args) {
         Some(_) => Class::Stop,
         None => class_of(&event.name),
     };
-    materialize_as(class, event, db)
+    materialize_as(class, event, db, pages)
 }
 
 /// The stop that the event `number`, of the name `name` and the arguments
@@ -495,21 +596,33 @@ fn stop_knowing(known: u32, number: u64, name: &str, args: &Value) -> Option<Sto
 }
 
 /// The statements that materialize `event`, whose class is `class`.
-fn materialize_as(class: Class, event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
-    if class == Class::Stop || crate::tables::head_entry(db)?.0 + 1 != event.number {
+fn materialize_as(
+    class: Class,
+    event: &Logged,
+    db: &dyn Db,
+    pages: Pages,
+) -> Result<Vec<SqlStatement>, Failure> {
+    // The tree's right edge says how many events the tables hold, so its
+    // rows are the one read of the head.
+    let edge = read_edge(db)?;
+    if class == Class::Stop || crate::tree::leaves(&edge) + 1 != event.number {
         return Ok(Vec::new());
     }
     let mut writes = Writes::default();
-    grow_tree(event, db, &mut writes)?;
+    grow_tree(event, edge, &mut writes);
+    if event.number == 1 && pages == Pages::Written {
+        // Whatever the event is, so no later event asks for the row.
+        crate::book_rows::write_system(&mut writes);
+    }
     if class == Class::Read {
-        crate::tables::materialize_entry(event, db, &mut writes)?;
+        crate::tables::materialize_entry(event, db, &mut writes, pages)?;
     }
     Ok(writes.0)
 }
 
-/// Adds `event`'s leaf to the tree: its row in `tree`, with the head at
-/// it, and the tree's right edge after it.
-fn grow_tree(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Result<(), Failure> {
+/// The tree's right edge: one row for each perfect subtree, so at most one
+/// for each doubling of the log.
+fn read_edge(db: &dyn Db) -> Result<crate::tree::Edge, Failure> {
     let mut edge = crate::tree::Edge::new();
     for row in db.rows("SELECT level, hash FROM tree_edge", &[])? {
         edge.insert(
@@ -517,21 +630,30 @@ fn grow_tree(event: &Logged, db: &dyn Db, writes: &mut Writes) -> Result<(), Fai
             row.get::<String>(1)?,
         );
     }
+    Ok(edge)
+}
+
+/// Adds `event`'s leaf to the tree whose right edge is `edge`: its row in
+/// `tree`, with the head at it, and what it changes of the edge, the
+/// subtrees that it joins and the one that they make.
+fn grow_tree(event: &Logged, mut edge: crate::tree::Edge, writes: &mut Writes) {
     let leaf = crate::tree::leaf(&event.placed());
-    crate::tree::push(&mut edge, leaf.clone());
+    let level = crate::tree::push(&mut edge, leaf.clone());
     let head = crate::tree::head(&edge);
     writes.exec(
         "INSERT OR REPLACE INTO tree (number, leaf, head) VALUES (?, ?, ?)",
         crate::binds![event.number, leaf, head],
     );
-    writes.exec("DELETE FROM tree_edge", Vec::new());
-    for (level, hash) in edge {
+    if level > 0 {
         writes.exec(
-            "INSERT INTO tree_edge (level, hash) VALUES (?, ?)",
-            crate::binds![i64::from(level), hash],
+            "DELETE FROM tree_edge WHERE level < ?",
+            crate::binds![i64::from(level)],
         );
     }
-    Ok(())
+    writes.exec(
+        "INSERT INTO tree_edge (level, hash) VALUES (?, ?)",
+        crate::binds![i64::from(level), &edge[&level]],
+    );
 }
 
 /// Each row of the table `table` read through `db`, in order, as JSON.
@@ -589,7 +711,7 @@ mod tests {
     /// Runs `event`, of the class `class`, on `db`; whether it gave a
     /// statement.
     fn run(db: &Memory, class: Class, event: &Logged) -> bool {
-        let statements = materialize_as(class, event, db).unwrap();
+        let statements = materialize_as(class, event, db, Pages::Written).unwrap();
         db.run(&statements);
         !statements.is_empty()
     }
@@ -719,7 +841,7 @@ mod tests {
         ];
         let filled = |db: &Memory, known: u32, log: &[Logged]| {
             for event in log {
-                db.run(&materialize_knowing(known, event, db).unwrap());
+                db.run(&materialize_knowing(known, event, db, Pages::Written).unwrap());
             }
         };
         let names = |db: &Memory| -> Vec<String> {

@@ -134,7 +134,10 @@ written in the person's name:
   their name with no key. You never send a person's notes, though no
   key signs a send.
 - `boom init`, `boom register`, `boom repo add` and `boom repo set`:
-  an owner sets up the store, its persons and its repositories.
+  an owner sets up the store, its persons and its repositories. Never
+  offer `boom init` for a drive that an account holds: its Boom comes
+  from the cloud by itself, and a command that says it is still arriving
+  is one to run again.
 - `boom key add` and `boom key remove`: an owner adds a key to a
   person, such as the key of their passkey, or removes one, signed with
   the owner's key. You never add or remove a person's key.
@@ -157,10 +160,12 @@ that the send back names.
 
 The tool that runs the work, not you, reads the notes that a person
 sends outside a round with `boom sends --after <entry>`, after its own
-position, and saves the log's last entry that it gives as its next
-position. Do not run `boom sends` to find work. In the same way, it
-reads the acts on intents with `boom intent acts --after <entry>`. Do
-not run `boom intent acts` to find work.
+position, and saves the log's last settled entry that it gives as its
+next position. Do not run `boom sends` to find work. In the same way, it
+reads the acts on intents with `boom intent acts --after <entry>`, and
+the acts on the versions of an origin with `boom acts --origin <origin>
+--after <entry>`. Do not run `boom intent acts` or `boom acts` to find
+work.
 
 A note may be on a version of any claim: an invariant, a decision, an
 assumption, a term, a context, a relationship, a narrative or an outline.

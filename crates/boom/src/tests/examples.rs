@@ -207,21 +207,63 @@ fn acts_of(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value])
                 "fixed": fixed,
                 "reason": reason,
             });
-            let given = given_act(db, name, &asked);
-            let signed = given["signed"].as_str().unwrap_or_default();
-            let authors = boom_judge::host::authors(signed, db).unwrap_or_else(|failure| {
-                panic!("the example {name}: the judge gives no authors of {signed}: {failure:?}")
-            });
-            let authors: Value = serde_json::from_str(&authors).expect("authors are JSON");
-            acts.push(json!({
-                "asked": asked,
-                "signed": given["signed"],
-                "signed_data": given["signed_data"],
-                "authors": authors,
-            }));
+            acts.push(act_with_authors(db, name, &asked));
         }
     }
     acts
+}
+
+/// The example that holds a person's acts on several batches at once, and
+/// whose `acts` gives, after those on each batch, those on all of them.
+const SEVERAL: &str = "several-batches";
+
+/// The accept of `accepter` of all of `waiting` in one entry, their send
+/// back and their drop, each in the form of [`acts_of`], its `asked` naming
+/// each batch in `batches`
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn acts_of_all(db: &dyn boom::db::Db, name: &str, accepter: &str, waiting: &[Value]) -> Vec<Value> {
+    let (fixed, at) = last_of(db);
+    let batches: Vec<Value> = waiting
+        .iter()
+        .map(|batch| {
+            json!({
+                "claim": batch["claim"],
+                "version": batch["version"],
+                "shape": batch["shape"],
+            })
+        })
+        .collect();
+    [("accept", ""), ("send_back", ""), ("drop", "Not now.")]
+        .into_iter()
+        .map(|(act, reason)| {
+            let asked = json!({
+                "act": act,
+                "batches": batches,
+                "person": accepter,
+                "at": at,
+                "fixed": fixed,
+                "reason": reason,
+            });
+            act_with_authors(db, name, &asked)
+        })
+        .collect()
+}
+
+/// The act `asked` on one batch or on several, with its `signed`, its
+/// `signed_data` and its `authors`.
+fn act_with_authors(db: &dyn boom::db::Db, name: &str, asked: &Value) -> Value {
+    let given = given_act(db, name, asked);
+    let signed = given["signed"].as_str().unwrap_or_default();
+    let authors = boom_judge::host::authors(signed, db).unwrap_or_else(|failure| {
+        panic!("the example {name}: the judge gives no authors of {signed}: {failure:?}")
+    });
+    let authors: Value = serde_json::from_str(&authors).expect("authors are JSON");
+    json!({
+        "asked": asked,
+        "signed": given["signed"],
+        "signed_data": given["signed_data"],
+        "authors": authors,
+    })
 }
 
 /// The number of the log's last entry, and its time.
@@ -353,6 +395,9 @@ fn made_of(db: &dyn boom::db::Db, name: &str, accepter: &str) -> Made {
         .expect("the levels are a JSON array");
     let intents = boom::intent::intents(db, &[]).unwrap();
     let mut acts = acts_of(db, name, accepter, &waiting);
+    if name == SEVERAL {
+        acts.extend(acts_of_all(db, name, accepter, &waiting));
+    }
     acts.extend(acts_of_intents(db, name, accepter, &intents));
     let after = boom::intent::acts_after(db, 0).unwrap();
     Made {
@@ -775,6 +820,92 @@ fn the_acts_of_a_refused_batch() {
     }
 }
 
+/// The example `several-batches` holds an accept and a send back that each
+/// closed two batches, which `closed` gives apart with one number and one
+/// act; the send back names a note on each. The two accepted batches are of
+/// one origin, whose round goes on with its next ruling, and the two sent
+/// back are of two. Its `acts` ends with the accept, the send back and the
+/// drop of both batches that wait, each one signed part.
+#[test]
+fn an_act_on_several_batches_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == SEVERAL)
+        .expect("examples/ holds several-batches");
+    let closed: Vec<(&str, &str, u64)> = example["closed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|batch| {
+            (
+                batch["claim"].as_str().unwrap(),
+                batch["act"].as_str().unwrap(),
+                batch["number"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        closed,
+        [
+            ("money-has-currency", "accepted", 4),
+            ("amounts-in-cents", "accepted", 4),
+            ("boom-end-to-end", "rejected", 9),
+            ("rates-are-floats", "rejected", 9),
+        ]
+    );
+    let sent_back = signed_of(&example["events"][8]);
+    assert_eq!(sent_back["round"], "send_back");
+    assert_eq!(sent_back["notes"].as_array().map(Vec::len), Some(2));
+    let several: Vec<(&Value, Value)> = example["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|act| act["asked"]["batches"].is_array())
+        .map(|act| {
+            let signed = serde_json::from_str(act["signed"].as_str().unwrap()).unwrap();
+            (&act["asked"]["act"], signed)
+        })
+        .collect();
+    let endings: Vec<&Value> = several.iter().map(|(act, _)| *act).collect();
+    assert_eq!(endings, ["accept", "send_back", "drop"]);
+    for (act, signed) in &several {
+        let names: Vec<&Value> = signed["versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|named| &named["name"])
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "change-records",
+                "status-read-from-events",
+                "refund-within-payment"
+            ],
+            "{act}"
+        );
+    }
+    assert_eq!(several[1].1["notes"].as_array().map(Vec::len), Some(2));
+}
+
+/// The rounds of the two origins of the example `several-batches`: each
+/// waits for the batch that its origin has left.
+#[test]
+fn the_rounds_of_the_example_of_several_batches() {
+    use boom_judge::round::{round, Round, Target};
+    for (origin, claim) in [
+        ("elaboration:shop/money", "refund-within-payment"),
+        ("elaboration:shop/story", "change-records"),
+    ] {
+        let target = Target::Origin(boom::claim::Origin::elaboration(origin).unwrap());
+        let Round::Waits { waiting } = read_of(SEVERAL, |db| round(db, &target)).unwrap() else {
+            panic!("the round of {origin} ended");
+        };
+        let names: Vec<&str> = waiting.iter().map(|named| named.name.as_str()).collect();
+        assert_eq!(names, [claim]);
+    }
+}
+
 /// The example `lineage`, whose `waiting` is empty, gives `acts` empty.
 #[test]
 fn an_example_with_no_batch_that_waits() {
@@ -1045,6 +1176,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "rounds",
         description: "A person's rounds: two notes on a narrative sent back, its next version that answers both accepted, a ruling dropped with no reason, and a ruling sent back with a reason and no note.",
         run: rounds,
+    },
+    Scenario {
+        name: SEVERAL,
+        description: "A person's acts on several batches at once, each one entry that one touch signs: two rulings of one origin accepted together, a narrative and a ruling of two origins sent back together with a note on each, and a narrative with a claim that it includes and a ruling that wait, with a note on each.",
+        run: several_batches,
     },
     Scenario {
         name: "sends",
@@ -2596,6 +2732,82 @@ fn rounds(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The example `several-batches`: agents propose for two origins, and ada
+/// answers two batches in one entry each time, as the judge writes it. She
+/// accepts two rulings of one origin, and sends back a narrative of the
+/// other with a ruling of the first, with a note on each. A narrative that
+/// includes an invariant, and a ruling, then wait, with a note on each
+/// (the-book-and-the-drawer-take-notes-and-send-them,
+/// a-round-of-an-origin-ends-when-none-of-its-versions-waits).
+fn several_batches(place: &Place) -> &'static str {
+    use boom_judge::act::Ending;
+    const MONEY: &str = "elaboration:shop/money";
+    const STORY: &str = "elaboration:shop/story";
+    let ada = place.made();
+    let ruling = |name: &str, statement: &str| {
+        let args = ["propose", "invariant", name, statement, "--origin", MONEY];
+        version(&ran(
+            place,
+            &[&args[..], &["--provenance", "run-1"]].concat(),
+        ))
+    };
+    let answered = |ending: Ending, batches: &[(&str, &str)]| {
+        let written = cloud_written(place, ending, batches, "ada");
+        let signature = place
+            .keys
+            .sign_with(Path::new(&ada), "boom", written.signed.as_bytes());
+        place.commit_by_hand(&[boom::entry::Event::of(
+            &written.signed,
+            Some(&signature),
+            &[],
+        )]);
+    };
+    let money = ruling("money-has-currency", "Every amount names its currency.");
+    let cents = ruling("amounts-in-cents", "Every amount is kept in cents.");
+    answered(
+        Ending::Accept,
+        &[("money-has-currency", &money), ("amounts-in-cents", &cents)],
+    );
+    let story = version(&place.narrative(
+        "boom-end-to-end",
+        "Boom, end to end",
+        super::support::NARRATIVE,
+        &["--origin", STORY],
+    ));
+    let floats = ruling("rates-are-floats", "A rate is kept as a float.");
+    place.noted(&format!("boom-end-to-end@{story}"), 2, "Name the claim.");
+    place.noted(
+        &format!("rates-are-floats@{floats}"),
+        0,
+        "Say why a float rounds.",
+    );
+    answered(
+        Ending::SendBack,
+        &[("boom-end-to-end", &story), ("rates-are-floats", &floats)],
+    );
+    place.proposed(
+        "status-read-from-events",
+        "A record never holds its status.",
+    );
+    let records = version(&place.narrative(
+        "change-records",
+        "Change records",
+        super::support::NARRATIVE,
+        &["--includes", "status-read-from-events", "--origin", STORY],
+    ));
+    let refund = ruling(
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+    );
+    place.noted(&format!("change-records@{records}"), 2, "Say which record.");
+    place.noted(
+        &format!("refund-within-payment@{refund}"),
+        0,
+        "Say which payment.",
+    );
+    "ada"
+}
+
 /// The example `refused`: entries in the form of their events that boom
 /// counts for nothing.
 fn refused(place: &Place) -> &'static str {
@@ -3192,14 +3404,13 @@ fn context_map(place: &Place) -> &'static str {
     "ada"
 }
 
-/// The signed part of `person`'s act that ends the round on the batch
-/// headed by `claim@version`, as the judge writes it for the cloud, at
-/// the time of the log's last entry and read up to it.
+/// The signed part of `person`'s act that ends the round on each batch of
+/// `batches`, the claim and the version of its head, as the judge writes
+/// it for the cloud, at the time of the log's last entry and read up to it.
 fn cloud_written(
     place: &Place,
     ending: boom_judge::act::Ending,
-    claim: &str,
-    version: &str,
+    batches: &[(&str, &str)],
     person: &str,
 ) -> boom_judge::act::Written {
     place
@@ -3213,8 +3424,10 @@ fn cloud_written(
                 db,
                 &boom_judge::act::Asked {
                     ending,
-                    claim: claim.to_owned(),
-                    version: version.to_owned(),
+                    batches: batches
+                        .iter()
+                        .map(|(claim, version)| boom_judge::act::Head::of(*claim, *version))
+                        .collect(),
                     person: person.to_owned(),
                     at,
                     fixed,
@@ -3267,7 +3480,7 @@ fn cloud_acts(place: &Place) -> &'static str {
         (Ending::SendBack, "money-in-boom", &story, "v2.Rejected"),
         (Ending::Drop, "amounts-in-cents", &cents, "v2.Rejected"),
     ] {
-        let written = cloud_written(place, ending, claim, version, "bo");
+        let written = cloud_written(place, ending, &[(claim, version)], "bo");
         let assertion = PasskeyAssertion {
             challenge: Some(written.signed_data.clone()),
             ..PasskeyAssertion::default()
@@ -3297,8 +3510,7 @@ fn cloud_acts(place: &Place) -> &'static str {
     let dropped = cloud_written(
         place,
         Ending::Drop,
-        "currency-codes-are-upper-case",
-        &codes,
+        &[("currency-codes-are-upper-case", &codes)],
         "ada",
     );
     let Act::Rejected { versions, .. } = &dropped.entry.act else {

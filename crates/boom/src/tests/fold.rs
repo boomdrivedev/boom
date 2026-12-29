@@ -26,10 +26,10 @@ const CITED: &str = "amounts-name-their-currency";
 /// One read that the judge made: its SQL, its binds and the rows it was
 /// handed.
 #[derive(Debug, Clone)]
-struct Read {
-    sql: String,
-    binds: Vec<SqlValue>,
-    rows: Vec<Row>,
+pub(super) struct Read {
+    pub(super) sql: String,
+    pub(super) binds: Vec<SqlValue>,
+    pub(super) rows: Vec<Row>,
 }
 
 impl Read {
@@ -54,16 +54,16 @@ impl Read {
 /// An event folded: its number, each read that its materializer made and
 /// each statement that it gave, in order.
 #[derive(Debug)]
-struct Folded {
-    number: u64,
-    reads: Vec<Read>,
-    writes: Vec<SqlStatement>,
+pub(super) struct Folded {
+    pub(super) number: u64,
+    pub(super) reads: Vec<Read>,
+    pub(super) writes: Vec<SqlStatement>,
 }
 
 impl Folded {
     /// Its statements but those of the log's tree, which grow with the
     /// log.
-    fn beside_the_tree(&self) -> Vec<&SqlStatement> {
+    pub(super) fn beside_the_tree(&self) -> Vec<&SqlStatement> {
         self.writes
             .iter()
             .filter(|statement| !statement.sql.contains(" tree"))
@@ -73,8 +73,8 @@ impl Folded {
 
 /// The store's tables in memory, read through a `Db` that keeps each read
 /// of the event being folded.
-struct Fold {
-    tables: boom::db::Sqlite,
+pub(super) struct Fold {
+    pub(super) tables: boom::db::Sqlite,
     reads: RefCell<Vec<Read>>,
 }
 
@@ -92,7 +92,7 @@ impl Db for Fold {
 
 impl Fold {
     /// Empty tables.
-    fn new() -> Fold {
+    pub(super) fn new() -> Fold {
         Fold {
             tables: ledger::in_memory().unwrap(),
             reads: RefCell::new(Vec::new()),
@@ -102,7 +102,7 @@ impl Fold {
     /// Folds `events` onto the tables: each event's materializer, then
     /// its statements, before the next. Gives each event's reads and
     /// statements.
-    fn fold(&self, events: &[Logged]) -> Vec<Folded> {
+    pub(super) fn fold(&self, events: &[Logged]) -> Vec<Folded> {
         events
             .iter()
             .map(|event| {
@@ -119,13 +119,13 @@ impl Fold {
     }
 
     /// The rows of `table`, as JSON.
-    fn rows(&self, table: &str) -> Vec<serde_json::Value> {
+    pub(super) fn rows(&self, table: &str) -> Vec<serde_json::Value> {
         ledger::rows_of(&self.tables, table).unwrap()
     }
 
     /// The judgment of the entry numbered `number`: whether it counts,
     /// and why not.
-    fn judgment(&self, number: u64) -> (bool, Option<String>) {
+    pub(super) fn judgment(&self, number: u64) -> (bool, Option<String>) {
         let row = self
             .rows("judgments")
             .into_iter()
@@ -136,12 +136,12 @@ impl Fold {
 }
 
 /// The store's log.
-fn log(place: &Place) -> Vec<Logged> {
+pub(super) fn log(place: &Place) -> Vec<Logged> {
     place.opened().events().unwrap()
 }
 
 /// The event of `entry`, an agent's, after the last of `events`.
-fn next(events: &[Logged], entry: &Entry) -> Logged {
+pub(super) fn next(events: &[Logged], entry: &Entry) -> Logged {
     let last = events.last().unwrap();
     let event = Event::of(&entry.signed_part(), None, &[]);
     Logged {
@@ -155,7 +155,7 @@ fn next(events: &[Logged], entry: &Entry) -> Logged {
 }
 
 /// An agent's proposal of `proposal`, binding the whole system.
-fn proposed(provenance: &str, mut proposal: Proposal) -> Entry {
+pub(super) fn proposed(provenance: &str, mut proposal: Proposal) -> Entry {
     proposal.version = proposal.fingerprint(None);
     Entry {
         at: 1_763_424_600,
@@ -173,7 +173,7 @@ fn proposed(provenance: &str, mut proposal: Proposal) -> Entry {
 }
 
 /// The version that `entry` proposes.
-fn version_of(entry: &Entry) -> String {
+pub(super) fn version_of(entry: &Entry) -> String {
     match &entry.act {
         Act::Proposed { claim, .. } => claim.version.clone(),
         _ => unreachable!("a proposal"),
@@ -181,7 +181,7 @@ fn version_of(entry: &Entry) -> String {
 }
 
 /// Commits `entries`, agents' entries, to the store's log in one commit.
-fn committed(place: &Place, entries: &[Entry]) {
+pub(super) fn committed(place: &Place, entries: &[Entry]) {
     let events: Vec<Event> = entries
         .iter()
         .map(|entry| Event::of(&entry.signed_part(), None, &[]))
@@ -296,15 +296,27 @@ fn a_proposal_hands_the_judge_no_proposal_of_a_claim_it_cites() {
     }
 }
 
+/// The reads of `folded` that name one of `claims`, and how many others it
+/// made, each by its SQL.
+fn naming<'a>(folded: &'a Folded, claims: &[&str]) -> (Vec<&'a Read>, Vec<&'a str>) {
+    let (naming, others): (Vec<&Read>, Vec<&Read>) = folded.reads.iter().partition(|read| {
+        claims
+            .iter()
+            .any(|name| read.binds.contains(&SqlValue::Text((*name).to_owned())))
+    });
+    let others = others.iter().map(|read| read.sql.as_str()).collect();
+    (naming, others)
+}
+
 #[test]
-fn a_cited_claim_costs_two_reads() {
+fn the_claims_that_a_version_cites_cost_one_read() {
     let place = Place::new();
     place.made();
     let newest = cited(&place, 3);
+    let other = place.proposed("money-has-currency", "Every amount names its currency.");
     let events = log(&place);
-    let source = vec![format!("{CITED}@{newest}")];
-    // The same proposal, with --source and with none, each folded onto
-    // the tables of the same log.
+    // The same proposal, with one claim cited, with two and with none, each
+    // folded onto the tables of the same log.
     let folded = |source: &[String]| {
         let fold = Fold::new();
         fold.fold(&events);
@@ -313,46 +325,45 @@ fn a_cited_claim_costs_two_reads() {
         assert_eq!(fold.judgment(folded.number), (true, None));
         folded
     };
-    let cites = folded(&source);
+    let one = vec![format!("{CITED}@{newest}")];
+    let two = vec![one[0].clone(), format!("money-has-currency@{other}")];
+    let claims = [CITED, "money-has-currency"];
     let none = folded(&[]);
-    let names_the_cited = |read: &Read| read.binds.contains(&SqlValue::Text(CITED.to_owned()));
-    let shown = |reads: &[&Read]| -> Vec<(String, Vec<SqlValue>)> {
-        reads
-            .iter()
-            .map(|read| (read.sql.clone(), read.binds.clone()))
-            .collect()
-    };
-    let others: Vec<&Read> = cites
-        .reads
-        .iter()
-        .filter(|read| !names_the_cited(read))
-        .collect();
-    assert_eq!(
-        shown(&others),
-        shown(&none.reads.iter().collect::<Vec<_>>()),
-        "the reads of the proposal that cites none"
-    );
-    let more: Vec<&Read> = cites
-        .reads
-        .iter()
-        .filter(|read| names_the_cited(read))
-        .collect();
-    assert_eq!(
-        cites.reads.len(),
-        none.reads.len() + 2,
-        "{:#?}",
-        shown(&more)
-    );
-    assert_eq!(more.len(), 2, "{:#?}", shown(&more));
-    // The cited claim's row, then its versions.
-    assert!(more[0].sql.contains("FROM claims"), "{}", more[0].sql);
-    assert_eq!(more[0].rows.len(), 1);
-    assert!(more[1].sql.contains("FROM versions"), "{}", more[1].sql);
-    assert_eq!(more[1].rows.len(), 3);
+    let (named, alone) = naming(&none, &claims);
+    assert!(named.is_empty(), "{named:?}");
+    for (source, versions) in [(one, 1), (two, 2)] {
+        let cites = folded(&source);
+        let (named, others) = naming(&cites, &claims);
+        assert_eq!(others, alone, "the reads of the proposal that cites none");
+        assert_eq!(named.len(), 1, "{named:#?}");
+        // Each cited version, and no other version of its claim.
+        assert_eq!(named[0].rows.len(), versions, "{named:#?}");
+    }
+}
+
+/// The reads of an agent's proposal are of the claims that it names: it
+/// reads no person, no key, no repository and no approval.
+#[test]
+fn an_agents_proposal_reads_what_it_names() {
+    let Citing { events, first, .. } = fifty_citing(3);
+    let fold = Fold::new();
+    let folded = fold.fold(&events);
+    for event in folded.iter().filter(|event| event.number >= first) {
+        for read in &event.reads {
+            for table in ["persons", "keys", "repositories", "approvals", "book"] {
+                assert!(
+                    !read.sql.contains(&format!("FROM {table}")),
+                    "entry {} reads {table}: {}",
+                    event.number,
+                    read.sql
+                );
+            }
+        }
+    }
 }
 
 #[test]
-fn the_bytes_of_a_fold_grow_little_with_a_cited_claims_versions() {
+fn a_fold_costs_no_more_for_a_cited_claims_other_versions() {
     // The reads and the bytes of the fifty proposals, folded onto a cited
     // claim of `versions` versions.
     let counted = |versions: usize| {
@@ -377,13 +388,13 @@ fn the_bytes_of_a_fold_grow_little_with_a_cited_claims_versions() {
     };
     let one = counted(1);
     let twenty = counted(20);
+    // The twentieth version names its base and has a longer number.
     let said = format!(
         "onto a cited claim of 1 version, {} reads and {} bytes; of 20 versions, {} reads and {} bytes",
         one.0, one.1, twenty.0, twenty.1
     );
     assert_eq!(one.0, twenty.0, "{said}");
-    assert!(twenty.1 > one.1, "{said}");
-    assert!(twenty.1 - one.1 < 300 * 50 * 19, "{said}");
+    assert!(twenty.1 - one.1 < 100 * 50, "{said}");
 }
 
 #[test]
@@ -509,6 +520,12 @@ fn a_note_hands_the_judge_no_proposal_of_another_narrative() {
             read.sql
         );
     }
+    // The narrative's own proposal is read, and the row of the book is
+    // written with no read of another narrative.
+    for read in &note.reads {
+        assert!(!read.holds("another-narrative-"), "{}", read.sql);
+        assert!(!read.holds("the-design-book"), "{}", read.sql);
+    }
     // The book that the note wrote is the one of every narrative, context
     // and outline read whole.
     let whole = boom::store::view_state(&fold.tables).unwrap();
@@ -517,7 +534,7 @@ fn a_note_hands_the_judge_no_proposal_of_another_narrative() {
     assert_eq!(book.len(), 22, "the outline and the 21 narratives");
     let noted_row = book
         .iter()
-        .find(|row| row[4] == "the-noted-narrative")
+        .find(|row| row[0] == "the-noted-narrative")
         .unwrap();
     assert_eq!(noted_row[8], 1, "its open note: {noted_row}");
 }
@@ -534,15 +551,12 @@ fn the_read_of_a_claims_versions_sorts_nothing() {
         .flat_map(|event| &event.reads)
         .filter(|read| {
             read.sql
-                .contains("FROM versions WHERE name = ? AND term = ?")
+                .contains("LEFT JOIN versions ON versions.name = claims.name")
         })
         .collect();
-    assert!(reads
-        .iter()
-        .any(|read| read.sql.starts_with("SELECT proposer")));
-    assert!(reads
-        .iter()
-        .any(|read| read.sql.starts_with("SELECT version, base")));
+    let whole = |read: &Read| read.sql.contains("versions.proposal AS proposal");
+    assert!(reads.iter().any(|read| whole(read)));
+    assert!(reads.iter().any(|read| !whole(read)));
     for read in reads {
         let mut plan = fold
             .tables
@@ -556,10 +570,22 @@ fn the_read_of_a_claims_versions_sorts_nothing() {
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
+        // A whole read takes the versions in the order proposed from the
+        // index, and a short one finds each by its key.
+        let index = if whole(read) {
+            "SEARCH versions USING INDEX versions_claim"
+        } else {
+            "SEARCH versions USING"
+        };
         assert!(
-            details
-                .iter()
-                .any(|detail| detail.starts_with("SEARCH versions USING INDEX versions_claim")),
+            details.iter().any(|detail| detail.starts_with(index)),
+            "{}: {details:?}",
+            read.sql
+        );
+        assert!(
+            !details.iter().any(|detail| {
+                detail.starts_with("SCAN versions") || detail.starts_with("SCAN claims")
+            }),
             "{}: {details:?}",
             read.sql
         );
@@ -629,13 +655,13 @@ fn one_more_version_of_a_claim_writes_that_version_alone() {
 }
 
 /// The version that `answer`, a proposal's, gives.
-fn version(answer: &serde_json::Value) -> String {
+pub(super) fn version(answer: &serde_json::Value) -> String {
     answer["version"].as_str().unwrap().to_owned()
 }
 
 /// The proposal of the narrative `name` that includes each of `includes`,
 /// giving its `<name>@<version>`.
-fn narrating(place: &Place, name: &str, includes: &[&str]) -> String {
+pub(super) fn narrating(place: &Place, name: &str, includes: &[&str]) -> String {
     let mut extra = Vec::new();
     for include in includes {
         extra.extend(["--includes", include]);
@@ -646,7 +672,7 @@ fn narrating(place: &Place, name: &str, includes: &[&str]) -> String {
 
 /// The proposal of the invariant `name`, with `extra` arguments, giving
 /// its `<name>@<version>`.
-fn invariant(place: &Place, name: &str, statement: &str, extra: &[&str]) -> String {
+pub(super) fn invariant(place: &Place, name: &str, statement: &str, extra: &[&str]) -> String {
     let mut args = vec!["propose", "invariant", name, statement];
     args.extend(extra);
     if !extra.contains(&"--provenance") && !extra.contains(&"--key") {
@@ -659,7 +685,7 @@ fn invariant(place: &Place, name: &str, statement: &str, extra: &[&str]) -> Stri
 }
 
 /// Empty tables with the whole log of `place` folded onto them.
-fn folded(place: &Place) -> Fold {
+pub(super) fn folded(place: &Place) -> Fold {
     let fold = Fold::new();
     fold.fold(&log(place));
     fold
@@ -1206,7 +1232,7 @@ fn the_rows_are_the_judges_batches_after_each_event() {
 
 /// A new version of the narrative `story`, `<name>@<version>`, that
 /// includes each of `includes`, giving its `<name>@<version>`.
-fn narrating_again(place: &Place, story: &str, includes: &[&str]) -> String {
+pub(super) fn narrating_again(place: &Place, story: &str, includes: &[&str]) -> String {
     let (name, base) = story.split_once('@').unwrap();
     let mut extra = vec!["--amends", base];
     for include in includes {
@@ -1222,7 +1248,7 @@ fn narrating_again(place: &Place, story: &str, includes: &[&str]) -> String {
 }
 
 /// The entry of another tool's type, by an agent, which names no claim.
-fn of_another_tool() -> Entry {
+pub(super) fn of_another_tool() -> Entry {
     Entry {
         at: 1_763_424_600,
         rules: boom::judge::RULES,
@@ -1794,9 +1820,11 @@ fn the_rows_are_the_judges_batches_whatever_an_entry_does() {
                 &making.fold.tables,
                 &format!("entry {} of the seed {seed}, {}", last.number, last.name),
             );
+            support::held_to_the_book(&making.fold.tables, last);
             met.insert(format!("{} {counts}", last.name));
             met.extend(making.met());
         }
+        support::held_to_every_page(&making.fold.tables, &format!("the log of the seed {seed}"));
         super::ledger::held_to_the_judges_replay(super::ledger::Held::of(
             &making.fold.tables,
             making.events,

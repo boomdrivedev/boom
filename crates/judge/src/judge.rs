@@ -306,9 +306,11 @@ pub struct Claim {
     pub versions: Vec<Version>,
     /// Whether its versions were read whole, each with its proposer and
     /// its proposal, or made from an entry's act. A claim read short holds
-    /// of each version only what the other columns of `versions` hold: no
-    /// proposer, and no part of its proposal but its name, its kind, its
-    /// version, its base, its statement, its scenarios and its body
+    /// only the versions that an entry cites, and a context's shown
+    /// version, and of each only what the other columns of `versions`
+    /// hold: no proposer, and no part of its proposal but its name, its
+    /// kind, its version, its base, its statement, its scenarios and its
+    /// body
     /// (booms-judge-reads-a-claim-that-an-event-only-cites-without-its-proposals).
     pub whole: bool,
 }

@@ -145,6 +145,12 @@ fn three(place: &Place) -> (Ledger, String, String) {
     three_in(place, Ledger::new(place))
 }
 
+/// The path of an old ledger file of `place` with the three entries of
+/// [`three`].
+pub(super) fn file_of_three(place: &Place) -> String {
+    three(place).0.arg()
+}
+
 /// [`three`] in the file `ledger`.
 fn three_in(place: &Place, ledger: Ledger) -> (Ledger, String, String) {
     let key = place.key("ada", 1);
@@ -214,6 +220,26 @@ fn a_ledger_moved() {
     assert_eq!(place.status("money-has-currency", &version), "accepted");
     let target = format!("money-has-currency@{version}");
     assert_eq!(place.show(&target)["body"], support::BODY);
+}
+
+/// A ledger moves into no store of a drive that an account's `host.toml`
+/// names while the cloud cannot say that the drive's log is empty: refused,
+/// and no entry is written.
+#[test]
+fn a_drive_whose_cloud_cannot_be_asked() {
+    let mut place = Place::new();
+    let (ledger, _, _) = three(&place);
+    super::host::attached(&mut place, &[boom::store::LOCAL]);
+    place.env.arrival_wait = boom::store::ArrivalWait(std::time::Duration::from_millis(200));
+    let refused = place.run(&["import", "ledger", &ledger.arg()]);
+    assert_eq!(refused.code, 2, "{refused:?}");
+    assert!(
+        refused.stderr.contains(boom::arrival::UNREACHED),
+        "{refused:?}"
+    );
+    support::end_host(&place.store);
+    let log = place.location().event_log();
+    assert_eq!(boom::arrival::log_is_empty(&log), Some(true));
 }
 
 /// A move into a store that holds an entry that the file does not is

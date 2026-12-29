@@ -74,6 +74,20 @@ claims that hold.
   number gives the maximum 9007199254740991, the largest integer that
   JavaScript holds exactly, so the cloud and the page read each number
   as boom does.
+- **The book's pages as rows.** The materializer writes each level of the
+  store and the page of each version of every claim as rows, for a reader
+  that runs no judge, such as the cloud's page. `levels` gives each level
+  and `level_claims` the versions that bind it. `page_paragraphs` gives
+  each paragraph of a version with its HTML, and not its words.
+  `page_claims` gives the claims that a narrative includes, and
+  `page_notes` each note, with whether it is open.
+  `page_relationships` gives how the contexts of each version of a
+  relationship relate, with its one line. An event writes only
+  the rows of these tables, and of `book`, that it changes. `book` has a
+  row for each narrative by its name, and an `ORDER BY`, the judge's
+  `view::BOOK_ORDER`, gives the book's order. No command
+  and no page of `boom page` reads the six tables: each computes its
+  answer from the others.
 - **Example ledgers for each reader.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
   a ledger's events in the order of its log, the rows of each table
@@ -95,6 +109,7 @@ claims that hold.
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
   `intents` holds each act on an intent and each of its states, and
+  `several-batches` one act that answers several batches at once, and
   `relationships` a relationship of each form, and `context-map` each part
   of the context map. Each image of a page keeps the address that its body
   names, `blob:sha256-<hex>`. boom's tests replay each example and
@@ -257,8 +272,8 @@ claims that hold.
   `v5.Proposed`. `boom intents` lists the intents with their state and
   their claims, `boom intent show <name>` gives one with its versions and
   acts, and `boom intent acts --after <entry>` gives each act on an
-  intent after a reader's position, with the log's last entry, and
-  writes nothing.
+  intent after a reader's position, with the log's last settled entry,
+  and writes nothing.
 - **The author withdraws a proposal.** `boom withdraw
   <name>@<version>... --reason <text>` closes proposed versions with no
   key: an agent's with `--provenance`, for the versions that an agent
@@ -406,7 +421,8 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none. A command of a newer version than the
+  events sync. A read starts none, but where it waits for the Boom of a
+  drive that the computer joined. A command of a newer version than the
   `boom host` that answers it has it take over, one time, and goes on as
   where none answers once it has ended. An older command, and one of no
   version, uses it as it is and never ends it, and `boom host` refuses
@@ -430,6 +446,29 @@ claims that hold.
   version where it is recorded, starts none: it says why, naming the
   newer version and the file, and exits 3. A person removes the file to
   run an older one on purpose.
+- **A computer that joins a drive gets its Boom by itself.** Where an
+  account's `host.toml` names the drive and the computer has no store of
+  it, or one with no entry, the first command starts `boom host`, which
+  makes the store and pulls the drive's log from the cloud. The command
+  waits up to 10 seconds for it. Where more is to come, it exits 3 and
+  says in one line how many entries came, and it never answers from a
+  part of the log. The file `arriving` in the store's folder marks a
+  store that is not whole yet. A session's hook waits for nothing and
+  gives nothing until the Boom is whole. A cloud that cannot be reached,
+  a refused key and a drive that the account does not hold any more are
+  one line each, with the way on. `boom init` reads the drive's store from
+  the cloud first. Where the cloud holds entries, it writes nothing, opens
+  the drive's Boom and says so. Where the cloud says that the store is
+  empty, it writes the first entry, which the cloud takes before this
+  computer's store does: of two computers at the same moment, the cloud
+  takes one entry, and the other computer drops its own and opens the
+  drive's Boom. Where the cloud does not answer, it writes nothing and
+  says so. `boom import ledger` begins a log by the same reading. Where
+  this computer began a Boom of its own before an account named the drive,
+  and the cloud's log begins with another first entry, `boom host` sets
+  that store aside whole in `aside/<time>/` of the folder of boom's stores
+  and opens the drive's Boom. The next command says once where it lies and
+  how to read it.
 - **boom host's log.** `boom host` says its work on its standard error,
   one line at a time, each starting with its time in UTC and
   `boom host:`: its start, each store it opens with its backend, each
@@ -730,6 +769,17 @@ claims that hold.
   reject or a withdrawal, and 5 when `--timeout` ends first. `--json`
   gives `boom-wait/1`. It writes nothing, and holds the store only while
   it reads. The tool that runs the work waits with it, not the agent.
+- **boom acts gives each act after a reader's position.** `boom acts
+  --origin <origin> --after <entry>` gives each act after that entry that
+  closed a version of the origin, the oldest first, in the form that
+  `boom wait` gives it. It names the origin's versions alone, and gives
+  the notes on their claims alone. It then gives each version of the
+  origin that waits, and the log's last settled entry, which the reader
+  saves as its next position. An entry is settled once the cloud holds
+  it, and at once on a drive that no account holds. A later act comes
+  once it is settled. So a send back reaches its reader while other
+  versions wait, and a reader that was away misses no act. `--json` gives
+  `boom-acts/1`. It writes nothing and waits for nothing.
 - **A person sends the notes written outside a round in one act.** A
   note on an accepted version waits on no round, so no round's end
   sends it. The person sends every note of theirs not yet sent, on
@@ -741,7 +791,7 @@ claims that hold.
   back before it, and on a version that is not proposed. With no note
   to send, boom appends nothing. `boom sends --after <entry>` gives each
   send after a reader's position, with its notes, and the log's last
-  entry, which the reader saves as its next position, and writes
+  settled entry, which the reader saves as its next position, and writes
   nothing. Rule set 6 lets a person send.
 - **Boom's settings name the person's key.** One line in
   `~/.config/boom/config.toml` names the private key file and the
@@ -794,6 +844,7 @@ boom note money-has-currency@<version> --paragraph 0 --selected "its currency" \
   "Say which currencies."
 boom reject shop-end-to-end@<version> --send-back
 boom wait --origin elaboration:shop/the-refunds --timeout 9m
+boom acts --origin elaboration:shop/the-refunds --after 12
 boom send
 boom sends --after 12
 boom query --elaboration shop/the-refunds
@@ -1039,6 +1090,32 @@ devenv shell -- moon run :#check-fast   # the gate's second layer: every check i
 devenv shell -- check-openspec          # the gate's check of the specs and the open changes
 devenv shell -- site-build              # the site, through moon
 devenv shell -- prose                   # the prose, through Vale, for its writers
+```
+
+Two tasks measure the tables, and no check runs them. `boom:made-up-log`
+writes a made-up log of a whole drive, one event on each line in the form
+of an example's `events`, to a file in the worktree. `boom:measure-book`
+prints, before and after the tables of the book's pages, the megabytes of
+a store's database, the time of its rebuild from the events, and the rows
+and the megabytes of a reader's first copy. It takes a number of entries
+of a made-up log, or the path of a store's `eventlog.db`, which it only
+reads:
+
+```sh
+sluice exec main -- moon run boom:made-up-log -- 10000 target/made-up.log
+sluice exec main -- moon run boom:measure-book -- 10000
+sluice exec main -- moon run boom:measure-book -- <path of eventlog.db>
+```
+
+What the judge costs for an entry does not grow with the log.
+`boom:count-reads` prints how often the judge reads the tables, how many
+rows it reads, how many it writes and how many steps SQLite takes for one
+entry of each kind, on a made-up log of 1,000 entries and on one of
+10,000. It fails where a kind costs more on the longer one and names the
+statement, and `boom:test` holds the same on shorter logs:
+
+```sh
+sluice exec main -- moon run boom:count-reads
 ```
 
 ## License
