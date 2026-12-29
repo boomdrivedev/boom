@@ -401,6 +401,60 @@
     "blobs": [],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186"
+      },
+      {
+        "level": "system",
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f"
+      },
+      {
+        "level": "system",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "amounts-in-cents",
+        "version": "7a7370188186",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9934ccc871bf",
+        "html": "<p>Every amount is kept in cents.</p>"
+      },
+      {
+        "claim": "currency-codes-are-upper-case",
+        "version": "8c45a086ba2f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "090dde59382a",
+        "html": "<p>A currency&#39;s code is written in upper case.</p>"
+      },
+      {
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "amounts-in-cents",

@@ -12,9 +12,13 @@
 //! writes the batches that wait on a person and the batches that an act
 //! closed as rows too, and the context map: each repository, each accepted
 //! context and each accepted relationship, with the claims, the terms and
-//! the narratives of each. Those rows are for a reader that runs no judge:
-//! boom's commands compute the batches, draw no map, and read none of
-//! those rows.
+//! the narratives of each; and the levels and the page of each version of
+//! every claim, `levels`, `level_claims`, `page_paragraphs`, `page_claims`,
+//! `page_notes` and `page_relationships`. Those rows are for a reader that
+//! runs no judge: boom's commands and `boom page` compute the batches, the
+//! levels and the pages, draw no map, and read none of those rows. A
+//! paragraph's row has its HTML and not its words, and an event writes
+//! only the rows of `book` that it changes.
 //!
 //! It takes its event's arguments as they are, whatever they hold, and
 //! holds them to the schema itself: an event that does not hold to its
@@ -40,9 +44,9 @@ fn int(name: &str) -> Column {
 }
 
 /// The store's tables: today's views, the blobs, the files, the design book, the
-/// words of the claims that stand, what waits on a person, the batches
-/// that wait and the batches that an act closed, the context map, the
-/// intents, and the tree.
+/// levels and the page of each version, the words of the claims that stand,
+/// what waits on a person, the batches that wait and the batches that an act
+/// closed, the context map, the intents, and the tree.
 pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
     vec![
         Table::new("persons")
@@ -192,6 +196,67 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(int("open_notes"))
             .column(int("held"))
             .column(text("body").nullable()),
+        // Each level of the store, by its id: `system`, `<repository>` or
+        // `<repository>/<context>`, with its repository, and the context
+        // at its shown version, its accepted version or else its newest.
+        // Read by repository and then context, the rows are in the
+        // judge's order.
+        Table::new("levels")
+            .column(text("level").primary_key())
+            .column(text("repository").nullable())
+            .column(text("context").nullable())
+            .column(text("context_version").nullable()),
+        // Each level that each version of an invariant, a decision, an
+        // assumption or a term binds, whatever the version's status,
+        // which `versions` holds.
+        Table::new("level_claims")
+            .column(text("level").primary_key())
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .index("level_claims_claim", &["claim"]),
+        // Each paragraph of each version of every claim: its statement as
+        // paragraph 0, then each paragraph of its body, with its HTML,
+        // in which each image of the version is `blob:sha256-<hex>`. It
+        // holds no words, which the version's body in `blobs` gives. No
+        // later event changes it.
+        Table::new("page_paragraphs")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("number").primary_key())
+            .column(text("kind"))
+            .column(text("fingerprint"))
+            .column(text("html")),
+        // Each claim that a narrative's version includes, by its place
+        // among the includes, with the number of the first paragraph of
+        // the body that names it, null where none does. No later event
+        // changes it.
+        Table::new("page_claims")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(int("position").primary_key())
+            .column(text("included"))
+            .column(text("included_version"))
+            .column(int("paragraph").nullable()),
+        // Each note: the version and the paragraph that it is on, the
+        // entry that holds it, whether no version answers it, and the
+        // note in its one form, as JSON.
+        Table::new("page_notes")
+            .column(text("note").primary_key())
+            .column(text("claim"))
+            .column(text("version"))
+            .column(int("paragraph"))
+            .column(int("entry"))
+            .column(int("open"))
+            .column(text("shown"))
+            .index("page_notes_claim", &["claim"]),
+        // How the two contexts of each version of a relationship relate,
+        // whatever the version's status: as its entry holds it, as JSON,
+        // and as its one line. No later event changes it.
+        Table::new("page_relationships")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(text("relationship"))
+            .column(text("line")),
         // The words of each claim that stands, which a search puts in its
         // table in memory.
         Table::new("search")
@@ -453,7 +518,26 @@ impl Logged {
 /// stays as it was before the stop, with no flag kept
 /// (no-event-stops-a-stores-tables).
 pub fn materialize(event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
-    materialize_knowing(crate::judge::RULES, event, db)
+    materialize_knowing(crate::judge::RULES, event, db, Pages::Written)
+}
+
+/// What [`materialize`] gives, without the levels and the pages, on tables
+/// that lack the six: what a store costs without them, for the measure of
+/// what they add. No store is filled by it.
+pub fn materialize_without_pages(
+    event: &Logged,
+    db: &dyn Db,
+) -> Result<Vec<SqlStatement>, Failure> {
+    materialize_knowing(crate::judge::RULES, event, db, Pages::Left)
+}
+
+/// Whether the materializer writes the levels and the pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pages {
+    /// It writes them, as in each store.
+    Written,
+    /// It leaves them, as in the measure.
+    Left,
 }
 
 /// The statements that materialize `event` by a judge whose newest rule
@@ -462,12 +546,13 @@ fn materialize_knowing(
     known: u32,
     event: &Logged,
     db: &dyn Db,
+    pages: Pages,
 ) -> Result<Vec<SqlStatement>, Failure> {
     let class = match stop_knowing(known, event.number, &event.name, &event.args) {
         Some(_) => Class::Stop,
         None => class_of(&event.name),
     };
-    materialize_as(class, event, db)
+    materialize_as(class, event, db, pages)
 }
 
 /// The stop that the event `number`, of the name `name` and the arguments
@@ -495,14 +580,23 @@ fn stop_knowing(known: u32, number: u64, name: &str, args: &Value) -> Option<Sto
 }
 
 /// The statements that materialize `event`, whose class is `class`.
-fn materialize_as(class: Class, event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Failure> {
+fn materialize_as(
+    class: Class,
+    event: &Logged,
+    db: &dyn Db,
+    pages: Pages,
+) -> Result<Vec<SqlStatement>, Failure> {
     if class == Class::Stop || crate::tables::head_entry(db)?.0 + 1 != event.number {
         return Ok(Vec::new());
     }
     let mut writes = Writes::default();
     grow_tree(event, db, &mut writes)?;
+    if event.number == 1 && pages == Pages::Written {
+        // Whatever the event is, so no later event asks for the row.
+        crate::book_rows::write_system(&mut writes);
+    }
     if class == Class::Read {
-        crate::tables::materialize_entry(event, db, &mut writes)?;
+        crate::tables::materialize_entry(event, db, &mut writes, pages)?;
     }
     Ok(writes.0)
 }
@@ -589,7 +683,7 @@ mod tests {
     /// Runs `event`, of the class `class`, on `db`; whether it gave a
     /// statement.
     fn run(db: &Memory, class: Class, event: &Logged) -> bool {
-        let statements = materialize_as(class, event, db).unwrap();
+        let statements = materialize_as(class, event, db, Pages::Written).unwrap();
         db.run(&statements);
         !statements.is_empty()
     }
@@ -719,7 +813,7 @@ mod tests {
         ];
         let filled = |db: &Memory, known: u32, log: &[Logged]| {
             for event in log {
-                db.run(&materialize_knowing(known, event, db).unwrap());
+                db.run(&materialize_knowing(known, event, db, Pages::Written).unwrap());
             }
         };
         let names = |db: &Memory| -> Vec<String> {

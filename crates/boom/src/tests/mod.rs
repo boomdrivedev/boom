@@ -16,6 +16,7 @@ mod approvals;
 mod attachments;
 mod authors;
 mod batches;
+mod book_rows;
 mod changes;
 mod claims;
 mod command_line;

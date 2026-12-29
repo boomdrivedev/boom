@@ -115,7 +115,13 @@ with the claims behind each relationship in `map_claims`, the terms that
 cross it in `map_terms`, and the narratives that cross a context or a
 relationship in `map_narratives`. No command and no page of `boom page`
 draws the map or reads these rows
-(`a-stores-materializers-write-what-a-view-reads`). It gives a version of
+(`a-stores-materializers-write-what-a-view-reads`). For the same reader it
+writes each level of the store as rows of `levels` and `level_claims`, and
+the page of each version of every claim as rows of `page_paragraphs`,
+`page_claims`, `page_notes` and, for how the contexts of a relationship
+relate, `page_relationships`: a paragraph's row has its HTML and not its
+words, and no command and no page of `boom page` reads the six. An event
+writes only the rows of `book` that it changes. It gives a version of
 any claim as its page: its statement
 as paragraph 0, then each paragraph of its body, each with its number,
 its kind, its fingerprint, its words and its HTML, and, for a

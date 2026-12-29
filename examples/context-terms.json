@@ -894,6 +894,223 @@
     ],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/billing",
+        "repository": "shop",
+        "context": "billing",
+        "context_version": "d8b88c9d8ba5"
+      },
+      {
+        "level": "shop/checkout",
+        "repository": "shop",
+        "context": "checkout",
+        "context_version": "e04629210a16"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "cart",
+        "version": "cfd6bfb2ac61"
+      },
+      {
+        "level": "shop",
+        "claim": "plan",
+        "version": "eca1d9cb0a6f"
+      },
+      {
+        "level": "shop",
+        "claim": "refund",
+        "version": "7e473bfd326e"
+      },
+      {
+        "level": "shop/billing",
+        "claim": "plan",
+        "version": "f09360c86cb0"
+      },
+      {
+        "level": "shop/billing",
+        "claim": "refund",
+        "version": "2f99064f1b56"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "cart",
+        "version": "22e1015a85b6"
+      },
+      {
+        "level": "shop/checkout",
+        "claim": "order-placed",
+        "version": "9b6a5d9425cc"
+      },
+      {
+        "level": "system",
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0ee69549703c",
+        "html": "<p>Billing asks for each payment, and gives money back.</p>"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "8c4e01f11167",
+        "html": "<p>It offers its neighbours:</p>\n"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 2,
+        "kind": "item",
+        "fingerprint": "51a66f1af280",
+        "html": "<ul>\n<li>the state of each payment</li>\n</ul>\n"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "491c962a2e3b",
+        "html": "<p>It leaves to them:</p>\n"
+      },
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "8e977d19ca59",
+        "html": "<ul>\n<li>what an order holds</li>\n</ul>\n"
+      },
+      {
+        "claim": "cart",
+        "version": "22e1015a85b6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "e022beda2142",
+        "html": "<p>What a person will buy, before they pay.</p>"
+      },
+      {
+        "claim": "cart",
+        "version": "cfd6bfb2ac61",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "20a37532eef0",
+        "html": "<p>What a person will buy.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "575b2567548e",
+        "html": "<p>Checkout takes a cart to a placed order.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 1,
+        "kind": "text",
+        "fingerprint": "8c4e01f11167",
+        "html": "<p>It offers its neighbours:</p>\n"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 2,
+        "kind": "item",
+        "fingerprint": "d37888fd729a",
+        "html": "<ul>\n<li>each placed order</li>\n</ul>\n"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "491c962a2e3b",
+        "html": "<p>It leaves to them:</p>\n"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "655eb1500561",
+        "html": "<ul>\n<li>how a person pays</li>\n</ul>\n"
+      },
+      {
+        "claim": "each-order-has-one-address",
+        "version": "f8bcd8410bb0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "3f0759553d49",
+        "html": "<p>Each order has one address.</p>"
+      },
+      {
+        "claim": "order-placed",
+        "version": "9b6a5d9425cc",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "357c50ad9b80",
+        "html": "<p>A person has paid for a cart.</p>"
+      },
+      {
+        "claim": "plan",
+        "version": "eca1d9cb0a6f",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "fcf415c0cd5d",
+        "html": "<p>The work ahead.</p>"
+      },
+      {
+        "claim": "plan",
+        "version": "f09360c86cb0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "7b798a5be700",
+        "html": "<p>What a person pays for each month.</p>"
+      },
+      {
+        "claim": "refund",
+        "version": "2f99064f1b56",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b9f00ae8b3d6",
+        "html": "<p>Money that billing gives back for an order.</p>"
+      },
+      {
+        "claim": "refund",
+        "version": "7e473bfd326e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "8c12fa0ebb92",
+        "html": "<p>Money given back.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [
       {
         "name": "billing",

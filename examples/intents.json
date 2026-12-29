@@ -479,6 +479,34 @@
     ],
     "files": [],
     "book": [],
+    "levels": [
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "each-paid-order-ships-in-a-day",
+        "version": "11695a46abce",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1b3ee5f22d14",
+        "html": "<p>Each paid order ships within a day of its payment.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
     "search": [],
     "waiting": [
       {

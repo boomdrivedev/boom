@@ -693,6 +693,70 @@ fn tables_of_a_boom_that_wrote_no_map() {
     }
 }
 
+/// The tables of a boom that wrote no page of the book as rows, which had
+/// none of the six tables, are built again from the whole log.
+#[test]
+fn tables_of_a_boom_that_wrote_no_page() {
+    let place = Place::new();
+    let ada = place.made();
+    place.repo_added(&ada, "shop", support::SHOP_REMOTE);
+    let version = place.proposed("money-has-currency", "Every amount names its currency.");
+    let money = format!("money-has-currency@{version}");
+    place.narrative(
+        "the-shop",
+        "The shop, end to end",
+        support::NARRATIVE,
+        &["--includes", &money],
+    );
+    place.noted(&money, 0, "Say which.");
+    for name in ["catalog", "checkout"] {
+        let glob = format!("shop:src/{name}/**");
+        let head = ["propose", "context", name, "It owns its part."];
+        place.json(&[&head[..], &["--path", &glob, "--provenance", "run-1"]].concat());
+    }
+    place.json(&[
+        "propose",
+        "relationship",
+        "checkout-conforms-to-catalog",
+        "It takes each price as it is.",
+        "--pattern",
+        "conformist",
+        "--upstream",
+        "catalog",
+        "--downstream",
+        "checkout",
+        "--provenance",
+        "run-1",
+    ]);
+    let args = ["show", "money-has-currency", "--json"];
+    let before = place.run(&args);
+    assert_eq!(before.code, 0, "{before:?}");
+    let pages = [
+        "levels",
+        "level_claims",
+        "page_paragraphs",
+        "page_claims",
+        "page_notes",
+        "page_relationships",
+    ];
+    let drops = pages.map(|table| format!("DROP TABLE {table};")).concat();
+    place.sqlite().execute_batch(&drops).unwrap();
+    place.older_form();
+    let after = place.run(&args);
+    assert_eq!(after.code, 0, "{after:?}");
+    assert_eq!(after.stdout, before.stdout);
+    let mut store = place.opened();
+    let replayed = boom::ledger::replay(&store.events().unwrap()).unwrap();
+    for table in pages {
+        let rows = store.read(|db| boom::ledger::rows_of(db, table)).unwrap();
+        assert!(!rows.is_empty(), "{table}");
+        assert_eq!(rows, boom::ledger::rows_of(&replayed, table).unwrap());
+    }
+    drop(store);
+    let verified = place.json(&["verify"]);
+    assert_eq!(verified["rebuilt"], serde_json::json!([]));
+}
+
 // Two writes begun at once both land
 
 #[test]
