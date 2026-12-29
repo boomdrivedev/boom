@@ -35,7 +35,7 @@ How boom's site, its pages, is published and served: as the component `site` of 
 
 ### Requirement: Main's gate builds the site's archive on the pool
 
-The gate of `main` in `.config/sluice.toml` SHALL require `site:archive`. From 28 December 2026, until a sluice that gives the new address of moon's plugins runs in GitHub's jobs, the gate of `main` SHALL require none of the four archives, `site:archive` and `program:dist-<system>` for each system. After that it SHALL require all four again, and at no time some of them. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name `linux-x64` alone for `site:archive`, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`.
+The gate of `main` in `.config/sluice.toml` SHALL require `site:archive` where it requires any archive. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name `linux-x64` alone for `site:archive`, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`.
 
 #### Scenario: The gates as they land
 
