@@ -742,9 +742,8 @@ mod kept {
         (place, example)
     }
 
-    /// The example `relationships` holds accepted terms of `shop` that a
-    /// boom of rule set 12 wrote; a term of the whole system of that rule
-    /// set joins them by hand.
+    /// Accepted terms of `shop` and of the whole system that a boom of rule
+    /// set 12 wrote, each entry committed by hand.
     #[test]
     fn a_store_from_before_terms_of_contexts() {
         use boom::claim::{Binding, Proposal};
@@ -1437,6 +1436,46 @@ mod page {
             assert!(section.contains("<form"), "{n}: {section}");
         }
         assert!(!html.contains("id=\"p3\""), "{html}");
+    }
+
+    /// An edge to a context's term is not out of date where the term of the
+    /// repository with the same word stands at another version, and only
+    /// the page of the term that it names gives it.
+    #[test]
+    fn an_edge_to_one_of_two_terms() {
+        let place = Place::new();
+        let ada = with_language(&place);
+        let wider = accepted(
+            &place,
+            &ada,
+            "cart",
+            "A trolley.",
+            &["--repository", "shop"],
+        );
+        let own = terms_of(&place, "cart")[1]["accepted"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        place.json(&[
+            "propose",
+            "invariant",
+            "a-cart-has-one-owner",
+            "Each cart has one owner.",
+            "--context",
+            "checkout",
+            "--source",
+            &format!("cart@{own}"),
+            "--provenance",
+            "run-1",
+        ]);
+        let html = page(&place, "claims/a-cart-has-one-owner");
+        assert!(html.contains(&format!("cart@{own}")), "{html}");
+        assert!(!html.contains("out of date"), "{html}");
+        let named = "data-claim=\"a-cart-has-one-owner\"";
+        let of_context = page(&place, &format!("claims/cart@{own}"));
+        assert!(of_context.contains(named), "{of_context}");
+        let of_shop = page(&place, &format!("claims/cart@{wider}"));
+        assert!(!of_shop.contains(named), "{of_shop}");
     }
 
     #[test]

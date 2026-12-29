@@ -2645,8 +2645,12 @@ impl Stood {
 /// version accepted of a line of a context's term whose bases end in it
 /// ([`State::moved_from`]).
 fn moved_in(db: &dyn Db) -> Result<BTreeMap<(String, String), u64>, Failure> {
-    let mut lines: BTreeMap<(String, String, String), (Option<String>, Option<u64>)> =
-        BTreeMap::new();
+    /// A version of a context's term: its word, what it binds, its
+    /// fingerprint.
+    type Of = (String, String, String);
+    /// Its base, and the entry of its accept.
+    type Line = (Option<String>, Option<u64>);
+    let mut lines: BTreeMap<Of, Line> = BTreeMap::new();
     for row in db.rows(
         "SELECT name, term, version, base, \
            CASE WHEN status IN ('accepted', 'superseded') THEN decided_in END \
@@ -2681,8 +2685,9 @@ fn moved_in(db: &dyn Db) -> Result<BTreeMap<(String, String), u64>, Failure> {
 
 /// The newest entry that put in force, or took out of force, a version
 /// whose claim the text of `boom rules` for `repository` gives: a claim of
-/// a kind of `kinds` that binds the whole system, `repository` or a context of `contexts`, the
-/// contexts of `repository` now. 0 where none was ever in force.
+/// a kind of `kinds` that binds the whole system, `repository` or a context
+/// of `contexts`, the contexts of `repository` now. 0 where none was ever
+/// in force.
 ///
 /// A version comes in force by its accept. It leaves by the accept of the
 /// version that stood next in its claim, of the version of another claim

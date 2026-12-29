@@ -1048,9 +1048,9 @@ fn edge_link(state: &State, name: &str, meant: &str, base: &str) -> String {
         "<a href=\"{base}/claims/{at}\"><code>{at}</code></a>",
         at = format!("{}@{}", escape(name), escape(meant))
     );
+    // A word can have several terms: the one that holds `meant` counts.
     let standing = state
-        .named(name)
-        .first()
+        .holding(name, meant)
         .and_then(|claim| claim.standing.clone());
     if let Some(now) = standing.filter(|now| now != meant) {
         let _ = write!(
@@ -1090,7 +1090,8 @@ fn edges_html(state: &State, title: &str, edges: &[String], base: &str) -> Strin
 /// with the version meant, marked out of date where it is not the
 /// accepted one.
 fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
-    let naming = crate::view::naming(state, &claim.name);
+    let mut naming = crate::view::naming(state, &claim.name);
+    naming.retain(|found| claim.version(&found.meant).is_some());
     if naming.is_empty() {
         return String::new();
     }
