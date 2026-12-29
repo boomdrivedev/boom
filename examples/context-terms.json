@@ -1143,6 +1143,41 @@
         "reason": null
       }
     ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 2
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "billing",
+        "version": "d8b88c9d8ba5",
+        "statement": "Billing asks for each payment, and gives money back.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 2
+      },
+      {
+        "context": "checkout",
+        "version": "e04629210a16",
+        "statement": "Checkout takes a cart to a placed order.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 1
+      }
+    ],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
     "intents": [],
     "intent_versions": [],
     "claim_intents": [],
