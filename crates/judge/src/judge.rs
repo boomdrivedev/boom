@@ -4509,7 +4509,7 @@ mod tests {
         let state = shop();
         let cost = term("cost", "What is paid.", None, &of_context("catalog"));
         for (repositories, contexts) in
-            [(&["shop"][..], &["catalog"][..]), (&["shop", "books"], &[])]
+            [(&["shop"][..], &["catalog"][..]), (&["books", "shop"], &[])]
         {
             refused_with(
                 &judged_term(&state, &cost, repositories, contexts, RULES),

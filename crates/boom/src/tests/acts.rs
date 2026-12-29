@@ -193,7 +193,7 @@ fn the_send_back_of_a_narrative() {
     fields(
         &signed(&written),
         &with(
-            chucks(&place, "rejected", 5, 5),
+            chucks(&place, "rejected", 5, 1),
             json!({
                 "versions": [named(NAME, &story), named(STATUS, &status)],
                 "reason": "",

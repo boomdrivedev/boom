@@ -641,11 +641,30 @@ mod tests {
             r#"{"pattern":"conformist","contexts":["a@aaaaaaaaaaaa","b@bbbbbbbbbbbb"]}"#,
             r#"{"pattern":"conformist","upstream":{"context":"a@aaaaaaaaaaaa","roles":[]}}"#,
             r#"{"pattern":"separate_ways","contexts":["a@aaaaaaaaaaaa","b@bbbbbbbbbbbb"]}"#,
-            r#"{"pattern":"partnership","contexts":[],"colour":"red"}"#,
         ] {
             assert!(
                 serde_json::from_str::<Relationship>(written).is_err(),
                 "{written}"
+            );
+        }
+    }
+
+    /// A field that the judge does not know, in the relationship, in each
+    /// side and in a crossing, is read past
+    /// (a-reader-ignores-properties-its-pinned-set-lacks). No such field is
+    /// lost from the log, which keeps the signed part as written, and boom
+    /// commits none ([`crate::entry::fields_not_known`]).
+    #[test]
+    fn a_field_that_the_judge_does_not_know_is_read_past() {
+        let mut one = sides(Pattern::Conformist, &[], &[]);
+        one.terms = vec![crossing(PRICE, CATALOG)];
+        for place in ["", "/upstream", "/downstream", "/terms/0"] {
+            let mut written = serde_json::to_value(&one).unwrap();
+            written.pointer_mut(place).unwrap()["colour"] = "red".into();
+            assert_eq!(
+                serde_json::from_value::<Relationship>(written).unwrap(),
+                one,
+                "{place}"
             );
         }
     }
