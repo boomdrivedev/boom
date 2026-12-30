@@ -606,6 +606,9 @@ The other views, a rules page and decision records, and `boom check` are
 not built yet. Boom itself draws no context map: it writes the map's rows
 for a reader that does.
 
+**The drawing.** `structure/boom.c4` draws what runs in boom and what it keeps.
+A box or an arrow changes in the commit that changes its code.
+
 ## The family
 
 **The family.** This tool works with the others of the Boomdrive

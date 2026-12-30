@@ -83,6 +83,9 @@ in
     # The design models, in Allium: Allium has no formatter;
     # models:typecheck runs its checker over each model.
     "*.allium"
+    # The drawing, in LikeC4: root:lint-structure checks its format with
+    # LikeC4's own formatter.
+    "*.c4"
   ];
 
   programs.rustfmt.enable = true;
@@ -108,7 +111,7 @@ in
   # .prototools is TOML under a name with no extension.
   # Biome lays out the site's TypeScript, JavaScript, CSS and JSON, the
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
-  # JSON, boom's example ledgers, the crate's page
+  # JSON, boom's example ledgers, the drawing's settings, the crate's page
   # script, its browser test and that test's key, and the judge's test of its WebAssembly
   # module, by the settings biome.json holds, the ones site:format,
   # claude-code:format, boom:format, judge:format and their lint tasks
@@ -136,6 +139,7 @@ in
       "site/*.json"
       "site/*.jsonc"
       "examples/*.json"
+      "structure/*.json"
       "crates/boom/*.js"
       "crates/boom/*.cjs"
       "crates/boom/*.mjs"
