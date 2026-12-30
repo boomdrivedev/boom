@@ -88,10 +88,12 @@ require = [
   "#check-static",
   "#check-fast",
   "#check-openspec",
-  "site:archive",
-  "program:dist-x86_64-linux",
-  "program:dist-aarch64-linux",
-  "program:dist-aarch64-darwin",
+  # Off since 30 December 2026, until GitHub's jobs run the Sluice that deneb
+  # runs. Then they come back here, all together.
+  # "site:archive",
+  # "program:dist-x86_64-linux",
+  # "program:dist-aarch64-linux",
+  # "program:dist-aarch64-darwin",
   # boomdrivedev/schemas has no stable branch yet.
   # "root:pins",
 ]
