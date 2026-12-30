@@ -280,7 +280,7 @@ Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.Intent
 
 ### Requirement: A version that names its intents is a v5.Proposed
 
-Boom SHALL write a `proposed` entry of a relationship as a `v8.Proposed`, any other whose claim names its intents as a `v5.Proposed`, and any other as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
+Boom SHALL write a `proposed` entry of a relationship as a `v8.Proposed`, any other that names a correlation id as a `v7.Proposed`, any other whose claim names its intents as a `v5.Proposed`, and any other as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
 
 #### Scenario: A version of version 5 that names no intent
 
@@ -291,6 +291,11 @@ Boom SHALL write a `proposed` entry of a relationship as a `v8.Proposed`, any ot
 
 - **WHEN** another program commits a `v5.Proposed` event of the kind `relationship`
 - **THEN** the entry counts for nothing, and `boom log --json` says that a relationship is a `v8.Proposed`
+
+#### Scenario: A version that names its intents and a correlation id
+
+- **WHEN** an agent proposes an invariant with `--intent` and with `BOOM_CORRELATION` set
+- **THEN** the event is a `v7.Proposed` that holds both, and the invariant's version is `proposed`
 
 ### Requirement: Each drive keeps its files in its own files.sqlite
 
@@ -428,7 +433,7 @@ Boom's judge SHALL give each event's name one of three readings: read, where the
 #### Scenario: The events that stop boom's tables
 
 - **WHEN** boom's judge's tests give each name of the generated Rust its reading
-- **THEN** `v3.Recorded`, `v6.IntentAnswered`, `v7.Proposed`, `v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet` stop, none is skipped, and each other name is read
+- **THEN** `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet` stop, none is skipped, and each other name is read
 
 #### Scenario: An event that a set marks skippable
 
@@ -542,7 +547,7 @@ Boom SHALL hold only a body that an event is the first to carry to the check of 
 
 ### Requirement: Boom judges a v8.Proposed by the rules of its kind
 
-Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` SHALL count for nothing where it is of the kind `example`, names a `correlation`, names a context's testing tier or planning tier, or names superseded claims, and boom SHALL name each part that it does not read.
+Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` SHALL count for nothing where it is of the kind `example`, names a context's testing tier or planning tier, or names superseded claims, and boom SHALL name each part that it does not read.
 
 #### Scenario: A decision of version 8
 
@@ -556,8 +561,8 @@ Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.P
 
 #### Scenario: A correlation id
 
-- **WHEN** another program commits a `v8.Proposed` event of an invariant that names a `correlation`
-- **THEN** the entry counts for nothing, and `boom log --json` says that this boom reads no correlation id
+- **WHEN** another program commits a `v8.Proposed` event of an invariant that names a `correlation`, of rule set 14
+- **THEN** the entry counts, and `boom show` gives the version with that correlation id
 
 #### Scenario: A context's testing tier and planning tier
 
@@ -640,3 +645,41 @@ Boom SHALL refuse to commit, alone or through `boom host`, an event whose signed
 
 - **WHEN** entry 2 of a ledger file is a proposal whose signed part holds a field `colour`, and `boom import ledger <file>` runs
 - **THEN** boom exits 2, names entry 2, `proposed` and `/colour`, and makes no store
+
+### Requirement: Boom judges a v7.Proposed as a v1.Proposed
+
+Boom SHALL judge a `v7.Proposed` as it judges a `v1.Proposed`, by the same rules, with a `correlation` or without one. A `v7.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
+
+#### Scenario: A decision of version 7
+
+- **WHEN** another program commits a `v7.Proposed` event of a decision with a body and a `correlation`, of rule set 14
+- **THEN** the entry counts, and the decision's version is `proposed`, with that correlation id
+
+#### Scenario: A version of version 7 with no correlation id
+
+- **WHEN** another program commits a `v7.Proposed` event of an invariant that names no `correlation`
+- **THEN** the entry counts, and the version has no correlation id
+
+#### Scenario: A relationship of version 7
+
+- **WHEN** another program commits a `v7.Proposed` event of the kind `relationship`
+- **THEN** the entry counts for nothing, and `boom log --json` says that a relationship is a `v8.Proposed`
+
+### Requirement: Only versions 7 and 8 hold a correlation id
+
+A `v1.Proposed` or a `v5.Proposed` that names a `correlation` SHALL count for nothing, and boom SHALL say that a version with a correlation id is a `v7.Proposed` or a `v8.Proposed`. An entry whose `correlation` is not 1 to 128 characters SHALL count for nothing.
+
+#### Scenario: A correlation id in version 1 and in version 5
+
+- **WHEN** another program commits a `v1.Proposed` and a `v5.Proposed`, each of an invariant that names a `correlation`
+- **THEN** each entry counts for nothing, and `boom log --json` names the events that hold one
+
+#### Scenario: An id out of its length
+
+- **WHEN** the sync brings a `v7.Proposed` whose `correlation` is empty, and one whose `correlation` has 129 characters
+- **THEN** each entry counts for nothing, and `boom log --json` says that a correlation id has 1 to 128 characters
+
+#### Scenario: A relationship with a correlation id
+
+- **WHEN** an agent proposes a relationship with `BOOM_CORRELATION` set
+- **THEN** the event is a `v8.Proposed` that holds the id, and the relationship's version is `proposed`
