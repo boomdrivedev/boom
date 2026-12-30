@@ -23,7 +23,7 @@ pub const BOOM: &str = "boom";
 
 /// What Boom tells the agent that writes a page, before each text of the
 /// outline.
-pub const INSTRUCTIONS: &str = "Write for a reader who opens the book at the subject of your page. Say in the first two sentences what the thing is and what it does for the reader. Before you write a new page, look for the page that owns the subject, and amend that one. Put the page under the heading whose description fits it. Cover a section with a Markdown heading of the same words. The skill writing-narratives says the rest.";
+pub const INSTRUCTIONS: &str = "Write for a reader who opens the book at your page. In the first two sentences, say what the thing is and what it does for them. Before you write a new page, look for the page that has the subject already, and amend that one. Put the page under the heading whose description fits it. Cover a section with a Markdown heading of the same words. Show a design with a diagram, and a setting or a command with a real example. The skill writing-narratives says the rest.";
 
 /// A heading of a template.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -543,6 +543,49 @@ Commands = ["stocking-the-shop", "closing-the-till"]
         );
         let layout = Layout::read(&own).unwrap();
         assert_eq!(titles(&layout, Some("shop-api")), booms);
+    }
+
+    /// The four headings of Boom's own template, word for word as the table
+    /// of the decision gives them (point 12 of
+    /// a-views-outline-is-a-claim-and-its-levels-come-from-the-view): no
+    /// release renames or removes one.
+    #[test]
+    fn booms_own_template_is_the_decisions_table() {
+        let table = "\
+| Overview | What the system is, or how one thing goes through it from end to end |
+| Conceptual design | Which things and ideas there are, in a reader's own words. It names no file and no command |
+| Logical design | Who does what, and what a person writes, types or sees: settings, commands, screens |
+| Physical design | Where it runs, and what it writes there: computers, processes, stores, keys |
+";
+        let layout = Layout::default();
+        let (name, template) = layout.template_of(None);
+        assert_eq!(name, BOOM);
+        let rows: String = template
+            .headings
+            .iter()
+            .map(|heading| format!("| {} | {} |\n", heading.title, heading.description))
+            .collect();
+        assert_eq!(rows, table);
+        assert_eq!(template.instructions, None);
+        assert!(template
+            .headings
+            .iter()
+            .all(|heading| heading.sections.is_empty()));
+    }
+
+    /// Boom's own instructions, word for word.
+    #[test]
+    fn booms_own_instructions() {
+        let sentences = [
+            "Write for a reader who opens the book at your page.",
+            "In the first two sentences, say what the thing is and what it does for them.",
+            "Before you write a new page, look for the page that has the subject already, and amend that one.",
+            "Put the page under the heading whose description fits it.",
+            "Cover a section with a Markdown heading of the same words.",
+            "Show a design with a diagram, and a setting or a command with a real example.",
+            "The skill writing-narratives says the rest.",
+        ];
+        assert_eq!(INSTRUCTIONS, sentences.join(" "));
     }
 
     #[test]

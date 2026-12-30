@@ -1347,6 +1347,16 @@ those of the outline, the template and the repository. With no
 `--repository`, it answers for the whole system. Where the store has no
 outline, it gives Boom's own template.
 
+Boom's own instructions are these, in every store:
+
+> Write for a reader who opens the book at your page.
+> In the first two sentences, say what the thing is and what it does for them.
+> Before you write a new page, look for the page that has the subject already, and amend that one.
+> Put the page under the heading whose description fits it.
+> Cover a section with a Markdown heading of the same words.
+> Show a design with a diagram, and a setting or a command with a real example.
+> The skill writing-narratives says the rest.
+
 ```console
 $ boom outline --repository till
 ```

@@ -95,6 +95,15 @@ A repository's chapter, with its sections, SHALL take the template that the outl
 - **WHEN** the outline names the template `house` for the drive and `command-line` for `till`
 - **THEN** `boom outline --repository till` gives `command-line`, and `boom outline --repository stock` gives `house`
 
+### Requirement: Boom's own template keeps its four headings
+
+Boom's own template, `boom`, SHALL give each of its four headings the description that `a-views-outline-is-a-claim-and-its-levels-come-from-the-view` gives it, word for word, and SHALL have no sections and no instructions. No release of Boom SHALL rename or remove one of the four.
+
+#### Scenario: The four headings and their descriptions
+
+- **WHEN** a store holds no outline, and an agent asks for the headings of the whole system
+- **THEN** boom gives Overview, "What the system is, or how one thing goes through it from end to end"; Conceptual design, "Which things and ideas there are, in a reader's own words. It names no file and no command"; Logical design, "Who does what, and what a person writes, types or sees: settings, commands, screens"; and Physical design, "Where it runs, and what it writes there: computers, processes, stores, keys"
+
 ### Requirement: An outline names each narrative at the version it meant
 
 Boom SHALL resolve each `--narrative <name>` and `--narrative <name>@<version>` as it resolves `--source`, and SHALL keep the narratives in the order given. Boom SHALL refuse a name that no claim has, a version that its claim does not have, a claim that is not a narrative, and a narrative given two times. Boom SHALL refuse `--narrative` on a claim that is not an outline.
@@ -269,6 +278,15 @@ The book SHALL give a narrative that the outline does not hold at the end of its
 
 - **WHEN** the store holds no outline, and `boom outline` runs
 - **THEN** boom exits 0 and gives Boom's own template with its four headings, and Boom's own instructions alone
+
+### Requirement: Boom's own instructions for a page
+
+Boom's own instructions SHALL tell the writer of a page to write for a reader who opens the book at that page, to say first what the thing is and does, to amend the page that has the subject already, to choose the heading by its description, to cover a section with a heading of the same words, to show a design with a diagram and a setting or a command with a real example, and to read the skill `writing-narratives` for the rest.
+
+#### Scenario: The words of Boom's own instructions
+
+- **WHEN** a store holds no outline, and `boom outline --json` runs
+- **THEN** `instructions` holds one text: "Write for a reader who opens the book at your page. In the first two sentences, say what the thing is and what it does for them. Before you write a new page, look for the page that has the subject already, and amend that one. Put the page under the heading whose description fits it. Cover a section with a Markdown heading of the same words. Show a design with a diagram, and a setting or a command with a real example. The skill writing-narratives says the rest."
 
 ### Requirement: The JSON of boom outline
 
